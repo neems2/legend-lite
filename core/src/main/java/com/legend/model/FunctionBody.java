@@ -11,7 +11,7 @@ import java.util.List;
  * What a function's body is held as: the statements it was written as, or, of a function lite writes itself, what
  * writes it. A reader that needs Pure asks for the statements and meets none in a body lite writes.
  */
-public sealed interface FunctionBody permits FunctionBody.Statements, FunctionBody.Generated, SetBody, NodeBody {
+public sealed interface FunctionBody permits FunctionBody.Statements, FunctionBody.Generated {
 
     /** A body written as Pure: its statements in order, none for a {@code {}} body. */
     record Statements(List<ValueSpecification> statements) implements FunctionBody {

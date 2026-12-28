@@ -2,12 +2,12 @@
 
 package com.legend.normalizer;
 
-import com.legend.model.SetNode;
+import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.BodyBuilder;
 import com.legend.builtin.Pure;
 import com.legend.compiler.ModelBuilder;
 import com.legend.compiler.SynthFqn;
-import com.legend.error.NotImplementedException;
+import com.legend.error.UnsupportedMappingException;
 import com.legend.protocol.Multiplicity;
 import com.legend.protocol.TypeExpression;
 import com.legend.model.AssociationDefinition;
@@ -399,7 +399,7 @@ final class AssociationSynthesis {
                 am.associationName(), firstAm.propertyName()).ofRelationalLanguage();
         if (!(firstAm.body() instanceof PropertyMapping.Join firstJoin)) {
             return function(md, am, classA, classB, from, b -> {
-                throw new NotImplementedException(
+                throw new UnsupportedMappingException(
                         "AssociationMapping property body kind "
                       + firstAm.body().getClass().getSimpleName()
                       + " not supported (only Join bodies are bridged); mapping="
@@ -476,8 +476,8 @@ final class AssociationSynthesis {
             EndAnchors at = anchors.found();
             Landed landed = joined.found();
             boolean swap = targetIsA && MappingNormalizer.containsTargetColumnRef(landed.on());
-            return new com.legend.model.NodeBody(b.linked(at.a().rows(b, md.views()), at.b().rows(b, md.views()),
-                    (src, tgt) -> predicate(b, landed, at.a().table(), swap ? tgt : src, swap ? src : tgt, md)));
+            return b.linked(at.a().rows(b, md.views()), at.b().rows(b, md.views()),
+                    (src, tgt) -> predicate(b, landed, at.a().table(), swap ? tgt : src, swap ? src : tgt, md));
         });
     }
 
@@ -592,7 +592,7 @@ final class AssociationSynthesis {
             // the call declares tgtRow's row type as classB's ~mainTable; the
             // join must actually land there, or the lambda's column reads
             // would silently mistype
-            throw new NotImplementedException(
+            throw new UnsupportedMappingException(
                     "AssociationMapping join '" + joinName + "' lands on table '"
                   + targetTable + "' but the target end class '" + ad.property2().targetClassFqn()
                   + "' is mapped to ~mainTable '" + classBTable + "'; an "
@@ -605,9 +605,9 @@ final class AssociationSynthesis {
 
     /** The condition an association's join {@code landed} makes: {@code named} the row of the table it names,
      *  {@code sourceTable}, and {@code target} the row of its {@code {target}}. */
-    private static SetNode predicate(BodyBuilder b, Landed landed, String sourceTable, SetNode named, SetNode target,
+    private static TypedSpec predicate(BodyBuilder b, Landed landed, String sourceTable, TypedSpec named, TypedSpec target,
             ResolvedMapping md) {
-        Map<String, SetNode> tables = new LinkedHashMap<>();
+        Map<String, TypedSpec> tables = new LinkedHashMap<>();
         tables.put(sourceTable, named);
         if (!landed.table().equals(sourceTable)) {
             tables.put(landed.table(), target);

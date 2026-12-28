@@ -6,7 +6,7 @@ package com.legend.resolver;
 import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Type;
-import com.legend.compiler.spec.BodyBuilder;
+import com.legend.compiler.spec.RowView;
 import com.legend.compiler.spec.SpecCompiler;
 import com.legend.compiler.spec.typed.TypedGetAll;
 import com.legend.compiler.spec.typed.TypedGraphTree;
@@ -1438,9 +1438,9 @@ final class AssociationJoins {
         }
         // the rows' names for themselves: a derived property's body and a set's bindings, written into the condition
         // below, bind names of their own
-        String srcVar = freshName(BodyBuilder.own("srcRow"), taken);
+        String srcVar = freshName(RowView.own("srcRow"), taken);
         taken.add(srcVar);
-        String tgtVar = freshName(BodyBuilder.own("tgtRow"), taken);
+        String tgtVar = freshName(RowView.own("tgtRow"), taken);
         Type.RelationType srcRow = parent.rowType();
         Set<String> unconvertedTgt = new LinkedHashSet<>(
                 Pipelines.slotAliases(target.pipeline()));

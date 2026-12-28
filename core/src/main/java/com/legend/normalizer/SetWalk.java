@@ -8,7 +8,7 @@ import com.legend.compiler.spec.BodyBuilder;
 import com.legend.error.CompileKind;
 import com.legend.error.LegendCompileException;
 import com.legend.error.ModelException;
-import com.legend.error.NotImplementedException;
+import com.legend.error.UnsupportedMappingException;
 import com.legend.model.ClassDefinition;
 import com.legend.model.ClassMapping;
 import com.legend.model.DatabaseDefinition;
@@ -17,8 +17,7 @@ import com.legend.model.FilterMapping;
 import com.legend.model.PoisonKey;
 import com.legend.model.PropertyMapping;
 import com.legend.model.RelationalOperation;
-import com.legend.model.SetBody;
-import com.legend.model.SetNode;
+import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.normalizer.JoinChainEmission.FromTable;
 import com.legend.protocol.TypeExpression;
 import java.util.LinkedHashMap;
@@ -91,7 +90,7 @@ final class SetWalk {
      *  record resolved it, its main table written, and read through its frame where that is a view.
      *  {@code sourceOverride}: a source the pipeline starts from that is no table, a view's frame. */
     SetWalk(BodyBuilder b, ResolvedSet resolved, ResolvedMapping md, Set<String> mapped,
-            @com.legend.base.Nullable SetNode sourceOverride) {
+            @com.legend.base.Nullable TypedSpec sourceOverride) {
         this.tree = resolved.read();
         this.rcm = tree.set();
         this.main = java.util.Objects.requireNonNull(tree.main(), "relational set without ~mainTable");
@@ -120,7 +119,7 @@ final class SetWalk {
      * decides first (a name found, a rule held, a refusal raised) and then, with a ledger, writes its part of the
      * pipeline. The set.
      */
-    SetBody run() {
+    TypedSpec run() {
         innerSource();
         return java.util.Objects.requireNonNull(passes(routes()));
     }
@@ -164,7 +163,7 @@ final class SetWalk {
     }
 
     /** The passes after the routes; the set where the walk builds, null where it only decides. */
-    private @com.legend.base.Nullable SetBody passes(ResolvedSet.Routed routes) {
+    private @com.legend.base.Nullable TypedSpec passes(ResolvedSet.Routed routes) {
         // pass 1: the lines' own chains. On a ~groupBy set only a value's are joined under the grouping: a class's
         // line navigates the grouped rows, on the group's key columns, and lite writes no other kind
         boolean grouped = !rcm.groupBy().isEmpty();
@@ -182,7 +181,7 @@ final class SetWalk {
         for (ResolvedSet.Chain chain : tree.inLines().carried()) {
             try {
                 navigation(chain, FromTable.YES);
-            } catch (NotImplementedException gap) {
+            } catch (UnsupportedMappingException gap) {
                 if (p == null || rcm.distinct() || grouped) {
                     throw gap;
                 }
@@ -239,7 +238,7 @@ final class SetWalk {
     }
 
     /** The grouping, then each line's value. */
-    private @com.legend.base.Nullable SetBody grouped(ResolvedSet.Routed routes, Set<String> joinKeys,
+    private @com.legend.base.Nullable TypedSpec grouped(ResolvedSet.Routed routes, Set<String> joinKeys,
             Set<String> lineSlots) {
         boolean grouped = !rcm.groupBy().isEmpty();
         List<PropertyMapping> pms = rcm.propertyMappings();
@@ -270,15 +269,15 @@ final class SetWalk {
                     if (!(pms.get(i) instanceof PropertyMapping.Join j)) {
                         continue;
                     }
-                    SetNode groups = p.expr;
+                    TypedSpec groups = p.expr;
                     int slots = p.aliasToTargetTable.size();
                     try {
                         if (j.joins().size() != 1) {
-                            throw new NotImplementedException("multi-hop Join PM '" + j.propertyName()
+                            throw new UnsupportedMappingException("multi-hop Join PM '" + j.propertyName()
                                     + "' on a ~groupBy class is not supported yet; mapping=" + md.qualifiedName());
                         }
                         chains(j, tree.lines().get(i), rcm.className(), tree.declared(), i, p, routes);
-                    } catch (NotImplementedException gap) {
+                    } catch (UnsupportedMappingException gap) {
                         p.withdraw(groups, slots);
                         unwritten(j, gap);
                     }
@@ -363,7 +362,7 @@ final class SetWalk {
             @com.legend.base.Nullable Held held) {
         String gap = tree.routes().gaps().get(property);
         if (gap != null) {
-            throw new NotImplementedException(gap);
+            throw new UnsupportedMappingException(gap);
         }
         return new JoinChainEmission.Navigated(held == null ? null : held.cls(), line.pin(),
                 tree.routes().several().get(property));
@@ -375,7 +374,7 @@ final class SetWalk {
             @com.legend.base.Nullable Pipeline p, ResolvedSet.Routed routes) {
         try {
             chains(pm, line, owner, declared, at, p, routes);
-        } catch (NotImplementedException gap) {
+        } catch (UnsupportedMappingException gap) {
             unwritten(pm, gap);
         }
     }
@@ -383,7 +382,7 @@ final class SetWalk {
     /** Lite cannot write {@code pm}: its property is refused with {@code gap}, where a query reads it. But the rows of
      *  a {@code ~distinct} set are told apart by what its lines read, and a group's aggregates are of the rows the joins
      *  under the grouping make, whichever line takes them: without such a line, the others' values are not known. */
-    private void unwritten(PropertyMapping pm, NotImplementedException gap) {
+    private void unwritten(PropertyMapping pm, UnsupportedMappingException gap) {
         if (p == null || rcm.distinct() || !rcm.groupBy().isEmpty() && joinsUnderAGrouping(pm)) {
             throw gap;
         }
@@ -490,7 +489,7 @@ final class SetWalk {
         if (p != null) {
             if (sub instanceof PropertyMapping.Join j && p.aliasToTargetTable.containsKey(j.propertyName())
                     && !line.unbound() && !inner.equals(p.navSlotOwner.get(j.propertyName()))) {
-                unwritten(sub, new NotImplementedException(kind + " sub-PM '" + j.propertyName()
+                unwritten(sub, new UnsupportedMappingException(kind + " sub-PM '" + j.propertyName()
                         + "' collides with an existing pipeline slot of the same name" + rest + " Mapping="
                         + md.qualifiedName()));
                 return;
@@ -507,7 +506,7 @@ final class SetWalk {
             @com.legend.base.Nullable Pipeline p, ResolvedSet.Routed routes) {
         if (!(oe.fallback() instanceof PropertyMapping.Join)) {
             if (p != null) {
-                throw new NotImplementedException("OtherwiseEmbedded PM '" + oe.propertyName() + "' fallback kind "
+                throw new UnsupportedMappingException("OtherwiseEmbedded PM '" + oe.propertyName() + "' fallback kind "
                         + oe.fallback().getClass().getSimpleName() + " not supported (Join only). Mapping="
                         + md.qualifiedName());
             }
@@ -521,7 +520,7 @@ final class SetWalk {
         }
         boolean targetMapped = mapped.contains(nr.name());
         if (p != null && !targetMapped) {
-            throw new NotImplementedException("OtherwiseEmbedded PM '" + oe.propertyName() + "' target class '"
+            throw new UnsupportedMappingException("OtherwiseEmbedded PM '" + oe.propertyName() + "' target class '"
                     + nr.name() + "' is not mapped; mapping=" + md.qualifiedName());
         }
         // the fallback's set is a pin the navigation carries (a route into that set's function); an unmapped
@@ -538,7 +537,7 @@ final class SetWalk {
 
     /** What a line's value is written with: the row the instance is made from, what an expression over it is written by,
      *  the table a column that names none reads, the pipeline. */
-    private record Writing(SetNode row, RelOpTranslator over, String defaultTable, Pipeline pipeline) {
+    private record Writing(TypedSpec row, RelOpTranslator over, String defaultTable, Pipeline pipeline) {
     }
 
     private static boolean enumerated(PropertyMapping pm) {
@@ -564,7 +563,7 @@ final class SetWalk {
 
     /** What lite could not write of {@code pm}'s part of the pipeline, raised where its value is written. */
     private static void requireWritten(PropertyMapping pm, @com.legend.base.Nullable Writing w) {
-        NotImplementedException gap = w == null ? null : w.pipeline().gapOf(pm);
+        UnsupportedMappingException gap = w == null ? null : w.pipeline().gapOf(pm);
         if (gap != null) {
             throw gap;
         }
@@ -578,16 +577,16 @@ final class SetWalk {
      * {@code stored} the column it reads; {@code declared}: what {@code owner} declares of the lines, null where
      * the model has no such class.
      */
-    private @com.legend.base.Nullable SetNode value(PropertyMapping pm, ResolvedSet.Line line,
+    private @com.legend.base.Nullable TypedSpec value(PropertyMapping pm, ResolvedSet.Line line,
             DatabaseDefinition.@com.legend.base.Nullable RelationColumn stored, String owner,
             @com.legend.base.Nullable Declared declared, int at,
             @com.legend.base.Nullable Writing w) {
         requireWritten(pm, w);
-        SetNode read = read(pm, line, stored, owner, declared, at, w);
+        TypedSpec read = read(pm, line, stored, owner, declared, at, w);
         return read == null || w == null ? null : throughBinding(read, line, owner, declared, w);
     }
 
-    private static SetNode throughBinding(SetNode read, ResolvedSet.Line line, String owner,
+    private static TypedSpec throughBinding(TypedSpec read, ResolvedSet.Line line, String owner,
             @com.legend.base.Nullable Declared declared, Writing w) {
         BoundDocument.Shape document = MappingNormalizer.document(line, owner, declared);
         return document == null ? read : BoundDocument.instance(w.pipeline().b, document, read);
@@ -596,18 +595,18 @@ final class SetWalk {
     /** A line of a {@code ~groupBy} set: the grouped row's column of its name (a navigation's slot), which holds
      *  an enumeration's code, decoded here. A line that is neither a key nor an aggregate has no column: it reads
      *  one of its own name, which the typer refuses on it. */
-    private SetNode groupedValue(PropertyMapping pm, ResolvedSet.Line line, String owner,
+    private TypedSpec groupedValue(PropertyMapping pm, ResolvedSet.Line line, String owner,
             @com.legend.base.Nullable Declared declared, int at, Writing w) {
         requireWritten(pm, w);
-        SetNode read = w.pipeline().b.read(w.row(),
+        TypedSpec read = w.pipeline().b.read(w.row(),
                 w.pipeline().groupedColumns.getOrDefault(pm.propertyName(), pm.propertyName()));
         return throughBinding(!enumerated(pm) ? read : decoded(enumeration(line), pm, owner, read, w), line, owner,
                 declared, w);
     }
 
     /** {@code read}, a store's code, as the enumeration mapping {@code em} of line {@code pm} gives it. */
-    private SetNode decoded(@com.legend.base.Nullable EnumerationMapping em, PropertyMapping pm, String owner,
-            SetNode read, Writing w) {
+    private TypedSpec decoded(@com.legend.base.Nullable EnumerationMapping em, PropertyMapping pm, String owner,
+            TypedSpec read, Writing w) {
         if (em == null) {
             throw new IllegalStateException("an enum-mapped property '" + pm.propertyName() + "' of a class the model"
                     + " lacks, '" + owner + "'; mapping=" + md.qualifiedName());
@@ -636,7 +635,7 @@ final class SetWalk {
         return MappingNormalizer.truth(stored);
     }
 
-    private @com.legend.base.Nullable SetNode read(PropertyMapping pm, ResolvedSet.Line line,
+    private @com.legend.base.Nullable TypedSpec read(PropertyMapping pm, ResolvedSet.Line line,
             DatabaseDefinition.@com.legend.base.Nullable RelationColumn stored, String owner,
             @com.legend.base.Nullable Declared declared, int at,
             @com.legend.base.Nullable Writing w) {
@@ -680,7 +679,7 @@ final class SetWalk {
                 }
                 BodyBuilder b = w.pipeline().b;
                 String alias = JoinChainEmission.slotFor(w.pipeline(), java.util.Objects.requireNonNull(line.chain()));
-                SetNode read = w.over().with(java.util.Objects.requireNonNull(
+                TypedSpec read = w.over().with(java.util.Objects.requireNonNull(
                         w.pipeline().aliasToTargetTable.get(alias)), b.read(w.row(), alias))
                         .value(truth(declared, at) ? RelOpTranslator.truths(terminal) : terminal);
                 // read as the declared property with no cast (an Integer property over a DOUBLE column gives
@@ -697,7 +696,7 @@ final class SetWalk {
             case PropertyMapping.OtherwiseEmbedded oe -> {
                 // the partial instance beside the fallback's navigation, which pass 1 wrote under the property's
                 // name
-                SetNode partial = embedded(oe.propertyName(), oe.embedded(), line, owner, declared, at,
+                TypedSpec partial = embedded(oe.propertyName(), oe.embedded(), line, owner, declared, at,
                         null, null, w);
                 yield partial == null || w == null ? null : w.pipeline().b.exact(Pure.Lite.OTHERWISE, partial,
                         w.pipeline().b.read(w.row(), oe.propertyName()));
@@ -710,7 +709,7 @@ final class SetWalk {
      *  declared one, whose own properties the declared class lacks), which declares of them what {@code spliced}
      *  holds. Its lines' chains are the set's own (pass 1). The property is line {@code at}'s of a run of lines of
      *  {@code owner}, of which {@code owner} declares {@code declared}. */
-    private @com.legend.base.Nullable SetNode embedded(String property, List<PropertyMapping> subs,
+    private @com.legend.base.Nullable TypedSpec embedded(String property, List<PropertyMapping> subs,
             ResolvedSet.Line holder, String owner, @com.legend.base.Nullable Declared declared, int at,
             @com.legend.base.Nullable String innerOverride, @com.legend.base.Nullable Declared spliced,
             @com.legend.base.Nullable Writing w) {
@@ -731,7 +730,7 @@ final class SetWalk {
                     inner, block, false) ? w : null;
             // a navigation reads the slot pass 1 wrote; to a class no set maps there is no instance to read
             if (into != null && sub instanceof PropertyMapping.Join j && holder.subs().get(i).unbound()) {
-                into.pipeline().unwritten(j, new NotImplementedException("Embedded sub-PM '"
+                into.pipeline().unwritten(j, new UnsupportedMappingException("Embedded sub-PM '"
                         + j.propertyName() + "' on '" + property + "' is a class-typed Join to an UNMAPPED target"
                         + " class \u2014 no instance to bind. Mapping=" + md.qualifiedName()));
             }
@@ -746,7 +745,7 @@ final class SetWalk {
     /** An Inline splice's instance: the set the line's resolution found, exactly one across the include closure
      *  and of the declared class or a subclass, never splicing itself: an Inline reference is the one way an
      *  embedded block can return to itself, told by set id. */
-    private @com.legend.base.Nullable SetNode inline(PropertyMapping.InlineEmbedded ie, ResolvedSet.Line line,
+    private @com.legend.base.Nullable TypedSpec inline(PropertyMapping.InlineEmbedded ie, ResolvedSet.Line line,
             String owner, @com.legend.base.Nullable Declared declared, int at,
             @com.legend.base.Nullable Writing w) {
         ResolvedSet.Splice splice = java.util.Objects.requireNonNull(line.splice());

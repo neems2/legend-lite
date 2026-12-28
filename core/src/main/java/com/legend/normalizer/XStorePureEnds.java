@@ -6,15 +6,16 @@ package com.legend.normalizer;
 import com.legend.builtin.Pure;
 import com.legend.compiler.ModelBuilder;
 import com.legend.compiler.SynthFqn;
-import com.legend.error.NotImplementedException;
+import com.legend.error.UnsupportedMappingException;
 import com.legend.model.AssociationDefinition;
 import com.legend.model.AssociationMapping;
 import com.legend.model.ClassMapping;
 import com.legend.model.FunctionDefinition;
 import com.legend.model.MappingDefinition.AssociationBinding.Ends;
 import com.legend.protocol.Multiplicity;
-import com.legend.model.SetNode;
+import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.BodyBuilder;
+import com.legend.compiler.spec.RowView;
 import com.legend.model.SynthHat;
 import com.legend.protocol.TypeExpression;
 import com.legend.protocol.spec.AppliedFunction;
@@ -148,7 +149,7 @@ final class XStorePureEnds {
      * direction-agreement rules as the column-space emission, condition
      * kept over the end classes with set-local reads marked.
      */
-    static SetNode linked(BodyBuilder b, ResolvedMapping md,
+    static TypedSpec linked(BodyBuilder b, ResolvedMapping md,
             AssociationMapping.Cross xs, ResolvedAssociation.Cross resolved,
             boolean selfAssoc, ResolvedEnd endA, ResolvedEnd endB) {
         List<AssociationMapping.Cross.XStoreProperty> lines = xs.propertyMappings2();
@@ -169,7 +170,7 @@ final class XStorePureEnds {
         // testPersonToFirmUsingFromProject's XStore plan equals its single-store plan): $this and $that are
         // the oriented rows, a property an end's SET declares as a local (+p) its marker
         return b.linkedAsWritten(endA.setId(), endB.setId(), (src, tgt) -> {
-            Map<String, BodyBuilder.View> views = new LinkedHashMap<>();
+            Map<String, RowView> views = new LinkedHashMap<>();
             views.put("this", view(b, thatFirst ? tgt : src, thisEnd));
             views.put("that", view(b, thatFirst ? src : tgt, thatEnd));
             return b.written(lines.get(0).expression(), views);
@@ -178,15 +179,15 @@ final class XStorePureEnds {
 
     /** The view of an end's row in the property-space condition: the row itself, a property the end's SET declares
      *  as a local ({@code +p}) the {@code legacyLocalProperty} marker over it. */
-    private static BodyBuilder.View view(BodyBuilder b, SetNode row, ResolvedEnd end) {
+    private static RowView view(BodyBuilder b, TypedSpec row, ResolvedEnd end) {
         // NOTE (batch 110 probe): the marker is Any-typed, so an ORDERING comparison over a +prop on this route
         // does not type (lessThan(Any, Integer)); a cast to the declared local type was tried and regressed six
         // XStore Pure-end tests — the typed-local read is an open leg of route A
-        Map<String, SetNode> locals = new LinkedHashMap<>();
+        Map<String, java.util.function.Supplier<TypedSpec>> locals = new LinkedHashMap<>();
         for (String local : end.locals()) {
-            locals.put(local, b.exact(Pure.Lite.LEGACY_LOCAL_PROPERTY, row, b.text(local)));
+            locals.put(local, () -> b.exact(Pure.Lite.LEGACY_LOCAL_PROPERTY, row, b.text(local)));
         }
-        return b.whole(row, locals);
+        return RowView.of(row, locals);
     }
 
     private static Map<String, String> locals(ResolvedEnd end) {
@@ -210,7 +211,7 @@ final class XStorePureEnds {
         Stated first = lines.get(0);
         for (Stated line : lines) {
             if (!sameCondition(line.written(), line.of(), first.written(), first.of())) {
-                throw new NotImplementedException(
+                throw new UnsupportedMappingException(
                         "XStore association '" + assocName
                         + "' has direction-specific conditions; a single"
                         + " shared predicate is required for now (mapping="

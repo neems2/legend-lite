@@ -145,48 +145,16 @@ final class NewChecker {
                 com.legend.compiler.spec.typed.Evaluation.of(ni), env);
     }
 
-    /** The instance a relational set builds from one row of type {@code row}, from the set's record: each line bound
-     *  as a construction written in Pure binds it, its value typed as the node it is. */
-    static TypedSpec ofSet(Typer t, com.legend.model.SetBody set, Type.RelationType row, Env env) {
-        String classFqn = set.classFqn();
+    /** An instance a mapping builds: each of {@code lines} bound as a construction written in Pure binds it, one more
+     *  for a property given twice. */
+    static TypedSpec of(Typer t, String classFqn, java.util.List<BodyBuilder.Field> lines, Env env) {
         Map<String, TypedSpec> properties = new LinkedHashMap<>();
         requireClass(t, classFqn);
-        for (com.legend.model.SetBody.Line line : set.lines()) {
-            bind(t, classFqn, line.property(), line.local(), written(line.value()),
-                    () -> value(t, line.value(), env), properties, env);
+        for (BodyBuilder.Field line : lines) {
+            bind(t, classFqn, line.name(), line.local(), line.shown(), line::value, properties, env);
         }
         return made(t, classFqn, java.util.List.of(), properties,
-                com.legend.compiler.spec.typed.Evaluation.of(set.construction()), env);
-    }
-
-    /** The instance a construction among a set's nodes builds, each binding typed as the node it is. */
-    static TypedSpec ofMade(Typer t, com.legend.model.SetNode.Made made, Env env) {
-        String classFqn = made.className();
-        if (JsonChecker.isArray(t, classFqn)) {
-            return SetTyper.direct(t, JsonChecker.array(made), env);
-        }
-        Map<String, TypedSpec> properties = new LinkedHashMap<>();
-        requireClass(t, classFqn);
-        for (com.legend.model.SetNode.Bound bound : made.properties()) {
-            bind(t, classFqn, bound.name(), bound.isLocal(), written(bound.value()),
-                    () -> value(t, bound.value(), env), properties, env);
-        }
-        return made(t, classFqn, java.util.List.of(), properties,
-                com.legend.compiler.spec.typed.Evaluation.of(made), env);
-    }
-
-    /** A binding's value typed as the node it is: an expression a person wrote as a record's field is
-     *  ({@link Typer#synthRecordField}). */
-    private static TypedSpec value(Typer t, com.legend.model.SetNode value, Env env) {
-        return value instanceof com.legend.model.SetNode.Pure user && user.views().isEmpty()
-                ? t.synthRecordField(t.takenUp(user.written()), env) : SetTyper.direct(t, value, env);
-    }
-
-    /** What a refusal of {@code value} shows: the expression a person wrote; null for a node the normalizer built,
-     *  which its property names. */
-    private static com.legend.protocol.spec.@com.legend.base.Nullable ValueSpecification written(
-            com.legend.model.SetNode value) {
-        return value instanceof com.legend.model.SetNode.Pure user ? user.written() : null;
+                com.legend.compiler.spec.typed.Evaluation.synthesized(), env);
     }
 
     private static void requireClass(Typer t, String classFqn) {
@@ -196,7 +164,8 @@ final class NewChecker {
     }
 
     /** One binding of a construction of {@code classFqn}, typed ({@code typed}) and put among {@code properties}.
-     *  {@code written}: what a refusal of the value shows ({@link #written}). */
+     *  {@code written}: what a refusal of the value shows, the expression a person wrote; null where lite wrote it,
+     *  and its property names it. */
     private static void bind(Typer t, String classFqn, String name, boolean local,
             com.legend.protocol.spec.@com.legend.base.Nullable ValueSpecification written,
             java.util.function.Supplier<TypedSpec> typed, Map<String, TypedSpec> properties, Env env) {

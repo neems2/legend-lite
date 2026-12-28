@@ -3,16 +3,18 @@
 
 package com.legend.compiler.spec;
 
+import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.model.FunctionBody;
 
 /**
  * The body of a function lite writes itself: what writes it. The type-checker runs it where it compiles the function
- * ({@link SpecCompiler#compile}), so a function nothing compiles is not written.
+ * ({@link SpecCompiler#compile}), with its own rules to write with, so the body is written and typed in one walk, and a
+ * function nothing compiles is not written.
  */
 @FunctionalInterface
 public interface BodyWriter extends FunctionBody.Generated {
 
-    /** The body, written with {@code b}. Raises what lite cannot write, and what the load met where the body reads
-     *  it. */
-    FunctionBody write(BodyBuilder b);
+    /** The body, written with {@code b}. Raises what lite cannot write
+     *  ({@link com.legend.error.UnsupportedMappingException}), and what the load met where the body reads it. */
+    TypedSpec write(BodyBuilder b);
 }

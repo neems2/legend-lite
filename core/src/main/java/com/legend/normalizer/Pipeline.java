@@ -4,7 +4,7 @@ package com.legend.normalizer;
 
 import com.legend.compiler.ModelBuilder.IndexedJoin;
 import com.legend.compiler.spec.BodyBuilder;
-import com.legend.model.SetNode;
+import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.model.JoinChainElement;
 import com.legend.model.PropertyMapping;
 import java.util.HashSet;
@@ -18,7 +18,7 @@ import java.util.Set;
  * {@code join} slot) or a class-instance slot ({@code legacyNavigate}).
  */
 final class Pipeline {
-    SetNode expr;
+    TypedSpec expr;
     final Map<String, String> aliasToTargetTable = new LinkedHashMap<>();
     final Set<String> classSlots = new HashSet<>();
     /** The slot of each physical sub-row hop: chains that begin with the same joins share their hops, and a chain is
@@ -38,10 +38,10 @@ final class Pipeline {
      *  it is computed into beneath the distinct. */
     final Map<PropertyMapping, String> distinctValues = new java.util.IdentityHashMap<>();
     /** What lite cannot write of a line's own part of the pipeline: its value is refused with it. */
-    private final Map<PropertyMapping, com.legend.error.NotImplementedException> unwritten =
+    private final Map<PropertyMapping, com.legend.error.UnsupportedMappingException> unwritten =
             new java.util.IdentityHashMap<>(1);
     /** What lite cannot write of a hop an expression takes: what reads past it is refused with it. */
-    private final Map<Step, com.legend.error.NotImplementedException> unreached = new java.util.HashMap<>(0);
+    private final Map<Step, com.legend.error.UnsupportedMappingException> unreached = new java.util.HashMap<>(0);
     /** Nav-slot OWNER class (property name -> owning class FQN): the
      * collision guards fire only across DIFFERENT owners — same-owner
      * same-name routed siblings dedup into one routed navigate
@@ -91,12 +91,12 @@ final class Pipeline {
     /** What its rows, and all that reads them, are written with. */
     final BodyBuilder b;
 
-    Pipeline(BodyBuilder b, SetNode expr, LiftedViews views, SynthesizedNames.Section names,
+    Pipeline(BodyBuilder b, TypedSpec expr, LiftedViews views, SynthesizedNames.Section names,
             StoreRelation main, @com.legend.base.Nullable Map<String, String> groupKeys) {
         this(b, expr, false, views, names, main, groupKeys);
     }
 
-    private Pipeline(BodyBuilder b, SetNode expr, boolean ofView, LiftedViews views, SynthesizedNames.Section names,
+    private Pipeline(BodyBuilder b, TypedSpec expr, boolean ofView, LiftedViews views, SynthesizedNames.Section names,
             StoreRelation main, @com.legend.base.Nullable Map<String, String> groupKeys) {
         this.b = b;
         this.groupKeys = groupKeys;
@@ -108,7 +108,7 @@ final class Pipeline {
     }
 
     /** A VIEW's relation pipeline. */
-    static Pipeline forView(BodyBuilder b, SetNode expr, LiftedViews views, StoreRelation root) {
+    static Pipeline forView(BodyBuilder b, TypedSpec expr, LiftedViews views, StoreRelation root) {
         return new Pipeline(b, expr, true, views, views.names(root.db()), root, null);
     }
 
@@ -119,17 +119,17 @@ final class Pipeline {
     }
 
     /** Line {@code pm}'s own part of the pipeline is one lite cannot write. */
-    void unwritten(PropertyMapping pm, com.legend.error.NotImplementedException gap) {
+    void unwritten(PropertyMapping pm, com.legend.error.UnsupportedMappingException gap) {
         unwritten.putIfAbsent(pm, gap);
     }
 
     /** What lite could not write of line {@code pm}'s own part of the pipeline; null where it wrote it. */
-    @com.legend.base.Nullable com.legend.error.NotImplementedException gapOf(PropertyMapping pm) {
+    @com.legend.base.Nullable com.legend.error.UnsupportedMappingException gapOf(PropertyMapping pm) {
         return unwritten.isEmpty() ? null : unwritten.get(pm);
     }
 
     /** An expression over the rows takes {@code chain}, whose first hop that has no slot is one lite cannot write. */
-    void unreached(ResolvedSet.Chain chain, com.legend.error.NotImplementedException gap) {
+    void unreached(ResolvedSet.Chain chain, com.legend.error.UnsupportedMappingException gap) {
         navigates(chain);
         String slot = null;
         for (IndexedJoin join : chain.joins()) {
@@ -148,7 +148,7 @@ final class Pipeline {
     }
 
     /** Takes back what was written since the pipeline was {@code before} and had {@code slots} slots. */
-    void withdraw(SetNode before, int slots) {
+    void withdraw(TypedSpec before, int slots) {
         expr = before;
         for (String slot : List.copyOf(aliasToTargetTable.keySet()).subList(slots, aliasToTargetTable.size())) {
             aliasToTargetTable.remove(slot);
@@ -170,15 +170,15 @@ final class Pipeline {
             Step step = at < chain.joins().size() ? new Step(slot, chain.joins().get(at)) : null;
             slot = step == null ? null : slotOfStep.get(step);
             if (slot == null) {
-                com.legend.error.NotImplementedException gap = step == null ? null : unreached.get(step);
+                com.legend.error.UnsupportedMappingException gap = step == null ? null : unreached.get(step);
                 throw gap != null ? gap : notHoisted(chain.written());
             }
         }
         return java.util.Objects.requireNonNull(slot, "a chain has a hop");
     }
 
-    private static com.legend.error.NotImplementedException notHoisted(List<JoinChainElement> chain) {
-        return new com.legend.error.NotImplementedException("join chain " + chain.stream()
+    private static com.legend.error.UnsupportedMappingException notHoisted(List<JoinChainElement> chain) {
+        return new com.legend.error.UnsupportedMappingException("join chain " + chain.stream()
                 .map(JoinChainElement::joinName).toList()
                 + " was never emitted on this pipeline — the expression"
                 + " navigates a join that was not hoisted as a slot");
@@ -189,10 +189,10 @@ final class Pipeline {
      * What an expression over one of these rows is written by: it reads the main table from the row, and a table a
      * join carries from the join's slot. As the rows are now: what is joined later is not in its reach.
      */
-    java.util.function.Function<SetNode, RelOpTranslator> reading() {
+    java.util.function.Function<TypedSpec, RelOpTranslator> reading() {
         Map<String, String> slots = slotOfTable();
         return row -> {
-            Map<String, SetNode> tables = new LinkedHashMap<>();
+            Map<String, TypedSpec> tables = new LinkedHashMap<>();
             tables.put(main.table(), row);
             slots.forEach((table, slot) -> tables.putIfAbsent(table, b.read(row, slot)));
             return new RelOpTranslator(b, tables, null, row, view());
@@ -200,14 +200,14 @@ final class Pipeline {
     }
 
     /** {@link #reading}, of the row {@code row}. */
-    RelOpTranslator over(SetNode row) {
+    RelOpTranslator over(TypedSpec row) {
         return reading().apply(row);
     }
 
     /** The same of the condition of a filter through joins: {@code found}, the row the last of them found, is
      *  {@code of}'s row, and what the condition calls its target. */
-    RelOpTranslator over(SetNode row, String of, SetNode found) {
-        Map<String, SetNode> tables = new LinkedHashMap<>();
+    RelOpTranslator over(TypedSpec row, String of, TypedSpec found) {
+        Map<String, TypedSpec> tables = new LinkedHashMap<>();
         tables.put(of, found);
         tables.putIfAbsent(main.table(), row);
         slotOfTable().forEach((table, slot) -> tables.putIfAbsent(table, b.read(row, slot)));

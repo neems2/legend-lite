@@ -210,17 +210,24 @@ public final class SpecCompiler {
         return unwritten.get(fn);
     }
 
-    /** The body {@code writer} writes. What lite does not support of it is said of the function: a query that needs
-     *  a set lite cannot write is refused as that set's. */
-    private com.legend.model.FunctionBody written(TypedFunction fn, BodyWriter writer) {
+    /** The body {@code writer} writes in {@code scope}. What lite does not support of it is said of the function: a
+     *  query that needs a set lite cannot write is refused as that set's. */
+    private TypedSpec written(TypedFunction fn, BodyWriter writer, Env scope) {
         RuntimeException refusal = unwritten.get(fn);
         if (refusal == null) {
             try {
-                return writer.write(new BodyBuilder());
-            } catch (com.legend.error.NotImplementedException | com.legend.error.ModelException met) {
-                refusal = met;
-                unwritten.put(fn, met);
+                return writer.write(new BodyBuilder(typer, scope));
+            } catch (com.legend.error.UnsupportedMappingException gap) {
+                refusal = gap;
+            } catch (com.legend.error.ModelException mistake) {
+                if (mistake.phase() == com.legend.error.LegendCompileException.Phase.TYPE
+                        || M2mChecks.ofAValue(mistake)) {
+                    // of what the body says, which was written
+                    throw mistake;
+                }
+                refusal = mistake;
             }
+            unwritten.put(fn, refusal);
         }
         com.legend.model.FunctionDefinition.Synthesized from =
                 fn.definition() instanceof com.legend.model.FunctionDefinition of ? of.synthesizedFrom() : null;
@@ -398,29 +405,15 @@ public final class SpecCompiler {
 
 
     /** {@code refused}: a set's function's refusals, added as the typer writes each; null for any other
-     *  function. A body the normalizer built is typed from its nodes ({@link SetTyper}, {@link SetChecker}). */
+     *  function. */
     private CompiledFunction checkBody(TypedFunction fn, @com.legend.base.Nullable List<TypedRefusal> refused) {
-        // a view lite did not write has no body to type: what needs it meets the wall (a gap of lite's, or the
-        // model's error raised at run)
-        RuntimeException wall = com.legend.compiler.spec.typed.TypedViewRelation.wallOf(fn);
-        if (wall != null) {
-            throw wall;
-        }
         if (fn.body().isEmpty()) {
             throw new TypeInferenceException(
                     "cannot type-check '" + fn.qualifiedName() + "': it has no body (native or dependency)");
         }
         Env scope = scopeOf(fn, refused);
-        com.legend.model.FunctionBody held = fn.body().get();
-        if (held instanceof BodyWriter writer) {
-            held = written(fn, writer);
-        }
-        if (held instanceof com.legend.model.SetBody set) {
-            TypedSpec rows = SetTyper.direct(typer, set.rows(), scope);
-            return new CompiledFunction(fn, List.of(returning(fn, SetChecker.check(typer, set, rows, scope))));
-        }
-        if (held instanceof com.legend.model.NodeBody nodes) {
-            return new CompiledFunction(fn, List.of(returning(fn, SetTyper.direct(typer, nodes.expression(), scope))));
+        if (fn.body().get() instanceof BodyWriter writer) {
+            return new CompiledFunction(fn, List.of(returning(fn, written(fn, writer, scope))));
         }
         List<ValueSpecification> body = typer.bodyOf(fn);
         if (body.isEmpty()) {
@@ -883,20 +876,24 @@ public final class SpecCompiler {
             }));
         }
         // neither upstream compiler looks inside a view's column, so its lifted function is typed on lite's edition
-        // alone, and on none for a view lite did not lift, whose function has no body. Named by the index's views,
+        // alone, where an error of the model that stops its writing is the database's. Named by the index's views,
         // never by its functions, which would expand every mapping to list them
         ctx.index().ifPresent(index -> index.databases().forEach(db ->
                 index.viewsOf(db.qualifiedName()).forEach(view -> {
                     String fqn = view.lift().fqn();
-                    RuntimeException wall = null;
-                    for (TypedFunction f : ctx.findFunction(fqn)) {
-                        wall = wall != null ? wall : com.legend.compiler.spec.typed.TypedViewRelation.wallOf(f);
-                    }
-                    if (!everyFunction || wall != null) {
+                    if (!everyFunction) {
                         untyped.add(fqn);
+                        return;
                     }
-                    if (wall != null && counts(wall, everyFunction)) {
-                        failures.putIfAbsent(db.qualifiedName(), wall);
+                    for (TypedFunction f : ctx.findFunction(fqn)) {
+                        RuntimeException refusal = unwritten(f);
+                        if (refusal != null) {
+                            untyped.add(fqn);
+                            if (counts(refusal, true)) {
+                                failures.putIfAbsent(db.qualifiedName(), refusal);
+                            }
+                            return;
+                        }
                     }
                 })));
         return untyped;
@@ -1103,9 +1100,12 @@ public final class SpecCompiler {
                     values.get(values.size() - 1).info().type(),
                     com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_MANY));
         }
-        for (java.util.Map.Entry<String, com.legend.model.SetNode.View> view : program.views().entrySet()) {
-            scope = scope.withView(view.getKey(), SetTyper.direct(typer, view.getValue().row(), scope).info(),
-                    view.getValue());
+        BodyBuilder b = new BodyBuilder(typer, scope);
+        for (java.util.Map.Entry<String, java.util.Map<String, String>> held : program.reads().entrySet()) {
+            java.util.Map<String, java.util.function.Supplier<TypedSpec>> reads = new java.util.LinkedHashMap<>();
+            held.getValue().forEach((property, parameter) -> reads.put(property, () -> b.parameter(parameter)));
+            TypedSpec instance = b.parameter(held.getKey());
+            scope = scope.withView(held.getKey(), instance.info(), RowView.of(instance, reads));
         }
         java.util.Set<ValueSpecification> islandStatements = java.util.Collections.newSetFromMap(
                 new java.util.IdentityHashMap<>());
@@ -1116,11 +1116,13 @@ public final class SpecCompiler {
         return statements(islandPrograms(read, islandStatements), scope, islandStatements);
     }
 
-    /** A node a mapping's record states for a check of its own ({@link com.legend.model.SetNode}), typed in no
-     *  scope. */
-    public TypedSpec typeNode(com.legend.model.SetNode node) {
+    /** The rows of the relation {@code line} is over, each mapped to what the line reads of it. */
+    TypedSpec typeLine(com.legend.model.MappingExpansion.RelationTyping line) {
         com.legend.base.RunScope.planning("type a spec");
-        return SetTyper.direct(typer, node, Env.empty());
+        BodyBuilder b = new BodyBuilder(typer, Env.empty());
+        return b.map(b.written(line.relation()), line.row(), row -> line.expression() != null
+                ? b.written(line.expression(), row)
+                : b.read(row, java.util.Objects.requireNonNull(line.column(), "a line reads a column or an expression")));
     }
 
     /** {@code code} as this compiler's edition reads it ({@link Typer#takenUp}). */

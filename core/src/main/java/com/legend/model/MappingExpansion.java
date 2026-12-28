@@ -95,17 +95,17 @@ public interface MappingExpansion {
     /**
      * A program the type-checker types ({@code SpecCompiler.typeProgram}): {@code statements}, written by a person in
      * a mapping, read with each of {@code parameters} in scope at its declared type and multiplicity, each of
-     * {@code derived} at the type of the values another program gives, and each of {@code views} a parameter whose
-     * properties a set reads its own way ({@link SetNode.View}). Stated as data: no Pure is built around the
-     * statements to say what they read, and none of them is re-written.
+     * {@code derived} at the type of the values another program gives; {@code reads} names, of a parameter, each
+     * property that another of the parameters stands for. Stated as data: no Pure is built around the statements to
+     * say what they read, and none of them is re-written.
      */
     record Program(List<FunctionDefinition.ParameterDefinition> parameters, List<Derived> derived,
-            java.util.Map<String, SetNode.View> views,
+            java.util.Map<String, java.util.Map<String, String>> reads,
             List<com.legend.protocol.spec.ValueSpecification> statements) {
         public Program {
             parameters = List.copyOf(parameters);
             derived = List.copyOf(derived);
-            views = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(views));
+            reads = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(reads));
             statements = List.copyOf(statements);
         }
 
@@ -186,21 +186,24 @@ public interface MappingExpansion {
     /**
      * Each property a relation-function set of the mapping maps (its columns, an embedded column's too), as
      * legend-engine's MappingValidator and legend-pure's RelationFunctionInstanceSetImplementationValidator check it:
-     * {@code program}, the set's relation mapped by a lambda over its row ({@code src}) whose body reads the
-     * property's column or expression, and {@code declared}, the property's multiplicity, which must subsume the
-     * body's ({@code compiler.spec.RelationFunctionChecks}).
+     * {@code declared}, the property's multiplicity, must subsume that of what the property's line reads of a row of
+     * the set's relation ({@code compiler.spec.RelationFunctionChecks}).
      */
     List<RelationTyping> relationTypings();
 
-    /** One property of a relation-function set: its program and its declared multiplicity. {@code ownRead}: the
-     *  line's column is read by no other program (a line read through a Binding, which the set's function leaves
-     *  out), so a program that does not type is the line's own refusal, never left to the set's function. */
+    /** One property of a relation-function set: its declared multiplicity, and what its line reads of a row (named
+     *  {@code row}) of {@code relation}, the set's: a {@code column}, or an {@code expression} over the row.
+     *  {@code ownRead}: nothing else reads the line (one read through a Binding, which the set's function leaves out),
+     *  so what does not type is the line's own refusal, never left to the set's function. */
     record RelationTyping(String property, com.legend.protocol.Multiplicity.Concrete declared,
-            SetNode program, boolean ownRead) {
+            com.legend.protocol.spec.ValueSpecification relation, String row,
+            @com.legend.base.Nullable String column,
+            com.legend.protocol.spec.@com.legend.base.Nullable ValueSpecification expression, boolean ownRead) {
         public RelationTyping {
             Objects.requireNonNull(property, "property");
             Objects.requireNonNull(declared, "declared");
-            Objects.requireNonNull(program, "program");
+            Objects.requireNonNull(relation, "relation");
+            Objects.requireNonNull(row, "row");
         }
     }
 }

@@ -2,13 +2,13 @@
 
 package com.legend.normalizer;
 
-import com.legend.model.SetNode;
+import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.BodyBuilder;
 import com.legend.builtin.DynaFn;
 import com.legend.compiler.ModelBuilder;
 import com.legend.compiler.ModelBuilder.IndexedJoin;
 import com.legend.error.CatalogFeature;
-import com.legend.error.NotImplementedException;
+import com.legend.error.UnsupportedMappingException;
 import com.legend.model.ClassMapping;
 import com.legend.model.DatabaseDefinition;
 import com.legend.model.FilterMapping;
@@ -167,7 +167,12 @@ final class JoinChainEmission {
             if (prevAlias == null) {
                 collectColumnsOf(p.main.table(), joinCond, p.joinKeys);
             }
-            if (p.groupKeys != null && emitNavigate && several == null) {
+            if (p.groupKeys != null && propName != null) {
+                if (!emitNavigate || several != null) {
+                    throw GroupBySynthesis.notOneLink(propName, Objects.requireNonNull(md));
+                }
+                GroupBySynthesis.requireKeys(joinCond, p.main.table(), p.groupKeys, propName,
+                        Objects.requireNonNull(md));
                 link = joinCond;
                 joinCond = GroupBySynthesis.overKeys(joinCond, p.main.table(), p.groupKeys);
             }
@@ -195,15 +200,14 @@ final class JoinChainEmission {
             prevTable = targetTable;
             prevAlias = slot;
         }
-        if (pipeline != null && pipeline.groupKeys != null && propName != null) {
-            GroupBySynthesis.requireKeys(link, pipeline.main.table(), pipeline.groupKeys, propName,
-                    Objects.requireNonNull(md));
+        if (pipeline != null && pipeline.groupKeys != null && propName != null && link == null) {
+            throw GroupBySynthesis.notOneLink(propName, Objects.requireNonNull(md));
         }
     }
 
     /** The rows a hop of {@code db} lands on. */
-    private static SetNode rows(Pipeline p, String db, Landing.Place place) {
-        return place.view() != null ? p.views.body(place.view()) : p.b.table(db, place.table());
+    private static TypedSpec rows(Pipeline p, String db, Landing.Place place) {
+        return place.view() != null ? p.views.rows(p.b, place.view()) : p.b.table(db, place.table());
     }
 
     /** One physical hop's join: from the table it leaves, in the row itself or in the sub-row {@code fromAlias}, to
@@ -212,18 +216,18 @@ final class JoinChainEmission {
             @com.legend.base.Nullable String fromAlias, String toTable, RelOpTranslator.PipelineView view) {
 
         /** The join's own condition, between {@code row} and the {@code target} it looks for. */
-        SetNode on(BodyBuilder b, SetNode row, SetNode target) {
+        TypedSpec on(BodyBuilder b, TypedSpec row, TypedSpec target) {
             return condition(b, row, target, null);
         }
 
         /** Whether {@code row} found its {@code target}. */
-        SetNode found(BodyBuilder b, SetNode row, SetNode target) {
+        TypedSpec found(BodyBuilder b, TypedSpec row, TypedSpec target) {
             return condition(b, row, target, row);
         }
 
-        private SetNode condition(BodyBuilder b, SetNode row, SetNode target,
-                @com.legend.base.Nullable SetNode rowBind) {
-            Map<String, SetNode> scope = new LinkedHashMap<>();
+        private TypedSpec condition(BodyBuilder b, TypedSpec row, TypedSpec target,
+                @com.legend.base.Nullable TypedSpec rowBind) {
+            Map<String, TypedSpec> scope = new LinkedHashMap<>();
             scope.put(fromTable, fromAlias == null ? row : b.read(row, fromAlias));
             if (!toTable.equals(fromTable)) {
                 scope.put(toTable, target);
@@ -266,14 +270,14 @@ final class JoinChainEmission {
      *  names is the one the joins end at, where that one has its plain name (as legend-engine reads it: a chain may
      *  come back to the main table, or to a table the main view reads), before any other. {@code through}: the
      *  filter's chain, which {@code p} carries; {@code kept}: the condition read so ({@link ResolvedSet#kept}). */
-    static SetNode filterThroughJoins(Pipeline p, FilterMapping.JoinMediated filter, ResolvedSet.Chain through,
-            ResolvedSet.@com.legend.base.Nullable Condition kept, SetNode row) {
+    static TypedSpec filterThroughJoins(Pipeline p, FilterMapping.JoinMediated filter, ResolvedSet.Chain through,
+            ResolvedSet.@com.legend.base.Nullable Condition kept, TypedSpec row) {
         Objects.requireNonNull(kept, "the condition of a chain that lands").joins().forEach(p::navigates);
         RelationalOperation condition = kept.read().found();
         List<JoinChainElement> joins = filter.joins();
         String terminal = p.slotAfter(through, joins.size());
         String table = Objects.requireNonNull(p.aliasToTargetTable.get(terminal));
-        SetNode out = p.over(row, table, p.b.read(row, terminal)).translate(condition);
+        TypedSpec out = p.over(row, table, p.b.read(row, terminal)).translate(condition);
         boolean found = needs(condition, op -> op instanceof RelationalOperation.TargetColumnRef
                 || op instanceof RelationalOperation.ColumnRef c
                         && MappingNormalizer.canonicalTable(c.table()).equals(table));
@@ -301,9 +305,9 @@ final class JoinChainEmission {
                 : filter.joins().get(join).joinType() == com.legend.model.JoinType.INNER;
     }
 
-    private static NotImplementedException notHeldToItsJoin(FilterMapping.JoinMediated filter, Joined join,
+    private static UnsupportedMappingException notHeldToItsJoin(FilterMapping.JoinMediated filter, Joined join,
             String which) {
-        return new NotImplementedException(CatalogFeature.FILTER_VIA_JOIN, "~filter '" + filter.filter().name()
+        return new UnsupportedMappingException(CatalogFeature.FILTER_VIA_JOIN, "~filter '" + filter.filter().name()
                 + "', which a null passes, through (INNER) join '" + join.joinName() + "', " + which + ", is not supported yet");
     }
 
@@ -346,7 +350,7 @@ final class JoinChainEmission {
     static String navSlotFor(Pipeline p, String propName) {
         String slot = p.navSlotByProp.get(propName);
         if (slot == null) {
-            throw new NotImplementedException("class-typed property '" + propName
+            throw new UnsupportedMappingException("class-typed property '" + propName
                     + "' has no navigate slot on this pipeline — its join was never emitted");
         }
         return slot;
@@ -381,18 +385,18 @@ final class JoinChainEmission {
             // has no table to root at — loud
             Found<ResolvedRelation.Rows> function = to == null ? null : to.rows();
             if (to == null || function == null && !(to.set() instanceof ClassMapping.Relational)) {
-                throw new NotImplementedException("route '" + propName + "[" + route.setId()
+                throw new UnsupportedMappingException("route '" + propName + "[" + route.setId()
                         + "]' targets a set that is not Relational; mapping=" + md.qualifiedName());
             }
             StoreRelation memberMain = to.main();
             if (function == null && memberMain == null) {
-                throw new NotImplementedException("route '" + propName + "[" + route.setId()
+                throw new UnsupportedMappingException("route '" + propName + "[" + route.setId()
                         + "]' targets a set with no main table; mapping=" + md.qualifiedName());
             }
             int last = chain.written().size() - 1;
             boolean inArm = several.parted() && last > 0;
             if (inArm && function != null) {
-                throw new NotImplementedException("route '" + propName + "[" + route.setId()
+                throw new UnsupportedMappingException("route '" + propName + "[" + route.setId()
                         + "]' pushes a chain into a ~func member; mapping=" + md.qualifiedName());
             }
             int at = inArm ? 0 : last;
@@ -409,7 +413,7 @@ final class JoinChainEmission {
                 UnionSynthesis.Arm arm = UnionSynthesis.inboundArm(p, chain, Objects.requireNonNull(propName),
                         Objects.requireNonNull(memberMain), md);
                 out.add(p.b.route(p.expr, to.function(), arm.rows(), (s, t) -> {
-                    Map<String, SetNode> scope = new LinkedHashMap<>();
+                    Map<String, TypedSpec> scope = new LinkedHashMap<>();
                     scope.put(mainTable, s);
                     scope.put(arm.table(), p.b.read(t, arm.alias()));
                     return new RelOpTranslator(p.b, scope, t, null, outside).translate(on);
@@ -429,7 +433,7 @@ final class JoinChainEmission {
                 DatabaseDefinition.ViewDefinition view = land == null ? null : land.view(join, tgt);
                 Joined joined = new Joined(chain.written().get(at).joinName(), on, rPrev, prevAlias, tgt, outside);
                 out.add(p.b.route(p.expr, to.function(), function != null ? function.found().read(p.b)
-                        : view != null ? p.views.body(view) : p.b.table(db, tgt), (s, t) -> joined.on(p.b, s, t)));
+                        : view != null ? p.views.rows(p.b, view) : p.b.table(db, tgt), (s, t) -> joined.on(p.b, s, t)));
             }
         }
         return out;
@@ -556,11 +560,11 @@ final class JoinChainEmission {
      * row its joins find, with the table's own columns alone: a join a column writes is another join. {@code through}
      * and {@code kept}: the filter's chain, and its condition over the rows that finds.
      */
-    static SetNode rowsKept(Pipeline p, FilterMapping.JoinMediated filter, ResolvedSet.Chain through,
+    static TypedSpec rowsKept(Pipeline p, FilterMapping.JoinMediated filter, ResolvedSet.Chain through,
             ResolvedSet.@com.legend.base.Nullable Condition kept,
             @com.legend.base.Nullable ResolvedMapping md) {
         walkChain(p, through, null, null, p.main.table(), md, FromTable.NO);
-        SetNode rows = p.b.filter(p.expr, "irow", row -> filterThroughJoins(p, filter, through, kept, row));
+        TypedSpec rows = p.b.filter(p.expr, "irow", row -> filterThroughJoins(p, filter, through, kept, row));
         // every base column under its original name: a table's columns, or
         // a view's declared columns (the frame's row)
         return p.b.project(rows, "vd", row -> p.main.columns().stream()
