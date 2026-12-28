@@ -25,6 +25,7 @@ import com.legend.compiler.spec.typed.TypedGroupBy;
 import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedNewInstance;
+import com.legend.compiler.spec.typed.TypedRefusal;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedUserCall;
 import com.legend.compiler.spec.typed.TypedVariable;
@@ -66,24 +67,26 @@ public final class BodyBuilder {
     /** The function's own scope: its parameters. The rows that a function written here reads are no part of it. */
     private final Env env;
     private final @Nullable Left before;
-    private @Nullable Left leaves;
+    private final java.util.function.Consumer<Left> left;
 
     /** What the writing of one body leaves for those written after it ({@link BodyWriter#after}): {@code parts}, its
-     *  writer's own, and what was noted of the body they are of ({@link BodyNotes}). */
-    record Left(Object parts, int notes) {
+     *  writer's own, and what was noted of the body they are of. */
+    record Left(Object parts, Set<BodyNote> notes) {
     }
 
+    /** For a body no other is written after. */
     BodyBuilder(Typer t, Env env) {
-        this(t, env, null);
+        this(t, env, null, parts -> { });
     }
 
-    /** {@code before}: what the body this one is written after left. */
-    BodyBuilder(Typer t, Env env, @Nullable Left before) {
+    /** {@code before}: what the body this one is written after left; {@code left}: takes what this one leaves. */
+    BodyBuilder(Typer t, Env env, @Nullable Left before, java.util.function.Consumer<Left> left) {
         this.t = t;
         this.env = env;
         this.before = before;
+        this.left = left;
         if (before != null) {
-            t.note(before.notes());
+            before.notes().forEach(t::note);
         }
     }
 
@@ -92,13 +95,9 @@ public final class BodyBuilder {
         return before == null ? null : before.parts();
     }
 
-    /** Leaves {@code parts} for the bodies written after this one, now written. */
+    /** Leaves {@code parts}, now written, for the bodies written after this one. */
     public void leave(Object parts) {
-        leaves = new Left(parts, t.notes());
-    }
-
-    @Nullable Left leaves() {
-        return leaves;
+        left.accept(new Left(parts, t.notes()));
     }
 
     // =====================================================================
@@ -661,12 +660,20 @@ public final class BodyBuilder {
         private final TypedSpec all;
         private final @Nullable TypedNewInstance each;
         private final Set<String> twice;
+        private final int lines;
 
-        private Instances(TypedSpec all, @Nullable TypedNewInstance each, Collection<Field> again) {
+        private Instances(TypedSpec all, @Nullable TypedNewInstance each, Lines written) {
             this.all = all;
             this.each = each;
-            this.twice = again.isEmpty() ? Set.of() : again.stream().map(Field::name)
+            this.twice = written.again().isEmpty() ? Set.of() : written.again().stream().map(Field::name)
                     .collect(java.util.stream.Collectors.toSet());
+            this.lines = written.fields().size();
+        }
+
+        /** Whether each instance holds what the set's lines give and nothing else, none of it refused. */
+        public boolean asWritten() {
+            return each != null && twice.isEmpty() && each.properties().size() == lines
+                    && each.properties().values().stream().noneMatch(value -> value instanceof TypedRefusal);
         }
 
         public TypedSpec all() {
@@ -685,16 +692,27 @@ public final class BodyBuilder {
 
     /** The instances of a set, one of {@code classFqn} for each of {@code rows}. */
     public Instances set(String classFqn, TypedSpec rows, String row, Function<TypedSpec, Lines> lines) {
+        TypedVariable each = rowOf(classFqn, rows, row);
+        Lines written = lines.apply(each);
+        TypedSpec instance = instance(classFqn, written.fields(), written.again());
+        return new Instances(MapChecker.ofRows(rows, function(each, instance)),
+                instance instanceof TypedNewInstance made ? made : null, written);
+    }
+
+    /** The same where each holds what each of {@code like} holds ({@link Instances#asWritten}): {@code rows} are of one
+     *  type with those of {@code like}, and the two classes declare the properties alike. */
+    public TypedSpec set(String classFqn, TypedSpec rows, String row, Instances like) {
+        return MapChecker.ofRows(rows, function(rowOf(classFqn, rows, row),
+                NewChecker.like(t, classFqn, java.util.Objects.requireNonNull(like.each), env)));
+    }
+
+    private static TypedVariable rowOf(String classFqn, TypedSpec rows, String row) {
         Type.RelationType of = Type.relationSchema(rows.info().type());
         if (of == null) {
             throw new TypeInferenceException("the set of '" + classFqn + "' maps the rows of a relation, and its rows"
                     + " are " + rows.info().type().typeName());
         }
-        TypedVariable each = new TypedVariable(row, ExprType.one(of));
-        Lines written = lines.apply(each);
-        TypedSpec instance = instance(classFqn, written.fields(), written.again());
-        return new Instances(MapChecker.ofRows(rows, function(each, instance)),
-                instance instanceof TypedNewInstance made ? made : null, written.again());
+        return new TypedVariable(row, ExprType.one(of));
     }
 
     /** What a set's lines give its properties; {@code again} as in {@link #instance}. */

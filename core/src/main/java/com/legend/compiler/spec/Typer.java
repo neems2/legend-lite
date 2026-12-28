@@ -500,37 +500,40 @@ final class Typer {
         }
     }
 
-    /** What was noted of the body being typed ({@link BodyNotes}). */
-    private int notes;
+    /** What was noted of the body being typed. */
+    private final java.util.EnumSet<BodyNote> notes = java.util.EnumSet.noneOf(BodyNote.class);
 
-    void note(int what) {
-        notes |= what;
+    void note(BodyNote what) {
+        notes.add(what);
     }
 
-    int notes() {
-        return notes;
+    /** What was noted of the body being typed, so far. */
+    java.util.Set<BodyNote> notes() {
+        return notes.isEmpty() ? java.util.Set.of()
+                : java.util.Collections.unmodifiableSet(java.util.EnumSet.copyOf(notes));
     }
 
-    /** What typing a body gave, and what was noted of the body meanwhile ({@link BodyNotes}). */
-    record Noted<R>(R typed, int notes) {
+    /** What typing a body gave, and what was noted of the body meanwhile. */
+    record Noted<R>(R typed, java.util.Set<BodyNote> notes) {
     }
 
     /** {@code body} typed as a body of its own: what is noted is its alone. */
     <R> Noted<R> noting(java.util.function.Supplier<R> body) {
-        int around = notes;
-        notes = 0;
+        java.util.Set<BodyNote> around = notes();
+        notes.clear();
         try {
             R typed = body.get();
-            return new Noted<>(typed, notes);
+            return new Noted<>(typed, notes());
         } finally {
-            notes = around;
+            notes.clear();
+            notes.addAll(around);
         }
     }
 
     /** {@code read}, noted where it reads a class through a property of a class. */
     private TypedPropertyAccess noted(TypedPropertyAccess read) {
         if (MilestonedEndChecks.reads(read)) {
-            note(BodyNotes.CLASS_READ);
+            note(BodyNote.CLASS_READ);
         }
         return read;
     }
@@ -595,7 +598,7 @@ final class Typer {
             return call;
         }
         if (RelationQuantifierChecks.reads(c)) {
-            note(BodyNotes.QUANTIFIED);
+            note(BodyNote.QUANTIFIED);
         }
         // a text only legend-pure writes (format's %r and %0<w>d, toRepresentation, an instance's toString): refused
         // by name in lite's edition, written in the others (L4 of the one-edition program, 2026-12-02, census C08)
@@ -667,7 +670,7 @@ final class Typer {
             return call;
         }
         EqualityClasses.Crossing c = crossing.get();
-        note(BodyNotes.ACROSS_TYPES);
+        note(BodyNote.ACROSS_TYPES);
         com.legend.compiler.spec.typed.TypedCrossTypeComparison written =
                 new com.legend.compiler.spec.typed.TypedCrossTypeComparison(call, c.kind(), c.operator(), c.left(),
                         c.right(), pos);

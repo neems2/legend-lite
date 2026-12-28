@@ -806,16 +806,22 @@ public final class MappingNormalizer {
     }
 
     /** What writes the function of a relational set. One that extends another is written after it ({@code after}), and
-     *  one that others extend leaves them the walk that wrote it. */
+     *  one that others extend leaves them what its walk wrote. */
     private record SetWriter(ResolvedMapping md, ClassMapping.Relational set, Set<String> mapped,
             @com.legend.base.Nullable String after, boolean extended) implements com.legend.compiler.spec.BodyWriter {
         @Override public TypedSpec write(BodyBuilder b) {
-            SetWalk walk = walkOf(b, md, set, mapped);
-            TypedSpec body = walk.run();
-            if (extended) {
-                b.leave(walk);
+            ResolvedSet resolved = resolvedOf(md, set);
+            if (b.before() instanceof SetWalk.Written parent && parent.reads(resolved)) {
+                if (extended) {
+                    b.leave(parent);
+                }
+                return parent.of(resolved, b, md, mapped);
             }
-            return body;
+            SetWalk.Written written = walkOf(b, md, set, mapped).run();
+            if (extended) {
+                b.leave(written);
+            }
+            return written.instances().all();
         }
     }
 
@@ -1238,7 +1244,7 @@ public final class MappingNormalizer {
     /** The body of the function of {@code rcm}, a table's or a view's set. */
     static TypedSpec synthRelational(BodyBuilder b, ResolvedMapping md, ClassMapping.Relational rcm,
             Set<String> mapped) {
-        return walkOf(b, md, rcm, mapped).run();
+        return walkOf(b, md, rcm, mapped).run().instances().all();
     }
 
     private static SetWalk walkOf(BodyBuilder b, ResolvedMapping md, ClassMapping.Relational rcm,

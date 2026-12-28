@@ -22,8 +22,9 @@ final class Pipeline {
     private TypedSpec expr;
     /** The rows after each thing made of the table or view they start from, the set's own filter and grouping apart. */
     private final List<Made> made = new java.util.ArrayList<>();
-    /** The pipeline of the set this one's extends, while all that is made here was made there. */
-    private @com.legend.base.Nullable Pipeline like;
+    /** The pipeline of the set this one's extends, whose rows are these while the two are made alike; null where there is
+     *  none, and where they part after the rows they start from. */
+    private final @com.legend.base.Nullable Pipeline like;
     final Map<String, String> aliasToTargetTable = new LinkedHashMap<>();
     final Set<String> classSlots = new HashSet<>();
     /** The slot of each physical sub-row hop: chains that begin with the same joins share their hops, and a chain is
@@ -87,8 +88,9 @@ final class Pipeline {
     record Written(String db, List<JoinChainElement> hops) {
     }
 
-    /** {@code rows}, and what they are made by: all that decides them but the rows they are made of. */
-    private record Made(Object by, TypedSpec rows) {
+    /** {@code rows}, and what they are made by: all that decides them but the rows they are made of. {@code alike}:
+     *  whether these and all before them are made as those of the set this one's extends. */
+    private record Made(Object by, TypedSpec rows, boolean alike) {
     }
 
     /** The section the pipeline's text is written in: the mapping's, or a view's database's. */
@@ -100,40 +102,41 @@ final class Pipeline {
     /** What its rows, and all that reads them, are written with. */
     final BodyBuilder b;
 
-    /** A pipeline of the rows of {@code main}. {@code like}: the one of the set its set extends. */
+    /** A pipeline of the rows of {@code main}. {@code parent}: the one of the set its set extends; {@code throughout}:
+     *  whether what is made of the rows may be that one's too, or only the rows it starts from. */
     Pipeline(BodyBuilder b, LiftedViews views, SynthesizedNames.Section names, StoreRelation main,
-            @com.legend.base.Nullable Map<String, String> groupKeys, @com.legend.base.Nullable Pipeline like) {
-        this(b, null, false, views, names, main, groupKeys, like);
+            @com.legend.base.Nullable Map<String, String> groupKeys, @com.legend.base.Nullable Pipeline parent,
+            boolean throughout) {
+        this(b, null, false, views, names, main, groupKeys, parent, throughout);
     }
 
     private Pipeline(BodyBuilder b, @com.legend.base.Nullable TypedSpec rows, boolean ofView, LiftedViews views,
             SynthesizedNames.Section names, StoreRelation main,
-            @com.legend.base.Nullable Map<String, String> groupKeys, @com.legend.base.Nullable Pipeline like) {
+            @com.legend.base.Nullable Map<String, String> groupKeys, @com.legend.base.Nullable Pipeline parent,
+            boolean throughout) {
         this.b = b;
         this.groupKeys = groupKeys;
         this.main = main;
         this.ofView = ofView;
         this.views = java.util.Objects.requireNonNull(views, "views");
         this.names = java.util.Objects.requireNonNull(names, "names");
-        this.like = like;
-        this.expr = rows != null ? rows : start();
+        this.like = throughout ? parent : null;
+        this.expr = rows != null ? rows : start(parent);
     }
 
     /** The rows a set starts from: its parent's where the two start from one table. A view's are made for each set: a
      *  query that reads both writes what they hold in common once, as a WITH, which a small view is not worth. */
-    private TypedSpec start() {
+    private TypedSpec start(@com.legend.base.Nullable Pipeline parent) {
         From from = new From(main.db(), main.table(), main.view());
-        if (like != null && !like.made.get(0).by().equals(from)) {
-            like = null;
-        }
-        Made start = like != null && main.view() == null ? like.made.get(0) : new Made(from, main.rows(b, views));
-        made.add(start);
-        return start.rows();
+        Made theirs = parent != null && parent.made.get(0).by().equals(from) ? parent.made.get(0) : null;
+        TypedSpec rows = theirs != null && main.view() == null ? theirs.rows() : main.rows(b, views);
+        made.add(new Made(from, rows, theirs != null));
+        return rows;
     }
 
     /** A VIEW's relation pipeline. */
     static Pipeline forView(BodyBuilder b, TypedSpec rows, LiftedViews views, StoreRelation root) {
-        return new Pipeline(b, rows, true, views, views.names(root.db()), root, null, null);
+        return new Pipeline(b, rows, true, views, views.names(root.db()), root, null, null, false);
     }
 
     /** The table or view a set's rows start from. */
@@ -151,28 +154,22 @@ final class Pipeline {
         expr = rows;
     }
 
-    /** What is made from here on is this pipeline's own. */
-    void apart() {
-        like = null;
-    }
-
     /**
      * Makes the next rows of these. {@code by} is all that decides them but these, so they are those of the set this
      * one extends while the two sets make the same of the same.
      */
     void make(Object by, java.util.function.Supplier<TypedSpec> rows) {
         int at = made.size();
-        if (like != null && (at >= like.made.size() || !like.made.get(at).by().equals(by))) {
-            like = null;
-        }
-        Made next = like != null ? like.made.get(at) : new Made(by, rows.get());
-        made.add(next);
-        expr = next.rows();
+        Made theirs = like != null && at < like.made.size() && made.get(at - 1).alike()
+                && like.made.get(at).by().equals(by) ? like.made.get(at) : null;
+        TypedSpec next = theirs != null ? theirs.rows() : rows.get();
+        made.add(new Made(by, next, theirs != null));
+        expr = next;
     }
 
     /** Whether the rows are made as those of the set this one extends are, but for the two sets' own filters. */
     boolean madeAlike() {
-        return like != null && made.size() == like.made.size();
+        return like != null && made.size() == like.made.size() && made.get(made.size() - 1).alike();
     }
 
     /** An expression over the rows takes {@code chain}, and is translated after this. The chain is not carried for it:
@@ -253,6 +250,10 @@ final class Pipeline {
      * join carries from the join's slot. As the rows are now: what is joined later is not in its reach.
      */
     java.util.function.Function<TypedSpec, RelOpTranslator> reading() {
+        return reading(b);
+    }
+
+    private java.util.function.Function<TypedSpec, RelOpTranslator> reading(BodyBuilder b) {
         Map<String, String> slots = slotOfTable();
         return row -> {
             Map<String, TypedSpec> tables = new LinkedHashMap<>();
@@ -263,7 +264,12 @@ final class Pipeline {
 
     /** {@link #reading}, of the row {@code row}. */
     RelOpTranslator over(TypedSpec row) {
-        return reading().apply(row);
+        return over(b, row);
+    }
+
+    /** {@link #over(TypedSpec)}, for the function {@code b} writes: a set's whose rows are these but for its filter. */
+    RelOpTranslator over(BodyBuilder b, TypedSpec row) {
+        return reading(b).apply(row);
     }
 
     /** The same of the condition of a filter through joins: {@code found}, the row the last of them found, is

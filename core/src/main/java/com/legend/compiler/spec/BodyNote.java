@@ -8,15 +8,11 @@ package com.legend.compiler.spec;
  * body is walked for a rule only where it was noted, so most are walked once, as they are typed. A note may be of a node
  * the body did not keep; each rule keeps its own test of a node and its own refusal.
  */
-final class BodyNotes {
-
+enum BodyNote {
     /** A comparison across types ({@link CrossTypeComparisons}). */
-    static final int ACROSS_TYPES = 1;
+    ACROSS_TYPES,
     /** A quantified comparison over a relation ({@link RelationQuantifierChecks}). */
-    static final int QUANTIFIED = 2;
+    QUANTIFIED,
     /** A class read through a property of a class ({@link MilestonedEndChecks}). */
-    static final int CLASS_READ = 4;
-
-    private BodyNotes() {
-    }
+    CLASS_READ
 }

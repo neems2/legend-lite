@@ -49,12 +49,34 @@ final class SetWalk {
 
     /** The pipeline the walk writes the set's function into; none while it only decides. */
     private final @com.legend.base.Nullable Pipeline p;
-    /** The walk that wrote the set this one extends, whose parts are this one's where the two make the same of the
-     *  same; null where there is none. */
-    private final @com.legend.base.Nullable SetWalk parent;
-    /** What the walk wrote for each line, and the instances that hold it. */
-    private BodyBuilder.@com.legend.base.Nullable Field @com.legend.base.Nullable [] given;
-    private BodyBuilder.@com.legend.base.Nullable Instances made;
+    /** The set this one extends as it was written, whose parts are this one's where the two make the same of the same;
+     *  null where there is none. */
+    private final @com.legend.base.Nullable Written parent;
+
+    /**
+     * A set as its walk wrote it, for the sets that extend it. {@code tree}: the set as the walk read it; {@code p}:
+     * what its rows were made by; {@code unfiltered}: its rows before its own filter; {@code given}: what each line was
+     * written as, null of one left out; {@code instances}: what holds that. {@code whole}: whether a set that reads as
+     * this one is this one but for its class and its filter ({@link #reads}).
+     */
+    record Written(ResolvedSet tree, Pipeline p, TypedSpec unfiltered,
+            List<BodyBuilder.@com.legend.base.Nullable Field> given, BodyBuilder.Instances instances, boolean whole) {
+
+        /** Whether {@code set}, which extends this one, is this one but for its class and its filter: the load step
+         *  held it to no rule but its filter's then ({@link MappingReferences}). */
+        boolean reads(ResolvedSet set) {
+            return whole && !linesDecideRows(set.set()) && !filteredThroughJoins(set) && set.readsAs(tree);
+        }
+
+        /** The function of {@code set}, which {@link #reads} as this one, written with {@code b}. */
+        TypedSpec of(ResolvedSet set, BodyBuilder b, ResolvedMapping md, Set<String> mapped) {
+            new SetWalk(set, md, mapped).decideFilter();
+            ResolvedSet.Condition own = set.condition();
+            TypedSpec rows = own == null ? unfiltered
+                    : b.filter(unfiltered, "row", row -> p.over(b, row).translate(own.read().found()));
+            return b.set(set.set().className(), rows, "row", instances);
+        }
+    }
 
     /**
      * The main table of {@code rcm}: the one it writes, whose database and relation the model holds, else the one
@@ -103,15 +125,20 @@ final class SetWalk {
         this.mapped = mapped;
         this.mainTable = main.table();
         this.mainDb = main.db();
-        SetWalk extended = b.before() instanceof SetWalk walk ? walk : null;
+        Written extended = b.before() instanceof Written of ? of : null;
+        // the lines of a grouped or a distinct set decide its rows too: it has only the first of its parent's
+        this.parent = extended == null || linesDecideRows(rcm) || linesDecideRows(extended.tree().set()) ? null
+                : extended;
         this.p = new Pipeline(b, md.views(), md.names(), main,
                 rcm.groupBy().isEmpty() ? null : GroupBySynthesis.groupedKeyColumnNames(rcm, mainTable),
-                extended == null ? null : extended.pipeline());
-        // the lines of a grouped or a distinct set decide its rows too: it has only the first of its parent's
-        this.parent = extended == null || linesDecideRows(rcm) || linesDecideRows(extended.rcm) ? null : extended;
-        if (parent == null) {
-            p.apart();
-        }
+                extended == null ? null : extended.p(), parent != null);
+    }
+
+    /** Whether the filter of {@code set} joins its rows to others, or is none the store has. */
+    private static boolean filteredThroughJoins(ResolvedSet set) {
+        ResolvedSet.Condition condition = set.condition();
+        return set.set().filter() != null && (!(set.set().filter() instanceof FilterMapping.Direct) || condition == null
+                || !condition.joins().isEmpty());
     }
 
     private static boolean linesDecideRows(ClassMapping.Relational set) {
@@ -133,14 +160,9 @@ final class SetWalk {
      * decides first (a name found, a rule held, a refusal raised) and then, with a ledger, writes its part of the
      * pipeline. The set.
      */
-    TypedSpec run() {
+    Written run() {
         innerSource();
         return java.util.Objects.requireNonNull(passes(routes()));
-    }
-
-    /** What the set's rows were written by. */
-    Pipeline pipeline() {
-        return java.util.Objects.requireNonNull(p, "a walk that only decides writes nothing");
     }
 
     /** The walk where it only decides. */
@@ -170,14 +192,15 @@ final class SetWalk {
             if (p != null) {
                 // the main relation: a table, or a VIEW's frame (the engine's
                 // ViewSelectSQLQuery — the filter chain departs from the view's row)
-                p.make(inner, () -> JoinChainEmission.rowsKept(new Pipeline(p.b, p.views, p.names, p.main, null, null),
-                        inner, through, tree.kept(), md));
+                p.make(inner, () -> JoinChainEmission.rowsKept(
+                        new Pipeline(p.b, p.views, p.names, p.main, null, null, false), inner, through, tree.kept(),
+                        md));
             }
         }
     }
 
     /** The passes after the routes; the set where the walk builds, null where it only decides. */
-    private @com.legend.base.Nullable TypedSpec passes(ResolvedSet.Routed routes) {
+    private @com.legend.base.Nullable Written passes(ResolvedSet.Routed routes) {
         // pass 1: the lines' own chains. On a ~groupBy set only a value's are joined under the grouping: a class's
         // line navigates the grouped rows, on the group's key columns, and lite writes no other kind
         boolean grouped = !rcm.groupBy().isEmpty();
@@ -208,8 +231,9 @@ final class SetWalk {
         for (ResolvedSet.Chain key : tree.inKeys()) {
             navigation(key, FromTable.NO);
         }
+        TypedSpec unfiltered = p == null ? null : p.rows();
         filter();
-        return grouped(routes, joinKeys, lineSlots);
+        return grouped(routes, joinKeys, lineSlots, unfiltered);
     }
 
     /** The ~filter: the navigations inside a direct one's condition, a join-mediated one's chain, then the filter
@@ -251,9 +275,10 @@ final class SetWalk {
         }
     }
 
-    /** The grouping, then each line's value. */
-    private @com.legend.base.Nullable TypedSpec grouped(ResolvedSet.Routed routes, Set<String> joinKeys,
-            Set<String> lineSlots) {
+    /** The grouping, then each line's value. {@code unfiltered}: the rows before the filter, null where the walk only
+     *  decides. */
+    private @com.legend.base.Nullable Written grouped(ResolvedSet.Routed routes, Set<String> joinKeys,
+            Set<String> lineSlots, @com.legend.base.Nullable TypedSpec unfiltered) {
         boolean grouped = !rcm.groupBy().isEmpty();
         List<PropertyMapping> pms = rcm.propertyMappings();
         if (grouped) {
@@ -298,8 +323,8 @@ final class SetWalk {
                 }
             }
         }
-        if (p == null) {
-            lines(null, grouped);
+        if (p == null || unfiltered == null) {
+            lines(null, new BodyBuilder.Field[0], grouped);
             return null;
         }
         String table = java.util.Objects.requireNonNull(mainTable);
@@ -308,21 +333,34 @@ final class SetWalk {
             JoinChainEmission.collectColumnsOf(table, join.on(), joinKeys);
         }
         MappingNormalizer.applyDistinct(p, rcm, joinKeys, lineSlots, tree.lines(), md);
-        made = p.b.set(rcm.className(), p.rows(), "row",
-                row -> lines(new Writing(row, p.over(row), table, p), grouped));
-        return made.all();
+        BodyBuilder.@com.legend.base.Nullable Field[] given = new BodyBuilder.Field[pms.size()];
+        BodyBuilder.Instances made = p.b.set(rcm.className(), p.rows(), "row",
+                row -> lines(new Writing(row, p.over(row), table, p), given, grouped));
+        return new Written(tree, p, unfiltered, java.util.Arrays.asList(given), made,
+                p.main.view() == null && !linesDecideRows(rcm) && !filteredThroughJoins(tree) && noneMakesAnInstance()
+                        && made.asWritten());
     }
 
-    /** Each line's value, decided and, with {@code w}, written as the field the instance holds. A dropped route has no
+    private boolean noneMakesAnInstance() {
+        List<PropertyMapping> pms = rcm.propertyMappings();
+        for (int i = 0; i < pms.size(); i++) {
+            if (makesAnInstance(pms.get(i), tree.lines().get(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Each line's value, decided and, with {@code w}, written as the field the instance holds, which {@code given} has
+     *  by the line. A dropped route has no
      *  field, and a line lite does not read through its Binding is left out of the instance: a query that reads either
      *  is refused. Either has one where lite cannot write its part of the pipeline: the refusal, with the reason. */
-    private BodyBuilder.Lines lines(@com.legend.base.Nullable Writing w, boolean grouped) {
+    private BodyBuilder.Lines lines(@com.legend.base.Nullable Writing w,
+            BodyBuilder.@com.legend.base.Nullable Field[] given, boolean grouped) {
         List<PropertyMapping> pms = rcm.propertyMappings();
         Map<String, BodyBuilder.Field> fields = new LinkedHashMap<>();
         Map<String, BodyBuilder.Field> again = Map.of();
         Declared declared = tree.declared();
-        BodyBuilder.@com.legend.base.Nullable Field @com.legend.base.Nullable [] given =
-                w == null ? null : new BodyBuilder.Field[pms.size()];
         for (int i = 0; i < pms.size(); i++) {
             PropertyMapping pm = pms.get(i);
             boolean leftOut = w != null && (tree.routes().dropped().containsKey(pm.propertyName())
@@ -333,12 +371,11 @@ final class SetWalk {
             if (field == null && !(grouped && into == null)) {
                 field = bound(pm, tree.lines().get(i), tree.stored(i), rcm.className(), declared, i, into, grouped);
             }
-            if (field != null && given != null) {
+            if (field != null && w != null) {
                 given[i] = field;
                 again = MappingNormalizer.putField(fields, again, pms, pm, field, declared, i);
             }
         }
-        this.given = given;
         return new BodyBuilder.Lines(fields.values(), again.values());
     }
 
@@ -347,18 +384,18 @@ final class SetWalk {
      *  that makes an instance, each set's own. */
     private BodyBuilder.@com.legend.base.Nullable Field inherited(PropertyMapping pm, int at, Pipeline p) {
         Declared declared = tree.declared();
-        if (parent == null || parent.made == null || parent.given == null || !p.madeAlike() || declared == null
-                || p.gapOf(pm) != null || makesAnInstance(pm, tree.lines().get(at))) {
+        if (parent == null || !p.madeAlike() || declared == null || p.gapOf(pm) != null
+                || makesAnInstance(pm, tree.lines().get(at))) {
             return null;
         }
         // its lines stand in their order, before the set's own
-        List<PropertyMapping> lines = parent.rcm.propertyMappings();
+        List<PropertyMapping> lines = parent.tree().set().propertyMappings();
         for (int there = at; there < lines.size(); there++) {
             if (lines.get(there) == pm) {
-                BodyBuilder.Field line = parent.given[there];
-                Declared theirs = parent.tree.declared();
+                BodyBuilder.Field line = parent.given().get(there);
+                Declared theirs = parent.tree().declared();
                 return line == null || theirs == null || !declared.inherits(at, theirs, there) ? null
-                        : parent.made.held(line);
+                        : parent.instances().held(line);
             }
         }
         return null;

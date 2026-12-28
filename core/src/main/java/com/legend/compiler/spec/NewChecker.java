@@ -161,6 +161,14 @@ final class NewChecker {
                 com.legend.compiler.spec.typed.Evaluation.synthesized(), env);
     }
 
+    /** A construction of {@code classFqn} that gives its properties what {@code of} gives them: its class declares each as
+     *  {@code of}'s does. */
+    static TypedSpec like(Typer t, String classFqn, TypedNewInstance of, Env env) {
+        requireClass(t, classFqn);
+        return made(t, classFqn, java.util.List.of(), of.properties(),
+                com.legend.compiler.spec.typed.Evaluation.synthesized(), env);
+    }
+
     private static void requireClass(Typer t, String classFqn) {
         if (t.model().findClass(classFqn).isEmpty()) {
             throw new TypeInferenceException("unknown class '" + classFqn + "' in ^" + classFqn + "(…)");
@@ -243,8 +251,9 @@ final class NewChecker {
     /** The construction of {@code classFqn} its bindings make: its required properties bound, its declared defaults
      *  taken, typed as the class. {@code typeArguments}: the type arguments it was written with. */
     private static TypedSpec made(Typer t, String classFqn, java.util.List<com.legend.protocol.TypeExpression>
-            typeArguments, Map<String, TypedSpec> properties, com.legend.compiler.spec.typed.Evaluation evaluation,
+            typeArguments, Map<String, TypedSpec> bound, com.legend.compiler.spec.typed.Evaluation evaluation,
             Env env) {
+        Map<String, TypedSpec> properties = bound;
         // MISSING-REQUIRED validation (Part-1 fix, 2026-08-26 — real
         // pure's NewValidator:132 rejects at COMPILE time; our lowering
         // was emitting a NULL slot that flowed to a silent null value
@@ -276,6 +285,9 @@ final class NewChecker {
                 if (p instanceof Property.Stored s && s.defaultValue()
                                 instanceof com.legend.protocol.spec.ValueSpecification written
                         && !properties.containsKey(s.name())) {
+                    if (properties == bound) {
+                        properties = new LinkedHashMap<>(bound);
+                    }
                     properties.put(s.name(), t.inEditionOf(cf, () -> t.typeBody(written, env, Expected.infer())));
                 }
             }
