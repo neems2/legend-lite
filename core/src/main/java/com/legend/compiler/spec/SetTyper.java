@@ -27,9 +27,11 @@ import com.legend.model.SetNode;
 import com.legend.platform.CoreFn;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * A set's nodes ({@link SetNode}) typed as the nodes they are, each by one rule from its parts typed: what the general
@@ -260,8 +262,8 @@ final class SetTyper {
             args.add(direct(t, call.parameters().get(i), env));
         }
         args.add(condition(t, part(call, 4, SetNode.Lambda.class), env,
-                Type.requireRelationSchema(args.get(2).info().type()),
-                Type.requireRelationSchema(args.get(3).info().type())));
+                InferenceKernel.rowOf(args.get(2)),
+                InferenceKernel.rowOf(args.get(3))));
         for (TypedFunction overload : t.functionCandidates(call.function(), call.referents())) {
             if (overload.parameters().get(2).type() != Type.Primitive.STRING) {
                 return t.applied(new Application(overload, args,
@@ -303,14 +305,14 @@ final class SetTyper {
         List<SetNode> routes = part(call, 2, SetNode.Many.class).values();
         TypedSpec rows = direct(t, call.parameters().get(0), env);
         TypedSpec extent = direct(t, only(call, stated(call, slot)), env);
-        Type.RelationType row = Type.requireRelationSchema(rows.info().type());
+        Type.RelationType row = InferenceKernel.rowOf(rows);
         List<NavigateChecker.Way> ways = new ArrayList<>(routes.size());
         for (SetNode each : routes) {
             SetNode.Call route = (SetNode.Call) each;
             TypedSpec target = direct(t, route.parameters().get(0), env);
             TypedSpec through = direct(t, route.parameters().get(1), env);
             ways.add(new NavigateChecker.Way(target, through, condition(t, part(route, 2, SetNode.Lambda.class),
-                    env, row, Type.requireRelationSchema(through.info().type()))));
+                    env, row, InferenceKernel.rowOf(through))));
         }
         return NavigateChecker.linkedBy(t, rows, slot.name(), slot.alias(), extent, ways);
     }
@@ -320,25 +322,30 @@ final class SetTyper {
     private static TypedSpec grouped(Typer t, SetNode.Call call, List<SetNode.Col> keys,
             List<SetNode.Col> aggregates, Env env) {
         TypedSpec rows = direct(t, call.parameters().get(0), env);
-        Type.Param row = Overloads.one(Type.requireRelationSchema(rows.info().type()));
-        List<Type.Column> columns = new ArrayList<>(keys.size() + aggregates.size());
+        Type.Param row = Overloads.one(InferenceKernel.rowOf(rows));
+        List<Type.Column> held = new ArrayList<>(keys.size());
         List<TypedGroupBy.GroupKey> by = new ArrayList<>(keys.size());
+        Set<String> seen = new HashSet<>();
         for (SetNode.Col key : keys) {
+            Overloads.requireOnce(seen, key.name());
             TypedLambda of = t.functionNode(stated(call, key), env, Overloads.VALUES, row);
             by.add(new TypedGroupBy.GroupKey(key.name(), Optional.of(of)));
-            columns.add(answeredBy(of, key.name()));
+            held.add(answeredBy(of, key.name()));
         }
+        List<Type.Column> made = new ArrayList<>(aggregates.size());
         List<TypedAggCol> reduced = new ArrayList<>(aggregates.size());
+        seen.clear();
         for (SetNode.Col aggregate : aggregates) {
+            Overloads.requireOnce(seen, aggregate.name());
             TypedLambda each = t.functionNode(stated(call, aggregate), env, Overloads.VALUES, row);
             TypedLambda all = t.functionNode(java.util.Objects.requireNonNull(aggregate.function2()), env,
                     Overloads.AT_MOST_ONE,
                     new Type.Param(each.functionType().result().type(), Multiplicity.Bounded.ZERO_MANY));
             reduced.add(new TypedAggCol(aggregate.name(), each, all, List.of()));
-            columns.add(answeredBy(all, aggregate.name()));
+            made.add(answeredBy(all, aggregate.name()));
         }
-        return new TypedGroupBy(rows, by, reduced,
-                new ExprType(Type.relation(new Type.RelationType(columns)), Multiplicity.Bounded.ONE));
+        return new TypedGroupBy(rows, by, reduced, new ExprType(Type.relation(InferenceKernel.union(
+                new Type.RelationType(held), new Type.RelationType(made))), Multiplicity.Bounded.ONE));
     }
 
     /** The column {@code name} that holds what {@code function} answers. */

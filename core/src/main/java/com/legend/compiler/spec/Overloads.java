@@ -1626,8 +1626,6 @@ final class Overloads {
 
         List<TypedFuncCol> cols = new ArrayList<>(specs.size());
         List<Type.Column> schema = new ArrayList<>(specs.size());
-        // the names so far, looked up rather than scanned (2026-10-15, the IQ island's census scale suite: a
-        // 4 MB report's ~[…] of thousands of columns spent most of its compile in the scan, quadratic in its width)
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (Part.Column cs : specs) {
             Part.Function first = cs.first();
@@ -1635,9 +1633,7 @@ final class Overloads {
                 throw new TypeInferenceException(
                         "~" + cs.name() + " needs a mapping expression (alias:x|…) here");
             }
-            if (!seen.add(cs.name())) {
-                throw new SchemaInvariantException("duplicate column '" + cs.name() + "' in ~[…]");
-            }
+            requireOnce(seen, cs.name());
             TypedLambda lam = (TypedLambda) first.typed(f, b);
             Type.Param result = lam.functionType().result();
             cols.add(new TypedFuncCol(cs.name(), lam));
@@ -1653,6 +1649,14 @@ final class Overloads {
         return array
                 ? new TypedFuncColSpecArray(cols, ExprType.one(solved))
                 : new TypedFuncColSpec(cols.get(0), ExprType.one(solved));
+    }
+
+    /** The column {@code name} of a list of columns, {@code seen} those before it: a list names each once. A lookup,
+     *  since a list can be thousands of columns wide. */
+    static void requireOnce(java.util.Set<String> seen, String name) {
+        if (!seen.add(name)) {
+            throw new SchemaInvariantException("duplicate column '" + name + "' in ~[…]");
+        }
     }
 
     /** The columns of a column specification written as Pure, each function typed as the Pure it is. */
@@ -1688,6 +1692,7 @@ final class Overloads {
 
         List<TypedAggCol> cols = new ArrayList<>(specs.size());
         List<Type.Column> schema = new ArrayList<>(specs.size());
+        java.util.Set<String> seen = new java.util.HashSet<>();
         for (Part.Column cs : specs) {
             Part.Function first = cs.first();
             Part.Function second = cs.second();
@@ -1695,9 +1700,7 @@ final class Overloads {
                 throw new TypeInferenceException("~" + cs.name()
                         + " needs a map and a reduce expression (alias:x|…:y|…) here");
             }
-            if (schema.stream().anyMatch(c -> c.name().equals(cs.name()))) {
-                throw new SchemaInvariantException("duplicate column '" + cs.name() + "' in ~[…]");
-            }
+            requireOnce(seen, cs.name());
             Bindings local = b.copy();   // K/V are per-column (see javadoc)
             TypedLambda map = (TypedLambda) first.typed(mapF, local);
             TypedLambda reduce = (TypedLambda) second.typed(reduceF, local);

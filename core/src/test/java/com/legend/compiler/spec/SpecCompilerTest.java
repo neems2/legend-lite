@@ -615,6 +615,36 @@ class SpecCompilerTest {
     }
 
     @Test
+    void aLinkOrAnAssociationOfWhatIsNoTableIsACompileError() {
+        String people = "#>{model::DB.PERSON}#";
+        String firms = "#>{model::DB.FIRM}#";
+        String extent = "model::Firm.all()";
+        String on = "{p, f | $p.FIRM_ID == $f.ID}";
+        String link = "->meta::legend::lite::legacyNavigate(~firm: " + extent + ", ";
+        String route = "[meta::legend::lite::route(" + extent + ", ";
+        assertNotNull(linking(people + link + firms + ", " + on + ")"));
+        assertNotNull(linking(people + link + route + firms + ", " + on + ")])"));
+        for (String wrong : List.of(
+                people + link + extent + ", " + on + ")",
+                extent + link + firms + ", " + on + ")",
+                people + link + route + extent + ", " + on + ")])",
+                extent + link + route + firms + ", " + on + ")])",
+                "{a: model::Firm[1], b: model::Firm[1] | meta::legend::lite::legacyAssocPredicate($a, $b, "
+                        + extent + ", " + firms + ", " + on + ")}")) {
+            assertEquals("in function 'model::linked': expected a Relation, got model::Firm",
+                    assertThrows(TypeInferenceException.class, () -> linking(wrong), wrong).getMessage(), wrong);
+        }
+    }
+
+    private static CompiledFunction linking(String body) {
+        return checkOnly("Class model::Firm { name: String[1]; }\n"
+                + "function model::linked(): meta::pure::metamodel::type::Any[*]\n{\n  " + body + "\n}\n"
+                + "###Relational\nDatabase model::DB\n(\n"
+                + "  Table PERSON (ID INTEGER PRIMARY KEY, FIRM_ID INTEGER)\n  Table FIRM (ID INTEGER PRIMARY KEY)\n)\n",
+                "model::linked");
+    }
+
+    @Test
     void compileReachable_mutualRecursionTerminatesWithNoCycleGuard() {
         // f <-> g : the memo (visited-set) breaks the cycle; each compiles exactly once.
         PureModelContext[] c = new PureModelContext[1];

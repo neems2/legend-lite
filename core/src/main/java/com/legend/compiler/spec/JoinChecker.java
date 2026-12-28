@@ -429,8 +429,8 @@ final class JoinChecker {
      */
     static TypedSpec beside(TypedSpec rows, String slot, @com.legend.base.Nullable String frame, TypedSpec joined,
             Overloads.On on) {
-        Type.RelationType row = Type.requireRelationSchema(rows.info().type());
-        Type.RelationType other = Type.requireRelationSchema(joined.info().type());
+        Type.RelationType row = InferenceKernel.rowOf(rows);
+        Type.RelationType other = InferenceKernel.rowOf(joined);
         TypedLambda condition = on.over(row, other);
         return new TypedJoinSlot(rows, slot, joined, condition, frame, slotted(row, slot, other));
     }

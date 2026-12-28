@@ -84,8 +84,8 @@ final class NavigateChecker {
             throw new TypeInferenceException("legacyNavigate target must be a class"
                     + " extent (Class.all()), got " + target.typeName());
         }
-        Type.RelationType row = Type.requireRelationSchema(rows.info().type());
-        TypedLambda condition = on.over(row, Type.requireRelationSchema(through.info().type()));
+        Type.RelationType row = InferenceKernel.rowOf(rows);
+        TypedLambda condition = on.over(row, InferenceKernel.rowOf(through));
         TypedSpec of = extent instanceof TypedGetAll all
                 ? all.ofSet(setId != null ? setId : SetId.defaultFor(all.classFqn())) : extent;
         return new TypedNavigate(rows, Optional.of(slot), of, condition, Optional.empty(), frame,
@@ -114,7 +114,7 @@ final class NavigateChecker {
         }
         TypedSpec rows = t.synth(af.parameters().get(0), env);
         TypedSpec extent = t.answerOf(cs.function1(), env);
-        Type.RelationType row = Type.requireRelationSchema(rows.info().type());
+        Type.RelationType row = InferenceKernel.rowOf(rows);
         List<Way> ways = new java.util.ArrayList<>(list.values().size());
         for (var each : list.values()) {
             if (!(each instanceof AppliedFunction r)
@@ -127,7 +127,7 @@ final class NavigateChecker {
             TypedSpec target = t.synth(r.parameters().get(0), env);
             TypedSpec through = t.synth(r.parameters().get(1), env);
             ways.add(new Way(target, through,
-                    t.condition(condLam, env, row, Type.requireRelationSchema(through.info().type()))));
+                    t.condition(condLam, env, row, InferenceKernel.rowOf(through))));
         }
         return linkedBy(t, rows, cs.name(), cs.alias(), extent, ways);
     }
