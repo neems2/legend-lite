@@ -246,7 +246,9 @@ public final class BodyBuilder {
         List<NavigateChecker.Way> ways = new ArrayList<>(routes.size());
         for (int i = 0; i < routes.size(); i++) {
             Route route = routes.get(i);
-            ways.add(new NavigateChecker.Way(function(route.function()), route.through(), conditions.get(i)));
+            // the set a way goes to, named by its function: no evaluation of it, so none to tell from another
+            TypedSpec set = plain(route.function(), List.of(), List.of());
+            ways.add(new NavigateChecker.Way(set, route.through(), conditions.get(i)));
         }
         return NavigateChecker.linkedBy(t, rows, slot, null, extent(classFqn), ways);
     }

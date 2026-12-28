@@ -4,27 +4,46 @@
 package com.legend.integration;
 
 import com.legend.Compiler;
-import com.legend.model.ParsedModel;
-import com.legend.testing.ResolvedAgain;
-import org.junit.jupiter.api.Test;
-
+import com.legend.compiler.element.ModelContext;
+import com.legend.compiler.element.TypedFunction;
+import com.legend.compiler.spec.BodyWriter;
+import com.legend.compiler.spec.SpecCompiler;
+import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * WHAT PHASE E WRITES IS BORN RESOLVED, OVER THE STRESS CORPUS: the resolver, run again over every function the
- * corpus's mappings and views are written as, changes none of them ({@link ResolvedAgain}).
+ * WHAT LITE WRITES NAMES ONLY WHAT IS THERE, OVER THE STRESS CORPUS: every function the corpus's mappings and views are
+ * written as compiles, so each table, column, class, property and function its writer named was found.
  */
 class WrittenNamesCorpusTest {
 
     @Test
-    void theResolverChangesNothingPhaseEWrote() throws Exception {
-        ParsedModel parsed = Compiler.parseSources(StressCorpus.sources(List.of())).model();
-        ResolvedAgain.Found found = ResolvedAgain.over(parsed, Compiler.buildModel(parsed));
+    void everyFunctionLiteWritesCompiles() throws Exception {
+        ModelContext ctx = Compiler.buildModel(Compiler.parseSources(StressCorpus.sources(List.of())).model());
+        SpecCompiler compiler = new SpecCompiler(ctx);
+        List<String> refused = new ArrayList<>();
+        int written = 0;
+        for (String fqn : ctx.functionFqns()) {
+            for (TypedFunction function : ctx.findFunction(fqn)) {
+                if (!(function.body().orElse(null) instanceof BodyWriter)) {
+                    continue;
+                }
+                written++;
+                try {
+                    compiler.refusals(compiler.compile(function))
+                            .forEach(refusal -> refused.add(fqn + ": " + refusal.atUse().getMessage()));
+                } catch (RuntimeException e) {
+                    refused.add(fqn + ": " + e.getMessage());
+                }
+            }
+        }
 
-        assertEquals(List.of(), found.changed());
-        assertTrue(found.written() >= 2500, () -> "the corpus's functions phase E wrote: " + found.written());
+        assertEquals(List.of(), refused);
+        int functions = written;
+        assertTrue(functions >= 2500, () -> "the corpus's functions lite writes: " + functions);
     }
 }

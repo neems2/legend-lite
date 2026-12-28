@@ -694,7 +694,10 @@ public final class SpecCompiler {
         // legend-engine's rule of a milestoned association end read with no date, over this check's bodies
         MilestonedEndChecks ends = new MilestonedEndChecks(this);
         java.util.TreeSet<String> ordered = new java.util.TreeSet<>(fqns);
-        ordered.removeAll(checkViews(boot, pureOnlyToo, everyFunction, mappingFailures));
+        // what stops the writing of a view, said at its database: a set that reads the view is stopped by the same
+        java.util.Set<RuntimeException> ofViews =
+                java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        ordered.removeAll(checkViews(boot, pureOnlyToo, everyFunction, mappingFailures, ofViews));
         ordered.addAll(written.keySet());
         ordered.addAll(mappingFailures.keySet());
         for (String fqn : ordered) {
@@ -757,7 +760,7 @@ public final class SpecCompiler {
                     }
                 } catch (RuntimeException e) {
                     refusedAny = true;
-                    if (!counts(e, everyFunction)) {
+                    if (!counts(e, everyFunction) || ofViews.contains(unwritten.get(tf))) {
                         // a gap of lite's, or an error this edition's upstream raises only when the expression runs:
                         // no compile error (counts); the first query that reaches it is refused
                         continue;
@@ -881,7 +884,8 @@ public final class SpecCompiler {
      *  under the view's database, legend-pure's rules first. The answer: the views' lifted functions the check does not
      *  type. */
     private java.util.Set<String> checkViews(com.legend.compiler.NameUniverse boot, boolean pureOnlyToo,
-            boolean everyFunction, java.util.Map<String, RuntimeException> failures) {
+            boolean everyFunction, java.util.Map<String, RuntimeException> failures,
+            java.util.Set<RuntimeException> ofViews) {
         java.util.Set<String> untyped = new java.util.HashSet<>();
         if (pureOnlyToo) {
             // a column name mapped once, and every table a column names the view's database's or an included one's
@@ -920,6 +924,7 @@ public final class SpecCompiler {
                         RuntimeException refusal = unwritten(f);
                         if (refusal != null) {
                             untyped.add(fqn);
+                            ofViews.add(refusal);
                             if (counts(refusal, true)) {
                                 failures.putIfAbsent(db.qualifiedName(), refusal);
                             }
