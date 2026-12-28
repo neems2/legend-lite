@@ -148,7 +148,7 @@ final class ViewRelation {
             }
             // before the filter's own joins: a table only the filter joins is in no column's reach
             java.util.function.Function<TypedSpec, RelOpTranslator> reading = vp.reading();
-            TypedSpec src = vp.expr;
+            TypedSpec src = vp.rows();
             if (condition != null) {
                 // a table the filter reads that the view does not join is the record's to find, before this ran
                 // (ViewRecord.Checked#raisedAtRun): a table two of the view's joins reach, and a joined table the
@@ -156,7 +156,7 @@ final class ViewRelation {
                 src = b.filter(src, "vr", row -> reading.apply(row).translate(condition));
             } else if (through != null && !through.mapping().inner()) {
                 through.hoist().onto(vp);
-                src = b.filter(vp.expr, "vr", row -> JoinChainEmission.filterThroughJoins(vp, through.mapping(),
+                src = b.filter(vp.rows(), "vr", row -> JoinChainEmission.filterThroughJoins(vp, through.mapping(),
                         through.hoist().chain(), through.keeps(), row));
             }
             if (GroupBySynthesis.groups(view)) {

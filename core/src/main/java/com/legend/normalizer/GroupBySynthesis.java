@@ -150,7 +150,7 @@ final class GroupBySynthesis {
         // the mapped TABLE's rows are grouped by key EXPRESSIONS: the
         // internal-desugar identity (Pure.Lite.GROUP_BY_COMPUTED_KEYS —
         // upstream's relation groupBy takes bare column names; batch 5 leg 5d)
-        return p.b.groupBy(p.expr, "row", row -> {
+        return p.b.groupBy(p.rows(), "row", row -> {
             RelOpTranslator over = p.over(row);
             List<BodyBuilder.Column> keys = new ArrayList<>(rcm.groupBy().size());
             for (int i = 0; i < rcm.groupBy().size(); i++) {

@@ -65,10 +65,37 @@ public final class BodyBuilder {
     private final Typer t;
     /** The function's own scope: its parameters. The rows that a function written here reads are no part of it. */
     private final Env env;
+    private final @Nullable Left before;
+    private @Nullable Left leaves;
+
+    /** What the writing of one body leaves for the bodies written after it ({@link BodyWriter#after}): its writer's own,
+     *  which nothing here reads. */
+    public interface Left {
+    }
 
     BodyBuilder(Typer t, Env env) {
+        this(t, env, null);
+    }
+
+    /** {@code before}: what the body this one is written after left. */
+    BodyBuilder(Typer t, Env env, @Nullable Left before) {
         this.t = t;
         this.env = env;
+        this.before = before;
+    }
+
+    /** What the body this one is written after left; null where it is written after none, or nothing was left. */
+    public @Nullable Left before() {
+        return before;
+    }
+
+    /** Leaves {@code left} for the bodies written after this one. */
+    public void leave(Left left) {
+        leaves = left;
+    }
+
+    @Nullable Left leaves() {
+        return leaves;
     }
 
     // =====================================================================
@@ -541,9 +568,15 @@ public final class BodyBuilder {
      * @param given the value, as the property declares it
      * @param asItIs the value before it was taken as the property declares it
      * @param shown the expression a person wrote, which a refusal of the value shows; null where lite wrote it
+     * @param held whether an instance holds the value already, for the same property
      */
     public record Field(String name, boolean local, @Nullable TypedSpec given, @Nullable TypedSpec asItIs,
-            @Nullable RuntimeException refusal, @Nullable ValueSpecification shown) {
+            @Nullable RuntimeException refusal, @Nullable ValueSpecification shown, boolean held) {
+
+        private Field(String name, boolean local, @Nullable TypedSpec given, @Nullable TypedSpec asItIs,
+                @Nullable RuntimeException refusal, @Nullable ValueSpecification shown) {
+            this(name, local, given, asItIs, refusal, shown, false);
+        }
 
         /** Whether lite does not support the line. */
         public boolean refused() {
@@ -620,8 +653,35 @@ public final class BodyBuilder {
         return NewChecker.of(t, classFqn, lines, env);
     }
 
-    /** The body of a set's function: an instance of {@code classFqn} for each of {@code rows}. */
-    public TypedSpec set(String classFqn, TypedSpec rows, String row, Function<TypedSpec, Lines> lines) {
+    /** The instances of a set: {@code all}, the body of its function. */
+    public static final class Instances {
+        private final TypedSpec all;
+        private final @Nullable TypedNewInstance each;
+        private final Set<String> twice;
+
+        private Instances(TypedSpec all, @Nullable TypedNewInstance each, Collection<Field> again) {
+            this.all = all;
+            this.each = each;
+            this.twice = again.isEmpty() ? Set.of() : again.stream().map(Field::name)
+                    .collect(java.util.stream.Collectors.toSet());
+        }
+
+        public TypedSpec all() {
+            return all;
+        }
+
+        /** What {@code line} gives its property, as each instance holds it, for an instance of a class that has the same
+         *  property; null where the property is refused, or given twice. */
+        public @Nullable Field held(Field line) {
+            TypedSpec value = each == null || line.given() == null || twice.contains(line.name()) ? null
+                    : each.properties().get(line.name());
+            return value != line.given() || value == null ? null
+                    : new Field(line.name(), line.local(), value, value, null, null, true);
+        }
+    }
+
+    /** The instances of a set, one of {@code classFqn} for each of {@code rows}. */
+    public Instances set(String classFqn, TypedSpec rows, String row, Function<TypedSpec, Lines> lines) {
         Type.RelationType of = Type.relationSchema(rows.info().type());
         if (of == null) {
             throw new TypeInferenceException("the set of '" + classFqn + "' maps the rows of a relation, and its rows"
@@ -629,7 +689,9 @@ public final class BodyBuilder {
         }
         TypedVariable each = new TypedVariable(row, ExprType.one(of));
         Lines written = lines.apply(each);
-        return MapChecker.ofRows(rows, function(each, instance(classFqn, written.fields(), written.again())));
+        TypedSpec instance = instance(classFqn, written.fields(), written.again());
+        return new Instances(MapChecker.ofRows(rows, function(each, instance)),
+                instance instanceof TypedNewInstance made ? made : null, written.again());
     }
 
     /** What a set's lines give its properties; {@code again} as in {@link #instance}. */

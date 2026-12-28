@@ -55,9 +55,10 @@ public final class SpecCompiler {
     private final Map<TypedFunction, Integer> walkedRules = new IdentityHashMap<>();
     /** What stopped the writing of a function lite writes itself ({@link #unwritten(TypedFunction)}). */
     private final Map<TypedFunction, RuntimeException> unwritten = new IdentityHashMap<>();
-    /** The functions {@link #unwritten(TypedFunction)} compiled, each once. */
-    private final java.util.Set<TypedFunction> askedOfWriting =
-            java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+    /** What the writing of a function left for those written after it ({@link BodyWriter#after}). */
+    private final Map<TypedFunction, BodyBuilder.Left> left = new IdentityHashMap<>();
+    /** The functions compiled for what their writing left, or what stopped it ({@link #ask}). */
+    private final java.util.Set<TypedFunction> asked = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
     private final ModelContext ctx;
 
     /** A compiler of lite's own edition. */
@@ -139,9 +140,10 @@ public final class SpecCompiler {
         // a set's function: the one body the typer leaves a refused property in (Env#withSetFunction), each added
         // here as it is written
         List<TypedRefusal> refused = setFunction(fn) ? new java.util.ArrayList<>() : null;
+        // flat: check() never re-enters compile(); a function written after another has that one compiled first
+        BodyBuilder.Left before = fn.body().orElse(null) instanceof BodyWriter writer ? before(writer) : null;
         try {
-            // flat: check() never re-enters compile(); a set that extends another asks for its parent's first
-            cf = check(fn, refused);
+            cf = check(fn, refused, before);
         } catch (TypeInferenceException e) {
             // Positions stopgap: name the ENCLOSING FUNCTION (synth FQNs
             // encode owner+property, e.g. test::Person$prop$age) — the
@@ -200,23 +202,41 @@ public final class SpecCompiler {
         if (!(fn.body().orElse(null) instanceof BodyWriter) || memo.containsKey(fn)) {
             return null;
         }
-        if (askedOfWriting.add(fn)) {
-            try {
-                compile(fn);
-            } catch (com.legend.error.LegendCompileException | com.legend.error.NotImplementedException met) {
-                // what stopped the writing is kept; a body written and refused is refused where it is compiled
-            }
-        }
+        ask(fn);
         return unwritten.get(fn);
     }
 
-    /** The body {@code writer} writes in {@code scope}. What lite does not support of it is said of the function: a
+    /** What the function {@code writer} writes after left; null where it writes after none, or that one left nothing. */
+    private BodyBuilder.@com.legend.base.Nullable Left before(BodyWriter writer) {
+        String name = writer.after();
+        java.util.Collection<TypedFunction> named = name == null ? List.of() : ctx.findFunction(name);
+        if (named.size() != 1) {
+            return null;
+        }
+        TypedFunction first = named.iterator().next();
+        ask(first);
+        return left.get(first);
+    }
+
+    /** Compiles {@code fn}, once, for what its writing leaves or what stops it. A body refused is refused where it is
+     *  compiled for itself. */
+    private void ask(TypedFunction fn) {
+        if (!memo.containsKey(fn) && asked.add(fn)) {
+            try {
+                compile(fn);
+            } catch (com.legend.error.LegendCompileException | com.legend.error.NotImplementedException met) {
+                // what stopped the writing is kept (unwritten)
+            }
+        }
+    }
+
+    /** The body {@code writer} writes with {@code b}. What lite does not support of it is said of the function: a
      *  query that needs a set lite cannot write is refused as that set's. */
-    private TypedSpec written(TypedFunction fn, BodyWriter writer, Env scope) {
+    private TypedSpec written(TypedFunction fn, BodyWriter writer, BodyBuilder b) {
         RuntimeException refusal = unwritten.get(fn);
         if (refusal == null) {
             try {
-                return writer.write(new BodyBuilder(typer, scope));
+                return writer.write(b);
             } catch (com.legend.error.UnsupportedMappingException gap) {
                 refusal = gap;
             } catch (com.legend.error.ModelException mistake) {
@@ -344,8 +364,9 @@ public final class SpecCompiler {
      * are the common path; earlier statements in a multi-statement body are
      * inferred.
      */
-    private CompiledFunction check(TypedFunction fn, @com.legend.base.Nullable List<TypedRefusal> refused) {
-        return typer.inFunctionScope(fn, () -> checkBody(fn, refused));
+    private CompiledFunction check(TypedFunction fn, @com.legend.base.Nullable List<TypedRefusal> refused,
+            BodyBuilder.@com.legend.base.Nullable Left before) {
+        return typer.inFunctionScope(fn, () -> checkBody(fn, refused, before));
     }
 
     /** The scope {@code fn}'s body is typed in. {@code refused}: a set's function's refusals, added as the typer
@@ -405,15 +426,21 @@ public final class SpecCompiler {
 
 
     /** {@code refused}: a set's function's refusals, added as the typer writes each; null for any other
-     *  function. */
-    private CompiledFunction checkBody(TypedFunction fn, @com.legend.base.Nullable List<TypedRefusal> refused) {
+     *  function. {@code before}: what the function this one is written after left. */
+    private CompiledFunction checkBody(TypedFunction fn, @com.legend.base.Nullable List<TypedRefusal> refused,
+            BodyBuilder.@com.legend.base.Nullable Left before) {
         if (fn.body().isEmpty()) {
             throw new TypeInferenceException(
                     "cannot type-check '" + fn.qualifiedName() + "': it has no body (native or dependency)");
         }
         Env scope = scopeOf(fn, refused);
         if (fn.body().get() instanceof BodyWriter writer) {
-            return new CompiledFunction(fn, List.of(returning(fn, written(fn, writer, scope))));
+            BodyBuilder b = new BodyBuilder(typer, scope, before);
+            CompiledFunction compiled = new CompiledFunction(fn, List.of(returning(fn, written(fn, writer, b))));
+            if (b.leaves() != null) {
+                left.put(fn, b.leaves());
+            }
+            return compiled;
         }
         List<ValueSpecification> body = typer.bodyOf(fn);
         if (body.isEmpty()) {

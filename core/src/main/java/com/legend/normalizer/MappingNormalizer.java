@@ -377,6 +377,7 @@ public final class MappingNormalizer {
         // set-ID dispatch story (ModelBuilder's R2 already guaranteed the
         // one-root shape).
         Map<String, Long> mappingsPerClass = setsPerClass(md);
+        Map<String, String> extended = extended(md, mappingsPerClass);
         List<MappingDefinition.ClassBinding> classBindings =
                 new ArrayList<>(md.classMappings().size());
         Set<String> unionRooted = new HashSet<>();
@@ -405,13 +406,13 @@ public final class MappingNormalizer {
                 continue;
             }
             recordFacts(md, cm, ledger);
-            lifted.add(synthesizeClassMapping(md, cm, ofItsOwn, ledger.mapped()));
+            lifted.add(synthesizeClassMapping(md, cm, ofItsOwn, ledger.mapped(), extended));
             List<MappingDefinition.ClassBinding.AggregateViewFacts> views = List.of();
             if (!ofItsOwn && cm instanceof ClassMapping.Relational main && main.aggregation() != null) {
                 // each view compiles as any set does, under its own id and never the root; the main set's binding
                 // carries what the views state, for the router (AggregationAwareRouting)
                 for (ClassMapping.AggregateView view : main.aggregation().views()) {
-                    lifted.add(synthesizeClassMapping(md, view.set(), true, ledger.mapped()));
+                    lifted.add(synthesizeClassMapping(md, view.set(), true, ledger.mapped(), Map.of()));
                     classBindings.add(binding(md, view.set(), true, declaredKeys, List.of()));
                 }
                 views = AggregateViewLift.facts(main);
@@ -491,7 +492,7 @@ public final class MappingNormalizer {
             if (!usersPure || pp.invalidReason(cm) != null) {
                 continue;
             }
-            out.add(synthesizeClassMapping(md, cm, setDiscriminated(mappingsPerClass, cm), ledger.mapped()));
+            out.add(synthesizeClassMapping(md, cm, setDiscriminated(mappingsPerClass, cm), ledger.mapped(), Map.of()));
         }
         List<AssociationMapping> associations = md.associationMappings();
         for (int position = 0; position < associations.size(); position++) {
@@ -792,14 +793,41 @@ public final class MappingNormalizer {
                 : SynthFqn.mappingClass(mappingFqn, cm.className());
     }
 
-    /** The function {@code cm} is realized as; its body is what writes it. */
-    static FunctionDefinition synthesizeClassMapping(ResolvedMapping md,
-                                                            ClassMapping cm,
-                                                            boolean setDiscriminated,
-                                                            Set<String> mapped) {
+    /** The function of each relational set of {@code md} that another set of it extends, by the set's id. */
+    private static Map<String, String> extended(ResolvedMapping md, Map<String, Long> setsPerClass) {
+        Map<String, String> functions = new HashMap<>();
+        for (ClassMapping cm : md.classMappings()) {
+            if (md.set(cm.extendsSetId()) instanceof ClassMapping.Relational parent && md.frame(parent) != null) {
+                functions.computeIfAbsent(cm.extendsSetId(), id -> classFunctionFqn(md.qualifiedName(), parent,
+                        setDiscriminated(setsPerClass, parent)));
+            }
+        }
+        return functions;
+    }
+
+    /** What writes the function of a relational set. One that extends another is written after it ({@code after}), and
+     *  one that others extend leaves them the walk that wrote it. */
+    private record SetWriter(ResolvedMapping md, ClassMapping.Relational set, Set<String> mapped,
+            @com.legend.base.Nullable String after, boolean extended) implements com.legend.compiler.spec.BodyWriter {
+        @Override public TypedSpec write(BodyBuilder b) {
+            SetWalk walk = walkOf(b, md, set, mapped);
+            TypedSpec body = walk.run();
+            if (extended) {
+                b.leave(walk);
+            }
+            return body;
+        }
+    }
+
+    /** The function {@code cm} is realized as; its body is what writes it. {@code extended}: the functions of the sets
+     *  that others extend ({@link #extended(ResolvedMapping, Map)}). */
+    static FunctionDefinition synthesizeClassMapping(ResolvedMapping md, ClassMapping cm, boolean setDiscriminated,
+            Set<String> mapped, Map<String, String> extended) {
         com.legend.compiler.spec.BodyWriter body = switch (cm) {
             case ClassMapping.Pure pcm -> b -> synthM2M(b, md, pcm);
-            case ClassMapping.Relational rcm -> b -> synthRelational(b, md, rcm, mapped);
+            case ClassMapping.Relational rcm -> new SetWriter(md, rcm, mapped,
+                    rcm.extendsSetId() == null ? null : extended.get(rcm.extendsSetId()),
+                    extended.containsKey(ResolvedMapping.idOf(rcm)));
             case ClassMapping.Union u -> b -> UnionSynthesis.synthUnion(b, md, u);
             case ClassMapping.Inheritance ih -> b -> UnionSynthesis.synthInheritance(b, md, ih, mapped);
             case ClassMapping.RelationFunction rf -> b -> synthRelationFunction(b, md, rf);
@@ -1210,6 +1238,11 @@ public final class MappingNormalizer {
     /** The body of the function of {@code rcm}, a table's or a view's set. */
     static TypedSpec synthRelational(BodyBuilder b, ResolvedMapping md, ClassMapping.Relational rcm,
             Set<String> mapped) {
+        return walkOf(b, md, rcm, mapped).run();
+    }
+
+    private static SetWalk walkOf(BodyBuilder b, ResolvedMapping md, ClassMapping.Relational rcm,
+            Set<String> mapped) {
         ResolvedSet resolved = resolvedOf(md, rcm);
         StoreRelation main = resolved.main();
         if (main == null) {
@@ -1227,16 +1260,12 @@ public final class MappingNormalizer {
         }
         ResolvedSet written = resolved.over(rcm);
         DatabaseDefinition.ViewDefinition view = main.view();
-        if (view == null) {
-            return new SetWalk(b, written, md, mapped, null).run();
-        }
         // a view reached as a relation is an IDENTITY-CARRYING FRAME: a row-defining subselect as the pipeline's
         // source (its ~filter / ~groupBy / ~distinct inside), as the engine's ViewSelectSQLQuery extends TABLE: a
         // view never flattens. Every reference the set makes to the view's root table resolves to the declared
         // column that carries it, loud when none does
-        TypedSpec source = md.views().rows(b, view);
-        return new SetWalk(b, written.through(new ViewRelation.Frame(view, main.named().table(), md)), md, mapped,
-                source).run();
+        return new SetWalk(b, view == null ? written
+                : written.through(new ViewRelation.Frame(view, main.named().table(), md)), md, mapped);
     }
 
     /** A relational set whose function is written, as the mapping's record resolved it. */
@@ -1562,14 +1591,14 @@ public final class MappingNormalizer {
                 plainColumns &= collectMappedColumns(rcm.propertyMappings(), lines, mappedCols);
             }
             if (values.isEmpty() && plainColumns && !mappedCols.isEmpty()) {
-                p.expr = b.distinct(b.select(p.expr, List.copyOf(mappedCols)));
+                p.rows(b.distinct(b.select(p.rows(), List.copyOf(mappedCols))));
             } else if (!values.isEmpty() || !mappedCols.isEmpty() || !lineSlots.isEmpty()) {
                 // over the main table's mapped columns (never its unmapped key, which would defeat the distinct), the
                 // values, the columns the lines' joins start from, and those joins' slots, whose columns follow from
                 // those: the materializer swaps each slot a query reads for its columns and drops the others
                 List<String> cols = new ArrayList<>(mappedCols);
                 if (!values.isEmpty()) {
-                    p.expr = b.extend(p.expr, "row", row -> {
+                    p.rows(b.extend(p.rows(), "row", row -> {
                         RelOpTranslator over = p.over(row);
                         List<BodyBuilder.Column> columns = new ArrayList<>(values.size());
                         for (Computed value : values) {
@@ -1579,10 +1608,10 @@ public final class MappingNormalizer {
                             cols.add(name);
                         }
                         return columns;
-                    });
+                    }));
                 }
                 cols.addAll(lineSlots);
-                p.expr = b.distinct(p.expr, cols);
+                p.rows(b.distinct(p.rows(), cols));
             } else {
                 // no mapped column and no slot: nothing to dedup BY. Loud,
                 // never distinct over the physical row.

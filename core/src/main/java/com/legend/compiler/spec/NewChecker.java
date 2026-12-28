@@ -146,12 +146,16 @@ final class NewChecker {
     }
 
     /** An instance a mapping builds: each of {@code lines} bound as a construction written in Pure binds it, one more
-     *  for a property given twice. */
+     *  for a property given twice; a value an instance holds already for the same property is held to it no more. */
     static TypedSpec of(Typer t, String classFqn, java.util.List<BodyBuilder.Field> lines, Env env) {
         Map<String, TypedSpec> properties = new LinkedHashMap<>();
         requireClass(t, classFqn);
         for (BodyBuilder.Field line : lines) {
-            bind(t, classFqn, line.name(), line.local(), line.shown(), line::value, properties, env);
+            if (line.held()) {
+                properties.put(line.name(), line.value());
+            } else {
+                bind(t, classFqn, line.name(), line.local(), line.shown(), line::value, properties, env);
+            }
         }
         return made(t, classFqn, java.util.List.of(), properties,
                 com.legend.compiler.spec.typed.Evaluation.synthesized(), env);

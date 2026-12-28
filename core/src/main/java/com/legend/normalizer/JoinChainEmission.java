@@ -181,18 +181,21 @@ final class JoinChainEmission {
             Joined joined = new Joined(hop.joinName(), joinCond, prevTable, prevAlias, targetTable,
                     RelOpTranslator.PipelineView.outside(md != null, p.names));
             String slot = Objects.requireNonNull(slotAlias, "slotAlias");
+            Routes.Several ways = several;
             if (emitNavigate) {
                 String target = Objects.requireNonNull(targetClassFqn);
-                p.expr = several != null
-                        ? p.b.navigate(p.expr, slot, target,
-                                routes(p, several, propName, prevTable, prevAlias, Objects.requireNonNull(md)))
-                        : p.b.navigate(p.expr, slot, target, rows(p, hopDb, place),
-                                (row, found) -> joined.on(p.b, row, found),
-                                pin == null || com.legend.model.SetId.isDefault(pin.setId(), target) ? null : pin.setId());
+                String set = pin == null || com.legend.model.SetId.isDefault(pin.setId(), target) ? null : pin.setId();
+                p.make(new Hop(slot, target, ways != null ? ways : set, joined.on(), joined.fromTable(),
+                        joined.fromAlias(), targetTable, hopDb, place.view()), () -> ways != null
+                        ? p.b.navigate(p.rows(), slot, target, routes(p, ways, propName, joined.fromTable(),
+                                joined.fromAlias(), Objects.requireNonNull(md)))
+                        : p.b.navigate(p.rows(), slot, target, rows(p, hopDb, place),
+                                (row, found) -> joined.on(p.b, row, found), set));
                 p.classSlots.add(slot);
             } else {
-                p.expr = p.b.join(p.expr, slot, place.view() == null ? null : targetTable, rows(p, hopDb, place),
-                        (row, found) -> joined.on(p.b, row, found));
+                p.make(new Hop(slot, null, null, joined.on(), joined.fromTable(), joined.fromAlias(), targetTable, hopDb,
+                        place.view()), () -> p.b.join(p.rows(), slot, place.view() == null ? null : targetTable,
+                                rows(p, hopDb, place), (row, found) -> joined.on(p.b, row, found)));
                 p.slotOfStep.put(step, slot);
                 p.joined.put(slot, joined);
             }
@@ -203,6 +206,14 @@ final class JoinChainEmission {
         if (pipeline != null && pipeline.groupKeys != null && propName != null && link == null) {
             throw GroupBySynthesis.notOneLink(propName, Objects.requireNonNull(md));
         }
+    }
+
+    /** All that decides what a hop makes of the rows before it: its slot; the class a link goes to and, where it names
+     *  one, the set or the routes; its condition, the table it leaves and the slot that is in, and where it lands. */
+    private record Hop(String slot, @com.legend.base.Nullable String target, @com.legend.base.Nullable Object to,
+            RelationalOperation on, @com.legend.base.Nullable String fromTable,
+            @com.legend.base.Nullable String fromSlot, String table, @com.legend.base.Nullable String db,
+            DatabaseDefinition.@com.legend.base.Nullable ViewDefinition view) {
     }
 
     /** The rows a hop of {@code db} lands on. */
@@ -564,7 +575,7 @@ final class JoinChainEmission {
             ResolvedSet.@com.legend.base.Nullable Condition kept,
             @com.legend.base.Nullable ResolvedMapping md) {
         walkChain(p, through, null, null, p.main.table(), md, FromTable.NO);
-        TypedSpec rows = p.b.filter(p.expr, "irow", row -> filterThroughJoins(p, filter, through, kept, row));
+        TypedSpec rows = p.b.filter(p.rows(), "irow", row -> filterThroughJoins(p, filter, through, kept, row));
         // every base column under its original name: a table's columns, or
         // a view's declared columns (the frame's row)
         return p.b.project(rows, "vd", row -> p.main.columns().stream()
