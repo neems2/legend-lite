@@ -13,7 +13,9 @@ import com.legend.protocol.spec.ValueSpecification;
 import com.legend.protocol.spec.Variable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * A mapping's M2M property mappings as legend-engine's third pass checks them (ClassMappingThirdPassBuilder's
@@ -123,7 +125,7 @@ final class M2mTypings {
      *  then its includes', each with its local properties). */
     static List<com.legend.model.MappingExpansion.ModelJoinTyping> modelJoins(ResolvedMapping pp, ModelBuilder model) {
         List<com.legend.model.MappingExpansion.ModelJoinTyping> out = new ArrayList<>();
-        java.util.Map<String, List<JoinSet>> sets = null;
+        java.util.Map<String, Set<JoinSet>> sets = null;
         for (com.legend.model.AssociationMapping am : pp.associationMappings()) {
             if (!(am instanceof com.legend.model.AssociationMapping.ModelJoin mj)) {
                 continue;
@@ -134,15 +136,18 @@ final class M2mTypings {
                 continue;
             }
             LambdaFunction lambda = mj.lambda();
+            String function = com.legend.compiler.SynthFqn.mappingAssoc(pp.qualifiedName(), mj.associationName());
             if (lambda.parameters().size() != 2) {
-                out.add(unpaired(mj, com.legend.error.CompileKind.MODEL_JOIN_TWO_PARAMETERS));
+                out.add(new com.legend.model.MappingExpansion.ModelJoinTyping(mj, function, refused(
+                        com.legend.error.CompileKind.MODEL_JOIN_TWO_PARAMETERS).unpaired(), List.of()));
                 continue;
             }
             // legend-engine pairs the property each direction maps: the first end's, then the second's
             Pairing first = pair(lambda, ad.property2(), ad.property1(), model);
             Pairing second = first.unpaired() != null ? first : pair(lambda, ad.property1(), ad.property2(), model);
             if (second.unpaired() != null) {
-                out.add(new com.legend.model.MappingExpansion.ModelJoinTyping(mj, second.unpaired(), List.of()));
+                out.add(new com.legend.model.MappingExpansion.ModelJoinTyping(mj, function, second.unpaired(),
+                        List.of()));
                 continue;
             }
             // the body, for each pair of sets the first direction maps (a set of the second end's class, and one of
@@ -150,26 +155,20 @@ final class M2mTypings {
             if (sets == null) {
                 sets = joinSets(pp, model);
             }
-            List<JoinSet> targets = setsOf(head(ad.property1().targetClass()), sets);
+            Set<JoinSet> targets = setsOf(head(ad.property1().targetClass()), sets);
             List<com.legend.model.MappingExpansion.Program> programs = new ArrayList<>();
             for (JoinSet source : setsOf(head(ad.property2().targetClass()), sets)) {
                 for (JoinSet target : targets) {
                     programs.add(joinProgram(lambda, first.names(), source, target));
                 }
             }
-            out.add(new com.legend.model.MappingExpansion.ModelJoinTyping(mj, null, programs));
+            out.add(new com.legend.model.MappingExpansion.ModelJoinTyping(mj, function, null, programs));
         }
         return out;
     }
 
     /** A ModelJoin's parameters paired with two ends: their names, this end's first; or the refusal, as data. */
     private record Pairing(List<String> names, com.legend.model.MappingExpansion.@com.legend.base.Nullable Unpaired unpaired) {
-    }
-
-    private static com.legend.model.MappingExpansion.ModelJoinTyping unpaired(
-            com.legend.model.AssociationMapping.ModelJoin mj, com.legend.error.CompileKind kind, String... operands) {
-        return new com.legend.model.MappingExpansion.ModelJoinTyping(mj,
-                new com.legend.model.MappingExpansion.Unpaired(kind, List.of(operands)), List.of());
     }
 
     private static Pairing refused(com.legend.error.CompileKind kind, String... operands) {
@@ -277,15 +276,15 @@ final class M2mTypings {
     }
 
     /** The sets of {@code classFqn} or a subtype of it, of {@code sets}. */
-    private static List<JoinSet> setsOf(@com.legend.base.Nullable String classFqn,
-            java.util.Map<String, List<JoinSet>> sets) {
-        return classFqn == null ? List.of() : sets.getOrDefault(classFqn, List.of());
+    private static Set<JoinSet> setsOf(@com.legend.base.Nullable String classFqn,
+            java.util.Map<String, Set<JoinSet>> sets) {
+        return classFqn == null ? Set.of() : sets.getOrDefault(classFqn, Set.of());
     }
 
     /** The mapping's sets, its own then its includes', with their local properties: each under its class and every
-     *  class above it. */
-    private static java.util.Map<String, List<JoinSet>> joinSets(ResolvedMapping pp, ModelBuilder model) {
-        java.util.Map<String, List<JoinSet>> out = new java.util.HashMap<>();
+     *  class above it, and one of those a condition reads alike. */
+    private static java.util.Map<String, Set<JoinSet>> joinSets(ResolvedMapping pp, ModelBuilder model) {
+        java.util.Map<String, Set<JoinSet>> out = new java.util.HashMap<>();
         List<ClassMapping> sets = new ArrayList<>(pp.classMappings());
         sets.addAll(pp.includedSets().values());
         for (ClassMapping cm : sets) {
@@ -306,7 +305,7 @@ final class M2mTypings {
             }
             JoinSet set = new JoinSet(cm.className(), java.util.Collections.unmodifiableMap(locals));
             for (String each : model.knowledge().selfAndSupertypes(cm.className())) {
-                out.computeIfAbsent(each, k -> new ArrayList<>()).add(set);
+                out.computeIfAbsent(each, k -> new LinkedHashSet<>()).add(set);
             }
         }
         return out;

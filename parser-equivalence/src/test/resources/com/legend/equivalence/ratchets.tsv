@@ -184,6 +184,8 @@ own_corpus.matched:src/test/java/com/legend/compiler/spec/InlinerMatchCaptureTes
 
 own_corpus.matched:src/test/java/com/legend/compiler/spec/LiteralRuleAnswersTest.java	6
 
+own_corpus.matched:src/test/java/com/legend/compiler/spec/ModelJoinChecksTest.java	7
+
 own_corpus.matched:src/test/java/com/legend/compiler/spec/MultiplicityStrictnessTest.java	3
 
 own_corpus.matched:src/test/java/com/legend/compiler/spec/NumberLiteralsTest.java	1
