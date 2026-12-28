@@ -500,6 +500,41 @@ final class Typer {
         }
     }
 
+    /** What was noted of the body being typed ({@link BodyNotes}). */
+    private int notes;
+
+    void note(int what) {
+        notes |= what;
+    }
+
+    int notes() {
+        return notes;
+    }
+
+    /** What typing a body gave, and what was noted of the body meanwhile ({@link BodyNotes}). */
+    record Noted<R>(R typed, int notes) {
+    }
+
+    /** {@code body} typed as a body of its own: what is noted is its alone. */
+    <R> Noted<R> noting(java.util.function.Supplier<R> body) {
+        int around = notes;
+        notes = 0;
+        try {
+            R typed = body.get();
+            return new Noted<>(typed, notes);
+        } finally {
+            notes = around;
+        }
+    }
+
+    /** {@code read}, noted where it reads a class through a property of a class. */
+    private TypedPropertyAccess noted(TypedPropertyAccess read) {
+        if (MilestonedEndChecks.reads(read)) {
+            note(BodyNotes.CLASS_READ);
+        }
+        return read;
+    }
+
     /** {@code call}, the application of {@code chosen} to {@code args} as typed: itself, unless it is a comparison
      *  across types (the one equality, B3 step 5; {@link EqualityClasses}) in code the door's setting reads -- then the
      *  setting's answer for it. */
@@ -558,6 +593,9 @@ final class Typer {
         if (!(call instanceof com.legend.compiler.spec.typed.TypedNativeCall c)
                 || c.callee().definition() == null) {
             return call;
+        }
+        if (RelationQuantifierChecks.reads(c)) {
+            note(BodyNotes.QUANTIFIED);
         }
         // a text only legend-pure writes (format's %r and %0<w>d, toRepresentation, an instance's toString): refused
         // by name in lite's edition, written in the others (L4 of the one-edition program, 2026-12-02, census C08)
@@ -629,6 +667,7 @@ final class Typer {
             return call;
         }
         EqualityClasses.Crossing c = crossing.get();
+        note(BodyNotes.ACROSS_TYPES);
         com.legend.compiler.spec.typed.TypedCrossTypeComparison written =
                 new com.legend.compiler.spec.typed.TypedCrossTypeComparison(call, c.kind(), c.operator(), c.left(),
                         c.right(), pos);
@@ -2188,9 +2227,9 @@ final class Typer {
         if (words != null && !Multiplicity.Bounded.ONE.equals(source.info().multiplicity())) {
             return com.legend.compiler.spec.edition.TraceComments.aroundEach(source, ap.property(), member, words, ctx);
         }
-        TypedPropertyAccess read = new TypedPropertyAccess(source,
+        TypedPropertyAccess read = noted(new TypedPropertyAccess(source,
                 relColName != null ? relColName : ap.property(),
-                new ExprType(member.type(), mult));
+                new ExprType(member.type(), mult)));
         return words == null ? read : com.legend.compiler.spec.edition.TraceComments.around(read, words, ctx);
     }
 
@@ -2327,8 +2366,8 @@ final class Typer {
         }
         if (type instanceof Type.ClassType object
                 && ctx.findProperty(object.fqn(), name).orElse(null) instanceof Property.Stored held) {
-            return new TypedPropertyAccess(source, name, new ExprType(held.type(),
-                    compose(source.info().multiplicity(), held.multiplicity())));
+            return noted(new TypedPropertyAccess(source, name, new ExprType(held.type(),
+                    compose(source.info().multiplicity(), held.multiplicity()))));
         }
         Type.RelationType rows = Type.relationSchema(type);
         if (rows == null) {
@@ -2458,7 +2497,7 @@ final class Typer {
                             () -> new TypeInferenceException("class " + elCls
                                     + " has no property '" + ev.value() + "'")).type(),
                             ctx.findProperty(elCls, ev.value()).orElseThrow().multiplicity());
-            return new TypedPropertyAccess(elRef, ev.value(), pt);
+            return noted(new TypedPropertyAccess(elRef, ev.value(), pt));
         }
         return enumValue(ev.fullPath(), ev.value());
     }

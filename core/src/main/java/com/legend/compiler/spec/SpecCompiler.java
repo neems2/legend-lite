@@ -50,9 +50,8 @@ public final class SpecCompiler {
     /** The functions whose body holds a property the typer refused ({@link #refusals}). */
     private final java.util.Set<TypedFunction> refusing =
             java.util.Collections.newSetFromMap(new IdentityHashMap<>());
-    /** Of each function whose body holds a node for a rule the compile check walks a body for, which
-     *  ({@link BodyScan}). */
-    private final Map<TypedFunction, Integer> walkedRules = new IdentityHashMap<>();
+    /** What was noted of each function's body as it was typed ({@link BodyNotes}), where anything was. */
+    private final Map<TypedFunction, Integer> noted = new IdentityHashMap<>();
     /** What stopped the writing of a function lite writes itself ({@link #unwritten(TypedFunction)}). */
     private final Map<TypedFunction, RuntimeException> unwritten = new IdentityHashMap<>();
     /** What the writing of a function left for those written after it ({@link BodyWriter#after}). */
@@ -136,14 +135,14 @@ public final class SpecCompiler {
             throw new com.legend.error.WalledBodyException("walled body '"
                     + fn.qualifiedName() + "': " + wall);
         }
-        CompiledFunction cf;
+        Typer.Noted<CompiledFunction> checked;
         // a set's function: the one body the typer leaves a refused property in (Env#withSetFunction), each added
         // here as it is written
         List<TypedRefusal> refused = setFunction(fn) ? new java.util.ArrayList<>() : null;
         // flat: check() never re-enters compile(); a function written after another has that one compiled first
         BodyBuilder.Left before = fn.body().orElse(null) instanceof BodyWriter writer ? before(writer) : null;
         try {
-            cf = check(fn, refused, before);
+            checked = typer.noting(() -> check(fn, refused, before));
         } catch (TypeInferenceException e) {
             // Positions stopgap: name the ENCLOSING FUNCTION (synth FQNs
             // encode owner+property, e.g. test::Person$prop$age) — the
@@ -173,9 +172,10 @@ public final class SpecCompiler {
         // a comparison across types the door's setting left as its marker in this body (lite's: the one equality
         // inside a function's and a mapping's code, the edition program's step 4, 2026-11-26): the function's compile
         // error, raised here, once its body is typed whole -- never where the comparison is typed
-        int held = BodyScan.scan(cf.body());
-        if (held != 0) {
-            walkedRules.put(fn, held);
+        CompiledFunction cf = checked.typed();
+        if (checked.notes() != 0) {
+            noted.put(fn, checked.notes());
+            refuseAcrossTypes(cf.body(), checked.notes());
         }
         // a set function's refused properties (typed.TypedRefusal, left where they are, at use): each error in the
         // function's frame, the words its whole body's error had. A body is walked for them only where the typer
@@ -191,6 +191,13 @@ public final class SpecCompiler {
         }
         memo.put(fn, cf);
         return cf;
+    }
+
+    /** Refuses the first comparison across types in {@code body}, of which {@code notes} were taken. */
+    private static void refuseAcrossTypes(List<TypedSpec> body, int notes) {
+        if ((notes & BodyNotes.ACROSS_TYPES) != 0) {
+            CrossTypeComparisons.refuse(body);
+        }
     }
 
     /**
@@ -737,15 +744,15 @@ public final class SpecCompiler {
                         refusedAny = true;
                     } else {
                         typedAny = true;
-                        int held = engineOnlyToo ? walkedRules.getOrDefault(tf, 0) : 0;
-                        if (held != 0) {
+                        int notes = engineOnlyToo ? noted.getOrDefault(tf, 0) : 0;
+                        if (notes != 0) {
                             // legend-engine's rule of in() and the quantified comparisons over a relation, and of a
                             // milestoned association end read with no date
                             refusalOf(tf.id().qualified(), walls, everyFunction, () -> {
-                                if ((held & BodyScan.QUANTIFIED) != 0) {
+                                if ((notes & BodyNotes.QUANTIFIED) != 0) {
                                     RelationQuantifierChecks.check(compiled.body(), this);
                                 }
-                                if ((held & BodyScan.CLASS_READ) != 0) {
+                                if ((notes & BodyNotes.CLASS_READ) != 0) {
                                     ends.check(compiled.body());
                                 }
                             });
@@ -1047,13 +1054,15 @@ public final class SpecCompiler {
      *  them. */
     List<TypedSpec> typeWritten(String element, ValueSpecification code,
             java.util.Map<String, com.legend.compiler.element.type.ExprType> given) {
-        List<TypedSpec> body = typer.comparing(Typer.Compared.BODY, element, () -> typeQueryBody(code, given));
-        int held = BodyScan.scan(body);
+        Typer.Noted<List<TypedSpec>> typed = typer.noting(
+                () -> typer.comparing(Typer.Compared.BODY, element, () -> typeQueryBody(code, given)));
+        List<TypedSpec> body = typed.typed();
+        refuseAcrossTypes(body, typed.notes());
         if (legendEnginesRulesToo()) {
-            if ((held & BodyScan.QUANTIFIED) != 0) {
+            if ((typed.notes() & BodyNotes.QUANTIFIED) != 0) {
                 RelationQuantifierChecks.check(body, this);
             }
-            if ((held & BodyScan.CLASS_READ) != 0) {
+            if ((typed.notes() & BodyNotes.CLASS_READ) != 0) {
                 new MilestonedEndChecks(this).check(body);
             }
         }

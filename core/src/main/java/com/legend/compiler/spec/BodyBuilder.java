@@ -68,9 +68,9 @@ public final class BodyBuilder {
     private final @Nullable Left before;
     private @Nullable Left leaves;
 
-    /** What the writing of one body leaves for the bodies written after it ({@link BodyWriter#after}): its writer's own,
-     *  which nothing here reads. */
-    public interface Left {
+    /** What the writing of one body leaves for those written after it ({@link BodyWriter#after}): {@code parts}, its
+     *  writer's own, and what was noted of the body they are of ({@link BodyNotes}). */
+    record Left(Object parts, int notes) {
     }
 
     BodyBuilder(Typer t, Env env) {
@@ -82,16 +82,19 @@ public final class BodyBuilder {
         this.t = t;
         this.env = env;
         this.before = before;
+        if (before != null) {
+            t.note(before.notes());
+        }
     }
 
     /** What the body this one is written after left; null where it is written after none, or nothing was left. */
-    public @Nullable Left before() {
-        return before;
+    public @Nullable Object before() {
+        return before == null ? null : before.parts();
     }
 
-    /** Leaves {@code left} for the bodies written after this one. */
-    public void leave(Left left) {
-        leaves = left;
+    /** Leaves {@code parts} for the bodies written after this one, now written. */
+    public void leave(Object parts) {
+        leaves = new Left(parts, t.notes());
     }
 
     @Nullable Left leaves() {

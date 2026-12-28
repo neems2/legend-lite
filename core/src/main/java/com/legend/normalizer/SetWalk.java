@@ -32,7 +32,7 @@ import static com.legend.normalizer.MappingReferences.*;
  * One relational set, walked once: every name its lines read is resolved, every line decided, and what the model
  * refuses is refused. With a pipeline the set's function is built as the walk goes; with none the walk only decides.
  */
-final class SetWalk implements BodyBuilder.Left {
+final class SetWalk {
     /** The set as it was resolved: with every line it writes where the walk only decides, with the lines it
      *  reads where it builds ({@link ResolvedSet#read}). */
     private final ResolvedSet tree;
