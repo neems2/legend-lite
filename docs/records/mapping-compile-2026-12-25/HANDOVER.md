@@ -199,6 +199,16 @@ grouping by computed keys 12.3, a table reference 12.0 (the first at each table 
 comparison 6.7. How many: 18,695 and 12,570 column reads, 4,460 and 2,746 comparisons, 3,206 and 1,485 table references,
 1,252 and 140 links, 108 and 1,911 filters.
 
+**What such a rule must keep.** The signature it replaces also refused things: a column held twice, an operand that is no
+table. Pull request 741's first version lost both, each ending in an internal error instead of a compile error, and a set
+that extends such a grouped set stopped answering. The two large models hold neither, so their output was identical; the
+random models and the review found it. So, for each form: list what its signature refuses, keep one rule for each that both
+ways use, and run the random models before the review.
+
+**What the strict scoreboard counts.** `OneSeamScoreboardTest` counts every place that calls `Typer.synth`, `typeBody`,
+`inEditionOf`, `inFunctionScope`, `typeLambda` or `asItsAuthors` as a call into a hook, and its pin rises only on the user's
+word: a new rule reaches them through a place that calls them already.
+
 **A set that extends another** (`ExtendedSet.Parts`). The parent's rows and lines are found by comparing the two records;
 a line both write alike, for a property that is one and the same in both classes, is put in the child's construction as
 the parent's holds it. What is left of item 2.6: the parts are still found by comparing, a value that is more than a column
