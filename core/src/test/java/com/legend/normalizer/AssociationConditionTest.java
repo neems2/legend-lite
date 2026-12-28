@@ -118,12 +118,12 @@ class AssociationConditionTest {
                   include mapping m::Included
                   m::Low[low]: Relational { id: [m::DB] T.ID, fk: [m::DB] T.FK }
                   m::F[f]: Relational { id: [m::DB] T.ID }
-                  m::A: ModelJoin { {firm, staff | $staff.%s == $firm.id} }
+                  m::A: ModelJoin { {firm: m::F[1], staff: m::Top[1] | $staff.fk == $firm.id} }
                 )
                 """;
-        assertEquals(List.of(), Compiler.compileFailures(model.formatted("fk"), Edition.LITE));
+        assertEquals(List.of(), Compiler.compileFailures(model, Edition.LITE));
         assertEquals(List.of("class m::Low has no property 'nope'"),
-                Compiler.compileFailures(model.formatted("nope"), Edition.LITE).stream()
+                Compiler.compileFailures(model.replace("$staff.fk", "$staff.nope"), Edition.LITE).stream()
                         .map(RuntimeException::getMessage).toList());
     }
 
