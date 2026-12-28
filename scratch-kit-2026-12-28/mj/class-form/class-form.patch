@@ -1,0 +1,49 @@
+diff --git a/core/src/main/java/com/legend/compiler/spec/ModelJoinChecks.java b/core/src/main/java/com/legend/compiler/spec/ModelJoinChecks.java
+index 1f5429d6d6..0aeb5d7601 100644
+--- a/core/src/main/java/com/legend/compiler/spec/ModelJoinChecks.java
++++ b/core/src/main/java/com/legend/compiler/spec/ModelJoinChecks.java
+@@ -60,6 +60,9 @@ final class ModelJoinChecks {
+                 throw new ModelException(LegendCompileException.Phase.MAPPING, unpaired.kind(), unpaired.operands(),
+                         mappingFqn);
+             }
++            if (typing.function() != null) {
++                continue;
++            }
+             ConditionReads rows = typing.programs().isEmpty() ? null : overRows.apply(typing.function());
+             for (MappingExpansion.Program program : typing.programs()) {
+                 if (rows != null && typedAs(rows, program, specs)) {
+diff --git a/core/src/main/java/com/legend/normalizer/MappingNormalizer.java b/core/src/main/java/com/legend/normalizer/MappingNormalizer.java
+index 9c012086fd..63622deca5 100644
+--- a/core/src/main/java/com/legend/normalizer/MappingNormalizer.java
++++ b/core/src/main/java/com/legend/normalizer/MappingNormalizer.java
+@@ -1027,6 +1027,17 @@ public final class MappingNormalizer {
+      */
+     static TypedSpec synthModelJoin(BodyBuilder b, ResolvedMapping md,
+             ResolvedAssociation.Joined resolved) {
++        if (resolved != null) {
++            ResolvedEnd endA = resolved.a().found();
++            ResolvedEnd endB = resolved.b().found();
++            ResolvedAssociation.Condition c = resolved.read().found().condition().found();
++            return b.linkedAsWritten(endA.setId(), endB.setId(), (src, tgt) -> {
++                java.util.Map<String, com.legend.compiler.spec.RowView> views = new java.util.LinkedHashMap<>();
++                views.put(c.first(), XStorePureEnds.view(b, src, endA));
++                views.put(c.second(), XStorePureEnds.view(b, tgt, endB));
++                return b.written(c.written(), views);
++            });
++        }
+         TypedSpec rowsA = ResolvedEnd.rows(b, resolved.a().found(), md.views());
+         TypedSpec rowsB = ResolvedEnd.rows(b, resolved.b().found(), md.views());
+         ResolvedAssociation.Reading read = resolved.read().found();
+diff --git a/core/src/main/java/com/legend/normalizer/XStorePureEnds.java b/core/src/main/java/com/legend/normalizer/XStorePureEnds.java
+index d0cd0182e5..d100ebd530 100644
+--- a/core/src/main/java/com/legend/normalizer/XStorePureEnds.java
++++ b/core/src/main/java/com/legend/normalizer/XStorePureEnds.java
+@@ -179,7 +179,7 @@ final class XStorePureEnds {
+ 
+     /** The view of an end's row in the property-space condition: the row itself, a property the end's SET declares
+      *  as a local ({@code +p}) the {@code legacyLocalProperty} marker over it. */
+-    private static RowView view(BodyBuilder b, TypedSpec row, ResolvedEnd end) {
++    static RowView view(BodyBuilder b, TypedSpec row, ResolvedEnd end) {
+         // NOTE (batch 110 probe): the marker is Any-typed, so an ORDERING comparison over a +prop on this route
+         // does not type (lessThan(Any, Integer)); a cast to the declared local type was tried and regressed six
+         // XStore Pure-end tests — the typed-local read is an open leg of route A

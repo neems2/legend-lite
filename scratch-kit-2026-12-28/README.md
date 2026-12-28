@@ -27,6 +27,7 @@ older kit beside this one). None is ever merged.
 | `mj/chrome.sh` | an edit in Chromium, `main` against a change, taking turns in one tab: the join models and the two large ones, both modes (743's answers: `mj/chrome-743.txt`) |
 | `mj/two.sh` | the two large models on the JVM, by pairs (743's answers: `mj/two-743.txt`) |
 | `mj/Loop.java`, `Shares.java`, `Under.java` | a profile of one model's edits; two profiles side by side, method by method; the tree under one method |
+| `mj/class-form` | the trial of a model join written over its two classes: the patch (against `8cea8549f7`; run `plans.sh` with `-Dtrial=1`), and the mappings `main` gets wrong |
 | `mj/forms`, `mj/sample` | the usual ways to write one, and two models of each set the change was held to |
 
 Compare two builds by running each over the same models and `cmp` on the two outputs; break the rule on purpose once, to see
