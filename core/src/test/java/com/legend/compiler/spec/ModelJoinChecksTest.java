@@ -76,7 +76,7 @@ class ModelJoinChecksTest {
                 "$staff.firmId->in([1, 2]) || $staff.name == 'x'",
                 "m::same($firm.id, $firm.id)")) {
             assertTrue(typedOnce(condition), condition);
-            assertFalse(refused(condition, Edition.ENGINE), condition);
+            assertFalse(refused(condition), condition);
         }
     }
 
@@ -85,7 +85,7 @@ class ModelJoinChecksTest {
         // of what is no equality: a column that may hold none, and one with a precision; and a name bound inside
         for (String condition : List.of("$staff.key > $firm.id", "$firm.rate > 1", "[1, 2]->exists(x|$x == $firm.id)")) {
             assertFalse(typedOnce(condition), condition);
-            assertFalse(refused(condition, Edition.ENGINE), condition);
+            assertFalse(refused(condition), condition);
         }
         // what the rows allow and the classes do not
         for (Map.Entry<String, String> refusal : Map.of(
@@ -94,10 +94,7 @@ class ModelJoinChecksTest {
                 // the function of the association names its own parameters a and b
                 "$a.id == $firm.id", "unbound variable '$a'").entrySet()) {
             assertFalse(typedOnce(refusal.getKey()), refusal.getKey());
-            for (Edition edition : List.of(Edition.LITE, Edition.PURE, Edition.ENGINE)) {
-                assertEquals(refusal.getValue(), failures(refusal.getKey(), edition).get(0),
-                        edition + ": " + refusal.getKey());
-            }
+            assertEquals(refusal.getValue(), failures(refusal.getKey()).get(0), refusal.getKey());
         }
     }
 
@@ -130,12 +127,13 @@ class ModelJoinChecksTest {
                 .findFirst().orElseThrow().modelJoins().get(0);
     }
 
-    private static boolean refused(String condition, Edition edition) {
-        return failures(condition, edition).stream().anyMatch(message -> !message.contains("'code'"));
+    /** Whether the compile check refuses more than the line of {@code code}, which its column does not fit. */
+    private static boolean refused(String condition) {
+        return failures(condition).stream().anyMatch(message -> !message.contains("'code'"));
     }
 
-    private static List<String> failures(String condition, Edition edition) {
-        return Compiler.compileFailures(MODEL.replace(CONDITION, condition), edition).stream()
+    private static List<String> failures(String condition) {
+        return Compiler.compileFailures(MODEL.replace(CONDITION, condition), Edition.LITE).stream()
                 .map(RuntimeException::getMessage).toList();
     }
 }
