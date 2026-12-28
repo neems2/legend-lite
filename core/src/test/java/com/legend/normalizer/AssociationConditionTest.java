@@ -99,6 +99,34 @@ class AssociationConditionTest {
         assertTrue(gap.contains("ModelJoin association 'm::Led' has a Pure-set end"), gap);
     }
 
+    /** A model join is asked over the sets of its ends' classes and of the classes below them, the mapping's own before
+     *  an included mapping's. */
+    @Test
+    void aModelJoinIsAskedOverTheSetsBelowItsEnds() {
+        String model = """
+                Class m::Top { id: Integer[1]; fk: Integer[1]; }
+                Class m::Mid extends m::Top { }
+                Class m::Low extends m::Mid { }
+                Class m::F { id: Integer[1]; }
+                Association m::A { firm: m::F[0..1]; staff: m::Top[*]; }
+                ###Relational
+                Database m::DB ( Table T (ID INTEGER PRIMARY KEY, FK INTEGER) )
+                ###Mapping
+                Mapping m::Included ( m::Mid[mid]: Relational { id: [m::DB] T.ID, fk: [m::DB] T.FK } )
+                Mapping m::M
+                (
+                  include mapping m::Included
+                  m::Low[low]: Relational { id: [m::DB] T.ID, fk: [m::DB] T.FK }
+                  m::F[f]: Relational { id: [m::DB] T.ID }
+                  m::A: ModelJoin { {firm, staff | $staff.%s == $firm.id} }
+                )
+                """;
+        assertEquals(List.of(), Compiler.compileFailures(model.formatted("fk"), Edition.LITE));
+        assertEquals(List.of("class m::Low has no property 'nope'"),
+                Compiler.compileFailures(model.formatted("nope"), Edition.LITE).stream()
+                        .map(RuntimeException::getMessage).toList());
+    }
+
     @Test
     void anInstanceIsItselfWhereItsConditionIsTypedOverInstances() {
         for (String condition : OVER_AN_INSTANCE) {
