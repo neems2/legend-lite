@@ -47,13 +47,15 @@ CI shows: the kit's `s2/cifail.sh <commit>` names each failing test from the run
 
 **Left, in this order:**
 
-1. CI green on the head: the run after `a42586d321`.
-2. The review (Opus, medium effort, the brief of `tools/ci/AUDIT_BRIEF.md`), its findings fixed in one pass.
+1. CI green on the head.
+2. The review's second look. The first (its report is on 742, at `71dc17c574`) found one fault, fixed in the commit
+   after it: a set lite cannot write is bound now, and its key or its view was taken for another set's rows.
 3. The user's go to merge. The gain is less than half of the fifth to a quarter of an edit that was called the most this
    step could win: the user has been told.
 
 **For the user to see before the merge,** as answers or tests that move: `worked-answers/mapped-links.txt`, question W2/t, is
-refused as before for the other of its two true reasons; the reference lane lists one association more; the tests that read
+refused as before for the other of its two true reasons; the reference lane lists one association more; a class with an aggregate view lite cannot write answers but for the queries that
+go to that view, where `main` refuses every query of it; the tests that read
 written Pure read typed code; `PureWriter` and `ResolvedAgain` are deleted.
 
 **The pull request's text must say:** a set or an association lite cannot write is now declared, so the metamodel's rows
@@ -71,7 +73,8 @@ where one would do; `Columns.named` compares a slot's name with up to 16 others;
 `DynaFn.of` by name each time; `NewChecker.made` walks the class's hierarchy for defaults at every construction. Writing
 and typing the generated functions is now about 14% of a lite edit on projects and 18% on trading, before `e9d00e3c86`.
 
-**Two more faults of `main`'s own, not fixed:** where a class's root cannot be written and the mapping has no other written
+**Three more faults of `main`'s own, not fixed:** the key of a class's rows is the first one a set of the class declares,
+not that of the set the rows are made from (`RelationalRootForm.primaryKeyColumns`); where a class's root cannot be written and the mapping has no other written
 set of the class, a line's routes to an included mapping's sets are answered though they are not the root's; an
 inheritance operation whose one mapped subclass maps a data type's property twice refuses every query of the class where
 the property is required, and answers with the last line where it is optional.
