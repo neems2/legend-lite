@@ -12,21 +12,29 @@ one walk, through the compiler's own type-checker.
 
 **Model joins: pull request 743** (item 2.9, branch `claude/model-join-sets-by-class-17984820034400`, this page with it).
 The user wants every project on them: "We want everyone to move to model joins going forward", and then: "keep fixing it
-correctly without the double pass". The two large models hold two between them, so stress models were made (`gen.py`,
-`genr.py` in the kit's `joins`). Two faults, both fixed there:
+correctly without the double pass". The two large models hold two between them, so stress models were made (the kit's
+`joins`). Three faults, all fixed there:
 
 1. The compile check looked through every set of the mapping for each join and each set of its first end, so its time grew
-   with the square of the project. The sets are grouped by class, once a mapping.
-2. A join's condition was typed twice: over the two ends' rows, where the association's function is written, and over
+   with the square of the project. The sets are grouped by class, once a mapping (`M2mTypings.joinSets`).
+2. The load looked through every set for each end of each join (`ResolvedEnd.of`). The grouping by class that held
+   relational sets alone holds every kind now (`ResolvedMapping.setsWritten`), and answers both.
+3. A join's condition was typed twice: over the two ends' rows, where the association's function is written, and over
    their classes, by `ModelJoinChecks`, once for each pair of sets. The function's typing answers the check now
    (`BodyBuilder.condition` leaves a `ConditionReads`). Typed over the classes as well is only a condition the rows cannot
-   answer for: a column of another type than its property's (a `NUMERIC(10, 2)` column under a `Decimal` property), a
-   multiplicity that differs outside an equality, a property of a property, a lambda.
+   answer for: a comparison by order, or a call, over a column of another type or multiplicity than its property's; a
+   property of a property; a lambda; an enumeration's value.
 
-**Its merge needs the user's own go**: no earlier go covers it.
+Its numbers are in its description. **Its merge needs the user's own go**: no earlier go covers it.
 
-**Next to it, found and not started:** `RelationFunctionChecks.property` types each line of a relation-function set apart
-from the set's own function, 6 to 7% of an edit at 600 such classes. The same way out: the function's typing answers it.
+**Next to it, found and not started:**
+
+- `RelationFunctionChecks.property` types each line of a relation-function set apart from the set's own function, 6 to 7%
+  of an edit at 600 such classes. The same way out: the function's typing answers it.
+- In legend-engine's mode a model join still costs more than a table join. Its condition is Pure, which has to be typed, and
+  lite types it over the two sets' rows; a table join is typed in no upstream compiler, and there lite types nothing.
+- A model join that reads through another association (`$staff.address.city`) looks for that association's join among all of
+  the mapping's (`ModelJoinNesting.nested`): the square of the project again, for a rare form.
 
 ### The switch, as it landed
 
