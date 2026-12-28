@@ -136,7 +136,7 @@ final class ObjectReferenceDecode {
             String mappingFqn, String classFqn) {
         ClassSource cs = sources.get(mappingFqn, classFqn, StoreResolver.Context.NONE);
         return RelationalRootForm.primaryKeyColumns(classFqn, cs.pipeline(),
-                mappingFqn, ctx);
+                mappingFqn, ctx, sources);
     }
 
     private static void collect(ModelContext ctx, ClassSources sources, String mappingFqn,

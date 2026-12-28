@@ -32,7 +32,7 @@ final class ForeignKeyIdentity {
             com.legend.compiler.spec.typed.TypedNewInstance ctor, String rowVar,
             TypedSpec pipeline, com.legend.compiler.element.type.Type.RelationType rowType,
             com.legend.model.MappingDefinition mapping,
-            com.legend.compiler.element.ModelContext ctx) {
+            com.legend.compiler.element.ModelContext ctx, ClassSources sources) {
         var steps = Pipelines.navSteps(pipeline);
         for (var e : ctor.properties().entrySet()) {
             String alias = InnerDemand.navSlotAlias(e.getValue(), rowVar, steps.keySet());
@@ -43,8 +43,10 @@ final class ForeignKeyIdentity {
             }
             List<String> tgtKeys = List.of();
             for (var tcb : com.legend.compiler.element.MappingIncludes.ofClass(ctx, mapping, tg.classFqn())) {
-                tgtKeys = tcb.primaryKeyColumns();
-                break;
+                if (sources.written(tcb)) {
+                    tgtKeys = tcb.primaryKeyColumns();
+                    break;
+                }
             }
             String fkCol = sourceKeyColumn(step.predicate(), tgtKeys);
             for (var c : rowType.columns()) {

@@ -1539,12 +1539,12 @@ public final class ClassSources {
         // columns first; the root table's PRIMARY KEY flags only when the mapping declares none; never any other
         // column (a class with neither has no identity, which elementId refuses by name)
         List<String> identity = binding.primaryKeyColumns().isEmpty()
-                ? RelationalRootForm.primaryKeyColumns(classFqn, pipeline, mappingFqn, ctx)
+                ? RelationalRootForm.primaryKeyColumns(classFqn, pipeline, mappingFqn, ctx, this)
                 : binding.primaryKeyColumns();
         pseudoBindings(bindings, rowType, mapper.parameters().get(0), identity);
 
         ForeignKeyIdentity.register(bindings, ctor, mapper.parameters().get(0),
-                pipeline, rowType, mapping, ctx);
+                pipeline, rowType, mapping, ctx, this);
 
         // SAME-SOURCE SUBTYPE DISPATCH for nav targets (#71, extends
         // family): a subclass mapped over the SAME root table (F[f]
