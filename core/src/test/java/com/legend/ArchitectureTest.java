@@ -1870,31 +1870,30 @@ final class ArchitectureTest {
             .check(CORE_PROD_CLASSES);
     }
 
-    /** The kinds of node a generated function's body is made of, and what makes one. */
+    /** The kinds of typed node a generated function's body is made of. */
     private static final com.tngtech.archunit.base.DescribedPredicate<com.tngtech.archunit.core.domain.JavaClass>
-            NODE_KINDS = com.tngtech.archunit.base.DescribedPredicate.describe("are a kind of set node",
-                    c -> c.getName().startsWith("com.legend.model.SetNode$")
-                            || c.getName().startsWith("com.legend.model.SetBody$")
-                            || c.getName().equals("com.legend.compiler.spec.SetNodes"));
+            NODE_KINDS = com.tngtech.archunit.base.DescribedPredicate.describe("are a kind of typed node",
+                    c -> c.getPackageName().equals("com.legend.compiler.spec.typed")
+                            && !c.getName().equals("com.legend.compiler.spec.typed.TypedSpec"));
 
     /**
      * <strong>The writing of a mapping's functions never looks inside what it wrote</strong> (2026-12-27, the mapping
      * compile's plan, item 2.1b: docs/designs/2026-12-23-mapping-compile.md, section 3). A body is written by {@code
      * BodyBuilder}'s operations, each of which answers a node; what writes hands that on. So no class of the normalizer
-     * or of the resolver names a kind of node or asks a node or a set's body anything: what the operations answer can
-     * become a typed node with no change to what writes. The number is zero and stays zero.
+     * names a kind of node or asks a node anything. The number is zero and stays zero. (2026-12-28, items 2.2 to 2.7:
+     * the operations answer typed nodes, so the kinds are the typed ones, which the resolver reads as it reads any
+     * function's: the rule is the normalizer's alone.)
      */
     @Test
     void theWritingOfAMappingNeverLooksInsideWhatItWrote() {
-        for (String kind : java.util.List.of("com.legend.model.SetNode$Call", "com.legend.model.SetBody$Line",
-                "com.legend.compiler.spec.SetNodes")) {
+        for (String kind : java.util.List.of("com.legend.compiler.spec.typed.TypedMap",
+                "com.legend.compiler.spec.typed.TypedNewInstance")) {
             org.junit.jupiter.api.Assertions.assertTrue(NODE_KINDS.test(CORE_PROD_CLASSES.get(kind)), kind);
         }
-        noClasses().that().resideInAnyPackage("com.legend.normalizer..", "com.legend.resolver..")
+        noClasses().that().resideInAPackage("com.legend.normalizer..")
                 .should().dependOnClassesThat(NODE_KINDS)
-                .orShould().callMethodWhere(com.tngtech.archunit.base.DescribedPredicate.describe(
-                        "asks a node or a set's body", call -> java.util.Set.of("com.legend.model.SetNode",
-                                "com.legend.model.SetBody").contains(call.getTargetOwner().getName())))
+                .orShould().callMethodWhere(com.tngtech.archunit.base.DescribedPredicate.describe("asks a node",
+                        call -> call.getTargetOwner().getName().equals("com.legend.compiler.spec.typed.TypedSpec")))
                 .because("a mapping's functions are written by BodyBuilder's operations, and what these answer is"
                         + " handed on, never read")
                 .check(CORE_PROD_CLASSES);
