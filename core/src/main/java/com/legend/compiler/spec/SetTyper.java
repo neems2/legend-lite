@@ -46,10 +46,6 @@ final class SetTyper {
 
     /** {@code node} typed in {@code env}. */
     static TypedSpec direct(Typer t, SetNode node, Env env) {
-        TypedSpec standing = t.pretypedNode(node);
-        if (standing != null) {
-            return standing;
-        }
         return switch (node) {
             case SetNode.Row row -> new TypedVariable(row.name(), env.lookup(row.name()).orElseThrow(
                     () -> new IllegalStateException("a set's row '" + row.name() + "' is not in scope")));

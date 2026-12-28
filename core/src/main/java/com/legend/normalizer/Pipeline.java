@@ -61,13 +61,8 @@ final class Pipeline {
     /** Of a {@code ~groupBy} set, the grouped row's column each property reads
      * ({@link GroupBySynthesis#columnsOf}). */
     final Map<String, String> groupedColumns = new LinkedHashMap<>();
-    /** The per-MAPPING ledger this synthesis records into (poisons,
-     * mixed unions, key threads, the nullable census) and the graph-wide
-     * mapped-class fact it reads — Phase E's own state, stamped on the
-     * compiled mapping, never written into the model index. Null on a
-     * VIEW pipeline: a view emits physical hops only and records
-     * nothing; {@link #ledger()} is loud if that ever changes. */
-    private final @com.legend.base.Nullable MappingLedger ledgerOrNull;
+    /** Whether this is a view's own pipeline: physical hops only, of no mapping. */
+    private final boolean ofView;
     /** The lifted view bodies every hop onto a view reads (E.5, LiftedViews). */
     final LiftedViews views;
 
@@ -96,26 +91,25 @@ final class Pipeline {
     /** What its rows, and all that reads them, are written with. */
     final BodyBuilder b;
 
-    Pipeline(BodyBuilder b, SetNode expr, MappingLedger ledger, LiftedViews views, SynthesizedNames.Section names,
+    Pipeline(BodyBuilder b, SetNode expr, LiftedViews views, SynthesizedNames.Section names,
             StoreRelation main, @com.legend.base.Nullable Map<String, String> groupKeys) {
-        this(b, expr, ledger, false, views, names, main, groupKeys);
+        this(b, expr, false, views, names, main, groupKeys);
     }
 
-    private Pipeline(BodyBuilder b, SetNode expr, @com.legend.base.Nullable MappingLedger ledger,
-            boolean view, LiftedViews views, SynthesizedNames.Section names, StoreRelation main,
-            @com.legend.base.Nullable Map<String, String> groupKeys) {
+    private Pipeline(BodyBuilder b, SetNode expr, boolean ofView, LiftedViews views, SynthesizedNames.Section names,
+            StoreRelation main, @com.legend.base.Nullable Map<String, String> groupKeys) {
         this.b = b;
         this.groupKeys = groupKeys;
         this.expr = expr;
         this.main = main;
-        this.ledgerOrNull = view ? null : java.util.Objects.requireNonNull(ledger, "ledger");
+        this.ofView = ofView;
         this.views = java.util.Objects.requireNonNull(views, "views");
         this.names = java.util.Objects.requireNonNull(names, "names");
     }
 
-    /** A VIEW's relation pipeline: physical hops only, no ledger. */
+    /** A VIEW's relation pipeline. */
     static Pipeline forView(BodyBuilder b, SetNode expr, LiftedViews views, StoreRelation root) {
-        return new Pipeline(b, expr, null, true, views, views.names(root.db()), root, null);
+        return new Pipeline(b, expr, true, views, views.names(root.db()), root, null);
     }
 
     /** An expression over the rows takes {@code chain}, and is translated after this. The chain is not carried for it:
@@ -190,13 +184,6 @@ final class Pipeline {
                 + " navigates a join that was not hoisted as a slot");
     }
 
-    MappingLedger ledger() {
-        if (ledgerOrNull == null) {
-            throw new IllegalStateException(
-                    "a view pipeline carries no mapping ledger (it emits physical hops only)");
-        }
-        return ledgerOrNull;
-    }
 
     /**
      * What an expression over one of these rows is written by: it reads the main table from the row, and a table a
@@ -271,7 +258,7 @@ final class Pipeline {
             }
             @Override public boolean expandsMapping() {
                 // a mapping's pipeline carries its ledger; a view's (the lift, E.5) none
-                return ledgerOrNull != null;
+                return !ofView;
             }
             @Override public SynthesizedNames.Section names() {
                 return names;

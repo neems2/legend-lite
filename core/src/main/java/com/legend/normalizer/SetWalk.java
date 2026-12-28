@@ -48,9 +48,7 @@ final class SetWalk {
     /** The sets being spliced, outermost first: none but under an Inline line. */
     private final Set<String> splicing = new LinkedHashSet<>(0);
 
-    /** What the mapping's expansion records into; none while the walk only decides. */
-    private final @com.legend.base.Nullable MappingLedger ledger;
-    /** The pipeline the walk writes the set's function into, with a ledger. */
+    /** The pipeline the walk writes the set's function into; none while it only decides. */
     private final @com.legend.base.Nullable Pipeline p;
 
     /**
@@ -86,25 +84,23 @@ final class SetWalk {
         this.mapped = mapped;
         this.mainTable = main == null ? null : main.table();
         this.mainDb = main == null ? null : main.db();
-        this.ledger = null;
         this.p = null;
     }
 
     /** A walk that decides and builds the set's function as it goes. {@code resolved}: the set as the mapping's
      *  record resolved it, its main table written, and read through its frame where that is a view.
      *  {@code sourceOverride}: a source the pipeline starts from that is no table, a view's frame. */
-    SetWalk(BodyBuilder b, ResolvedSet resolved, ResolvedMapping md, MappingLedger ledger,
+    SetWalk(BodyBuilder b, ResolvedSet resolved, ResolvedMapping md, Set<String> mapped,
             @com.legend.base.Nullable SetNode sourceOverride) {
         this.tree = resolved.read();
         this.rcm = tree.set();
         this.main = java.util.Objects.requireNonNull(tree.main(), "relational set without ~mainTable");
         this.md = md;
-        this.mapped = ledger.mapped();
+        this.mapped = mapped;
         this.mainTable = main.table();
         this.mainDb = main.db();
-        this.ledger = ledger;
         // the database is an element and the table a string, the shapes #>{db.TABLE}# produces
-        this.p = new Pipeline(b, sourceOverride != null ? sourceOverride : b.table(mainDb, mainTable), ledger,
+        this.p = new Pipeline(b, sourceOverride != null ? sourceOverride : b.table(mainDb, mainTable),
                 md.views(), md.names(), main,
                 rcm.groupBy().isEmpty() ? null : GroupBySynthesis.groupedKeyColumnNames(rcm, mainTable));
     }
@@ -161,7 +157,7 @@ final class SetWalk {
             if (p != null) {
                 // the main relation: a table, or a VIEW's frame (the engine's
                 // ViewSelectSQLQuery — the filter chain departs from the view's row)
-                p.expr = JoinChainEmission.rowsKept(new Pipeline(p.b, p.main.rows(p.b, p.views), p.ledger(), p.views,
+                p.expr = JoinChainEmission.rowsKept(new Pipeline(p.b, p.main.rows(p.b, p.views), p.views,
                         p.names, p.main, null), inner, through, tree.kept(), md);
             }
         }
@@ -359,8 +355,6 @@ final class SetWalk {
         if (read.refusal() != null) {
             throw refused(read.refusal());
         }
-        read.dropped().forEach((property, reason) -> p.ledger().poison(new PoisonKey.ForClass(rcm.className()),
-                "property '" + property + "' routes to " + reason + "; the property is dropped from this synthesis"));
         return written;
     }
 

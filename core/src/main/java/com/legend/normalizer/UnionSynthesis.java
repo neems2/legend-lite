@@ -33,16 +33,12 @@ final class UnionSynthesis {
      * {@code m1() -> concatenate(m2()) -> …} in member order, nothing else.
      * The query side builds the union from the arms (ClassSources' stack
      * builder); the normalizer publishes nothing about them. */
-    static SetNode stackBody(BodyBuilder b, ClassMapping operation, List<NamedSet> members, MappingLedger ledger) {
+    private static SetNode stackBody(BodyBuilder b, List<NamedSet> members) {
         SetNode out = null;
-        List<String> ids = new ArrayList<>(members.size());
         for (NamedSet m : members) {
             SetNode call = b.function(m.function());
             out = out == null ? call : b.concatenate(out, call);
-            ids.add(m.id());
         }
-        // the arms as a FACT beside the body (the binding's memberSetIds)
-        ledger.operationMembers.put(ResolvedMapping.idOf(operation), List.copyOf(ids));
         return java.util.Objects.requireNonNull(out, "an operation with no members");
     }
 
@@ -137,19 +133,35 @@ final class UnionSynthesis {
      * terminal reads the aligned row. Properties outside the shared set are
      * absent from the binding table — demanding one is loud downstream.
      */
-    static SetNode synthUnion(BodyBuilder b, ResolvedMapping md, ClassMapping.Union u, MappingLedger ledger) {
+    static SetNode synthUnion(BodyBuilder b, ResolvedMapping md, ClassMapping.Union u) {
         if (u.memberSetIds().isEmpty()) {
             throw new NotImplementedException(
                     "Operation union with no member sets; class="
                   + u.className() + ", mapping=" + md.qualifiedName());
         }
+        return stackBody(b, md.members(u).stacked());
+    }
+
+    /** What the resolver asks of {@code u}'s class: its sets where one of them is Pure, and its rows' keys. */
+    static void recordFacts(ResolvedMapping md, ClassMapping.Union u, MappingLedger ledger) {
         Members found = md.members(u);
+        if (u.memberSetIds().isEmpty()) {
+            return;
+        }
         if (found.mixed() && md.isRootOrSole(u)) {
             ledger.mixedUnions.put(u.className(), List.copyOf(u.memberSetIds()));
         }
-        List<NamedSet> members = found.stacked();
-        recordKeyThreads(u.className(), members, md.views(), ledger);
-        return stackBody(b, u, members, ledger);
+        if (found.gap() == null) {
+            recordKeyThreads(u.className(), found.sets(), md.views(), ledger);
+        }
+    }
+
+    /** What the resolver asks of {@code ih}'s class: its rows' keys. The rows of one member have its own. */
+    static void recordFacts(ResolvedMapping md, ClassMapping.Inheritance ih, MappingLedger ledger) {
+        List<NamedSet> members = md.members(ih).sets();
+        if (members.size() > 1) {
+            recordKeyThreads(ih.className(), members, md.views(), ledger);
+        }
     }
 
     /**
@@ -161,7 +173,7 @@ final class UnionSynthesis {
      * engine's router semantics.
      */
     static com.legend.model.FunctionBody synthInheritance(BodyBuilder b, ResolvedMapping md,
-            ClassMapping.Inheritance ih, MappingLedger ledger) {
+            ClassMapping.Inheritance ih, Set<String> mapped) {
         // ENGINE ALGORITHM (router_operations.pure getMappedLeafTypes) —
         // the ordered member enumeration is SHARED with route
         // classification (inheritanceMembers): ordinal alignment by
@@ -175,16 +187,13 @@ final class UnionSynthesis {
         }
         if (members.size() == 1) {
             // the sole member's own synthesis is the class's function (no
-            // stack); the fact names the one arm
-            NamedSet sole = members.get(0);
-            ledger.operationMembers.put(ResolvedMapping.idOf(ih), List.of(sole.id()));
-            return MappingNormalizer.synthRelational(b, md, (ClassMapping.Relational) sole.set(), ledger);
+            // stack); the binding names the one arm
+            return MappingNormalizer.synthRelational(b, md, (ClassMapping.Relational) members.get(0).set(), mapped);
         }
         // a SINGLE-TABLE hierarchy (every member over one bare table) is
         // the same stack: the builder reads the arms' shared table and
         // scans it once (StackBuilder.collapsedTable) — no policy here
-        recordKeyThreads(ih.className(), members, md.views(), ledger);
-        return new com.legend.model.NodeBody(stackBody(b, ih, members, ledger));
+        return new com.legend.model.NodeBody(stackBody(b, members));
     }
 
     /** The member sets of the inheritance operation {@code ih} as {@code md} sees them, or lite's gap. */

@@ -104,8 +104,6 @@ final class Typer {
     /** The arguments of the generic calls being inlined, each by its own node, as their calls typed them; and the
      *  sources of the legacy TDS calls being typed, as their forms typed them first ({@link #typingOnce}). */
     private final java.util.IdentityHashMap<ValueSpecification, TypedSpec> pretyped = new java.util.IdentityHashMap<>();
-    /** What the sets being typed take of their parents' functions, the one being typed last on top. */
-    private final java.util.ArrayDeque<ExtendedSet.Parts> parts = new java.util.ArrayDeque<>();
     /** The sources of the legacy TDS calls being typed that their forms have not met yet ({@link #typingOnce}), each to
      *  the call's table of them. */
     private final java.util.IdentityHashMap<ValueSpecification, LegacyTdsColumns.Sources> unmet =
@@ -2421,29 +2419,6 @@ final class Typer {
     /** The generic check of a call of {@code function} over arguments typed already ({@link Overloads}). */
     Application checkGenericTyped(String function, List<String> referents, List<TypedSpec> args) {
         return overloads.checkGenericTyped(function, referents, args);
-    }
-
-    /** The typing a set's node stands typed with ({@link #withParts}); null for a node typed here. */
-    @com.legend.base.Nullable TypedSpec pretypedNode(com.legend.model.SetNode node) {
-        ExtendedSet.Parts taken = parts.peek();
-        return taken == null ? null : taken.nodes().get(node);
-    }
-
-    /** What {@code set} takes of its parent's function ({@link #withParts}); null where it takes nothing. */
-    ExtendedSet.@com.legend.base.Nullable Parts partsOf(com.legend.model.SetBody set) {
-        ExtendedSet.Parts taken = parts.peek();
-        return taken != null && taken.child() == set ? taken : null;
-    }
-
-    /** While {@code body} runs, which types a set's function, what the set takes of its parent's stands as the parent's
-     *  function typed it ({@link ExtendedSet}). */
-    <R> R withParts(ExtendedSet.Parts taken, java.util.function.Supplier<R> body) {
-        parts.push(taken);
-        try {
-            return body.get();
-        } finally {
-            parts.pop();
-        }
     }
 
     /**

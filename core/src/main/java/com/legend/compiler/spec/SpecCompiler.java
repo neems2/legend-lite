@@ -53,9 +53,10 @@ public final class SpecCompiler {
     /** Of each function whose body holds a node for a rule the compile check walks a body for, which
      *  ({@link BodyScan}). */
     private final Map<TypedFunction, Integer> walkedRules = new IdentityHashMap<>();
-    /** The set functions whose typing raised when a set that extends theirs asked for it ({@link #checkSet}): asked
-     *  once, however many sets extend one. */
-    private final java.util.Set<TypedFunction> raised =
+    /** What stopped the writing of a function lite writes itself ({@link #unwritten(TypedFunction)}). */
+    private final Map<TypedFunction, RuntimeException> unwritten = new IdentityHashMap<>();
+    /** The functions {@link #unwritten(TypedFunction)} compiled, each once. */
+    private final java.util.Set<TypedFunction> askedOfWriting =
             java.util.Collections.newSetFromMap(new IdentityHashMap<>());
     private final ModelContext ctx;
 
@@ -123,20 +124,8 @@ public final class SpecCompiler {
      * variant built on top of it.
      */
     public CompiledFunction compile(TypedFunction fn) {
-        return compile(fn, true);
-    }
-
-    /** {@link #compile(TypedFunction)} with {@code fn} typed whole, from its own record alone: what a set typed
-     *  with its parent's parts must type the same as ({@link #checkSet}; the comparison is
-     *  {@code ExtendedSetTest}'s). */
-    CompiledFunction compileWhole(TypedFunction fn) {
-        return compile(fn, false);
-    }
-
-    /** {@code sharing}: a set that extends another takes its parent's parts, and the typing is kept. */
-    private CompiledFunction compile(TypedFunction fn, boolean sharing) {
         com.legend.base.RunScope.planning("type a spec");
-        CompiledFunction cached = sharing ? memo.get(fn) : null;
+        CompiledFunction cached = memo.get(fn);
         if (cached != null) {
             return cached;
         }
@@ -152,8 +141,7 @@ public final class SpecCompiler {
         List<TypedRefusal> refused = setFunction(fn) ? new java.util.ArrayList<>() : null;
         try {
             // flat: check() never re-enters compile(); a set that extends another asks for its parent's first
-            cf = sharing && fn.body().orElse(null) instanceof com.legend.model.SetBody set
-                    ? checkSet(fn, set, refused) : check(fn, refused);
+            cf = check(fn, refused);
         } catch (TypeInferenceException e) {
             // Positions stopgap: name the ENCLOSING FUNCTION (synth FQNs
             // encode owner+property, e.g. test::Person$prop$age) — the
@@ -199,45 +187,53 @@ public final class SpecCompiler {
                 refusing.add(fn);
             }
         }
-        if (sharing) {
-            memo.put(fn, cf);
-        }
+        memo.put(fn, cf);
         return cf;
     }
 
     /**
-     * A table's or a view's set's function typed from the set's record. Where its set extends another of its mapping,
-     * the parts of its function that are its parent's stand as the parent's function typed them ({@link ExtendedSet}),
-     * and the rest is typed from its own record. It is typed whole where there is no such parent or no such part;
-     * where the parent's function raises (a parent's error is no error of a set that extends it); and where it maps
-     * rows of another type than its parent's, so that a value typed for the parent's rows is not its own.
+     * What stops the writing of {@code fn}, a function lite writes itself ({@link BodyWriter}): what lite does not
+     * support of it, or what the load met where the body reads it. Null where it is written, and of a function
+     * someone wrote.
      */
-    private CompiledFunction checkSet(TypedFunction fn, com.legend.model.SetBody set,
-            @com.legend.base.Nullable List<TypedRefusal> refused) {
-        TypedFunction parent = refused == null ? null : ExtendedSet.parentOf(fn, ctx);
-        if (refused == null || parent == null || raised.contains(parent)) {
-            return check(fn, refused);
+    public @com.legend.base.Nullable RuntimeException unwritten(TypedFunction fn) {
+        if (!(fn.body().orElse(null) instanceof BodyWriter) || memo.containsKey(fn)) {
+            return null;
         }
-        CompiledFunction typedParent;
-        try {
-            typedParent = compile(parent);
-        } catch (com.legend.error.LegendCompileException | com.legend.error.NotImplementedException e) {
-            raised.add(parent);
-            return check(fn, refused);
+        if (askedOfWriting.add(fn)) {
+            try {
+                compile(fn);
+            } catch (com.legend.error.LegendCompileException | com.legend.error.NotImplementedException met) {
+                // what stopped the writing is kept; a body written and refused is refused where it is compiled
+            }
         }
-        ExtendedSet.Parts parts = ExtendedSet.shared(set, parent, typedParent, ctx);
-        if (parts == null) {
-            return check(fn, refused);
-        }
-        List<TypedRefusal> met = new ArrayList<>();
-        CompiledFunction typed = typer.withParts(parts, () -> check(fn, met));
-        if (!ExtendedSet.sameRows(typed, typedParent)) {
-            return check(fn, refused);
-        }
-        refused.addAll(met);
-        return typed;
+        return unwritten.get(fn);
     }
 
+    /** The body {@code writer} writes. What lite does not support of it is said of the function: a query that needs
+     *  a set lite cannot write is refused as that set's. */
+    private com.legend.model.FunctionBody written(TypedFunction fn, BodyWriter writer) {
+        RuntimeException refusal = unwritten.get(fn);
+        if (refusal == null) {
+            try {
+                return writer.write(new BodyBuilder());
+            } catch (com.legend.error.NotImplementedException | com.legend.error.ModelException met) {
+                refusal = met;
+                unwritten.put(fn, met);
+            }
+        }
+        com.legend.model.FunctionDefinition.Synthesized from =
+                fn.definition() instanceof com.legend.model.FunctionDefinition of ? of.synthesizedFrom() : null;
+        if (from == null) {
+            throw new IllegalStateException("'" + fn.qualifiedName() + "' is written by lite and says not from what");
+        }
+        if (refusal instanceof com.legend.error.ModelException mistake) {
+            throw mistake.element() != null ? mistake
+                    : com.legend.error.ModelException.attributed(mistake, from.ownerFqn());
+        }
+        throw new com.legend.error.NotImplementedException("the " + from.describe() + " is not supported: "
+                + refusal.getMessage(), refusal);
+    }
 
     /** Whether {@code fn} is a mapping's set's function: the one body the typer leaves a refused property in
      *  ({@link Env#withSetFunction}, {@code NewChecker}). */
@@ -404,8 +400,8 @@ public final class SpecCompiler {
     /** {@code refused}: a set's function's refusals, added as the typer writes each; null for any other
      *  function. A body the normalizer built is typed from its nodes ({@link SetTyper}, {@link SetChecker}). */
     private CompiledFunction checkBody(TypedFunction fn, @com.legend.base.Nullable List<TypedRefusal> refused) {
-        // a view or a set lite did not write has no body to type: what needs it meets the wall (a gap of lite's, or
-        // the model's error raised at run)
+        // a view lite did not write has no body to type: what needs it meets the wall (a gap of lite's, or the
+        // model's error raised at run)
         RuntimeException wall = com.legend.compiler.spec.typed.TypedViewRelation.wallOf(fn);
         if (wall != null) {
             throw wall;
@@ -415,11 +411,15 @@ public final class SpecCompiler {
                     "cannot type-check '" + fn.qualifiedName() + "': it has no body (native or dependency)");
         }
         Env scope = scopeOf(fn, refused);
-        if (fn.body().get() instanceof com.legend.model.SetBody set) {
+        com.legend.model.FunctionBody held = fn.body().get();
+        if (held instanceof BodyWriter writer) {
+            held = written(fn, writer);
+        }
+        if (held instanceof com.legend.model.SetBody set) {
             TypedSpec rows = SetTyper.direct(typer, set.rows(), scope);
             return new CompiledFunction(fn, List.of(returning(fn, SetChecker.check(typer, set, rows, scope))));
         }
-        if (fn.body().get() instanceof com.legend.model.NodeBody nodes) {
+        if (held instanceof com.legend.model.NodeBody nodes) {
             return new CompiledFunction(fn, List.of(returning(fn, SetTyper.direct(typer, nodes.expression(), scope))));
         }
         List<ValueSpecification> body = typer.bodyOf(fn);
@@ -533,7 +533,7 @@ public final class SpecCompiler {
      * nor the mapping's record that is asked takes anything of the edition.
      * <ul>
      *   <li>Every edition: the functions of a mapping's sets and associations written in the user's Pure
-     *       ({@code MappingExpansion.check}: an M2M set's, a relation-function set's, an association's joined over
+     *       ({@code MappingExpansion.functionsOfPure}: an M2M set's, a relation-function set's, an association's joined over
      *       Pure), typed as functions no index holds.</li>
      *   <li>legend-pure's and lite's: the mapping's refusal under legend-pure's structure rules
      *       ({@code MappingExpansion.structure}), at the mapping's name.</li>
@@ -584,11 +584,7 @@ public final class SpecCompiler {
                     refusedClass.put(record.mappingFqn(), refusal.mappedClass());
                 } else if (!everyFunction) {
                     // where every mapping is expanded its functions are the index's, typed as the model's
-                    com.legend.model.MappingExpansion.Checked checked = record.check();
-                    checked.functions().forEach(f -> written.putIfAbsent(f.qualifiedName(), f));
-                    if (checked.failure() != null && counts(checked.failure(), false)) {
-                        mappingFailures.put(record.mappingFqn(), checked.failure());
-                    }
+                    record.functionsOfPure().forEach(f -> written.putIfAbsent(f.qualifiedName(), f));
                 }
             }
         });

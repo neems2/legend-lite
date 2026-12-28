@@ -795,7 +795,7 @@ final class MappingReferences {
                 return predicate(rel.associationName(), ad, md.associationLines().own(position), md, model);
             }
             case AssociationMapping.Cross xs -> {
-                // synthesizeXStoreMapping / XStorePureEnds.synthesize: the same lines, either route
+                // synthXStore / XStorePureEnds.linked: the same lines, either route
                 if (xs.propertyMappings2().isEmpty()) {
                     throw refused(xstoreNoLines(xs.associationName(), md.qualifiedName()));
                 }
