@@ -63,10 +63,11 @@ final class NavigateChecker {
             throw new TypeInferenceException("legacyNavigate expects"
                     + " (rel, ~alias: Target.all(), <target rows>, {s,t|cond}[, 'setId'])");
         }
-        TypedSpec rows = t.synth(af.parameters().get(0), env);
+        java.util.function.IntFunction<TypedSpec> operand = i -> t.synth(af.parameters().get(i), env);
+        TypedSpec rows = operand.apply(0);
         TypedSpec extent = t.answerOf(cs.function1(), env);
         return linked(rows, cs.name(), cs.alias(), arity == 5 ? ((CString) af.parameters().get(4)).value() : null,
-                extent, t.synth(af.parameters().get(2), env),
+                extent, operand.apply(2),
                 (left, right) -> t.condition(condLam, env, left, right));
     }
 
