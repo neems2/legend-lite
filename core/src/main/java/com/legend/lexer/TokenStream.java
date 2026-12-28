@@ -97,7 +97,7 @@ public final class TokenStream {
     TokenStream(String source, int count, int[] types, int[] starts, int[] ends,
             java.util.List<SkippedSection> skippedSections,
             java.util.List<SectionHeader> sectionHeaders) {
-        this(source, count, types, starts, ends, skippedSections, sectionHeaders, 0, new Names());
+        this(source, count, types, starts, ends, skippedSections, sectionHeaders, 0, new Names(source));
     }
 
     private TokenStream(String source, int count, int[] types, int[] starts, int[] ends,

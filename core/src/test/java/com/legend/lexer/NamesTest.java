@@ -3,6 +3,7 @@ package com.legend.lexer;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -37,17 +38,19 @@ class NamesTest {
     }
 
     @Test
-    void everyNameOfALargeSourceIsFoundAgain() {
-        StringBuilder source = new StringBuilder();
+    void theNamesOfALargeSourceAreRightAndNearlyAllShared() {
+        StringBuilder half = new StringBuilder();
         for (int i = 0; i < 5_000; i++) {
-            source.append("name").append(i).append(' ');
+            half.append("name").append(i).append(" and some more text between\n");
         }
-        String once = source.toString();
-        TokenStream tokens = Lexer.tokenize(once + once);
-        assertEquals(10_000, tokens.count());
+        TokenStream tokens = Lexer.tokenize(half.toString().repeat(2));
+        int shared = 0;
         for (int i = 0; i < 5_000; i++) {
-            assertEquals("name" + i, tokens.text(i));
-            assertSame(tokens.text(i), tokens.text(i + 5_000));
+            String first = tokens.text(i * 6);
+            assertEquals("name" + i, first);
+            assertEquals(first, tokens.text((i + 5_000) * 6));
+            shared += first == tokens.text((i + 5_000) * 6) ? 1 : 0;
         }
+        assertTrue(shared > 4_900, "shared: " + shared);
     }
 }

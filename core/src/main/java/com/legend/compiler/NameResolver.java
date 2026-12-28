@@ -845,11 +845,11 @@ public final class NameResolver {
             "Byte", "Date", "StrictDate", "DateTime", "LatestDate", "StrictTime");
 
     private static Map<String, List<String>> primitiveTypes(String... names) {
-        Map<String, List<String>> types = new java.util.HashMap<>();
+        Map<String, List<String>> types = new java.util.LinkedHashMap<>();
         for (String name : names) {
             types.put(name, List.of("meta::pure::metamodel::type::" + name));
         }
-        return Map.copyOf(types);
+        return java.util.Collections.unmodifiableMap(types);
     }
 
     private static List<String> resolveNameMulti(String name, Scope scope, String position) {
