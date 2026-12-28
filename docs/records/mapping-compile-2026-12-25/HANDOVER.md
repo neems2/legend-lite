@@ -37,7 +37,7 @@ Counts: `PLAN.md`, its first section.
 Part 1 is closed: pull requests 601 (`76640d2e`), 628 (`adbb5548`), 633 (`66ab6904`), 662 (`1dc56fe6`), 707 (`40efbc6d`)
 and 710 (`aa582f1c`) are on `main`. What each is worth: `PLAN.md`, "The numbers".
 
-**Where it stands, 2026-12-27, 23:45 UTC.** Part 2 is three steps, in this order:
+**Where it stands, 2026-12-28, 00:45 UTC.** Part 2 is three steps, in this order:
 
 1. **Item 2.1a, pull request 729:** a line lite does not support refuses its own property, not its class. **On `main`**
    (`6eeac914`, 2026-12-27, on the user's word: "Okay let's merge"). Beside it, **item 2.1c, pull request 736** (branch
@@ -46,9 +46,14 @@ and 710 (`aa582f1c`) are on `main`. What each is worth: `PLAN.md`, "The numbers"
    clock in all eight cases. **On `main`** (`cd99da79`).
 2. **Item 2.1b, pull request 739:** every generated function written through `BodyBuilder`, output identical, level on the
    clock. **On `main`** (`1ccdba83`, on the user's word: "Okay merge and close").
-3. **The switch**, items 2.2 to 2.7. Begun with item 2.2a, branch `claude/typed-as-written-1798414087`: the forms lite writes
-   itself typed by rules of their own ("The switch, a piece at a time", below). The speed is expected here and nowhere
-   before: each piece is timed, and says what it gives or that it gives nothing, before the next is built.
+3. **The switch**, items 2.2 to 2.7. Its first piece is pull request 741 (branch `claude/typed-as-written-1798414087`): the
+   forms lite writes itself typed by rules of their own (item 2.2a; "The switch, a piece at a time", below), and a set
+   that extends another taking its parent's lines as the parent's function holds them (the start of item 2.6). Output
+   identical; one edit at lite's door in Chromium -9.0% (0.5) on projects and -7.3% (0.5) on trading. Each piece is timed
+   before the next is built.
+
+Beside them, **item 3.2, pull request 740** (branch `claude/one-string-a-name-1798414340`): one string a name in the
+tokenizer. Output identical; -5.2% (0.7) and -3.4% (1.1) at lite's door, -1.1% (0.5) and -1.2% (0.5) at legend-engine's.
 
 What is known of item 2.1b: held to 729's head by `compare.sh`'s programs, both large models are identical, all 12,663
 lines, but for one claim made once instead of twice (`trustOne(trustOne(x))`, 24 functions of the trading model, no plan
@@ -193,6 +198,12 @@ grouping by computed keys 12.3, a table reference 12.0 (the first at each table 
 (14 microseconds each), a table reference 8.6, a column's read 8.6, a person's own code 7.4, a link by its routes 6.8, a
 comparison 6.7. How many: 18,695 and 12,570 column reads, 4,460 and 2,746 comparisons, 3,206 and 1,485 table references,
 1,252 and 140 links, 108 and 1,911 filters.
+
+**A set that extends another** (`ExtendedSet.Parts`). The parent's rows and lines are found by comparing the two records;
+a line both write alike, for a property that is one and the same in both classes, is put in the child's construction as
+the parent's holds it. What is left of item 2.6: the parts are still found by comparing, a value that is more than a column
+is still walked twice for what must be the child's own (`refused`, `of`), and the lines are looked for again where the
+child's record is made. A child whose record names its parent's lines, rather than repeating them, needs none of it.
 
 **Memory.** Of what a lite check keeps alive the nodes `SetTyper` reads are 4.9% (projects) and 2.3% (trading), the typed tree 3.9%
 and 3.0%: the switch gains by doing less, not by less garbage. The largest part was strings, three quarters of them copies
