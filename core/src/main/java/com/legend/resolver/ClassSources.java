@@ -1544,7 +1544,7 @@ public final class ClassSources {
         pseudoBindings(bindings, rowType, mapper.parameters().get(0), identity);
 
         ForeignKeyIdentity.register(bindings, ctor, mapper.parameters().get(0),
-                pipeline, rowType, mapping, ctx, this);
+                pipeline, rowType, mapping, ctx);
 
         // SAME-SOURCE SUBTYPE DISPATCH for nav targets (#71, extends
         // family): a subclass mapped over the SAME root table (F[f]
