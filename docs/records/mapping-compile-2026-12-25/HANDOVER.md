@@ -8,8 +8,8 @@ landed and nothing here is news any more.
 
 **Read this first; where it and the rest of the page differ, this is right.** Pull requests 740 and 741 are on `main`
 (`ef40799acb`, its CI green). The switch (items 2.2 to 2.7) is on the branch
-`claude/written-where-compiled-179846670532084`, this page with it. It has **no pull request yet**, and **its merge needs
-the user's own go**: no earlier go covers it.
+`claude/written-where-compiled-179846670532084`, this page with it: **draft pull request 742**. **Its merge needs the
+user's own go**: no earlier go covers it.
 
 | Commit | What it does |
 |---|---|
@@ -30,17 +30,24 @@ other. The stress corpus: 4,304 generated mapping functions, each with the same 
 has no text for. `MappingNormalizerTest`'s 118 tests pass on `main`'s compiler with the texts they now hold. Every set of
 the corpus is written after its parent as it is alone (`ExtendedSetCorpusTest`).
 
+**CI's first run** (at `82e3385858`) was red in six jobs, and everything it showed is fixed in the commits after it: the
+claims table, the reference lane's list (one association more, declared now), the gap test, the architecture guards, and
+one call too many into the type-checker (`BodyBuilder` had two places that call `Typer.typeBody` where `main` has one: the
+one-seam scoreboard may not rise). The two guard suites print more than CI shows, so what failed in compatibility's
+(`//compatibility/test-runner:guardrails`) was not seen; the scoreboard's count is the likely one.
+
 **Left, in this order:**
 
-1. Tests that name what is gone: `ArchitectureTest` (three deleted nodes, two reasons), `SystemArchitectureTest` and
-   `OneSeamScoreboardTest` (compatibility), `builtin/native-claims.tsv` (`concatenate` and `distinct` name a deleted
-   class), the two rows of `ratchets.tsv` for the `ExtendedSet` tests if CI asks, and `BodyScanTest` (rename it, drop the
-   link to the deleted `BodyScan`). The core's normalizer and compiler tests pass; its other packages were not run here.
-2. The number of places that call `Typer.synth`, `typeBody`, `inEditionOf`, `inFunctionScope`, `typeLambda` and
-   `asItsAuthors` compared with `main`'s: the one-seam scoreboard is pinned at 145 and may not rise.
-3. A draft pull request, for the whole of CI. The size pins of the product's SQL only go down.
-4. Timing in all eight cases (JVM and Chromium, lite and engine, both models), one table.
-5. `PLAN.md`'s rows and counts, the review, then the user's go.
+1. The next CI run of 742: read the whole round, fix together, push once. `ArchitectureTest` runs by hand with the kit's
+   `unit/arch.sh`, over classes compiled with `--release 21`: 41 of its 107 rules fail there for want of setup, the same
+   41 on `main`.
+2. Timing in all eight cases (JVM and Chromium, lite and engine, both models), one table. The JVM's four go into 742's
+   description by the kit's `s2/final.sh`; if they are not there, run it again, with nothing beside it.
+3. `PLAN.md`'s rows and counts, the review, then the user's go.
+
+**For the user to see before the merge,** as answers or tests that move: `worked-answers/mapped-links.txt`, question W2/t, is
+refused as before for the other of its two true reasons; the reference lane lists one association more; the tests that read
+written Pure read typed code; `PureWriter` and `ResolvedAgain` are deleted.
 
 **The pull request's text must say:** a set or an association lite cannot write is now declared, so the metamodel's rows
 list it, and a data product and column lineage count its table and database; where a line has two true reasons to be
