@@ -29,3 +29,12 @@ not here: each is made again by its script. The random models' seeds: 501 (plain
 - `LANE=-Dlegend.test.lane=<h2|sqlite> $S/worked/lane.sh <classes> <root> <worked file>`: the worked answers of one file on H2 or SQLite; without `LANE`, on DuckDB.
 - A new worked question goes at the end of the last file of `WorkedAnswersTest`, or in a new file after it: the lanes' lists of known gaps go by a question's number.
 - Compiled classes then: `$S/cg-main/classes` is `main` at `45424d54`, `$S/cg-2b/classes` is step 2 (pull request 739) with that `main` merged in; browser and JVM builds of the same two: `m739`, `s739`.
+
+**Added on 2026-12-28** (pull requests 740 and 741)
+- **Before a push, by hand in a minute each:** `$S/nc.sh <root> <out> <lines>` compiles the product as Bazel does, with Error Prone and NullAway (its first line is the number of null findings), and `$S/nc1.sh <root> <classes> <files…>` only those files against a build's classes; `$S/unit/guards.sh <classes> <root> [tests]` runs core's 99 tests that read its sources (about 16 fail for the setup only Bazel gives: roots under spec, pct, datacube, the edge's jars, the planted classes; any other failure is real).
+- **The one-seam scoreboard, before a push:** count `synth(`, `typeBody(`, `inEditionOf(`, `inFunctionScope(`, `typeLambda(` and `asItsAuthors(` under `core/src/main/java/com/legend/compiler`, here and on `main`: none may rise. The guard itself runs in CI only (shard 23), and its log is in that job's artifact.
+- `$S/ci.sh <sha…>` counts a commit's checks and names the failed ones; `$S/cidone.sh <sha>` waits for its run to end (in the background only); `python3 $S/brief.py <PR> <design> <sha> <out> [change] [earlier file]` writes a review's brief.
+- `time-each-form.patch`, on `SetTyper` of pull request 741: the own time of each form it types, printed when a run of `OneCheck` ends (`-Druns=<n>`).
+- `live/copies.sh <build>`: how many equal strings a compiled model keeps alive, and which.
+- `odd-shapes/run.sh <classes>`: seventy small models and calls that are refused, or nearly; run it on `main` and on a change and compare the two outputs. A rule that replaces a signature must keep each refusal the signature gave: two were lost in pull request 741's first version, and the large models did not show it; the random models did.
+- JVM and browser builds then: `s739` (= `main` at `1ccdba83`), `n3` (740), `t5` and `t7` (741 before and after its review).

@@ -1,0 +1,21 @@
+--- a/SetTyper.java
++++ b/SetTyper.java
+@@ -42,8 +42,17 @@
+     private SetTyper() {
+     }
+ 
+-    /** {@code node} typed in {@code env}. */
++    static final java.util.HashMap<String,long[]> SEEN = new java.util.HashMap<>();
++    static long inner; static int depth; static long t0, whole;
++    static String name(SetNode node) { if (!(node instanceof SetNode.Call c)) return node.getClass().getSimpleName(); String f = c.function(); f = f.substring(f.lastIndexOf(':') + 1); return f + "/" + c.parameters().size(); }
+     static TypedSpec direct(Typer t, SetNode node, Env env) {
++        long outer = inner; inner = 0; long at = System.nanoTime();
++        try { return direct0(t, node, env); } finally { long all = System.nanoTime() - at; long[] n = SEEN.computeIfAbsent(name(node), k -> new long[2]); n[0]++; n[1] += all - inner; inner = outer + all; if (outer == 0 && false) whole += all; }
++    }
++    static { Runtime.getRuntime().addShutdownHook(new Thread(() -> { long all = SEEN.values().stream().mapToLong(v -> v[1]).sum(); int runs = Integer.getInteger("runs"); System.out.printf("%.1f ms a check in SetTyper.direct%n", all / 1e6 / runs); SEEN.entrySet().stream().sorted((x, y) -> Long.compare(y.getValue()[1], x.getValue()[1])).limit(26).forEach(e -> System.out.printf("%6.2f ms %7d x %6.0f ns  %s%n", e.getValue()[1] / 1e6 / runs, e.getValue()[0] / runs, (double) e.getValue()[1] / e.getValue()[0], e.getKey())); })); }
++
++    /** {@code node} typed in {@code env}. */
++    static TypedSpec direct0(Typer t, SetNode node, Env env) {
+         TypedSpec standing = t.pretypedNode(node);
+         if (standing != null) {
+             return standing;
