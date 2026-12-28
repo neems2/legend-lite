@@ -100,7 +100,7 @@ public final class TokenStream {
         this(source, count, types, starts, ends, skippedSections, sectionHeaders, 0, new Names(source));
     }
 
-    private TokenStream(String source, int count, int[] types, int[] starts, int[] ends,
+    TokenStream(String source, int count, int[] types, int[] starts, int[] ends,
             java.util.List<SkippedSection> skippedSections,
             java.util.List<SectionHeader> sectionHeaders, int linesUp, Names names) {
         this.source = source;
@@ -346,9 +346,7 @@ public final class TokenStream {
         if (from < 0 || to > source.length() || from > to) {
             throw new IndexOutOfBoundsException("lexRange(" + from + ", " + to + ") outside the source");
         }
-        TokenStream lexed = Lexer.tokenizeRange(source, from, to);
-        TokenStream s = new TokenStream(source, lexed.count, lexed.types, lexed.starts, lexed.ends,
-                lexed.skippedSections, lexed.sectionHeaders, this.linesUp + linesUp, names);
+        TokenStream s = Lexer.tokenizeRange(source, from, to, this.linesUp + linesUp, names);
         s.lineStarts = lineStarts();
         return s;
     }
