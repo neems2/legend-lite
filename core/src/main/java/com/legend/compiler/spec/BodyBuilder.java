@@ -547,7 +547,8 @@ public final class BodyBuilder {
     /** A call of a function: its overload chosen from its arguments, and applied to them. */
     private TypedSpec plain(String name, List<String> candidates, List<TypedSpec> args) {
         Application a = t.checkGenericTyped(name, candidates, args);
-        return NativeFn.TyperForm.of(a.chosen().id()).orElse(null) == NativeFn.TyperForm.UNION ? union(a)
+        TypedFunction chosen = a.chosen();
+        return NativeFn.TyperForm.of(chosen.id()).orElse(null) == NativeFn.TyperForm.UNION ? union(a)
                 : t.applied(a, env);
     }
 
