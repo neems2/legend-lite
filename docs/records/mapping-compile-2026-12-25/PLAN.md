@@ -8,7 +8,7 @@ This page is that plan. The design it executes is `docs/designs/2026-12-23-mappi
 and 2), and for part 1's end state `docs/designs/2026-12-25-a-mapping-is-resolved-once-at-load.md` (signed off).
 The places that need the user's word are marked **your word**.
 
-## Where we are (2026-12-27)
+## Where we are (2026-12-28)
 
 **Counts: 26 done, 1 in progress, 6 not started, 1 waiting on the user, 5 parked** (and 4.6, which comes at the end).
 
@@ -19,7 +19,9 @@ table under "The numbers".
 
 **Now: part 2,** as the design's amendment of 2026-12-27 orders it: items 2.1a and 2.1b are done, and so is 2.1c, a small one
 found on the way. The switch (2.2 to 2.7 together) is begun: item 2.2a, its first piece, and the start of item 2.6 are pull
-request 741. One edit at lite's door in Chromium: -9.0% (0.5) on projects, -7.3% (0.5) on trading.
+request 741. One edit at lite's door: -9.0% (0.5) on projects and -7.3% (0.5) on trading in Chromium, -5.1% (0.8) and -6.6%
+(0.8) on the JVM. Beside it item 3.2 is done and on `main` (`f04a4d50`, pull request 740): -4.7% (1.2) and -1.8% (1.5) on the
+JVM at lite's door, -1.4% (0.3) and level at legend-engine's, and in Chromium as its row says.
 
 ## How this plan is kept
 

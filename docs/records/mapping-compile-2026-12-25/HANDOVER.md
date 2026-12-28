@@ -37,7 +37,7 @@ Counts: `PLAN.md`, its first section.
 Part 1 is closed: pull requests 601 (`76640d2e`), 628 (`adbb5548`), 633 (`66ab6904`), 662 (`1dc56fe6`), 707 (`40efbc6d`)
 and 710 (`aa582f1c`) are on `main`. What each is worth: `PLAN.md`, "The numbers".
 
-**Where it stands, 2026-12-28, 00:45 UTC.** Part 2 is three steps, in this order:
+**Where it stands, 2026-12-28, 13:20 UTC.** Part 2 is three steps, in this order:
 
 1. **Item 2.1a, pull request 729:** a line lite does not support refuses its own property, not its class. **On `main`**
    (`6eeac914`, 2026-12-27, on the user's word: "Okay let's merge"). Beside it, **item 2.1c, pull request 736** (branch
@@ -49,11 +49,10 @@ and 710 (`aa582f1c`) are on `main`. What each is worth: `PLAN.md`, "The numbers"
 3. **The switch**, items 2.2 to 2.7. Its first piece is pull request 741 (branch `claude/typed-as-written-1798414087`): the
    forms lite writes itself typed by rules of their own (item 2.2a; "The switch, a piece at a time", below), and a set
    that extends another taking its parent's lines as the parent's function holds them (the start of item 2.6). Output
-   identical; one edit at lite's door in Chromium -9.0% (0.5) on projects and -7.3% (0.5) on trading. Each piece is timed
-   before the next is built.
+   identical; one edit at lite's door in Chromium -9.0% (0.5) on projects and -7.3% (0.5) on trading. Its merge is on the
+   user's word ("Great let's do it!"). Each piece is timed before the next is built.
 
-Beside them, **item 3.2, pull request 740** (branch `claude/one-string-a-name-1798414340`): one string a name in the
-tokenizer. Output identical; -5.2% (0.7) and -3.4% (1.1) at lite's door, -1.1% (0.5) and -1.2% (0.5) at legend-engine's.
+Beside them, **item 3.2, pull request 740**: one string a name in the tokenizer. **On `main`** (`f04a4d50`). Output identical; -5.2% (0.7) and -3.4% (1.1) at lite's door, -1.1% (0.5) and -1.2% (0.5) at legend-engine's.
 
 What is known of item 2.1b: held to 729's head by `compare.sh`'s programs, both large models are identical, all 12,663
 lines, but for one claim made once instead of twice (`trustOne(trustOne(x))`, 24 functions of the trading model, no plan
