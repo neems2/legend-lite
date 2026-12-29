@@ -134,11 +134,11 @@ public abstract class DeployedViews {
     }
 
     /** The statement that answers {@link #ANSWER}: a row for each of {@code made} and of {@code unmade}, in their
-     *  order, and for each of {@code behind} that is, then one for each view and function {@code schemas} hold whose comment ends in the mark of an access
-     *  point that is none of {@code made}'s, which no deploy makes any more, and one for each table there, or in a schema
-     *  that one of {@code tables} is in, that none of those is. {@code schemas}: every deployed product's, one that holds
-     *  nothing made here too, which the database may not have. {@code tables}: every one a load or a refresh lands in, its
-     *  schema said. */
+     *  order, and for each of {@code behind} that is, then one for each view and function {@code schemas} hold whose
+     *  comment ends in the mark of an access point that is none of {@code made}'s, which no deploy makes any more, and one
+     *  for each table there, or in a schema that one of {@code tables} is in, that none of those is. {@code schemas}: every
+     *  deployed product's, one that holds nothing made here too, which the database may not have. {@code tables}: every one
+     *  a load or a refresh lands in, its schema said. */
     public abstract String answer(List<Made> made, List<Unmade> unmade, List<Behind> behind, List<String> schemas,
             List<SqlDdl.CreateTable> tables);
 
