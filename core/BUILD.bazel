@@ -2651,6 +2651,34 @@ junit_test(
     visibility = ["//gates:__pkg__"],
 )
 
+junit_test(
+    name = "account_rights_postgres_test",
+    memory_mb = 512,
+    size = "medium",
+    srcs = [
+        "src/test/java/com/legend/exec/AccountRightsPostgresTest.java",
+    ],
+    data = [
+        "@embedded_postgres//:pg/PG_ROOT",
+        "@embedded_postgres//:postgres",
+    ],
+    jvm_flags = [
+        "-Dembedded.postgres.root=$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+    ],
+    select = ["--select-class=com.legend.exec.AccountRightsPostgresTest"],
+    runtime_deps = [":drivers"],
+    target_compatible_with = EMBEDDED_POSTGRES_COMPATIBLE,
+    deps = [
+        ":core",
+        ":test_backends",
+        "//base",
+        "//json",
+        "//testing",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+    visibility = ["//gates:__pkg__"],
+)
+
 [junit_test(
     name = "deployed_access_points_snowflake%s_test" % ("_" + tables.lower() if tables else ""),
     memory_mb = 192,

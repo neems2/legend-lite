@@ -2211,6 +2211,119 @@
       }
     },
     {
+      "name": "the rights that each account of a deployment needs, for whoever gives them: a list for each, nothing deployed and no database asked",
+      "op": "deployment/rights",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly datasetGroup=desk\n[ TRADE( ID: Varchar(20)[1], QTY: BigInt[1] ); ]\nDeployment t::OnServer { deploys: [ t::Trades, t::Desk ]; history: t::Server; }\nDeployment t::OnFile { deploys: [ t::Trades ]; history: t::File; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::Server { store: t::DB; type: Postgres; specification: Static { name: 'lake'; host: 'nowhere'; port: 5432; }; auth: Test; }\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'trades.duckdb'; }; auth: Test; }\n",
+        "deployment": "t::OnServer"
+      },
+      "answerIncludes": {
+        "accounts": [
+          {
+            "account": "gives rights on t::OnServer",
+            "by": "an administrator of the database",
+            "when": "before the first deploy, and before a later one that this list has a new line for"
+          },
+          {
+            "account": "deploys t::OnServer",
+            "by": "an administrator of the database",
+            "notes": [],
+            "rights": [
+              {
+                "object": "database lake",
+                "right": "CONNECT",
+                "why": "to sign in",
+                "statement": "GRANT CONNECT ON DATABASE lake TO <deploys t::OnServer>"
+              },
+              {
+                "object": "database lake",
+                "right": "CREATE",
+                "why": "to make its schemas: desk, t__desk",
+                "statement": "GRANT CREATE ON DATABASE lake TO <deploys t::OnServer>"
+              },
+              {
+                "object": "database lake",
+                "right": "TEMPORARY",
+                "why": "to compare each table with the model's, in one of its session's own",
+                "statement": "GRANT TEMPORARY ON DATABASE lake TO <deploys t::OnServer>"
+              }
+            ]
+          },
+          {
+            "account": "loads t::Trades",
+            "by": "gives rights on t::OnServer",
+            "when": "after the first deploy, which makes what it names, and after a later one that this list has a new line for",
+            "rights": [
+              {
+                "object": "database lake",
+                "right": "CONNECT",
+                "why": "to sign in",
+                "statement": "GRANT CONNECT ON DATABASE lake TO <loads t::Trades>"
+              },
+              {
+                "object": "database lake",
+                "right": "TEMPORARY",
+                "why": "to read what lands into tables of its session's own first",
+                "statement": "GRANT TEMPORARY ON DATABASE lake TO <loads t::Trades>"
+              },
+              {
+                "object": "schema desk",
+                "right": "USAGE",
+                "why": "to find the tables below",
+                "statement": "GRANT USAGE ON SCHEMA desk TO <loads t::Trades>"
+              },
+              {
+                "object": "table desk.trade",
+                "right": "SELECT, INSERT",
+                "why": "what it lands",
+                "statement": "GRANT SELECT, INSERT ON desk.trade TO <loads t::Trades>"
+              },
+              {
+                "object": "table desk.batch_lock",
+                "right": "SELECT, INSERT, UPDATE",
+                "why": "the number of its last batch",
+                "statement": "GRANT SELECT, INSERT, UPDATE ON desk.batch_lock TO <loads t::Trades>"
+              },
+              {
+                "object": "table desk.batch_metadata",
+                "right": "SELECT, INSERT",
+                "why": "the record of its batches",
+                "statement": "GRANT SELECT, INSERT ON desk.batch_metadata TO <loads t::Trades>"
+              }
+            ]
+          },
+          {
+            "account": "reads t::Desk",
+            "by": "gives rights on t::OnServer",
+            "when": "after the first deploy, which makes what it names, and after a later one that this list has a new line for"
+          }
+        ]
+      }
+    },
+    {
+      "name": "a database that has no accounts says so, and is no refusal",
+      "op": "deployment/rights",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly datasetGroup=desk\n[ TRADE( ID: Varchar(20)[1], QTY: BigInt[1] ); ]\nDeployment t::OnServer { deploys: [ t::Trades, t::Desk ]; history: t::Server; }\nDeployment t::OnFile { deploys: [ t::Trades ]; history: t::File; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::Server { store: t::DB; type: Postgres; specification: Static { name: 'lake'; host: 'nowhere'; port: 5432; }; auth: Test; }\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'trades.duckdb'; }; auth: Test; }\n",
+        "deployment": "t::OnFile"
+      },
+      "answer": {
+        "says": "DuckDB has no accounts: whoever may open its file may deploy, load and read, and there is no right to give.",
+        "accounts": []
+      }
+    },
+    {
+      "name": "the rights of a deployment that the model does not have are refused, kind request",
+      "op": "deployment/rights",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Delta<CSV> writeMode=AppendOnly datasetGroup=desk\n[ TRADE( ID: Varchar(20)[1], QTY: BigInt[1] ); ]\nDeployment t::OnServer { deploys: [ t::Trades, t::Desk ]; history: t::Server; }\nDeployment t::OnFile { deploys: [ t::Trades ]; history: t::File; }\n###DataProduct\nDataProduct t::Desk\n{\n  title: 'Desk'\n  accessPoints: [ tables ('Its tables') [ trades ('Every trade'): LH(|#I{t::Trades.TRADE}#) ] ]\n}\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::Server { store: t::DB; type: Postgres; specification: Static { name: 'lake'; host: 'nowhere'; port: 5432; }; auth: Test; }\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'trades.duckdb'; }; auth: Test; }\n",
+        "deployment": "t::Off"
+      },
+      "refusal": {
+        "kind": "request"
+      }
+    },
+    {
       "name": "a data quality rule as a query, on the deployment that holds what it reads: its validations by name, each to be counted",
       "op": "rule/query",
       "request": {

@@ -113,6 +113,12 @@ public final class TabExports {
         return Folded.of(() -> Boundary.deploymentPlan(request));
     }
 
+    /** {@code deployment/rights} ({@link Boundary#deploymentRights}). */
+    @JSExport
+    public static String deploymentRightsOrError(String request) {
+        return Folded.of(() -> Boundary.deploymentRights(request));
+    }
+
     /** {@code rule/query} ({@link Boundary#ruleQuery}). */
     @JSExport
     public static String ruleQueryOrError(String request) {

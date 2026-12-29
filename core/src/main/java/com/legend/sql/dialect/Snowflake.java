@@ -254,6 +254,11 @@ public class Snowflake extends AnsiSqlRenderer {
         return new SnowflakeDeployedViews(new Snowflake());
     }
 
+    @Override
+    public AccountRights accountRights() {
+        return new SnowflakeAccountRights(new Snowflake());
+    }
+
     /** {@inheritDoc} A date's and a date-time's text are written by a format in the text. */
     @Override
     protected SqlWriter keptTextCast(SqlWriter writer, SqlExpr.Cast c, @com.legend.base.Nullable SqlType from) {

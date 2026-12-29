@@ -1247,6 +1247,10 @@ public class LegendHttpServer {
             System.exit(RefreshCommand.run(args, System.getenv(), System.out, System.err));
             return;
         }
+        if (RightsCommand.asked(args)) {
+            System.exit(RightsCommand.run(args, System.out, System.err));
+            return;
+        }
         if (CheckCommand.asked(args)) {
             System.exit(CheckCommand.run(args, System.getenv(), System.out, System.err));
             return;
