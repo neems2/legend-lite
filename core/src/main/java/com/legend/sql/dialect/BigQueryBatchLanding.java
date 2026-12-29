@@ -423,8 +423,9 @@ final class BigQueryBatchLanding extends LandingInOneText {
         return dialect.collectingRaises(() -> {
             String before = before(batch);
             String number = dialect.renderInline(batch.number());
-            String asked = acts(batch.asked());
-            String landed = acts(batch.landed());
+            String asked = acts(Lane.all(batch.asked()));
+            String landed = acts(Lane.all(batch.landed())) + batch.recorded().stream().map(dialect::render).collect(
+                    Collectors.joining(" "));
             String answer = dialect.renderInline(batch.answer());
             return new RenderedStatement("BEGIN DECLARE " + NUMBER + ", " + ASKED + " INT64; DECLARE " + SAID + " STRING; " + before
                     + "BEGIN " + text.worked()
@@ -442,7 +443,7 @@ final class BigQueryBatchLanding extends LandingInOneText {
         List<String> refused = new ArrayList<>();
         List<String> declared = new ArrayList<>();
         List<Act> rest = new ArrayList<>();
-        for (Act act : batch.before()) {
+        for (Act act : Lane.all(batch.before())) {
             switch (act) {
                 case Act.Zones z -> z.zones().forEach(zone -> refused.add("WHEN SAFE.DATETIME(TIMESTAMP '2000-01-01"
                         + " 00:00:00+00', " + literal(zone) + ") IS NULL THEN " + raise(RaiseKind.TIME_ZONE_NOT_KNOWN, zone)));
@@ -470,7 +471,7 @@ final class BigQueryBatchLanding extends LandingInOneText {
         // every one is asked: a list's members are all worked out
         String asked = "SET " + ASKED + " = (SELECT CASE " + String.join(" ", refused) + " WHEN (SELECT LOGICAL_OR(" + OWN
                 + "m) FROM UNNEST([" + String.join(", ", declared) + "]) AS " + OWN + "m) THEN 1 END); ";
-        return batch.before().stream().filter(Act.There.class::isInstance).map(t -> ((Act.There) t).needed()).filter(n ->
+        return Lane.all(batch.before()).stream().filter(Act.There.class::isInstance).map(t -> ((Act.There) t).needed()).filter(n ->
                 n.what().table().schema() != null).findFirst().map(n -> namedWhereNoDataset(asked, n)).orElse(asked) + acts(rest);
     }
 

@@ -2,6 +2,7 @@
 connector's: what is sent, in order, what comes back, and what is refused. On an account itself:
 test_deployment_snowflake_live.py."""
 
+import threading
 import unittest
 import zlib
 from decimal import Decimal
@@ -129,6 +130,32 @@ class OnSnowflake(test_deployment.OnAFile):
         self.assertEqual({to.partition("-after")[0] for to in on.files}, {'@"__LANDED_1"/large.csv'})
         self.assertTrue(all(part.startswith(top) for part in parts.values()))
         self.assertEqual("".join(parts[after][len(top) :] for after in sorted(parts)), "".join(rows))
+
+    def test_small_files_go_side_by_side_and_the_first_that_failed_is_told(self):
+        together = threading.Barrier(3, timeout=60)
+
+        class Meeting(Cursor):
+            def upload_stream(self, stream, to):
+                together.wait()
+                super().upload_stream(stream, to)
+
+        class Refusing(Cursor):
+            def upload_stream(self, stream, to):
+                if "a.csv" not in to:
+                    raise OSError(f"no room for {to}")
+
+        files = [self.delivered(name, TWO.replace("a,", f"{name[0]},")) for name in ("a.csv", "b.csv", "c.csv")]
+        on = StandIn(cursor=Meeting)
+        ll.load(self.model(), DEPLOYMENT, "feed::Trades", {"TRADE": files}, opens=lambda: on)
+        self.assertEqual(sorted(on.files), [f'@"__LANDED_1"/{i}/{n}.csv' for i, n in enumerate("abc", 1)])
+        with self.assertRaisesRegex(Exception, "^the file 'b.csv': no room for "):
+            ll.load(
+                self.model(),
+                DEPLOYMENT,
+                "feed::Trades",
+                {"TRADE": files},
+                opens=lambda: StandIn(cursor=Refusing),
+            )
 
     def test_a_parquet_file_is_sent_as_it_is(self):
         on = StandIn([("MARK", 1, False, 2, 2, 0, 0)])

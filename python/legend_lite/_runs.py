@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import contextvars
 import hashlib
+import itertools
 import json
 import random
 import re
@@ -17,6 +18,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -397,8 +399,7 @@ def run_command(
             with _transaction(database, target.get("transaction")):
                 for step in steps:
                     if step["_type"] == "load":
-                        for part in step["steps"]:
-                            deliver(part)
+                        _delivered(step["steps"], deliver, database)
                         continue
                     sql = step["sql"]
                     rows = _sent(database, sql, sql["statement"], statement_params(sql))
@@ -412,6 +413,37 @@ def run_command(
         # part of the pause is this run's own, so that two that clashed do not meet again
         time.sleep(0.005 * 2 ** (_RERUNS - left) * (1 + 3 * random.random()))
     return answer, _joined(database, root.get("after", []))
+
+
+def _delivered(
+    parts: Sequence[dict[str, Any]], deliver: Callable[[dict[str, Any]], None], database: Database
+) -> None:
+    """A load's ``parts`` in order, but for the small files that come one after another: those go side by side where the
+    database takes them so, and the first of them that failed is told."""
+
+    def together(part: Mapping[str, Any]) -> bool:
+        return (
+            database.at_once > 1
+            and part["_type"] == "file"
+            and part["delivery"]["_type"] == "copies"
+            and not part["delivery"]["then"]
+            and part["ref"]["size"] <= database.small
+        )
+
+    for beside, run in itertools.groupby(parts, together):
+        if not beside:
+            for part in run:
+                deliver(part)
+            continue
+        with ThreadPoolExecutor(database.at_once) as threads:
+            # each in this run, whose name is a variable of its thread's
+            sent = [threads.submit(contextvars.copy_context().run, deliver, part) for part in run]
+            try:
+                for one in sent:
+                    one.result()
+            except BaseException:
+                threads.shutdown(wait=False, cancel_futures=True)
+                raise
 
 
 def _joined(database: Database, after: Sequence[Mapping[str, Any]]) -> list[tuple[str, str]]:

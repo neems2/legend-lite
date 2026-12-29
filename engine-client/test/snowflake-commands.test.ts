@@ -683,6 +683,34 @@ describe("a file chosen on the person's computer, for Snowflake, by a page that 
     assert.equal(new Set(sent.slice(0, 2).map(({ statement }) => statement)).size, 2);
   });
 
+  it('goes beside the others of its load, for which the person is asked once, and the first that failed is told', async () => {
+    const files = ['a', 'b', 'c'].map((n) => ({ dataset: 'TRADE', name: `${n}.csv`, bytes: bytes(`ID,SYMBOL,QTY,PX,AT\n${n},AAPL,10,,\n`) }));
+    const three: SnowflakeCommand = { load: { ingest: 'feed::Trades', files } };
+    const { on, asked } = storing();
+    let asking = 0;
+    let all = (): void => {};
+    const begun = new Promise<void>((done) => { all = done; });
+    await run({
+      signIn: async (of) => {
+        assert.equal(++asking, 1);
+        await new Promise((done) => setTimeout(done, 5));
+        asking--;
+        return on.signIn(of);
+      },
+      fetch: async (to, init) => {
+        const said = await on.fetch!(to, init);
+        if (asked().length === 3) all();
+        // none is done until each has begun
+        await begun;
+        return said;
+      },
+    }, three);
+    assert.deepEqual(asked(), ['COPY INTO', 'COPY INTO', 'COPY INTO', 'the load']);
+    const short = storing(undefined, (text) => (text.includes('\na,') ? Buffer.byteLength(text) : 7));
+    await assert.rejects(run(short.on, three), /^Error: the file 'b\.csv' was not loaded: Snowflake wrote 7 of its \d+ bytes/);
+    assert.deepEqual([short.own.size, short.asked().includes('the load')], [0, false]);
+  });
+
   it('is not sent where it has no bytes: its load alone is, which says whether that may be', async () => {
     for (const link of [undefined, () => assert.fail('no link is asked for')]) {
       const { on, asked } = storing();

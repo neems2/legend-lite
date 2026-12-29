@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -398,24 +399,82 @@ class SnowflakeBatchLanding extends LandingInOneText {
                 + " EMPTY_FIELD_AS_NULL = FALSE NULL_IF = () SKIP_BLANK_LINES = FALSE SKIP_HEADER = " + header;
     }
 
-    /** {@inheritDoc} Whatever in it fails, its one handler undoes the transaction and lets the refusal through. */
+    /** {@inheritDoc} Whatever in it fails, its one handler undoes the transaction and lets the refusal through: what its
+     *  other lanes were doing is ended and undone with it. */
     @Override
     public RenderedStatement whole(Batch batch) {
-        List<Sent> found = batch.before().stream().filter(Act.Found.class::isInstance).map(f -> ((Act.Found) f).sent()).toList();
+        List<Sent> found = Lane.all(batch.before()).stream().filter(Act.Found.class::isInstance).map(f -> ((Act.Found) f).sent())
+                .toList();
         String gone = found.stream().filter(Sent::own).map(this::gone).collect(Collectors.joining());
-        return dialect.collectingRaises(() -> new RenderedStatement("DECLARE n INTEGER; " + batch.held().stream().map(h ->
-                h.as().name() + (h.as().type() instanceof TypeFact.Typed t && t.type() == SqlType.Scalar.TIMESTAMP
-                        ? " TIMESTAMP_NTZ; " : " INTEGER; ")).collect(Collectors.joining()) + found.stream().map(s -> s.checksum().name()
-                        + " VARCHAR; ").collect(Collectors.joining()) + "answer RESULTSET; BEGIN "
-                + acts(batch.before())
-                + "BEGIN TRANSACTION; "
-                + dialect.render(batch.turn()) + " " + batch.held().stream().map(this::held).collect(
-                        Collectors.joining())
-                + "n := (" + dialect.renderInline(batch.number()) + "); "
-                + acts(batch.asked())
-                + "IF (n IS NOT NULL) THEN " + acts(batch.landed()) + "COMMIT; ELSE ROLLBACK; END IF; " + gone
-                + "answer := (" + dialect.renderInline(batch.answer()) + "); RETURN TABLE(answer);"
-                + " EXCEPTION WHEN OTHER THEN ROLLBACK; " + gone + "RAISE; END", List.of()));
+        // the names that a lane's text cannot read, being a text of its own, and the type of each
+        Map<String, String> names = new LinkedHashMap<>();
+        names.put("n", "INTEGER");
+        batch.held().forEach(h -> names.put(h.as().name(), h.as().type() instanceof TypeFact.Typed t
+                && t.type() == SqlType.Scalar.TIMESTAMP ? "TIMESTAMP_NTZ" : "INTEGER"));
+        found.forEach(s -> names.put(s.checksum().name(), "VARCHAR"));
+        return dialect.collectingRaises(() -> {
+            String before = lanes("before", batch.before(), names);
+            String after = "BEGIN TRANSACTION; "
+                    + dialect.render(batch.turn()) + " " + batch.held().stream().map(this::held).collect(Collectors.joining())
+                    + "n := (" + dialect.renderInline(batch.number()) + "); "
+                    + lanes("asked", batch.asked(), names)
+                    + "IF (n IS NOT NULL) THEN " + lanes("landed", batch.landed(), names) + batch.recorded().stream().map(r ->
+                            dialect.render(r) + " ").collect(Collectors.joining()) + "COMMIT; ELSE ROLLBACK; END IF; " + gone
+                    + "answer := (" + dialect.renderInline(batch.answer()) + "); RETURN TABLE(answer);"
+                    + " EXCEPTION WHEN OTHER THEN ROLLBACK; " + gone + "RAISE; END";
+            return new RenderedStatement("DECLARE " + names.entrySet().stream().map(n -> n.getKey() + " " + n.getValue() + "; ")
+                    .collect(Collectors.joining()) + "answer RESULTSET; BEGIN " + ((before + after).contains(DIGITS) ? MAKE_DIGITS : "")
+                    + before + after, List.of());
+        });
+    }
+
+    /** The most lanes at once: an ordinary warehouse has as many statements wait beyond these. */
+    private static final int AT_ONCE = 8;
+
+    /** {@code lanes}, each a block of its own that the server runs beside the others. They are waited for in their order,
+     *  so that of two that are refused the first is told, whichever failed sooner. One alone needs no block, and what finds
+     *  a file holds its checksum in a name of the batch's. */
+    private String lanes(String named, List<Lane> lanes, Map<String, String> names) {
+        if (lanes.size() == 1) {
+            return acts(lanes.getFirst().acts());
+        }
+        StringBuilder all = new StringBuilder();
+        int ended = 0;
+        for (int i = 0; i < lanes.size(); i++) {
+            Lane lane = lanes.get(i);
+            int until = Math.max(ended, finds(lane) ? i : Math.max(lane.after(), i + 1 - AT_ONCE));
+            all.append(awaited(named, lanes, ended, until));
+            ended = until;
+            String text = acts(lane.acts());
+            if (finds(lane)) {
+                all.append(text);
+                continue;
+            }
+            String its = named + i;
+            String passed = names.entrySet().stream().filter(n -> Pattern.compile(":" + Pattern.quote(n.getKey()) + "\\b").matcher(
+                    text).find()).map(n -> passed(n.getKey(), n.getValue())).collect(Collectors.joining());
+            all.append("LET ").append(its).append("_text VARCHAR := ").append(passed.isEmpty() ? "" : "'DECLARE ' || " + passed)
+                    .append(literal("BEGIN " + text + "END")).append("; LET ")
+                    .append(its).append(" RESULTSET := ASYNC (EXECUTE IMMEDIATE :").append(its).append("_text); ");
+        }
+        return all.append(awaited(named, lanes, ended, lanes.size())).toString();
+    }
+
+    private static boolean finds(Lane lane) {
+        return lane.acts().stream().anyMatch(Act.Found.class::isInstance);
+    }
+
+    private static String awaited(String named, List<Lane> lanes, int from, int to) {
+        return IntStream.range(from, to).filter(i -> !finds(lanes.get(i))).mapToObj(i -> "AWAIT " + named + i + "; ").collect(
+                Collectors.joining());
+    }
+
+    /** What declares {@code name} in a lane's text with the value that it has as the lane begins. */
+    private String passed(String name, String type) {
+        String value = type.equals("TIMESTAMP_NTZ") ? "TO_VARCHAR(:" + name + ", 'YYYY-MM-DD\"T\"HH24:MI:SS.FF9')"
+                : "TO_VARCHAR(:" + name + ")";
+        return literal(name + " " + type + " DEFAULT ") + " || COALESCE(" + (type.equals("INTEGER") ? value
+                : " || " + value + " || ") + ", 'NULL') || '; ' || ";
     }
 
     /** {@code sent} taken away: it, and no other whose name begins as its own does. Where the session may not delete there
@@ -463,7 +522,7 @@ class SnowflakeBatchLanding extends LandingInOneText {
     /** The table a view's rows wait in, with its digest's column, which is worked out as the rows are put there. */
     private String waiting(Act.Waiting w) {
         Digest compared = w.digest();
-        return (compared != null && md5(compared.of()).contains(DIGITS) ? MAKE_DIGITS : "") + dialect.render(
+        return dialect.render(
                 compared == null ? w.staged() : w.staged().with(new SqlDdl.Column(compared.column().name(), true,
                         compared.column().type(), false, false))) + " ";
     }
@@ -544,7 +603,7 @@ class SnowflakeBatchLanding extends LandingInOneText {
      *  name is the shortest of them, and has nothing before it where it lies at the root of the user's own stage. */
     private String itsChecksum(Sent sent) {
         String name = name(Objects.requireNonNull(sent.at()));
-        return "(SELECT \"md5\" FROM TABLE(RESULT_SCAN(LAST_QUERY_ID())) WHERE \"name\" = " + literal(name)
+        return "(SELECT \"md5\" FROM TABLE(RESULT_SCAN(:SQLID)) WHERE \"name\" = " + literal(name)
                 + " OR ENDSWITH(\"name\", " + literal("/" + name) + ") ORDER BY LENGTH(\"name\") LIMIT 1)";
     }
 
@@ -642,7 +701,7 @@ class SnowflakeBatchLanding extends LandingInOneText {
             return read;
         }
         String digest = md5(compared.of());
-        return (digest.contains(DIGITS) ? MAKE_DIGITS : "") + read + "CREATE TEMPORARY VIEW "
+        return read + "CREATE TEMPORARY VIEW "
                 + dialect.storedName(s.sent().as(), false) + " AS SELECT r.*, " + digest + " AS "
                 + name(compared.column()) + " FROM " + named(rows) + " r; ";
     }
@@ -731,7 +790,7 @@ class SnowflakeBatchLanding extends LandingInOneText {
             return sql.toString();
         }
         String digest = md5(compared.of());
-        return (digest.contains(DIGITS) ? MAKE_DIGITS : "") + sql + "CREATE TEMPORARY VIEW " + named(t.rows())
+        return sql + "CREATE TEMPORARY VIEW " + named(t.rows())
                 + " AS SELECT r.*, " + digest + " AS " + name(compared.column()) + " FROM " + named(rows) + " r; ";
     }
 
@@ -961,7 +1020,7 @@ class SnowflakeBatchLanding extends LandingInOneText {
     @Override
     String columnsOf(SqlDdl.CreateTable table) {
         if (!table.temporary()) {
-            return "SELECT \"name\" AS name, \"type\" AS type, " + describedKey() + " AS keyed FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()))";
+            return "SELECT \"name\" AS name, \"type\" AS type, " + describedKey() + " AS keyed FROM TABLE(RESULT_SCAN(:SQLID))";
         }
         return "SELECT column1 AS name, column2 AS type, column3 AS keyed, column4 AS place FROM VALUES " + IntStream.range(0,
                 table.columns().size()).mapToObj(i -> {

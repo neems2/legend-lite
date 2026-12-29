@@ -44,6 +44,7 @@ import com.legend.sql.SqlQuery;
 import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
 import com.legend.sql.SqlType;
+import com.legend.sql.SqlUnion;
 import com.legend.sql.TypeFact;
 import com.legend.sql.dialect.BatchLanding;
 import com.legend.sql.dialect.DeployedViews;
@@ -615,12 +616,15 @@ public final class HistoryPlanner {
         declared.checkKept(ctx::isView, reads.changes);
         // each view after the views of this refresh that it reads
         List<Landing> ordered = new ArrayList<>();
+        List<Integer> follows = new ArrayList<>();
         Set<String> placed = new LinkedHashSet<>();
         while (placed.size() < made.size()) {
             int before = placed.size();
             made.forEach((name, view) -> {
                 if (!placed.contains(name) && placed.containsAll(Objects.requireNonNull(after.get(name)))) {
                     placed.add(name);
+                    follows.add(Objects.requireNonNull(after.get(name)).stream().mapToInt(read -> ordered.indexOf(made.get(
+                            read)) + 1).max().orElse(0));
                     ordered.add(view);
                 }
             });
@@ -657,7 +661,7 @@ public final class HistoryPlanner {
             barrier = IngestBarrier.of(ctx, deployment, declared, atItsBarrier, List.copyOf(feeds.values()), first,
                     Batch.metadata(ordered.getFirst()), ordered.stream().map(Landing::name).toList());
         }
-        Asked.Refresh refresh = new Asked.Refresh(deployment, ingest, ordered, BatchDocument.of(ctx, ingest, attributes,
+        Asked.Refresh refresh = new Asked.Refresh(deployment, ingest, ordered, follows, BatchDocument.of(ctx, ingest, attributes,
                 "a refresh"), barrier, ignored, List.copyOf(reads.held.values()), List.copyOf(reads.read.values()));
         Batch batch = switch (on) {
             case LandingInSteps steps -> new InSteps(refresh, steps, dialect, target);
@@ -1806,10 +1810,11 @@ public final class HistoryPlanner {
                 List<String> zones, String request, boolean callersId, boolean documents) implements Asked {
         }
 
-        /** A refresh of the ingest's views, each after the views it reads. {@code held}: the other ingests they read,
+        /** A refresh of the ingest's views, each after the views it reads: {@code after}, how many of the first {@code
+         *  landings} it is to follow. {@code held}: the other ingests they read,
          *  each one's last batch held for the whole refresh. {@code barrier}: what is asked before any lands, or null where
          *  the ingest has none or the refresh {@code ignoresItsBarrier}. {@code read}: the tables they read beside the views'. */
-        record Refresh(String deployment, String ingest, List<Landing> landings, @Nullable BatchDocument document,
+        record Refresh(String deployment, String ingest, List<Landing> landings, List<Integer> after, @Nullable BatchDocument document,
                 @Nullable IngestBarrier barrier, boolean ignoresItsBarrier, List<Held> held, List<Kept> read)
                 implements Asked {
         }
@@ -2003,6 +2008,11 @@ public final class HistoryPlanner {
         abstract Counts counts(Landing l);
 
         abstract void write(SqlDml statement);
+
+        /** {@code rows} put into a table that the batch's datasets share: nothing the batch does after reads them there. */
+        void addToShared(SqlDml.InsertSelect rows) {
+            write(rows);
+        }
 
         /** Nothing lands where {@code query} raises. */
         abstract void ask(SqlSelect query);
@@ -2426,9 +2436,9 @@ public final class HistoryPlanner {
             if (asWritten && timeline.holds().checked()) {
                 refuse(List.of(new SqlExpr.Case.When(timeline.overlap(changed), raised(RaiseKind.FILE_PERIODS_OVERLAP, l))));
             }
-            SqlDml says = timeline.says(this::beside, number());
+            SqlDml.InsertSelect says = timeline.says(this::beside, number());
             if (says != null) {
-                write(says);
+                addToShared(says);
             }
             record(l);
         }
@@ -2782,7 +2792,7 @@ public final class HistoryPlanner {
                             text("incomingRecordCount"), counts.brought(), text("rowsInserted"), counts.inserted(),
                             text("rowsUpdated"), counts.updated(), text("rowsDeleted"), none(), text("rowsTerminated"),
                             counts.terminated()))));
-            write(new SqlDml.InsertSelect(metadata.schema(), metadata.table(), metadata.quoting(), row.stream().map(
+            addToShared(new SqlDml.InsertSelect(metadata.schema(), metadata.table(), metadata.quoting(), row.stream().map(
                     SqlSelect.Projection::outputName).toList(), Set.of(), select(timed(beside(counts.from())), null, row)));
         }
 
@@ -3259,10 +3269,12 @@ public final class HistoryPlanner {
             write(new SqlDml.CreateTempTableAs(barrier == null ? NUMBER : BEHIND, select(read(lock, "l"), and(ofIngest(),
                     not(landedAlready())), List.of(value("batch_id", SqlType.Scalar.BIGINT, next())))));
             if (barrier != null) {
-                // asked of the row BEHIND has: where it has none, the views are current, nothing is asked
-                write(new SqlDml.CreateTempTableAs(NUMBER, select(read(temporary(BEHIND, List.of()), "q"), barrier.holds(
-                        column("q", "batch_id")), List.of(value("batch_id", SqlType.Scalar.BIGINT, column("q",
-                                "batch_id"))))));
+                // asked of the row BEHIND has: where it has none, the views are current, nothing is asked. Its limit says
+                // that it has one at most, which a database that has not counted a new table's rows does not know
+                SqlSource behind = new SqlSource.Subselect(select(read(temporary(BEHIND, List.of()), "q"), null, List.of(value(
+                        "batch_id", SqlType.Scalar.BIGINT, column("q", "batch_id")))).withLimit(1L), "q", null);
+                write(new SqlDml.CreateTempTableAs(NUMBER, select(behind, barrier.holds(inner("q", "batch_id")), List.of(value(
+                        "batch_id", SqlType.Scalar.BIGINT, inner("q", "batch_id"))))));
                 if (barrier.atItsBarrier() == DeploymentCommand.AtItsBarrier.REFUSED) {
                     refuse(List.of(barrier.refused(waits())));
                 }
@@ -3452,6 +3464,8 @@ public final class HistoryPlanner {
         private final LandingInOneText landing;
         private final List<ExecutionPlan.Node> steps = new ArrayList<>();
         private final List<LandingInOneText.Act> acts = new ArrayList<>();
+        private final List<LandingInOneText.Lane> lanes = new ArrayList<>();
+        private final List<SqlDml.InsertSelect> shared = new ArrayList<>();
 
         /** What a refresh holds, by the names its text reads it by; null for a delivery. */
         private final @Nullable InNames names;
@@ -3500,8 +3514,8 @@ public final class HistoryPlanner {
         List<ExecutionPlan.Node> steps() {
             LoadSteps.Builder entering = new LoadSteps.Builder();
             List<LandingInOneText.Act.Held> held = new ArrayList<>();
-            List<LandingInOneText.Act> before;
-            List<LandingInOneText.Act> asked;
+            List<LandingInOneText.Lane> before;
+            List<LandingInOneText.Lane> asked;
             switch (this.asked) {
                 case Asked.Delivery d -> {
                     List<Landing> sent = landings.stream().flatMap(l -> l.files().stream()).filter(l -> !l.isNothing()).toList();
@@ -3516,15 +3530,25 @@ public final class HistoryPlanner {
                     if (!d.zones().isEmpty()) {
                         acts.add(new LandingInOneText.Act.Zones(d.zones()));
                     }
-                    landings.forEach(this::needs);
-                    landings.forEach(this::read);
-                    before = gathered();
-                    // in the batch's turn: a version that must increase is asked of the rows the table keeps then
-                    landings.stream().filter(l -> l.cleaning().ofRows()).forEach(l -> {
-                        clean(l);
-                        refuse(twice(l).toList());
+                    lane(0);
+                    sent.stream().filter(l -> l.sent().at() != null).forEach(l -> acts.add(new LandingInOneText.Act.Found(l.sent())));
+                    lane(lanes.size());
+                    int found = sent.stream().anyMatch(l -> l.sent().at() != null) ? lanes.size() : 0;
+                    landings.forEach(l -> {
+                        needs(l);
+                        lane(found);
                     });
                     landings.forEach(l -> {
+                        read(l);
+                        lane(found);
+                    });
+                    before = gathered();
+                    landings.forEach(l -> {
+                        // in the batch's turn: a version that must increase is asked of the rows the table keeps then
+                        if (l.cleaning().ofRows()) {
+                            clean(l);
+                            refuse(twice(l).toList());
+                        }
                         refuse(Stream.of(l.waits() ? empty(l) : Stream.<SqlExpr.Case.When>of(), missing(l), givenTwice(l),
                                 askedOnceRead(l) ? Stream.<SqlExpr.Case.When>of() : again(l)).flatMap(s -> s).toList());
                         if (l.waits()) {
@@ -3532,6 +3556,7 @@ public final class HistoryPlanner {
                             asSent(l);
                             keep(l);
                         }
+                        lane(0);
                     });
                     asked = gathered();
                     landings.stream().filter(l -> earliest(l) != null).forEach(l -> held.add(new LandingInOneText.Act.Held(
@@ -3545,9 +3570,15 @@ public final class HistoryPlanner {
                                         "batch_id"))))));
                     }
                     // making a table ends a transaction: each view's is made before the batch's begins
-                    landings.stream().filter(Landing::waits).forEach(l -> acts.add(new LandingInOneText.Act.Waiting(waitingFor(l),
-                            l.digest())));
-                    landings.stream().filter(l -> l.dated() != null).forEach(l -> make(changed(l)));
+                    landings.forEach(l -> {
+                        if (l.waits()) {
+                            acts.add(new LandingInOneText.Act.Waiting(waitingFor(l), l.digest()));
+                        }
+                        if (l.dated() != null) {
+                            make(changed(l));
+                        }
+                        lane(0);
+                    });
                     held.addAll(Objects.requireNonNull(names).read);
                     if (r.barrier() != null) {
                         // whether it is behind first, and the barrier asked only then
@@ -3558,7 +3589,10 @@ public final class HistoryPlanner {
                     asked = List.of();
                 }
             }
-            landings.forEach(this::land);
+            for (int i = 0; i < landings.size(); i++) {
+                land(landings.get(i));
+                lane(this.asked instanceof Asked.Refresh r ? r.after().get(i) : 0);
+            }
 
             IngestBarrier barrier = barrier();
             SqlDml turn = new SqlDml.Update(lock.schema(), lock.table(), lock.quoting(), "l", Map.of(), List.of(
@@ -3576,7 +3610,7 @@ public final class HistoryPlanner {
                 steps.add(LoadPlanner.load(ExecutionPlan.Load.Cadence.AT_STEP, sent, target));
             }
             steps.add(answering(answer, PlanMaker.sql(landing.whole(new LandingInOneText.Batch(before, turn, held, number, asked,
-                    gathered(), answer)), dialect, target)));
+                    gathered(), recorded(), answer)), dialect, target)));
             return steps;
         }
 
@@ -3593,7 +3627,10 @@ public final class HistoryPlanner {
                     steps.add(new ExecutionPlan.Check(PlanMaker.sql(s, dialect, target)));
                 }
             }
-            needs.forEach(n -> acts.add(new LandingInOneText.Act.There(n)));
+            needs.forEach(n -> {
+                acts.add(new LandingInOneText.Act.There(n));
+                lane(0);
+            });
         }
 
         /** The table of the session's own that {@code l}'s rows wait in, each column named as it is written. */
@@ -3602,11 +3639,31 @@ public final class HistoryPlanner {
                     c.primaryKey() || c.notNull(), false)).toList());
         }
 
-        /** What has been added to {@link #acts} since it was last asked. */
-        private List<LandingInOneText.Act> gathered() {
-            List<LandingInOneText.Act> all = List.copyOf(acts);
-            acts.clear();
+        /** What has been added to {@link #acts} since the last lane, as one that waits for the first {@code after}. */
+        private void lane(int after) {
+            if (!acts.isEmpty()) {
+                lanes.add(new LandingInOneText.Lane(acts, after));
+                acts.clear();
+            }
+        }
+
+        /** The lanes since it was last asked. */
+        private List<LandingInOneText.Lane> gathered() {
+            List<LandingInOneText.Lane> all = List.copyOf(lanes);
+            lanes.clear();
             return all;
+        }
+
+        /** What is added to each table that the datasets share, as one statement: two at once would wait for each other, or
+         *  fail. */
+        private List<SqlDml.InsertSelect> recorded() {
+            return shared.stream().collect(Collectors.groupingBy(SqlDml.InsertSelect::table, LinkedHashMap::new, Collectors
+                    .toList())).values().stream().map(all -> {
+                        SqlDml.InsertSelect one = all.getFirst();
+                        return all.size() == 1 ? one : new SqlDml.InsertSelect(one.schema(), one.table(), one.quoting(),
+                                one.columns(), one.quotedColumns(), SqlUnion.ofBranches(all.stream().map(
+                                        SqlDml.InsertSelect::query).toList(), true));
+                    }).toList();
         }
 
         @Override
@@ -3633,9 +3690,6 @@ public final class HistoryPlanner {
                 }
                 return;
             }
-            if (l.sent().at() != null) {
-                acts.add(new LandingInOneText.Act.Found(l.sent()));
-            }
             if (l.delivered() instanceof BatchLanding.Delivered.Parquet || l.delivered() instanceof BatchLanding.Delivered.Json
                     || l.delivered() instanceof BatchLanding.Delivered.Csv csv && csv.layout().named()) {
                 acts.add(new LandingInOneText.Act.Header(l.sent()));
@@ -3657,9 +3711,6 @@ public final class HistoryPlanner {
         private void together(Landing l, List<Landing> files) {
             List<Landing> read = files.stream().filter(f -> !f.isNothing()).toList();
             for (Landing f : read) {
-                if (f.sent().at() != null) {
-                    acts.add(new LandingInOneText.Act.Found(f.sent()));
-                }
                 if (f.delivered() instanceof BatchLanding.Delivered.Parquet) {
                     acts.add(new LandingInOneText.Act.Header(f.sent()));
                 }
@@ -3863,6 +3914,16 @@ public final class HistoryPlanner {
         @Override
         void write(SqlDml statement) {
             acts.add(new LandingInOneText.Act.Changed(statement));
+        }
+
+        /** {@inheritDoc} Where the database counts what is done, once all of it is. */
+        @Override
+        void addToShared(SqlDml.InsertSelect rows) {
+            if (landing.countsBefore()) {
+                write(rows);
+            } else {
+                shared.add(rows);
+            }
         }
 
         @Override

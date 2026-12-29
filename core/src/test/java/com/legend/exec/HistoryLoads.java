@@ -1345,6 +1345,34 @@ abstract class HistoryLoads {
         }
     }
 
+    /** Ten datasets land in one batch or none does, however many of them a database lands at a time: where two are wrong the
+     *  first of the ingest's is told, and those before and after it leave nothing. */
+    @Test
+    void ofManyDatasetsTheFirstThatIsWrongIsTold() throws Exception {
+        List<String> names = java.util.stream.IntStream.range(0, 10).mapToObj(i -> "D" + i).toList();
+        for (String mode : List.of("AppendOnly", "BatchMilestoned")) {
+            Project p = new Project(database(), "t::Many", "Delta<" + HEADED + "> writeMode=" + mode, "[ " + names.stream().map(n ->
+                    n + "( ID: Varchar(8)[1], N: BigInt ) pk=[ ID ]").collect(java.util.stream.Collectors.joining("; ")) + "; ]", "");
+            String twice = "ID,N\na,1\na,2\n";
+            for (String wrong : List.of(twice, "ID,N\na,x\n", "ID,N\n")) {
+                String said = refused(wrong, () -> p.load(null, many(names, wrong, List.of("D3", "D8"))));
+                assertTrue(names(said, "D3") && !names(said, "D8"), said);
+                assertEquals(List.of(), p.everything(), wrong);
+            }
+            for (int batch = 1; batch <= 2; batch++) {
+                int its = batch;
+                assertEquals(names.stream().map(n -> n + "," + its + ",false,1," + (its == 2 && mode.equals("BatchMilestoned")
+                        ? "0,1,0" : "1,0,0")).toList(), p.load(null, many(names, "ID,N\na," + its + "\n", names)));
+            }
+            assertEquals(List.of("2"), p.rows("SELECT MAX(n) FROM d9"));
+        }
+    }
+
+    private static String[] many(List<String> names, String some, java.util.Collection<String> of) {
+        return names.stream().flatMap(n -> java.util.stream.Stream.of(n, of.contains(n) ? some
+                : "ID,N\na,1\n")).toArray(String[]::new);
+    }
+
     /** A file with a header is read by its columns' names: whatever their order, one that its dataset has not is not read,
      *  which the load says, and one that the file has not is refused, but where it may be missing. */
     @Test

@@ -118,16 +118,31 @@ public abstract non-sealed class LandingInOneText extends BatchLanding {
         }
     }
 
+    /** What a batch does one thing after another, and beside its other lanes: it needs nothing of them but of the first
+     *  {@code after}, and writes no table that another of them does. */
+    public record Lane(List<Act> acts, int after) {
+        public Lane {
+            acts = List.copyOf(acts);
+        }
+
+        /** What {@code lanes} do, one after another. */
+        static List<Act> all(List<Lane> lanes) {
+            return lanes.stream().flatMap(l -> l.acts().stream()).toList();
+        }
+    }
+
     /** A batch: what it does {@code before} its transaction; its {@code turn}, taken in its ingest's table of one row
      *  ({@link Deployed.Turns}); what it holds from then on; its {@code number}, null where its request has landed;
-     *  what it asks then, whatever the number; what it does where it has one; and the query of its answer. */
-    public record Batch(List<Act> before, SqlDml turn, List<Act.Held> held, SqlSelect number, List<Act> asked,
-            List<Act> landed, SqlSelect answer) {
+     *  what it asks then, whatever the number; what it does where it has one, and then adds of all of that to a table that
+     *  its datasets share; and the query of its answer. */
+    public record Batch(List<Lane> before, SqlDml turn, List<Act.Held> held, SqlSelect number, List<Lane> asked,
+            List<Lane> landed, List<SqlDml.InsertSelect> recorded, SqlSelect answer) {
         public Batch {
             before = List.copyOf(before);
             held = List.copyOf(held);
             asked = List.copyOf(asked);
             landed = List.copyOf(landed);
+            recorded = List.copyOf(recorded);
         }
     }
 

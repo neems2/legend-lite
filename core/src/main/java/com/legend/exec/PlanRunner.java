@@ -630,79 +630,117 @@ public final class PlanRunner {
      *  runs: a statement's, a statements blob's each as written, a file's statements reading its verified copy. */
     private static void deliver(ExecutionPlan.Load seeds, Statements seeding,
             com.legend.executionplan.DataStores stores, List<Boolean> answered, Sessions.Session session) {
-        for (ExecutionPlan.LoadStep each : seeds.steps()) {
-            switch (each) {
-                case ExecutionPlan.LoadStep.Statement s -> {
-                    StatementOrigin.sent(seeding.mark(), s.sql());
-                    answered.add(seeding.execute(s.planned()));
-                }
-                case ExecutionPlan.LoadStep.Statements s -> {
-                    // the model's data: the blob's statements, from the load's own bundle (its bytes checked against
-                    // their digest where a plan is read, PlanJson.read; an in-process plan's bundle is the planner's
-                    // own, the load's identity checked above), each sent as it is written (§1.1)
-                    for (PlannedSql statement : seeds.plannedStatements(s)) {
-                        StatementOrigin.sent(seeding.mark(), statement.text());
-                        try {
-                            seeding.execute(statement);
-                        } catch (com.legend.error.DataError e) {
-                            // the database's own words, the data named (§3 rule 5): the plan names its table, the
-                            // catalog words it (stage B's BE, 2026-11-21)
-                            throw new com.legend.error.DataError(com.legend.error.ErrorRecord.of(
-                                    com.legend.error.ErrorKind.LOAD_REFUSED, List.of(s.table(),
-                                            String.valueOf(e.getMessage()))), null, e);
-                        }
+        java.util.Deque<OnItsWay> sending = new java.util.ArrayDeque<>();
+        try {
+            for (ExecutionPlan.LoadStep each : seeds.steps()) {
+                boolean beside = each instanceof ExecutionPlan.LoadStep.File f
+                        && f.delivery() instanceof ExecutionPlan.LoadStep.Delivery.Copies copies && copies.then().isEmpty();
+                ended(sending, beside ? AT_ONCE - 1 : 0);
+                deliver(each, seeds, seeding, stores, answered, session, sending);
+            }
+            ended(sending, 0);
+        } finally {
+            sending.forEach(s -> s.sending().dropped());
+        }
+    }
+
+    /** How many small files are on their way at a time, where the database takes more than one. */
+    private static final int AT_ONCE = 8;
+
+    private record OnItsWay(com.legend.executionplan.DataRef file, Statements.Underway sending) {
+    }
+
+    /** The first of {@code sending} waited for, until {@code left} of them are on their way. */
+    private static void ended(java.util.Deque<OnItsWay> sending, int left) {
+        while (sending.size() > left) {
+            OnItsWay first = sending.removeFirst();
+            try {
+                first.sending().ended();
+            } catch (com.legend.error.DataError e) {
+                throw e.databaseMessage() == null ? e : inFile(first.file(), e);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+    }
+
+    private static void deliver(ExecutionPlan.LoadStep each, ExecutionPlan.Load seeds, Statements seeding,
+            com.legend.executionplan.DataStores stores, List<Boolean> answered, Sessions.Session session,
+            java.util.Deque<OnItsWay> sending) {
+        switch (each) {
+            case ExecutionPlan.LoadStep.Statement s -> {
+                StatementOrigin.sent(seeding.mark(), s.sql());
+                answered.add(seeding.execute(s.planned()));
+            }
+            case ExecutionPlan.LoadStep.Statements s -> {
+                // the model's data: the blob's statements, from the load's own bundle (its bytes checked against
+                // their digest where a plan is read, PlanJson.read; an in-process plan's bundle is the planner's
+                // own, the load's identity checked above), each sent as it is written (§1.1)
+                for (PlannedSql statement : seeds.plannedStatements(s)) {
+                    StatementOrigin.sent(seeding.mark(), statement.text());
+                    try {
+                        seeding.execute(statement);
+                    } catch (com.legend.error.DataError e) {
+                        // the database's own words, the data named (§3 rule 5): the plan names its table, the
+                        // catalog words it (stage B's BE, 2026-11-21)
+                        throw new com.legend.error.DataError(com.legend.error.ErrorRecord.of(
+                                com.legend.error.ErrorKind.LOAD_REFUSED, List.of(s.table(),
+                                        String.valueOf(e.getMessage()))), null, e);
                     }
-                    answered.add(false);
                 }
-                case ExecutionPlan.LoadStep.File f -> {
-                    // the file by its reference, its bytes read once and refused at their end unless they are the
-                    // plan's (DataLoads), reach its database as the plan says
-                    try (java.io.InputStream bytes = DataLoads.bytes(f, seeds.target().database().type(), seeds.content(),
-                            stores)) {
-                        switch (f.delivery()) {
-                            case ExecutionPlan.LoadStep.Delivery.Reads reads ->
-                                    readsCopy(f.ref(), reads, bytes, seeding, session);
-                            case ExecutionPlan.LoadStep.Delivery.Copies copies -> {
-                                StatementOrigin.sent(seeding.mark(), copies.statement());
+                answered.add(false);
+            }
+            case ExecutionPlan.LoadStep.File f -> {
+                // the file by its reference, its bytes read once and refused at their end unless they are the
+                // plan's (DataLoads), reach its database as the plan says
+                try (java.io.InputStream bytes = DataLoads.bytes(f, seeds.target().database().type(), seeds.content(),
+                        stores)) {
+                    switch (f.delivery()) {
+                        case ExecutionPlan.LoadStep.Delivery.Reads reads ->
+                                readsCopy(f.ref(), reads, bytes, seeding, session);
+                        case ExecutionPlan.LoadStep.Delivery.Copies copies -> {
+                            StatementOrigin.sent(seeding.mark(), copies.statement());
+                            try {
+                                sending.add(new OnItsWay(f.ref(), seeding.copies(copies.planned(), f.ref(), bytes)));
+                            } catch (com.legend.error.DataError e) {
+                                // a refusal of the bytes themselves names their file already
+                                throw e.databaseMessage() == null ? e : inFile(f.ref(), e);
+                            }
+                            if (!copies.then().isEmpty()) {
+                                ended(sending, 0);
+                            }
+                            for (PlannedSql statement : copies.plannedThen()) {
+                                StatementOrigin.sent(seeding.mark(), statement.text());
                                 try {
-                                    seeding.copies(copies.planned(), f.ref(), bytes);
+                                    seeding.execute(statement);
                                 } catch (com.legend.error.DataError e) {
-                                    // a refusal of the bytes themselves names their file already
-                                    throw e.databaseMessage() == null ? e : inFile(f.ref(), e);
-                                }
-                                for (PlannedSql statement : copies.plannedThen()) {
-                                    StatementOrigin.sent(seeding.mark(), statement.text());
-                                    try {
-                                        seeding.execute(statement);
-                                    } catch (com.legend.error.DataError e) {
-                                        throw inFile(f.ref(), e);
-                                    }
+                                    throw inFile(f.ref(), e);
                                 }
                             }
-                            // a session is sent a file's bytes: a page alone is planned its text
-                            case ExecutionPlan.LoadStep.Delivery.AsText text -> throw new IllegalStateException("the load "
-                                    + seeds.identity() + " sends the file '" + f.ref().name() + "' as a statement's text,"
-                                    + " which a runner with a session of its own does not");
                         }
-                    } catch (java.io.IOException e) {
-                        throw new java.io.UncheckedIOException(e);
+                        // a session is sent a file's bytes: a page alone is planned its text
+                        case ExecutionPlan.LoadStep.Delivery.AsText text -> throw new IllegalStateException("the load "
+                                + seeds.identity() + " sends the file '" + f.ref().name() + "' as a statement's text,"
+                                + " which a runner with a session of its own does not");
                     }
-                    answered.add(false);
+                } catch (java.io.IOException e) {
+                    throw new java.io.UncheckedIOException(e);
                 }
-                // the statements after it read the file where it is: nothing to send
-                case ExecutionPlan.LoadStep.Located l -> answered.add(false);
-                // a host's statement, bound from its own store (B3's Q3): only a HOST_SESSION load holds one, which exec
-                // never runs; exec holds no host's store
-                case ExecutionPlan.LoadStep.Bound b -> throw new IllegalStateException("the load " + seeds.identity()
-                        + " binds a statement from a host's store, which exec holds none of: " + b.sql());
-                // a remote plane's stream and a held value attached by name (a host's snapshot, a Python frame: the
-                // user's ruling of 2026-11-11): HOST_SESSION steps, which exec never runs; exec holds no host's planes
-                // or values
-                case ExecutionPlan.LoadStep.Stream s -> throw new IllegalStateException("the load " + seeds.identity()
-                        + " streams the remote plane " + s.plane() + ", which exec holds none of");
-                case ExecutionPlan.LoadStep.Attach a -> throw new IllegalStateException("the load " + seeds.identity()
-                        + " attaches the host's value " + a.held() + ", which exec holds none of");
+                answered.add(false);
             }
+            // the statements after it read the file where it is: nothing to send
+            case ExecutionPlan.LoadStep.Located l -> answered.add(false);
+            // a host's statement, bound from its own store (B3's Q3): only a HOST_SESSION load holds one, which exec
+            // never runs; exec holds no host's store
+            case ExecutionPlan.LoadStep.Bound b -> throw new IllegalStateException("the load " + seeds.identity()
+                    + " binds a statement from a host's store, which exec holds none of: " + b.sql());
+            // a remote plane's stream and a held value attached by name (a host's snapshot, a Python frame: the
+            // user's ruling of 2026-11-11): HOST_SESSION steps, which exec never runs; exec holds no host's planes
+            // or values
+            case ExecutionPlan.LoadStep.Stream s -> throw new IllegalStateException("the load " + seeds.identity()
+                    + " streams the remote plane " + s.plane() + ", which exec holds none of");
+            case ExecutionPlan.LoadStep.Attach a -> throw new IllegalStateException("the load " + seeds.identity()
+                    + " attaches the host's value " + a.held() + ", which exec holds none of");
         }
     }
 

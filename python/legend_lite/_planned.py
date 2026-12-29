@@ -418,6 +418,9 @@ class Database:
     # how a load's file reaches this database (PlanJson's deliveries): it reads the file by its path, or is sent its bytes,
     # or reads it where it is
     deliveries: ClassVar[tuple[str, ...]] = ("reads",)
+    # how many files of at most `small` bytes it is sent at a time
+    at_once: ClassVar[int] = 1
+    small: ClassVar[int] = 0
 
     # whether its driver is handed each value of a statement once, by its number, and not one for every ``?``
     numbered: ClassVar[bool] = False
@@ -635,7 +638,9 @@ class Snowflake(Database):
     __slots__ = ("_cut",)
 
     deliveries: ClassVar[tuple[str, ...]] = ("copies", "located")
-    _AT_ONCE = 8
+    at_once = 8
+    # a file of so many bytes is not cut (CsvParts)
+    small = 16_000_000
 
     def __init__(
         self, connection: Any, cut: Callable[[Mapping[str, Any], str], tuple[int, list[tuple[int, int, int]]]]
@@ -692,7 +697,7 @@ class Snowflake(Database):
                 self._con.cursor().upload_stream(whole, f"{stage}/{name}")
             return
         top, parts = self._cut(ref["format"], path)
-        with ThreadPoolExecutor(self._AT_ONCE) as threads:
+        with ThreadPoolExecutor(self.at_once) as threads:
             sent = []
             for start, stop, after in parts:
                 to = f"{stage}/{name}-after-line-{after}" if after else f"{stage}/{name}"

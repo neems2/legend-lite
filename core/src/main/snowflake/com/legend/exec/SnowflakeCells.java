@@ -20,6 +20,7 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -48,47 +49,73 @@ public final class SnowflakeCells implements DriverCells {
 
         private static final int AT_ONCE = 8;
 
+        /** The most bytes of a file that is left to go by itself: beside others, a larger one's copy fills the disk. */
+        private static final long SMALL = 16_000_000;
+
         private final Connection c;
-        private volatile @Nullable Closeable sending;
+        private volatile @Nullable Sending sending;
 
         Upload(Connection c) {
             this.c = c;
+        }
+
+        /** What is on its way, each part read on a thread that is no run's: from {@code copy}, read whole on the run's own.
+         *  {@code reading}: what ends the parts where it is closed. */
+        private record Sending(DataLoads.Staged copy, Closeable reading, ExecutorService threads, List<Future<Void>> parts) {
         }
 
         /** {@inheritDoc} The statement is the stage. A file that is no CSV's is not cut, and is sent as it is: it is
          *  compressed in itself. */
         @Override
         public void send(PlannedSql statement, DataRef file, InputStream bytes) throws SQLException, IOException {
-            if (!(file.format() instanceof DataRef.Csv csv)) {
-                // the driver reads it on a thread that is no run's: from a copy, read whole on this one
-                try (DataLoads.Staged copy = DataLoads.stage(bytes, null);
-                        InputStream whole = Files.newInputStream(Path.of(copy.path()))) {
-                    sending = whole;
-                    RunScope.control().check();
-                    c.unwrap(SnowflakeConnection.class).uploadStream(statement.text(), name(file, new CsvParts.Part(0, 0,
-                            0)), whole, UploadStreamConfig.builder().setCompressData(false).build());
+            DataLoads.Staged copy = DataLoads.stage(bytes, null);
+            ExecutorService threads = Executors.newFixedThreadPool(AT_ONCE);
+            try {
+                Path path = Path.of(copy.path());
+                if (file.format() instanceof DataRef.Csv csv) {
+                    CsvParts parts = CsvParts.of(path, csv);
+                    begun(copy, parts, threads, parts.all().stream().map(p -> (Callable<Void>) () -> send(statement.text(), parts,
+                            p, name(file, p))).toList());
+                } else {
+                    InputStream whole = Files.newInputStream(path);
+                    begun(copy, whole, threads, List.of(() -> {
+                        c.unwrap(SnowflakeConnection.class).uploadStream(statement.text(), name(file, new CsvParts.Part(0, 0, 0)),
+                                whole, UploadStreamConfig.builder().setCompressData(false).build());
+                        return null;
+                    }));
                 }
+            } finally {
+                if (sending == null) {
+                    threads.shutdown();
+                    copy.close();
+                }
+            }
+            if (file.size() > SMALL) {
+                ended();
+            }
+        }
+
+        private void begun(DataLoads.Staged copy, Closeable reading, ExecutorService threads, List<Callable<Void>> parts) {
+            sending = new Sending(copy, reading, threads, parts.stream().map(threads::submit).toList());
+        }
+
+        @Override
+        public void ended() throws SQLException, IOException {
+            Sending its = sending;
+            if (its == null) {
                 return;
             }
-            // the parts are read on threads that are no run's: from a copy, read whole on this one
-            try (DataLoads.Staged copy = DataLoads.stage(bytes, null); CsvParts parts = CsvParts.of(Path.of(copy.path()),
-                    csv); ExecutorService threads = Executors.newFixedThreadPool(AT_ONCE)) {
-                sending = parts;
-                RunScope.control().check();
-                List<Future<Void>> sent = parts.all().stream().map(p -> threads.submit(() -> send(statement.text(), parts, p,
-                        name(file, p)))).toList();
-                try {
-                    for (Future<Void> part : sent) {
-                        part.get();
-                    }
-                } catch (ExecutionException e) {
-                    throw failed(e.getCause());
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new IOException("the sending of a file was interrupted", e);
-                } finally {
-                    parts.close();   // the others end where one failed
+            sending = null;
+            try (DataLoads.Staged copy = its.copy(); ExecutorService threads = its.threads(); Closeable reading = its.reading()) {
+                // the others end where one failed, as what they read is closed
+                for (Future<Void> part : its.parts()) {
+                    part.get();
                 }
+            } catch (ExecutionException e) {
+                throw failed(e.getCause());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("the sending of a file was interrupted", e);
             }
         }
 
@@ -121,10 +148,10 @@ public final class SnowflakeCells implements DriverCells {
         /** {@inheritDoc} The driver has no call that ends an upload: its reading ends it. */
         @Override
         public void cancel() {
-            Closeable read = sending;
-            if (read != null) {
+            Sending its = sending;
+            if (its != null) {
                 try {
-                    read.close();
+                    its.reading().close();
                 } catch (IOException e) {
                     throw new UncheckedIOException(e);
                 }

@@ -1046,6 +1046,38 @@ class HistoryPlannerTest {
         }
     }
 
+    /** Whether {@code batch} says {@code part}, itself or in the text of one of its lanes. */
+    private static boolean says(String batch, String part) {
+        return batch.contains(part) || batch.contains(part.replace("\\", "\\\\").replace("'", "''"));
+    }
+
+    /** On Snowflake each dataset's part of a batch runs beside the others', no more than eight at once, and is waited for in the
+     *  ingest's order; what they share is written once, after them; and a view waits for the ones it reads. */
+    @Test
+    void aBatchsDatasetsLandSideBySide() {
+        List<String> names = java.util.stream.IntStream.range(0, 10).mapToObj(i -> "D" + i).toList();
+        String ten = names.stream().map(n -> n + "( ID: Varchar(20)[1], N: BigInt ) pk=[ ID ]").collect(Collectors.joining("; "))
+                + ";";
+        ModelContext ctx = model(snapshots(ten), "t::Trades", "t::Cloud");
+        String load = text(planned(ctx, "t::D", "t::Trades", names.stream().collect(Collectors.toMap(n -> n, n -> file(n + ".csv",
+                n.substring(1)))), Set.of(), null));
+        String landed = load.substring(load.indexOf("IF (n IS NOT NULL)"));
+        assertEquals(10, times("ASYNC (", landed), landed);
+        assertTrue(landed.indexOf("AWAIT landed0; ") < landed.indexOf("LET landed8 "), landed);
+        assertTrue(landed.indexOf("LET landed7 ") < landed.indexOf("AWAIT landed0; "), landed);
+        assertTrue(landed.indexOf("AWAIT landed9; ") < landed.indexOf("INSERT INTO \"BATCH_METADATA\""), landed);
+        assertEquals(1, times("INSERT INTO \"BATCH_METADATA\"", load), load);
+
+        String reads = "( |#I{%s}#->latest()->select(~[ID, QTY]) ) pk=[ ID ] writeMode=BatchMilestoned; ";
+        String views = " Ingest t::Views [ A" + reads.formatted("t::Trades.TRADES") + "B" + reads.formatted("t::Views.C") + "C"
+                + reads.formatted("t::Trades.TRADES") + "]";
+        String refresh = text(HistoryPlanner.refresh(model(snapshots(TRADES) + views, "t::Trades, t::Views", "t::Cloud"), "t::D",
+                "t::Views", Set.of()));
+        // of A, C and B, the last reads the one before it
+        assertTrue(refresh.indexOf("LET landed1 ") < refresh.indexOf("AWAIT landed0; AWAIT landed1; "), refresh);
+        assertTrue(refresh.indexOf("AWAIT landed0; AWAIT landed1; ") < refresh.indexOf("LET landed2 "), refresh);
+    }
+
     /** A dataset's files are read side by side there, by one statement for each place they are at. */
     @Test
     void severalFilesAreReadByOneStatementWhereEachIsATrip() {
@@ -1062,7 +1094,7 @@ class HistoryPlannerTest {
             String located = text(HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", there), Map.of(), Set.of(),
                     "day"));
             assertEquals(4, times("COPY INTO ", located), format);
-            assertTrue(located.contains("FILES = ('a.csv', 'b.csv')"), located);
+            assertTrue(says(located, "FILES = ('a.csv', 'b.csv')"), located);
         }
     }
 
@@ -1354,10 +1386,10 @@ class HistoryPlannerTest {
                     + " FALSE) SINGLE = TRUE OVERWRITE = TRUE MAX_FILE_SIZE = 1073741824", "REMOVE '" + its + "'"),
                     sent.delivery());
             String text = text(plan);
-            assertTrue(text.contains(" FROM '" + its + "') FILES = ('day_s (1).csv') FILE_FORMAT = ("), text);
+            assertTrue(says(text, " FROM '" + its + "') FILES = ('day_s (1).csv') FILE_FORMAT = ("), text);
             assertTrue(text.endsWith(" EXCEPTION WHEN OTHER THEN ROLLBACK; BEGIN REMOVE '" + its + "day_s (1).csv' PATTERN ="
                     + " '.*day_s..1..csv'; EXCEPTION WHEN OTHER THEN NULL; END; RAISE; END"), text);
-            assertTrue(text.contains("'day''s (1).csv'") && text.contains("'file_digest', '" + "a".repeat(64) + "'"), text);
+            assertTrue(says(text, "'day''s (1).csv'") && text.contains("'file_digest', '" + "a".repeat(64) + "'"), text);
             // the load's id is made of its files and not of where they are written
             String id = text(planned(ctx, "t::D", "t::Trades", Map.of("TRADES", file("a.csv", "a")), Set.of(), null))
                     .replaceAll("(?s).*('[0-9a-f]{64}' AS \"ingest_request_id\").*", "$1");
@@ -1417,18 +1449,18 @@ class HistoryPlannerTest {
                     String text = text(plan);
                     String folder = onAStage ? place : "@\"__LANDED_1\"/";
                     String listed = "LIST '" + folder + "x''s.csv'; ";
-                    String its = "(SELECT \"md5\" FROM TABLE(RESULT_SCAN(LAST_QUERY_ID())) WHERE \"name\" = 'x''s.csv' OR"
+                    String its = "(SELECT \"md5\" FROM TABLE(RESULT_SCAN(:SQLID)) WHERE \"name\" = 'x''s.csv' OR"
                             + " ENDSWITH(\"name\", '/x''s.csv') ORDER BY LENGTH(\"name\") LIMIT 1)";
-                    assertTrue(text.contains(listed + "__landed_1_checksum := " + its + "; "), text);
-                    assertTrue(text.contains(" FROM '" + folder + "') FILES = ('x''s.csv') FILE_FORMAT = ("), text);
-                    assertTrue(text.contains(" FORCE = TRUE; " + listed + "SELECT CASE WHEN " + its + " IS DISTINCT FROM"
+                    assertTrue(says(text, listed + "__landed_1_checksum := " + its + "; "), text);
+                    assertTrue(says(text, " FROM '" + folder + "') FILES = ('x''s.csv') FILE_FORMAT = ("), text);
+                    assertTrue(says(text, " FORCE = TRUE; " + listed + "SELECT CASE WHEN " + its + " IS DISTINCT FROM"
                             + " :__landed_1_checksum THEN "), text);
-                    assertEquals(kind.startsWith("CSV"), text.contains(" FROM '" + folder + "x''s.csv' (FILE_FORMAT =>"
+                    assertEquals(kind.startsWith("CSV"), says(text, " FROM '" + folder + "x''s.csv' (FILE_FORMAT =>"
                             + " '\"__LANDED_1\"') WHERE METADATA$FILE_ROW_NUMBER = 1 AND METADATA$FILE_CONTENT_KEY ="
                             + " :__landed_1_checksum LIMIT 1)"), text);
-                    assertEquals(kind.equals("Parquet"), text.contains("INFER_SCHEMA(LOCATION => '" + folder + "', FILES =>"
+                    assertEquals(kind.equals("Parquet"), says(text, "INFER_SCHEMA(LOCATION => '" + folder + "', FILES =>"
                             + " ('x''s.csv'), "), text);
-                    assertTrue(text.contains("'file_checksum', :__landed_1_checksum"), text);
+                    assertTrue(says(text, "'file_checksum', :__landed_1_checksum"), text);
                     assertFalse(text.contains("file_digest"), text);
                 }
             }

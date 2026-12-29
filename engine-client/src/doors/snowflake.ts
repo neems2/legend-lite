@@ -88,16 +88,19 @@ async function commanded(on: PageSnowflake, planner: PagePlanner, model: string,
     const texts = plan.texts.map((as) => ({ ...mine.find((f) => f.digest === as.ref.digest)!, as, format: as.ref.format }));
     for (const f of [...linked, ...texts]) if (readUnlike(f.format) !== undefined) await planner.fileLines('Snowflake', f, f.bytes);
     const read = texts.map((f) => ({ ...f, text: textOf(f) }));
-    for (const each of linked) await send(on, each, signal);
+    await sideBySide(linked, (each) => send(on, each, signal));
     return inRun("a deployment's command", async () => {
       let token: SnowflakeToken | undefined;
-      const by: SnowflakePerson = { ...(on.fetch && { fetch: on.fetch }), signIn: async (of) => (token = await on.signIn(of)) };
+      // files sent side by side ask the person once
+      let asking: Promise<SnowflakeToken> | undefined;
+      const by: SnowflakePerson = { ...(on.fetch && { fetch: on.fetch }), signIn: async (of) =>
+        (token = await (asking ??= on.signIn(of).finally(() => { asking = undefined; }))) };
       const sent: PlannedSql[] = [];
       try {
-        for (const { name, size, as, text } of read) {
+        await sideBySide(read, async ({ name, size, as, text }) => {
           sent.push(as.away);
           await write(by, { name, size, as, text }, plan.connection, signal);
-        }
+        });
         const rows = await whole(by, plan, (why, cause) =>
           outcomeUnknown(`How the command ended is not known (${why}): it may still be running, or have landed. The same command again lands nothing twice.`, cause), signal);
         return { columns: plan.columns, rows };
@@ -109,6 +112,21 @@ async function commanded(on: PageSnowflake, planner: PagePlanner, model: string,
       }
     });
   });
+}
+
+const AT_ONCE = 8;
+
+/** `each` of `files`, some at a time. Once one fails no more begin, and the first of them that failed is told when none runs. */
+async function sideBySide<T>(files: readonly T[], each: (file: T) => Promise<void>): Promise<void> {
+  const failed = new Map<number, unknown>();
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, files.length) }, async () => {
+    while (next < files.length && failed.size === 0) {
+      const at = next++;
+      await each(files[at]!).catch((e: unknown) => failed.set(at, e));
+    }
+  }));
+  if (failed.size > 0) throw failed.get(Math.min(...failed.keys()));
 }
 
 /** A request's answer, whole. */
