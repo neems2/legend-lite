@@ -44,11 +44,6 @@ final class PostgresDeployedViews extends DeployedViews {
         super(dialect);
     }
 
-    @Override
-    public boolean ownersRights() {
-        return true;
-    }
-
     /** {@inheritDoc} A view that is not there, in a schema or without; a function, and its schema; a column of either; then a
      *  right. */
     @Override

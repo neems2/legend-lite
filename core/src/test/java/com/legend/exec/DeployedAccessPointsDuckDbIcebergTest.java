@@ -69,8 +69,9 @@ class DeployedAccessPointsDuckDbIcebergTest extends DeployedAccessPointsDuckDbTe
     }
 
     @Override
-    void answer(Project p, String deployment, String query, Output output) throws IOException {
-        Execution.runOnProjectDatabases(Compiler.query(p.ctx, query), deployment, null, Map.of(), new SignIn.Environment(
+    void answer(Project p, com.legend.compiler.element.ModelContext model, String deployment, String query,
+            Output output) throws IOException {
+        Execution.runOnProjectDatabases(Compiler.query(model, query), deployment, null, Map.of(), new SignIn.Environment(
                 environment()), output, new RunControl());
     }
 

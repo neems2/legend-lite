@@ -32,6 +32,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * WHAT A DATA PRODUCT READS (docs/DEPLOYMENT_DESIGN_2026_11_14.md §7, step 2): the datasets a deployment of it lands --
@@ -40,7 +41,8 @@ import java.util.function.Function;
  * main table, through the mapping's includes, as the compiled mapping stamps it), and the tables its access points'
  * functions read ({@code #>{db.table}#} or {@code #I{ingest.DATASET}#}, written there or read through another access
  * point, {@code #P{product.accessPoint}#}, through a class, or through a store's own view), each found among the ingests
- * its store includes. A table no ingest makes is named, never passed over: nothing would land it.
+ * its store includes. A table no ingest makes is named, never passed over: nothing would land it. What stands behind another
+ * team's product is no part of it ({@link #enters}): each read here is of one deployment.
  */
 public final class DataProducts {
 
@@ -72,83 +74,106 @@ public final class DataProducts {
         }
     }
 
-    /** What {@code product} reads as far as its texts tell it, with nothing planned: of an access point whose text does not
-     *  name every table it reads, what is wrong with it alone. */
-    static Read said(ModelContext ctx, DataProductDefinition product) {
+    /** A walk through what one function reads: the functions and the access points it has {@code entered}, and the products
+     *  whose access points it {@code enters}. */
+    private record Walk(Set<String> entered, Predicate<String> enters) {
+    }
+
+    /** Whether {@code deployment} works a product out from the tables behind it, which it then lands: one of its own, and any
+     *  product where its queries run on live tables, or where no deployment is named. Another team's is read as that team
+     *  deployed it. */
+    private static Predicate<String> enters(ModelContext ctx, @Nullable String deployment) {
+        if (deployment == null) {
+            return product -> true;
+        }
+        Protocol.PDeployment d = ctx.findDeployment(deployment).orElseThrow().deployment();
+        return d.live() != null ? product -> true : d.deploys()::contains;
+    }
+
+    /** What {@code product} reads on {@code deployment} as far as its texts tell it, with nothing planned: of an access point
+     *  whose text does not name every table it reads, what is wrong with it alone. */
+    static Read said(ModelContext ctx, String deployment, DataProductDefinition product) {
         return read(ctx, product, ap -> {
-            Read written = datasets(ctx, product, ap);
+            Read written = datasets(ctx, deployment, product, ap);
             return written.through().isEmpty() ? written
                     : new Read(new LinkedHashSet<>(), written.unlanded(), written.through(), null);
         });
     }
 
     /** What {@code product}'s access point {@code ap} reads, as its text says it. */
-    private static Read datasets(ModelContext ctx, DataProductDefinition product, Protocol.PLakehouseAccessPoint ap) {
-        return read(ctx, ap.func(), new HashSet<>(Set.of(product.qualifiedName() + "." + ap.id())));
+    private static Read datasets(ModelContext ctx, @Nullable String deployment, DataProductDefinition product,
+            Protocol.PLakehouseAccessPoint ap) {
+        return read(ctx, ap.func(), new Walk(new HashSet<>(Set.of(product.qualifiedName() + "." + ap.id())),
+                enters(ctx, deployment)));
     }
 
-    /** What {@code product} reads, the tables behind the classes its access points read among them. */
-    static Read whole(ModelContext ctx, DataProductDefinition product) {
-        return read(ctx, product, ap -> whole(ctx, product, ap));
+    /** What {@code product} reads on {@code deployment}, the tables behind the classes its access points read among them. */
+    static Read whole(ModelContext ctx, String deployment, DataProductDefinition product) {
+        return read(ctx, product, ap -> whole(ctx, deployment, product, ap));
     }
 
-    static Read whole(ModelContext ctx, DataProductDefinition product, Protocol.PLakehouseAccessPoint ap) {
-        return whole(ctx, product.qualifiedName() + "." + ap.id(), ap.func(), datasets(ctx, product, ap));
+    static Read whole(ModelContext ctx, @Nullable String deployment, DataProductDefinition product,
+            Protocol.PLakehouseAccessPoint ap) {
+        return whole(ctx, deployment, product.qualifiedName() + "." + ap.id(), ap.func(), datasets(ctx, deployment, product,
+                ap));
     }
 
-    static Read whole(ModelContext ctx, IngestDefinition.View view) {
-        return whole(ctx, view.name(), view.function(), read(ctx, view.function(), new HashSet<>()));
+    static Read whole(ModelContext ctx, String deployment, IngestDefinition.View view) {
+        return whole(ctx, deployment, view.name(), view.function(), read(ctx, view.function(), new Walk(new HashSet<>(),
+                enters(ctx, deployment))));
     }
 
     /** As {@code written}, its text's own, where that tells every table; else as it is {@link #planned}. Where lite
      *  refuses to plan it, what its text tells, and why. */
-    private static Read whole(ModelContext ctx, String name, LambdaFunction function, Read written) {
+    private static Read whole(ModelContext ctx, @Nullable String deployment, String name, LambdaFunction function,
+            Read written) {
         if (written.through().isEmpty()) {
             return written;
         }
-        Read planned = planned(ctx, name, function);
+        Read planned = planned(ctx, deployment, name, function);
         return planned.refused() == null ? planned
                 : new Read(written.datasets(), written.unlanded(), written.through(), planned.refused());
     }
 
     /** What the function of {@code view} reads, as its refresh does; nothing known where lite refuses to plan it. */
-    static Optional<Read> planned(ModelContext ctx, IngestDefinition.View view) {
-        return Optional.of(planned(ctx, view.name(), view.function())).filter(read -> read.refused() == null);
+    static Optional<Read> planned(ModelContext ctx, String deployment, IngestDefinition.View view) {
+        return Optional.of(planned(ctx, deployment, view.name(), view.function())).filter(read -> read.refused() == null);
     }
 
-    /** What each function planned so far reads, by its name. */
+    /** What each function planned so far reads, by its deployment and its name. */
     private static final class Planned {
         private final Map<String, Read> reads = new ConcurrentHashMap<>();
     }
 
     /** What {@code function}, {@code name}'s, reads, typed, so that each call is of the overload it runs, and planned as
-     *  far as the tables that each class and view it reads stands on: once a model. */
-    private static Read planned(ModelContext ctx, String name, LambdaFunction function) {
+     *  far as the tables that each class and view it reads stands on: once a model and a deployment. */
+    private static Read planned(ModelContext ctx, @Nullable String deployment, String name, LambdaFunction function) {
         Map<String, Read> known = ctx.derived(Planned.class, c -> new Planned()).reads;
-        Read planned = known.get(name);
+        Read planned = known.get(deployment + " " + name);
         if (planned == null) {
             try {
                 planned = new Read();
                 for (TypedTableReference t : CrossStoreGuard.tables(ProductStatements.resolved(Compiler.queryResolved(
-                        ctx, function)))) {
+                        ctx, function), read -> enters(ctx, deployment).test(read.product()) ? null
+                                : AccessPointReads.elsewhere(read)))) {
                     land(ctx, t.connectedStore(), t.historyOf() != null ? t.historyOf() : t.table(), planned);
                 }
             } catch (RuntimeException | StackOverflowError refused) {
                 planned = new Read(Set.of(), List.of(), Set.of(), refused.getMessage() != null ? refused.getMessage()
                         : refused.getClass().getSimpleName());
             }
-            known.putIfAbsent(name, planned);
+            known.putIfAbsent(deployment + " " + name, planned);
         }
         return planned;
     }
 
     /** Why no rows can be computed for {@code view}: it, or a view it reads, reads itself, by the functions and the classes
      *  of the views between, which the typing of a view's function does not enter; null where none does. */
-    static @Nullable String loop(ModelContext ctx, IngestDefinition.View view) {
-        return loop(ctx, view, List.of(), new HashSet<>());
+    static @Nullable String loop(ModelContext ctx, String deployment, IngestDefinition.View view) {
+        return loop(ctx, deployment, view, List.of(), new HashSet<>());
     }
 
-    private static @Nullable String loop(ModelContext ctx, IngestDefinition.View view, List<String> path,
+    private static @Nullable String loop(ModelContext ctx, String deployment, IngestDefinition.View view, List<String> path,
             Set<String> entered) {
         List<String> on = new ArrayList<>(path);
         on.add(view.name());
@@ -156,8 +181,8 @@ public final class DataProducts {
             return AccessPointReads.itself("view", view.name(), on.subList(path.indexOf(view.name()), on.size()));
         }
         if (entered.add(view.name())) {
-            for (Dataset read : planned(ctx, view).map(Read::datasets).orElse(Set.of())) {
-                String loop = ctx.findIngestView(read.ingest(), read.name()).map(v -> loop(ctx, v, on, entered))
+            for (Dataset read : planned(ctx, deployment, view).map(Read::datasets).orElse(Set.of())) {
+                String loop = ctx.findIngestView(read.ingest(), read.name()).map(v -> loop(ctx, deployment, v, on, entered))
                         .orElse(null);
                 if (loop != null) {
                     return loop;
@@ -169,8 +194,8 @@ public final class DataProducts {
 
     /** The datasets that the text of {@code view}'s function names, and every function of the names it calls: what is
      *  known of its reads where lite refuses to plan it. */
-    static Set<Dataset> named(ModelContext ctx, IngestDefinition.View view) {
-        return read(ctx, view.function(), new HashSet<>()).datasets();
+    static Set<Dataset> named(ModelContext ctx, String deployment, IngestDefinition.View view) {
+        return read(ctx, view.function(), new Walk(new HashSet<>(), enters(ctx, deployment))).datasets();
     }
 
     private static Read read(ModelContext ctx, DataProductDefinition product,
@@ -187,10 +212,10 @@ public final class DataProducts {
         return read;
     }
 
-    private static Read read(ModelContext ctx, ValueSpecification function, Set<String> entered) {
+    private static Read read(ModelContext ctx, ValueSpecification function, Walk walk) {
         Read read = new Read();
         List<IngestDefinition.TableRead> reads = new ArrayList<>();
-        scan(ctx, function, reads, entered, read);
+        scan(ctx, function, reads, walk, read);
         for (IngestDefinition.TableRead r : reads) {
             if (datasetOf(ctx, r.database(), r.name()) == null && ctx.findView(r.database(), r.name()).isPresent()) {
                 read.through().add(r.database() + "." + r.name());
@@ -263,23 +288,23 @@ public final class DataProducts {
 
     /** Every table a function reads ({@code #>{db.table}#}, {@code #I{ingest.DATASET}#}), in order: wherever the read
      *  is written (the one walk every reader of a specification shares, {@link ValueSpecification#children}), through
-     *  the functions of the model it calls and through the access points it reads ({@code
+     *  the functions of the model it calls and through the access points it reads of the products it enters ({@code
      *  #P{product.accessPoint}#}, found as a query's read finds them, {@code AccessPointReads.lookup}, a problem it
      *  names added to what is {@code unlanded}), each entered once (an access point by {@code product.accessPoint}). */
     private static void scan(ModelContext ctx, ValueSpecification v, List<IngestDefinition.TableRead> out,
-            Set<String> entered, Read into) {
+            Walk walk, Read into) {
         if (v instanceof AppliedFunction f) {
             IngestDefinition.TableRead r = IngestDefinition.tableRead(f);
             if (r != null) {
                 out.add(r);
             } else if (ResolvedNames.form(f).filter(READS_A_CLASS::contains).isPresent()) {
                 into.through().add(f.parameters().getFirst() instanceof PackageableElementPtr c ? c.fullPath() : f.function());
-            } else if (entered.add(f.function())) {
+            } else if (walk.entered().add(f.function())) {
                 List<com.legend.model.FunctionDefinition> called = ctx.findFunctionDefinitions(f.function());
                 if (called.size() == 1) {
-                    called.getFirst().statements().forEach(b -> scan(ctx, b, out, entered, into));
+                    called.getFirst().statements().forEach(b -> scan(ctx, b, out, walk, into));
                 } else {
-                    called.forEach(one -> oneOf(ctx, f.function(), one, out, entered, into));
+                    called.forEach(one -> oneOf(ctx, f.function(), one, out, walk, into));
                 }
             }
         } else if (v instanceof SqlIsland island) {
@@ -293,22 +318,22 @@ public final class DataProducts {
                 if (!into.unlanded().contains(what)) {
                     into.unlanded().add(what);
                 }
-            } else if (entered.add(name)) {
-                scan(ctx, point.func(), out, entered, into);
+            } else if (walk.enters().test(read.product()) && walk.entered().add(name)) {
+                scan(ctx, point.func(), out, walk, into);
             }
         } else if (v instanceof IngestAccessor read) {
             out.add(new IngestDefinition.TableRead(read.ingest(), null, read.dataset()));
         }
-        v.children().forEach(c -> scan(ctx, c, out, entered, into));
+        v.children().forEach(c -> scan(ctx, c, out, walk, into));
     }
 
     /** {@link #scan} of {@code one} of the functions named {@code name}: which of them is called its types say, so a table
      *  no ingest makes is not known to be read. */
     private static void oneOf(ModelContext ctx, String name, com.legend.model.FunctionDefinition one,
-            List<IngestDefinition.TableRead> out, Set<String> entered, Read into) {
+            List<IngestDefinition.TableRead> out, Walk walk, Read into) {
         List<IngestDefinition.TableRead> reads = new ArrayList<>();
         Read its = new Read();
-        one.statements().forEach(b -> scan(ctx, b, reads, entered, its));
+        one.statements().forEach(b -> scan(ctx, b, reads, walk, its));
         into.through().addAll(its.through());
         if (!its.unlanded().isEmpty()) {
             into.through().add(name);
@@ -327,7 +352,7 @@ public final class DataProducts {
 
     /**
      * What answers an access point a statement reads ({@code #P{product.accessPoint}#}, as the inliner meets it) on
-     * {@code runtime}: what is deployed for it, where the runtime is the deployment that deploys it
+     * {@code runtime}: what is deployed for it, where the runtime is a deployment that keeps history alone
      * ({@link AccessPointPlanner#asDeployed}); null where its function is inlined. One with a target is served only on a runtime of that engine -- the database the runtime's connections
      * declare, by its name ({@code Compiler.executesOn}) -- and refused by name elsewhere, naming the access point, its
      * target and the runtime's database (docs/DEPLOYMENT_DESIGN_2026_11_14.md §7); one with no target wherever the

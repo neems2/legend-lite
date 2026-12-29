@@ -4,6 +4,7 @@
 package com.legend.sql.dialect;
 
 import com.legend.base.Nullable;
+import com.legend.sql.RaiseKind;
 import com.legend.sql.SqlDdl;
 import com.legend.sql.SqlSource;
 
@@ -44,20 +45,17 @@ final class DuckDbDeployedViews extends DeployedViews {
         super(dialect);
     }
 
-    /** {@inheritDoc} DuckDB has no accounts: whoever opens the file reads it all. */
+    /** {@inheritDoc} DuckDB gives no code, and has no accounts, so nobody is told that they may not read one. */
     @Override
-    public boolean ownersRights() {
-        return false;
-    }
-
-    @Override
-    List<Refusal> refusals(com.legend.sql.SqlSource.Deployed read) {
-        return List.of();
-    }
-
-    @Override
-    public List<String> columnMissing() {
-        return List.of("Binder Error: Table \"", "Binder Error: Referenced column \"");
+    List<Refusal> refusals(SqlSource.Deployed read) {
+        String what = "Catalog Error: Table " + (read.arguments().isEmpty() ? "" : "Function ") + "with name ";
+        List<String> named = read.arguments().isEmpty()
+                ? List.of(what + read.name() + " does not exist", what + "\"" + read.schema() + "." + read.name() + "\" does not exist")
+                : List.of(what + read.name().toLowerCase(Locale.ROOT) + " does not exist",
+                        "Binder Error: Macro " + read.name().toLowerCase(Locale.ROOT) + "() does not support the supplied arguments");
+        // a missing column is told of no view, so of every one that is read
+        return List.of(new Refusal(RaiseKind.PRODUCT_NOT_DEPLOYED, named), new Refusal(RaiseKind.PRODUCT_NOT_DEPLOYED, List.of(
+                "Binder Error: Table \"", "Binder Error: Values list \"", "Binder Error: Referenced column \"")));
     }
 
     @Override

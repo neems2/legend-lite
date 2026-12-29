@@ -33,11 +33,6 @@ final class SnowflakeDeployedViews extends DeployedViews {
         super(dialect);
     }
 
-    @Override
-    public boolean ownersRights() {
-        return true;
-    }
-
     /** {@inheritDoc} By Snowflake's own numbers: its SQLSTATE of a function that is not there is a syntax error's. A reader of a
      *  view who may not use its database is told that their session has none. Only a column's is of what is there. */
     @Override

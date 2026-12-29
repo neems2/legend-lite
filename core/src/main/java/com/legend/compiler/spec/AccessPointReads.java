@@ -64,6 +64,12 @@ public final class AccessPointReads {
         return made.order().isEmpty() ? its : new TypedSort(its, made.order(), read.info());
     }
 
+    /** {@code read} as one that what lies behind it is not asked of: nothing plans a statement over it. */
+    public static TypedSpec elsewhere(TypedAccessPointRead read) {
+        return asDeployed(read, "", new Deployed("", "", false, true, read.values().stream().<SqlType>map(v ->
+                SqlType.Scalar.VARCHAR).toList(), List.of(), List.of()));
+    }
+
     /** The access point's name as a refusal says it: {@code product.accessPoint}. */
     static String name(DataProductAccessor read) {
         return read.product() + "." + read.accessPoint();

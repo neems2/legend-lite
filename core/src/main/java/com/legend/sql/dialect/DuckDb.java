@@ -224,6 +224,18 @@ public class DuckDb extends AnsiSqlRenderer {
     }
 
     @Override
+    protected SqlWriter deployed(SqlWriter writer, com.legend.sql.SqlSource.Deployed d) {
+        return called(writer, d);
+    }
+
+    /** {@inheritDoc} A decimal goes as it is: no one DECIMAL holds every number, and the macro reads it by its own digits
+     *  ({@link #argument}). */
+    @Override
+    protected SqlWriter argued(SqlWriter writer, com.legend.sql.SqlSource.Deployed.Argument a) {
+        return a.type() instanceof com.legend.sql.SqlType.Decimal ? writer.expr(a.value(), 0) : super.argued(writer, a);
+    }
+
+    @Override
     protected com.legend.sql.SqlQuery withArguments(com.legend.sql.SqlQuery body) {
         return new ArgumentsBesideGroups().rewrite(body);
     }

@@ -82,17 +82,12 @@ abstract class DeployedAccessPoints {
     }
 
     /** {@code query} answered on the {@code deployment}, as a server answers it. */
-    void answer(Project p, String deployment, String query, Output output) throws IOException {
-        Execution.runOnProjectDatabases(Compiler.query(p.ctx, query), deployment, output);
+    void answer(Project p, ModelContext model, String deployment, String query, Output output) throws IOException {
+        Execution.runOnProjectDatabases(Compiler.query(model, query), deployment, output);
     }
 
     /** Whether a view and a function deployed again keep each column where it was, whatever order the model gives. */
     boolean keepsPlaces() {
-        return true;
-    }
-
-    /** Whether lite reads a deployed product here as it is deployed, and not on its tables. */
-    boolean readsWhatIsDeployed() {
         return true;
     }
 
@@ -469,13 +464,18 @@ abstract class DeployedAccessPoints {
         }
 
         /** {@code query}'s rows, as lite answers it on the deployment: of a product, what the product's own query answers on
-         *  the same tables, which a deployment that does not deploy it reads. */
+         *  the same tables. */
         List<String> query(String query) throws IOException {
             List<String> rows = query(deployment(), query);
-            if (query.contains("#P{") && readsWhatIsDeployed()) {
-                assertEquals(numbers(query(database.own() + "::Tables", query)), numbers(rows), query);
+            if (query.contains("#P{")) {
+                assertEquals(numbers(onItsTables(query)), numbers(rows), query);
             }
             return rows;
+        }
+
+        /** {@code query}'s rows worked out from the tables, each access point it reads by its function: as a deploy reads. */
+        List<String> onItsTables(String query) throws IOException {
+            return query(ctx.onHistoryOf(deployment()), deployment(), query);
         }
 
         /** {@code rows} in one order, no number with its last noughts: how many digits a Decimal is worked out to is the
@@ -485,8 +485,12 @@ abstract class DeployedAccessPoints {
         }
 
         private List<String> query(String deployment, String query) throws IOException {
+            return query(ctx, deployment, query);
+        }
+
+        private List<String> query(ModelContext model, String deployment, String query) throws IOException {
             StringWriter out = new StringWriter();
-            answer(this, deployment, query, new Output.Csv(out));
+            answer(this, model, deployment, query, new Output.Csv(out));
             return out.toString().lines().skip(1).toList();
         }
 
@@ -875,13 +879,9 @@ abstract class DeployedAccessPoints {
         String asked = ")->project(~[id: x|$x.id, venue: x|$x.venue])->withMapping(" + own + "::OfProduct)";
         String now = "|" + own + "::ShownOn.all(%latest" + asked;
         assertEquals(List.of("1,XPAR", "2,XNYS"), inOrder(p.query(now)));
-        assertEquals(List.of("1,XPAR", "2,XNYS"), inOrder(p.query(own + "::Tables", now)));
+        assertEquals(List.of("1,XPAR", "2,XNYS"), inOrder(p.onItsTables(now)));
         String versions = "|" + own + "::VersionOn.all(%latest" + asked;
-        assertEquals(List.of("1,XPAR", "2,XNYS"), inOrder(p.query(own + "::Tables", versions)));
-        if (!readsWhatIsDeployed()) {
-            assertEquals(List.of("1,XPAR", "2,XNYS"), inOrder(p.query(versions)));
-            return;
-        }
+        assertEquals(List.of("1,XPAR", "2,XNYS"), inOrder(p.onItsTables(versions)));
         for (String refused : List.of(versions, now.replace("%latest", "%2026-12-24"), now.replace("%latest", "%2026-12-01, %2026-12-24"))) {
             String said = String.valueOf(assertThrows(com.legend.error.NotImplementedException.class, () -> p.query(refused), refused)
                     .getMessage());
@@ -940,9 +940,6 @@ abstract class DeployedAccessPoints {
             }
         });
         assertEquals("", String.join("\n", wrong));
-        if (!readsWhatIsDeployed()) {
-            return;
-        }
         for (String every : List.of("allVersions()->project(~[key: x|$x.key])",
                 "all(%latest)->project(~[key: x|$x.key, qty: x|$x.partsAllVersions.qty])",
                 "all(%latest)->filter(x|$x.partsAllVersions->exists(y|$y.qty == 10))->project(~[key: x|$x.key])",
@@ -964,7 +961,7 @@ abstract class DeployedAccessPoints {
         p.deploy();
         String every = "|#P{" + p.point("every") + "(0, 3.0, true, %2026-12-20T09:00:00)}#";
         DataError deployed = assertThrows(DataError.class, () -> p.query(every));
-        DataError worked = assertThrows(DataError.class, () -> p.query(p.database.own() + "::Tables", every));
+        DataError worked = assertThrows(DataError.class, () -> p.onItsTables(every));
         assertEquals(List.of("Division by zero", "Division by zero"), List.of(String.valueOf(worked.getMessage()),
                 String.valueOf(deployed.getMessage())));
     }
@@ -994,32 +991,24 @@ abstract class DeployedAccessPoints {
         for (Map.Entry<String, List<String>> of : asked.entrySet()) {
             String each = "|#P{" + p.database.own() + "::Desk." + of.getKey();
             assertEquals(of.getValue(), p.query(each), each);
-            if (readsWhatIsDeployed()) {
-                String sent = ((ExecutionPlan.TdsResult) Compiler.query(p.ctx, each).plan(p.deployment()).plan().root()).sql()
-                        .statement();
-                assertTrue(sent.contains("ORDER BY"), sent);
-            }
+            String sent = ((ExecutionPlan.TdsResult) Compiler.query(p.ctx, each).plan(p.deployment()).plan().root()).sql()
+                    .statement();
+            assertTrue(sent.contains("ORDER BY"), sent);
         }
         assertEquals(List.of(ranked.getFirst().replaceAll(",.*", "")), p.query("|#P{" + p.point("one") + "}#"));
     }
 
-    /** A view and a function keep no order, so an access point that is sorted by what it does not show is not deployed where
-     *  its readers read those, nor is anything of its deployment; elsewhere it is, and is read in its order. */
+    /** A view and a function keep no order, so an access point that is sorted by what it does not show is not deployed, nor
+     *  is anything of its deployment. */
     @Test
     void anAccessPointSortedByWhatItDoesNotShowIsNotDeployed() throws Exception {
         Project p = new Project(database(), "all: LH(|" + FILL + "), hidden: LH(|" + FILL + "->sort(~QTY->descending())->select(~[ID]))");
         String asked = "|#P{" + p.database.own() + "::Desk.hidden}#";
-        if (readsWhatIsDeployed()) {
-            for (org.junit.jupiter.api.function.Executable refused : List.<org.junit.jupiter.api.function.Executable>of(p::deploy, () -> p.query(asked))) {
-                String said = String.valueOf(assertThrows(com.legend.error.NotImplementedException.class, refused).getMessage());
-                assertTrue(said.startsWith("the access point " + p.database.own() + "::Desk.hidden is not deployed on ") && said.contains(
-                        ": it is sorted by QTY, which it does not show"), said);
-            }
-            return;
+        for (org.junit.jupiter.api.function.Executable refused : List.<org.junit.jupiter.api.function.Executable>of(p::deploy, () -> p.query(asked))) {
+            String said = String.valueOf(assertThrows(com.legend.error.NotImplementedException.class, refused).getMessage());
+            assertTrue(said.startsWith("the access point " + p.database.own() + "::Desk.hidden is not deployed on ") && said.contains(
+                    ": it is sorted by QTY, which it does not show"), said);
         }
-        p.load("Fills", "FILL", FILLS);
-        p.deploy();
-        assertEquals(p.query("|" + (FILL + "->sort(~QTY->descending())->select(~[ID])").formatted(p.database.own())), p.query(asked));
     }
 
     /** An access point, its parameters and its columns named by words that a database keeps for its own use. */
@@ -1623,7 +1612,7 @@ abstract class DeployedAccessPoints {
             String said = String.valueOf(assertThrows(com.legend.error.DataError.class, () -> newer.query(newer.deployment(), asked
                     + "->select(~[ID, DESK])")).getMessage());
             assertTrue(said.startsWith(newer.point(point.replaceAll("[(}].*", " "))
-                    .strip() + (readsWhatIsDeployed() ? " (" : " is not there")) && said.contains(" is not there as this model has it: deploy "
+                    .strip() + " (") && said.contains(" is not there as this model has it: deploy "
                             + newer.deployment() + " first. The database says: ") && said.toUpperCase(Locale.ROOT).contains("DESK"), said);
             assertEquals(point.startsWith("trades}") ? 3 : 2, newer.query(newer.deployment(), asked + "->select(~[ID])").size());
         }

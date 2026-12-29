@@ -13,6 +13,7 @@ import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.LandedViews;
 import com.legend.compiler.spec.ViewReads;
 import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.compiler.spec.typed.TypedDeployedRead;
 import com.legend.compiler.spec.typed.TypedTableReference;
 import com.legend.database.Databases;
 import com.legend.error.LakehouseFeature;
@@ -280,7 +281,7 @@ public final class HistoryPlanner {
                     says |= ingest.keepsBusinessDates(d) && new Dated(ingest.businessDates(d), null, says(ingest)).keepsDays();
                 } else if (views && landed.views().contains(its)) {
                     IngestDefinition.View of = new IngestDefinition.View(ingest, d);
-                    readsNoRowsOfItsOwn(ctx, of);
+                    readsNoRowsOfItsOwn(ctx, deployment, of);
                     // as a refresh plans it, in the order of its ingest's, so that both write one text of its function
                     Landing view = named(name + "." + d.name(), connection, () -> reads.landing(of, STAGED, true,
                             new LinkedHashSet<>()));
@@ -473,7 +474,7 @@ public final class HistoryPlanner {
             if (views.contains(d.name())) {
                 Set<String> read = new LinkedHashSet<>();
                 IngestDefinition.View view = new IngestDefinition.View(declared, d);
-                readsNoRowsOfItsOwn(ctx, view);
+                readsNoRowsOfItsOwn(ctx, deployment, view);
                 made.put(d.name(), reads.landing(view, STAGED + (made.size() + 1), mayBeEmpty.contains(d.name()), read));
                 after.put(d.name(), read);
             }
@@ -534,8 +535,8 @@ public final class HistoryPlanner {
 
     /** Refuses {@code view} where its rows would be computed from rows of its own, on any target ({@link
      *  DataProducts#loop}). */
-    static void readsNoRowsOfItsOwn(ModelContext ctx, IngestDefinition.View view) {
-        String loop = DataProducts.loop(ctx, view);
+    static void readsNoRowsOfItsOwn(ModelContext ctx, String deployment, IngestDefinition.View view) {
+        String loop = DataProducts.loop(ctx, deployment, view);
         if (loop != null) {
             throw new IllegalArgumentException(loop);
         }
@@ -579,7 +580,7 @@ public final class HistoryPlanner {
             return unlanded == null ? null : "its live target cannot land (" + unlanded + ")";
         }
         IngestDefinition ingest = ctx.findIngest(view.ingest()).orElseThrow();
-        List<String> unmade = DataProducts.whole(ctx, new IngestDefinition.View(ingest, ingest.dataset(view.name())
+        List<String> unmade = DataProducts.whole(ctx, deployment, new IngestDefinition.View(ingest, ingest.dataset(view.name())
                 .orElseThrow())).unlanded();
         if (!unmade.isEmpty()) {
             return "reads " + String.join(" and ", unmade);
@@ -662,6 +663,10 @@ public final class HistoryPlanner {
                 asOf.eachNode(n -> {
                     if (n instanceof TypedTableReference table) {
                         reading(view, table, after);
+                    } else if (n instanceof TypedDeployedRead product) {
+                        throw new NotImplementedException(LakehouseFeature.MATERIALIZED_VIEWS, where + " reads "
+                                + product.accessPoint() + ", a data product that " + deployment + " does not deploy: a refresh"
+                                + " does not read another team's product yet, and one of your own goes in its deploys");
                     }
                 });
                 return List.of(asOf);
@@ -1312,7 +1317,7 @@ public final class HistoryPlanner {
             if (begun.add(ingest)) {
                 IngestDefinition of = ctx.findIngest(ingest).orElseThrow();
                 of.ingest().datasets().stream().filter(ctx::isView).flatMap(d -> DataProducts.whole(ctx,
-                        new IngestDefinition.View(of, d)).datasets().stream()).forEach(source -> sources(source.ingest(), begun,
+                        Objects.requireNonNull(on.get()), new IngestDefinition.View(of, d)).datasets().stream()).forEach(source -> sources(source.ingest(), begun,
                                 sourcesFirst));
                 sourcesFirst.add(ingest);
             }

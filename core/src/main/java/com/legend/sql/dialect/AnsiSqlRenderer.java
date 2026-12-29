@@ -1020,7 +1020,7 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
     }
 
     /** What is deployed for an access point, no alias after it ({@link SqlSource.Deployed}): refused here, written by a
-     *  dialect whose database reads it with its owner's rights ({@link DeployedViews#ownersRights}). */
+     *  dialect that deploys them ({@link #deployedViews}). */
     protected SqlWriter deployed(SqlWriter writer, SqlSource.Deployed d) {
         throw new DialectCapability("a read of what is deployed for " + d.accessPoint() + " is not built on " + product());
     }

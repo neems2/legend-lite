@@ -665,6 +665,89 @@ py_test(
     ],
 )
 
+# teams that use each other's data through data products (tests/teams.py), played through Python: on a DuckDB file
+py_test(
+    name = "teams_test",
+    size = "medium",
+    srcs = [
+        "tests/main.py",
+        "tests/teams.py",
+        "tests/test_teams.py",
+    ],
+    args = ["test_teams"],
+    data = ["//native:compiler"],
+    env = _ENV | {"PYTHONTZPATH": ""},
+    main = "tests/main.py",
+    target_compatible_with = _PLATFORMS,
+    deps = [
+        ":legend_lite",
+        "@pypi//duckdb",
+        "@pypi//tzdata",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+# on the embedded Postgres 16, each team an account of its own
+py_test(
+    name = "teams_postgres_test",
+    size = "medium",
+    srcs = [
+        "tests/main.py",
+        "tests/postgres_server.py",
+        "tests/teams.py",
+        "tests/test_teams_postgres.py",
+    ],
+    args = ["test_teams_postgres"],
+    data = [
+        "//native:compiler",
+        "@embedded_postgres//:pg/PG_ROOT",
+        "@embedded_postgres//:postgres",
+    ],
+    env = _ENV | {
+        "LEGEND_LITE_POSTGRES_ROOT": "$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+        "PYTHONTZPATH": "",
+    },
+    main = "tests/main.py",
+    # not on Windows, where Postgres runs under an administrator by pg_ctl alone
+    target_compatible_with = LINUX_AND_MACOS,
+    deps = [
+        ":legend_lite",
+        "@pypi//psycopg",
+        "@pypi//psycopg_binary",
+        "@pypi//tzdata",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+# and on a Snowflake account, by two of its user's roles. Manual, in //gates:heavy: a run needs the account and costs money
+py_test(
+    name = "teams_snowflake_live_test",
+    size = "large",
+    srcs = [
+        "tests/main.py",
+        "tests/teams.py",
+        "tests/test_deployment_snowflake_live.py",
+        "tests/test_queries.py",
+        "tests/test_teams_snowflake_live.py",
+    ],
+    args = ["test_teams_snowflake_live"],
+    data = [
+        _TYPED_ANSWERS,
+        "//native:compiler",
+    ],
+    env = _ENV | _TYPED_ANSWERS_ENV,
+    env_inherit = ["LEGENDLITE_PCT_CLOUD_PROPERTIES"],
+    main = "tests/main.py",
+    tags = ["manual"],
+    target_compatible_with = _PLATFORMS,
+    visibility = ["//gates:__pkg__"],
+    deps = [
+        ":legend_lite",
+        "@pypi//snowflake_connector_python",
+        "@rules_python//python/runfiles",
+    ],
+)
+
 # THE ONE SEND (the total wall's C3, 2026-11-12): Python's host runs only a statement a plan carries or the planner wrote
 # (legend_lite/_planned.py), any other text refused by name before the database sees it; where the type is made is
 # pinned by //tools/guards:planned_sql_test
