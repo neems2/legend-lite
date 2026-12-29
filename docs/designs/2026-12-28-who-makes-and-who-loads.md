@@ -73,6 +73,12 @@ the right to read and write, on every database, so it is alerted on too.
    other parameters of a function, or a view where a function was. A breaking change is a new data product, with access of
    its own. So no view or function that people read is ever dropped by a deploy. Downside: some changes that would break
    nobody are refused too, a wider decimal among them, since Postgres takes none of a view in place.
+   - *Amended 2026-12-29:* **a mistake in a first deploy** is held to the same rule, since lite cannot know who reads a
+     product. The refusal says both ways out: a new access point beside it, or, if nobody uses it yet, the statement that
+     drops the view or the function (`DROP VIEW desk__book.positions`), and a deploy after it. Which one is the owner's
+     choice, and so is the cost: no deploy runs that statement, and whoever read it loses it until the entitlements
+     service gives the right again. Downside: on Snowflake whoever drops a function that has other parameters looks up
+     their types there first, since a plan knows the model's alone.
    - **What is wrong with the product itself is an error at compile,** once a deployment includes it: columns that only its
      rows can name, as of a pivot that does not list its values, since they could come, move or go on any day; two columns
      that are one name to a database; a function that answers no table. A query may have such a pivot still. Downside: its
