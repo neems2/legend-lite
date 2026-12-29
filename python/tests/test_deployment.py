@@ -358,7 +358,7 @@ class AClash(OnAFile):
                 self.assertEqual(after, sorted([*before, *([[f"n{n}"]] if run["lands"] else [])]))
 
     def test_files_of_one_name_are_told_by_as_much_of_their_paths_as_it_takes(self):
-        from legend_lite.deployment import _told
+        from legend_lite.deployment import _names
 
         for paths, names in (
             (["/home/me/emea/trades.csv", "/home/me/amer/trades.csv", "/home/me/prices.csv"], ["emea/trades.csv", "amer/trades.csv", "prices.csv"]),
@@ -366,7 +366,7 @@ class AClash(OnAFile):
             (["../t.csv", "t.csv"], ["t.csv", "t.csv"]),
             (["t.csv", "t.csv"], ["t.csv", "t.csv"]),
         ):
-            told = _told([Path(p) for p in paths])
+            told = _names([Path(p) for p in paths])
             self.assertEqual([told[Path(p)] for p in paths], names)
 
 
