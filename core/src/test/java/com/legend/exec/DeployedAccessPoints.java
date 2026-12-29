@@ -1075,6 +1075,8 @@ abstract class DeployedAccessPoints {
                 + every + "->filter(t|$t.N <= $n))");
         List<String> said = p.deploy();
         assertEquals(said, p.deploy());
+        // and as another program finds it, which opens a file anew
+        letGo();
         assertEquals(said, p.deploy());
     }
 

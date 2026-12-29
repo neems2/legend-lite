@@ -46,10 +46,11 @@ final class DuckDbDeployedViews extends DeployedViews {
     @Override
     public List<RenderedStatement> asked(List<Made> made) {
         String m = named(made);
-        String column = "list_position(list_transform(b.columns, lambda c, i: lower(c.n) IS DISTINCT FROM lower(m.columns[i])), true)";
+        String column = "list_min(list_transform(b.columns, lambda c: CASE WHEN c.place > 0 AND lower(c.n) IS DISTINCT FROM"
+                + " lower(m.columns[c.place]) THEN c.place END))";
         return List.of(asking(m), sent("SET VARIABLE " + BEFORE + " = (SELECT list({'which': m.which, 'kind': o.k, 'ours':"
-                + " ends_with(coalesce(o.c, ''), m.mark), 'takes': o.takes, 'written': o.written, 'columns': c.columns}) FROM "
-                + there(m) + " LEFT JOIN (SELECT which, list({'n': n, 't': t} ORDER BY place) AS columns FROM (" + columns(m)
+                + " ends_with(coalesce(o.c, ''), m.mark), 'takes': o.takes, 'columns': c.columns}) FROM " + there(m)
+                + " LEFT JOIN (SELECT which, list({'place': place, 'n': n, 't': t}) AS columns FROM (" + columns(m)
                 + ") GROUP BY which) AS c ON c.which = m.which)"),
                 raising(() -> refused(its(made), "SELECT which, place FROM (SELECT m.which, CASE WHEN NOT b.ours THEN "
                         + Wrong.TAKEN.place + " WHEN b.kind <> m.kind THEN " + Wrong.KIND.place + " WHEN list_transform(b.takes,"
@@ -71,19 +72,23 @@ final class DuckDbDeployedViews extends DeployedViews {
 
     /** The statement that keeps the query of the columns of each macro of lite's own in {@code m}, called with a value of each
      *  parameter's type: DuckDB says a macro's columns of a call alone, and takes no NULL where a function's argument decides
-     *  how it is read. */
+     *  how it is read. Each parameter follows, its place below zero, with its type as DuckDB names it: the text of one read
+     *  from a file may name the same type another way. */
     private RenderedStatement asking(String m) {
         String type = type("o.written");
-        String given = "CASE WHEN ends_with(" + type + ", '[]') THEN '[]' WHEN " + type + " IN ('VARCHAR', 'DATE', 'TIMESTAMP') THEN"
-                + " '''2000-01-01''' WHEN " + type + " = 'BOOLEAN' THEN 'true' ELSE '1' END";
+        String given = "CASE WHEN ends_with(" + type + ", '[]') THEN '[]' WHEN " + type + " IN ('VARCHAR', 'DATE') OR"
+                + " starts_with(" + type + ", 'TIMESTAMP') THEN '''2000-01-01''' WHEN " + type + " = 'BOOLEAN' THEN 'true' ELSE '1'"
+                + " END";
         return sent("SET VARIABLE " + ASKING + " = (SELECT coalesce(string_agg('SELECT ' || m.which || ' AS which, row_number() OVER"
                 + " () AS place, column_name AS n, column_type AS t FROM (DESCRIBE SELECT * FROM ' || m.called || '(' ||"
-                + " array_to_string(list_transform(o.takes, lambda p: " + given + "), ', ') || '))', ' UNION ALL '), "
+                + " array_to_string(list_transform(o.takes, lambda p: " + given + "), ', ') || '))' ||"
+                + " array_to_string(list_transform(o.takes, lambda p, i: coalesce(' UNION ALL SELECT ' || m.which || ', ' || -i ||"
+                + " ', NULL, typeof(CAST(NULL AS ' || " + type + " || '))', '')), ''), ' UNION ALL '), "
                 + literal("SELECT 0 AS which, 0 AS place, '' AS n, '' AS t WHERE false") + ") FROM " + there(m)
                 + " WHERE o.k = 'function' AND ends_with(o.c, m.mark))");
     }
 
-    /** The columns of what there is of {@code m}, each by its place, once {@link #asking} is sent. */
+    /** The columns and the parameters of what there is of {@code m}, each by its place, once {@link #asking} is sent. */
     private static String columns(String m) {
         return "SELECT * FROM query(getvariable('" + ASKING + "')) UNION ALL SELECT m.which, o.column_index, o.column_name,"
                 + " o.data_type FROM duckdb_columns() AS o JOIN " + m + " ON lower(o.schema_name || '.' || o.table_name) ="
@@ -108,11 +113,9 @@ final class DuckDbDeployedViews extends DeployedViews {
     @Override
     public List<RenderedStatement> typesHeld(List<Made> made) {
         String m = named(made);
-        return List.of(asking(m), raising(() -> refused(its(made), "SELECT n.which, n.place FROM (" + columns(m) + ") AS n JOIN "
-                + before() + " ON b.which = n.which WHERE b.columns[n.place].t <> n.t UNION ALL SELECT m.which, "
-                + Wrong.PARAMETERS.place + " FROM " + there(m) + " JOIN " + before() + " ON b.which = m.which WHERE"
-                + " len(list_filter(b.takes, lambda p: " + type("b.written") + " <> " + type("o.written") + ")) > 0",
-                Wrong.PARAMETERS)));
+        return List.of(asking(m), raising(() -> refused(its(made), "SELECT n.which, greatest(n.place, " + Wrong.PARAMETERS.place
+                + ") AS place FROM (" + columns(m) + ") AS n JOIN " + before() + " ON b.which = n.which WHERE list_filter(b.columns,"
+                + " lambda c: c.place = n.place)[1].t <> n.t", Wrong.PARAMETERS)));
     }
 
     /** The type that {@code written}, a macro's text, casts its parameter {@code p} to, or no value where it does not read
