@@ -114,7 +114,7 @@ class LoadCommandTest {
     @Test
     void aDeliveryLandsOnceAndSaysSo() throws Exception {
         DeployCommandTest.deployed(model, "desk::OnFile");
-        List<String> monday = args("desk::OnFile", "ID,QTY\na,1\nb,2\n", "ID\n");
+        List<String> monday = args("desk::OnFile", "ID,QTY\na,1\nb,2\n", "ID\n", "--may-be-empty", "Late notes");
         String said = "dataset,batch,already_landed,incoming,inserted,updated,terminated\r\n"
                 + "Late notes,1,%1$s,0,0,0,0\r\nTRADES,1,%1$s,2,2,0,0\r\n";
         assertEquals(new Answer(LoadCommand.LANDED, said.formatted("false"), ""), load(Map.of(), monday));

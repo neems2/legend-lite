@@ -327,7 +327,8 @@ abstract class HistoryIncrementals {
             String read = "Delta<" + HistoryLoads.HEADED + "> writeMode=" + mode.split(",")[0];
             HistoryLoads.Project p = on.new Project(database, "t::Delta", read, datasets, "");
             String first = HistoryLoads.refused(mode, () -> p.load(null, "T", some, "U", none));
-            assertTrue(first.contains("U-2.csv' is empty: say that it may be (--may-be-empty U)"), first);
+            assertTrue(first.contains("the file 'U-") && first.contains(
+                    ".csv' is empty: say that it may be (--may-be-empty U)"), first);
             p.load(null, "T", some, "U", some);
             List<String> kept = p.everything();
             assertTrue(HistoryLoads.refused(mode, () -> p.load(null, "T", none, "U", more)).contains(

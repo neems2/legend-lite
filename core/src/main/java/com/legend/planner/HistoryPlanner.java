@@ -204,7 +204,7 @@ public final class HistoryPlanner {
                 }
                 landings.add(new Landing(table, Own.of(on, ingest), tableOf(declared, d, on, connection), STAGED
                         + (landings.size() + 1),
-                        new Source.Delivered(delivered, written(file, format, kind), format, file instanceof DatasetFile.AsText
+                        new Source.Delivered(delivered, written, written(file, format, kind), format, file instanceof DatasetFile.AsText
                                 text ? put(text, format, connection.databaseType()) : null), change(declared, d,
                                 mayBeEmpty.contains(d.name()), dated(declared, d, document)), d.storageLayoutClusterColumns(), straight, cleaning));
             }
@@ -1008,7 +1008,7 @@ public final class HistoryPlanner {
             }
             csv.dates().forEach((column, its) -> read.add(Arrays.asList(column, its.format() == null ? null : its.words(),
                     its.zone())));
-            BatchLanding.Layout layout = csv.layout();
+            BatchLanding.Layout layout = Objects.requireNonNull(((Source.Delivered) from).said());
             if (!layout.equals(WrittenLayout.HEADED)) {
                 read.add(Arrays.asList(String.valueOf(layout.delimiter()), layout.quote() == null ? null
                         : String.valueOf(layout.quote()), layout.escape() == null ? null : String.valueOf(layout.escape()),
@@ -1054,10 +1054,10 @@ public final class HistoryPlanner {
     /** Where a landing's rows of a batch come from. */
     private sealed interface Source {
 
-        /** A delivered file: how its ingest has it {@code read}, the file, the {@code format} it is in, and what writes it
-         *  where it is sent as a text, or null. */
-        record Delivered(BatchLanding.Delivered read, DatasetFile file, DataRef.Format format,
-                LandingInOneText.@Nullable Put put) implements Source {
+        /** A delivered file: how it is {@code read}, how its ingest has a CSV one laid out, the file, the {@code format} it
+         *  is in, and what writes it where it is sent as a text, or null. */
+        record Delivered(BatchLanding.Delivered read, BatchLanding.@Nullable Layout said, DatasetFile file,
+                DataRef.Format format, LandingInOneText.@Nullable Put put) implements Source {
         }
 
         /** A view's function: {@code rows}, the statement that answers its rows, each dataset it reads as it was at the
@@ -1828,11 +1828,12 @@ public final class HistoryPlanner {
 
         private static SqlExpr isEmpty(Landing l) {
             SqlExpr dataset = text(l.table().table());
-            return SqlExpr.Call.of(SqlFn.ERROR, switch (l.from()) {
-                case Source.Delivered file -> new SqlExpr.RaiseText(RaiseKind.FILE_EMPTY, List.of(text(file.read().name()),
-                        dataset));
-                case Source.View view -> new SqlExpr.RaiseText(RaiseKind.SNAPSHOT_EMPTY, List.of(dataset));
-            });
+            return switch (l.from()) {
+                case Source.Delivered file -> SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.FILE_EMPTY, List.of(
+                        text(file.read().name()), dataset)));
+                case Source.View view -> SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.SNAPSHOT_EMPTY, List.of(
+                        dataset)));
+            };
         }
 
         /** Nothing lands where {@code l}'s snapshot leaves less than its ingest keeps of the rows open in its scope, or,
