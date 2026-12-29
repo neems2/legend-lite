@@ -105,7 +105,7 @@ function rowsSaid({ columns, rows }: Rows): SaidLine[] {
   return rows.map((row) => {
     const of = Object.fromEntries(columns.map((c, i) => [c.name, row[i]]));
     if (deployed) {
-      return { text: ['view', 'function'].includes(of['kind'] as string) ? `${of['access_point']} is deployed as the ${of['kind']} ${of['name']}.`
+      return { text: ['view', 'function'].includes(of['kind'] as string) ? `${of['access_point']} is deployed as the ${of['kind']} ${of['name']}; its past: ${of['past']}.`
         : `${[of['access_point'], of['name']].filter((n) => n !== null).join(', ')}: ${of['kind']}.` };
     }
     if (of['already_landed'] === true) return { text: `${of['dataset']} ${'read' in of ? 'was up to date' : 'had landed already'}, as batch ${of['batch']}: nothing changed.` };

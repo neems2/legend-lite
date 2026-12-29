@@ -97,7 +97,7 @@ class AccessPointPlannerTest {
 
     private static String made(String history, String begins) {
         List<String> made = statements(AccessPointPlanner.deploy(model(history, POINTS), "t::On")).stream().filter(s ->
-                s.contains(begins)).toList();
+                s.contains(begins) && !s.contains(".at_as_of")).toList();
         assertEquals(1, made.size(), begins);
         return made.getFirst();
     }
@@ -169,7 +169,7 @@ class AccessPointPlannerTest {
         saysNo(function, "?", "LG#");
         // the functions of other parameters go once the new one is made, and a view where a function is now
         says(made(ACCOUNT, "DROP FUNCTION"), "WHERE (\"name\" = 'TRADES') OR (\"name\" = 'AT' AND SPLIT_PART(\"arguments\","
-                + " ' RETURN ', 1) <> 'AT(VARCHAR, DATE, NUMBER, TIMESTAMP_NTZ)')", "WHERE \"name\" IN ('AT')");
+                + " ' RETURN ', 1) <> 'AT(VARCHAR, DATE, NUMBER, TIMESTAMP_NTZ)')", "WHERE \"name\" IN ('AT', 'AT_AS_OF')");
     }
 
     /** A deploy changes nothing of lite's own read: its statement binds its values and leaves the day to its session. */
@@ -471,10 +471,11 @@ class AccessPointPlannerTest {
         says(sent.get(1), "lower(o.s) = 't__desk' AND lower(o.n) = 'trades' AND NOT ends_with(coalesce(o.c, ''), '(access point"
                 + " t::Desk.trades, deployed by legend-lite)')) > 0 THEN error(", "lower(o.n) = 'at'");
         saysNo(sent.get(1), "gone");
-        says(sent.getLast(), "SELECT 0 AS ord, 't::Desk.trades' AS access_point, 't__Desk.trades' AS name, 'view' AS kind",
-                "SELECT 1 AS ord, 't::Desk.at' AS access_point, 't__Desk.at' AS name, 'function' AS kind",
-                "SELECT 2 AS ord, 't::Desk.gone' AS access_point, NULL AS name, 'left out: its target is Deephaven' AS kind",
-                "'left over ' || o.k", "NOT IN ('t::Desk.trades', 't::Desk.at')");
+        says(sent.getLast(), "SELECT 0 AS ord, 't::Desk.trades' AS access_point, 't__Desk.trades' AS name, 'view' AS kind, 'none: its query"
+                + " asks for today''s date or the time, and those are of the reading, not of a time before it' AS past",
+                "SELECT 1 AS ord, 't::Desk.at' AS access_point, 't__Desk.at' AS name, 'function' AS kind, 't__Desk.at_as_of' AS past",
+                "SELECT 2 AS ord, 't::Desk.gone' AS access_point, NULL AS name, 'left out: its target is Deephaven' AS kind, NULL AS past",
+                "'left over ' || o.k", "NOT IN ('t::Desk.trades', 't::Desk.at', 't::Desk.at_as_of')");
     }
 
     /** A deployment's query runs on its live target where it has one; its access points are deployed where its history
@@ -521,7 +522,7 @@ class AccessPointPlannerTest {
                 "deploys: [ t::Trades ]; history: t::History keep [ appended: all, milestoned: versions ];"), "t::On"));
         says(String.join("\n", alone), "CREATE TABLE IF NOT EXISTS `TRADE`");
         assertTrue(alone.getLast().startsWith("SELECT `r`.`access_point` AS `access_point`, `r`.`name` AS `name`, `r`.`kind` AS"
-                + " `kind`\nFROM "), alone.getLast());
+                + " `kind`, `r`.`past` AS `past`\nFROM "), alone.getLast());
     }
 
     /** A read of the product says by which of its database's codes it is told that the product is not there, or may not be

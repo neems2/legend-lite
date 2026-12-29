@@ -1387,6 +1387,9 @@ final class ArchitectureTest {
             // 2026-12-26 (step 6 of docs/designs/2026-12-26-bitemporal-milestoning.md): which of them keep business dates,
             // which DataCube asks for a day before it opens them
             "planner.DeploymentPlanner$Table#businessDates()", "planner.Boundary",
+            // 2026-12-29 (docs/designs/2026-12-29-data-products-are-the-public-interface.md, rule 3): the dates an access
+            // point may be asked as of, which DataCube offers beside it
+            "planner.DeploymentPlanner$Table#asOf()", "planner.Boundary",
             "planner.DeploymentPlanner$Table#why()", "planner.Boundary",
             // a class's properties its mapping maps (2026-12-22, PR #430's review): the columns DataCube offers of it
             "planner.MappedProperties#of(com.legend.TypedQuery, java.lang.String, java.lang.String)", "planner.Boundary",

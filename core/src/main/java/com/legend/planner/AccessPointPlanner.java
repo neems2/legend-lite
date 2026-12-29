@@ -14,6 +14,7 @@ import com.legend.compiler.spec.AccessPointReads.Deployed;
 import com.legend.compiler.spec.DatedReads;
 import com.legend.compiler.spec.OrderView;
 import com.legend.compiler.spec.typed.TypedAccessPointRead;
+import com.legend.compiler.spec.typed.TypedDeployedRead;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.database.Databases;
 import com.legend.error.ErrorKind;
@@ -29,6 +30,7 @@ import com.legend.model.DeploymentDefinition;
 import com.legend.planner.HistoryPlanner.InSteps;
 import com.legend.protocol.Protocol;
 import com.legend.protocol.spec.DataProductAccessor;
+import com.legend.protocol.spec.Variable;
 import com.legend.sql.DialectCapability;
 import com.legend.sql.OutputCol;
 import com.legend.sql.RaiseKind;
@@ -119,9 +121,25 @@ public final class AccessPointPlanner {
                 .accessPointGroups().stream().flatMap(g -> g.accessPoints().stream()).filter(ap -> ap.id().equals(
                         read.accessPoint())).findFirst().orElseThrow();
         ModelContext onHistory = ctx.onHistoryOf(deployment);
+        Point its = Point.of(read.product(), point);
+        String schema = names.schema(read.product());
+        List<List<TypedSpec>> onItsTables = new ArrayList<>();
         SqlDdl text = written("the access point " + path, names.database, () -> text(onHistory, deployment, dialect, names,
-                read.product(), names.schema(read.product()), point));
-        TypedQuery its = read(onHistory, read.product(), point);
+                its, schema, onItsTables::add));
+        SecondForm second = secondForm(onHistory, deployment, dialect, names, its, schema, onItsTables.getFirst());
+        DeployedViews.Made made = made(path, text);
+        SqlDdl.CreateFunction asOf = second.text();
+        return new Deployed(made.schema(), made.name(), java.util.Objects.requireNonNull(dialect.deployedViews())
+                .asksItsReader(body(text)), DatedReads.asKnownNow(onHistory, PlanMaker.inlined(read(onHistory, its))),
+                DatedReads.periods(onHistory, onItsTables.getFirst()), DatedReads.asksOneDay(onItsTables.getFirst()), made.parameters() == null ? List.of()
+                        : made.parameters(), columns(text), asOf == null ? new TypedDeployedRead.AsOf(null, second.none(),
+                                List.of(), List.of()) : new TypedDeployedRead.AsOf(asOf.name(), null, asOf.parameters().stream()
+                                        .map(SqlDdl.Parameter::type).toList(), columns(asOf)),
+                order(read(onHistory, its), body(text)).shown());
+    }
+
+    /** The columns {@code text} answers, as whoever reads it finds them. */
+    private static List<OutputCol> columns(SqlDdl text) {
         List<String> named = text instanceof SqlDdl.CreateFunction function
                 ? function.returns().stream().map(SqlDdl.Returned::name).toList() : ((SqlDdl.CreateView) text).columns();
         List<OutputCol> outputs = body(text).outputs();
@@ -130,10 +148,78 @@ public final class AccessPointPlanner {
             columns.add(new OutputCol(named.get(i), outputs.get(i).type(), outputs.get(i).nullable(),
                     OutputCol.Origin.PHYSICAL));
         }
-        DeployedViews.Made made = made(path, text);
-        return new Deployed(made.schema(), made.name(), java.util.Objects.requireNonNull(dialect.deployedViews())
-                .asksItsReader(body(text)), DatedReads.asKnownNow(onHistory, PlanMaker.inlined(its)),
-                made.parameters() == null ? List.of() : made.parameters(), columns, order(its, body(text)).shown());
+        return columns;
+    }
+
+    /** An access point's second form, the function of its rows as they stood at a time, or why it has none. */
+    private record SecondForm(SqlDdl.@Nullable CreateFunction text, @Nullable String none) {
+    }
+
+    /** The second form of {@code point}, {@code onItsTables} its query once it stands on the tables it reads: the same query,
+     *  asked by its second form's name ({@link DataProductAccessor#AS_OF}). None where the query asks what no time answers, or
+     *  where its name or a parameter's is taken; that is said, and the first is deployed. */
+    private static SecondForm secondForm(ModelContext ctx, String deployment, SqlDialect dialect, Names names, Point point,
+            String schema, List<TypedSpec> onItsTables) {
+        String asks = DatedReads.asksBeside(onItsTables);
+        if (asks != null) {
+            return new SecondForm(null, asks);
+        }
+        if (!java.util.Objects.requireNonNull(dialect.batchLanding()).readsAtADate()) {
+            return new SecondForm(null, "a dataset is not read at a past time on " + names.database + " yet");
+        }
+        List<Variable> dates = dates(onItsTables).stream().map(DataProductAccessor::date).toList();
+        for (Variable own : point.parameters()) {
+            if (dates.stream().anyMatch(d -> d.name().equalsIgnoreCase(own.name()))) {
+                return new SecondForm(null, "it has a parameter of its own named " + own.name());
+            }
+        }
+        String name = point.id() + DataProductAccessor.AS_OF;
+        if (ctx.findDataProduct(point.product()).orElseThrow().dataProduct().accessPointGroups().stream().flatMap(g ->
+                g.accessPoints().stream()).anyMatch(ap -> ap.id().equalsIgnoreCase(name))) {
+            return new SecondForm(null, "the data product has an access point of its own named " + name);
+        }
+        if (names.isLonger(name)) {
+            return new SecondForm(null, "its name, " + name + ", would be longer than " + names.database + " keeps ("
+                    + names.longest + " bytes)");
+        }
+        List<Variable> parameters = new ArrayList<>(point.parameters());
+        parameters.addAll(dates);
+        String asked = "As known at " + DataProductAccessor.KNOWN_AT + ", in UTC, a day alone being its first moment"
+                + (dates.size() == 1 ? "" : ", and as held on " + DataProductAccessor.TRUE_ON);
+        String says = point.description() == null || point.description().isBlank() ? asked + "." : asked + ": "
+                + point.description().strip();
+        Point second = new Point(point.product(), name, parameters, says);
+        try {
+            return new SecondForm((SqlDdl.CreateFunction) text(ctx, deployment, dialect, names, second, schema, body -> {
+            }), null);
+        } catch (DialectCapability | NotImplementedException refused) {
+            return new SecondForm(null, refused.getMessage());
+        }
+    }
+
+    /** The names of the dates that the second form of an access point takes, {@code onItsTables} its query on the tables it
+     *  reads. */
+    private static List<String> dates(List<TypedSpec> onItsTables) {
+        return DatedReads.asksOneDay(onItsTables) ? List.of(DataProductAccessor.KNOWN_AT, DataProductAccessor.TRUE_ON)
+                : List.of(DataProductAccessor.KNOWN_AT);
+    }
+
+    /** {@link #dates} of {@code point} of {@code product}; none where its query asks what no time answers, nor where lite
+     *  refuses it, which whoever reads it is told. */
+    static List<String> dates(ModelContext ctx, String product, Protocol.PLakehouseAccessPoint point) {
+        List<TypedSpec> onItsTables = DataProducts.onItsTables(ctx, product, point);
+        return onItsTables.isEmpty() || DatedReads.asksBeside(onItsTables) != null ? List.of() : dates(onItsTables);
+    }
+
+    /** What is deployed of an access point: its name in its product, its parameters, and what it says of itself. */
+    private record Point(String product, String id, List<Variable> parameters, @Nullable String description) {
+        static Point of(String product, Protocol.PLakehouseAccessPoint point) {
+            return new Point(product, point.id(), point.func().parameters(), point.description());
+        }
+
+        String path() {
+            return product + "." + id;
+        }
     }
 
     private static ExecutionPlan planned(ModelContext ctx, String deployment) {
@@ -145,6 +231,7 @@ public final class AccessPointPlanner {
         ModelContext onHistory = ctx.onHistoryOf(deployment);
         Names names = new Names(landing.longestName(), connection.databaseType().name());
         List<DeployedViews.Made> made = new ArrayList<>();
+        List<DeployedViews.Past> past = new ArrayList<>();
         List<DeployedViews.Unmade> unmade = new ArrayList<>();
         List<SqlDdl> texts = new ArrayList<>();
         List<String> schemas = new ArrayList<>();
@@ -168,9 +255,20 @@ public final class AccessPointPlanner {
                                 + names.database + " so far"));
                         continue;
                     }
-                    texts.add(written("the access point " + path, names.database, () -> text(onHistory, deployment,
-                            dialect, names, name, schema, point)));
-                    made.add(made(path, texts.getLast()));
+                    Point first = Point.of(name, point);
+                    List<List<TypedSpec>> onItsTables = new ArrayList<>();
+                    SqlDdl text = written("the access point " + path, names.database, () -> text(onHistory, deployment,
+                            dialect, names, first, schema, onItsTables::add));
+                    texts.add(text);
+                    made.add(made(path, text));
+                    SecondForm second = secondForm(onHistory, deployment, dialect, names, first, schema,
+                            onItsTables.getFirst());
+                    DeployedViews.Made its = second.text() == null ? null : made(path + DataProductAccessor.AS_OF, second.text());
+                    past.add(new DeployedViews.Past(path, its, second.none()));
+                    if (its != null) {
+                        texts.add(second.text());
+                        made.add(its);
+                    }
                 }
             }
         }
@@ -190,7 +288,7 @@ public final class AccessPointPlanner {
             }
             deployed(views, whole, names.database, made, texts, dialect, target, steps);
         }
-        steps.add(answering(PlanMaker.sql(new RenderedStatement(written(whole, names.database, () -> views.answer(made, unmade,
+        steps.add(answering(PlanMaker.sql(new RenderedStatement(written(whole, names.database, () -> views.answer(made, past, unmade,
                 schemas, tables.all())), List.of()), dialect, target)));
         return ExecutionPlan.writing(List.of(), new ExecutionPlan.Sequence(tables.first(), steps, List.of()));
     }
@@ -245,7 +343,7 @@ public final class AccessPointPlanner {
         List<String> answer = DeployedViews.ANSWER;
         return InSteps.select(new SqlSource.Dual(), where, List.of(InSteps.value("ord", SqlType.Scalar.BIGINT,
                 new SqlExpr.IntLit(order)), said(answer.get(0), u.path()), said(answer.get(1), u.name()),
-                said(answer.get(2), u.kind())));
+                said(answer.get(2), u.kind()), said(answer.get(3), null)));
     }
 
     private static SqlSelect.Projection said(String column, @Nullable String text) {
@@ -290,18 +388,18 @@ public final class AccessPointPlanner {
         return KeptOrder.of(body, OrderView.of(function.getLast(), function) == OrderView.SORTED);
     }
 
-    private static TypedQuery read(ModelContext ctx, String product, Protocol.PLakehouseAccessPoint point) {
-        return Compiler.queryResolved(ctx, DataProductAccessor.withItsOwnParameters(product, point.id(), point.func()
-                .parameters()));
+    private static TypedQuery read(ModelContext ctx, Point point) {
+        return Compiler.queryResolved(ctx, DataProductAccessor.withItsOwnParameters(point.product(), point.id(),
+                point.parameters()));
     }
 
-    /** {@code point} of {@code product} as the view or the function it is deployed as: its body the statement lite's own
-     *  read of it plans on the deployment, its columns that read's. */
-    private static SqlDdl text(ModelContext ctx, String deployment, SqlDialect dialect, Names names, String product,
-            String schema, Protocol.PLakehouseAccessPoint point) {
-        String path = product + "." + point.id();
-        TypedQuery read = read(ctx, product, point);
-        PlanMaker.Read planned = PlanMaker.readOfAFunction(read, deployment);
+    /** {@code point} as the view or the function it is deployed as: its body the statement lite's own read of it plans on
+     *  the deployment, its columns that read's. {@code onItsTables} is handed its query once it stands on what it reads. */
+    private static SqlDdl text(ModelContext ctx, String deployment, SqlDialect dialect, Names names, Point point,
+            String schema, java.util.function.Consumer<List<TypedSpec>> onItsTables) {
+        String path = point.path();
+        TypedQuery read = read(ctx, point);
+        PlanMaker.Read planned = PlanMaker.readOfAFunction(read, deployment, onItsTables);
         SqlQuery body = asTheirParametersTake(ctx, planned.statement(), read.parameters());
         if (body == null || !(planned.plan().root() instanceof ExecutionPlan.TdsResult rows)) {
             throw new NotImplementedException(LakehouseFeature.VIEWS_AND_FUNCTIONS,
@@ -503,8 +601,12 @@ public final class AccessPointPlanner {
             }
         }
 
+        boolean isLonger(String name) {
+            return name.getBytes(StandardCharsets.UTF_8).length > longest;
+        }
+
         private String kept(String name, String what) {
-            if (name.getBytes(StandardCharsets.UTF_8).length > longest) {
+            if (isLonger(name)) {
                 throw new IllegalArgumentException(what + ", " + name + ", is longer than " + database + " keeps of a name ("
                         + longest + " bytes)");
             }

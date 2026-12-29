@@ -253,6 +253,46 @@ RelationalDatabaseConnection t::Lake { store: t::Store; type: DuckDB; specificat
     }
   });
 
+  it('an access point whose rows are kept as they were known is offered as of a time and a day too, and opens as it is now as before', async () => {
+    const dated = `###Lakehouse
+Ingest t::Positions Delta<CSV> businessTemporalField=AS_OF writeMode=BatchMilestonedBusinessTemporal
+[ POSITION( ID: Varchar(12)[1], AS_OF: StrictDate[1], QTY: Int ) pk=[ ID ]; ]
+Ingest t::Plain Delta<CSV> writeMode=BatchMilestoned [ PLAIN( ID: Varchar(12)[1] ) pk=[ ID ]; ]
+Deployment t::Kept { deploys: [ t::Positions, t::Plain, t::Desk ]; history: t::Lake; }
+###DataProduct
+DataProduct t::Desk
+{
+  accessPoints: [ all [
+    now: LH(|#I{t::Plain.PLAIN}#->latest()),
+    held: LH({least: Integer[1]|#I{t::Positions.POSITION}#->asOf(%latest)->select(~[ID, QTY])->filter(r|$r.QTY >= $least)}),
+    today: LH(|#I{t::Plain.PLAIN}#->latest()->filter(r|today() > %2026-12-01))
+  ] ]
+}
+###Relational
+Database t::Store ( )
+###Connection
+RelationalDatabaseConnection t::Lake { store: t::Store; type: Postgres; specification: Static { name: 'lake'; host: 'localhost'; port: 5432; }; auth: Test; }
+`;
+    const offers = tableShelf(await planner.modelElements(dated), await planner.tables(dated)).at('t::Kept');
+    assert.deepEqual(offers.filter((o) => o.of === 't::Desk').map((o) => o.name), ['now', 'now_as_of', 'held', 'held_as_of', 'today']);
+    assert.deepEqual([named(offers, 'now').asks, named(offers, 'held').asks], [[], [{ name: 'least', type: 'Integer', value: '' }]]);
+    const known = { name: 'Known at', type: 'DateTime', value: '', means: 'empty: as known now; else a day and a time, in UTC' };
+    assert.deepEqual(named(offers, 'now_as_of').asks, [known]);
+    assert.deepEqual(named(offers, 'held_as_of').asks, [{ name: 'least', type: 'Integer', value: '' }, known,
+      { name: 'Business date', type: 'Date', value: '', means: 'empty: the latest' }]);
+    for (const [name, values, content] of [
+      ['now', [], 'now'], ['now_as_of', ['2026-12-01T18:00:00'], 'now_as_of(%2026-12-01T18:00:00)'],
+      ['held', ['5'], 'held(5)'], ['held_as_of', ['5', '%2026-12-01T18:00:00', ''], 'held_as_of(5, %2026-12-01T18:00:00, %latest)'],
+      ['held_as_of', ['5', '', '2026-11-30'], 'held_as_of(5, %latest, %2026-11-30)'],
+      ['held_as_of', ['5', '2026-12-01T18:00:00', '2026-11-30'], 'held_as_of(5, %2026-12-01T18:00:00, %2026-11-30)']] as const) {
+      const q = await record(named(offers, name), values);
+      assert.equal(q.content, `|#P{t::Desk.${content}}#`);
+      assert.deepEqual(q.executionContext, { _type: 'dataProductLakehouseAccessExecutionContext', dataProductPath: 't::Desk', accessGroupId: 'all', accessPointId: name.replace('_as_of', '') });
+      const read = await planner.parse(q.content);
+      assert.deepEqual((await sourceColumns(plannerFor(dated, 't::Kept'), read.body[0]!)).map((c) => c.name).slice(0, 1), ['ID'], content);
+    }
+  });
+
   it('a saved query over a table is refused by a host that reads no deployment', async () => {
     const q = await record(named((await tables()).at('t::OnServer'), 'all'));
     await assert.rejects(savedQueryRead(q, MODEL, reading),
@@ -296,7 +336,7 @@ describe('the deployment a query over a table runs on', () => {
     const read = (elements: unknown[], names: string[]) => ({
       parse: () => Promise.reject(new Error('unasked')), tsItem: () => Promise.reject(new Error('unasked')), elements: async () => elements,
       roads: { legendLite: '', warehouse: '', by: {}, signIn: {} },
-      project: { mapped: async () => [], tables: async () => [{ of: 't::Feed', name: 'ORDERS', accessPoint: false, view: false, businessDates: false, on: names, why: null }] },
+      project: { mapped: async () => [], tables: async () => [{ of: 't::Feed', name: 'ORDERS', accessPoint: false, view: false, businessDates: false, asOf: [], on: names, why: null }] },
     });
     const asks = () => assert.fail('a window was opened') as never;
     const [dev, prod, more] = [on('Dev', 'Duck', 'DuckDB'), on('Prod', 'Pg', 'Postgres'), on('More', 'Pg2', 'Postgres')];
@@ -320,12 +360,13 @@ describe('a command given to a deployment', () => {
 describe('a deploy of a deployment', () => {
   it('is offered whatever it deploys, and says each access point, each table that none of its ingests has, or that its tables are made', async () => {
     const said = async (rows: (string | null)[][]): Promise<string[]> => {
-      const answer = { columns: ['access_point', 'name', 'kind'].map((name) => ({ name, type: 'String' })), rows, next: [] };
+      const answer = { columns: ['access_point', 'name', 'kind', 'past'].map((name) => ({ name, type: 'String' })), rows, next: [] };
       const asks = deploymentAsks('m', 't::D', [], [], { queryRun: () => Promise.reject(new Error('unasked')), deploymentRun: () => Promise.resolve(answer) } as never, () => undefined);
       return (await asks.run({ deploy: {} })).lines.map((l) => l.text);
     };
-    assert.deepEqual(await said([['t::Desk.now', 't__Desk.now', 'view'], ['t::Desk.live', null, 'left out: its target is Deephaven'], [null, 'main.OLD', 'table of no ingest it deploys']]),
-      ['t::Desk.now is deployed as the view t__Desk.now.', 't::Desk.live: left out: its target is Deephaven.', 'main.OLD: table of no ingest it deploys.']);
+    assert.deepEqual(await said([['t::Desk.now', 't__Desk.now', 'view', 't__Desk.now_as_of'], ['t::Desk.live', null, 'left out: its target is Deephaven', null],
+      [null, 'main.OLD', 'table of no ingest it deploys', null]]),
+      ['t::Desk.now is deployed as the view t__Desk.now; its past: t__Desk.now_as_of.', 't::Desk.live: left out: its target is Deephaven.', 'main.OLD: table of no ingest it deploys.']);
     assert.deepEqual(await said([]), ['Its tables are made.']);
   });
 });

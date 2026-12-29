@@ -47,9 +47,9 @@ Run on `main`, on DuckDB (probes, not committed):
 - **A class asked with dates is right over an ordinary table that declares them:** with one date or two, `%latest`,
   every version, a range of days, and along a link with each row's own days. So it is through a function that reads the
   table, and through a data product's access point. (Amended 2026-12-29: on Postgres and Snowflake, where lite reads a
-  product as it is deployed, `%latest` alone, of a class with a processing date, and only where the product gives what is
-  known now; every other date is refused by name: `docs/designs/2026-12-29-lite-reads-a-product-as-it-is-deployed.md`,
-  register: lakehouse-dated-classes.)
+  product as it is deployed, its past is a second function that a deploy makes:
+  `docs/designs/2026-12-29-data-products-are-the-public-interface.md`, "Asking a product for its past"; register:
+  access-points-past, lakehouse-dated-classes.)
 - **Over an ingest's dataset the date is ignored.** Every version comes back, whatever the date, and nothing says so. An
   ingest's table does not say which dates it keeps.
 - **An ingest that keeps business dates is refused** when its table is made.
@@ -151,6 +151,9 @@ An access point gives the periods, or takes the day and is deployed as a functio
 positions:   LH(|#I{desk::Positions.POSITION}#->latest()),
 positionsOn: LH({day: StrictDate[1]|#I{desk::Positions.POSITION}#->asOf($day)})
 ```
+
+*Amended 2026-12-29:* or asks for the latest day, `->asOf(%latest)`, and is asked for another by its second function
+(`#P{desk::Book.last_as_of(%latest, %2026-11-25)}#`: `2026-12-29-data-products-are-the-public-interface.md`).
 
 ## Querying
 

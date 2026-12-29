@@ -12,7 +12,7 @@ import java.util.List;
 
 /** {@link DeployedAccessPoints} on a DuckDB file: a function is a table macro. A reader is in a schema of its own that
  *  holds a table named as the access points' own. */
-class DeployedAccessPointsDuckDbTest extends DeployedAccessPoints {
+class DeployedAccessPointsDuckDbTest extends DeployedAccessPointsPast {
 
     private int databases;
     private final java.util.Map<String, Path> paths = new java.util.HashMap<>();

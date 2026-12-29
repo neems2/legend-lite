@@ -70,7 +70,11 @@ final class DeployCommand {
             their own rows. A view or a function that asks it is made as the protected kind (on Postgres a view with
             security_barrier, on Snowflake SECURE), so that no reader is shown the rows it hides. On Snowflake the
             deploy first asks whether a view is told its reader, and deploys nothing where it is told none.
-            Prints, as CSV, a line for each access point: its path, the name it is deployed under, and view or function.
+            Beside each comes the function that gives its rows as they were known at a time, in UTC: trades_at_as_of('XLON',
+            TIMESTAMP '2026-12-01 18:00:00'), which #P{trades::Desk.trades_at_as_of('XLON', %2026-12-01T18:00:00)}# asks. It
+            takes a day too, after the time, where the access point asks for the latest business day (asOf(%latest)).
+            Prints, as CSV, a line for each access point: its path, the name it is deployed under, view or function, and the
+            name of the function that gives its past, or why it has none.
             One whose target is another engine is left out, and says so. A view or a function of an earlier deploy whose
             access point the model no longer has, or no longer has here, stays where it is, and is listed as left over; one
             of a data product the deployment no longer deploys stays too, and is not listed. Last, but on BigQuery, a line

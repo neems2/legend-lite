@@ -165,9 +165,10 @@ final class SnowflakeDeployedViews extends DeployedViews {
     /** {@inheritDoc} What the schemas hold is read from the database's own catalog views, which answer nothing for a
      *  schema that is not there, where {@code SHOW} refuses one. */
     @Override
-    public String answer(List<Made> made, List<Unmade> unmade, List<String> schemas, List<SqlDdl.CreateTable> tables) {
+    public String answer(List<Made> made, List<Past> past, List<Unmade> unmade, List<String> schemas,
+            List<SqlDdl.CreateTable> tables) {
         java.util.function.UnaryOperator<String> column = c -> "\"" + c + "\"";
-        List<String> rows = known(made, unmade, column);
+        List<String> rows = known(made, past, unmade, column);
         String in = listed(schemas.stream().map(this::held));
         String path = "REGEXP_SUBSTR(o.\"c\", " + MARKED + ", 1, 1, 'e', 1)";
         rows.add(row(rows.size(), path, "o.\"s\" || '.' || o.\"n\"", "'left over ' || o.\"k\"", column) + " FROM (SELECT"
@@ -179,7 +180,6 @@ final class SnowflakeDeployedViews extends DeployedViews {
                 + " FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE' AND TABLE_SCHEMA IN (" + listed(Stream.concat(
                         schemas.stream().map(this::held), tables.stream().map(this::heldSchema)))
                 + ") AND TABLE_SCHEMA || '.' || TABLE_NAME NOT IN (" + listed(tables.stream().map(this::heldName)) + ")");
-        return "SELECT a.\"" + ANSWER.get(0) + "\", a.\"" + ANSWER.get(1) + "\", a.\"" + ANSWER.get(2) + "\" FROM ("
-                + String.join(" UNION ALL ", rows) + ") AS a ORDER BY a.\"ord\", a.\"" + ANSWER.get(1) + "\"";
+        return answered(rows, column);
     }
 }

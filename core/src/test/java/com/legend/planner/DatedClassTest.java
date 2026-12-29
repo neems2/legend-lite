@@ -155,23 +155,27 @@ class DatedClassTest {
         return Compiler.query(model, "|" + query + ID + "->withMapping(t::M)").plan("t::On").sql();
     }
 
-    /** A class over a data product that is read as it is deployed is answered at {@code %latest} where the product's own
-     *  function reads every dataset as it is known now, which is then what it gives; where one is read otherwise, or where
-     *  that is not seen, it is refused, as every other date is. */
+    /** A class over a data product that is read as it is deployed is answered at {@code %latest} by what is deployed as the
+     *  access point where its function reads every dataset as it is known now, and by its second form far ahead where one is
+     *  read otherwise, or where that is not seen; at a past date by its second form. */
     @Test
-    void aProductAnswersTheLatestDateWhereItGivesWhatIsKnownNow() {
+    void aProductIsReadByItsSecondFormWhereItDoesNotGiveWhatIsAsked() {
         String feed = "#I{t::Feed.POSITION}#";
         String joined = "->select(~[ID])->join(#I{t::Feed.TRADE}#%s->select(~[POS]), JoinKind.INNER, {a, b|$a.ID == $b.POS})";
+        String form = "SELECT \"t0\".id AS \"id\" FROM t__desk.rows_as_of(CAST(DATE '%s' AS TIMESTAMP)) AS \"t0\"";
         for (String now : new String[]{feed + "->latest()", feed + "->filter(r|$r.QTY > 1)->latest()", feed + "->select(~[ID, LAKE_OUT_ID])->latest()",
                 feed + "->latest()->filter(r|$r.QTY > 1)->extend(~N: r|$r.QTY->toOne() + 1)->select(~[ID, N])->limit(3)",
                 feed + "->latest()" + joined.formatted("->latest()"), "#I{t::Views.OPEN}#->latest()", "#P{t::Desk.first}#->select(~[ID])",
                 feed + "->latest()->extend(over(~ID), ~N: {p, w, r|$p->rowNumber($r)})"}) {
             ModelContext model = ofAProduct(now);
-            assertEquals("SELECT \"t0\".id AS \"id\" FROM t__desk.rows AS \"t0\"", ofTheProduct(model, "t::Row.all(%latest)").replaceAll("\\s+", " "), now);
-            for (String other : new String[]{"t::Row.all(%2026-12-01)", "t::Row.all(%2026-12-01, %2026-12-02)", "t::Row.allVersions()",
-                    "t::True.all(%latest)", "t::Both.all(%latest, %latest)"}) {
-                refusedOfTheProduct(model, other, "They are those known now, so ask a class with a processing date alone, with %latest");
+            for (String asked : new String[]{"t::Row.all(%latest)", "t::Row.allVersions()"}) {
+                assertEquals("SELECT \"t0\".id AS \"id\" FROM t__desk.rows AS \"t0\"", ofTheProduct(model, asked).replaceAll("\\s+", " "), now);
             }
+            assertEquals(form.formatted("2026-12-01"), ofTheProduct(model, "t::Row.all(%2026-12-01)").replaceAll("\\s+", " "), now);
+            refusedOfTheProduct(model, "t::Row.all(%2026-12-01, %2026-12-02)", "t::Desk.rows is read as it was known at one time, and not"
+                    + " between two");
+            refusedOfTheProduct(model, "t::True.all(%latest)", "'t::True' is asked with a business date, and t::Desk.rows keeps none");
+            refusedOfTheProduct(model, "t::Both.all(%latest, %latest)", "'t::Both' is asked with a business date, and t::Desk.rows keeps none");
         }
         ModelContext latest = ofAProduct(feed + "->latest()");
         for (String times : new String[]{"->project(~[a: x|$x.milestoning.in])", "->filter(x|$x.milestoning.out == %2026-01-01)" + ID}) {
@@ -183,15 +187,14 @@ class DatedClassTest {
                 feed + "->latest()" + joined.formatted(""), feed + joined.formatted("->latest()"), "#P{t::Desk.all}#->select(~[ID])", "#I{t::Log.NOTE}#",
                 feed + "->limit(3)->latest()", feed + "->forVectorJSON('{\"t__Feed\": {\"batchId\": 1}}')"}) {
             ModelContext model = ofAProduct(not);
-            for (String date : new String[]{"%latest", "%2026-12-01"}) {
-                refusedOfTheProduct(model, "t::Row.all(" + date + ")", "whatever date the class is asked with. Give the access point a parameter");
-            }
+            assertEquals(form.formatted("9999-12-31"), ofTheProduct(model, "t::Row.all(%latest)").replaceAll("\\s+", " "), not);
+            assertEquals(form.formatted("2026-12-01"), ofTheProduct(model, "t::Row.all(%2026-12-01)").replaceAll("\\s+", " "), not);
         }
     }
 
     private static void refusedOfTheProduct(ModelContext model, String query, String why) {
         String said = String.valueOf(assertThrows(com.legend.error.NotImplementedException.class, () -> ofTheProduct(model, query), query).getMessage());
-        assertTrue(said.startsWith("a class with a date is not read yet from t::Desk.rows, which t::On deploys") && said.contains(why), query + ": " + said);
+        assertTrue(said.startsWith(why), query + ": " + said);
     }
 
     /** What a table's columns hold is what it declares, whatever they are called. */

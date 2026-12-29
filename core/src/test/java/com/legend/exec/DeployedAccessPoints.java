@@ -267,7 +267,12 @@ abstract class DeployedAccessPoints {
 
         /** {@code side}: the access points of a second data product the deployment deploys, or null for none. */
         Project(Db database, String points, @com.legend.base.Nullable String side) {
-            ingests = List.of("Trades", "Ticks", "Positions", "Fills", "Marks").stream().filter(i -> i.equals("Fills")
+            this(database, points, side, "");
+        }
+
+        /** {@code more}: what else its model says. */
+        Project(Db database, String points, @com.legend.base.Nullable String side, String more) {
+            ingests = List.of("Trades", "Ticks", "Positions", "Holdings", "Counts", "Fills", "Marks").stream().filter(i -> i.equals("Fills")
                     || i.equals("Marks") || (points + side).contains("::" + i + ".")).toList();
             ctx = Compiler.compileModel("""
                     ###Lakehouse
@@ -279,6 +284,12 @@ abstract class DeployedAccessPoints {
                     Ingest %1$s::Positions Delta<CSV(parseHeader=true, quoteCharacter='"')> businessTemporalField=AS_OF
                       writeMode=BatchMilestonedBusinessTemporal %2$s
                     [ POSITION( ID: Varchar(12)[1], AS_OF: StrictDate[1], QTY: Int ) pk=[ ID ]; ]
+                    Ingest %1$s::Holdings Delta<CSV(parseHeader=true, quoteCharacter='"')> businessTemporalField=AS_OF
+                      deleteIndicator=DeleteIndicator(deleteField='GONE', deleteValues=['Y'])
+                      writeMode=BatchMilestonedBusinessTemporal %2$s
+                    [ HOLDING( ID: Varchar(12)[1], AS_OF: StrictDate[1], QTY: Int ) pk=[ ID ]; ]
+                    Ingest %1$s::Counts writeMode=BatchMilestoned %2$s
+                    [ COUNTED( |#I{%1$s::Holdings.HOLDING}#->latest()->groupBy(~[ID], ~[N: x|$x.QTY : y|$y->count()]) ) pk=[ ID ]; ]
                     Ingest %1$s::Fills Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned %2$s
                     [ FILL( ID: BigInt[1], DESK: Varchar(8)[1], SYMBOL: Varchar(8), DAY: StrictDate, QTY: BigInt,
                         PX: Decimal(12,4), FEE: Double, LOT: Varchar(12), RATE: Varchar(12) ) pk=[ ID ]; ]
@@ -374,12 +385,13 @@ abstract class DeployedAccessPoints {
                     ###Connection
                     RelationalDatabaseConnection %1$s::History { store: %1$s::DB; %4$s }
                     %9$s
+                    %11$s
                     """.formatted(database.own(), database.group() == null ? "" : "datasetGroup=" + database.group(),
                     points.formatted(database.own()).strip(), database.body(), side == null ? "" : ", " + database.own()
                             + "::Side", side == null ? "" : "DataProduct " + database.own() + "::Side { title: 'Side'"
                             + " accessPoints: [ tables ('Its tables') [ " + side.formatted(database.own()).strip()
                             + " ] ] }", database.group() == null ? "" : database.group() + ".", tables(), beside(database), ingests.stream()
-                            .map(i -> database.own() + "::" + i).collect(java.util.stream.Collectors.joining(", "))));
+                            .map(i -> database.own() + "::" + i).collect(java.util.stream.Collectors.joining(", ")), more.formatted(database.own())));
             this.database = database;
             target = ((ExecutionPlan.TdsResult) Compiler.query(ctx, "|1 + 1").executionPlan(deployment()).root()).sql()
                     .target();
@@ -406,15 +418,24 @@ abstract class DeployedAccessPoints {
 
         /** {@code rows} landed as the next batch of {@code ingest}, whose one dataset is {@code dataset}. */
         void load(String ingest, String dataset, String rows) throws IOException {
+            Path file = Files.writeString(dir.resolve(dataset + "-" + ++files + ".csv"), rows);
+            DataRef ref = DataStores.reference(file, DataRef.Csv.DEFAULT);
+            land(HistoryPlanner.load(ctx, deployment(), database.own() + "::" + ingest, Map.of(dataset,
+                    new DeploymentCommand.DatasetFile.Handed(ref)), Set.of(), null), Map.of(ref.digest(), file));
+        }
+
+        /** The views of {@code ingest} refreshed. */
+        void refresh(String ingest) throws IOException {
+            land(HistoryPlanner.refresh(ctx, deployment(), database.own() + "::" + ingest, Set.of()), Map.of());
+        }
+
+        private void land(ExecutionPlan plan, Map<String, Path> of) throws IOException {
             if (!tables) {
                 deploy(database.own() + "::Tables");
                 tables = true;
             }
-            Path file = Files.writeString(dir.resolve(dataset + "-" + ++files + ".csv"), rows);
-            DataRef ref = DataStores.reference(file, DataRef.Csv.DEFAULT);
-            ProductRun.run(HistoryPlanner.load(ctx, deployment(), database.own() + "::" + ingest, Map.of(dataset,
-                    new DeploymentCommand.DatasetFile.Handed(ref)), Set.of(), null), DataStores.files(Map.of(ref.digest(), file)),
-                    new SignIn.Environment(environment()), new Output.Csv(new StringWriter()), UUID.randomUUID(), new RunControl());
+            ProductRun.run(plan, DataStores.files(of), new SignIn.Environment(environment()), new Output.Csv(new StringWriter()),
+                    UUID.randomUUID(), new RunControl());
         }
 
         /** When each batch of {@code table} ended, in their order. */
@@ -489,9 +510,16 @@ abstract class DeployedAccessPoints {
         }
     }
 
-    static final String[] FIRST_SAID = {"%1$s::desk.trades,%1$s__desk.trades,view", "%1$s::desk.at,%1$s__desk.at,function",
-        "%1$s::desk.every,%1$s__desk.every,function", "%1$s::desk.old,%1$s__desk.old,view",
-        "%1$s::desk.plain,%1$s__desk.plain,view", "%1$s::desk.ticking,,left out: its target is deephaven"};
+    /** Each with the function that reads its past, or why there is none. */
+    static final String[] FIRST_SAID = {"%1$s::desk.trades,%1$s__desk.trades,view,\"none: its query asks for today's date or the"
+                + " time, and those are of the reading, not of a time before it\"", dated("at", "function"),
+        dated("every", "function"), dated("old", "view"), dated("plain", "view"),
+        "%1$s::desk.ticking,,left out: its target is deephaven,"};
+
+    /** What a deploy says of the access point {@code id}, a {@code kind}, that is read as of a time too. */
+    static String dated(String id, String kind) {
+        return "%1$s::desk." + id + ",%1$s__desk." + id + "," + kind + ",%1$s__desk." + id + "_as_of";
+    }
 
     // ---- the cases
 
@@ -552,7 +580,7 @@ abstract class DeployedAccessPoints {
         for (String told : List.of("2026-11-01,100", "2026-12-01,150", "2026-11-15,120")) {
             p.load("Positions", "POSITION", "ID,AS_OF,QTY\nP1," + told + "\n");
         }
-        assertEquals(p.lines("%1$s::desk.positionson,%1$s__desk.positionson,function"), p.deploy());
+        assertEquals(p.lines(dated("positionson", "function")), p.deploy());
         Map<String, List<String>> held = Map.of("2026-10-31", List.of(), "2026-11-10", List.of("P1,100"), "2026-11-15",
                 List.of("P1,120"), "2026-11-25", List.of("P1,120"), "2026-12-01", List.of("P1,150"));
         held.forEach((day, rows) -> {
@@ -827,35 +855,26 @@ abstract class DeployedAccessPoints {
         };
     }
 
-    /** A class with a date over a data product is answered at {@code %latest} where the product gives what is known now, a
-     *  row that a later batch closed or changed among those it leaves out; and refused over one that gives every version. */
+    /** A class with a date over a data product is answered at {@code %latest} by what is known now, a row that a later batch
+     *  closed or changed among those it leaves out: where the product gives what is known now, and where it gives every
+     *  version. */
     @Test
-    void aClassAskedAtTheLatestDateReadsAProductThatGivesWhatIsKnownNow() throws Exception {
+    void aClassAskedAtTheLatestDateReadsWhatIsKnownNow() throws Exception {
         Project p = new Project(database(), FIRST + ", versions: LH(|#I{%1$s::Trades.TRADE}#->select(~[ID, VENUE]))");
         p.load(TRADES);
         p.load(TRADES.replace("1,XLON", "1,XPAR").replaceAll("(?m)^3,.*\n", ""));
         p.deploy();
         String own = p.database.own();
-        String asked = ")->project(~[id: x|$x.id, venue: x|$x.venue])->withMapping(" + own + "::OfProduct)";
-        String now = "|" + own + "::ShownOn.all(%latest" + asked;
-        assertEquals(List.of("1,XPAR", "2,XNYS"), inOrder(p.query(now)));
-        assertEquals(List.of("1,XPAR", "2,XNYS"), inOrder(p.query(own + "::Tables", now)));
-        String versions = "|" + own + "::VersionOn.all(%latest" + asked;
-        assertEquals(List.of("1,XPAR", "2,XNYS"), inOrder(p.query(own + "::Tables", versions)));
-        if (!readsWhatIsDeployed()) {
-            assertEquals(List.of("1,XPAR", "2,XNYS"), inOrder(p.query(versions)));
-            return;
+        for (String asked : List.of("ShownOn", "VersionOn")) {
+            assertEquals(List.of("1,XPAR", "2,XNYS"), inOrder(p.query("|" + own + "::" + asked + ".all(%latest)->project(~[id: x|$x.id,"
+                    + " venue: x|$x.venue])->withMapping(" + own + "::OfProduct)")), asked);
         }
-        for (String refused : List.of(versions, now.replace("%latest", "%2026-12-24"), now.replace("%latest", "%2026-12-01, %2026-12-24"))) {
-            String said = String.valueOf(assertThrows(com.legend.error.NotImplementedException.class, () -> p.query(refused), refused)
-                    .getMessage());
-            assertTrue(said.startsWith("a class with a date is not read yet from " + own + "::Desk."), said);
-        }
+        assertEquals(List.of("1,XLON", "1,XPAR", "2,XNYS", "3,"), inOrder(p.query("|#P{" + p.point("versions") + "}#->distinct()")));
     }
 
     /** What a dated class's row asks of the dated rows it leads to is asked of those of the date it is read at, a row that a
-     *  later batch corrected, moved or deleted not among them: of datasets, and of data products that give what is known now,
-     *  where a view is asked. Every version of a product's rows is still refused. */
+     *  later batch corrected, moved or deleted not among them, and at a past date as it was then: of datasets, and of data
+     *  products. */
     @Test
     void whatADatedRowAsksOfOthersIsAskedOfThoseOfItsDate() throws Exception {
         Project p = new Project(database(), "held: LH(|#I{%1$s::Marks.MARK}#->latest()->select(~[KEY])),"
@@ -869,6 +888,8 @@ abstract class DeployedAccessPoints {
         // the first corrected, the third deleted, the fourth another's
         p.load("Fills", "FILL", fills.formatted("1" + row.formatted("AAA", "11") + "2" + row.formatted("AAA", "20") + "4"
                 + row.formatted("AAA", "7")));
+        p.ended("MARK", "2026-11-02 09:00:00");
+        p.ended("FILL", "2026-11-02 09:00:00", "2026-12-05 09:00:00");
         p.deploy();
         String own = p.database.own();
         Map<String, List<String>> asked = new java.util.LinkedHashMap<>();
@@ -888,35 +909,41 @@ abstract class DeployedAccessPoints {
         asked.put("->map(x|$x.parts)->project(~[id: x|$x.id, qty: x|$x.qty])", List.of(",", ",", "1,11", "2,20", "4,7"));
         asked.put("->limit(3)->map(x|$x.parts)->project(~[id: x|$x.id, qty: x|$x.qty])", List.of(",", ",", "1,11", "2,20", "4,7"));
         asked.put("->project(~[key: x|$x.key, qty: x|$x.parts.qty])", List.of("AAA,11", "AAA,20", "AAA,7", "BBB,", "CCC,"));
+        Map<String, List<String>> dated = new java.util.LinkedHashMap<>();
+        asked.forEach((query, rows) -> dated.put("all(%latest)" + query, rows));
+        String then = "all(%2026-12-01)";
+        dated.put(then + "->filter(x|$x.parts->exists(y|$y.qty == 10))->project(~[key: x|$x.key])", List.of("AAA"));
+        dated.put(then + "->filter(x|$x.parts->exists(y|$y.qty == 11))->project(~[key: x|$x.key])", List.of());
+        dated.put(then + "->filter(x|$x.parts->isEmpty())->project(~[key: x|$x.key])", List.of());
+        dated.put(then + "->project(~[key: x|$x.key, n: x|$x.parts->size()])", List.of("AAA,2", "BBB,1", "CCC,1"));
+        dated.put(then + "->filter(x|$x.parts->exists(y|$y.held->exists(z|$z.parts->exists(w|$w.qty == 5))))->project(~[key: x|$x.key])",
+                List.of("BBB"));
+        dated.put(then + "->project(~[key: x|$x.key, qty: x|$x.parts.qty])", List.of("AAA,10", "AAA,20", "BBB,5", "CCC,7"));
+        dated.put(then + "->project(~[key: x|$x.key, n: x|$x.parts(%latest)->size()])", List.of("AAA,3", "BBB,0", "CCC,0"));
+        dated.put(then + "->filter(x|$x.parts(%2026-12-05T09:00:00)->isEmpty())->project(~[key: x|$x.key])", List.of("BBB", "CCC"));
+        dated.put("all(%latest)->project(~[key: x|$x.key, n: x|$x.parts(%2026-12-01)->size()])", List.of("AAA,2", "BBB,1", "CCC,1"));
+        dated.put("all(%2026-11-01)->project(~[key: x|$x.key, n: x|$x.parts(%latest)->size()])", List.of());
+        dated.put("allVersions()->project(~[key: x|$x.key])", List.of("AAA", "BBB", "CCC"));
         List<String> wrong = new java.util.ArrayList<>();
-        asked.forEach((query, rows) -> {
-            for (String[] over : new String[][] {{"PartsOfRows", "On"}, {"PartsOfProducts", "Tables"}, {"PartsOfProducts", "On"}}) {
-                String read = "|" + own + "::Held.all(%latest)" + query + "->withMapping(" + own + "::" + over[0] + ")";
+        dated.forEach((query, rows) -> {
+            for (String over : List.of("PartsOfRows on On", "PartsOfProducts on Tables", "PartsOfProducts on On")) {
+                String[] of = over.split(" on ");
                 String got;
                 try {
-                    got = inOrder(p.query(own + "::" + over[1], read)).toString();
+                    got = inOrder(p.query(own + "::" + of[1], "|" + own + "::Held." + query + "->withMapping(" + own + "::" + of[0] + ")")).toString();
                 } catch (Exception e) {
                     got = String.valueOf(e.getMessage());
                 }
                 if (!got.equals(rows.toString())) {
-                    wrong.add(over[0] + " on " + over[1] + " " + query + "\n  is " + got + "\n  not " + rows);
+                    wrong.add(over + " " + query + "\n  is " + got + "\n  not " + rows);
                 }
             }
         });
         assertEquals("", String.join("\n", wrong));
-        if (!readsWhatIsDeployed()) {
-            return;
-        }
-        for (String every : List.of("allVersions()->project(~[key: x|$x.key])",
-                "all(%latest)->project(~[key: x|$x.key, qty: x|$x.partsAllVersions.qty])",
-                "all(%latest)->filter(x|$x.partsAllVersions->exists(y|$y.qty == 10))->project(~[key: x|$x.key])",
-                "all(%latest)->filter(x|$x.partsAllVersions->isEmpty())->project(~[key: x|$x.key])",
-                "all(%latest)->project(~[key: x|$x.key, n: x|$x.partsAllVersions->size()])",
-                "all(%latest)->limit(3)->map(x|$x.partsAllVersions)->project(~[qty: x|$x.qty])",
-                "all(%latest)->filter(x|$x.parts(%2026-12-24)->isEmpty())->project(~[key: x|$x.key])")) {
-            String said = String.valueOf(assertThrows(com.legend.error.NotImplementedException.class, () -> p.query("|" + own
-                    + "::Held." + every + "->withMapping(" + own + "::PartsOfProducts)"), every).getMessage());
-            assertTrue(said.startsWith("a class with a date is not read yet from " + own + "::Desk."), said);
+        // every version that a product gives is every row of its own, and what it gives is what is known now
+        for (String where : List.of("Tables", "On")) {
+            assertEquals(List.of("AAA,11", "AAA,20", "AAA,7", "BBB,", "CCC,"), inOrder(p.query(own + "::" + where, "|" + own + "::Held.all(%latest)"
+                    + "->project(~[key: x|$x.key, qty: x|$x.partsAllVersions.qty])->withMapping(" + own + "::PartsOfProducts)")), where);
         }
     }
 
@@ -1312,10 +1339,9 @@ abstract class DeployedAccessPoints {
         assertEquals(List.of("1,XLON"), first.read(UTC, "ID, VENUE", first.deployed("trades") + " WHERE ID = 1"));
 
         Project p = new Project(database, SECOND);
-        assertEquals(p.lines("%1$s::desk.trades,%1$s__desk.trades,view", "%1$s::desk.at,%1$s__desk.at,function",
-                "%1$s::desk.every,%1$s__desk.every,view", "%1$s::desk.plain,%1$s__desk.plain,function",
-                "%1$s::desk.ticking,,left out: its target is deephaven", "%1$s::desk.old,%1$s__desk.old,left over view"),
-                p.deploy());
+        assertEquals(p.lines(dated("trades", "view"), dated("at", "function"), dated("every", "view"), dated("plain", "function"),
+                "%1$s::desk.ticking,,left out: its target is deephaven,", "%1$s::desk.old,%1$s__desk.old,left over view,",
+                "%1$s::desk.old_as_of,%1$s__desk.old_as_of,left over function,"), p.deploy());
         // a view of other columns
         assertEquals(List.of("1,2.5"), p.read(UTC, "ID, QTY", p.deployed("trades") + " WHERE ID = 1"));
         assertThrows(DataError.class, () -> p.read(UTC, "ID, VENUE", p.deployed("trades")));
@@ -1344,18 +1370,17 @@ abstract class DeployedAccessPoints {
         Db database = database();
         Project first = new Project(database, one, "only: LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID, VENUE]))");
         first.load(TRADES);
-        assertEquals(first.lines("%1$s::desk.one,%1$s__desk.one,view", "%1$s::side.only,%1$s__side.only,view"),
-                first.deploy());
+        assertEquals(first.lines(dated("one", "view"), dated("only", "view").replace("desk", "side")), first.deploy());
         String elsewhere = "only: LH(Deephaven, |#I{%1$s::Trades.TRADE}#->latest()->select(~[ID, VENUE]))";
         Project p = new Project(database, one, elsewhere);
-        assertEquals(p.lines("%1$s::desk.one,%1$s__desk.one,view", "%1$s::side.only,,left out: its target is deephaven",
-                "%1$s::side.only,%1$s__side.only,left over view"), p.deploy());
+        assertEquals(p.lines(dated("one", "view"), "%1$s::side.only,,left out: its target is deephaven,",
+                "%1$s::side.only,%1$s__side.only,left over view,",
+                "%1$s::side.only_as_of,%1$s__side.only_as_of,left over function,"), p.deploy());
         assertEquals(List.of("1,XLON"), p.read(UTC, "ID, VENUE", database.own() + "__side.only WHERE ID = 1"));
 
         Project never = new Project(database(), one, elsewhere);
         never.load(TRADES);
-        assertEquals(never.lines("%1$s::desk.one,%1$s__desk.one,view", "%1$s::side.only,,left out: its target is deephaven"),
-                never.deploy());
+        assertEquals(never.lines(dated("one", "view"), "%1$s::side.only,,left out: its target is deephaven,"), never.deploy());
     }
 
     /** A document and a time of every digit its database keeps are read through a view and a function as lite answers

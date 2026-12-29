@@ -28,6 +28,21 @@ import java.util.Objects;
 public record DataProductAccessor(String product, String accessPoint, List<ValueSpecification> values,
         @com.legend.base.Nullable com.legend.protocol.SourceInfo pos) implements ValueSpecification {
 
+    /** How the name of an access point's second form ends, which gives the access point's rows as they stood at a time: the
+     *  access point's own name before it. */
+    public static final String AS_OF = "_as_of";
+
+    /** The parameters a second form has after the access point's own: the time its datasets are read as known at, and the day
+     *  its rows were true on, where the access point's query asks {@code asOf(%latest)}. */
+    public static final String KNOWN_AT = "known_at";
+    public static final String TRUE_ON = "true_on";
+
+    /** The parameter {@code name} of a second form, {@link #KNOWN_AT} or {@link #TRUE_ON}. */
+    public static Variable date(String name) {
+        return new Variable(name, new com.legend.protocol.TypeExpression.NameRef("DateTime"),
+                new com.legend.protocol.Multiplicity.Concrete(1, 1));
+    }
+
     public DataProductAccessor {
         Objects.requireNonNull(product, "product");
         Objects.requireNonNull(accessPoint, "accessPoint");

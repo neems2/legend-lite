@@ -380,6 +380,12 @@ themselves. `currentUserId()` alone is its reader's, the database user who is qu
 reader their own rows. `java -jar server_deploy.jar deploy --help` says the rest: what deploying again does, what is
 refused, and who may read.
 
+**Beside each it puts its past:** a function of the same name and `_as_of`, which gives the rows as they were known at a time,
+in UTC. A query asks it as `#P{trades::Desk.positions_as_of(%2026-12-01T18:00:00)}#`, `%latest` standing for now; a class with
+dates over the product asks it by itself. An access point that asks for the latest business day (`asOf(%latest)`) takes the
+day too: `positions_as_of(%2026-12-01T18:00:00, %2026-11-30)`. It is given to people separately, since it shows what was
+corrected since.
+
 **Check a data quality rule** over what has landed, or over any table the rule's query reads:
 
 ```bash
