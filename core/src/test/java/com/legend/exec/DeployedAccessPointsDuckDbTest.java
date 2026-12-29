@@ -158,11 +158,14 @@ class DeployedAccessPointsDuckDbTest extends DeployedAccessPoints {
      *  deploy again to be told right. */
     @Test
     void aMacroOfAnEarlierLiteIsGivenTheValuesOfTheRowBesideIt() throws Exception {
-        Project p = new Project(database(), "rows: LH(|" + FILL + "->select(~[ID, DESK])), up_to: LH(most: Integer[1]|" + FILL
+        Db database = database();
+        String section = "###Pure\n";
+        String of = "function " + database.own();
+        Project p = new Project(database, "rows: LH(|" + FILL + "->select(~[ID, DESK])), up_to: LH(most: Integer[1]|" + FILL
                 + "->filter(x|$x.ID <= $most)->select(~[ID])), of: LH({desk: String[1], least: Integer[1]|" + FILL
-                + "->filter(x|($x.DESK == $desk) && ($x.ID >= $least))->select(~[ID])})", null, model -> model
-                        + "###Pure\nfunction t::upTo(most: Integer[1]): Integer[1] { #P{t::Desk.up_to($most)}#->size() }\n"
-                        + "function t::of(desk: String[1], least: Integer[1]): Integer[1] { #P{t::Desk.of($desk, $least)}#->size() }\n");
+                + "->filter(x|($x.DESK == $desk) && ($x.ID >= $least))->select(~[ID])})", null, model -> model.replace(section, section + of
+                        + "::upTo(most: Integer[1]): Integer[1] { #P{t::Desk.up_to($most)}#->size() }\n" + of
+                        + "::of(desk: String[1], least: Integer[1]): Integer[1] { #P{t::Desk.of($desk, $least)}#->size() }\n"));
         p.load("Fills", "FILL", FILLS);
         p.deploy();
         // desk A has 1 to 4, B 5 to 8 and C 9
