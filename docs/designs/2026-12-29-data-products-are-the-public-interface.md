@@ -226,6 +226,9 @@ on Snowflake when a pull request asks for its cloud databases. Every number was 
 | Classes with one date or both over nine products; one with a parameter; one over two datasets of different kinds; one over a materialized view; links between classes (`exists`, `size`) at a past date | tests | tests | tests, at three of the times and days |
 | Classes over 25 joins, unions, ranks, groups and filters of products, and over the same of the tables: each way round, inner and left, their days kept and dropped, at a past day, at the latest, between two days, and as known on 1 December | tests | tests | tests |
 | Each refusal above, by its words | tests | tests | tests |
+| Products that show a dataset, a view or a join whole, and the past of each, as columns are added at the end, added in the middle and moved: read after each by the model before it and the one after, and by `SELECT *`; and as known before a column was there | tests | tests | tests |
+| A change that would break a reader, refused once for a product and its past; both taken away by what the refusal says, and deployed anew | tests | tests | tests |
+| A reader given a right on the past keeps it as it grows; no past where everybody may call each new function, and one at the next deploy after an administrator has run the statement | no accounts there | tests | not so there |
 | The product alone, the product and its past, the tables alone: each reads what it was given and no more | no accounts there | tests, three accounts | by hand, with a second role |
 | Month end, as a finance team would do it with the product and its past alone (the report as it was known on the day, what changed since, one day against the day before, the report asked again later) | not played | by hand, in Python | by hand, in Python |
 | The answers that move, before and after | by hand | by hand | by hand, the first alone |
