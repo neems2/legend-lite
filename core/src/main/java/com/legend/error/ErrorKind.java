@@ -212,6 +212,15 @@ public enum ErrorKind implements ErrorCode {
             + " last batches of %2$s (--ignore-barrier refreshes them all the same)")),
     /** [the file, the dataset]: lite's own. */
     FILE_EMPTY(Form.of(2, "the file '%1$s' is empty: say that it may be (--may-be-empty %2$s)")),
+    /** [the file, the other, the dataset]: lite's own. */
+    FILE_GIVEN_TWICE(Form.of(3, "the files '%1$s' and '%2$s' of %3$s are the same file: give it once")),
+    /** [the file, the other, the key's columns]: lite's own. */
+    FILES_KEY_TWICE(Form.any("the files '%1$s' and '%2$s' have rows with the same %3$s")),
+    /** [the dataset, the rows sent, the rows there are]: lite's own. */
+    FILES_ROWS_DIFFER(Form.of(3, "the files of %1$s have %3$s rows, and %2$s were sent")),
+    /** [the file, the dataset]: lite's own. */
+    FILE_LANDED_ALREADY(Form.of(2, "the file '%1$s' landed before, and %2$s only grows, so its rows would be there twice: to"
+            + " land it again, give it an id of its own (--request)")),
     /** [the dataset]: lite's own. */
     SNAPSHOT_EMPTY(Form.of(1, "the snapshot of %1$s is empty: say that it may be (--may-be-empty %1$s)"),
             Form.of(2, "the snapshot of %1$s is empty, and only its rows say its day (%2$s): a day with nothing in it lands"

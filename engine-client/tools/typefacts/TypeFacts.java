@@ -141,7 +141,10 @@ public final class TypeFacts {
         out.append("};\n\n")
                 .append("/** How many whole numbers a raise of a kind sends behind its site's token, after a comma each: its site's\n")
                 .append(" *  last operands (sql.RaiseKind.counts). A kind that is not here sends none. */\n")
-                .append("export const RAISE_COUNTS: Readonly<Record<string, number>> = { ").append(counts("")).append(" };\n");
+                .append("export const RAISE_COUNTS: Readonly<Record<string, number>> = { ").append(counts("")).append(" };\n\n")
+                .append("/** The kinds whose numbers are places, from 1, in the list a site has after its first operand (sql.RaiseKind.picks):\n")
+                .append(" *  what is there is told in their place, and then the first. */\n")
+                .append("export const RAISE_PICKS: readonly string[] = [").append(picks()).append("];\n");
         return out.toString();
     }
 
@@ -149,6 +152,11 @@ public final class TypeFacts {
     private static String counts(String quote) {
         return java.util.Arrays.stream(com.legend.sql.RaiseKind.values()).filter(k -> k.counts() > 0).map(k -> quote
                 + k.name() + quote + ": " + k.counts()).collect(java.util.stream.Collectors.joining(", "));
+    }
+
+    private static String picks() {
+        return java.util.Arrays.stream(com.legend.sql.RaiseKind.values()).filter(com.legend.sql.RaiseKind::picks).map(k -> "'"
+                + k.name() + "'").collect(java.util.stream.Collectors.joining(", "));
     }
 
     /** Each raise kind's forms (a site's kind: {@code sql.RaiseKind}), error.ErrorKind's, in the kind's order. */
@@ -214,7 +222,10 @@ public final class TypeFacts {
         out.append("}\n\n")
                 .append("# How many whole numbers a raise of a kind sends behind its site's token, after a comma each: its site's last\n")
                 .append("# operands (sql.RaiseKind.counts). A kind that is not here sends none.\n")
-                .append("RAISE_COUNTS: dict[str, int] = {").append(counts("'")).append("}\n");
+                .append("RAISE_COUNTS: dict[str, int] = {").append(counts("'")).append("}\n\n")
+                .append("# The kinds whose numbers are places, from 1, in the list a site has after its first operand (sql.RaiseKind.picks):\n")
+                .append("# what is there is told in their place, and then the first.\n")
+                .append("RAISE_PICKS: list[str] = [").append(picks()).append("]\n");
         return out.toString();
     }
 

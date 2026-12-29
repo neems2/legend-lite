@@ -143,6 +143,16 @@ public enum RaiseKind {
     BARRIER_DOES_NOT_HOLD,
     /** A delivery's file of no rows, whose load does not say that it may be. Operands: the file, its dataset. */
     FILE_EMPTY,
+    /** Two files of one delivery of a dataset that are the same file, and have rows. Operands: the two, and the dataset. */
+    FILE_GIVEN_TWICE,
+    /** Two files of a delivery that have rows of one key. Operands: the two, which the database says ({@link #picks}), and
+     *  the key's columns. */
+    FILES_KEY_TWICE,
+    /** A delivery's files that have another number of rows than their sender says. Operands: the dataset, how many were
+     *  sent, and, counted ({@link #counts}), how many there are. */
+    FILES_ROWS_DIFFER,
+    /** A file, sent with no id, that landed before in a table that only grows. Operands: the file, the dataset. */
+    FILE_LANDED_ALREADY,
     /** A view that gives no rows, whose refresh does not say that it may; or, with its day's column, a file of no rows of
      *  a dataset whose rows alone say their day. Operand: the dataset. */
     SNAPSHOT_EMPTY,
@@ -234,7 +244,18 @@ public enum RaiseKind {
      *  whole numbers, no row's data. A raise sends no other value the database computed (register S389), and no other
      *  kind sends any. */
     public int counts() {
-        return this == SNAPSHOT_TOO_SMALL ? 2 : 0;
+        return switch (this) {
+            case SNAPSHOT_TOO_SMALL, FILES_KEY_TWICE -> 2;
+            case FILES_ROWS_DIFFER -> 1;
+            default -> 0;
+        };
+    }
+
+    /** Whether the counts it sends are places, from 1, in the list that its site has after its first operand: what is there
+     *  is told in their place, and then the first. So the database says which of a delivery's files it means, and sends no
+     *  name. */
+    public boolean picks() {
+        return this == FILES_KEY_TWICE;
     }
 
     /** What parts the counts a raise sends from its token and from one another. */

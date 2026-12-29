@@ -14,7 +14,7 @@
 
 import { QueryError } from './engine.ts';
 import { declaredSites } from './declared-raises.ts';
-import { RAISE, RAISE_COUNTS, RAISE_FORMS } from './generated/lite-raise.ts';
+import { RAISE, RAISE_COUNTS, RAISE_FORMS, RAISE_PICKS } from './generated/lite-raise.ts';
 
 /** A product raise a plan's statement made: its kind, and its words, worded from its site, as its message. A
  *  QueryError, as every failure of a send is. (Its `where`, a site's fixed text, went with PlanJson v60, stage B's BE,
@@ -76,9 +76,11 @@ export function failure(message: string, sql: string, options: { cause?: unknown
   if (!site || counts.length !== (RAISE_COUNTS[site.kind] ?? 0)) {
     return new QueryError(`the database raised ${raise.text}, which the statement does not declare`, sql, options);
   }
-  // the counts a raise sent are its site's last operands
+  // the counts a raise sent are its site's last operands, or places in the list after its first
   const planned = site.operands ?? [];
-  const operands = [...planned.slice(0, planned.length - counts.length), ...counts.map((integer) => ({ integer }))];
+  const first = planned.slice(0, planned.length - counts.length);
+  const operands = RAISE_PICKS.includes(site.kind) ? [...counts.map((at) => first[Number(at)]!), first[0]!]
+    : [...first, ...counts.map((integer) => ({ integer }))];
   return new PlanRaise(site.kind, sentence({ ...site, operands }), sql, options, operands);
 }
 

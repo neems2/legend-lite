@@ -20,6 +20,7 @@ from typing import Any
 from ._type_facts import (
     RAISE_COUNTS,
     RAISE_FORMS,
+    RAISE_PICKS,
     RAISE_POSITION_SEP,
     RAISE_QUOTE_MARK,
     RAISE_SENTINEL,
@@ -87,7 +88,7 @@ def raised_words(message: str, statement: str, given: list[dict[str, Any]] | Non
     """The words of the raise inside a database's ``message``, as Java's runner reads one (RaisedErrors.unwrapped): the
     text between the first two sentinels, a source position before its separator dropped, a held quote restored; a
     site's token its planned words, read through the sites ``given`` with the statement, else those declared for
-    ``statement``, its last operands the counts the raise sent; any other raised text (a user's ``fail`` message) as it is.
+    ``statement``, its last operands the counts the raise sent, or what stands at them in the list after its first; any other raised text (a user's ``fail`` message) as it is.
     None where ``message`` holds no raise: a database's own error, passed on as it is. A token the statement does not
     declare, or one with other counts than its kind sends, is refused by name (no default)."""
     first = message.find(RAISE_SENTINEL)
@@ -109,7 +110,9 @@ def raised_words(message: str, statement: str, given: list[dict[str, Any]] | Non
         raise ValueError(f"the database raised {inner}, which the statement does not declare (it declares {declared})")
     site = sites[n - 1]
     operands = site.get("operands") or []
-    told = operands[: len(operands) - len(counts)] + [{"integer": int(c)} for c in counts]
+    first = operands[: len(operands) - len(counts)]
+    picks = site["kind"] in RAISE_PICKS
+    told = [*(first[int(at)] for at in counts), first[0]] if picks else first + [{"integer": int(c)} for c in counts]
     return sentence({**site, "operands": told})
 
 

@@ -1104,8 +1104,14 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
             this(n, kind, operands, List.of());
         }
 
-        /** This site as a raise of it said it, its last operands the {@code counts} the raise sent. */
+        /** This site as a raise of it said it, its last operands the {@code counts} the raise sent; or, of a kind that
+         *  {@link com.legend.sql.RaiseKind#picks}, what stands at them in the list after its first operand, and then that one. */
         public Site counted(List<Long> counts) {
+            if (kind.picks()) {
+                List<Operand> list = operands.subList(1, operands.size() - counts.size());
+                return new Site(n, kind, java.util.stream.Stream.concat(counts.stream().map(at -> list.get(Math.toIntExact(at)
+                        - 1)), java.util.stream.Stream.of(operands.getFirst())).toList(), codes);
+            }
             return ending(counts.stream().<Operand>map(Operand.Int::new).toList());
         }
 

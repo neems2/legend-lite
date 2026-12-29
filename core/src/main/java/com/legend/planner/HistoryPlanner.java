@@ -66,6 +66,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
@@ -110,6 +111,12 @@ public final class HistoryPlanner {
     /** The SHA-256 of what a batch says of itself ({@link BatchDocument}), which its request again must say. */
     private static final String ATTRIBUTES_DIGEST = "batch_attributes_digest";
 
+    /** The account that landed a delivery, as its database names whoever asks. */
+    private static final String LOADED_BY = "loaded_by";
+
+    /** Which file of its delivery a staged row came in, from 1: a column of the session's own. */
+    private static final String FILE = "__file";
+
     /** The day a delivery says its rows are of, beside its file's digest, where they say none: the same file of another
      *  day is another. */
     private static final String FILE_DAY = "file_day";
@@ -133,30 +140,36 @@ public final class HistoryPlanner {
     private HistoryPlanner() {
     }
 
-    /** The plan that lands {@code files} -- one for each dataset {@code deployment} lands of {@code ingest}, by its
-     *  name -- as the ingest's next batch. {@code mayBeEmpty}: the datasets whose file may have no rows, or a snapshot
+    /** The plan that lands {@code files} -- all of a delivery, those of each dataset {@code deployment} lands of {@code
+     *  ingest} by its name -- as the ingest's next batch. {@code rows}: how many rows a dataset's files were sent with, all
+     *  together, where the sender says it; others are refused. {@code mayBeEmpty}: the datasets whose file may have no rows, or a snapshot
      *  fewer than its ingest keeps, which is refused of any other. {@code request}: the caller's id for this delivery, or null for
      *  the SHA-256 of its files' digests; one that has landed lands nothing, and one that landed with other files is
      *  refused. With none of the caller's, so is a milestoned dataset's file that landed before and whose rows, or whose
      *  reading, have changed since. Refused by name where the deployment cannot land it or a file is missing. */
-    public static ExecutionPlan load(ModelContext ctx, String deployment, String ingest, Map<String, DatasetFile> files,
-            Set<String> mayBeEmpty, @Nullable String request) {
-        return load(ctx, deployment, ingest, files, mayBeEmpty, request, null);
+    public static ExecutionPlan load(ModelContext ctx, String deployment, String ingest, Map<String, List<DatasetFile>> files,
+            Map<String, Long> rows, Set<String> mayBeEmpty, @Nullable String request) {
+        return load(ctx, deployment, ingest, files, rows, mayBeEmpty, request, null);
     }
 
-    /** {@link #load(ModelContext, String, String, Map, Set, String)}, its batch saying {@code attributes} of itself ({@link
-     *  BatchDocument}): the same request again with others is refused. */
-    static ExecutionPlan load(ModelContext ctx, String deployment, String ingest, Map<String, DatasetFile> files,
-            Set<String> mayBeEmpty, @Nullable String request, Json.@Nullable Obj attributes) {
+    /** {@link #load(ModelContext, String, String, Map, Map, Set, String)}, its batch saying {@code attributes} of itself
+     *  ({@link BatchDocument}): the same request again with others is refused. */
+    static ExecutionPlan load(ModelContext ctx, String deployment, String ingest, Map<String, List<DatasetFile>> files,
+            Map<String, Long> rows, Set<String> mayBeEmpty, @Nullable String request, Json.@Nullable Obj attributes) {
         ConnectionDefinition connection = DeploymentPlanner.history(ctx, deployment);
         List<String> datasets = DeploymentPlanner.landed(ctx, deployment).datasets().stream()
                 .filter(d -> d.ingest().equals(ingest)).map(DataProducts.Dataset::name).toList();
         if (datasets.isEmpty()) {
             throw new IllegalArgumentException("the deployment " + deployment + " lands no dataset of " + ingest);
         }
-        if (!files.keySet().equals(new LinkedHashSet<>(datasets))) {
-            throw new IllegalArgumentException("a load of " + ingest + " takes one file for each dataset the deployment "
-                    + deployment + " lands of it, " + datasets + ", and was given " + files.keySet());
+        if (!files.keySet().equals(new LinkedHashSet<>(datasets)) || files.values().stream().anyMatch(List::isEmpty)) {
+            throw new IllegalArgumentException("a load of " + ingest + " takes a file, or more, for each dataset the deployment "
+                    + deployment + " lands of it, " + datasets + ", and was given " + files.entrySet().stream().filter(e ->
+                            !e.getValue().isEmpty()).map(Map.Entry::getKey).toList());
+        }
+        if (!datasets.containsAll(rows.keySet())) {
+            throw new IllegalArgumentException("a load of " + ingest + " lands " + datasets + ", and was told how many rows "
+                    + rows.keySet() + " have");
         }
         if (!datasets.containsAll(mayBeEmpty)) {
             throw new IllegalArgumentException("a load of " + ingest + " lands " + datasets + ", and was told that "
@@ -177,41 +190,44 @@ public final class HistoryPlanner {
         for (Protocol.PIngestDataset d : declared.ingest().datasets()) {
             if (datasets.contains(d.name())) {
                 SqlDdl.CreateTable table = declared(ctx, on, declared, d);
-                DatasetFile file = Objects.requireNonNull(files.get(d.name()));
-                String named = switch (file) {
-                    case DatasetFile.Handed handed -> handed.ref().name();
-                    case DatasetFile.AsText text -> text.ref().name();
-                    case DatasetFile.Located located -> located.at().url();
-                };
-                BatchLanding.Layout layout = written != null && noByte(file) ? new BatchLanding.Layout(written.delimiter(),
-                        written.quote(), written.escape(), 0, false) : written;
                 Cleaning cleaning = cleaning(d);
                 Map<String, BatchLanding.Written> dates = kind.equals("Parquet") ? Map.of() : WrittenTimes.of(declared, table,
                         on);
-                BatchLanding.Delivered delivered = layout != null
-                        ? new BatchLanding.Delivered.Csv(named, layout, dates, cleaning.trim())
-                        : kind.equals("JSON") ? new BatchLanding.Delivered.Json(named, dates, cleaning.trim())
-                                : new BatchLanding.Delivered.Parquet(named, Objects.requireNonNull(
-                                        declared.ingest().readMode().format()).scanned().useVectorizedScanner(),
-                                        cleaning.trim());
-                DataRef.Format format = layout != null ? new DataRef.Csv(layout.delimiter(), layout.quote(), layout.escape(),
-                        layout.named(), layout.named() ? 0 : layout.header()) : kind.equals("JSON")
-                                ? file instanceof DatasetFile.Handed ? LINES : DataRef.Json.RECORDS : DataRef.Parquet.PARQUET;
-                String unread = file instanceof DatasetFile.Located located ? unread(located, format,
-                        connection.databaseType(), request) : null;
-                if (unread != null) {
-                    throw new IllegalArgumentException("the file of " + d.name() + " is at " + named + ", " + unread);
+                List<DatasetFile> its = Objects.requireNonNull(files.get(d.name()));
+                List<Source.Delivered> read = new ArrayList<>();
+                for (String as : told(its)) {
+                    DatasetFile file = its.get(read.size());
+                    BatchLanding.Layout layout = written != null && noByte(file) ? new BatchLanding.Layout(written.delimiter(),
+                            written.quote(), written.escape(), 0, false) : written;
+                    BatchLanding.Delivered delivered = layout != null
+                            ? new BatchLanding.Delivered.Csv(as, layout, dates, cleaning.trim())
+                            : kind.equals("JSON") ? new BatchLanding.Delivered.Json(as, dates, cleaning.trim())
+                                    : new BatchLanding.Delivered.Parquet(as, Objects.requireNonNull(
+                                            declared.ingest().readMode().format()).scanned().useVectorizedScanner(),
+                                            cleaning.trim());
+                    DataRef.Format format = layout != null ? new DataRef.Csv(layout.delimiter(), layout.quote(),
+                            layout.escape(), layout.named(), layout.named() ? 0 : layout.header()) : kind.equals("JSON")
+                                    ? file instanceof DatasetFile.Handed ? LINES : DataRef.Json.RECORDS
+                                    : DataRef.Parquet.PARQUET;
+                    String unread = file instanceof DatasetFile.Located located ? unread(located, format,
+                            connection.databaseType(), request) : null;
+                    if (unread != null) {
+                        throw new IllegalArgumentException("the file of " + d.name() + " is at " + name(file) + ", " + unread);
+                    }
+                    read.add(new Source.Delivered(delivered, written, written(file, format, kind), format,
+                            file instanceof DatasetFile.AsText text ? put(text, format, connection.databaseType()) : null));
                 }
-                landings.add(new Landing(table, Own.of(on, ingest), tableOf(declared, d, on, connection), STAGED
-                        + (landings.size() + 1),
-                        new Source.Delivered(delivered, written(file, format, kind), format, file instanceof DatasetFile.AsText
-                                text ? put(text, format, connection.databaseType()) : null), change(declared, d,
-                                mayBeEmpty.contains(d.name()), dated(declared, d, document)), d.storageLayoutClusterColumns(), straight, cleaning));
+                String staged = STAGED + (landings.size() + 1);
+                Function<Source, Landing> landing = from -> new Landing(table, Own.of(on, ingest), tableOf(declared, d, on,
+                        connection), staged, from, change(declared, d, mayBeEmpty.contains(d.name()), dated(declared, d,
+                                document)), d.storageLayoutClusterColumns(), straight, cleaning, rows.get(d.name()));
+                landings.add(landing.apply(read.size() == 1 ? read.getFirst() : new Source.Files(IntStream.rangeClosed(1,
+                        read.size()).mapToObj(i -> landing.apply(read.get(i - 1)).part(i)).toList())));
             }
         }
         // each file with its table, sorted: the order the model writes its datasets in is no part of a delivery
-        String id = request != null ? request : Hash.ofUtf8(String.join("\n", landings.stream().map(l ->
-                Objects.requireNonNull(l.sha256()) + " " + l.name() + (l.day() == null ? "" : " " + l.day())).sorted().toList())).hex();
+        String id = request != null ? request : Hash.ofUtf8(String.join("\n", landings.stream().flatMap(l -> l.files()
+                .stream()).map(l -> Objects.requireNonNull(l.sha256()) + " " + l.name() + (l.day() == null ? "" : " " + l.day())).sorted().toList())).hex();
         Asked.Delivery delivery = new Asked.Delivery(deployment, ingest, landings, document,
                 WrittenTimes.zones(declared), id, request != null, declared.ingest().batchAttributesType() != null);
         ExecutionPlan.Target target = Targets.landing(new ExecutionPlan.Database.Declared(ConnectionPlans.ofHistory(ctx,
@@ -221,6 +237,22 @@ public final class HistoryPlanner {
             case LandingInOneText landing -> new InOneText(delivery, landing, dialect, target, null);
         };
         return ExecutionPlan.writing(List.of(), batch.sequence());
+    }
+
+    /** What {@code file} is called: its name, or the address it is at. */
+    private static String name(DatasetFile file) {
+        return switch (file) {
+            case DatasetFile.Handed handed -> handed.ref().name();
+            case DatasetFile.AsText text -> text.ref().name();
+            case DatasetFile.Located located -> located.at().url();
+        };
+    }
+
+    /** What each of {@code files} is told by: its name, and where another of them has that name, its place among them. */
+    private static List<String> told(List<DatasetFile> files) {
+        List<String> names = files.stream().map(HistoryPlanner::name).toList();
+        return IntStream.range(0, names.size()).mapToObj(i -> java.util.Collections.frequency(names, names.get(i)) == 1
+                ? names.get(i) : names.get(i) + " (" + (i + 1) + ")").toList();
     }
 
     /** {@code file} holds nothing, not the header its ingest has read: its rows are none, whatever its layout. */
@@ -706,7 +738,7 @@ public final class HistoryPlanner {
             }
             return new Landing(table, own, name, staged, new Source.View(rows, Hash.ofUtf8(dialect.renderStatement(rows).sql())
                     .hex(), Json.toCompact(landed), List.copyOf(ingests)), change, d.storageLayoutClusterColumns(), true,
-                    Cleaning.NONE);
+                    Cleaning.NONE, null);
         }
 
         /** {@code table}, which {@code view}'s function reads: a view of this refresh, read after it has landed; or a
@@ -839,19 +871,44 @@ public final class HistoryPlanner {
 
     /** A dataset's table as the model declares it, lite's {@code beside} it, the name {@link #METADATA} records it by
      *  ({@link #tableOf}), the name of what its rows are staged in, where its rows of this batch come from, what they do to the rows it keeps, the columns
-     *  the model has it sorted by, whether its database reads a file {@code straight} into a table it keeps, and how a
-     *  delivery is cleaned: a view's rows are cleaned by nothing. */
+     *  the model has it sorted by, whether its database reads a file {@code straight} into a table it keeps, how a
+     *  delivery is cleaned (a view's rows are cleaned by nothing), and how many rows its files were {@code sent} with,
+     *  where the sender says it. */
     private record Landing(SqlDdl.CreateTable table, Own beside, String name, String staged, Source from, Change change,
-            List<String> order, boolean straight, Cleaning cleaning) {
+            List<String> order, boolean straight, Cleaning cleaning, @Nullable Long sentWith, @Nullable Integer place) {
 
-        /** How its ingest has a delivery's file read. */
-        BatchLanding.Delivered delivered() {
-            return ((Source.Delivered) from).read();
+        Landing(SqlDdl.CreateTable table, Own beside, String name, String staged, Source from, Change change,
+                List<String> order, boolean straight, Cleaning cleaning, @Nullable Long sentWith) {
+            this(table, beside, name, staged, from, change, order, straight, cleaning, sentWith, null);
         }
 
-        /** The file a delivery's rows are in. */
+        /** This, of one file, as the one at {@code place} among its dataset's: it is read into a table of its own. */
+        Landing part(int place) {
+            return new Landing(table, beside, name, staged + "_f" + place, from, change, order, straight, cleaning, null,
+                    place);
+        }
+
+        /** Each file of a delivery, as what one of it alone would be; none of a view's. */
+        List<Landing> files() {
+            return switch (from) {
+                case Source.Files all -> all.each();
+                case Source.Delivered one -> List.of(this);
+                case Source.View view -> List.of();
+            };
+        }
+
+        private Source.Delivered one() {
+            return (Source.Delivered) from;
+        }
+
+        /** How its ingest has its one file read. */
+        BatchLanding.Delivered delivered() {
+            return one().read();
+        }
+
+        /** The one file its rows are in. */
         DatasetFile file() {
-            return ((Source.Delivered) from).file();
+            return one().file();
         }
 
         /** That file's SHA-256, or null where nobody here has read it. */
@@ -865,7 +922,7 @@ public final class HistoryPlanner {
 
         /** What writes that file of a statement's text. */
         LandingInOneText.Put put() {
-            return Objects.requireNonNull(((Source.Delivered) from).put());
+            return Objects.requireNonNull(one().put());
         }
 
         /** That file, as a batch of one text has it. */
@@ -878,25 +935,36 @@ public final class HistoryPlanner {
             };
         }
 
-        /** What its row of {@link #METADATA} tells that file from any other by: a name, and the value of it. */
-        Map.Entry<String, SqlExpr> told() {
-            String sha256 = sha256();
-            return sha256 != null ? Map.entry(FILE_DIGEST, Batch.text(sha256)) : Map.entry(FILE_CHECKSUM,
-                    sent().checksum());
+        /** What its row of {@link #METADATA} tells its files from any others by, each a name and the value of it: the
+         *  SHA-256 of each that somebody here has read, in their own order, so that the same files in another are the same;
+         *  and the checksum of each other, in the order of their addresses. One after another, as one text: a file's own
+         *  is in it wherever it was one of several. */
+        Map<String, SqlExpr> told() {
+            Map<String, SqlExpr> told = new LinkedHashMap<>();
+            List<String> known = files().stream().map(Landing::sha256).filter(Objects::nonNull).sorted().toList();
+            if (!known.isEmpty()) {
+                told.put(FILE_DIGEST, Batch.text(String.join(" ", known)));
+            }
+            files().stream().filter(f -> f.sha256() == null).sorted(java.util.Comparator.comparing(f -> name(f.file()))).map(f ->
+                    (SqlExpr) f.sent().checksum()).reduce((a, b) -> SqlExpr.Call.of(SqlFn.CONCAT, a, Batch.text(" "), b))
+                    .ifPresent(all -> told.put(FILE_CHECKSUM, all));
+            return told;
         }
 
-        /** The name of what its file is read into: where its rows are cleaned, a table they are taken from on their way
-         *  to {@link #staged}. */
+        /** The name of what its files' rows are in as they came: where its rows are cleaned, a table they are taken from on
+         *  their way to {@link #staged}. */
         String arrived() {
-            return cleaning.ofRows() ? staged + "_all" : staged;
+            return cleaning.ofRows() && place == null ? staged + "_all" : staged;
         }
 
         /** What it stages, as columns of a table of the session's own that names each as written and has no key: a key
-         *  two of a file's rows have is refused by name, not by the table. */
+         *  two of a file's rows have is refused by name, not by the table. Of several files, which one each row is of too. */
         List<SqlDdl.Column> waiting() {
             Stream<SqlDdl.Column> all = digest() == null ? brought().stream() : Stream.concat(brought().stream(),
                     Stream.of(Objects.requireNonNull(digest()).column()));
-            return all.map(c -> new SqlDdl.Column(c.name(), true, c.type(), c.notNull(), false)).toList();
+            Stream<SqlDdl.Column> waiting = all.map(c -> new SqlDdl.Column(c.name(), true, c.type(), c.notNull(), false));
+            return (from instanceof Source.Files ? Stream.concat(waiting, Stream.of(new SqlDdl.Column(FILE, true,
+                    new SqlDdl.ColumnType.Plain(SqlDdl.ColumnType.Kind.INTEGER), true, false))) : waiting).toList();
         }
 
         /** The dataset's own columns. */
@@ -973,7 +1041,8 @@ public final class HistoryPlanner {
         /** Its file's rows wait in the session, to be compared with those its table keeps or to be put in order, or since
          *  its database reads none straight into a table it keeps. */
         boolean waits() {
-            return change.compares() || !order.isEmpty() || !straight || cleaning.ofRows();
+            return change.compares() || !order.isEmpty() || !straight || cleaning.ofRows() || from instanceof Source.Files
+                    || place != null;
         }
 
         /** What its table is kept sorted by: what the model says, a time by its day; or else, where its rows are compared, its
@@ -990,6 +1059,9 @@ public final class HistoryPlanner {
          *  it deleted, how each date and time is written, and how the file is laid out, where its format says. Its columns
          *  are its table's: other ones are refused. */
         String read(Change.Milestoned m) {
+            if (from instanceof Source.Files all) {
+                return all.each().getFirst().read(m);
+            }
             List<Object> read = new ArrayList<>(List.of(m.scope()));
             if (m.deletes() != null) {
                 read.add(List.of(m.deletes().deleteField(), m.deletes().deleteValues()));
@@ -1008,7 +1080,7 @@ public final class HistoryPlanner {
             }
             csv.dates().forEach((column, its) -> read.add(Arrays.asList(column, its.format() == null ? null : its.words(),
                     its.zone())));
-            BatchLanding.Layout layout = csv.layout();
+            BatchLanding.Layout layout = Objects.requireNonNull(one().said());
             if (!layout.equals(WrittenLayout.HEADED)) {
                 read.add(Arrays.asList(String.valueOf(layout.delimiter()), layout.quote() == null ? null
                         : String.valueOf(layout.quote()), layout.escape() == null ? null : String.valueOf(layout.escape()),
@@ -1054,10 +1126,17 @@ public final class HistoryPlanner {
     /** Where a landing's rows of a batch come from. */
     private sealed interface Source {
 
-        /** A delivered file: how its ingest has it {@code read}, the file, the {@code format} it is in, and what writes it
-         *  where it is sent as a text, or null. */
-        record Delivered(BatchLanding.Delivered read, DatasetFile file, DataRef.Format format,
-                LandingInOneText.@Nullable Put put) implements Source {
+        /** A delivered file: how it is {@code read}, how its ingest has a CSV one laid out, the file, the {@code format} it
+         *  is in, and what writes it where it is sent as a text, or null. */
+        record Delivered(BatchLanding.Delivered read, BatchLanding.@Nullable Layout said, DatasetFile file,
+                DataRef.Format format, LandingInOneText.@Nullable Put put) implements Source {
+        }
+
+        /** A dataset's files, two or more: each read into a table of its own, then all of them gathered. */
+        record Files(List<Landing> each) implements Source {
+            public Files {
+                each = List.copyOf(each);
+            }
         }
 
         /** A view's function: {@code rows}, the statement that answers its rows, each dataset it reads as it was at the
@@ -1734,12 +1813,14 @@ public final class HistoryPlanner {
             };
         }
 
-        /** Why {@code l}'s file cannot land again. A view's rows are its function's over the batches it reads: the same
+        /** Why {@code l}'s files cannot land again, each asked by itself. A view's rows are its function's over the batches it reads: the same
          *  again lands nothing, and nothing old comes late. */
         final Stream<SqlExpr.Case.When> again(Landing l) {
             return switch (asked) {
-                case Asked.Delivery d -> l.change() instanceof Change.Milestoned m && !d.callersId() ? changedSince(l, m)
-                        : Stream.of();
+                case Asked.Delivery d -> d.callersId() ? Stream.of() : l.files().stream().flatMap(f -> switch (f.change()) {
+                    case Change.Milestoned m -> changedSince(f, m);
+                    case Change.Append a -> Stream.of(landedAlready(f));
+                });
                 case Asked.Refresh r -> Stream.of();
             };
         }
@@ -1813,13 +1894,98 @@ public final class HistoryPlanner {
         final Stream<SqlExpr.Case.When> empty(Landing l) {
             Dated dated = l.dated();
             if (dated != null && dated.says() == Timeline.Says.DAYS && dated.day() == null && l.timeline(null).scope().isEmpty()) {
-                return Stream.of(new SqlExpr.Case.When(and(numbered(), not(new SqlExpr.Exists(select(staged(l), null, List.of(
-                        one()))))), SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.SNAPSHOT_EMPTY, List.of(text(
-                                l.table().table()), text(dated.holds().from()))))));
+                SqlExpr.Case.When ofNoDay = new SqlExpr.Case.When(and(numbered(), not(hasRows(l))), SqlExpr.Call.of(SqlFn.ERROR,
+                        new SqlExpr.RaiseText(RaiseKind.SNAPSHOT_EMPTY, List.of(text(l.table().table()), text(
+                                dated.holds().from())))));
+                return Stream.concat(Stream.of(ofNoDay), l.files().size() > 1 ? eachEmpty(l) : Stream.of());
             }
-            return l.change().mayBeEmpty() || keepsAShare(l) && l.from() instanceof Source.View ? Stream.of()
-                    : Stream.of(new SqlExpr.Case.When(and(numbered(), not(new SqlExpr.Exists(select(staged(l), null, List.of(
-                            one()))))), isEmpty(l)));
+            return eachEmpty(l);
+        }
+
+        private Stream<SqlExpr.Case.When> eachEmpty(Landing l) {
+            Stream<Landing> asked = l.change().mayBeEmpty() ? Stream.of() : l.from() instanceof Source.View
+                    ? keepsAShare(l) ? Stream.of() : Stream.of(l) : l.files().stream();
+            return asked.map(f -> new SqlExpr.Case.When(and(numbered(), not(hasRows(f))), isEmpty(f)));
+        }
+
+        private SqlExpr hasRows(Landing l) {
+            return new SqlExpr.Exists(select(staged(l), null, List.of(one())));
+        }
+
+        /** Two of {@code l}'s files are one, which has rows: they would land twice, or be refused for a key they share. */
+        final Stream<SqlExpr.Case.When> givenTwice(Landing l) {
+            Map<String, Landing> given = new HashMap<>();
+            return l.files().stream().flatMap(f -> {
+                Landing same = given.putIfAbsent(Objects.requireNonNullElse(f.sha256(), name(f.file())), f);
+                return same == null ? Stream.of() : Stream.of(new SqlExpr.Case.When(and(numbered(), hasRows(f)),
+                        SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.FILE_GIVEN_TWICE, List.of(text(
+                                same.delivered().name()), text(f.delivered().name()), text(l.table().table()))))));
+            });
+        }
+
+        /** Nothing lands where {@code l}'s files have another number of rows, as they came, than they were sent with. */
+        final void asSent(Landing l) {
+            if (l.sentWith() == null) {
+                return;
+            }
+            SqlExpr has = inner("c", "n");
+            ask(select(tally("c", l.cleaning().ofRows() ? arrived(l) : staged(l), null, List.of(counted("n"))), and(numbered(),
+                    not(EqSame.ofThePlansOwn(has, new SqlExpr.IntLit(l.sentWith())))), List.of(value("refused",
+                            SqlType.Scalar.VARCHAR, SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(
+                                    RaiseKind.FILES_ROWS_DIFFER, List.of(text(l.table().table()), text(String.valueOf(
+                                            l.sentWith())), has)))))));
+        }
+
+        /** {@code l}'s files, each in a table of its own, put into the one their rows are landed from. */
+        final void gather(Landing l) {
+            make(temporary(l.arrived(), l.waiting()));
+            List<String> names = l.waiting().stream().map(SqlDdl.Column::name).toList();
+            for (Landing f : l.files()) {
+                write(new SqlDml.InsertSelect(null, l.arrived(), NameQuoting.BARE, names, new LinkedHashSet<>(names), select(
+                        staged(f), null, names.stream().map(n -> new SqlSelect.Projection(n.equals(FILE) ? new SqlExpr.IntLit(
+                                Objects.requireNonNull(f.place())) : staged(n), n, null)).toList())));
+            }
+        }
+
+        /** Nothing lands where two of {@code l}'s files have rows of one key. Two of one file's are told as those of a
+         *  file alone are: they meet here only where its rows were cleaned on their way. */
+        final void twiceAmong(Landing l) {
+            if (!(l.from() instanceof Source.Files all) || l.key().isEmpty()) {
+                return;
+            }
+            SqlSelect twice = select(staged(l), null, List.of(ofFiles("a", SqlAgg.Fn.MIN), ofFiles("b", SqlAgg.Fn.MAX)))
+                    .withGroupBy(l.once().stream().map(c -> staged(c.name())).toList()).withHaving(SqlExpr.Call.of(
+                            SqlFn.GREATER, new SqlAgg.Reducer(SqlAgg.Fn.COUNT, List.of(), false, List.of()),
+                            new SqlExpr.IntLit(1)));
+            SqlSource first = new SqlSource.Subselect(select(new SqlSource.Subselect(twice, "w", null), null, Stream.of("a", "b")
+                    .map(n -> value(n, SqlType.Scalar.BIGINT, inner("w", n))).toList()).withOrderBy(List.of(
+                            SqlSelect.SortKey.asc(inner("w", "a")), SqlSelect.SortKey.asc(inner("w", "b")))).withLimit(1L), "k",
+                    null);
+            SqlExpr key = text(keyed(l));
+            List<SqlExpr.Case.When> why = new ArrayList<>();
+            if (l.cleaning().ofRows()) {
+                for (Landing f : all.each()) {
+                    why.add(new SqlExpr.Case.When(and(EqSame.ofThePlansOwn(inner("k", "a"), inner("k", "b")),
+                            EqSame.ofThePlansOwn(inner("k", "a"), new SqlExpr.IntLit(Objects.requireNonNull(f.place())))),
+                            SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.FILE_KEY_TWICE, List.of(text(
+                                    f.delivered().name()), key)))));
+                }
+            }
+            why.add(new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.LESS, inner("k", "a"), inner("k", "b")), SqlExpr.Call.of(
+                    SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.FILES_KEY_TWICE, Stream.concat(Stream.concat(Stream.of(key),
+                            all.each().stream().map(f -> text(f.delivered().name()))), Stream.of(inner("k", "a"), inner("k",
+                                    "b"))).toList()))));
+            ask(select(first, null, List.of(value("refused", SqlType.Scalar.VARCHAR, new SqlExpr.Case(why, null,
+                    SqlExpr.Reason.RAISE)))));
+        }
+
+        private static SqlSelect.Projection ofFiles(String as, SqlAgg.Fn which) {
+            return value(as, SqlType.Scalar.BIGINT, new SqlAgg.Reducer(which, List.of(staged(FILE)), false, List.of()));
+        }
+
+        /** The columns of {@code l} that one of its rows has to itself, in words. */
+        private static String keyed(Landing l) {
+            return l.once().stream().map(SqlDdl.Column::name).collect(Collectors.joining(", "));
         }
 
         private static boolean keepsAShare(Landing l) {
@@ -1828,11 +1994,13 @@ public final class HistoryPlanner {
 
         private static SqlExpr isEmpty(Landing l) {
             SqlExpr dataset = text(l.table().table());
-            return SqlExpr.Call.of(SqlFn.ERROR, switch (l.from()) {
-                case Source.Delivered file -> new SqlExpr.RaiseText(RaiseKind.FILE_EMPTY, List.of(text(file.read().name()),
-                        dataset));
-                case Source.View view -> new SqlExpr.RaiseText(RaiseKind.SNAPSHOT_EMPTY, List.of(dataset));
-            });
+            return switch (l.from()) {
+                case Source.Delivered file -> SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.FILE_EMPTY, List.of(
+                        text(file.read().name()), dataset)));
+                case Source.View view -> SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.SNAPSHOT_EMPTY, List.of(
+                        dataset)));
+                case Source.Files all -> throw new IllegalStateException("each file is asked by itself");
+            };
         }
 
         /** Nothing lands where {@code l}'s snapshot leaves less than its ingest keeps of the rows open in its scope, or,
@@ -1896,7 +2064,7 @@ public final class HistoryPlanner {
 
         /** This request has landed, and not with these files: one of another dataset, or another file of one of these. */
         private SqlExpr.Case.When landedOtherwise(Asked.Delivery d) {
-            SqlExpr these = landings.stream().map(l -> landed(d, itsFile(l))).reduce(Batch::and).orElseThrow();
+            SqlExpr these = landings.stream().map(l -> landed(d, itsFiles(l))).reduce(Batch::and).orElseThrow();
             return new SqlExpr.Case.When(and(landed(d, named()), not(these)), SqlExpr.Call.of(SqlFn.ERROR,
                     new SqlExpr.RaiseText(RaiseKind.REQUEST_LANDED_OTHERWISE, List.of(text(d.request())))));
         }
@@ -1909,10 +2077,21 @@ public final class HistoryPlanner {
                     new SqlExpr.RaiseText(RaiseKind.REQUEST_LANDED_WITH_OTHER_ATTRIBUTES, List.of(text(d.request())))));
         }
 
-        /** The row {@code m} of {@link #METADATA} says that {@code l}'s file landed in its table. */
+        /** The row {@code m} of {@link #METADATA} says that {@code l}'s files landed in its table, and no other with them. */
+        private static SqlExpr itsFiles(Landing l) {
+            return ofTheDay(l, l.told().entrySet().stream().map(told -> EqSame.ofThePlansOwn(member("batch_source_info",
+                    told.getKey()), told.getValue())).reduce(Batch::and).orElseThrow());
+        }
+
+        /** The same of {@code l}'s one file, alone or among others. */
         private static SqlExpr itsFile(Landing l) {
-            SqlExpr its = and(is("table_name", l.name()), EqSame.ofThePlansOwn(member("batch_source_info", l.told().getKey()),
-                    l.told().getValue()));
+            Map.Entry<String, SqlExpr> told = l.told().entrySet().iterator().next();
+            return ofTheDay(l, SqlExpr.Call.of(SqlFn.GREATER, SqlExpr.Call.of(SqlFn.STRPOS, member("batch_source_info",
+                    told.getKey()), told.getValue()), none()));
+        }
+
+        private static SqlExpr ofTheDay(Landing l, SqlExpr files) {
+            SqlExpr its = and(is("table_name", l.name()), files);
             String day = l.day();
             return day == null ? its : and(its, EqSame.ofThePlansOwn(member("batch_source_info", FILE_DAY), text(day)));
         }
@@ -1972,6 +2151,7 @@ public final class HistoryPlanner {
         private static SqlExpr raised(RaiseKind why, Landing l) {
             String whose = switch (l.from()) {
                 case Source.Delivered file -> "the file '" + file.read().name() + "'";
+                case Source.Files all -> "the files of " + l.table().table();
                 case Source.View view -> "the view " + l.table().table();
             };
             return SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(why, List.of(text(whose), text(
@@ -2079,12 +2259,20 @@ public final class HistoryPlanner {
             List<String> names = l.waiting().stream().map(SqlDdl.Column::name).toList();
             List<SqlSelect.Projection> columns = names.stream().map(n -> new SqlSelect.Projection(staged(n), n, null))
                     .toList();
-            SqlSelect rows = select(arrived(l), null, columns);
+            boolean several = l.from() instanceof Source.Files;
+            SqlSource came = arrived(l);
+            if (several && cleaning.alike()) {
+                // rows the same in every column are one whichever files they are of, and that one is the first file's
+                came = new SqlSource.Subselect(select(came, null, columns.stream().map(c -> FILE.equals(c.outputName())
+                        ? ofFiles(FILE, SqlAgg.Fn.MIN) : c).toList()).withGroupBy(names.stream().filter(n -> !n.equals(FILE)).map(
+                                Batch::staged).toList()), "s", null);
+            }
+            SqlSelect rows = select(came, null, columns);
             String version = cleaning.version();
             if (version == null) {
-                rows = rows.withDistinct();
+                rows = several ? rows : rows.withDistinct();
             } else {
-                SqlSelect ranked = select(arrived(l), null, Stream.concat(columns.stream(), Stream.of(value(HIGHEST,
+                SqlSelect ranked = select(came, null, Stream.concat(columns.stream(), Stream.of(value(HIGHEST,
                         SqlType.Scalar.BIGINT, new SqlExpr.WindowCall(new SqlAgg.RankingFn(SqlAgg.Fn.DENSE_RANK, List.of()),
                                 l.once().stream().map(k -> staged(k.name())).toList(), List.of(new SqlSelect.SortKey(
                                         staged(version), false, null, null)), null)))).toList());
@@ -2098,7 +2286,7 @@ public final class HistoryPlanner {
                     taken = and(taken, l.change() instanceof Change.Milestoned m && m.deletes() != null
                             ? or(marked(m.deletes()), higher) : higher);
                 }
-                rows = select(new SqlSource.Subselect(cleaning.alike() ? ranked.withDistinct() : ranked, "s", null), taken,
+                rows = select(new SqlSource.Subselect(cleaning.alike() && !several ? ranked.withDistinct() : ranked, "s", null), taken,
                         columns);
             }
             write(new SqlDml.InsertSelect(null, l.staged(), NameQuoting.BARE, names, new LinkedHashSet<>(names), rows));
@@ -2113,26 +2301,19 @@ public final class HistoryPlanner {
         /** A table of the session's own, made. */
         abstract void make(SqlDdl.CreateTable table);
 
-        /** {@code l}'s file, or its function's rows, have one key in two of them. */
+        /** {@code l}'s one file, or its function's rows, have one key in two of them ({@link #twiceAmong}, of several). */
         final Stream<SqlExpr.Case.When> twice(Landing l) {
-            if (l.key().isEmpty()) {
+            if (l.key().isEmpty() || l.from() instanceof Source.Files) {
                 return Stream.of();
             }
             SqlSelect twice = select(staged(l), null, List.of(one())).withGroupBy(l.once().stream().map(c -> staged(c.name()))
                     .toList()).withHaving(SqlExpr.Call.of(SqlFn.GREATER, new SqlAgg.Reducer(SqlAgg.Fn.COUNT, List.of(), false,
                             List.of()), new SqlExpr.IntLit(1)));
             // whose rows they are: the file's, by its name; a view's, by its table's
-            RaiseKind kind = switch (l.from()) {
-                case Source.Delivered file -> RaiseKind.FILE_KEY_TWICE;
-                case Source.View view -> RaiseKind.VIEW_KEY_TWICE;
-            };
-            String whose = switch (l.from()) {
-                case Source.Delivered file -> file.read().name();
-                case Source.View view -> l.table().table();
-            };
+            RaiseKind kind = l.from() instanceof Source.View ? RaiseKind.VIEW_KEY_TWICE : RaiseKind.FILE_KEY_TWICE;
+            String whose = l.from() instanceof Source.View ? l.table().table() : l.delivered().name();
             return Stream.of(new SqlExpr.Case.When(new SqlExpr.Exists(twice), SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(
-                    kind, List.of(text(whose), text(l.once().stream().map(SqlDdl.Column::name).collect(Collectors.joining(
-                            ", "))))))));
+                    kind, List.of(text(whose), text(keyed(l))))));
         }
 
         /** {@code counts}, with what {@code l}'s file brought counted of the rows that arrived, where they are cleaned: a
@@ -2171,7 +2352,14 @@ public final class HistoryPlanner {
                             new SqlExpr.RaiseText(RaiseKind.FILE_LANDED_BEFORE, List.of(text(l.table().table()))))));
         }
 
-        /** The batch {@code l}'s file landed in last, as {@code f}. */
+        /** {@code l}'s one file, which has rows, landed before in a table that keeps every row of every batch. */
+        private SqlExpr.Case.When landedAlready(Landing l) {
+            return new SqlExpr.Case.When(and(and(numbered(), hasRows(l)), new SqlExpr.Exists(select(read(metadata, "m"),
+                    itsFile(l), List.of(one())))), SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(
+                            RaiseKind.FILE_LANDED_ALREADY, List.of(text(l.delivered().name()), text(l.table().table())))));
+        }
+
+        /** The batch {@code l}'s one file landed in last, as {@code f}. */
         final SqlSource last(Landing l, SqlSelect.Projection... more) {
             return new SqlSource.Subselect(select(read(metadata, "m"), itsFile(l), Stream.concat(Stream.of(value("batch",
                     SqlType.Scalar.BIGINT, column("m", "table_batch_id")), value(FILE_READ, SqlType.Scalar.VARCHAR,
@@ -2239,20 +2427,27 @@ public final class HistoryPlanner {
                     minus(inner("k", "kept"), again));
         }
 
+        /** What a delivery's row of {@link #METADATA} says of {@code l}'s files, as members of an object, put into {@code
+         *  said}: their names as they were given, what tells them from others, and who asked. */
+        private static void delivered(Landing l, List<SqlExpr> said) {
+            said.addAll(List.of(text("file_paths"), new SqlExpr.JsonArray(l.files().stream().map(f -> text(name(f.file())))
+                    .toList())));
+            l.told().forEach((name, value) -> said.addAll(List.of(text(name), value)));
+            said.addAll(List.of(text(LOADED_BY), SqlExpr.Call.of(SqlFn.CURRENT_USER_FN)));
+            if (l.change() instanceof Change.Milestoned m) {
+                said.addAll(List.of(text(FILE_READ), text(l.read(m))));
+            }
+            if (l.day() != null) {
+                said.addAll(List.of(text(FILE_DAY), text(l.day())));
+            }
+        }
+
         /** The dataset's row of this batch: what its rows came from, a file or a function over the batches it read. */
         final void record(Landing l) {
             List<SqlExpr> file = new ArrayList<>();
             switch (l.from()) {
-                case Source.Delivered f -> {
-                    file.addAll(List.of(text("file_paths"), new SqlExpr.JsonArray(List.of(text(f.read().name()))),
-                            text(l.told().getKey()), l.told().getValue()));
-                    if (l.change() instanceof Change.Milestoned m) {
-                        file.addAll(List.of(text(FILE_READ), text(l.read(m))));
-                    }
-                    if (l.day() != null) {
-                        file.addAll(List.of(text(FILE_DAY), text(l.day())));
-                    }
-                }
+                case Source.Delivered one -> delivered(l, file);
+                case Source.Files all -> delivered(l, file);
                 case Source.View v -> {
                     file.addAll(List.of(text(FUNCTION), text(v.function()), text(LANDED), text(v.landed()), text(READ),
                             new SqlExpr.JsonObject(v.reads().stream().flatMap(of -> Stream.of(text(of), batchRead(of)))
@@ -2784,8 +2979,16 @@ public final class HistoryPlanner {
             return EqSame.ofThePlansOwn(column("l", "ingest"), text(ingest));
         }
 
-        /** {@code l}'s file read into a table of the session's own. */
+        /** {@code l}'s files read into a table of the session's own. */
         private void read(Landing l) {
+            if (l.from() instanceof Source.Files all) {
+                all.each().forEach(this::read);
+                gather(l);
+                if (l.cleaning().ofRows()) {
+                    waiting(l);
+                }
+                return;
+            }
             // rows that are cleaned arrive in a table with no key: a key two of them have is no error there
             List<SqlDdl.Column> columns = l.cleaning().ofRows() ? l.brought().stream().map(c -> new SqlDdl.Column(c.name(),
                     c.declaredQuoted(), c.type(), c.notNull(), false)).toList() : staging(l);
@@ -2793,7 +2996,7 @@ public final class HistoryPlanner {
             DataRef file = ((DatasetFile.Handed) l.file()).ref();
             steps.add(LoadPlanner.load(ExecutionPlan.Load.Cadence.AT_STEP, LoadSteps.delivered(file, landing.staging(
                     temporary(l.arrived(), columns), l.change().compares() ? l.digest() : null, l.delivered())), target));
-            if (l.cleaning().ofRows()) {
+            if (l.cleaning().ofRows() && l.place() == null) {
                 waiting(l);
             }
         }
@@ -2813,7 +3016,12 @@ public final class HistoryPlanner {
             if (l.cleaning().ofRows() || !landing.indexesAKey()) {
                 refuse(twice(l).toList());
             }
-            refuse(Stream.concat(empty(l), again(l)).toList());
+            refuse(Stream.of(empty(l), givenTwice(l), again(l)).flatMap(s -> s).toList());
+            twiceAmong(l);
+            asSent(l);
+            if (l.files().size() > 1) {
+                l.files().forEach(f -> drop(f.staged()));
+            }
             keep(l);
             if (l.dated() != null) {
                 time(l);
@@ -2983,13 +3191,14 @@ public final class HistoryPlanner {
             List<LandingInOneText.Act> asked;
             switch (this.asked) {
                 case Asked.Delivery d -> {
-                    List<LoadSteps> files = landings.stream().map(l -> switch (l.file()) {
+                    List<Landing> each = landings.stream().flatMap(l -> l.files().stream()).toList();
+                    List<LoadSteps> files = each.stream().map(l -> switch (l.file()) {
                         case DatasetFile.Handed handed -> LoadSteps.sent(handed.ref(), landing.place(l.sent()));
                         case DatasetFile.AsText text -> LoadSteps.text(text.ref(), l.put().statement(), l.put().away());
                         case DatasetFile.Located located -> LoadSteps.located(located.at().url(), located.digest(),
-                                ((Source.Delivered) l.from()).format());
+                                l.one().format());
                     }).toList();
-                    enters(landings.stream().map(Landing::sent).toList(), entering);
+                    enters(each.stream().map(Landing::sent).toList(), entering);
                     files.forEach(entering::add);
                     if (!d.zones().isEmpty()) {
                         acts.add(new LandingInOneText.Act.Zones(d.zones()));
@@ -3002,8 +3211,11 @@ public final class HistoryPlanner {
                         refuse(twice(l).toList());
                     });
                     landings.forEach(l -> {
-                        refuse(Stream.concat(l.waits() ? empty(l) : Stream.of(), again(l)).toList());
+                        refuse(Stream.of(l.waits() ? empty(l) : Stream.<SqlExpr.Case.When>of(), givenTwice(l),
+                                askedOnceRead(l) ? Stream.<SqlExpr.Case.When>of() : again(l)).flatMap(s -> s).toList());
                         if (l.waits()) {
+                            twiceAmong(l);
+                            asSent(l);
                             keep(l);
                         }
                     });
@@ -3088,8 +3300,19 @@ public final class HistoryPlanner {
             acts.add(new LandingInOneText.Act.Own(table));
         }
 
-        /** {@code l}'s file checked, and its rows read into the session where they wait there. */
+        /** {@code l}'s files checked, and their rows read into the session where they wait there. */
         private void read(Landing l) {
+            if (l.from() instanceof Source.Files all) {
+                all.each().forEach(this::read);
+                gather(l);
+                if (l.cleaning().ofRows()) {
+                    waiting(l);
+                }
+                if (l.dated() != null) {
+                    make(changed(l));
+                }
+                return;
+            }
             if (l.sent().at() != null) {
                 acts.add(new LandingInOneText.Act.Found(l.sent()));
             }
@@ -3099,13 +3322,13 @@ public final class HistoryPlanner {
             }
             if (l.waits()) {
                 acts.add(new LandingInOneText.Act.Staged(l.sent(), l.digest()));
-                if (l.cleaning().ofRows()) {
-                    waiting(l);
-                } else {
+                if (!l.cleaning().ofRows()) {
                     refuse(twice(l).toList());
+                } else if (l.place() == null) {
+                    waiting(l);
                 }
             }
-            if (l.dated() != null) {
+            if (l.dated() != null && l.place() == null) {
                 make(changed(l));
             }
         }
@@ -3113,12 +3336,18 @@ public final class HistoryPlanner {
         /** {@inheritDoc} Its value: the database then leaves alone what ends before it, which it cannot tell of a query's. */
         @Override
         @Nullable SqlExpr earliest(Landing l) {
-            return l.dated() == null || l.day() != null || !(l.from() instanceof Source.Delivered) ? null : began(l);
+            return l.dated() == null || l.day() != null || l.from() instanceof Source.View ? null : began(l);
         }
 
         private static SqlExpr.PlanParam began(Landing l) {
             return new SqlExpr.PlanParam(l.staged() + "_from", SqlExpr.PlanParam.ValueType.OTHER, true, new TypeFact.Typed(
                     SqlType.Scalar.TIMESTAMP, true), null);
+        }
+
+        /** Whether {@code l} landed before is asked once its rows are in its table: it is of a file that has some, and one
+         *  read straight there has not been read before. */
+        private static boolean askedOnceRead(Landing l) {
+            return !l.waits() && l.from() instanceof Source.Delivered && l.change() instanceof Change.Append;
         }
 
         /** {@code l}'s rows of this batch put with those its table keeps: a view's as its function gives them now, after
@@ -3145,10 +3374,13 @@ public final class HistoryPlanner {
             } else {
                 acts.add(switch (l.from()) {
                     case Source.Delivered file -> new LandingInOneText.Act.Copied(l.sent(), kept(l), added(l));
+                    case Source.Files all -> throw new IllegalStateException("several files wait to be gathered");
                     case Source.View view -> new LandingInOneText.Act.Computed(l.table().table(), view.rows(), kept(l),
                             l.own(), null, added(l));
                 });
-                refuse(Stream.concat(twice(l), empty(l)).toList());
+                refuse(Stream.of(twice(l), empty(l), askedOnceRead(l) ? again(l) : Stream.<SqlExpr.Case.When>of()).flatMap(
+                        s -> s).toList());
+                asSent(l);
                 keep(l);
                 if (l.change() instanceof Change.Milestoned m) {
                     close(l, m, openBefore(l));
