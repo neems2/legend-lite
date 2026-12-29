@@ -112,10 +112,12 @@ function's comment in the database says it.
 - the past of one for whose second function there is no room: the product has an access point of that name already, or the
   database keeps no name that long (63 bytes on Postgres), or it has a parameter called `known_at` or `true_on`. The deploy says
   so, and so does the refusal, since deploying again would not help;
-- on Postgres, any past where everybody may call each new function of the account that deploys, until an administrator has run
-  the one statement that a deploy with functions needs there anyway. The access points that are views are deployed as ever, and
-  the deploy's answer says the statement on the line of each. To ask for one is told that it is not there and to deploy first,
-  and that deploy's answer has the reason;
+- on Postgres, any past where everybody may call each new function of the account that deploys, as everybody may in a database
+  that nobody has set up otherwise, until an administrator has run the one statement that a deploy with functions needs there
+  anyway. The access points that are views are deployed as ever, and the deploy's answer says the statement on the line of each.
+  **A class asked for a past day of a product that asks `asOf(%latest)` needs that past too,** and is refused there as well; for
+  the latest day it is answered. Either is told that the past is not there and to deploy first, and that deploy's answer has the
+  reason;
 - a business date over an access point that neither shows the two columns nor asks `asOf(%latest)`. Its owner can do either;
 - one over an access point that shows the two columns, and works its other columns out from rows of other days too: a rank or a
   total over every period, or a join to another dataset's periods that does not show them. Over the tables the same function is
@@ -227,6 +229,7 @@ on Snowflake when a pull request asks for its cloud databases. Every number was 
 | Classes over 25 joins, unions, ranks, groups and filters of products, and over the same of the tables: each way round, inner and left, their days kept and dropped, at a past day, at the latest, between two days, and as known on 1 December | tests | tests | tests |
 | Each refusal above, by its words | tests | tests | tests |
 | Products that show a dataset, a view or a join whole, and the past of each, as columns are added at the end, added in the middle and moved: read after each by the model before it and the one after, and by `SELECT *`; and as known before a column was there | tests | tests | tests |
+| 453 questions of classes with a business date over the same shapes, by Python on its own native library, before products could grow and after | the same answers | the same answers; without the administrator's statement 19 are refused, each of which needs a product's past | not run |
 | A change that would break a reader, refused once for a product and its past; both taken away by what the refusal says, and deployed anew | tests | tests | tests |
 | A reader given a right on the past keeps it as it grows; no past where everybody may call each new function, and one at the next deploy after an administrator has run the statement | no accounts there | tests | not so there |
 | The product alone, the product and its past, the tables alone: each reads what it was given and no more | no accounts there | tests, three accounts | by hand, with a second role |
