@@ -945,7 +945,7 @@ public final class HistoryPlanner {
             if (!known.isEmpty()) {
                 told.put(FILE_DIGEST, Batch.text(String.join(" ", known)));
             }
-            files().stream().filter(f -> f.sha256() == null).sorted(java.util.Comparator.comparing(f -> name(f.file()))).map(f ->
+            files().stream().filter(f -> f.sha256() == null).sorted(java.util.Comparator.comparing(f -> HistoryPlanner.name(f.file()))).map(f ->
                     (SqlExpr) f.sent().checksum()).reduce((a, b) -> SqlExpr.Call.of(SqlFn.CONCAT, a, Batch.text(" "), b))
                     .ifPresent(all -> told.put(FILE_CHECKSUM, all));
             return told;
@@ -2313,7 +2313,7 @@ public final class HistoryPlanner {
             RaiseKind kind = l.from() instanceof Source.View ? RaiseKind.VIEW_KEY_TWICE : RaiseKind.FILE_KEY_TWICE;
             String whose = l.from() instanceof Source.View ? l.table().table() : l.delivered().name();
             return Stream.of(new SqlExpr.Case.When(new SqlExpr.Exists(twice), SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(
-                    kind, List.of(text(whose), text(keyed(l))))));
+                    kind, List.of(text(whose), text(keyed(l)))))));
         }
 
         /** {@code counts}, with what {@code l}'s file brought counted of the rows that arrived, where they are cleaned: a

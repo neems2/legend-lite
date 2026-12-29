@@ -239,6 +239,18 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
   FILE_EMPTY: [
     { arity: 2, emptySlot: -1, template: 'the file \'%1$s\' is empty: say that it may be (--may-be-empty %2$s)', slots: [], shape: 'TEMPLATE' },
   ],
+  FILE_GIVEN_TWICE: [
+    { arity: 3, emptySlot: -1, template: 'the files \'%1$s\' and \'%2$s\' of %3$s are the same file: give it once', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILES_KEY_TWICE: [
+    { arity: -1, emptySlot: -1, template: 'the files \'%1$s\' and \'%2$s\' have rows with the same %3$s', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILES_ROWS_DIFFER: [
+    { arity: 3, emptySlot: -1, template: 'the files of %1$s have %3$s rows, and %2$s were sent', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_LANDED_ALREADY: [
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\' landed before, and %2$s only grows, so its rows would be there twice: to land it again, give it an id of its own (--request)', slots: [], shape: 'TEMPLATE' },
+  ],
   SNAPSHOT_EMPTY: [
     { arity: 1, emptySlot: -1, template: 'the snapshot of %1$s is empty: say that it may be (--may-be-empty %1$s)', slots: [], shape: 'TEMPLATE' },
     { arity: 2, emptySlot: -1, template: 'the snapshot of %1$s is empty, and only its rows say its day (%2$s): a day with nothing in it lands where the delivery says the day (batchAttributesType)', slots: [], shape: 'TEMPLATE' },
@@ -314,4 +326,8 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
 
 /** How many whole numbers a raise of a kind sends behind its site's token, after a comma each: its site's
  *  last operands (sql.RaiseKind.counts). A kind that is not here sends none. */
-export const RAISE_COUNTS: Readonly<Record<string, number>> = { SNAPSHOT_TOO_SMALL: 2 };
+export const RAISE_COUNTS: Readonly<Record<string, number>> = { FILES_KEY_TWICE: 2, FILES_ROWS_DIFFER: 1, SNAPSHOT_TOO_SMALL: 2 };
+
+/** The kinds whose numbers are places, from 1, in the list a site has after its first operand (sql.RaiseKind.picks):
+ *  what is there is told in their place, and then the first. */
+export const RAISE_PICKS: readonly string[] = ['FILES_KEY_TWICE'];

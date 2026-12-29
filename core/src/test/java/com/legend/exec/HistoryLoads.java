@@ -254,22 +254,29 @@ abstract class HistoryLoads {
 
         private Planned allowing(String ingest, Set<String> mayBeEmpty, @com.legend.base.Nullable String request,
                 String... delivery) throws IOException {
-            Map<String, DatasetFile> named = new HashMap<>();
+            return allowing(ingest, Map.of(), mayBeEmpty, request, delivery);
+        }
+
+        /** The same, a dataset named again with another file of its own; {@code rows}: how many they were sent with. */
+        private Planned allowing(String ingest, Map<String, Long> rows, Set<String> mayBeEmpty,
+                @com.legend.base.Nullable String request, String... delivery) throws IOException {
+            Map<String, List<DatasetFile>> named = new HashMap<>();
             Map<String, Path> delivered = new HashMap<>();
             for (int i = 0; i < delivery.length; i += 2) {
                 Path file = Files.writeString(dir.resolve(delivery[i] + "-" + ++files + ".csv"), delivery[i + 1], encoding);
                 DataRef ref = DataStores.reference(file, DataRef.Csv.DEFAULT);
-                named.put(delivery[i], given(this, file, ref));
+                named.computeIfAbsent(delivery[i], d -> new ArrayList<>()).add(given(this, file, ref));
                 delivered.put(ref.digest(), file);
             }
-            return toLand(ctx -> HistoryPlanner.load(ctx, "t::Deployed", ingest, named, mayBeEmpty, request), delivered);
+            return toLand(ctx -> HistoryPlanner.load(ctx, "t::Deployed", ingest, named, rows, mayBeEmpty, request), delivered);
         }
 
         /** The plan of {@code file}, delivered as it is for {@code dataset}. */
         Planned plannedFile(String dataset, Path file) throws IOException {
             DataRef ref = DataStores.reference(file, DataRef.Csv.DEFAULT);
             DatasetFile given = given(this, file, ref);
-            return toLand(ctx -> HistoryPlanner.load(ctx, "t::Deployed", ingest, Map.of(dataset, given), Set.of(), null),
+            return toLand(ctx -> HistoryPlanner.load(ctx, "t::Deployed", ingest, Map.of(dataset, List.of(given)), Map.of(),
+                    Set.of(), null),
                     Map.of(ref.digest(), file));
         }
 
@@ -281,13 +288,19 @@ abstract class HistoryLoads {
 
         /** The plan of {@link #loadAt}. */
         Planned plannedAt(String request, String dataset, String address) throws IOException {
-            return toLand(ctx -> HistoryPlanner.load(ctx, "t::Deployed", ingest, Map.of(dataset, DatasetFile.Located.of(address,
-                    null, false)), Set.of(), request), Map.of());
+            return toLand(ctx -> HistoryPlanner.load(ctx, "t::Deployed", ingest, Map.of(dataset, List.of(DatasetFile.Located.of(
+                    address, null, false))), Map.of(), Set.of(), request), Map.of());
         }
 
         /** What the load of {@code file}, delivered as it is for {@code dataset}, says it did. */
         List<String> loadFile(String dataset, Path file) throws IOException {
             return plannedFile(dataset, file).run(new RunControl());
+        }
+
+        /** {@link #load}, its datasets' files sent with {@code rows}. */
+        List<String> loadSent(Map<String, Long> rows, @com.legend.base.Nullable String request, String... delivery)
+                throws IOException {
+            return allowing(ingest, rows, Set.of(), request, delivery).run(new RunControl());
         }
 
         /** What the load of {@code delivery} says it did, a line for each dataset. */
@@ -335,7 +348,7 @@ abstract class HistoryLoads {
             Path file = Files.writeString(dir.resolve(dataset + "-" + ++files + ".csv"), rows, encoding);
             DataRef ref = DataStores.reference(file, DataRef.Csv.DEFAULT);
             return toLand(ctx -> DeploymentCommand.plan(ctx, "t::Deployed", new DeploymentCommand.Load(ingest, Map.of(dataset,
-                    new DatasetFile.Handed(ref)), Set.of(mayBeEmpty), request, attributes == null ? null
+                    List.of(new DatasetFile.Handed(ref))), Map.of(), Set.of(mayBeEmpty), request, attributes == null ? null
                             : com.legend.json.Json.parseObject(attributes))), Map.of(ref.digest(), file)).run(new RunControl());
         }
 

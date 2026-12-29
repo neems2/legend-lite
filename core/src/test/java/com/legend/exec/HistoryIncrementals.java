@@ -333,7 +333,7 @@ abstract class HistoryIncrementals {
             List<String> kept = p.everything();
             assertTrue(HistoryLoads.refused(mode, () -> p.load(null, "T", none, "U", more)).contains(
                     "is empty: say that it may be (--may-be-empty T)"));
-            assertTrue(HistoryLoads.refused(mode, () -> p.load(null, "T", some, "U", "")).contains(
+            assertTrue(HistoryLoads.refused(mode, () -> p.load(null, "T", more, "U", "")).contains(
                     "is empty: say that it may be (--may-be-empty U)"), "a file of no bytes has no header to be wrong");
             assertEquals(kept, p.everything(), mode);
             assertEquals(List.of("T,2,false,0,0,0,0", "U,2,false,0,0,0,0"), p.loadMaybeEmpty("none", "T", none, "U", ""));
@@ -345,6 +345,88 @@ abstract class HistoryIncrementals {
             assertTrue(HistoryLoads.refused(mode, () -> tagged.load(null, "T", none, "U", none)).contains("may-be-empty T)"));
             assertEquals(List.of("1", "2"), p.rows("SELECT id FROM t ORDER BY id"), mode);
         }
+    }
+
+    // ---- a delivery of several files
+
+    private static final String REGIONS = "ID,DESK,QTY\n";
+    private static final String TRADES = "[ T( ID: Varchar(8)[1], DESK: Varchar(8), QTY: BigInt[1] ) pk=[ ID ]%s; ]";
+
+    /** A dataset's files are one batch, however its rows reach its table: its rows are all of theirs, and its record has one
+     *  row, which names each. The same files in another order have landed; an earlier one among others is that one still. */
+    @Test
+    void severalFilesAreOneBatch() throws Exception {
+        String emea = REGIONS + "e1,x,1\ne2,x,2\n";
+        String amer = REGIONS + "a1,y,3\n";
+        String apac = REGIONS + "p1,z,4\n";
+        for (String read : List.of("Delta", "Snapshot", "Delta appended")) {
+            boolean appended = read.endsWith("appended");
+            HistoryLoads.Project p = on.new Project(on.database(), "t::Delta", read.split(" ")[0] + "<" + HistoryLoads.HEADED
+                    + "> writeMode=" + (appended ? "AppendOnly" : "BatchMilestoned"), TRADES.formatted(""), "");
+            assertEquals(List.of("T,1,false,4,4,0,0"), p.loadSent(Map.of("T", 4L), null, "T", emea, "T", amer, "T", apac), read);
+            assertEquals(List.of("a1,3", "e1,1", "e2,2", "p1,4"), p.rows("SELECT id, qty FROM t ORDER BY id"), read);
+            assertEquals(List.of("T,1,true,4,4,0,0"), p.load(null, "T", apac, "T", emea, "T", amer), read);
+            assertEquals(List.of("1"), p.rows("SELECT count(*) FROM batch_metadata"), read);
+            // a file that landed among others, sent among others again
+            String later = REGIONS + "a2,y,9\n";
+            if (appended) {
+                String twice = HistoryLoads.refused(read, () -> p.load(null, "T", emea, "T", later));
+                assertTrue(twice.contains("landed before, and T only grows, so its rows would be there twice: to land it again,"
+                        + " give it an id of its own (--request)"), twice);
+                assertEquals(List.of("T,2,false,3,3,0,0"), p.load("again", "T", emea, "T", later));
+                continue;
+            }
+            p.load(null, "T", REGIONS + "e1,x,7\n", "T", later);
+            assertTrue(HistoryLoads.refused(read, () -> p.load(null, "T", emea, "T", REGIONS + "a3,y,5\n")).contains(
+                    "landed before, and its rows or how it is read have changed since"), read);
+            assertEquals(List.of("e1,7"), p.rows("SELECT id, qty FROM t WHERE lake_out_id = 999999999 AND id = 'e1'"), read);
+        }
+    }
+
+    /** Nothing of a delivery lands where one of its files is not what it should be, and it is told which. */
+    @Test
+    void aFileAmongSeveralIsToldFromTheOthers() throws Exception {
+        String emea = REGIONS + "e1,x,1\ne2,x,2\n";
+        String amer = REGIONS + "a1,y,3\n";
+        for (String mode : List.of("BatchMilestoned", "AppendOnly")) {
+            HistoryLoads.Project p = on.new Project(on.database(), "t::Delta", "Delta<" + HistoryLoads.HEADED + "> writeMode="
+                    + mode, TRADES.formatted(""), "");
+            p.deploy();
+            List<String> none = p.everything();
+            String empty = HistoryLoads.refused(mode, () -> p.load(null, "T", emea, "T", REGIONS, "T", amer));
+            assertTrue(empty.contains("the file 'T-2.csv' is empty: say that it may be (--may-be-empty T)"), empty);
+            String shared = HistoryLoads.refused(mode, () -> p.load(null, "T", amer, "T", emea, "T", REGIONS + "e2,z,8\n"));
+            assertTrue(shared.contains("the files 'T-5.csv' and 'T-6.csv' have rows with the same ID"), shared);
+            String own = HistoryLoads.refused(mode, () -> p.load(null, "T", amer, "T", REGIONS + "e1,x,1\ne1,x,2\n"));
+            assertTrue(own.contains("the file 'T-8.csv': two of its rows have the same ID"), own);
+            String given = HistoryLoads.refused(mode, () -> p.load(null, "T", amer, "T", emea, "T", amer));
+            assertTrue(given.contains("the files 'T-9.csv' and 'T-11.csv' of T are the same file: give it once"), given);
+            String few = HistoryLoads.refused(mode, () -> p.loadSent(Map.of("T", 240L), null, "T", amer, "T", emea));
+            assertTrue(few.contains("the files of T have 3 rows, and 240 were sent"), few);
+            String one = HistoryLoads.refused(mode, () -> p.loadSent(Map.of("T", 3L), null, "T", emea));
+            assertTrue(one.contains("the files of T have 2 rows, and 3 were sent"), one);
+            String bad = HistoryLoads.refused(mode, () -> p.load(null, "T", amer, "T", REGIONS + "e1,x,many\n"));
+            assertTrue(bad.contains("T-16.csv"), bad);
+            assertEquals(none, p.everything(), mode);
+            // two that are rightly empty are the same file, and land
+            assertEquals(List.of("T,1,false,1,1,0,0"), p.loadMaybeEmpty(null, "T", REGIONS, "T", amer, "T", REGIONS));
+        }
+    }
+
+    /** The cleaning settings are of all a delivery's rows: one that is in two of its files is one, and of a key's versions the
+     *  highest is taken whichever file has it; two of the same version are told by the files they are in. */
+    @Test
+    void severalFilesAreCleanedAsOne() throws Exception {
+        String clean = " preprocessors=[ FilterOutExactDuplicateRecords, TakeMaxVersionFieldRecord(versionField='QTY') ]";
+        HistoryLoads.Project p = project("", TRADES.formatted(clean));
+        assertEquals(List.of("T,1,false,5,2,0,0"), p.loadSent(Map.of("T", 5L), null, "T", REGIONS + "a,x,1\nb,x,1\n", "T", REGIONS
+                + "a,x,3\nb,x,1\n", "T", REGIONS + "a,x,2\n"));
+        assertEquals(List.of("a,3", "b,1"), p.rows("SELECT id, qty FROM t ORDER BY id"));
+        String same = HistoryLoads.refused("a version", () -> p.load(null, "T", REGIONS + "c,x,4\n", "T", REGIONS + "c,y,4\n"));
+        assertTrue(same.contains("the files 'T-4.csv' and 'T-5.csv' have rows with the same ID"), same);
+        String own = HistoryLoads.refused("a file's own", () -> p.load(null, "T", REGIONS + "d,x,4\n", "T", REGIONS
+                + "c,x,4\nc,y,4\n"));
+        assertTrue(own.contains("the file 'T-7.csv': two of its rows have the same ID"), own);
     }
 
     /** A delta with no id that landed before is that one while the keys it has are as it left them. Once a batch has changed

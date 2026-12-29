@@ -24,9 +24,9 @@ from __future__ import annotations
 import hashlib
 import os
 import warnings
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 from . import compiler
 from ._runs import command_connection, run_command
@@ -35,6 +35,10 @@ from .server import LiteServer
 
 Rows = list[dict[str, Any]]
 Unjoined = list[tuple[str, str]]
+OneOrMore = str | os.PathLike[str] | Sequence[str | os.PathLike[str]]
+
+
+T = TypeVar("T", bound=str | os.PathLike[str])
 
 
 class NotRefreshed(RuntimeError):
@@ -52,17 +56,20 @@ def load(
     model: str,
     deployment: str,
     ingest: str,
-    files: Mapping[str, str | os.PathLike[str]] | None = None,
+    files: Mapping[str, OneOrMore] | None = None,
     *,
-    addresses: Mapping[str, str] | None = None,
+    addresses: Mapping[str, str | Sequence[str]] | None = None,
+    rows: Mapping[str, int] | None = None,
     request: str | None = None,
     may_be_empty: Iterable[str] = (),
     attributes: Mapping[str, Any] | None = None,
     opens: Callable[[], Any] | None = None,
     server: LiteServer | None = None,
 ) -> Rows:
-    """A delivery of ``ingest`` landed as its next batch: ``files``, each of its datasets' file by its path, or in its place
-    ``addresses``, by the address Snowflake reads one at itself, such as ``@LANDING/2026-12-22/fills.csv``. A row for each
+    """A delivery of ``ingest`` landed as its next batch, whole or not at all: ``files``, each of its datasets' file by its
+    path, or a list of them, or in their place ``addresses``, by the address Snowflake reads one at itself, such as
+    ``@LANDING/2026-12-22/fills.csv``. ``rows``: how many rows a dataset's files were sent with, all together; with any other
+    number the load is refused. A row for each
     dataset: the batch it is, whether it had landed already, how many rows came and how many were added, changed or ended.
 
     ``request`` is the delivery's id: one that has landed lands nothing again, and is refused with other files. It is made
@@ -77,15 +84,19 @@ def load(
 
     Tables in a catalog are reached by DuckDB, signed in to it with the id and the secret in the environment variables that
     the model names. Once a load has landed, a warning says of a table whose small files could not be compacted, and why."""
-    held = {dataset: Path(path) for dataset, path in (files or {}).items()}
-    said = [{"dataset": dataset, "name": path.name, **_measured(path)} for dataset, path in held.items()]
-    there = [{"dataset": dataset, "address": address} for dataset, address in (addresses or {}).items()]
+    held = [(dataset, Path(path)) for dataset, given in (files or {}).items() for path in _each(given)]
+    said = [{"dataset": dataset, "name": path.name, **_measured(path)} for dataset, path in held]
+    there = [
+        {"dataset": dataset, "address": at} for dataset, given in (addresses or {}).items() for at in _each(given)
+    ]
     asked: dict[str, Any] = {"ingest": ingest, "files": [*said, *there], "mayBeEmpty": list(may_be_empty)}
+    if rows:
+        asked["rows"] = dict(rows)
     if request is not None:
         asked["request"] = request
     if attributes is not None:
         asked["attributes"] = dict(attributes)
-    by_digest = {file["digest"]: held[file["dataset"]] for file in said}
+    by_digest = {file["digest"]: path for file, (_, path) in zip(said, held, strict=True)}
     return _run(model, deployment, {"load": asked}, by_digest, opens, server)
 
 
@@ -193,6 +204,11 @@ def _landed(
     with session(connection, opens) as database:
         rows, unjoined = run_command(plan, database, files, compiler.file_lines(connection["databaseType"]))
     return rows, following, unjoined
+
+
+def _each(given: T | Sequence[T]) -> Sequence[T]:
+    """``given``, one path or address, or several."""
+    return [given] if isinstance(given, str | os.PathLike) else given
 
 
 def _measured(path: Path) -> dict[str, Any]:

@@ -76,17 +76,30 @@ final class CommandRequest {
     }
 
     private static DeploymentCommand load(Json.Obj load) {
-        only(load, "a load", "ingest", "files", "mayBeEmpty", "request", "attributes");
-        Map<String, DeploymentCommand.DatasetFile> files = new LinkedHashMap<>();
+        only(load, "a load", "ingest", "files", "rows", "mayBeEmpty", "request", "attributes");
+        Map<String, List<DeploymentCommand.DatasetFile>> files = new LinkedHashMap<>();
         for (Json.Node each : list(load, "a load", "files")) {
             Json.Obj file = object(each, "a load's file");
-            String dataset = text(file, "a load's file", "dataset");
-            if (files.put(dataset, file.has("address") ? located(file) : handed(file)) != null) {
-                throw new LiteV1Api.MalformedRequest("a load names two files for " + dataset);
+            files.computeIfAbsent(text(file, "a load's file", "dataset"), dataset -> new ArrayList<>()).add(file.has("address")
+                    ? located(file) : handed(file));
+        }
+        return new DeploymentCommand.Load(text(load, "a load", "ingest"), files, rows(load), mayBeEmpty(load, "a load"),
+                load.has("request") ? text(load, "a load", "request") : null, attributes(load, "a load"));
+    }
+
+    /** How many rows each dataset's files were sent with, where {@code load} says it. */
+    private static Map<String, Long> rows(Json.Obj load) {
+        Map<String, Long> rows = new LinkedHashMap<>();
+        if (load.has("rows")) {
+            Json.Obj said = object(load.get("rows"), "a load's rows");
+            for (String dataset : said.fields().keySet()) {
+                if (!(said.get(dataset) instanceof Json.Num n) || !n.isInteger() || n.longValue() < 0) {
+                    throw new LiteV1Api.MalformedRequest("a load's rows of " + dataset + " are no whole number of rows");
+                }
+                rows.put(dataset, n.longValue());
             }
         }
-        return new DeploymentCommand.Load(text(load, "a load", "ingest"), files, mayBeEmpty(load, "a load"),
-                load.has("request") ? text(load, "a load", "request") : null, attributes(load, "a load"));
+        return rows;
     }
 
     private static DeploymentCommand.DatasetFile located(Json.Obj file) {

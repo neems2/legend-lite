@@ -173,7 +173,7 @@ export type BatchAttributes = Readonly<Record<string, unknown>>;
 
 /**
  * A COMMAND ON A DEPLOYMENT, as the planner is asked for its plan (lite's API's deployment/plan): a load of an ingest's
- * files, a refresh of its views, or a deploy of the access points. A file is said by its name, its size and its SHA-256:
+ * files, all of a delivery's, one or more for each dataset, a refresh of its views, or a deploy of the access points. A file is said by its name, its size and its SHA-256:
  * the planner reads none. Or by its address, where the deployment's database reads it by itself (a Snowflake one, from a
  * path on a stage or a public s3:// address), with its SHA-256 where the caller has read it; and `sent` where the caller
  * put it there for this load alone, its lines checked: the load takes it away as it ends.
@@ -189,7 +189,9 @@ export type DeploymentCommand =
         /** One sent as a statement's text, written into `folder`, a name that no other sending has. */
         | { readonly dataset: string; readonly name: string; readonly size: number; readonly digest: string; readonly folder: string }
       )[];
-      /** The datasets whose snapshot may be empty, or have fewer rows than their ingest keeps. */
+      /** How many rows a dataset's files were sent with, all together, where the sender says it: any other number is refused. */
+      readonly rows?: Readonly<Record<string, number>>;
+      /** The datasets whose files may have no rows, or whose snapshot fewer than their ingest keeps. */
       readonly mayBeEmpty?: readonly string[];
       /** The delivery's id: made of its files' digests where none is said, and needed where one has none. */
       readonly request?: string;

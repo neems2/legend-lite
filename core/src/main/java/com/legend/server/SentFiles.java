@@ -86,7 +86,7 @@ final class SentFiles implements AutoCloseable {
         Map<String, Path> taken = new LinkedHashMap<>();
         if (command instanceof DeploymentCommand.Load load) {
             Map<Key, LiteV1Api.MalformedRequest> wanted = new LinkedHashMap<>();
-            load.files().forEach((dataset, file) -> {
+            load.files().forEach((dataset, files) -> files.forEach(file -> {
                 if (file instanceof DeploymentCommand.DatasetFile.AsText text) {
                     throw new LiteV1Api.MalformedRequest("the file " + text.ref().name() + " of " + dataset + " names a folder,"
                             + " which one that a page sends its database itself does: this server is sent its bytes");
@@ -97,7 +97,7 @@ final class SentFiles implements AutoCloseable {
                             + " of " + dataset + " is not here: send it first (PUT " + LegendHttpServer.FILES + ref.digest()
                             + "), once for each load of it"));
                 }
-            });
+            }));
             // none is taken where one is not here
             wanted.forEach((key, notHere) -> {
                 Kept its = kept.get(key);

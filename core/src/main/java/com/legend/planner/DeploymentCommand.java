@@ -61,9 +61,10 @@ public sealed interface DeploymentCommand {
         }
     }
 
-    /** A delivery's {@code files} landed as {@code ingest}'s next batch, as {@link HistoryPlanner#load} reads them; {@code
-     *  attributes}: what the batch says of itself ({@link BatchDocument}), or null. */
-    record Load(String ingest, Map<String, DatasetFile> files, Set<String> mayBeEmpty, @Nullable String request,
+    /** A delivery's {@code files}, those of each dataset by its name, landed as {@code ingest}'s next batch, as {@link
+     *  HistoryPlanner#load} reads them; {@code rows}: how many rows a dataset's were sent with, where the sender says it;
+     *  {@code attributes}: what the batch says of itself ({@link BatchDocument}), or null. */
+    record Load(String ingest, Map<String, List<DatasetFile>> files, Map<String, Long> rows, Set<String> mayBeEmpty, @Nullable String request,
             Json.@Nullable Obj attributes) implements DeploymentCommand {
     }
 
@@ -91,7 +92,7 @@ public sealed interface DeploymentCommand {
     static ExecutionPlan plan(ModelContext ctx, String deployment, DeploymentCommand command) {
         DeploymentPlanner.landable(ctx, deployment);
         return switch (command) {
-            case Load l -> HistoryPlanner.load(ctx, deployment, l.ingest(), l.files(), l.mayBeEmpty(), l.request(),
+            case Load l -> HistoryPlanner.load(ctx, deployment, l.ingest(), l.files(), l.rows(), l.mayBeEmpty(), l.request(),
                     l.attributes());
             case Deploy d -> AccessPointPlanner.deploy(ctx, deployment);
             case Refresh r -> HistoryPlanner.refresh(ctx, deployment, r.ingest(), r.mayBeEmpty(), r.attributes(),

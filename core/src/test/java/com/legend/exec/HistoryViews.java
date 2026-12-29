@@ -733,7 +733,7 @@ abstract class HistoryViews {
     static List<String> followed(HistoryLoads.Project p, String ingest) throws Exception {
         List<String> said = new ArrayList<>();
         for (DeploymentCommand.Follower f : DeploymentCommand.next(p.ctx, "t::Deployed", new DeploymentCommand.Load(ingest,
-                Map.of(), Set.of(), null, null)).commands()) {
+                Map.of(), Map.of(), Set.of(), null, null)).commands()) {
             p.run(f.command()).forEach(line -> said.add(f.name() + ": " + line.replace("\"", "").replaceFirst("^,{8}", "")));
         }
         return said.stream().sorted().toList();
@@ -849,7 +849,7 @@ abstract class HistoryViews {
         List<String> said = new ArrayList<>();
         List<String> failed = new ArrayList<>();
         DeploymentCommand.Next next = DeploymentCommand.next(p.ctx, "t::Deployed", new DeploymentCommand.Load("t::Feed",
-                Map.of(), Set.of(), null, null));
+                Map.of(), Map.of(), Set.of(), null, null));
         boolean landed = CommandRun.goOn(next.commands().stream().map(f -> new CommandRun.Follower(f.name(), f.after(),
                 () -> p.refresh(f.command().ingest()).forEach(line -> said.add(f.name() + ": " + line)))).toList(),
                 (name, why) -> {
