@@ -14,7 +14,7 @@
 
 import { QueryError } from './engine.ts';
 import { declaredSites } from './declared-raises.ts';
-import { RAISE, RAISE_COUNTS, RAISE_FORMS, RAISE_PICKS } from './generated/lite-raise.ts';
+import { RAISE, RAISE_COUNTS, RAISE_FORMS } from './generated/lite-raise.ts';
 
 /** A product raise a plan's statement made: its kind, and its words, worded from its site, as its message. A
  *  QueryError, as every failure of a send is. (Its `where`, a site's fixed text, went with PlanJson v60, stage B's BE,
@@ -71,21 +71,21 @@ export function failure(message: string, sql: string, options: { cause?: unknown
     return new PlanRaise(told.kind, sentence({ ...told, operands }), sql, options, operands);
   }
   if (raise.site === undefined) return new QueryError(raise.text, sql, options);
-  const [n, ...counts] = raise.site;
+  const [n, ...numbers] = raise.site;
   const site = sites?.[n - 1];
-  if (!site || counts.length !== (RAISE_COUNTS[site.kind] ?? 0)) {
+  const planned = site?.operands ?? [];
+  const counts = site ? RAISE_COUNTS[site.kind] ?? 0 : 0;
+  if (!site || numbers.length !== planned.filter((o) => 'oneOf' in o).length + counts) {
     return new QueryError(`the database raised ${raise.text}, which the statement does not declare`, sql, options);
   }
-  // the counts a raise sent are its site's last operands, or places in the list after its first
-  const planned = site.operands ?? [];
-  const first = planned.slice(0, planned.length - counts.length);
-  const operands = RAISE_PICKS.includes(site.kind) ? [...counts.map((at) => first[Number(at)]!), first[0]!]
-    : [...first, ...counts.map((integer) => ({ integer }))];
+  // the numbers a raise sent: the place of each operand that is one of several, then the counts, its site's last operands
+  const told = planned.slice(0, planned.length - counts).map((o) => ('oneOf' in o ? { string: (o['oneOf'] as readonly string[])[Number(numbers.shift()) - 1] } : o));
+  const operands = [...told, ...numbers.map((integer) => ({ integer }))];
   return new PlanRaise(site.kind, sentence({ ...site, operands }), sql, options, operands);
 }
 
 /** A site of a plan's statement as the tab reads it (PlanJson v60): its kind and its operands, each one key -- a literal
- *  by its Pure kind (string, integer, float, decimal, boolean, date, dateTime) or computed. */
+ *  by its Pure kind (string, integer, float, decimal, boolean, date, dateTime), oneOf several texts, or computed. */
 export interface RaiseSiteFacts {
   readonly kind: string;
   readonly operands?: readonly Readonly<Record<string, unknown>>[];

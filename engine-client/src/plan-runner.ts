@@ -352,7 +352,7 @@ type NamedValue =
 // name the `catalogs` its tables are in, which alone has any of these; refused by name here
 // 75 since 2026-12-29 (docs/designs/2026-12-29-lite-reads-a-product-as-it-is-deployed.md): a statement's site may be told by
 // the `codes` its database refuses it with (raised.ts)
-const PLAN_VERSION = 75;
+const PLAN_VERSION = 76;
 // the version a test's stand-in plan is written at (the doors' witnesses, engine-client/test/run-frame.test.ts); the
 // declaration above stays one line, as PlanVersionsAgreeTest reads it
 export { PLAN_VERSION };

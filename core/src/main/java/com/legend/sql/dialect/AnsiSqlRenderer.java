@@ -1697,13 +1697,16 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
         return sent(written);
     }
 
-    /** What a raise of {@code site} sends: its token; and behind it, of a kind that counts ({@link
-     *  com.legend.sql.RaiseKind#counts}), each count. */
+    /** What a raise of {@code site} sends: its token; and behind it the place of each operand that is one of several ({@link
+     *  com.legend.executionplan.Operand#oneOf}), and, of a kind that counts ({@link com.legend.sql.RaiseKind#counts}), each
+     *  count. */
     private static SqlExpr sent(RaiseSite site) {
         SqlExpr token = new SqlExpr.StringLit(com.legend.sql.RaiseKind.token(site.n()));
         List<SqlExpr> text = new java.util.ArrayList<>(List.of(token));
-        for (SqlExpr count : site.operands().subList(site.operands().size() - site.kind().counts(),
-                site.operands().size())) {
+        List<SqlExpr> numbers = new java.util.ArrayList<>(site.operands().stream().map(com.legend.executionplan.Operand::place)
+                .filter(java.util.Objects::nonNull).toList());
+        numbers.addAll(site.operands().subList(site.operands().size() - site.kind().counts(), site.operands().size()));
+        for (SqlExpr count : numbers) {
             text.add(new SqlExpr.StringLit(String.valueOf(com.legend.sql.RaiseKind.COUNT)));
             text.add(new SqlExpr.Cast(count, com.legend.sql.SqlType.Scalar.VARCHAR, SqlExpr.Reason.RAISE));
         }

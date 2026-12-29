@@ -1104,15 +1104,20 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
             this(n, kind, operands, List.of());
         }
 
-        /** This site as a raise of it said it, its last operands the {@code counts} the raise sent; or, of a kind that
-         *  {@link com.legend.sql.RaiseKind#picks}, what stands at them in the list after its first operand, and then that one. */
-        public Site counted(List<Long> counts) {
-            if (kind.picks()) {
-                List<Operand> list = operands.subList(1, operands.size() - counts.size());
-                return new Site(n, kind, java.util.stream.Stream.concat(counts.stream().map(at -> list.get(Math.toIntExact(at)
-                        - 1)), java.util.stream.Stream.of(operands.getFirst())).toList(), codes);
-            }
-            return ending(counts.stream().<Operand>map(Operand.Int::new).toList());
+        /** How many numbers a raise of this site sends: the place of each operand that is one of several, in their order, and
+         *  then its kind's counts. */
+        public int sends() {
+            return (int) operands.stream().filter(Operand.OneOf.class::isInstance).count() + kind.counts();
+        }
+
+        /** This site as a raise of it said it, with the {@code numbers} it sent ({@link #sends}): what is at each place, and
+         *  the counts, its last operands. */
+        public Site told(List<Long> numbers) {
+            java.util.Iterator<Long> next = numbers.iterator();
+            List<Operand> told = operands.stream().map(o -> o instanceof Operand.OneOf one ? new Operand.Text(one.names().get(
+                    Math.toIntExact(next.next()) - 1)) : o).toList();
+            return new Site(n, kind, told, codes).ending(java.util.stream.Stream.generate(next::next).limit(kind.counts())
+                    .<Operand>map(Operand.Int::new).toList());
         }
 
         /** This site as the database's refusal of its statement told it, in {@code words} of its own. */

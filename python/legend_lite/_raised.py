@@ -20,7 +20,6 @@ from typing import Any
 from ._type_facts import (
     RAISE_COUNTS,
     RAISE_FORMS,
-    RAISE_PICKS,
     RAISE_POSITION_SEP,
     RAISE_QUOTE_MARK,
     RAISE_SENTINEL,
@@ -88,7 +87,7 @@ def raised_words(message: str, statement: str, given: list[dict[str, Any]] | Non
     """The words of the raise inside a database's ``message``, as Java's runner reads one (RaisedErrors.unwrapped): the
     text between the first two sentinels, a source position before its separator dropped, a held quote restored; a
     site's token its planned words, read through the sites ``given`` with the statement, else those declared for
-    ``statement``, its last operands the counts the raise sent, or what stands at them in the list after its first; any other raised text (a user's ``fail`` message) as it is.
+    ``statement``, the raise's numbers in their places, each of a name among several and then the counts, its last operands; any other raised text (a user's ``fail`` message) as it is.
     None where ``message`` holds no raise: a database's own error, passed on as it is. A token the statement does not
     declare, or one with other counts than its kind sends, is refused by name (no default)."""
     first = message.find(RAISE_SENTINEL)
@@ -104,15 +103,17 @@ def raised_words(message: str, statement: str, given: list[dict[str, Any]] | Non
         return inner
     n = int(token.group(1))
     sites = _DECLARED.get(statement, []) if given is None else given
-    counts = token.group(2).split(",")[1:]
-    if n > len(sites) or len(counts) != RAISE_COUNTS.get(sites[n - 1]["kind"], 0):
+    numbers = [int(number) for number in token.group(2).split(",")[1:]]
+    site = sites[n - 1] if n <= len(sites) else {"kind": ""}
+    operands = site.get("operands") or []
+    counts = RAISE_COUNTS.get(site["kind"], 0)
+    if n > len(sites) or len(numbers) != sum("oneOf" in o for o in operands) + counts:
         declared = ", ".join(f"{RAISE_TOKEN}{s['n']} {s['kind']}" for s in sites) or "none"
         raise ValueError(f"the database raised {inner}, which the statement does not declare (it declares {declared})")
-    site = sites[n - 1]
-    operands = site.get("operands") or []
-    first = operands[: len(operands) - len(counts)]
-    picks = site["kind"] in RAISE_PICKS
-    told = [*(first[int(at)] for at in counts), first[0]] if picks else first + [{"integer": int(c)} for c in counts]
+    places = iter(numbers)
+    told = [
+        {"string": o["oneOf"][next(places) - 1]} if "oneOf" in o else o for o in operands[: len(operands) - counts]
+    ] + [{"integer": count} for count in places]
     return sentence({**site, "operands": told})
 
 

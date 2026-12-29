@@ -450,6 +450,7 @@ final class BigQueryBatchLanding extends LandingInOneText {
                 }
                 case Act.Own o -> rest.add(o);
                 case Act.Staged s -> rest.add(s);
+                case Act.Together t -> throw new IllegalStateException("several files of a dataset are refused as they are planned");
                 case Act.Asked a -> rest.add(a);
                 case Act.Copied c -> rest.add(c);
                 case Act.Found f -> throw new IllegalStateException("no load reads a file where it is on BigQuery");

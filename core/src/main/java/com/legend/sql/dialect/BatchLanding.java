@@ -120,25 +120,58 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
     /** A delivered file, by its name, and the whitespace its texts are read without. */
     public sealed interface Delivered {
 
-        String name();
+        Named name();
 
         Trim trim();
 
+        /** This, called {@code otherwise} in a refusal. */
+        default Delivered named(Named otherwise) {
+            return switch (this) {
+                case Csv csv -> new Csv(otherwise, csv.layout(), csv.dates(), csv.trim());
+                case Parquet parquet -> new Parquet(otherwise, parquet.vectorized(), parquet.trim());
+                case Json json -> new Json(otherwise, json.dates(), json.trim());
+            };
+        }
+
         /** A CSV file: how it is laid out, and how it writes each date and time column, by the column's name. */
-        record Csv(String name, Layout layout, Map<String, Written> dates, Trim trim) implements Delivered {
+        record Csv(Named name, Layout layout, Map<String, Written> dates, Trim trim) implements Delivered {
         }
 
         /** A Parquet file: its dataset's columns are among its own by their names, in any order, each holding values
          *  of its column's own kind; a column of any other name is not read. Its ingest may say which of a database's
          *  two readers of such files reads it ({@code vectorized}; null where it does not): a database with one reader
          *  has nothing to choose. */
-        record Parquet(String name, @Nullable Boolean vectorized, Trim trim) implements Delivered {
+        record Parquet(Named name, @Nullable Boolean vectorized, Trim trim) implements Delivered {
         }
 
         /** A JSON file: one object a line. A member of a column's name is that column's value, in any order, and a
          *  member of any other name is not read. Each value is of its column's kind, or, in a column of numbers or of
          *  booleans, a text that writes one; a date and a time is a text, written as {@code dates} says of its column. */
-        record Json(String name, Map<String, Written> dates, Trim trim) implements Delivered {
+        record Json(Named name, Map<String, Written> dates, Trim trim) implements Delivered {
+        }
+    }
+
+    /** What a file is called in a refusal of it: its one name; or, of rows read of several files at once, the name of
+     *  {@code names} at the {@code place}, from 1, that each row says it came from. */
+    public record Named(List<String> names, @Nullable SqlExpr place) {
+        public Named {
+            names = List.copyOf(names);
+        }
+
+        public static Named of(String name) {
+            return new Named(List.of(name), null);
+        }
+
+        /** The name of a file read by itself. */
+        public String only() {
+            if (place != null) {
+                throw new IllegalStateException("one of several files: " + names);
+            }
+            return names.getFirst();
+        }
+
+        SqlExpr told() {
+            return place == null ? new SqlExpr.StringLit(only()) : com.legend.executionplan.Operand.oneOf(names, place);
         }
     }
 
@@ -382,8 +415,17 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
 
     /** A raise of {@code kind}, its {@code facts} the model's own words. */
     final String raise(RaiseKind kind, String... facts) {
-        return dialect.newWriter().expr(SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(kind,
-                Arrays.stream(facts).<SqlExpr>map(SqlExpr.StringLit::new).toList())), 0).text();
+        return raise(kind, Stream.empty(), facts);
+    }
+
+    /** {@link #raise(RaiseKind, String...)} of {@code file}, its first fact. */
+    final String raise(RaiseKind kind, Named file, String... facts) {
+        return raise(kind, Stream.of(file.told()), facts);
+    }
+
+    private String raise(RaiseKind kind, Stream<SqlExpr> first, String... facts) {
+        return dialect.newWriter().expr(SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(kind, Stream.concat(first,
+                Arrays.stream(facts).map(SqlExpr.StringLit::new)).toList())), 0).text();
     }
 
     /** {@code table}'s name as its statements write it. */
@@ -616,7 +658,7 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
 
     /** {@code value} where {@code holds}, else the refusal by {@code kind} of what {@code file} holds in {@code c}. */
     final String either(String holds, String value, SqlDdl.Column c, Delivered file, RaiseKind kind, String... facts) {
-        return either(holds, value, c, raise(kind, Stream.concat(Stream.of(file.name(), c.name()), Arrays.stream(facts))
+        return either(holds, value, c, raise(kind, file.name(), Stream.concat(Stream.of(c.name()), Arrays.stream(facts))
                 .toArray(String[]::new)));
     }
 

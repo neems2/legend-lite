@@ -231,7 +231,7 @@ class SnowflakeBatchLanding extends LandingInOneText {
     public List<RenderedStatement> enters(@Nullable Needed in, List<Sent> files) {
         String made = files.stream().map(Sent::file).filter(Delivered.Parquet.class::isInstance).findFirst().map(f ->
                 "CREATE OR REPLACE TEMPORARY FILE FORMAT " + PARQUET_NAMED + " " + parquet((Delivered.Parquet) f) + "; ")
-                .orElse("") + files.stream().map(this::made).collect(Collectors.joining());
+                .orElse("") + files.stream().map(this::made).distinct().collect(Collectors.joining());
         RenderedStatement enters = dialect.collectingRaises(() -> new RenderedStatement("BEGIN " + (in == null ? usesTheDefault()
                 : unless(uses(in.what().table()), "SELECT " + undeployed(in) + "; ")) + made + "END", List.of()));
         return files.stream().anyMatch(f -> f.at() != null && f.at().url().startsWith("@~/" + OWN_FOLDER + "/"))
@@ -351,11 +351,17 @@ class SnowflakeBatchLanding extends LandingInOneText {
     @Override
     public String place(Sent file) {
         HostOperation.Location.Url at = file.at();
-        return at == null ? "@" + stage(file) : onAStage(at) ? at.url().substring(0, nameAt(at)) : "@" + stage(file) + "/";
+        return at == null ? "@" + stage(file) + (file.place() == null ? "" : "/" + file.place()) : onAStage(at) ? at.url().substring(0, nameAt(at)) : "@" + stage(file) + "/";
     }
 
     private String stage(Sent file) {
-        return dialect.storedName(file.as(), false);
+        // a dataset's files are sent to one, each to a folder of its own; one that is read where it is has its own
+        return dialect.storedName(file.as() + (file.place() == null || file.at() == null ? "" : "_" + file.place()), false);
+    }
+
+    /** Where every read of {@code sent} finds it, and no other whose folder's name begins as its own does. */
+    private String folder(Sent sent) {
+        return place(sent) + (sent.at() == null && sent.place() != null ? "/" : "");
     }
 
     /** The name in its {@link #place} of a file that is read where it is. A path is to the database the start of a name, so
@@ -434,6 +440,7 @@ class SnowflakeBatchLanding extends LandingInOneText {
             case Act.Found f -> found(f.sent());
             case Act.Header h -> header(h.sent());
             case Act.Staged s -> staged(s);
+            case Act.Together t -> together(t);
             case Act.Copied c -> copy(c.sent(), named(c.table()), c.sent().columns(), c.beside());
             case Act.There t -> there(t.needed());
             case Act.Own o -> dialect.render(o.table()) + " ";
@@ -557,7 +564,7 @@ class SnowflakeBatchLanding extends LandingInOneText {
                         .append(literal(types(held))).append(") THEN 1 END) = 0 THEN ")
                         .append(raise(RaiseKind.FILE_NOT_AS_DECLARED, sent.file().name(), c.name(), held.words));
             }
-            return check.append(" ELSE NULL END FROM TABLE(INFER_SCHEMA(LOCATION => ").append(literal(place(sent)))
+            return check.append(" ELSE NULL END FROM TABLE(INFER_SCHEMA(LOCATION => ").append(literal(folder(sent)))
                     .append(at == null ? "" : ", FILES => (" + literal(name(at)) + ")")
                     .append(", FILE_FORMAT => ").append(literal(PARQUET_NAMED)).append(")); ").toString();
         }
@@ -592,25 +599,9 @@ class SnowflakeBatchLanding extends LandingInOneText {
      *  {@code beside}. A row with a value too many or too few is refused as its first value is read. {@code FORCE}: it leaves
      *  out a file it has read into the table before, which may be sent again on purpose. */
     private String copy(Sent sent, String table, List<SqlDdl.Column> columns, List<SqlSelect.Projection> beside) {
-        List<String> into = new ArrayList<>();
-        List<String> values = new ArrayList<>();
-        for (int i = 1; i <= columns.size(); i++) {
-            SqlDdl.Column c = columns.get(i - 1);
-            into.add(dialect.ddlIdentifier(c.name(), c.declaredQuoted()));
-            switch (sent.file()) {
-                case Delivered.Parquet file -> values.add(held(c, "$1:" + dialect.delimited(c.name()), file));
-                case Delivered.Json file -> {
-                    String value = member(c, "$1:" + dialect.delimited(c.name()), file);
-                    values.add(i > 1 ? value : "CASE WHEN TYPEOF($1) <> 'OBJECT' THEN " + typed(raise(
-                            RaiseKind.FILE_LINE_NOT_AN_OBJECT, file.name()), c) + " ELSE " + value + " END");
-                }
-                case Delivered.Csv file -> {
-                    String value = value(c, trimmed(c, "NULLIF($" + i + ", '')", file), file);
-                    values.add(i > 1 ? value : either("$" + columns.size() + " IS NOT NULL AND $" + (columns.size() + 1)
-                            + " IS NULL", value, c, raise(RaiseKind.FILE_ROW_WIDTH_DIFFERS, file.name())));
-                }
-            }
-        }
+        List<String> into = new ArrayList<>(columns.stream().map(c -> dialect.ddlIdentifier(c.name(), c.declaredQuoted()))
+                .toList());
+        List<String> values = values(sent.file(), columns, "$");
         for (SqlSelect.Projection b : beside) {
             into.add(dialect.ddlIdentifier(Objects.requireNonNull(b.outputName()), false));
             values.add(dialect.newWriter().expr(b.expr(), 0).text());
@@ -620,6 +611,80 @@ class SnowflakeBatchLanding extends LandingInOneText {
                 + (at == null ? place(sent) + ")" : literal(place(sent)) + ") FILES = (" + literal(name(at)) + ")")
                 + " FILE_FORMAT = (" + format(sent, sent.file() instanceof Delivered.Csv csv ? csv.layout().header() : 0)
                 + ") ON_ERROR = ABORT_STATEMENT FORCE = TRUE; " + (at == null ? "" : stillFound(sent));
+    }
+
+    /** What a row of {@code file} has for each of {@code columns}, converted: its cells are {@code cell} and their places. */
+    private List<String> values(Delivered file, List<SqlDdl.Column> columns, String cell) {
+        List<String> values = new ArrayList<>();
+        for (int i = 1; i <= columns.size(); i++) {
+            SqlDdl.Column c = columns.get(i - 1);
+            switch (file) {
+                case Delivered.Parquet parquet -> values.add(held(c, cell + "1:" + dialect.delimited(c.name()), parquet));
+                case Delivered.Json json -> {
+                    String value = member(c, cell + "1:" + dialect.delimited(c.name()), json);
+                    values.add(i > 1 ? value : "CASE WHEN TYPEOF(" + cell + "1) <> 'OBJECT' THEN " + typed(raise(
+                            RaiseKind.FILE_LINE_NOT_AN_OBJECT, json.name()), c) + " ELSE " + value + " END");
+                }
+                case Delivered.Csv csv -> {
+                    String value = value(c, trimmed(c, "NULLIF(" + cell + i + ", '')", csv), csv);
+                    values.add(i > 1 ? value : either(cell + columns.size() + " IS NOT NULL AND " + cell + (columns.size() + 1)
+                            + " IS NULL", value, c, raise(RaiseKind.FILE_ROW_WIDTH_DIFFERS, csv.name())));
+                }
+            }
+        }
+        return values;
+    }
+
+    /** A dataset's files read as they are by one {@code COPY} for each place they are at, which reads them side by side, each
+     *  row beside its file's place; and then their headers asked, and their rows converted. A {@code COPY} that raises tells
+     *  nothing of a row that it also asks where it is from, so it converts nothing. */
+    private String together(Act.Together t) {
+        Sent first = t.files().getFirst();
+        List<SqlDdl.Column> columns = first.columns();
+        boolean csv = t.file() instanceof Delivered.Csv;
+        boolean named = t.file() instanceof Delivered.Csv c && c.layout().named();
+        int cells = csv ? columns.size() + 1 : 1;
+        String read = dialect.storedName(first.as() + "_read", false);
+        String cell = name(new SqlDdl.Column("r", true, new SqlDdl.ColumnType.Plain(SqlDdl.ColumnType.Kind.VARCHAR), false,
+                false)) + ".C";
+        StringBuilder sql = new StringBuilder("CREATE TEMPORARY TABLE " + read + " (\"__file\" INTEGER, N INTEGER, "
+                + IntStream.rangeClosed(1, cells).mapToObj(i -> "C" + i + (csv ? " VARCHAR" : " VARIANT")).collect(
+                        Collectors.joining(", ")) + "); ");
+        int header = t.file() instanceof Delivered.Csv c && !named ? c.layout().header() : 0;
+        Map<String, List<Sent>> places = t.files().stream().collect(Collectors.groupingBy(s -> s.at() == null ? "" : place(s)
+                + (s.own() ? " own" : ""), java.util.LinkedHashMap::new, Collectors.toList()));
+        for (List<Sent> there : places.values()) {
+            Sent one = there.getFirst();
+            String which = one.at() == null ? "SPLIT_PART(METADATA$FILENAME, '/', 1)" : "CASE SPLIT_PART(METADATA$FILENAME, '/',"
+                    + " -1)" + there.stream().map(s -> " WHEN " + literal(name(Objects.requireNonNull(s.at()))) + " THEN "
+                            + s.place()).collect(Collectors.joining()) + " END";
+            sql.append("COPY INTO ").append(read).append(" FROM (SELECT ").append(which).append(", METADATA$FILE_ROW_NUMBER, ")
+                    .append(IntStream.rangeClosed(1, cells).mapToObj(i -> "$" + i).collect(Collectors.joining(", ")))
+                    .append(" FROM ").append(one.at() == null ? "@" + stage(one) + ")" : literal(place(one)) + ") FILES = ("
+                            + there.stream().map(s -> literal(name(Objects.requireNonNull(s.at())))).collect(
+                                    Collectors.joining(", ")) + ")")
+                    .append(" FILE_FORMAT = (").append(format(one, header)).append(") ON_ERROR = ABORT_STATEMENT; ");
+        }
+        t.files().stream().filter(s -> s.at() != null).map(this::stillFound).forEach(sql::append);
+        String from = " FROM " + read + " AS " + cell.substring(0, cell.length() - 2);
+        if (named) {
+            // a file that is sent in parts has its header in each
+            sql.append("SELECT ").append(raise(RaiseKind.FILE_HEADER_DIFFERS, t.file().name(), columns.stream().map(
+                    SqlDdl.Column::name).collect(Collectors.joining(", ")))).append(from).append(" WHERE N = 1 AND NOT COALESCE(")
+                    .append(IntStream.rangeClosed(1, columns.size()).mapToObj(i -> cell + i + " = " + literal(columns.get(i - 1)
+                            .name())).collect(Collectors.joining(" AND "))).append(" AND ").append(cell).append(cells)
+                    .append(" IS NULL, FALSE) ORDER BY 1 LIMIT 1; ");
+        }
+        List<String> values = values(t.file(), columns, cell);
+        Digest compared = t.digest();
+        String names = columns.stream().map(this::name).collect(Collectors.joining(", "));
+        String rows = "SELECT " + IntStream.range(0, columns.size()).mapToObj(i -> values.get(i) + " AS " + name(columns.get(
+                i))).collect(Collectors.joining(", ")) + ", \"__file\"" + from + (named ? " WHERE N > 1" : "");
+        String digest = compared == null ? "" : md5(compared.of());
+        return (digest.contains(DIGITS) ? MAKE_DIGITS : "") + sql + dialect.render(t.rows()) + " INSERT INTO " + named(t.rows())
+                + " (" + names + ", " + dialect.ddlIdentifier(t.which(), true) + (compared == null ? "" : ", " + name(
+                        compared.column())) + ") " + (compared == null ? rows : "SELECT v.*, " + digest + " FROM (" + rows
+                                + ") v") + "; DROP TABLE " + read + "; ";
     }
 
     /** {@code cell}, a Parquet file's value, as {@code c}'s: a text no longer than its column, a whole number within its

@@ -85,12 +85,12 @@ public final class RaisedErrors {
         if (sent == null) {
             return null;
         }
-        if (sent.site() > sites.size() || sites.get(sent.site() - 1).kind().counts() != sent.counts().size()) {
+        if (sent.site() > sites.size() || sites.get(sent.site() - 1).sends() != sent.numbers().size()) {
             throw new IllegalStateException("the database raised " + text + ", which the statement does not declare"
                     + " (it declares " + sites.stream().map(s -> com.legend.sql.RaiseKind.token(s.n()) + " "
                     + s.kind()).toList() + ")");
         }
-        return sites.get(sent.site() - 1).counted(sent.counts());
+        return sites.get(sent.site() - 1).told(sent.numbers());
     }
 
     /** A failure that IS a raise (pure's own error, its text the platform's: the sentinel envelope unwrapped), told by

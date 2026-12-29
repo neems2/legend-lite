@@ -21,6 +21,7 @@ import com.legend.executionplan.Connection;
 import com.legend.executionplan.ConnectionSpecification;
 import com.legend.executionplan.DataRef;
 import com.legend.executionplan.ExecutionPlan;
+import com.legend.executionplan.Operand;
 import com.legend.json.Json;
 import com.legend.lowering.EqSame;
 import com.legend.model.ConnectionDefinition;
@@ -205,9 +206,9 @@ public final class HistoryPlanner {
                     BatchLanding.Layout layout = written != null && noByte(file) ? new BatchLanding.Layout(written.delimiter(),
                             written.quote(), written.escape(), 0, false) : written;
                     BatchLanding.Delivered delivered = layout != null
-                            ? new BatchLanding.Delivered.Csv(as, layout, dates, cleaning.trim())
-                            : kind.equals("JSON") ? new BatchLanding.Delivered.Json(as, dates, cleaning.trim())
-                                    : new BatchLanding.Delivered.Parquet(as, Objects.requireNonNull(
+                            ? new BatchLanding.Delivered.Csv(BatchLanding.Named.of(as), layout, dates, cleaning.trim())
+                            : kind.equals("JSON") ? new BatchLanding.Delivered.Json(BatchLanding.Named.of(as), dates, cleaning.trim())
+                                    : new BatchLanding.Delivered.Parquet(BatchLanding.Named.of(as), Objects.requireNonNull(
                                             declared.ingest().readMode().format()).scanned().useVectorizedScanner(),
                                             cleaning.trim());
                     DataRef.Format format = layout != null ? new DataRef.Csv(layout.delimiter(), layout.quote(),
@@ -887,9 +888,9 @@ public final class HistoryPlanner {
             this(table, beside, name, staged, from, change, order, straight, cleaning, sentWith, null);
         }
 
-        /** This, of one file, as the one at {@code place} among its dataset's: it is read into a table of its own. */
+        /** This, of one file, as the one at {@code place} among its dataset's. */
         Landing part(int place) {
-            return new Landing(table, beside, name, staged + "_f" + place, from, change, order, straight, cleaning, null,
+            return new Landing(table, beside, name, staged, from, change, order, straight, cleaning, null,
                     place);
         }
 
@@ -933,9 +934,9 @@ public final class HistoryPlanner {
         /** That file, as a batch of one text has it. */
         LandingInOneText.Sent sent() {
             return switch (file()) {
-                case DatasetFile.Handed handed -> new LandingInOneText.Sent(arrived(), delivered(), brought(), null, false);
-                case DatasetFile.AsText text -> new LandingInOneText.Sent(arrived(), delivered(), brought(), put().at(), true);
-                case DatasetFile.Located located -> new LandingInOneText.Sent(arrived(), delivered(), brought(),
+                case DatasetFile.Handed handed -> new LandingInOneText.Sent(gathered(), place, delivered(), brought(), null, false);
+                case DatasetFile.AsText text -> new LandingInOneText.Sent(gathered(), place, delivered(), brought(), put().at(), true);
+                case DatasetFile.Located located -> new LandingInOneText.Sent(gathered(), place, delivered(), brought(),
                         new HostOperation.Location.Url(located.at().url()), located.sent());
             };
         }
@@ -957,10 +958,15 @@ public final class HistoryPlanner {
             return told;
         }
 
-        /** The name of what its files' rows are in as they came: where its rows are cleaned, a table they are taken from on
-         *  their way to {@link #staged}. */
+        /** The name of what its rows are in as they came: of one file among several, a table of its own. */
         String arrived() {
-            return cleaning.ofRows() && place == null ? staged + "_all" : staged;
+            return place == null ? gathered() : staged + "_f" + place;
+        }
+
+        /** The name of what its dataset's rows are in as they came: where they are cleaned, a table they are taken from on their
+         *  way to {@link #staged}. */
+        String gathered() {
+            return cleaning.ofRows() ? staged + "_all" : staged;
         }
 
         /** What it stages, as columns of a table of the session's own that names each as written and has no key: a key
@@ -1000,9 +1006,13 @@ public final class HistoryPlanner {
 
         /** What it changes among the periods its table keeps. */
         Timeline timeline(@Nullable SqlExpr earliest) {
+            return timeline(earliest, Batch.read(Batch.temporary(staged, List.of()), "s"));
+        }
+
+        Timeline timeline(@Nullable SqlExpr earliest, SqlSource rows) {
             Change.Milestoned m = (Change.Milestoned) change;
             Dated dated = Objects.requireNonNull(m.dated());
-            return new Timeline(Batch.kept(this), name, Batch.read(Batch.temporary(staged, List.of()), "s"), own(), key(),
+            return new Timeline(Batch.kept(this), name, rows, own(), key(),
                     dated.holds(), dated.day(), m.deletes(), dated.keepsDays() ? Batch.said(this) : null, dated.says(),
                     scope(m), earliest);
         }
@@ -1925,7 +1935,7 @@ public final class HistoryPlanner {
                 Landing same = given.putIfAbsent(Objects.requireNonNullElse(f.sha256(), name(f.file())), f);
                 return same == null ? Stream.of() : Stream.of(new SqlExpr.Case.When(and(numbered(), hasRows(f)),
                         SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.FILE_GIVEN_TWICE, List.of(text(
-                                same.delivered().name()), text(f.delivered().name()), text(l.table().table()))))));
+                                same.delivered().name().only()), text(f.delivered().name().only()), text(l.table().table()))))));
             });
         }
 
@@ -1943,7 +1953,7 @@ public final class HistoryPlanner {
         }
 
         /** {@code l}'s files, each in a table of its own, put into the one their rows are landed from. */
-        final void gather(Landing l) {
+        private void gather(Landing l) {
             make(temporary(l.arrived(), l.waiting()));
             List<String> names = l.waiting().stream().map(SqlDdl.Column::name).toList();
             for (Landing f : l.files()) {
@@ -1968,17 +1978,17 @@ public final class HistoryPlanner {
                             SqlSelect.SortKey.asc(inner("w", "a")), SqlSelect.SortKey.asc(inner("w", "b")))).withLimit(1L), "k",
                     null);
             SqlExpr key = text(keyed(l));
+            List<String> names = all.each().stream().map(f -> f.delivered().name().only()).toList();
             List<SqlExpr.Case.When> why = new ArrayList<>();
             for (Landing f : all.each()) {
                 why.add(new SqlExpr.Case.When(and(EqSame.ofThePlansOwn(inner("k", "a"), inner("k", "b")),
                         EqSame.ofThePlansOwn(inner("k", "a"), new SqlExpr.IntLit(Objects.requireNonNull(f.place())))),
                         SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.FILE_KEY_TWICE, List.of(text(
-                                f.delivered().name()), key)))));
+                                f.delivered().name().only()), key)))));
             }
             why.add(new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.LESS, inner("k", "a"), inner("k", "b")), SqlExpr.Call.of(
-                    SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.FILES_KEY_TWICE, Stream.concat(Stream.concat(Stream.of(key),
-                            all.each().stream().map(f -> text(f.delivered().name()))), Stream.of(inner("k", "a"), inner("k",
-                                    "b"))).toList()))));
+                    SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.FILES_KEY_TWICE, List.of(Operand.oneOf(names, inner("k", "a")),
+                            Operand.oneOf(names, inner("k", "b")), key)))));
             ask(select(first, null, List.of(value("refused", SqlType.Scalar.VARCHAR, new SqlExpr.Case(why, null,
                     SqlExpr.Reason.RAISE)))));
         }
@@ -2000,7 +2010,7 @@ public final class HistoryPlanner {
             SqlExpr dataset = text(l.table().table());
             return switch (l.from()) {
                 case Source.Delivered file -> SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.FILE_EMPTY, List.of(
-                        text(file.read().name()), dataset)));
+                        text(file.read().name().only()), dataset)));
                 case Source.View view -> SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.SNAPSHOT_EMPTY, List.of(
                         dataset)));
                 case Source.Files all -> throw new IllegalStateException("each file is asked by itself");
@@ -2123,7 +2133,7 @@ public final class HistoryPlanner {
         }
 
         private Timeline timeline(Landing l) {
-            return l.timeline(earliest(l));
+            return l.timeline(earliest(l), staged(l));
         }
 
         /** {@code temporary}, a table of the session's own, has just been filled. */
@@ -2154,7 +2164,7 @@ public final class HistoryPlanner {
 
         private static SqlExpr raised(RaiseKind why, Landing l) {
             String whose = switch (l.from()) {
-                case Source.Delivered file -> "the file '" + file.read().name() + "'";
+                case Source.Delivered file -> "the file '" + file.read().name().only() + "'";
                 case Source.Files all -> "the files of " + l.table().table();
                 case Source.View view -> "the view " + l.table().table();
             };
@@ -2315,7 +2325,7 @@ public final class HistoryPlanner {
                             List.of()), new SqlExpr.IntLit(1)));
             // whose rows they are: the file's, by its name; a view's, by its table's
             RaiseKind kind = l.from() instanceof Source.View ? RaiseKind.VIEW_KEY_TWICE : RaiseKind.FILE_KEY_TWICE;
-            String whose = l.from() instanceof Source.View ? l.table().table() : l.delivered().name();
+            String whose = l.from() instanceof Source.View ? l.table().table() : l.delivered().name().only();
             return Stream.of(new SqlExpr.Case.When(new SqlExpr.Exists(twice), SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(
                     kind, List.of(text(whose), text(keyed(l)))))));
         }
@@ -2360,7 +2370,7 @@ public final class HistoryPlanner {
         private SqlExpr.Case.When landedAlready(Landing l) {
             return new SqlExpr.Case.When(and(and(numbered(), hasRows(l)), new SqlExpr.Exists(select(read(metadata, "m"),
                     itsFile(l), List.of(one())))), SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(
-                            RaiseKind.FILE_LANDED_ALREADY, List.of(text(l.delivered().name()), text(l.table().table())))));
+                            RaiseKind.FILE_LANDED_ALREADY, List.of(text(l.delivered().name().only()), text(l.table().table())))));
         }
 
         /** The batch {@code l}'s one file landed in last, as {@code f}. */
@@ -3024,7 +3034,7 @@ public final class HistoryPlanner {
             twiceAmong(l);
             asSent(l);
             if (l.files().size() > 1) {
-                l.files().forEach(f -> drop(f.staged()));
+                l.files().forEach(f -> drop(f.arrived()));
             }
             keep(l);
             if (l.dated() != null) {
@@ -3065,7 +3075,7 @@ public final class HistoryPlanner {
 
         @Override
         SqlSource staged(Landing l) {
-            return read(temporary(l.staged(), List.of()), "s");
+            return read(temporary(l.place() == null ? l.staged() : l.arrived(), List.of()), "s");
         }
 
         private static SqlSource batch() {
@@ -3307,14 +3317,7 @@ public final class HistoryPlanner {
         /** {@code l}'s files checked, and their rows read into the session where they wait there. */
         private void read(Landing l) {
             if (l.from() instanceof Source.Files all) {
-                all.each().forEach(this::read);
-                gather(l);
-                if (l.cleaning().ofRows()) {
-                    waiting(l);
-                }
-                if (l.dated() != null) {
-                    make(changed(l));
-                }
+                together(l, all.each());
                 return;
             }
             if (l.sent().at() != null) {
@@ -3333,6 +3336,28 @@ public final class HistoryPlanner {
                 }
             }
             if (l.dated() != null && l.place() == null) {
+                make(changed(l));
+            }
+        }
+
+        /** {@code l}'s {@code files} checked, and read at once into the one table their rows are landed from. */
+        private void together(Landing l, List<Landing> files) {
+            for (Landing f : files) {
+                if (f.sent().at() != null) {
+                    acts.add(new LandingInOneText.Act.Found(f.sent()));
+                }
+                if (f.delivered() instanceof BatchLanding.Delivered.Parquet) {
+                    acts.add(new LandingInOneText.Act.Header(f.sent()));
+                }
+            }
+            BatchLanding.Named any = new BatchLanding.Named(files.stream().map(f -> f.delivered().name().only()).toList(),
+                    LandingInOneText.Act.Together.ROW);
+            acts.add(new LandingInOneText.Act.Together(files.stream().map(Landing::sent).toList(), files.getFirst().delivered()
+                    .named(any), temporary(l.arrived(), l.waiting()), l.digest(), FILE));
+            if (l.cleaning().ofRows()) {
+                waiting(l);
+            }
+            if (l.dated() != null) {
                 make(changed(l));
             }
         }
@@ -3395,6 +3420,12 @@ public final class HistoryPlanner {
 
         @Override
         SqlSource staged(Landing l) {
+            if (l.place() != null) {
+                SqlSource all = read(temporary(l.gathered(), List.of()), "s");
+                return new SqlSource.Subselect(select(all, EqSame.ofThePlansOwn(staged(FILE), new SqlExpr.IntLit(l.place())),
+                        l.waiting().stream().map(c -> new SqlSelect.Projection(staged(c.name()), c.name(), null)).toList()), "s",
+                        null);
+            }
             return l.waits() ? read(temporary(l.staged(), List.of()), "s") : its(l);
         }
 

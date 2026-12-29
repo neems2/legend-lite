@@ -44,7 +44,26 @@ public sealed interface Operand {
         if (e instanceof com.legend.sql.SqlExpr.TimestampLit t) {
             return new Instant(t.iso());
         }
-        return Computed.IT;
+        java.util.List<String> names = names(e);
+        return names != null ? new OneOf(names) : Computed.IT;
+    }
+
+    /** One of {@code names}, the one at {@code place}, from 1, as a raise's operand: the statement sends the place alone. */
+    static com.legend.sql.SqlExpr oneOf(java.util.List<String> names, com.legend.sql.SqlExpr place) {
+        return com.legend.sql.SqlExpr.Call.of(com.legend.sql.SqlFn.LIST_GET, new com.legend.sql.SqlExpr.ArrayLit(names.stream()
+                .<com.legend.sql.SqlExpr>map(com.legend.sql.SqlExpr.StringLit::new).toList()), place);
+    }
+
+    /** The place that a statement sends of {@code e}, an operand made by {@link #oneOf}; null of any other. */
+    static com.legend.sql.@com.legend.base.Nullable SqlExpr place(com.legend.sql.SqlExpr e) {
+        return names(e) == null ? null : ((com.legend.sql.SqlExpr.Call) e).args().get(1);
+    }
+
+    private static java.util.@com.legend.base.Nullable List<String> names(com.legend.sql.SqlExpr e) {
+        return e instanceof com.legend.sql.SqlExpr.Call c && c.fn() == com.legend.sql.SqlFn.LIST_GET
+                && c.args().get(0) instanceof com.legend.sql.SqlExpr.ArrayLit list && list.elements().stream().allMatch(
+                        com.legend.sql.SqlExpr.StringLit.class::isInstance) ? list.elements().stream().map(s ->
+                                ((com.legend.sql.SqlExpr.StringLit) s).value()).toList() : null;
     }
 
     /** A text literal: a label, a type's name, a bound, a value the query wrote. */
@@ -116,6 +135,19 @@ public sealed interface Operand {
         @Override
         public String key() {
             return "dateTime";
+        }
+    }
+
+    /** One of the {@code names} that the plan holds, a delivery's files: the raise sends which, by its place from 1, so that no
+     *  name comes from the database. */
+    record OneOf(java.util.List<String> names) implements Operand {
+        public OneOf {
+            names = java.util.List.copyOf(names);
+        }
+
+        @Override
+        public String key() {
+            return "oneOf";
         }
     }
 

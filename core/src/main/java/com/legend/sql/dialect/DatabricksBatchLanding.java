@@ -330,6 +330,7 @@ final class DatabricksBatchLanding extends LandingInOneText {
             case Act.Found f -> found(f.sent());
             case Act.Header h -> header(h.sent());
             case Act.Staged s -> staged(s);
+            case Act.Together t -> throw new IllegalStateException("several files of a dataset are refused as they are planned");
             case Act.There t -> there(t.needed());
             case Act.Own o -> made(o.table());
             case Act.Asked a -> asking(dialect.renderInline(a.query()));

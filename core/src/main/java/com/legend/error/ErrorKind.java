@@ -215,7 +215,7 @@ public enum ErrorKind implements ErrorCode {
     /** [the file, the other, the dataset]: lite's own. */
     FILE_GIVEN_TWICE(Form.of(3, "the files '%1$s' and '%2$s' of %3$s are the same file: give it once")),
     /** [the file, the other, the key's columns]: lite's own. */
-    FILES_KEY_TWICE(Form.any("the files '%1$s' and '%2$s' have rows with the same %3$s")),
+    FILES_KEY_TWICE(Form.of(3, "the files '%1$s' and '%2$s' have rows with the same %3$s")),
     /** [the dataset, the rows sent, the rows there are]: lite's own. */
     FILES_ROWS_DIFFER(Form.of(3, "the files of %1$s have %3$s rows, and %2$s were sent")),
     /** [the file, the dataset]: lite's own. */

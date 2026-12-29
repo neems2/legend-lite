@@ -145,8 +145,8 @@ public enum RaiseKind {
     FILE_EMPTY,
     /** Two files of one delivery of a dataset that are the same file, and have rows. Operands: the two, and the dataset. */
     FILE_GIVEN_TWICE,
-    /** Two files of a delivery that have rows of one key. Operands: the two, which the database says ({@link #picks}), and
-     *  the key's columns. */
+    /** Two files of a delivery that have rows of one key. Operands: the two, each one of them all, and the key's
+     *  columns. */
     FILES_KEY_TWICE,
     /** A delivery's files that have another number of rows than their sender says. Operands: the dataset, how many were
      *  sent, and, counted ({@link #counts}), how many there are. */
@@ -244,14 +244,7 @@ public enum RaiseKind {
      *  whole numbers, no row's data. A raise sends no other value the database computed (register S389), and no other
      *  kind sends any. */
     public int counts() {
-        return this == FILES_ROWS_DIFFER ? 1 : this == SNAPSHOT_TOO_SMALL || this == FILES_KEY_TWICE ? 2 : 0;
-    }
-
-    /** Whether the counts it sends are places, from 1, in the list that its site has after its first operand: what is there
-     *  is told in their place, and then the first. So the database says which of a delivery's files it means, and sends no
-     *  name. */
-    public boolean picks() {
-        return this == FILES_KEY_TWICE;
+        return this == FILES_ROWS_DIFFER ? 1 : this == SNAPSHOT_TOO_SMALL ? 2 : 0;
     }
 
     /** What parts the counts a raise sends from its token and from one another. */
@@ -260,10 +253,10 @@ public enum RaiseKind {
     private static final java.util.regex.Pattern SENT = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(
             TOKEN) + "[1-9][0-9]{0,8}(?:" + COUNT + "[0-9]{1,18})*");
 
-    /** What a raise's text says: the site its token names, and the counts behind it. */
-    public record Sent(int site, java.util.List<Long> counts) {
+    /** What a raise's text says: the site its token names, and the numbers behind it. */
+    public record Sent(int site, java.util.List<Long> numbers) {
         public Sent {
-            counts = java.util.List.copyOf(counts);
+            numbers = java.util.List.copyOf(numbers);
         }
     }
 

@@ -244,22 +244,21 @@
       "kind": "FILES_KEY_TWICE",
       "operands": [
         {
+          "oneOf": [
+            "emea.csv",
+            "amer.csv",
+            "apac.csv"
+          ]
+        },
+        {
+          "oneOf": [
+            "emea.csv",
+            "amer.csv",
+            "apac.csv"
+          ]
+        },
+        {
           "string": "DAY, ID"
-        },
-        {
-          "string": "emea.csv"
-        },
-        {
-          "string": "amer.csv"
-        },
-        {
-          "string": "apac.csv"
-        },
-        {
-          "computed": true
-        },
-        {
-          "computed": true
         }
       ]
     },
@@ -392,7 +391,7 @@
       "kind": "SNAPSHOT_TOO_SMALL"
     },
     {
-      "name": "the numbers a raise sends are places in the list its site has after its first operand",
+      "name": "an operand that is one of several is told by the place the raise sends of it",
       "message": "\u001f\u001cLG#17,1,3\u001f",
       "words": "the files 'emea.csv' and 'apac.csv' have rows with the same DAY, ID",
       "kind": "FILES_KEY_TWICE"
