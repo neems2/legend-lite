@@ -254,6 +254,9 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
   FILE_COLUMN_MISSING: [
     { arity: 2, emptySlot: -1, template: 'the file \'%1$s\' has no column %2$s: say that it may be missing (%3$s)', slots: [], shape: 'TEMPLATE', way: 'MAY_BE_MISSING', of: 1 },
   ],
+  FILES_COLUMN_MISSING: [
+    { arity: 2, emptySlot: -1, template: 'the files %1$s have no column %2$s: say that it may be missing (%3$s)', slots: [], shape: 'TEMPLATE', way: 'MAY_BE_MISSING', of: 1 },
+  ],
   FILE_COLUMN_NEEDED: [
     { arity: 2, emptySlot: -1, template: 'the file \'%1$s\' has no column %2$s, which the model says every row has', slots: [], shape: 'TEMPLATE' },
   ],

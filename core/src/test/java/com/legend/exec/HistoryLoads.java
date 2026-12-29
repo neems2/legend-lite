@@ -1415,6 +1415,9 @@ abstract class HistoryLoads {
                 "ID,BOOK,QTY\nc,z,3\n", "TRADE", "ID,QTY,DESK\nd,4,rates\n"};
         String said = refused("the last has no BOOK", () -> p.load(null, files));
         assertTrue(said.contains("has no column BOOK"), said);
+        said = refused("two have no BOOK", () -> p.load(null, "TRADE", "ID,QTY\na,1\n", "TRADE", files[1], "TRADE", "ID,QTY\nc,3\n"));
+        assertTrue(said.contains("the files 'TRADE-") && said.contains("' and 'TRADE-") && said.contains("' have no column BOOK:"),
+                said);
         assertEquals(List.of("TRADE,1,false,4,4,0,0,\"VENUE, DESK\""), p.loadLacking(Set.of("BOOK"), null, files));
         assertEquals(List.of("a,x,1", "b,y,2", "c,z,3", "d,null,4"), p.rows("SELECT id, book, qty FROM trade ORDER BY id"));
         files[3] = "QTY,ID,VENUE,BOOK\n2,b,XNYS,y\nx,e,XNYS,y\n";

@@ -2028,20 +2028,37 @@ public final class HistoryPlanner {
 
         /** Nothing is read of {@code l} where a file of its has no column that each of its rows needs. */
         final void needs(Landing l) {
-            refuse(l.files().stream().flatMap(f -> lacks(f, RaiseKind.FILE_COLUMN_NEEDED, FileColumns.missing(f).stream().filter(
-                    FileColumns::needed))).map(why -> new SqlExpr.Case.When(new SqlExpr.BoolLit(true), why)).toList());
+            refuse(l.files().stream().flatMap(f -> {
+                String names = FileColumns.missing(f).stream().filter(FileColumns::needed).map(SqlDdl.Column::name).collect(
+                        Collectors.joining(", "));
+                return names.isEmpty() ? Stream.<SqlExpr.Case.When>of() : Stream.of(new SqlExpr.Case.When(new SqlExpr.BoolLit(
+                        true), SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.FILE_COLUMN_NEEDED, List.of(text(
+                                f.delivered().name().only()), text(names))))));
+            }).toList());
         }
 
-        /** A file of {@code l}'s lacks a column, and the load does not say that it may. */
+        /** A file of {@code l}'s lacks a column, and the load does not say that it may: with it, each other that lacks the same. */
         final Stream<SqlExpr.Case.When> missing(Landing l) {
-            return l.files().stream().flatMap(f -> lacks(f, RaiseKind.FILE_COLUMN_MISSING, FileColumns.missing(f).stream().filter(c ->
-                    !l.mayBeMissing().contains(c.name())))).map(why -> new SqlExpr.Case.When(numbered(), why));
+            Map<String, List<String>> lack = new LinkedHashMap<>();
+            for (Landing f : l.files()) {
+                String columns = FileColumns.missing(f).stream().map(SqlDdl.Column::name).filter(c -> !l.mayBeMissing()
+                        .contains(c)).collect(Collectors.joining(", "));
+                if (!columns.isEmpty()) {
+                    lack.computeIfAbsent(columns, c -> new ArrayList<>()).add(f.delivered().name().only());
+                }
+            }
+            return lack.entrySet().stream().map(e -> {
+                boolean one = e.getValue().size() == 1;
+                return new SqlExpr.Case.When(numbered(), SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(one
+                        ? RaiseKind.FILE_COLUMN_MISSING : RaiseKind.FILES_COLUMN_MISSING, List.of(text(one ? e.getValue()
+                                .getFirst() : inTurn(e.getValue())), text(e.getKey())))));
+            });
         }
 
-        private static Stream<SqlExpr> lacks(Landing file, RaiseKind kind, Stream<SqlDdl.Column> columns) {
-            String names = columns.map(SqlDdl.Column::name).collect(Collectors.joining(", "));
-            return names.isEmpty() ? Stream.of() : Stream.of(SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(kind, List.of(
-                    text(file.delivered().name().only()), text(names)))));
+        /** {@code names} in quotes, one after another. */
+        private static String inTurn(List<String> names) {
+            List<String> all = names.stream().map(n -> "'" + n + "'").toList();
+            return String.join(", ", all.subList(0, all.size() - 1)) + " and " + all.getLast();
         }
 
         /** Why {@code l}'s files cannot land again, each asked by itself. A view's rows are its function's over the batches it reads: the same

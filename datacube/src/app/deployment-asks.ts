@@ -56,7 +56,7 @@ async function given(command: AskedCommand, document: DeploymentAsks['document']
 function allTheSame(command: AskedCommand, e: unknown): SaidLine['anyway'] {
   if ('deploy' in command) return undefined;
   const { kind, operands = [] } = e as { readonly kind?: string; readonly operands?: readonly { readonly string?: string }[] };
-  if (kind === 'FILE_COLUMN_MISSING' && 'load' in command && operands[1]?.string !== undefined) {
+  if ((kind === 'FILE_COLUMN_MISSING' || kind === 'FILES_COLUMN_MISSING') && 'load' in command && operands[1]?.string !== undefined) {
     const mayBeMissing = [...command.load.mayBeMissing ?? [], ...operands[1].string.split(', ')];
     return { label: 'Load it anyway', command: { ...command, load: { ...command.load, mayBeMissing } } };
   }

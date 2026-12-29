@@ -154,6 +154,8 @@ public enum RaiseKind {
     /** A file with no column of a name that its dataset has, whose load does not say that it may be missing. Operands: the
      *  file, the columns. */
     FILE_COLUMN_MISSING,
+    /** The same of several files that lack the same columns. Operands: the files, the columns. */
+    FILES_COLUMN_MISSING,
     /** A file with no column of a name that its dataset has, a value of which every row has. Operands: the file, the columns. */
     FILE_COLUMN_NEEDED,
     /** A request that landed before, when its files were read of other columns than now. Operand: its id. */

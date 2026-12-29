@@ -221,6 +221,9 @@ public enum ErrorKind implements ErrorCode {
     /** [the file, the columns]: lite's own. */
     FILE_COLUMN_MISSING(Form.of(2, "the file '%1$s' has no column %2$s: say that it may be missing (%3$s)").by(
             Way.MAY_BE_MISSING, 1)),
+    /** [the files, each in quotes, the columns]: lite's own. */
+    FILES_COLUMN_MISSING(Form.of(2, "the files %1$s have no column %2$s: say that it may be missing (%3$s)").by(
+            Way.MAY_BE_MISSING, 1)),
     /** [the file, the columns]: lite's own. */
     FILE_COLUMN_NEEDED(Form.of(2, "the file '%1$s' has no column %2$s, which the model says every row has")),
     /** [the request's id]: lite's own. */
