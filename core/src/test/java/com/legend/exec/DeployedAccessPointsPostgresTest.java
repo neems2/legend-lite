@@ -34,21 +34,15 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
     }
 
     /** The connection names no user, so its driver signs in as the account this test runs as: the server's own, which
-     *  the target's {@code user.name} says. An administrator has said that not everybody may call each function it makes. */
+     *  the target's {@code user.name} says. */
     @Override
     Db database() {
-        databases.add(TestBackends.of(DatabaseType.Postgres).openWorkspaceSession());
+        databases.add(TestBackends.postgresToDeployOn());
         String name = server().texts("SELECT current_database()").getFirst().getFirst();
-        notEverybodyCalls(server());
         String body = "type: Postgres; specification: Static { name: '" + name + "'; host: '127.0.0.1'; port: "
                 + EmbeddedPostgres.shared().port() + "; }; auth: Test;";
         names.put(body, name);
         return new Db(body, "t", null);
-    }
-
-    /** As an administrator says of the functions that this account makes. */
-    static void notEverybodyCalls(Fixture server) {
-        server.execute("ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC");
     }
 
     @Override
