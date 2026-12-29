@@ -1,0 +1,149 @@
+// Copyright 2026 Legend Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+package com.legend.planner;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.legend.Compiler;
+import com.legend.TypedQuery;
+import com.legend.compiler.element.ModelContext;
+import java.lang.management.ManagementFactory;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.IntFunction;
+import org.junit.jupiter.api.Test;
+
+/**
+ * PLANNING GROWS AS THE QUERY GROWS, NO FASTER: each shape is planned at one size and at twice it, and neither what
+ * planning allocates nor the SQL's length may grow by more than the shape's ceiling. Twice is a query planned in time
+ * that follows its size; four times is a walk made again at each level of it.
+ *
+ * <p>Allocation is counted, not time: it comes out the same to a part in a thousand on a busy machine, and a walk made
+ * again at each level shows in it as it shows in time.
+ *
+ * <p>A ceiling moves down when its shape is made cheaper, and up only with a dated note naming what made it dearer.
+ */
+class PlanningScaleTest {
+
+    private static final String MODEL = """
+            ###Relational
+            Database store::Desk
+            (
+                Table TRADE
+                (
+                    ID INTEGER PRIMARY KEY,
+                    CCY VARCHAR(3),
+                    QTY DOUBLE NOT NULL,
+                    PRICE DOUBLE NOT NULL
+                )
+            )
+            ###Connection
+            RelationalDatabaseConnection store::Conn
+            {
+                type: DuckDB;
+                specification: DuckDB { };
+                auth: Test;
+            }
+            ###Runtime
+            Runtime test::RT
+            {
+                mappings: [];
+                connections: [ store::Desk: [ environment: store::Conn ] ];
+            }
+            """;
+
+    private static final String RUNTIME = "test::RT";
+
+    private static final String TRADE = "|#>{store::Desk.TRADE}#";
+
+    /** A shape: its query at a size, the size it is planned at (and at twice it), and how many times over planning's
+     *  allocation and the SQL's length may grow from the one to the other. */
+    private record Shape(String name, IntFunction<String> query, int size, double allocation, double sql) {
+    }
+
+    private static final List<Shape> SHAPES = List.of(
+            new Shape("an if inside an if's then, in a column",
+                    n -> TRADE + "->extend(~c: x|" + nested(n) + ")", 100, 3.0, 2.2),
+            new Shape("an if inside an if's then, in a filter",
+                    n -> TRADE + "->filter(x|" + nested(n) + " > 1.0)", 100, 3.0, 2.2),
+            new Shape("an if inside an if's then, under a sum",
+                    n -> TRADE + "->groupBy(~[CCY], ~[s: x|" + nested(n) + " : y|$y->sum()])", 100, 3.0, 2.2),
+            new Shape("an if inside an if's else",
+                    n -> TRADE + "->extend(~c: x|" + ladder(n) + ")", 100, 2.4, 2.2),
+            new Shape("a call inside a call",
+                    n -> TRADE + "->extend(~c: x|" + "abs(".repeat(n) + "$x.QTY" + ")".repeat(n) + ")", 100, 2.3, 2.2),
+            new Shape("terms of one sum",
+                    n -> TRADE + "->extend(~c: x|$x.QTY" + " + 1.0".repeat(n) + ")", 100, 2.2, 2.2),
+            new Shape("conditions joined by and",
+                    n -> TRADE + "->filter(x|" + joined(n, " && ") + ")", 100, 2.5, 2.2),
+            new Shape("conditions joined by or",
+                    n -> TRADE + "->filter(x|" + joined(n, " || ") + ")", 100, 2.5, 2.2),
+            new Shape("filters in a row",
+                    n -> TRADE + "->filter(x|$x.QTY > 1.0)".repeat(n), 100, 2.8, 2.2),
+            new Shape("columns of one extend",
+                    n -> TRADE + "->extend(~[" + columns(n) + "])", 100, 2.2, 2.2));
+
+    private static String nested(int n) {
+        return "if($x.QTY > 1.0, |".repeat(n) + "$x.PRICE" + ", |0.0)".repeat(n);
+    }
+
+    private static String ladder(int n) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < n; i++) {
+            out.append("if($x.QTY > ").append(i).append(".0, |").append(i).append(".0, |");
+        }
+        return out.append("0.0").append(")".repeat(n)).toString();
+    }
+
+    private static String joined(int n, String operator) {
+        List<String> terms = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            terms.add("($x.QTY > " + i + ".0)");
+        }
+        return String.join(operator, terms);
+    }
+
+    private static String columns(int n) {
+        List<String> columns = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            columns.add("c" + i + ": x|$x.QTY + " + i + ".0");
+        }
+        return String.join(", ", columns);
+    }
+
+    @Test
+    void planningGrowsAsTheQueryGrows() {
+        ModelContext model = Compiler.compileModel(MODEL);
+        List<String> over = new ArrayList<>();
+        for (Shape shape : SHAPES) {
+            TypedQuery once = Compiler.query(model, shape.query().apply(shape.size()));
+            TypedQuery twice = Compiler.query(model, shape.query().apply(2 * shape.size()));
+            double allocation = (double) allocated(twice) / allocated(once);
+            double sql = (double) twice.plan(RUNTIME).sql().length() / once.plan(RUNTIME).sql().length();
+            if (allocation > shape.allocation() || sql > shape.sql()) {
+                over.add(String.format(Locale.ROOT, "%s, at %d and at %d: planning allocates %.2f times as much (at"
+                        + " most %.2f) and its SQL is %.2f times as long (at most %.2f)", shape.name(), shape.size(),
+                        2 * shape.size(), allocation, shape.allocation(), sql, shape.sql()));
+            }
+        }
+        assertTrue(over.isEmpty(), "a query twice the size costs more than its ceiling to plan: a walk is made again at"
+                + " each level of it, or its SQL repeats what is above it:\n" + String.join("\n", over));
+    }
+
+    /** The least this thread allocates planning {@code query}, over three plans after two that settle the JVM. */
+    private static long allocated(TypedQuery query) {
+        com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+        long least = Long.MAX_VALUE;
+        for (int i = 0; i < 5; i++) {
+            long before = threads.getCurrentThreadAllocatedBytes();
+            query.plan(RUNTIME);
+            long spent = threads.getCurrentThreadAllocatedBytes() - before;
+            if (i >= 2) {
+                least = Math.min(least, spent);
+            }
+        }
+        return least;
+    }
+}

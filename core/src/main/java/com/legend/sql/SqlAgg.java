@@ -49,9 +49,7 @@ public sealed interface SqlAgg {
      * into subqueries (the {@code children()} contract). The one predicate
      * the typing ({@code SqlTyping}) and the lowering's folds read. */
     static boolean aggregatesSelect(SqlExpr e) {
-        if (e instanceof Reducer
-                || e instanceof SqlExpr.OrderedListAgg
-                || e instanceof SqlExpr.JsonArrayAgg) {
+        if (aggregate(e)) {
             return true;
         }
         if (e instanceof SqlExpr.WindowCall
@@ -64,6 +62,12 @@ public sealed interface SqlAgg {
             }
         }
         return false;
+    }
+
+    /** Whether {@code e} is itself an aggregate of its select: a {@link Reducer}, or the ordered or JSON aggregation
+     *  node. Its operands are not looked at. */
+    static boolean aggregate(SqlExpr e) {
+        return e instanceof Reducer || e instanceof SqlExpr.OrderedListAgg || e instanceof SqlExpr.JsonArrayAgg;
     }
 
     /** GROUP-BY-valid aggregate (also usable inside a window): SUM, COUNT, MIN, ... */
