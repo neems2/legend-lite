@@ -63,6 +63,16 @@ public final class AccessPointReads {
     private AccessPointReads() {
     }
 
+    /** The function a deploy makes beside an access point, named {@code name}, which gives its past. */
+    public static TypedDeployedRead.AsOf secondForm(String name, List<SqlType> taken, List<OutputCol> columns) {
+        return new TypedDeployedRead.AsOf(name, null, taken, columns);
+    }
+
+    /** An access point that has no such function, and why. */
+    public static TypedDeployedRead.AsOf noSecondForm(String why) {
+        return new TypedDeployedRead.AsOf(null, why, List.of(), List.of());
+    }
+
     /** {@code read} answered by what {@code deployment} makes for its access point. */
     public static TypedSpec asDeployed(TypedAccessPointRead read, String deployment, Deployed made) {
         TypedSpec its = new TypedDeployedRead(read.product() + "." + read.accessPoint(), deployment, made.schema(), made.name(),

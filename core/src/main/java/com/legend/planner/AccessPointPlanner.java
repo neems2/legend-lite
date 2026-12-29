@@ -14,7 +14,6 @@ import com.legend.compiler.spec.AccessPointReads.Deployed;
 import com.legend.compiler.spec.DatedReads;
 import com.legend.compiler.spec.OrderView;
 import com.legend.compiler.spec.typed.TypedAccessPointRead;
-import com.legend.compiler.spec.typed.TypedDeployedRead;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.database.Databases;
 import com.legend.error.ErrorKind;
@@ -132,9 +131,9 @@ public final class AccessPointPlanner {
         return new Deployed(made.schema(), made.name(), java.util.Objects.requireNonNull(dialect.deployedViews())
                 .asksItsReader(body(text)), DatedReads.asKnownNow(onHistory, PlanMaker.inlined(read(onHistory, its))),
                 DatedReads.periods(onHistory, onItsTables.getFirst()), DatedReads.asksOneDay(onItsTables.getFirst()), made.parameters() == null ? List.of()
-                        : made.parameters(), columns(text), asOf == null ? new TypedDeployedRead.AsOf(null, second.none(),
-                                List.of(), List.of()) : new TypedDeployedRead.AsOf(asOf.name(), null, asOf.parameters().stream()
-                                        .map(SqlDdl.Parameter::type).toList(), columns(asOf)),
+                        : made.parameters(), columns(text), asOf == null ? AccessPointReads.noSecondForm(
+                                java.util.Objects.requireNonNull(second.none())) : AccessPointReads.secondForm(asOf.name(),
+                                        asOf.parameters().stream().map(SqlDdl.Parameter::type).toList(), columns(asOf)),
                 order(read(onHistory, its), body(text)).shown());
     }
 
@@ -186,7 +185,7 @@ public final class AccessPointPlanner {
         parameters.addAll(dates);
         String asked = "As known at " + DataProductAccessor.KNOWN_AT + ", in UTC, a day alone being its first moment"
                 + (dates.size() == 1 ? "" : ", and as held on " + DataProductAccessor.TRUE_ON);
-        String says = point.description() == null || point.description().isBlank() ? asked + "." : asked + ": "
+        String says = point.description() == null || point.description().strip().isEmpty() ? asked + "." : asked + ": "
                 + point.description().strip();
         Point second = new Point(point.product(), name, parameters, says);
         try {
