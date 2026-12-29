@@ -921,7 +921,7 @@ class HistoryPlannerTest {
             };
             assertEquals(id.apply(List.of(a, b)), id.apply(List.of(b, a)));
             assertNotEquals(id.apply(List.of(a)), id.apply(List.of(a, b)));
-            assertEquals(com.legend.base.Hash.ofUtf8("a".repeat(64) + " trades").hex(), id.apply(List.of(a)));
+            assertEquals(com.legend.cache.Hash.ofUtf8("a".repeat(64) + " trades").hex(), id.apply(List.of(a)));
         }
     }
 
