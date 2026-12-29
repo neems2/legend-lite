@@ -9,6 +9,7 @@ import com.legend.sql.RaiseKind;
 import com.legend.sql.SqlDdl;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlFn;
+import com.legend.sql.SqlType;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -142,11 +143,10 @@ final class SnowflakeDeployedViews extends DeployedViews {
                 + wrong("m[0]::INTEGER", "p") + "END IF; ";
     }
 
-    /** Holds in {@code p} the first column of the view {@code r} that has another name than the model's in its place, or comes
-     *  after the model's last. */
+    /** Holds in {@code p} whether the view {@code r} has a column that is none of the model's. */
     private static String described() {
-        return each("'DESC VIEW ' || at || '.\"' || r.\"name\" || '\"'", "c", "IF (p = 0 AND NOT COALESCE(columns[n - 1]::VARCHAR ="
-                + " c.\"name\", FALSE)) THEN p := n; END IF; ");
+        return each("'DESC VIEW ' || at || '.\"' || r.\"name\" || '\"'", "c", "IF (NOT ARRAY_CONTAINS(c.\"name\"::VARIANT, columns))"
+                + " THEN p := ARRAY_SIZE(columns) + 1; END IF; ");
     }
 
     /** Each type that a function of {@code made} takes or returns, once. */
@@ -169,14 +169,15 @@ final class SnowflakeDeployedViews extends DeployedViews {
                         Integer.toString(types.indexOf(dialect.castTypeName(t))))) + "]";
     }
 
-    /** Holds in {@code p} whether the function {@code r} takes other parameters than the model's, or else the first column that
-     *  does not come where the model's does in what it returns. Both are read in the text that Snowflake would make it by, which
-     *  alone says how many digits a number has. A column is found by the length of those before it, since a name may hold a
-     *  comma. How Snowflake writes each type is asked once, of a function of the session's own. */
+    /** Holds in {@code p} whether the function {@code r} takes other parameters than the model's, or else the first of the
+     *  model's columns that it returns with another type, or that it returns one the model has none of. Both are read in the text
+     *  that Snowflake would make it by, which alone says how many digits a number has. How Snowflake writes each type is asked
+     *  once, of a function of the session's own. */
     private static String signed(List<String> types) {
         String own = " || at || '.\"LEGEND_LITE$TYPES\"(";
         // the text after a function's name, which comes first
         String said = "written := SUBSTR(d.\"written\", POSITION(named, d.\"written\") + LENGTH(named)); ";
+        String type = "SPLIT_PART(types[its[%s]::INTEGER]::VARCHAR, ' ', 2)";
         return "LET written VARCHAR; LET named VARCHAR := '\"LEGEND_LITE$TYPES\"('; IF (types IS NULL) THEN ask := 'CREATE OR"
                 + " REPLACE TEMPORARY FUNCTION '" + own + IntStream.range(0, types.size()).mapToObj(i -> "P" + i + " " + types.get(
                         i)).collect(Collectors.joining(", ")) + ") RETURNS BOOLEAN LANGUAGE SQL AS ''TRUE'''; EXECUTE IMMEDIATE"
@@ -185,24 +186,29 @@ final class SnowflakeDeployedViews extends DeployedViews {
                 + each(writtenOf("at || '.\"' || r.\"name\" || '\"' || SUBSTR(SPLIT_PART(r.\"arguments\", ' RETURN ', 1),"
                         + " LENGTH(r.\"name\") + 1)"), "d", said)
                 + "LET names ARRAY := m[4][0]; LET its ARRAY := m[4][1]; LET would VARCHAR := '';"
-                + " FOR k IN 0 TO ARRAY_SIZE(names) - 1 DO would := would || IFF(k = 0, '', ', ') || " + typed("names[k]", "k")
-                + "; END FOR; would := would || ')' || CHR(10) || 'RETURNS TABLE ('; IF (NOT STARTSWITH(written, would)) THEN p := "
-                + Wrong.PARAMETERS.place + "; END IF; LET from_ INTEGER := LENGTH(would) + 1; LET more BOOLEAN := TRUE;"
-                + " FOR k IN 1 TO ARRAY_SIZE(columns) DO IF (p = 0 AND more) THEN would := " + typed("columns[k - 1]",
-                        "ARRAY_SIZE(names) + k - 1") + "; LET next_ VARCHAR := SUBSTR(written, from_ + LENGTH(would), 2);"
-                + " IF (SUBSTR(written, from_, LENGTH(would)) <> would OR next_ NOT IN (', ', ')' || CHR(10))) THEN p := k;"
-                + " ELSEIF (next_ = ', ') THEN from_ := from_ + LENGTH(would) + 2; p := IFF(k = ARRAY_SIZE(columns), k + 1, 0);"
-                + " ELSE more := FALSE; END IF; END IF; END FOR; ";
+                + " FOR k IN 0 TO ARRAY_SIZE(names) - 1 DO would := would || IFF(k = 0, '', ', ') || '\"' || names[k]::VARCHAR || '\" '"
+                + " || " + type.formatted("k") + "; END FOR; would := would || ')' || CHR(10); IF (NOT STARTSWITH(written, would || '"
+                + RETURNS + "')) THEN p := " + Wrong.PARAMETERS.place + "; ELSE " + returned("written", "LET i INTEGER :="
+                        + " ARRAY_POSITION(its_name::VARIANT, columns); LET q INTEGER := IFF(i IS NULL, ARRAY_SIZE(columns),"
+                        + " IFF(its_type <> " + type.formatted("ARRAY_SIZE(names) + i") + ", i, -1)) + 1; p := IFF(q > 0 AND (p = 0 OR"
+                        + " q < p), q, p); ") + "END IF; ";
+    }
+
+    /** What comes after a function's parameters in the text that would make it, and a line's end, to its first column's name. */
+    private static final String RETURNS = "RETURNS TABLE (\"";
+
+    /** The statements that send {@code each} for each column, {@code its_name} and {@code its_type}, that a function returns, in
+     *  {@code written}, the text that would make it. No type holds a quote. */
+    private static String returned(String written, String each) {
+        return "LET found ARRAY := SPLIT(SPLIT_PART(SPLIT_PART(" + written + ", ')' || CHR(10) || '" + RETURNS + "', 2), ')' ||"
+                + " CHR(10), 1), ', \"'); FOR k IN 0 TO ARRAY_SIZE(found) - 1 DO LET its_type VARCHAR := SPLIT_PART(found[k]::VARCHAR,"
+                + " '\" ', -1); LET its_name VARCHAR := LEFT(found[k]::VARCHAR, LENGTH(found[k]::VARCHAR) - LENGTH(its_type) - 2); "
+                + each + "END FOR; ";
     }
 
     /** The question of the text that would make {@code function}, an expression of its name and its parameters' types. */
     private static String writtenOf(String function) {
         return "'SELECT GET_DDL(''FUNCTION'', ''' || REPLACE(" + function + ", '''', '''''') || ''') AS \"written\"'";
-    }
-
-    /** A parameter or a column as that text has it: {@code name}, and the type that is the {@code k}th in {@code its}. */
-    private static String typed(String name, String k) {
-        return "'\"' || " + name + "::VARCHAR || '\" ' || SPLIT_PART(types[its[" + k + "]::INTEGER]::VARCHAR, ' ', 2)";
     }
 
     /** The most columns of the views that one view of the session's own has. */
@@ -228,8 +234,9 @@ final class SnowflakeDeployedViews extends DeployedViews {
                 columns = 0;
             }
             columns += view.columns().size();
-            read.add("(" + asTheyWillBe(tables, () -> ((Snowflake) dialect).readBy(view)) + ") AS \"" + i + "\"(" + IntStream.rangeClosed(1, view.columns()
-                    .size()).mapToObj(c -> "\"" + which + " " + c + "\"").collect(Collectors.joining(", ")) + ")");
+            read.add("(" + dialect.keptText(view.body(), List.of(), view.raises(), asTheyWillBe(tables)).sql() + ") AS \"" + i
+                    + "\"(" + IntStream.rangeClosed(1, view.columns().size()).mapToObj(c -> "\"" + which + " " + c + "\"")
+                            .collect(Collectors.joining(", ")) + ")");
         }
         own.add(String.join(" CROSS JOIN ", read));
         String name = ".\"LEGEND_LITE$WOULD_BE_";
@@ -237,13 +244,16 @@ final class SnowflakeDeployedViews extends DeployedViews {
                 i -> views.get(i).schema().equals(s)).mapToObj(i -> literal(held(views.get(i).name())) + ": " + i).collect(
                         Collectors.joining(", ")) + "}]").collect(Collectors.joining(", ", "[", "]"));
         String held = "LET w VARCHAR := SPLIT_PART(c.\"name\", ' ', 1); LET k INTEGER := SPLIT_PART(c.\"name\", ' ', 2)::INTEGER;"
-                + " LET p INTEGER := IFF(GET(has, w)[k - 1]::VARCHAR <> c.\"type\", k, 0); " + wrong("w::INTEGER", "p");
-        return List.of(raising(() -> "DECLARE " + KEPT + "made ARRAY DEFAULT " + facts + "; has OBJECT DEFAULT {}; beside VARCHAR; which INTEGER"
+                + " LET p INTEGER := IFF(GET(GET(has, w), names[w::INTEGER][k - 1]::VARCHAR)::VARCHAR <> c.\"type\", k, 0); "
+                + wrong("w::INTEGER", "p");
+        String names = array(views.stream().map(v -> literals(v.text().answers())));
+        return List.of(raising(() -> "DECLARE " + KEPT + "made ARRAY DEFAULT " + facts + "; names ARRAY DEFAULT " + names
+                + "; has OBJECT DEFAULT {}; beside VARCHAR; which INTEGER"
                 + " DEFAULT " + views.size() + "; place INTEGER DEFAULT 0; BEGIN " + loop("made", "LET at VARCHAR := '\"'"
                         + " || its[0]::VARCHAR || '\"'; " + shown("VIEWS", "LET listed INTEGER := n; LET w VARCHAR :="
-                                + " GET(its[1], r.\"name\")::VARCHAR; IF (w IS NOT NULL) THEN LET types ARRAY := []; " + each(
+                                + " GET(its[1], r.\"name\")::VARCHAR; IF (w IS NOT NULL) THEN LET types OBJECT := {}; " + each(
                                         "'DESC VIEW ' || at || '.\"' || r.\"name\" || '\"'", "c",
-                                        "types := ARRAY_APPEND(types, c.\"type\"); ")
+                                        "types := OBJECT_INSERT(types, c.\"name\", c.\"type\"); ")
                                 + "has := OBJECT_INSERT(has, w, types); beside := at; END IF; n := listed; "))
                 + "IF (ARRAY_SIZE(OBJECT_KEYS(has)) > 0) THEN " + IntStream.range(0, own.size()).mapToObj(i -> "ask := 'CREATE OR"
                         + " REPLACE TEMPORARY VIEW ' || beside || " + literal(name + i + "\" AS SELECT * FROM " + own.get(i))
@@ -274,9 +284,58 @@ final class SnowflakeDeployedViews extends DeployedViews {
         return "DROP FUNCTION " + (called == null ? named(made) + "(<the types of the parameters it has there>)" : called);
     }
 
+    /** {@inheritDoc} With the grants of the one before it, a function's of the same parameter types. One that asks who reads it
+     *  is a secure one, which shows a reader nothing of what is behind it. One text: the one that is there says its columns, and
+     *  where the model gives them in another order, its query is read in theirs. */
     @Override
     public List<RenderedStatement> making(Made made) {
-        return List.of(sent(dialect.render(made.text())));
+        return List.of(switch (made.text()) {
+            case SqlDdl.CreateView view -> making(made, dialect.keptText(view.body(), List.of(), view.raises()), view.columns()
+                    .stream().map(this::bare).toList(), each(literal("DESC VIEW " + named(made)), "c", has("c.\"name\"")),
+                    "VIEW " + named(made) + " (", ") COPY GRANTS COMMENT = " + literal(view.comment()) + " AS ", "");
+            case SqlDdl.CreateFunction function -> {
+                AnsiSqlRenderer.KeptText body = dialect.keptText(Snowflake.asReturned(function), function.parameters(), function
+                        .raises());
+                if (body.sql().contains("$$")) {
+                    throw new DialectCapability("the function " + made.schema() + "." + made.name() + " would hold $$ in its text,"
+                            + " which ends a function's text on Snowflake");
+                }
+                yield making(made, body, function.returns().stream().map(c -> typed(c.name(), c.type())).toList(), each(writtenOf(
+                        literal(called(made))), "d", returned("d.\"written\"", has("its_name"))), "FUNCTION " + named(made) + "("
+                                + function.parameters().stream().map(p -> typed(p.name(), p.type())).collect(Collectors.joining(
+                                        ", ")) + ") COPY GRANTS RETURNS TABLE(", ") LANGUAGE SQL COMMENT = " + literal(function
+                                                .comment()) + " AS $$ ", " $$");
+            }
+        });
+    }
+
+    /** {@code columns}: how the text writes each, after {@code begins}, then {@code as} and the query. {@code asked}: what holds
+     *  in {@code has} the columns of the one that is there. */
+    private RenderedStatement making(Made made, AnsiSqlRenderer.KeptText body, List<String> columns, String asked, String begins,
+            String as, String ends) {
+        return sent("DECLARE " + KEPT + "own ARRAY DEFAULT " + array(made.text().answers().stream().map(this::bare).map(this::literal))
+                + "; its ARRAY DEFAULT " + array(columns.stream().map(this::literal)) + "; has ARRAY DEFAULT []; query VARCHAR DEFAULT "
+                + literal(body.sql()) + "; BEGIN BEGIN " + asked + "EXCEPTION WHEN OTHER THEN IF (SQLSTATE NOT IN ('02000', '42S02'))"
+                + " THEN RAISE; END IF; END; IF (has <> ARRAY_SLICE(own, 0, ARRAY_SIZE(has))) THEN FOR i IN 0 TO ARRAY_SIZE(own) - 1 DO"
+                + " IF (NOT ARRAY_CONTAINS(own[i], has)) THEN has := ARRAY_APPEND(has, own[i]); END IF; END FOR; query := 'SELECT ' ||"
+                + " ARRAY_TO_STRING(has, ', ') || ' FROM (' || query || ') AS \"legend_lite\" (' || ARRAY_TO_STRING(own, ', ') || ')';"
+                + " LET given ARRAY := its; its := []; FOR i IN 0 TO ARRAY_SIZE(has) - 1 DO its := ARRAY_APPEND(its,"
+                + " given[ARRAY_POSITION(has[i], own)]); END FOR; END IF; ask := " + literal("CREATE OR REPLACE " + (body.asksItsReader()
+                        ? "SECURE " : "") + begins) + " || ARRAY_TO_STRING(its, ', ') || " + literal(as) + " || query || " + literal(ends)
+                + "; EXECUTE IMMEDIATE :ask; END");
+    }
+
+    /** Adds to {@code has} the column {@code name}, an expression, as a text names it. */
+    private static String has(String name) {
+        return "has := ARRAY_APPEND(has, '\"' || REPLACE(" + name + ", '\"', '\"\"') || '\"'); ";
+    }
+
+    private String bare(String name) {
+        return dialect.storedName(name, false);
+    }
+
+    private String typed(String name, SqlType type) {
+        return bare(name) + " " + dialect.castTypeName(type);
     }
 
     /** {@inheritDoc} A schema is not there where every access point of its product is another engine's to serve. */
