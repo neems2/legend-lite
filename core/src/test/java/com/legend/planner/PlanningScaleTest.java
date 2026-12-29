@@ -100,7 +100,10 @@ class PlanningScaleTest {
             new Shape("columns of one extend",
                     n -> TRADE + "->extend(~[" + columns(n) + "])", 100, 2.2, 2.2),
             new Shape("a path through associations",
-                    n -> "|desk::Trade.all()->project(~[v: x|$x" + ".order.trades".repeat(n) + ".id])", 4, 2.8, 3.3));
+                    n -> "|desk::Trade.all()->project(~[v: x|$x" + ".order.trades".repeat(n) + ".id])", 4, 2.8, 3.3),
+            // deeper than the lean pass once reached: each level keeps its key and the one value read
+            new Shape("a long path through associations",
+                    n -> "|desk::Trade.all()->project(~[v: x|$x" + ".order.trades".repeat(n) + ".id])", 16, 3.8, 3.9));
 
     private static String nested(int n) {
         return "if($x.QTY > 1.0, |".repeat(n) + "$x.PRICE" + ", |0.0)".repeat(n);

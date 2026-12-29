@@ -58,10 +58,11 @@ public final class SubselectPrune {
                         @com.legend.base.Nullable String keptUnionFrame,
                         Map<String, Map<String, OutputCol>> relabeled,
                         Map<String, String> cteOf, Map<String, List<OutputCol>> cteKept,
-                        Map<String, Integer> cteDefs, Map<String, SqlQuery> cteBody) {
+                        Map<String, Integer> cteDefs, Map<String, SqlQuery> cteBody,
+                        Map<String, Map<String, Integer>> counted) {
         Refs(boolean computed, @com.legend.base.Nullable String keptUnionFrame) {
             this(new HashMap<>(), new HashSet<>(), new HashSet<>(), computed, keptUnionFrame, new HashMap<>(),
-                    new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashMap<>());
+                    new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashMap<>(), new HashMap<>());
         }
 
         void col(@com.legend.base.Nullable String table, String name) {
@@ -69,7 +70,28 @@ public final class SubselectPrune {
                 unqualified.add(name);
             } else {
                 cols.computeIfAbsent(table, k -> new HashSet<>()).add(name);
+                counted.computeIfAbsent(table, k -> new HashMap<>()).merge(name, 1, Integer::sum);
             }
+        }
+
+        /** The qualified reads {@code gone} counted, taken back from this census: a column whose every read is taken
+         *  back is no longer read under its alias. */
+        void forget(Refs gone) {
+            gone.counted().forEach((table, names) -> {
+                Map<String, Integer> mine = java.util.Objects.requireNonNull(counted.get(table),
+                        () -> "reads of " + table + " taken back that the census never counted");
+                names.forEach((name, n) -> {
+                    int left = mine.merge(name, -n, Integer::sum);
+                    if (left < 0) {
+                        throw new IllegalStateException("more reads of " + table + "." + name
+                                + " taken back than the census counted");
+                    }
+                    if (left == 0) {
+                        java.util.Objects.requireNonNull(cols.get(table), "a counted read's alias is in the census")
+                                .remove(name);
+                    }
+                });
+            });
         }
     }
 
@@ -583,12 +605,15 @@ public final class SubselectPrune {
             case SqlSource.GridReport g -> g;   // a leaf
             case SqlSource.Catalog c -> c;   // a leaf
             case SqlSource.Subselect sub -> {
-                SqlQuery inner = rewriteQuery(sub.inner(), r);
-                if (inner instanceof SqlSelect sel) {
+                if (sub.inner() instanceof SqlSelect sel) {
+                    // its own unread columns first, their reads taken back: what only they read below is then
+                    // unread in this same round, so a chain of subselects is pruned in one round, not one a level
                     SqlSelect pruned = pruneProjections(sel, sub.alias(), r);
-                    yield pruned == sel && inner == sub.inner() ? sub
-                            : new SqlSource.Subselect(pruned, sub.alias(), sub.frameName());
+                    forgetDropped(sel, pruned, r);
+                    SqlSelect below = rewriteSelect(pruned, r);
+                    yield below == sel ? sub : new SqlSource.Subselect(below, sub.alias(), sub.frameName());
                 }
+                SqlQuery inner = rewriteQuery(sub.inner(), r);
                 // set-operation inner (ledger cluster 57): arms are
                 // POSITIONAL, so pruning happens by position from the
                 // union's own output names — never per-arm (that would
@@ -617,6 +642,23 @@ public final class SubselectPrune {
             case SqlSource.Values v -> v;
             case SqlSource.ListElements le -> le;
         };
+    }
+
+    /** The reads of the projections {@code pruned} left out of {@code sel}, taken back from the census. A star's are
+     *  not counted reads, and stay. */
+    private static void forgetDropped(SqlSelect sel, SqlSelect pruned, Refs r) {
+        if (pruned == sel) {
+            return;
+        }
+        Set<SqlSelect.Projection> kept = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        kept.addAll(pruned.projections());
+        Refs gone = new Refs(r.computed(), r.keptUnionFrame());
+        for (SqlSelect.Projection p : sel.projections()) {
+            if (!kept.contains(p) && !(p.expr() instanceof SqlExpr.Star) && !(p.expr() instanceof SqlExpr.StarExcept)) {
+                collectExpr(p.expr(), gone);
+            }
+        }
+        r.forget(gone);
     }
 
     /** A JSON source without its records' places where nothing reads them: the database computes each. */
