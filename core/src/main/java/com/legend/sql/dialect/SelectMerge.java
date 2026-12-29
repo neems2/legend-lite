@@ -253,7 +253,7 @@ final class SelectMerge extends SqlRewriter {
 
     /** Whether {@code e} reads no column: a constant, whatever its spelling. */
     private static boolean constant(SqlExpr e) {
-        if (e instanceof SqlExpr.Column || e instanceof SqlExpr.WindowCall || SqlAgg.aggregatesSelect(e)) {
+        if (e instanceof SqlExpr.Column || e instanceof SqlExpr.WindowCall || SqlAgg.aggregate(e)) {
             return false;
         }
         for (SqlExpr c : e.children()) {
@@ -269,7 +269,7 @@ final class SelectMerge extends SqlRewriter {
         if (e instanceof SqlExpr.WindowCall) {
             return false;
         }
-        if (SqlAgg.aggregatesSelect(e) || e instanceof SqlExpr.Call c && c.fn() == SqlFn.UNNEST) {
+        if (SqlAgg.aggregate(e) || e instanceof SqlExpr.Call c && c.fn() == SqlFn.UNNEST) {
             return true;
         }
         for (SqlExpr c : e.children()) {
@@ -283,7 +283,7 @@ final class SelectMerge extends SqlRewriter {
     /** Whether {@code e} holds an aggregate, a window or an UNNEST: a value of its select's level, not of a row of its
      *  source. */
     static boolean levelled(SqlExpr e) {
-        if (e instanceof SqlExpr.WindowCall || SqlAgg.aggregatesSelect(e)
+        if (e instanceof SqlExpr.WindowCall || SqlAgg.aggregate(e)
                 || e instanceof SqlExpr.Call c && c.fn() == SqlFn.UNNEST) {
             return true;
         }
