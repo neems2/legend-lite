@@ -69,9 +69,10 @@ public final class ProductStatements {
 
     /** A statement on the product's road, prepared: its kind ({@link Prepared}). (Whether it read a temporal class, which
      *  chose legend-engine's EXISTS shape: deleted 2026-12-02, the one-edition program's L2, census C12e.) */
-    public record Statement(Prepared prepared, ProgramFrames.Reads reads, Set<String> stores) {
+    public record Statement(Prepared prepared, ProgramFrames.Reads reads, Set<String> stores, Set<String> accessPoints) {
         public Statement {
             stores = java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(stores));
+            accessPoints = java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(accessPoints));
         }
     }
 
@@ -139,7 +140,7 @@ public final class ProductStatements {
         Map<String, String> renames = FramePlanner.renames(statements.get(statements.size() - 1), frames.renames(),
                 env.tableReplace(), statements.subList(0, statements.size() - 1), query.specs());
         PlanEnv widened = renames == null ? env : env.withTableReplace(renames);
-        return new Statement(BodyPlanner.prepare(body, widened), resolved.reads(), stores);
+        return new Statement(BodyPlanner.prepare(body, widened), resolved.reads(), stores, env.accessPoints());
     }
 
     /** {@code query}'s body once every call in it is inlined and each class it reads stands as the tables the class is

@@ -56,6 +56,11 @@ final class DuckDbDeployedViews extends DeployedViews {
     }
 
     @Override
+    public List<String> columnMissing() {
+        return List.of("Binder Error: Table \"", "Binder Error: Referenced column \"");
+    }
+
+    @Override
     public String held(String name) {
         return name;
     }
