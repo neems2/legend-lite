@@ -9,6 +9,7 @@ import com.legend.base.Nullable;
 import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.element.type.Multiplicity;
 import com.legend.compiler.element.type.Type;
+import com.legend.compiler.spec.AccessPointReads;
 import com.legend.database.Databases;
 import com.legend.error.ErrorKind;
 import com.legend.error.LakehouseFeature;
@@ -222,6 +223,7 @@ public final class AccessPointPlanner {
         String path = product + "." + point.id();
         TypedQuery read = Compiler.queryResolved(ctx, DataProductAccessor.withItsOwnParameters(product, point.id(),
                 point.func().parameters()));
+        AccessPointReads.deployed(read.specs(), path, deployment, read.body().getLast());
         PlanMaker.Read planned = PlanMaker.readOfAFunction(read, deployment);
         SqlQuery body = asTheirParametersTake(ctx, planned.statement(), read.parameters());
         if (body == null || !(planned.plan().root() instanceof ExecutionPlan.TdsResult rows)) {
@@ -238,10 +240,10 @@ public final class AccessPointPlanner {
         for (int i = 0; i < outputs.size(); i++) {
             columns.add(new SqlDdl.Returned(rows.columns().get(i).name(), outputs.get(i).type()));
         }
-        names.distinct("the access point " + path + " has two columns", columns.stream().map(SqlDdl.Returned::name).toList());
+        columns.forEach(c -> names.kept(c.name(), "a column of the access point " + path));
         List<SqlDdl.Parameter> parameters = read.parameters().stream().map(p -> new SqlDdl.Parameter(p.name(),
                 argument(path, p), refusesNone(p))).toList();
-        names.distinct("the access point " + path + " has two parameters", parameters.stream().map(SqlDdl.Parameter::name)
+        names.distinct("the access point " + path, "parameter", parameters.stream().map(SqlDdl.Parameter::name)
                 .toList());
         List<SqlDdl.Worded> raises = new ArrayList<>(dialect.ofAFunction().renderStatement(body).sites().stream().map(site -> new SqlDdl.Worded(
                 site.kind(), site.operands(), words(path, site))).toList());
@@ -404,13 +406,13 @@ public final class AccessPointPlanner {
             return kept(id, "the access point " + path + "'s name");
         }
 
-        void distinct(String what, List<String> names) {
+        void distinct(String of, String what, List<String> names) {
             Map<String, String> seen = new LinkedHashMap<>();
             for (String name : names) {
-                String other = seen.putIfAbsent(kept(name, what + " named").toLowerCase(Locale.ROOT), name);
+                String other = seen.putIfAbsent(kept(name, "a " + what + " of " + of).toLowerCase(Locale.ROOT), name);
                 if (other != null) {
-                    throw new IllegalArgumentException(what + " that are one name to a database, " + other + " and "
-                            + name);
+                    throw new IllegalArgumentException(of + " has two " + what + "s that are one name to a database, " + other
+                            + " and " + name);
                 }
             }
         }

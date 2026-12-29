@@ -669,13 +669,23 @@ public final class SpecCompiler {
         }
         // a data product's access points, each a function of its own: lite's edition alone, neither upstream has one
         if (everyFunction) {
+            java.util.Map<String, String> deployedBy = new java.util.HashMap<>();
+            ctx.deployments().forEach(d -> d.deployment().deploys().forEach(named -> deployedBy.putIfAbsent(named,
+                    d.qualifiedName())));
             ctx.index().ifPresent(index -> index.dataProducts().forEach(product ->
                     product.dataProduct().accessPointGroups().stream().flatMap(g -> g.accessPoints().stream())
                             .forEach(point -> refusalOf(product.qualifiedName() + "." + point.id(), mappingFailures,
-                                    everyFunction, () -> typeBody(
-                                            com.legend.protocol.spec.DataProductAccessor.withItsOwnParameters(
-                                                    product.qualifiedName(), point.id(), point.func().parameters()),
-                                            Env.empty(), Expected.infer())))));
+                                    everyFunction, () -> {
+                                        TypedSpec read = typeBody(
+                                                com.legend.protocol.spec.DataProductAccessor.withItsOwnParameters(
+                                                        product.qualifiedName(), point.id(), point.func().parameters()),
+                                                Env.empty(), Expected.infer());
+                                        String deployment = deployedBy.get(product.qualifiedName());
+                                        if (deployment != null) {
+                                            AccessPointReads.deployed(this, product.qualifiedName() + "." + point.id(), deployment,
+                                                    ((com.legend.compiler.spec.typed.TypedLambda) read).body().getLast());
+                                        }
+                                    }))));
         }
         // an ingest's materialized views, each a function of its own, typed as a read of the view types it: lite's
         // edition alone, as an access point's
