@@ -389,13 +389,13 @@ abstract class DeployedAccessPointsPast extends DeployedAccessPoints {
     /** A product over a materialized view is asked for what the view held at a time. */
     @Test
     void aProductOverAMaterializedViewIsAskedForWhatTheViewHeld() throws Exception {
-        String counted = ", viewed: LH(|#I{%1$s::Counts.COUNTED}#->latest()->select(~[ID, N]))";
+        String counted = ", viewed: LH(|#I{%1$s::Totals.TOTAL}#->latest()->select(~[ID, N]))";
         Project p = new Project(database(), POINTS + counted);
         p.load("Holdings", "HOLDING", "ID,AS_OF,QTY,GONE\nAAA,2026-11-01,100,N\nBBB,2026-11-01,10,N\n");
-        p.refresh("Counts");
+        p.refresh("Totals");
         p.load("Holdings", "HOLDING", "ID,AS_OF,QTY,GONE\nAAA,2026-12-01,150,N\n");
-        p.refresh("Counts");
-        p.ended("COUNTED", recorded(SECOND_LOAD), recorded(THIRD_LOAD));
+        p.refresh("Totals");
+        p.ended("TOTAL", recorded(SECOND_LOAD), recorded(THIRD_LOAD));
         p.deploy();
         String viewed = "|#P{" + p.point("viewed");
         assertEquals(List.of("AAA,2", "BBB,1"), asked(p, viewed + "}#"));

@@ -272,7 +272,7 @@ abstract class DeployedAccessPoints {
 
         /** {@code more}: what else its model says. */
         Project(Db database, String points, @com.legend.base.Nullable String side, String more) {
-            ingests = List.of("Trades", "Ticks", "Positions", "Holdings", "Counts", "Fills", "Marks").stream().filter(i -> i.equals("Fills")
+            ingests = List.of("Trades", "Ticks", "Positions", "Holdings", "Totals", "Fills", "Marks").stream().filter(i -> i.equals("Fills")
                     || i.equals("Marks") || (points + side).contains("::" + i + ".")).toList();
             ctx = Compiler.compileModel("""
                     ###Lakehouse
@@ -288,8 +288,8 @@ abstract class DeployedAccessPoints {
                       deleteIndicator=DeleteIndicator(deleteField='GONE', deleteValues=['Y'])
                       writeMode=BatchMilestonedBusinessTemporal %2$s
                     [ HOLDING( ID: Varchar(12)[1], AS_OF: StrictDate[1], QTY: Int ) pk=[ ID ]; ]
-                    Ingest %1$s::Counts writeMode=BatchMilestoned %2$s
-                    [ COUNTED( |#I{%1$s::Holdings.HOLDING}#->latest()->groupBy(~[ID], ~[N: x|$x.QTY : y|$y->count()]) ) pk=[ ID ]; ]
+                    Ingest %1$s::Totals writeMode=BatchMilestoned %2$s
+                    [ TOTAL( |#I{%1$s::Holdings.HOLDING}#->latest()->groupBy(~[ID], ~[N: x|$x.QTY : y|$y->count()]) ) pk=[ ID ]; ]
                     Ingest %1$s::Fills Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned %2$s
                     [ FILL( ID: BigInt[1], DESK: Varchar(8)[1], SYMBOL: Varchar(8), DAY: StrictDate, QTY: BigInt,
                         PX: Decimal(12,4), FEE: Double, LOT: Varchar(12), RATE: Varchar(12) ) pk=[ ID ]; ]
