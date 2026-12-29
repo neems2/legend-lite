@@ -404,11 +404,11 @@ describe("a page's commands on Snowflake", () => {
       line += step.sql.statement.split('\n').length + 1;
     }
     assert.deepEqual(said.filter((words) => words.startsWith('the access point')).map((words) => /^the access point (\S+) is deployed as (\S+), (and something of that name is there|where \S+ has another type)/.exec(words)?.slice(1)),
-      // the names are asked first, then the types; the last column asked for is that of the access point's past
-      ([['and something of that name is there', 'and something of that name is there'], ['where ID has another type', 'where SYMBOL has another type']] as const)
-        .flatMap(([trades, quotes]) => [
-          ['feed::desk.trades', 'FEED__DESK.TRADES', trades], ['feed::desk.trades', 'FEED__DESK.TRADES_AS_OF', 'where AT has another type'],
-          ['feed::Risk.quotes', 'FEED__RISK.QUOTES', quotes], ['feed::Risk.quotes', 'FEED__RISK.QUOTES_AS_OF', 'where LAKE_OUT_ID has another type'],
+      // the names are asked first, and with them the types of a function, as each access point's past is; then the views' types
+      ([['and something of that name is there', 'and something of that name is there', '_AS_OF'], ['where ID has another type', 'where SYMBOL has another type', '']] as const)
+        .flatMap(([trades, quotes, last]) => [
+          ['feed::desk.trades', 'FEED__DESK.TRADES', trades], ['feed::desk.trades', `FEED__DESK.TRADES${last}`, 'where AT has another type'],
+          ['feed::Risk.quotes', 'FEED__RISK.QUOTES', quotes], ['feed::Risk.quotes', `FEED__RISK.QUOTES${last}`, 'where LAKE_OUT_ID has another type'],
         ]));
   });
 
