@@ -98,7 +98,7 @@ final class QuestionPlanner {
 
     /** {@code chain} with the questions its lambdas ask taken out of them. */
     TypedSpec taken(TypedSpec chain, StoreResolver.Context context) {
-        return questions.taken(chain, enclosing.keySet(), read -> isInTheRow(read, context));
+        return questions.taken(chain, enclosing.keySet(), read -> isInTheRow(read, context), read -> isOfTables(read, context));
     }
 
     /** {@code answer}, the database's to {@code question} ({@link Questions#ofNone}). */
@@ -106,9 +106,21 @@ final class QuestionPlanner {
         return questions.ofNone(answer, question);
     }
 
-    /** Whether the object {@code read} leads to is held in its owner's row. */
+    /** Whether what {@code read} leads to, an object or a list of values, is held in its owner's row. */
     boolean isInTheRow(TypedSpec read, StoreResolver.Context context) {
-        return held(read, context) != null;
+        if (Type.asClassType(read.info().type()) instanceof Type.ClassType) {
+            return held(read, context) != null;
+        }
+        return Type.asClassType(Questions.readOf(read).info().type()) instanceof Type.ClassType of
+                && SourceQueries.mappingOf(of.fqn(), dispatch, context) instanceof String mapping
+                && ClassSources.isOfJson(sources.get(mapping, of.fqn(), context));
+    }
+
+    /** Whether {@code read} is of an object that a table's row is. */
+    private boolean isOfTables(TypedSpec read, StoreResolver.Context context) {
+        return Type.asClassType(Questions.readOf(read).info().type()) instanceof Type.ClassType of
+                && SourceQueries.mappingOf(of.fqn(), dispatch, context) instanceof String mapping
+                && sources.isOfTables(mapping, of.fqn());
     }
 
     /** The object {@code read} leads to as its owner's row holds it; null where it has a row of its own, or its owner's
@@ -400,7 +412,8 @@ final class QuestionPlanner {
         }
         TypedVariable v = (TypedVariable) own.row();
         UnaryOperator<TypedLambda> planned = f -> planned((TypedLambda) onTheRow.apply(
-                questions.ofEach(f, enclosing.keySet(), read -> isInTheRow(read, context)), context), own.of(), context);
+                questions.ofEach(f, enclosing.keySet(), read -> isInTheRow(read, context), read -> isOfTables(read, context)),
+                context), own.of(), context);
         GraphValues values = new GraphValues(fetch.tree().stream().map(t -> through(t, fetch.source(), v)).toList(),
                 fetch.rules() == null ? null : fetch.rules().stream().map(r -> through(r, fetch.source(), v)).toList())
                 .with(planned);

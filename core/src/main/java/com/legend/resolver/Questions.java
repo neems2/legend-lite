@@ -132,41 +132,104 @@ final class Questions {
     /**
      * {@code chain} with each question its lambdas ask taken out. {@code enclosing}: the variables the enclosing
      * queries' rows are read through; {@code inTheRow}: whether the object a read leads to is held in its owner's row,
-     * which is then no row of its own to filter.
+     * which is then no row of its own to filter; {@code ofTables}: whether the rows a list is read off are a table's.
      */
-    TypedSpec taken(TypedSpec chain, Set<String> enclosing, Predicate<TypedSpec> inTheRow) {
+    TypedSpec taken(TypedSpec chain, Set<String> enclosing, Predicate<TypedSpec> inTheRow,
+            Predicate<TypedSpec> ofTables) {
         if (chain instanceof TypedLambda || chain.children().isEmpty()) {
             // a function a program holds as data
             return chain;
         }
         TypedSpec source = chain.children().get(0);
+        Lists lists = Lists.shown(inTheRow, ofTables, chain.children().stream().filter(c -> c != source && c instanceof TypedLambda f
+                && f.parameters().size() == 1 && ofOneObject(f)).map(c -> apart((TypedLambda) c, enclosing)).toList());
         return chain.mapChildren(c -> {
             if (c == source) {
-                return taken(c, enclosing, inTheRow);
+                return taken(c, enclosing, inTheRow, ofTables);
             }
             return c instanceof TypedLambda f && f.parameters().size() == 1 && ofOneObject(f)
-                    ? ofEach(f, enclosing, inTheRow) : c;
+                    ? ofEach(f, enclosing, lists) : c;
         });
     }
 
     /** {@code written}, a function of one object, with each question it asks taken out. */
-    TypedLambda ofEach(TypedLambda written, Set<String> enclosing, Predicate<TypedSpec> inTheRow) {
+    TypedLambda ofEach(TypedLambda written, Set<String> enclosing, Predicate<TypedSpec> inTheRow,
+            Predicate<TypedSpec> ofTables) {
+        return ofEach(written, enclosing, Lists.shown(inTheRow, ofTables, List.of()));
+    }
+
+    private TypedLambda ofEach(TypedLambda written, Set<String> enclosing, Lists lists) {
         TypedLambda l = apart(written, enclosing);
-        return (TypedLambda) l.mapChildren(b -> of(eitherRows(ofTheOne(b, inTheRow), inTheRow),
-                Set.of(l.parameters().get(0)), enclosing));
+        return (TypedLambda) l.mapChildren(b -> {
+            TypedSpec shown = of(eitherRows(ofTheOne(b, lists), lists), Set.of(l.parameters().get(0)), enclosing);
+            requireWhole(shown, lists);
+            return shown;
+        });
+    }
+
+    /** Which lists a condition of the row may keep: those of rows of their own, not held in their owner's row
+     *  ({@code inTheRow}); nor, of the lists shown a row each, one that is joined whole for what else is shown
+     *  ({@code joined}), whose rows the two share. */
+    private record Lists(Predicate<TypedSpec> inTheRow, Predicate<TypedSpec> ofTables,
+            Predicate<TypedSpec> joined) {
+        private static final Predicate<TypedSpec> NONE = list -> false;
+
+        /** Of lists shown a row each beside the others {@code shown} shows. A list of values that a line reads through a
+         *  join is joined whole always. */
+        static Lists shown(Predicate<TypedSpec> inTheRow, Predicate<TypedSpec> ofTables, List<TypedLambda> shown) {
+            Lists asked = new Lists(inTheRow, ofTables, NONE);
+            return new Lists(inTheRow, ofTables, list -> !(Type.asClassType(list.info().type()) instanceof Type.ClassType)
+                    || shown.size() > 1 && shown.stream().filter(l -> asked.shows(l.body(), pathOf(list, inTheRow)))
+                            .limit(2).count() > 1);
+        }
+
+        /** Of a list something is asked of, which is no row of what is shown. */
+        Lists asked() {
+            return new Lists(inTheRow, ofTables, NONE);
+        }
+
+        boolean areAsked() {
+            return joined == NONE;
+        }
+
+        boolean mayKeep(TypedSpec list) {
+            return isRead(list) && (Type.asClassType(list.info().type()) instanceof Type.ClassType
+                    || list.info().multiplicity().isMany()) && !inTheRow.test(list) && !joined.test(list);
+        }
+
+        /** Whether one of {@code of} shows, a row each, what the steps {@code path} lead to from the row. */
+        private boolean shows(List<TypedSpec> of, List<String> path) {
+            return of.stream().anyMatch(n -> isRead(n) && path.equals(pathOf(n, inTheRow))
+                    || !asks(n) && !(n instanceof TypedFilter) && shows(n.children(), path));
+        }
+
+        /** The properties {@code list} is read by, from the row's object on. */
+        private static List<String> pathOf(TypedSpec list, Predicate<TypedSpec> inTheRow) {
+            List<String> path = new ArrayList<>();
+            for (TypedSpec cur = list; cur != null && !isThere(cur); cur = stepFrom(cur)) {
+                if (!(cur instanceof TypedFilter f && (isThere(f.source())
+                        || isRead(f.source()) && inTheRow.test(f.source())))) {
+                    path.add(0, isRead(cur) ? propertyOf(cur) : "");
+                }
+            }
+            return path;
+        }
     }
 
     /** {@code n}, each function it maps over one object that is there applied to it: a list it leads to is then read as
      *  any other of that object's. One value of such an object, where filters keep it, is its value where they do. */
-    private TypedSpec ofTheOne(TypedSpec n, Predicate<TypedSpec> inTheRow) {
-        return n.rewriteNodes(c -> true, c -> {
+    private TypedSpec ofTheOne(TypedSpec n, Lists lists) {
+        return n.rewriteNodes(c -> lists.areAsked() || !asks(c), c -> {
+            if (!lists.areAsked() && asks(c)) {
+                return ofTheOne(c, lists.asked());
+            }
             TypedSpec one = c instanceof TypedMap m && isThere(m.source()) && ofEachObject(m)
-                    ? applied(m.mapper(), m.source()) : whereKept(c, inTheRow);
-            return one == c ? listWhere(c, inTheRow) : one;
+                    ? applied(m.mapper(), m.source()) : whereKept(c, lists);
+            return one == c ? listWhere(c, lists) : one;
         });
     }
 
-    private TypedSpec whereKept(TypedSpec value, Predicate<TypedSpec> inTheRow) {
+    private TypedSpec whereKept(TypedSpec value, Lists lists) {
         if (Type.asClassType(value.info().type()) instanceof Type.ClassType || !isOne(value)) {
             return value;
         }
@@ -174,7 +237,7 @@ final class Questions {
         while (!isThere(cur)) {
             TypedSpec from = cur.children().get(0);
             if (cur instanceof TypedFilter kept && isThere(from)) {
-                return new TypedIf(applied(kept.predicate(), from), ofTheOne(unfiltered(value, kept), inTheRow), Optional.empty(),
+                return new TypedIf(applied(kept.predicate(), from), ofTheOne(unfiltered(value, kept), lists), Optional.empty(),
                         new ExprType(value.info().type(), Multiplicity.Bounded.ZERO_ONE));
             }
             cur = from;
@@ -185,26 +248,26 @@ final class Questions {
     /** {@code n}, a list there is only where something of the row holds, as the list that a filter keeps there: a branch
      *  of an {@code if}, the list for a value there may be, one of an object that a filter keeps. The row is then as many
      *  as what is kept, and not as the list. */
-    private TypedSpec listWhere(TypedSpec n, Predicate<TypedSpec> inTheRow) {
+    private TypedSpec listWhere(TypedSpec n, Lists lists) {
         TypedSpec kept = null;
         if (n instanceof TypedIf either && n.info().multiplicity().isMany()) {
             TypedSpec other = either.elseBranch().orElse(null);
-            kept = other == null || isNone(other) ? keptWhere(either.thenBranch(), either.condition(), inTheRow)
-                    : isNone(either.thenBranch()) ? keptWhere(other, otherwise(either.condition()), inTheRow) : null;
+            kept = other == null || isNone(other) ? keptWhere(either.thenBranch(), either.condition(), lists)
+                    : isNone(either.thenBranch()) ? keptWhere(other, otherwise(either.condition()), lists) : null;
         } else if (n instanceof TypedMap m && !m.source().info().multiplicity().isMany()
                 && m.mapper().body().size() == 1 && m.mapper().parameters().size() == 1
                 && m.mapper().body().get(0).info().multiplicity().isMany()
                 && !(Type.asClassType(m.source().info().type()) instanceof Type.ClassType)) {
-            kept = keptWhere(applied(m.mapper(), m.source()), held(m.source()), inTheRow);
+            kept = keptWhere(applied(m.mapper(), m.source()), held(m.source()), lists);
         } else if (n instanceof TypedNativeCall c && Comparisons.EQUAL.contains(c.callee().id())
                 && c.args().stream().anyMatch(Questions::isFalse)) {
             TypedSpec asked = c.args().get(isFalse(c.args().get(0)) ? 1 : 0);
             kept = !Substitution.keepsNothing(asked) ? null
                     : new TypedNativeCall(callees.of(Pure.NOT__BOOLEAN_1), List.of(asked), c.info());
         } else if (isRead(n) && declared(n).isMany()) {
-            kept = ofTheOwner(n, inTheRow);
+            kept = ofTheOwner(n, lists);
         } else if (n instanceof TypedNativeCall c && asks(c) && eitherOf(listOf(c)) instanceof TypedIf either
-                && eitherList(either, inTheRow) instanceof TypedSpec both) {
+                && eitherList(either, lists) instanceof TypedSpec both) {
             kept = replaced(c, either, both);
         } else if (n instanceof TypedNativeCall c && Pure.AT_COLLECTION_TAIL.contains(c.callee().id()) && isLed(c)) {
             kept = withoutFirst(c.args().get(0), c.info());
@@ -230,15 +293,15 @@ final class Questions {
 
     /** The list {@code either} is, as the two joined, each kept where it is the one; null where neither is a list a row
      *  leads to. */
-    private @Nullable TypedSpec eitherList(TypedIf either, Predicate<TypedSpec> inTheRow) {
+    private @Nullable TypedSpec eitherList(TypedIf either, Lists lists) {
         TypedSpec then = either.thenBranch();
         TypedSpec other = either.elseBranch().orElseThrow();
-        then = eitherOf(then) instanceof TypedIf inner && eitherList(inner, inTheRow) instanceof TypedSpec both
+        then = eitherOf(then) instanceof TypedIf inner && eitherList(inner, lists) instanceof TypedSpec both
                 ? replaced(then, inner, both) : then;
-        other = eitherOf(other) instanceof TypedIf inner && eitherList(inner, inTheRow) instanceof TypedSpec both
+        other = eitherOf(other) instanceof TypedIf inner && eitherList(inner, lists) instanceof TypedSpec both
                 ? replaced(other, inner, both) : other;
-        TypedSpec keptThen = keptWhere(then, either.condition(), inTheRow);
-        TypedSpec keptOther = keptWhere(other, otherwise(either.condition()), inTheRow);
+        TypedSpec keptThen = keptWhere(then, either.condition(), lists);
+        TypedSpec keptOther = keptWhere(other, otherwise(either.condition()), lists);
         return keptThen == null && keptOther == null ? null : new TypedNativeCall(
                 callees.of(Pure.CONCATENATE__T_MANY__T_MANY), List.of(
                         keptThen != null ? keptThen : onlyWhere(then, either.condition()),
@@ -247,24 +310,24 @@ final class Questions {
 
     /** {@code n}, each {@code if} with a list on both sides that it reads a row a value the {@code if} of the two lists,
      *  each kept where it is the one: the row is as many as that one, and not as both. */
-    private TypedSpec eitherRows(TypedSpec n, Predicate<TypedSpec> inTheRow) {
+    private TypedSpec eitherRows(TypedSpec n, Lists lists) {
         TypedIf either = n.info().multiplicity().isMany() ? eitherOf(n) : null;
         if (either == null) {
-            return n instanceof TypedLambda l && !l.parameters().isEmpty() ? n : n.mapChildren(c -> eitherRows(c, inTheRow));
+            return n instanceof TypedLambda l && !l.parameters().isEmpty() ? n : n.mapChildren(c -> eitherRows(c, lists));
         }
         return new TypedIf(either.condition(),
-                eitherRows(replaced(n, either, armWhere(either.thenBranch(), either.condition(), inTheRow)), inTheRow),
+                eitherRows(replaced(n, either, armWhere(either.thenBranch(), either.condition(), lists)), lists),
                 Optional.of(eitherRows(replaced(n, either, armWhere(either.elseBranch().orElseThrow(),
-                        otherwise(either.condition()), inTheRow)), inTheRow)), n.info());
+                        otherwise(either.condition()), lists)), lists)), n.info());
     }
 
     /** {@code arm} of an {@code if}, each list it leads to kept where {@code condition} says. */
-    private static TypedSpec armWhere(TypedSpec arm, TypedSpec condition, Predicate<TypedSpec> inTheRow) {
+    private static TypedSpec armWhere(TypedSpec arm, TypedSpec condition, Lists lists) {
         if (eitherOf(arm) instanceof TypedIf inner) {
-            return replaced(arm, inner, new TypedIf(inner.condition(), armWhere(inner.thenBranch(), condition, inTheRow),
-                    Optional.of(armWhere(inner.elseBranch().orElseThrow(), condition, inTheRow)), inner.info()));
+            return replaced(arm, inner, new TypedIf(inner.condition(), armWhere(inner.thenBranch(), condition, lists),
+                    Optional.of(armWhere(inner.elseBranch().orElseThrow(), condition, lists)), inner.info()));
         }
-        TypedSpec kept = keptWhere(arm, condition, inTheRow);
+        TypedSpec kept = keptWhere(arm, condition, lists);
         return kept == null ? arm : kept;
     }
 
@@ -277,7 +340,7 @@ final class Questions {
 
     /** {@code list}, a filter of an object that its owner's row holds, on the way to it, made one of the owner, whose
      *  row it is; null where there is none. */
-    private @Nullable TypedSpec ofTheOwner(TypedSpec list, Predicate<TypedSpec> inTheRow) {
+    private @Nullable TypedSpec ofTheOwner(TypedSpec list, Lists lists) {
         for (TypedSpec cur = readOf(list); isRead(cur) || cur instanceof TypedFilter;
                 cur = Objects.requireNonNull(stepFrom(cur))) {
             if (!(cur instanceof TypedFilter f) || f.predicate().body().size() != 1) {
@@ -285,16 +348,16 @@ final class Questions {
             }
             TypedSpec object = f.source();
             if (isThere(object)) {
-                return keptWhere(replaced(list, f, object), applied(f.predicate(), object), inTheRow);
+                return keptWhere(replaced(list, f, object), applied(f.predicate(), object), lists);
             }
-            if (isRead(object) && inTheRow.test(object)) {
+            if (isRead(object) && lists.inTheRow().test(object)) {
                 TypedSpec owner = readOf(object);
                 TypedVariable each = new TypedVariable(f.predicate().parameters().get(0),
                         ExprType.one(owner.info().type()));
                 TypedSpec kept = new TypedFilter(owner, new TypedLambda(List.of(each.name()), List.of(applied(f.predicate(),
                         replaced(object, owner, each))), ofACondition(each.info().type())), owner.info(), f.stamp());
                 TypedSpec read = replaced(list, f, replaced(object, owner, kept));
-                TypedSpec ofIt = ofTheOwner(read, inTheRow);
+                TypedSpec ofIt = ofTheOwner(read, lists);
                 return ofIt == null ? read : ofIt;
             }
         }
@@ -352,7 +415,8 @@ final class Questions {
         if (!(stepFrom(list) instanceof TypedSpec from)) {
             return list;
         }
-        boolean init = list instanceof TypedNativeCall c && Pure.AT_COLLECTION_INIT.contains(c.callee().id());
+        boolean init = list instanceof TypedNativeCall c && Pure.AT_COLLECTION_INIT.contains(c.callee().id())
+                && from.info().multiplicity().isMany();
         if (init && number) {
             return withoutFirst(withoutInit(from, false), list.info());
         }
@@ -388,11 +452,11 @@ final class Questions {
 
     /** {@code list}, the first of its steps to rows of their own filtered by {@code condition}, which is of the row and
      *  not of them; null where it is no list a row leads to. */
-    private static @Nullable TypedSpec keptWhere(TypedSpec list, TypedSpec condition, Predicate<TypedSpec> inTheRow) {
+    private static @Nullable TypedSpec keptWhere(TypedSpec list, TypedSpec condition, Lists lists) {
         if (joinsLists(list) instanceof TypedNativeCall c) {
             List<TypedSpec> each = new ArrayList<>();
             for (TypedSpec a : c.args()) {
-                TypedSpec kept = keptWhere(a, condition, inTheRow);
+                TypedSpec kept = keptWhere(a, condition, lists);
                 if (kept == null) {
                     return null;
                 }
@@ -404,13 +468,11 @@ final class Questions {
         if (from == null) {
             return null;
         }
-        TypedSpec kept = keptWhere(from, condition, inTheRow);
+        TypedSpec kept = keptWhere(from, condition, lists);
         if (kept != null) {
             return replaced(list, from, kept);
         }
-        boolean toRows = isRead(list) && (Type.asClassType(list.info().type()) instanceof Type.ClassType
-                ? !inTheRow.test(list) : list.info().multiplicity().isMany());
-        return !toRows ? null : new TypedFilter(list, new TypedLambda(List.of("_k"), List.of(condition),
+        return !lists.mayKeep(list) ? null : new TypedFilter(list, new TypedLambda(List.of("_k"), List.of(condition),
                 ofACondition(list.info().type())), list.info(), TypedFilter.Stamp.NONE);
     }
 
@@ -497,6 +559,10 @@ final class Questions {
                 return of(ofEach, row, enclosing);
             }
         }
+        if (n instanceof TypedMilestonedAccess at) {
+            // the join a dated step is reads its date off a row, a first object's too
+            return at.mapChildren(c -> c != at.source() && isOfTheFirst(c) ? c : of(c, row, enclosing));
+        }
         if (cutToOne(n) instanceof TypedSpec one) {
             return of(one, row, enclosing);
         }
@@ -508,16 +574,6 @@ final class Questions {
             if (hops.size() == 1 && !onTheRow(n, row)) {
                 return asked(n, hops.iterator().next(), row, enclosing);
             }
-        }
-        if (n.info().multiplicity().isMany() && !(Type.asClassType(n.info().type()) instanceof Type.ClassType)
-                && hopOf(n, row) != null) {
-            requireWhole(n);
-        }
-        if (joinsLists(n) != null && !(Type.asClassType(n.info().type()) instanceof Type.ClassType)
-                && sources(n).stream().map(l -> Optional.ofNullable(rowsRead(l))).distinct().count() > 1) {
-            throw new NotImplementedException(CatalogFeature.FUNCTION_OVER_A_LIST, "lists joined together are supported where"
-                    + " one value is asked of them, as joinStrings(',') does: as a value a row each they are not supported"
-                    + " yet");
         }
         if (n instanceof TypedMap m && ofEachObject(m) && hopOf(m.source(), row) != null) {
             Set<String> joined = union(row, Set.of(m.mapper().parameters().get(0)));
@@ -532,18 +588,36 @@ final class Questions {
         return n.mapChildren(c -> of(c, row, enclosing));
     }
 
-    /** {@code list}, a row a value, is the whole of what its steps lead to: the rows are joined, none counted. */
-    private static void requireWhole(TypedSpec list) {
-        for (TypedSpec cur = list; cur != null; cur = stepFrom(cur)) {
-            if ((cur instanceof TypedLimit || cur instanceof TypedDrop || cur instanceof TypedSlice
-                    || cur instanceof TypedNativeCall c && (Pure.AT_COLLECTION_INIT.contains(c.callee().id())
-                            || Pipelines.isClassDistinct(c)))
-                    && stepFrom(cur) instanceof TypedSpec from && from.info().multiplicity().isMany()) {
+    /** Each list of values {@code n} shows a row each is the whole of the table's rows its steps lead to: they are joined
+     *  to the row, none counted. */
+    private void requireWhole(TypedSpec n, Lists lists) {
+        if (n instanceof TypedSubQuery || n instanceof TypedLambda l && l.parameters().isEmpty()) {
+            return;
+        }
+        if (n.info().multiplicity().isMany() && !(Type.asClassType(n.info().type()) instanceof Type.ClassType)) {
+            if (isCut(n) && rowsRead(n) instanceof TypedSpec rows && lists.ofTables().test(rows)) {
                 throw new NotImplementedException(CatalogFeature.FUNCTION_OVER_A_LIST, "a list cut short, or without its"
                         + " repeats, is supported where one value is asked of it, as joinStrings(',') does: as a value a row"
                         + " each it is not supported yet");
             }
+            if (joinsLists(n) != null && sources(n).stream().map(l -> Optional.ofNullable(rowsRead(l))).distinct().count() > 1
+                    && sources(n).stream().anyMatch(l -> rowsRead(l) instanceof TypedSpec rows && lists.ofTables().test(rows))) {
+                throw new NotImplementedException(CatalogFeature.FUNCTION_OVER_A_LIST, "lists joined together are supported"
+                        + " where one value is asked of them, as joinStrings(',') does: as a value a row each they are not"
+                        + " supported yet");
+            }
         }
+        boolean compares = n instanceof TypedNativeCall c && Comparisons.EQUAL.contains(c.callee().id());
+        // each value is compared: one that is there twice says no more than one that is there once
+        n.children().forEach(c -> requireWhole(compares && c instanceof TypedNativeCall of && Pipelines.isClassDistinct(of)
+                ? of.args().get(0) : c, lists));
+    }
+
+    /** Whether {@code n} leaves out some of a list, told by the others there are. */
+    private static boolean isCut(TypedSpec n) {
+        return (n instanceof TypedLimit || n instanceof TypedDrop || n instanceof TypedSlice || n instanceof TypedNativeCall c
+                && (Pure.AT_COLLECTION_INIT.contains(c.callee().id()) || Pipelines.isClassDistinct(c)))
+                && stepFrom(n) instanceof TypedSpec from && from.info().multiplicity().isMany();
     }
 
     /** The last of the steps {@code list} takes that leads from one to several, whose rows the list is read off; null
@@ -1272,8 +1346,8 @@ final class Questions {
 
     /** {@code answer}, the database's to {@code question}, which gives no value for a list of none where Pure does. */
     TypedSpec ofNone(TypedSpec answer, TypedSpec question) {
-        TypedSpec none = question instanceof TypedNativeCall c && !CorrelatedSubselects.isCountFamily(c)
-                ? CorrelatedSubselects.emptyGroupValue(c) : null;
+        TypedSpec none = question instanceof TypedNativeCall c && (Pure.AT_COLLECTION_OR.contains(c.callee().id())
+                || Pure.AT_COLLECTION_AND.contains(c.callee().id())) ? CorrelatedSubselects.emptyGroupValue(c) : null;
         return none == null ? answer : new TypedNativeCall(callees.coalesce(), List.of(answer, none), question.info());
     }
 

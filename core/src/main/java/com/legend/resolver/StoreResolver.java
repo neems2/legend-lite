@@ -3327,8 +3327,10 @@ public final class StoreResolver {
     private TypedSpec arrayOf(TypedSerialize list, Context context) {
         TypedSpec values = Questions.inOrder(resolveNode(list.source(), context));
         if (values == null) {
-            throw new NotImplementedException(CatalogFeature.GRAPH_FETCH, "a graph's list of values that no rows hold,"
-                    + " made by " + list.source().getClass().getSimpleName() + ", is not supported yet");
+            throw new NotImplementedException(CatalogFeature.GRAPH_FETCH, Questions.sources(list.source()).size() > 1
+                    ? "a list a fetched object holds, joined to a value of its own, is not supported yet"
+                    : "a graph's list of values that no rows hold, made by " + list.source().getClass().getSimpleName()
+                            + ", is not supported yet");
         }
         Type.RelationType row = Type.requireRelationSchema(values.info().type());
         Type.Column held = row.columns().get(0);

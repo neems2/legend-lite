@@ -1619,7 +1619,7 @@ public final class Pipelines {
             return nc;
         }
         return (TypedNativeCall) nc.withChildren(List.of(ScalarValueReads.scalarMapAsProject(nc.args().get(0),
-                one(ct), nc.args().get(0).info().multiplicity())));
+                one(ct), com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_MANY)));
     }
 
     /** {@code size()} or {@code count()} of a class's objects: how many rows they are. */

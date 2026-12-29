@@ -1428,6 +1428,17 @@ public final class ClassSources {
                 get(mappingFqn, classFqn, context).bindings().get(property));
     }
 
+    /** Whether {@code rows} are the records of a JSON source. */
+    static boolean isOfJson(ClassSource rows) {
+        return rows.rowType().columns().stream().anyMatch(c -> c.name().equals(JsonSourceFrame.FRAME_ORDINAL));
+    }
+
+    /** Whether every object of {@code classFqn} is a row of tables, and none made of another class's. */
+    boolean isOfTables(String mappingFqn, String classFqn) {
+        return !unionWithPure(mappingFqn, classFqn)
+                && !mapsFromAClass(findSet(ctx.findMapping(mappingFqn).orElseThrow(), classFqn, null));
+    }
+
     /** Whether {@code set} is a model-to-model one, which maps from a class. */
     private boolean mapsFromAClass(MappingDefinition.@com.legend.base.Nullable ClassBinding set) {
         if (!(set instanceof MappingDefinition.ClassBinding.Pure)) {
@@ -1875,8 +1886,7 @@ public final class ClassSources {
         // The binding is the slot read. Only a JSON frame's rows have an
         // ordinal: over any other the child stays a cast, read off the same
         // row (CastNav.withWholeSourceCasts).
-        boolean hasOrdinal = inner.rowType().columns().stream()
-                .anyMatch(c -> c.name().equals(JsonSourceFrame.FRAME_ORDINAL));
+        boolean hasOrdinal = isOfJson(inner);
         for (var e : hasOrdinal ? new ArrayList<>(composed.entrySet()) : List.<Map.Entry<String, TypedSpec>>of()) {
             TypedSpec v = Pipelines.unwrapToOne(e.getValue());
             if (!(v instanceof TypedNewInstanceCast nic) || nic.targetSetId() == null

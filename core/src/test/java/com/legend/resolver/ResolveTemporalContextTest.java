@@ -277,27 +277,22 @@ class ResolveTemporalContextTest {
             """;
 
     @Test
-    @DisplayName("a lifted chain filter under != excludes parents with no matching child")
-    void liftedFilterUnderNotEqualExcludesUnmatchedParents() {
-        // audit 14 F2: engine parks the outermost chain filter in the outer
-        // WHERE for filter position; our in-join placement is row-identical
-        // ONLY while not(equal) lowers strict-3VL (no IS NULL disjunct).
-        // This pin freezes the OBSERVABLE contract so either half changing
-        // alone fails loudly: a firm with employees but NO Smith must be
-        // EXCLUDED (its filtered read is NULL, and NULL != 'John' passes
-        // nothing), and the matched-but-equal firm is excluded too.
+    @DisplayName("a list that a filter leaves empty is not equal to a value: its owner is kept")
+    void aListThatAFilterEmptiesIsNotEqualToAValue() {
+        // Y Corp has no Smith: [] == 'John' is false in Pure, so != holds;
+        // X Corp's only Smith is a John
         String sql = sqlOf(FIRM_MODEL, "|f::Firm.all()"
                 + "->filter(f|$f.employees->filter(e|$e.lastName == 'Smith')"
                 + ".firstName != 'John')"
                 + "->project([f|$f.legal], ['l'])->from(f::M, f::RT)");
-        assertEquals(List.of("Z Corp"), exec(sql,
+        assertEquals(List.of("Y Corp", "Z Corp"), exec(sql,
                 "CREATE TABLE FirmT (ID INTEGER, LEGAL VARCHAR)",
                 "CREATE TABLE PersonT (ID INTEGER, FIRST VARCHAR, LAST VARCHAR, FIRMID INTEGER)",
                 "INSERT INTO FirmT VALUES (1, 'X Corp'), (2, 'Y Corp'), (3, 'Z Corp')",
                 "INSERT INTO PersonT VALUES (1, 'John', 'Smith', 1)",
                 "INSERT INTO PersonT VALUES (2, 'Bob', 'Jones', 2)",
                 "INSERT INTO PersonT VALUES (3, 'Anna', 'Smith', 3)"),
-                "only the firm with a non-John Smith survives:\n" + sql);
+                sql);
     }
 
     @Test
