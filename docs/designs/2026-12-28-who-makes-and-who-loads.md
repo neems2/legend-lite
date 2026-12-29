@@ -78,6 +78,9 @@ the right to read and write, on every database, so it is alerted on too.
      that are one name to a database; a function that answers no table. A query may have such a pivot still. Downside: its
      author lists the values, and adds each new one by hand.
    - *Amended 2026-12-29:* so is what is wrong with a materialized view itself, once a deployment lands it (below).
+   - **A data product sorted by a column that it does not show** is refused by the deploy alone, on Postgres and Snowflake
+     (`2026-12-29-lite-reads-a-product-as-it-is-deployed.md`). Which value its rows are ordered by is told from the statement
+     that lite writes for the database, and a compile writes none.
    - These errors are lite's edition's, which holds every check (`docs/decisions/check-what-is-asked.md`). A model of another
      edition compiles as it does there, and its deploy is refused by name.
 4. **No statement of lite's gives, takes or restores access.** Postgres lets everybody call a new function, which a deploy
