@@ -40,7 +40,7 @@ public final class SeedableLets {
                         f -> ctx.findClass(f).isPresent(), ctx.implementations())
                         .withTarget(() -> new com.legend.sql.TargetFacts(com.legend.sql.SqlExpr.FloatLit.Kind.DOUBLE,
                                 true))
-                        .lower(List.of(let, qe.getValue()));
+                        .lower(spikeWith(out, let, qe.getValue()));
                 out.add(let);
             } catch (RuntimeException notScalar) {
                 // BROAD BY DESIGN (ErrorShapeGuardrail pin, reviewed
@@ -54,5 +54,13 @@ public final class SeedableLets {
         }
         out.addAll(body);
         return out;
+    }
+
+    // SPIKE: a let's value may read the lets seeded before it
+    private static List<TypedSpec> spikeWith(List<TypedSpec> before, TypedSpec let, TypedSpec value) {
+        List<TypedSpec> all = new ArrayList<>(before);
+        all.add(let);
+        all.add(value);
+        return all;
     }
 }

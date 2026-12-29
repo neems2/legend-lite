@@ -500,12 +500,19 @@ public final class UserCallInliner {
                             "only let statements may precede the query expression");
                 }
                 TypedSpec reduced = reduce(let.value(), scope);
-                scope.put(let.name(), stampedIfStoreFree(stampStoreFree, let, reduced, fragments));
+                TypedSpec term = stampedIfStoreFree(stampStoreFree, let, reduced, fragments);
+                // SPIKE: a plain value read more than once keeps its name
+                if (Boolean.getBoolean("legend.spike.keepLets") && spikeKeeps(term, let.name(), body, i)) {
+                    spikeKept.put(let.name(), term);
+                    continue;
+                }
+                scope.put(let.name(), term);
             }
             // graph-tree args are NOT β-reduced (source spelling is the
             // serialize key) — the resolver reads consumed lets through this
             // (engine inScopeVars)
             queryLets.putAll(scope.terms);
+            queryLets.putAll(spikeKept);
             TypedSpec last = body.get(body.size() - 1);
             java.util.function.Supplier<TypedSpec> reduction = () -> stampedIfStoreFree(stampStoreFree, last,
                     last instanceof TypedLet let ? reduce(let.value(), scope) : reduce(last, scope), fragments);
@@ -514,6 +521,31 @@ public final class UserCallInliner {
             readOnce(scope.terms, result);
             finishedOnce.clear();
             return List.of(atTheCall(finish(result, List.of(), List.of(), false)));
+        }
+    }
+
+    // SPIKE
+    private final Map<String, TypedSpec> spikeKept = new LinkedHashMap<>();
+
+    private static boolean spikeKeeps(TypedSpec term, String name, List<TypedSpec> body, int at) {
+        if (!(term.info().type() instanceof com.legend.compiler.element.type.Type.Primitive)
+                || !com.legend.compiler.element.type.Multiplicity.Bounded.ONE.equals(term.info().multiplicity())
+                || term.children().isEmpty()) {
+            return false;
+        }
+        int[] reads = {0};
+        for (int k = at + 1; k < body.size(); k++) {
+            spikeCount(body.get(k), name, reads);
+        }
+        return reads[0] >= 2;
+    }
+
+    private static void spikeCount(TypedSpec t, String name, int[] reads) {
+        if (t instanceof com.legend.compiler.spec.typed.TypedVariable v && v.name().equals(name)) {
+            reads[0]++;
+        }
+        for (TypedSpec k : t.children()) {
+            spikeCount(k, name, reads);
         }
     }
 

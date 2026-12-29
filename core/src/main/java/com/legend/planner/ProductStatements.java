@@ -184,7 +184,16 @@ public final class ProductStatements {
         // serialize): the corpus's `customer($processingDate, $businessDate)` over an executeLegendQuery lambda's
         // parameters, bound from its pairs, which the walk's frame run resolves from the frame's query lets (M10c
         // item 12; one walk with the plain scan's binders)
-        Set<String> read = FreeVars.ofBodyReadingTrees(inlined.body());
+        Set<String> read = new java.util.HashSet<>(FreeVars.ofBodyReadingTrees(inlined.body()));
+        // SPIKE: a kept let's value reads the kept lets before it
+        for (boolean grew = true; grew;) {
+            grew = false;
+            for (Map.Entry<String, TypedSpec> e : inlined.lets().entrySet()) {
+                if (read.contains(e.getKey())) {
+                    grew |= read.addAll(FreeVars.of(e.getValue()));
+                }
+            }
+        }
         inlined.lets().forEach((name, value) -> {
             if (read.contains(name)) {
                 env.queryLets().put(name, value);
@@ -429,7 +438,15 @@ public final class ProductStatements {
      *  seeded: lowering it first would only spend the statement's alias numbers, and a lambda parameter of the same
      *  name would be renamed against it. */
     public static List<TypedSpec> seeded(List<TypedSpec> body, PlanEnv env, ModelContext ctx) {
-        Set<String> read = FreeVars.ofBody(body);
+        Set<String> read = new java.util.HashSet<>(FreeVars.ofBody(body));
+        for (boolean grew = true; grew;) {
+            grew = false;
+            for (Map.Entry<String, TypedSpec> e : env.queryLets().entrySet()) {
+                if (read.contains(e.getKey())) {
+                    grew |= read.addAll(FreeVars.of(e.getValue()));
+                }
+            }
+        }
         Map<String, TypedSpec> lets = new LinkedHashMap<>();
         env.queryLets().forEach((name, value) -> {
             if (read.contains(name)) {
