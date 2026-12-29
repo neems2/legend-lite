@@ -77,12 +77,16 @@ final class AssociationJoins {
             return own != null && corrPredDemandsParentNav(own, parent) ? own : null;
         }
         TypedLambda cp = synthetics.correlatedPred(path.get(0));
+        if (cp == null && path.size() > mid && synthetics.isOfTheRow(path.get(mid))) {
+            // of the row's object, which the step behind the head does not join
+            return synthetics.correlatedPred(path.get(mid));
+        }
         if (cp == null) {
             // an ELEMENT-scoped tail pred (re-based onto the head's
             // element, batch 106) applies inside the head's target — it
             // never triggers the ROOT's parent-copy reroute
             cp = path.subList(mid, path.size()).stream()
-                    .filter(seg -> !synthetics.isElementScoped(seg))
+                    .filter(seg -> !synthetics.isElementScoped(seg) && !synthetics.isOfItsOwner(seg))
                     .map(synthetics::correlatedPred)
                     .filter(java.util.Objects::nonNull)
                     .findFirst().orElse(null);
@@ -1076,7 +1080,8 @@ final class AssociationJoins {
         // widen distinct/union keys too.
         TypedLambda corr = synthetics.correlatedPred(head);
         TypedLambda corrSub = null;
-        if (corr != null) {
+        // behind another step, a condition of no object of this join's is asked where that object is
+        if (corr != null && (chainKey.indexOf('.') < 0 || synthetics.isOfItsOwner(head))) {
             // ROUTE RULE (engine parity, testFunctionVariables goldens):
             // a pred whose OUTER reads are plain parent properties
             // composes into the flat join ON (both rows in scope); a pred

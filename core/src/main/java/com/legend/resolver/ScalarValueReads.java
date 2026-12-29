@@ -25,6 +25,11 @@ final class ScalarValueReads {
     private ScalarValueReads() {
     }
 
+    /** Whether {@code p} is what {@link #scalarMapAsProject} makes of a map. */
+    static boolean isOfAMap(TypedProject p) {
+        return p.columns().size() == 1 && p.columns().get(0).name().startsWith(com.legend.sql.SqlSelect.SYNTH_MAP_COL);
+    }
+
     /** The synthetic single-column projection for a scalar map/property
      * read over instances. {@code valueMult} is the ORIGINAL expression's
      * multiplicity — a to-many read is a VALUE COLLECTION and the scalar

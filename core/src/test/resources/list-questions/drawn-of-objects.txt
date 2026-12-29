@@ -1,0 +1,263 @@
+$x.boss->map(v1|if($v1.n != 'Bob', |$v1.tags->filter(v2|$v2.t == 'x').t, |$v1.pets.pn)) => Ann null, Bob x, Cid kit, Cid max, Dan kit, Dan max
+$x.boss->map(v1|if($v1.nick->isEmpty(), |$v1.pets.pn, |$v1.tags.t))->size() => Ann 0, Bob 3, Cid 1, Dan 1
+$x.staff->filter(v1|$x.nick->isNotEmpty())->filter(v2|$v2.id > 1)->map(v3|if($x.id > 1, |$v3.pets.pn, |$v3.tags.t))->size() => Ann 0, Bob 2, Cid 0, Dan 0
+$x.staff->map(v1|if($v1.id > 0, |$v1.boss.n, |$v1.tags.t))->sort()->joinStrings(',') => Ann Ann, Bob Bob,Bob, Cid null, Dan null
+$x.staff->map(v1|if($v1.id > 3, |$v1.boss->filter(v2|$v2.id > 0).n, |$v1.pets.pn))->sort()->joinStrings(',') => Ann kit,max, Bob Bob, Cid null, Dan null
+$x.staff->map(v1|if($v1.n != 'Ann', |$v1.tags->filter(v2|$v2.t != 'x').t, |$v1.staff.nick))->size() => Ann 1, Bob 1, Cid 0, Dan 0
+$x.staff->map(v1|if($x.age > 35, |$v1.staff.nick, |$v1.pets.pn))->size() => Ann 2, Bob 0, Cid 0, Dan 0
+$x.staff->map(v1|if($x.id > 1, |$v1.staff.n, |$v1.boss.n))->size() => Ann 1, Bob 0, Cid 0, Dan 0
+$x.staff->sortBy(v1|$v1.id).staff->map(v2|if($v2.age > 35, |$v2.pets->filter(v3|$x.age > 35).pn, |$v2.boss.nick))->isNotEmpty() => Ann true, Bob false, Cid false, Dan false
+?!($x.pets->filter(v1|$v1.pn != 'rex')->filter(v2|$v2.pn == 'kit').pn == 'rex') => Ann, Bob, Cid, Dan, Dan
+?!($x.pets->filter(v1|$v1.pn != 'rex').pn == 'Dan') => Ann, Ann, Bob, Bob, Cid, Dan, Dan
+?!($x.pets->filter(v1|$v1.pn != 'rex').w == 5) => Ann, Ann, Bob, Bob, Cid, Dan, Dan
+?!($x.pets->filter(v1|$v1.pn == 'kit').w == 5) => Ann, Bob, Cid, Dan, Dan
+?!($x.pets->filter(v1|$v1.pn == 'rex').pn == 'bo') => Ann, Bob, Cid, Dan
+?!($x.pets->filter(v1|$x.age > 35).pn == 'x') => Ann, Bob, Bob, Cid, Dan
+?!($x.pets->filter(v1|$x.id > 1).w == 5) => Ann, Bob, Bob, Cid, Dan, Dan
+?!($x.pets->filter(v1|$x.nick->isNotEmpty()).pn == 'Dan') => Ann, Bob, Bob, Cid, Dan, Dan
+?!($x.staff->filter(v1|$v1.id > 0)->filter(v2|$v2.id > 2).n == 'Bob') => Ann, Bob, Bob, Cid, Dan
+?!($x.staff->filter(v1|$v1.id > 1).nick == 'bo') => Bob, Bob, Cid, Dan
+?!($x.staff->filter(v1|$v1.id > 3)->filter(v2|$x.age > 35).nick == 'x') => Ann, Bob, Cid, Dan
+?!($x.staff->filter(v1|$v1.id > 3).n == 'bo') => Ann, Bob, Cid, Dan
+?!($x.staff->filter(v1|$v1.n != 'Ann')->filter(v2|$x.id > 1).pets.w == 4) => Ann, Bob, Cid, Dan
+?!($x.staff->filter(v1|$v1.n != 'Ann').n == 'x') => Ann, Bob, Bob, Cid, Dan
+?!($x.staff->filter(v1|$v1.n == 'Ann').nick == 'Bob') => Ann, Bob, Cid, Dan
+?!($x.staff->filter(v1|$v1.n == 'Ann').pets->filter(v2|$v2.pn != 'rex').pn == 'Dan') => Ann, Bob, Cid, Dan
+?!($x.staff->filter(v1|$v1.n == 'Bob').age == 4) => Ann, Bob, Cid, Dan
+?!($x.staff->filter(v1|$v1.n == 'Bob').age == 40) => Bob, Cid, Dan
+?!($x.staff->filter(v1|$v1.n == 'Dan')->filter(v2|$v2.nick->isEmpty()).age == 40) => Ann, Bob, Cid, Dan
+?!($x.staff->filter(v1|$v1.nick->isEmpty()).n == 'bo') => Ann, Bob, Cid, Dan
+?!($x.staff->filter(v1|$v1.pets->isEmpty())->filter(v2|$v2.n == 'Dan').nick == 'bo') => Ann, Bob, Cid, Dan
+?!($x.staff->filter(v1|$v1.pets->isEmpty()).pets->filter(v2|$v2.pn == 'rex').pn == 'kit') => Ann, Bob, Cid, Dan
+?!($x.staff->filter(v1|$v1.pets->size() > 1)->filter(v2|$v2.n == 'Bob').age == 5) => Ann, Bob, Cid, Dan
+?!($x.staff->filter(v1|$x.age > 35)->filter(v2|$v2.age > 35).pets.pn == 'kit') => Ann, Bob, Cid, Dan
+?!($x.staff->filter(v1|$x.age > 35).nick == 'bo') => Ann, Bob, Bob, Cid, Dan
+?!($x.staff->filter(v1|$x.age > 35).pets.pn == 'kit') => Ann, Bob, Cid, Dan
+?!($x.staff->filter(v1|$x.id > 1).age == 5) => Ann, Bob, Bob, Cid, Dan
+?!($x.staff->filter(v1|$x.id > 1).pets.pn == 'Bob') => Ann, Bob, Bob, Bob, Cid, Dan
+?!($x.staff->filter(v1|$x.nick->isNotEmpty())->filter(v2|$v2.nick->isEmpty()).nick == 'kit') => Ann, Bob, Cid, Dan
+?!($x.staff->filter(v1|$x.nick->isNotEmpty()).boss.n == 'kit') => Ann, Bob, Bob, Cid, Dan
+?!($x.staff->filter(v1|$x.nick->isNotEmpty()).nick == 'Bob') => Ann, Bob, Bob, Cid, Dan
+?!($x.tags->filter(v1|$v1.t != 'x')->filter(v2|$x.id > 1).t == 'Dan') => Ann, Bob, Cid, Dan
+?!($x.tags->filter(v1|$v1.t != 'x').t == 'Dan') => Ann, Bob, Cid, Dan
+?!($x.tags->filter(v1|$v1.t != 'x').t == 'x') => Ann, Bob, Cid, Dan
+?!($x.tags->filter(v1|$v1.t != 'z').t == 'x') => Ann, Bob, Dan
+?!($x.tags->filter(v1|$v1.t == 'x')->filter(v2|$v2.t == 'z').t == 'bo') => Ann, Bob, Cid, Dan
+?!($x.tags->filter(v1|$v1.t == 'x').t == 'rex') => Ann, Bob, Cid, Dan
+?!($x.tags->filter(v1|$v1.t == 'z')->filter(v2|$v2.t == 'x').t == 'kit') => Ann, Bob, Cid, Dan
+?!($x.tags->filter(v1|$v1.t == 'z')->filter(v2|$x.nick->isNotEmpty()).t == 'Bob') => Ann, Bob, Cid, Dan
+?!($x.tags->filter(v1|$v1.t == 'z').t == 'Dan') => Ann, Bob, Cid, Dan
+?!($x.tags->filter(v1|$x.age > 35).t == 'Bob') => Ann, Bob, Cid, Dan
+?!($x.tags->filter(v1|$x.nick->isNotEmpty())->filter(v2|$v2.t != 'z').t == 'Dan') => Ann, Bob, Cid, Dan, Dan
+?$x.pets->filter(v1|$v1.pn != 'kit').w != 40 => Ann, Ann, Ann, Bob, Cid, Dan
+?$x.pets->filter(v1|$v1.pn != 'rex')->filter(v2|$v2.pn != 'rex').pn != 'kit' => Ann, Ann, Bob, Cid
+?$x.pets->filter(v1|$v1.pn != 'rex')->filter(v2|$x.age > 35).w != 40 => Ann, Bob, Bob, Cid, Dan
+?$x.pets->filter(v1|$v1.pn != 'rex').pn != 'kit' => Ann, Ann, Bob, Cid
+?$x.pets->filter(v1|$v1.pn == 'kit')->filter(v2|$v2.pn != 'kit').pn != 'kit' => Ann, Bob, Cid, Dan
+?$x.pets->filter(v1|$v1.w > 100).w != 40 => Ann, Bob, Cid, Dan
+?$x.pets->filter(v1|$v1.w > 3)->filter(v2|$v2.pn != 'kit').pn != 'kit' => Ann, Ann, Bob, Cid, Dan
+?$x.pets->filter(v1|$x.age > 35)->filter(v2|$v2.pn != 'rex').w != 40 => Ann, Bob, Bob, Cid, Dan
+?$x.pets->filter(v1|$x.age > 35)->filter(v2|$x.age > 35).w != 40 => Ann, Bob, Bob, Cid, Dan
+?$x.pets->filter(v1|$x.id > 1).pn != 'x' => Ann, Bob, Bob, Cid, Dan, Dan
+?$x.staff->filter(v1|$v1.age > 35)->filter(v2|$v2.pets->isEmpty()).tags.t != 'bo' => Ann, Bob, Cid, Dan
+?$x.staff->filter(v1|$v1.age > 35).age != 5 => Ann, Bob, Cid, Dan
+?$x.staff->filter(v1|$v1.age > 35).pets->filter(v2|$v2.pn == 'rex')->filter(v3|$v3.pn != 'kit').w != 4 => Ann, Bob, Cid, Dan
+?$x.staff->filter(v1|$v1.id > 0)->filter(v2|$v2.nick->isEmpty()).pets.w != 5 => Ann, Bob, Cid, Dan
+?$x.staff->filter(v1|$v1.id > 1)->filter(v2|$v2.n != 'Dan').nick != 'x' => Ann, Bob, Cid, Dan
+?$x.staff->filter(v1|$v1.n != 'Ann').n != 'Dan' => Ann, Bob, Cid, Dan
+?$x.staff->filter(v1|$v1.n == 'Bob')->filter(v2|$v2.n != 'Ann').age != 40 => Bob, Cid, Dan
+?$x.staff->filter(v1|$v1.n == 'Dan').n != 'Dan' => Ann, Cid, Dan
+?$x.staff->filter(v1|$v1.nick->isEmpty())->filter(v2|$v2.pets->isEmpty()).nick != 'kit' => Ann, Bob, Cid, Dan
+?$x.staff->filter(v1|$v1.nick->isEmpty()).pets.w != 5 => Ann, Bob, Cid, Dan
+?$x.staff->filter(v1|$v1.pets->isEmpty()).age != 5 => Ann, Bob, Cid, Dan
+?$x.staff->filter(v1|$v1.pets->isEmpty()).boss.n != 'x' => Ann, Bob, Cid, Dan
+?$x.staff->filter(v1|$x.age > 35).pets.w != 40 => Ann, Bob, Bob, Bob, Cid, Dan
+?$x.staff->filter(v1|$x.id > 1)->filter(v2|$v2.n == 'Dan').pets.w != 5 => Ann, Bob, Bob, Cid, Dan
+?$x.staff->filter(v1|$x.id > 1).tags.t != 'kit' => Ann, Bob, Bob, Bob, Cid, Dan
+?$x.staff->filter(v1|$x.nick->isNotEmpty())->filter(v2|$v2.n != 'Bob').n != 'x' => Ann, Bob, Bob, Cid, Dan
+?$x.staff->filter(v1|$x.nick->isNotEmpty())->filter(v2|$x.age > 35).age != 4 => Ann, Bob, Bob, Cid, Dan
+?$x.staff->filter(v1|$x.nick->isNotEmpty()).pets->filter(v2|$v2.pn == 'rex').pn != 'kit' => Ann, Bob, Bob, Cid, Dan
+?$x.tags->filter(v1|$v1.t != 'z')->filter(v2|$v2.t != 'z').t != 'Bob' => Ann, Ann, Bob, Cid, Dan, Dan
+?$x.tags->filter(v1|$v1.t != 'z').t != 'rex' => Ann, Ann, Bob, Cid, Dan, Dan
+?$x.tags->filter(v1|$v1.t == 'x')->filter(v2|$v2.t == 'x').t != 'rex' => Ann, Bob, Cid, Dan
+?$x.tags->filter(v1|$v1.t == 'x')->filter(v2|$v2.t == 'z').t != 'rex' => Ann, Bob, Cid, Dan
+?$x.tags->filter(v1|$v1.t == 'x').t != 'Dan' => Ann, Bob, Cid, Dan
+?$x.tags->filter(v1|$v1.t == 'z').t != 'bo' => Ann, Bob, Cid, Dan
+?$x.tags->filter(v1|$x.id > 1).t != 'rex' => Ann, Bob, Cid, Dan, Dan
+?($x.boss->filter(v1|$v1.age > 35).age == 4) == false => Ann, Bob, Cid, Dan
+?($x.boss->filter(v1|$v1.n == 'Bob').n == 'rex') == false => Ann, Bob, Cid, Dan
+?($x.boss->filter(v1|$v1.n == 'Dan').n == 'Bob') == false => Ann, Bob, Cid, Dan
+?($x.boss->filter(v1|$v1.n == 'Dan').n == 'Dan') == false => Ann, Bob, Cid, Dan
+?($x.boss->filter(v1|$v1.nick->isEmpty()).n == 'rex') == false => Ann, Bob, Cid, Dan
+?($x.pets->filter(v1|$v1.pn == 'kit')->filter(v2|$x.id > 1).pn == 'rex') == false => Ann, Bob, Cid, Dan, Dan
+?($x.pets->filter(v1|$v1.pn == 'kit').w == 5) == false => Ann, Bob, Cid, Dan, Dan
+?($x.pets->filter(v1|$x.age > 35).w == 5) == false => Ann, Bob, Bob, Cid, Dan
+?($x.pets->filter(v1|$x.id > 1).pn == 'bo') == false => Ann, Bob, Bob, Cid, Dan, Dan
+?($x.pets.pn == 'Bob') == false => Ann, Ann, Ann, Bob, Bob, Cid, Dan, Dan
+?($x.pets.pn == 'kit') == false => Ann, Ann, Ann, Bob, Cid
+?($x.pets.pn == 'x') == false => Ann, Ann, Ann, Bob, Bob, Cid, Dan, Dan
+?($x.pets.w == 4) == false => Ann, Ann, Ann, Bob, Cid
+?($x.pets.w == 40) == false => Ann, Ann, Ann, Bob, Bob, Cid, Dan, Dan
+?($x.staff->filter(v1|$v1.age > 35).n == 'Bob') == false => Bob, Cid, Dan
+?($x.staff->filter(v1|$v1.n == 'Bob').n == 'x') == false => Ann, Bob, Cid, Dan
+?($x.staff->filter(v1|$v1.n == 'Dan').n == 'Bob') == false => Ann, Bob, Cid, Dan
+?($x.staff->filter(v1|$v1.nick->isEmpty()).age == 40) == false => Ann, Bob, Cid, Dan
+?($x.staff->filter(v1|$v1.nick->isEmpty()).age == 5) == false => Ann, Bob, Cid, Dan
+?($x.staff->filter(v1|$x.age > 35).age == 4) == false => Ann, Bob, Bob, Cid, Dan
+?($x.staff.n == 'Bob') == false => Bob, Bob, Cid, Dan
+?($x.staff.n == 'Dan') == false => Ann, Bob, Cid, Dan
+?($x.staff.n == 'x') == false => Ann, Bob, Bob, Cid, Dan
+?($x.tags->filter(v1|$v1.t == 'x').t == 'Bob') == false => Ann, Bob, Cid, Dan
+?($x.tags->filter(v1|$v1.t == 'x').t == 'bo') == false => Ann, Bob, Cid, Dan
+?($x.tags->filter(v1|$v1.t == 'x').t == 'rex') == false => Ann, Bob, Cid, Dan
+?($x.tags->filter(v1|$v1.t == 'x').t == 'x') == false => Bob
+?($x.tags->filter(v1|$v1.t == 'z').t == 'Dan') == false => Ann, Bob, Cid, Dan
+?($x.tags->filter(v1|$v1.t == 'z').t == 'kit') == false => Ann, Bob, Cid, Dan
+?($x.tags->filter(v1|$v1.t == 'z').t == 'x') == false => Ann, Bob, Cid, Dan
+?($x.tags->filter(v1|$x.nick->isNotEmpty())->filter(v2|$v2.t == 'z').t == 'rex') == false => Ann, Bob, Cid, Dan
+|m::P.all()->map(x|$x.boss->filter(v1|$v1.id > 1).staff->map(v2|if($v2.id > 3, |$v2.boss.n, |$v2.tags.t))) => Bob, Bob, x, x
+|m::P.all()->map(x|$x.boss->map(v1|if($v1.age > 35, |$v1.staff.n, |$v1.pets.pn)))->size() => 7
+|m::P.all()->map(x|$x.boss->map(v1|if($v1.pets->size() > 1, |$v1.pets.pn, |$v1.tags.t))) => kit, kit, max, max, rex, tom, zed
+|m::P.all()->map(x|$x.staff->map(v1|if($v1.nick->isEmpty(), |$v1.tags.t, |$v1.boss.n)))->size() => 3
+$x.boss->filter(v1|$v1.n != 'Ann')->map(v2|if($v2.nick->isEmpty(), |$v2.pets->filter(v3|$x.age > 35).pn, |[]))->sort()->joinStrings(',') => Ann null, Bob null, Cid null, Dan null
+$x.boss->filter(v1|$v1.n != 'Dan')->filter(v2|$v2.nick->isEmpty())->map(v3|if($v3.n == 'Dan', |$v3.tags->filter(v4|$v4.t != 'x').t, |$v3.staff.nick)) => Ann null, Bob bo, Cid null, Dan null
+$x.boss->filter(v1|$v1.pets->isEmpty())->filter(v2|$x.id > 1).age => Ann null, Bob null, Cid null, Dan null
+$x.boss->filter(v1|$x.id > 1)->map(v2|if($v2.n != 'Bob', |$v2.staff.nick, |$v2.pets.pn))->contains('kit') => Ann false, Bob false, Cid true, Dan true
+$x.boss->filter(v1|$x.nick->isNotEmpty())->filter(v2|$v2.pets->size() > 1).tags.t => Ann null, Bob x, Bob y, Cid z, Dan z
+$x.boss.boss->filter(v1|$v1.n == 'Dan')->map(v2|if($x.nick->isNotEmpty(), |$v2.tags->filter(v3|$v3.t == 'z').t, |[]))->contains('kit') => Ann false, Bob false, Cid false, Dan false
+$x.staff->filter(v1|$v1.n != 'Ann')->map(v2|if($v2.pets->size() > 1, |$v2.tags->filter(v3|$x.nick->isNotEmpty()).t, |$v2.staff.n))->isEmpty() => Ann true, Bob false, Cid true, Dan true
+$x.staff->filter(v1|$v1.pets->isEmpty())->map(v2|if($v2.nick->isEmpty(), |$v2.boss->filter(v3|$x.age > 35).n, |$v2.tags.t))->isNotEmpty() => Ann false, Bob true, Cid false, Dan false
+$x.staff->filter(v1|$v1.pets->size() > 1)->filter(v2|$v2.pets->size() > 1)->map(v3|if($x.nick->isNotEmpty(), |$v3.staff->filter(v4|$x.nick->isNotEmpty()).n, |$v3.boss.nick))->contains('kit') => Ann false, Bob false, Cid false, Dan false
+$x.staff->map(v1|if($v1.n == 'Dan', |$v1.pets.pn, |$v1.boss.n))->contains('kit') => Ann false, Bob true, Cid false, Dan false
+?!($x.staff->filter(v1|$v1.pets->size() > 1)->filter(v2|$x.id > 1).tags.t == 'Bob') => Ann, Bob, Bob, Cid, Dan
+?!($x.staff->filter(v1|$v1.pets->size() > 1)->filter(v2|$x.nick->isNotEmpty()).age == 4) => Ann, Bob, Cid, Dan
+?$x.boss->filter(v1|$v1.id > 0)->map(v2|if($v2.id > 2, |$v2.staff->filter(v3|$x.nick->isNotEmpty()).nick, |$v2.tags.t))->contains('kit') => 
+?$x.boss->filter(v1|$v1.pets->isEmpty()).pets->filter(v2|$v2.pn != 'rex').pn == 'x' => 
+?$x.boss->filter(v1|$v1.pets->size() > 1)->filter(v2|$v2.pets->size() > 1).boss->filter(v3|$v3.nick->isEmpty()).n == 'Bob' => 
+?$x.boss->filter(v1|$x.nick->isNotEmpty())->filter(v2|$v2.n != 'Bob').staff->filter(v3|$v3.pets->isEmpty()).nick == 'x' => 
+?$x.boss->map(v1|if($v1.id > 100, |$v1.staff.n, |$v1.tags.t))->contains('kit') => 
+?$x.boss.staff->filter(v1|$v1.nick->isEmpty())->filter(v2|$v2.pets->isEmpty()).age == 40 => 
+?$x.staff->filter(v1|$v1.pets->isEmpty())->filter(v2|$x.age > 35).staff.n != 'Bob' => Ann, Bob, Cid, Dan
+?$x.staff->filter(v1|$v1.pets->isEmpty()).pets->filter(v2|$v2.pn != 'rex')->filter(v3|$v3.w > 4).pn == 'bo' => 
+?$x.staff->map(v1|if($v1.pets->size() > 1, |$v1.tags.t, |$v1.pets.pn))->contains('kit') => 
+?$x.staff->sortBy(v1|$v1.id)->map(v2|if($v2.id > 2, |$v2.staff->filter(v3|$x.age > 35).nick, |$v2.tags.t))->isEmpty() => Bob, Cid, Dan
+?($x.boss->filter(v1|$v1.age > 35)->filter(v2|$v2.pets->isEmpty()).n == 'bo') == false => Ann, Bob, Cid, Dan
+?($x.boss->filter(v1|$v1.pets->isEmpty()).age == 4) == false => Ann, Bob, Cid, Dan
+?($x.boss->filter(v1|$v1.pets->isEmpty()).nick == 'bo') == false => Ann, Bob, Cid, Dan
+?($x.staff->filter(v1|$v1.pets->isEmpty()).age == 4) == false => Ann, Bob, Cid, Dan
+|m::P.all()->map(x|$x.boss->filter(v1|$x.age > 35)->filter(v2|$v2.n != 'Bob')->map(v3|if($v3.id > 0, |$v3.staff.nick, |$v3.pets.pn))) => bo
+|m::P.all()->map(x|$x.boss->filter(v1|$x.age > 35)->filter(v2|$v2.nick->isEmpty())->map(v3|if($v3.nick->isEmpty(), |$v3.tags.t, |$v3.pets.pn))) => x, y
+|m::P.all()->map(x|$x.staff->filter(v1|$x.id > 1)->filter(v2|$v2.age > 35)->map(v3|if($v3.age > 35, |$v3.tags->filter(v4|$v4.t != 'x').t, |$v3.staff.n))) => 
+|m::P.all()->map(x|$x.staff->filter(v1|$x.nick->isNotEmpty())->filter(v2|$v2.pets->isEmpty()).n) => Cid
+$x.boss->filter(v1|$v1.age > 35).boss->map(v2|$v2.n) => Ann null, Bob null, Cid Ann, Dan Ann
+$x.boss->filter(v1|$v1.pets->size() > 1).boss.staff->filter(v2|$x.nick->isNotEmpty())->filter(v3|$v3.nick->isEmpty()).age->isNotEmpty() => Ann false, Bob false, Cid false, Dan false
+$x.pets->filter(v1|$v1.pn != 'kit')->distinct()->size() => Ann 3, Bob 1, Cid 0, Dan 0
+$x.pets->filter(v1|$v1.pn != 'rex')->filter(v2|$v2.w > 0).w->isEmpty() => Ann false, Bob false, Cid true, Dan false
+$x.staff->filter(v1|$v1.id > 0)->filter(v2|$v2.pets->size() > 1).boss->size() => Ann 1, Bob 1, Cid 0, Dan 0
+$x.staff->filter(v1|$x.age > 35).boss.n => Ann null, Bob Bob, Bob Bob, Cid null, Dan null
+$x.staff->map(v1|if($v1.id > 1, |$v1.boss->filter(v2|$v2.age > 35).nick, |$v1.tags.t))->isNotEmpty() => Ann false, Bob true, Cid false, Dan false
+$x.staff.pets->filter(v1|$x.id > 1)->filter(v2|$v2.pn != 'rex')->isNotEmpty() => Ann false, Bob true, Cid false, Dan false
+$x.tags->filter(v1|$v1.t != 'x').t->contains('kit') => Ann false, Bob false, Cid false, Dan false
+$x.tags.t->contains('kit') => Ann false, Bob false, Cid false, Dan false
+$x.tags.t->distinct()->size() => Ann 2, Bob 1, Cid 1, Dan 2
+?$x.pets->filter(v1|$v1.pn == 'rex')->map(v2|$v2.pn)->isEmpty() => Bob, Cid, Dan
+|m::P.all()->map(x|$x.boss.tags->filter(v1|$v1.t != 'z')->map(v2|$v2.t)) => x, y
+|m::P.all()->map(x|$x.staff->filter(v1|$v1.n != 'Dan').nick)->size() => 2
+|m::P.all()->map(x|$x.staff->filter(v1|$v1.nick->isEmpty()).n)->size() => 0
+|m::P.all()->map(x|$x.staff->filter(v1|$x.nick->isNotEmpty()).pets.pn)->size() => 2
+|m::P.all()->map(x|$x.tags->filter(v1|$v1.t == 'z')->filter(v2|$x.age > 35)->map(v3|$v3.t)) => z
+|m::P.all()->map(x|$x.tags->map(v1|$v1.t))->size() => 6
+|m::P.all()->filter(v1|$v1.age > 35).boss->map(x|$x.staff->filter(v2|$x.id > 1).staff.pets->filter(v3|$v3.w > 0)->map(v4|$v4.w))->size() => 0
+|m::P.all()->filter(v1|$v1.age > 35).staff->map(x|$x.boss->filter(v2|$v2.pets->size() > 1)->filter(v3|$v3.n != 'Ann').boss->filter(v4|$v4.pets->size() > 1)->map(v5|if($v5.age > 35, |$v5.pets.pn, |$v5.tags.t))) => x, x, y, y
+|m::P.all()->filter(v1|$v1.age > 35).staff->project(~[n: x|$x.n, r: x|$x->filter(v2|$x.nick->isNotEmpty()).boss.pets.pn->size()]) => Cid 2, Dan 2, null null
+|m::P.all()->filter(v1|$v1.n != 'Ann').staff->map(x|$x.tags->filter(v2|$x.age > 35)->map(v3|$v3.t)) => x
+|m::P.all()->filter(v1|$v1.n != 'Bob').boss->project(~[n: x|$x.n, r: x|$x->filter(v2|$x.age > 35).pets.pn->size()]) => Bob 2, Bob 2, null null
+|m::P.all()->filter(v1|$v1.n != 'Dan').boss->map(x|$x.tags->filter(v2|$x.age > 35)->filter(v3|$x.id > 1)->map(v4|$v4.t)) => z
+|m::P.all()->filter(v1|$v1.n != 'Dan').boss->map(x|$x.tags->filter(v2|$x.nick->isNotEmpty()).t)->size() => 1
+|m::P.all()->filter(v1|$v1.nick->isEmpty()).staff.boss->map(x|$x.pets->filter(v2|$x.nick->isNotEmpty()).pn)->size() => 0
+|m::P.all()->filter(v1|$v1.pets->size() > 1).boss->project(~[n: x|$x.n, r: x|$x->filter(v3|$v3.id > 100).staff->sortBy(v2|$v2.id).nick->size()]) => Ann 0, Bob 0, null null
+|m::P.all()->filter(v1|$v1.pets->size() > 1).staff->map(x|$x.boss->map(v2|if($v2.age > 35, |$v2.boss.n, |$v2.pets.pn))) => Ann, Ann, rex, tom, zed
+|m::P.all()->filter(v1|$v1.pets->size() > 1).staff->map(x|$x.staff.boss->filter(v2|$v2.pets->size() > 1)->map(v3|if($v3.n == 'Bob', |$v3.pets.pn, |[]))) => kit, kit, max, max
+|m::P.all().boss->filter(v1|$v1.nick->isEmpty())->map(x|$x.staff.pets->filter(v2|$v2.pn == 'rex')->filter(v3|$x.age > 35).pn)->size() => 0
+|m::P.all().boss->map(x|$x.boss->map(v1|if($v1.pets->size() > 1, |$v1.staff.n, |$v1.pets.pn)))->size() => 2
+|m::P.all().boss->map(x|$x.pets->filter(v1|$x.age > 35)->map(v2|$v2.pn)) => kit, kit, max, max
+|m::P.all().boss->map(x|$x.pets->filter(v1|$x.nick->isNotEmpty())->filter(v2|$x.id > 1)->map(v3|$v3.pn))->size() => 4
+|m::P.all().boss->map(x|$x.staff->filter(v1|$v1.n != 'Bob')->filter(v2|$x.id > 1).pets->filter(v3|$x.age > 35)->map(v4|$v4.pn)) => kit, kit, kit, kit
+|m::P.all().boss->map(x|$x.staff->filter(v1|$v1.pets->size() > 1).tags->filter(v2|$x.nick->isNotEmpty())->map(v3|$v3.t)) => q, q, x, x
+|m::P.all().boss->map(x|$x.staff->filter(v1|$x.age > 35)->filter(v2|$v2.pets->isEmpty()).age)->size() => 2
+|m::P.all().boss->map(x|$x.staff->map(v1|if($x.id > 1, |$v1.staff.n, |$v1.pets.pn))) => kit, max
+|m::P.all().boss->map(x|$x.tags->filter(v1|$x.id > 1).t)->size() => 2
+|m::P.all().boss->map(x|$x.tags->filter(v1|$x.nick->isNotEmpty())->filter(v2|$v2.t != 'z')->map(v3|$v3.t))->size() => 0
+|m::P.all().boss->map(x|$x.tags->filter(v1|$x.nick->isNotEmpty())->filter(v2|$v2.t == 'z').t) => z, z
+|m::P.all().boss->project(~[n: x|$x.n, r: x|$x->filter(v1|$v1.n != 'Bob').pets.pn->size()]) => Ann 3, Bob 0, Bob 0, null null
+|m::P.all().boss->project(~[n: x|$x.n, r: x|$x->filter(v1|$v1.n == 'Ann').pets.pn->size()]) => Ann 3, Bob 0, Bob 0, null null
+|m::P.all().boss->project(~[n: x|$x.n, r: x|$x->filter(v1|$x.id > 1).staff.nick->size()]) => Ann 0, Bob 2, Bob 2, null null
+|m::P.all().boss->project(~[n: x|$x.n, r: x|$x->filter(v1|$x.id > 1).staff.pets.pn->size()]) => Ann 0, Bob 2, Bob 2, null null
+|m::P.all().staff->filter(v1|$v1.pets->size() > 1)->map(x|$x.boss.staff->filter(v2|$x.age > 35)->map(v3|$v3.age))->size() => 1
+|m::P.all().staff->map(x|$x->filter(v3|$x.nick->isNotEmpty()).boss->filter(v1|$x.age > 35)->map(v2|$v2.n)) => Ann, Bob
+|m::P.all().staff->map(x|$x.boss->filter(v1|$v1.age > 35).pets->filter(v2|$x.nick->isNotEmpty())->filter(v3|$v3.pn != 'kit')->map(v4|$v4.pn))->size() => 2
+|m::P.all().staff->map(x|$x.boss.boss->filter(v1|$x.id > 1)->map(v2|if($x.nick->isNotEmpty(), |$v2.tags.t, |$v2.boss.nick))) => x, x, y, y
+|m::P.all().staff->map(x|$x.pets->filter(v1|$x.age > 35)->filter(v2|$x.age > 35).pn) => kit, max
+|m::P.all().staff->map(x|$x.pets->filter(v1|$x.age > 35).pn)->size() => 2
+|m::P.all().staff->map(x|$x.tags->filter(v1|$v1.t != 'x')->filter(v2|$x.age > 35)->map(v3|$v3.t)) => z
+|m::P.all().staff->map(x|$x.tags->filter(v1|$x.age > 35).t) => x, z
+|m::P.all().staff->project(~[n: x|$x.n, r: x|$x->filter(v1|$v1.n != 'Dan').pets.w->size()]) => Bob 2, Cid 0, Dan 0, null null, null null
+|m::P.all().staff->project(~[n: x|$x.n, r: x|$x->filter(v1|$x.id > 1).staff.n->size()]) => Bob 2, Cid 0, Dan 0, null null, null null
+|m::P.all().staff.boss->map(x|$x.pets->filter(v1|$x.nick->isNotEmpty()).pn) => kit, kit, max, max
+|m::P.all().staff.boss->map(x|$x.staff->filter(v1|$v1.n == 'Bob')->filter(v2|$x.id > 1).nick)->size() => 0
+|m::P.all().staff.boss->project(~[n: x|$x.n, r: x|$x.staff->map(v1|if($v1.nick->isEmpty(), |$v1.tags.t, |$v1.pets.pn))->size()]) => Ann 2, Bob 2, Bob 2, null null, null null
+|m::P.all().staff.boss->project(~[n: x|$x.n, r: x|$x.staff->map(v1|if($x.id > 1, |$v1.staff.n, |$v1.pets.pn))->size()]) => Ann 2, Bob 0, Bob 0, null null, null null
+|m::P.all()->filter(v1|$v1.id > 2).staff.boss->project(~[n: x|$x.n, r: x|$x->filter(v4|$x.nick->isNotEmpty()).staff->map(v2|if($x.age > 35, |$v2.pets->filter(v3|$x.nick->isNotEmpty()).pn, |$v2.staff.nick))->size()]) => null null, null null
+|m::P.all()->filter(v1|$v1.id > 2).staff.staff->map(x|$x->filter(v3|$v3.id > 3).pets->map(v2|$v2.pn))->size() => 0
+|m::P.all()->filter(v1|$v1.id > 3).boss->filter(v2|$v2.nick->isEmpty())->map(x|$x->filter(v5|$v5.n == 'Ann').staff->map(v3|if($v3.nick->isEmpty(), |$v3.boss->filter(v4|$v4.pets->size() > 1).n, |$v3.tags.t)))->size() => 0
+|m::P.all()->filter(v1|$v1.id > 3).boss->map(x|$x.boss->filter(v2|$v2.nick->isEmpty()).pets->filter(v3|$v3.pn != 'kit').pn) => rex, tom, zed
+|m::P.all()->filter(v1|$v1.n != 'Ann').staff.boss->project(~[n: x|$x.n, r: x|$x->filter(v5|$v5.nick->isEmpty()).staff->filter(v2|$v2.nick->isEmpty())->map(v3|if($v3.nick->isEmpty(), |$v3.boss->filter(v4|$v4.n != 'Ann').n, |[]))->size()]) => Bob 0, Bob 0, null null, null null
+|m::P.all()->filter(v1|$v1.n != 'Bob').staff->map(x|$x.boss->filter(v2|$v2.n == 'Bob').boss->filter(v3|$v3.pets->isEmpty()).n)->size() => 0
+|m::P.all()->filter(v1|$v1.n == 'Ann').boss->project(~[n: x|$x.n, r: x|$x->filter(v4|$x.id > 1).pets->filter(v2|$v2.w > 3)->filter(v3|$v3.pn == 'rex').pn->size()]) => null null
+|m::P.all()->filter(v1|$v1.pets->isEmpty()).boss->map(x|$x->filter(v4|$v4.age > 35).pets->filter(v2|$x.id > 1)->filter(v3|$v3.pn == 'rex').pn)->size() => 0
+|m::P.all()->filter(v1|$v1.pets->isEmpty()).boss->project(~[n: x|$x.n, r: x|$x->filter(v4|$v4.nick->isEmpty()).staff.tags->filter(v2|$v2.t != 'x')->filter(v3|$v3.t == 'x').t->size()]) => Bob 0
+|m::P.all()->filter(v1|$v1.pets->isEmpty()).staff->project(~[n: x|$x.n, r: x|$x->filter(v3|$x.id > 1).pets->filter(v2|$v2.pn != 'rex').w->size()]) => null null
+|m::P.all().boss->filter(v1|$v1.pets->isEmpty())->map(x|$x->filter(v4|$v4.id > 1).tags->filter(v2|$v2.t == 'z')->map(v3|$v3.t))->size() => 0
+|m::P.all().boss->filter(v1|$v1.pets->isEmpty())->map(x|$x->filter(v4|$v4.nick->isEmpty()).pets->filter(v2|$v2.w > 0)->filter(v3|$v3.pn == 'rex').w)->size() => 0
+|m::P.all().boss->map(x|$x->filter(v3|$v3.n != 'Dan').pets->filter(v1|$x.age > 35)->map(v2|$v2.w)) => 4, 4, 7, 7
+|m::P.all().boss->map(x|$x->filter(v3|$v3.pets->isEmpty()).staff->filter(v1|$v1.pets->size() > 1)->filter(v2|$x.nick->isNotEmpty()).n)->size() => 0
+|m::P.all().boss->map(x|$x->filter(v3|$x.age > 35).pets->filter(v1|$v1.w > 0)->filter(v2|$v2.pn != 'rex').pn) => kit, kit, max, max
+|m::P.all().boss->map(x|$x->filter(v4|$v4.id > 1).tags->filter(v1|$v1.t != 'x')->filter(v2|$x.age > 35)->map(v3|$v3.t)) => z, z
+|m::P.all().boss->project(~[n: x|$x.n, r: x|$x->filter(v2|$x.age > 35).tags->map(v1|$v1.t)->size()]) => Ann 0, Bob 1, Bob 1, null null
+|m::P.all().boss.boss->map(x|$x->filter(v4|$v4.n != 'Dan').tags->filter(v1|$v1.t != 'x')->filter(v2|$v2.t != 'x')->map(v3|$v3.t))->size() => 2
+|m::P.all().boss.staff->map(x|$x.boss->filter(v1|$v1.pets->size() > 1).tags->filter(v2|$v2.t != 'x')->filter(v3|$v3.t != 'x').t) => y, z, z, z, z
+|m::P.all().boss.staff->project(~[n: x|$x.n, r: x|$x->filter(v2|$x.age > 35).staff.tags->filter(v1|$x.id > 1).t->size()]) => Bob 3, Cid 0, Cid 0, Dan 0, Dan 0, null null
+|m::P.all().staff->filter(v1|$v1.age > 35)->map(x|$x->filter(v2|$v2.pets->size() > 1).tags.t) => z
+|m::P.all().staff->map(x|$x->filter(v1|$v1.pets->size() > 1).staff.nick) => ci, da
+|m::P.all().staff->map(x|$x->filter(v1|$v1.pets->size() > 1).tags.t) => q, x, z
+|m::P.all().staff->map(x|$x->filter(v2|$x.nick->isNotEmpty()).pets->map(v1|$v1.w)) => 4, 4, 4, 7
+|m::P.all().staff->map(x|$x->filter(v3|$v3.n != 'Bob').boss->filter(v1|$v1.n == 'Bob').staff->filter(v2|$v2.n != 'Dan').n) => Cid, Cid
+|m::P.all().staff->map(x|$x->filter(v3|$v3.pets->size() > 1).pets->filter(v1|$v1.pn != 'rex')->map(v2|$v2.pn)) => kit, kit, kit, max
+|m::P.all().staff->map(x|$x.boss->filter(v1|$v1.nick->isEmpty())->filter(v2|$v2.pets->size() > 1)->map(v3|if($x.age > 35, |$v3.pets.pn, |$v3.tags.t))) => rex, tom, zed
+|m::P.all().staff->map(x|$x.staff->filter(v1|$x.id > 1)->filter(v2|$v2.id > 1)->map(v3|if($x.age > 35, |$v3.pets.pn, |[]))) => kit, kit
+|m::P.all().staff->project(~[n: x|$x.n, r: x|$x->filter(v2|$v2.nick->isEmpty()).pets->filter(v1|$v1.pn == 'kit').w->size()]) => Bob 0, Cid 0, Dan 0, null null, null null
+|m::P.all().staff->project(~[n: x|$x.n, r: x|$x->filter(v3|$v3.id > 100).staff->filter(v1|$v1.id > 2).pets->map(v2|$v2.w)->size()]) => Bob 0, Cid 0, Dan 0, null null, null null
+|m::P.all().staff->project(~[n: x|$x.n, r: x|$x->filter(v4|$v4.age > 35).boss->filter(v1|$x.nick->isNotEmpty())->filter(v2|$v2.pets->size() > 1).staff->filter(v3|$x.age > 35).pets.pn->size()]) => Bob 2, Cid 2, Dan 0, null null, null null
+|m::P.all().staff->project(~[n: x|$x.n, r: x|$x->filter(v5|$x.nick->isNotEmpty()).staff->filter(v1|$v1.n != 'Ann')->filter(v2|$v2.pets->size() > 1).staff->filter(v3|$v3.nick->isEmpty())->map(v4|if($v4.nick->isEmpty(), |$v4.boss.n, |$v4.pets.pn))->size()]) => Bob 0, Cid 0, Dan 0, null null, null null
+|m::P.all().staff.staff->map(x|$x->filter(v3|$v3.id > 1).pets->filter(v1|$v1.w > 0)->map(v2|$v2.w))->size() => 2
+|m::P.all().staff.staff->map(x|$x->filter(v4|$v4.n == 'Dan').tags->filter(v1|$x.id > 1)->filter(v2|$v2.t != 'z')->map(v3|$v3.t)) => q, x
+|m::P.all()->filter(v1|$v1.id > 1).staff->project(~[n: x|$x.n, r: x|$x.pets->filter(v2|$v2.pn != 'kit')->map(v3|$v3.pn)->size()]) => Cid 0, Dan 0, null null, null null
+|m::P.all()->filter(v1|$v1.n != 'Bob').staff->map(x|$x.boss->filter(v2|$x.nick->isNotEmpty()).n) => Ann
+|m::P.all()->filter(v1|$v1.n != 'Bob').staff->project(~[n: x|$x.n, r: x|$x.tags.t->size()]) => Bob 1, null null, null null
+|m::P.all()->filter(v1|$v1.n != 'Dan').staff->filter(v2|$v2.age > 35)->map(x|$x.staff.pets.pn) => kit, kit
+|m::P.all()->filter(v1|$v1.n == 'Ann').boss.staff->filter(v2|$v2.id > 100)->map(x|$x->filter(v4|$v4.id > 0).pets->filter(v3|$v3.pn == 'rex').pn)->size() => 0
+|m::P.all()->filter(v1|$v1.n == 'Dan').boss->map(x|$x.staff.pets->map(v2|$v2.pn))->size() => 2
+|m::P.all()->filter(v1|$v1.pets->size() > 1).boss->filter(v2|$v2.age > 35)->map(x|$x.tags->map(v3|$v3.t)) => z
+|m::P.all()->filter(v1|$v1.pets->size() > 1).boss.staff->project(~[n: x|$x.n, r: x|$x.boss->filter(v2|$v2.id > 2)->map(v3|if($v3.id > 2, |$v3.boss.n, |$v3.pets.pn))->size()]) => Bob 0, Cid 0, Dan 0, null null
+|m::P.all().boss->project(~[n: x|$x.n, r: x|$x.pets->sortBy(v1|$v1.w).pn->size()]) => Ann 3, Bob 2, Bob 2, null null
+|m::P.all().boss.boss->project(~[n: x|$x.n, r: x|$x.tags->filter(v1|$v1.t == 'z')->filter(v2|$v2.t == 'x').t->size()]) => Ann 0, Ann 0, null null, null null
+|m::P.all().boss.staff->filter(v1|$v1.n != 'Dan')->map(x|$x.pets->map(v2|$v2.pn)) => kit, max
+|m::P.all().boss.staff->project(~[n: x|$x.n, r: x|$x.pets.w->size()]) => Bob 2, Cid 0, Cid 0, Dan 2, Dan 2, null null
+|m::P.all().staff->filter(v1|$v1.age > 35)->map(x|$x.boss.pets->filter(v2|$v2.w > 0)->filter(v3|$v3.w > 3).pn) => kit, max, rex, zed
+|m::P.all().staff->filter(v1|$v1.n != 'Ann')->map(x|$x.pets->map(v2|$v2.pn)) => kit, kit, kit, max
+|m::P.all().staff->project(~[n: x|$x.n, r: x|$x.boss->filter(v1|$v1.id > 1).pets->sortBy(v2|$v2.w).pn->size()]) => Bob 0, Cid 2, Dan 2, null null, null null
+|m::P.all().staff->project(~[n: x|$x.n, r: x|$x.boss->filter(v1|$v1.nick->isEmpty())->filter(v2|$v2.pets->size() > 1).boss->filter(v3|$v3.n == 'Bob')->map(v4|if($x.nick->isNotEmpty(), |$v4.tags->filter(v5|$v5.t == 'x').t, |$v4.pets.pn))->size()]) => Bob 0, Cid 0, Dan 0, null null, null null
+|m::P.all().staff->project(~[n: x|$x.n, r: x|$x.staff.tags.t->size()]) => Bob 3, Cid 0, Dan 0, null null, null null
+|m::P.all().staff.boss->map(x|$x.pets.pn) => kit, kit, max, max, rex, tom, zed
+|m::P.all().staff.staff->filter(v1|$v1.n == 'Dan')->map(x|$x.boss->filter(v2|$v2.id > 3)->map(v3|if($x.nick->isNotEmpty(), |$v3.staff->filter(v4|$v4.n == 'Ann').nick, |$v3.boss.n)))->size() => 0
+|m::P.all().staff.staff->map(x|$x.staff.staff->map(v1|if($v1.pets->isEmpty(), |$v1.staff.n, |$v1.boss.nick)))->size() => 0

@@ -330,7 +330,7 @@ final class CorrelatedSubselects {
         }
         for (String snHead0 : aj.targetSubNavs().keySet()) {
             TypedLambda tp0 = assocMaterial.synthetics().correlatedPred(snHead0);
-            if (tp0 != null) {
+            if (tp0 != null && assocMaterial.synthetics().isOfTheRow(snHead0)) {
                 allCorrs.add(tp0);
             }
         }
@@ -382,7 +382,7 @@ final class CorrelatedSubselects {
         for (var snE : aj.targetSubNavs().entrySet()) {
             TypedLambda parked =
                     assocMaterial.synthetics().correlatedPred(snE.getKey());
-            if (parked == null) {
+            if (parked == null || !assocMaterial.synthetics().isOfTheRow(snE.getKey())) {
                 continue;
             }
             TypedLambda w2 = assocMaterial.corrPredOnJoinedRowForSubNav(

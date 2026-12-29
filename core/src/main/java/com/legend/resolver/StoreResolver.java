@@ -653,11 +653,8 @@ public final class StoreResolver {
                     && !(Type.asClassType(pa.info().type()) instanceof Type.ClassType) && objectSpace(pa.source())
                     && Type.asClassType(pa.source().info().type()) instanceof Type.ClassType ec && m.mapper().parameters().size() == 1 ->
                     resolveNode(Pipelines.composeScalarReadMap(specs, m, pa, ec), context);
-            case TypedMap m when objectSpace(m.source()) -> {
-                TypedMap m2 = synthetics.liftValueMapFilter((TypedMap) questions.taken(m, context));
-                yield resolvedScalarMapProject(m2.source(), m2.mapper(),
-                        m2.info().multiplicity(), context);
-            }
+            case TypedMap m when objectSpace(m.source()) ->
+                    resolvedScalarMapProject(m.source(), m.mapper(), m.info().multiplicity(), context);
             case TypedFilter f
                     when anchored(f.source())
                     && !(Type.asClassType(f.source().info().type()) instanceof Type.ClassType)
@@ -1102,8 +1099,23 @@ public final class StoreResolver {
                             tc.equals(targetClass) ? fSlotDemand : java.util.Set.of(),
                             tc.equals(targetClass) ? fNavDemand : java.util.Set.of(),
                             tc,
-                            (a2, tc2) -> navProvenance.nestedTarget(navMaterializer, dates,
-                                    hop, ownerT, a2, tc2, headNavAlias, downstreamPaths, nestedMats));
+                            new Pipelines.TargetResolver() {
+                                @Override
+                                public TypedSpec pipelineFor(String a2, String tc2) {
+                                    return navProvenance.nestedTarget(navMaterializer, dates, hop, ownerT, a2, tc2,
+                                            headNavAlias, downstreamPaths, nestedMats);
+                                }
+
+                                @Override
+                                public TypedLambda conditionFor(String a2, TypedLambda cond) {
+                                    String head = headNavAlias.entrySet().stream().filter(e -> e.getValue().equals(a2))
+                                            .map(Map.Entry::getKey).findFirst().orElse(null);
+                                    return navMaterializer.onTheParent(dates, ownerT, a2, head,
+                                            tNavSteps.get(a2) instanceof TypedNavigate to
+                                                    && to.target() instanceof TypedGetAll all ? all.classFqn() : null,
+                                            nestedMats.get(a2), hop + "." + head, cond);
+                                }
+                            });
                     TypedSpec behind = dates.behindAt(ownerT, hop, im, targetReads, headNavAlias);
                     if (!tc.equals(targetClass)) {
                         return behind;
@@ -1244,6 +1256,7 @@ public final class StoreResolver {
             navTails.add(List.of(h));
         }
         navTails.addAll(FlattenOps.downstreamPaths(ops, top));
+        navTails.forEach(p -> synthetics.unappliedCorrelatedWall(p, 0, true));
         navTails.addAll(extraTails);
         if (alias != null) {
             return flattenNavSlot(src, hop, alias, java.util.Objects
@@ -1988,7 +2001,7 @@ public final class StoreResolver {
             if (priorHead != null && !priorHead.equals(headKey)) {
                 boolean rerouted = assocMaterial.explodingReroutePred(path, mid, cs) != null;
                 (rerouted ? corrNavHeads : extraNavHeads).putIfAbsent(headKey, alias);
-                synthetics.unappliedCorrelatedWall(path, rerouted ? mid + 1 : mid);
+                synthetics.unappliedCorrelatedWall(path, mid, rerouted, rerouted ? mid : -1);
                 List<List<String>> et = extraNavTails
                         .computeIfAbsent(headKey, k -> new ArrayList<>());
                 et.add(path.subList(mid, path.size()));
@@ -2010,7 +2023,7 @@ public final class StoreResolver {
             if (assocMaterial.explodingReroutePred(path, mid, cs) != null
                     && !demandedNavs.contains(alias)) {
                 // (69b) the tail loop reaches the first tail hop only
-                synthetics.unappliedCorrelatedWall(path, mid + 1);
+                synthetics.unappliedCorrelatedWall(path, mid, true, mid);
                 corrNavHeads.putIfAbsent(headKey, alias);
                 continue;
             }
@@ -2254,8 +2267,7 @@ public final class StoreResolver {
                 joinCond = aj.onForm().condition();
             }
             if (aj.corrSubPred() != null
-                    || aj.targetSubNavs().keySet().stream().anyMatch(k ->
-                            synthetics.correlatedPred(k) != null)) {
+                    || aj.targetSubNavs().keySet().stream().anyMatch(k -> synthetics.isOfTheRow(k))) {
                 CorrelatedSubselects.ExplodingSub ex =
                         corrSubs.explodingSubselect(cs, aj,
                                 Type.requireRelationSchema(withJoins.info().type()));
@@ -2654,9 +2666,13 @@ public final class StoreResolver {
                     parentPrefix = known.prefix();
                     if (hop + 2 < effectiveSize
                             && known.targetSubNavs().containsKey(path.get(hop + 1))) {
+                        synthetics.unappliedCorrelatedWall(path, hop + 1, true, hop == 0 ? 1 : -1);
                         break;   // the next hop rides this join's SubNav
                     }
                     continue;
+                }
+                if (hop > 0) {
+                    synthetics.unappliedCorrelatedWall(path.subList(0, hop + 1), hop, true);
                 }
                 if (hop > 0 && synthetics.hasPred(path.get(hop))
                         && synthetics.correlatedPred(path.get(hop)) != null
@@ -2747,6 +2763,7 @@ public final class StoreResolver {
                 // (depth leg, 2026-09-02: $a.links.rs.c.name)
                 if (hop + 2 < effectiveSize
                         && aj.targetSubNavs().containsKey(path.get(hop + 1))) {
+                    synthetics.unappliedCorrelatedWall(path, hop + 1, true, hop == 0 ? 1 : -1);
                     break;
                 }
             }

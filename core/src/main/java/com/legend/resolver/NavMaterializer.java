@@ -338,8 +338,9 @@ final class NavMaterializer {
                 if (a2 != null) {
                     midByAlias.putIfAbsent(a2, tail.get(0));
                     if (!midByAlias.get(a2).equals(tail.get(0))
-                            && synthetics.correlatedPred(tail.get(0)) != null) {
-                        // audit 23 B6: a CORRELATED second identity has no
+                            && synthetics.correlatedPred(tail.get(0)) != null
+                            && !synthetics.isParentScoped(tail.get(0))) {
+                        // audit 23 B6: a second identity CORRELATED with another object than its owner has no
                         // extra-sub emission — dropping it silently reads
                         // the FIRST identity's rows under the wrong pred
                         throw new com.legend.error.NotImplementedException(
@@ -655,22 +656,25 @@ final class NavMaterializer {
              * testProjectThroughAssociation). */
             @Override
             public TypedLambda conditionFor(String alias, TypedLambda cond) {
-                String midProp = midByAlias.get(alias);
-                if (midProp == null || !synthetics.isParentScoped(midProp)) {
-                    return cond;
-                }
-                TypedLambda pred = synthetics.correlatedPred(midProp);
-                NavMat sm = subMats.get(alias);
-                String cls = subClsByAlias.get(alias);
-                if (pred == null || sm == null || cls == null) {
-                    return cond;
-                }
-                return assocs.andCorrelatedIntoCondition(temporal,
-                        chainPrefix == null ? midProp : chainPrefix + "." + midProp, cond, pred, t,
-                        sources.navTarget(t, cls, ClassSources.stepOf(t, alias), midProp),
-                        sm.slotPrefixes());
+                String step = midByAlias.get(alias);
+                return onTheParent(temporal, t, alias, step, subClsByAlias.get(alias), subMats.get(alias),
+                        chainPrefix == null ? step : chainPrefix + "." + step, cond);
             }
 };
+    }
+
+    /** {@code cond}, the join of {@code t}'s rows to those its step {@code alias} leads to, and what the filter of
+     *  {@code step} asks of the object of {@code t}'s it is read of. */
+    TypedLambda onTheParent(TemporalFrame temporal, ClassSource t, String alias,
+            @com.legend.base.Nullable String step, @com.legend.base.Nullable String cls,
+            @com.legend.base.Nullable NavMat made, @com.legend.base.Nullable String chain, TypedLambda cond) {
+        TypedLambda asked = step == null ? null : synthetics.correlatedPred(step);
+        if (step == null || asked == null || cls == null || made == null || chain == null
+                || !synthetics.isParentScoped(step)) {
+            return cond;
+        }
+        return assocs.andCorrelatedIntoCondition(temporal, chain, cond, asked, t,
+                sources.navTarget(t, cls, ClassSources.stepOf(t, alias), step), made.slotPrefixes());
     }
 
     private @com.legend.base.Nullable TypedSpec subPipeFor(TemporalFrame temporal, ClassSource t,
@@ -850,6 +854,11 @@ final class NavMaterializer {
                     t, prop, t.context(), false,
                     e.getValue(), subChain,
                     assocSubTails.getOrDefault(prop, Set.of()));
+            if (aj.corrSubPred() != null) {
+                throw new com.legend.error.NotImplementedException("correlated filtered navigation as a chained"
+                        + " association hop ('" + SyntheticHeads.realHead(prop) + "' at '" + subChain
+                        + "') is not supported yet");
+            }
             // the sub-join's condition reads this target's KEY off the
             // left row — a ROUTED target projected it under the route
             // slot and dropped the column (D_PaymentDense: OTC_ID);
@@ -939,6 +948,7 @@ final class NavMaterializer {
                 xPipe = xcc.pipeline();
                 xCond = xcc.orientedCond();
             }
+            xCond = onTheParent(temporal, t, alias, prop, xg.classFqn(), xMat, subChain, xCond);
             xPipe = StackBuilder.demandForCondition(xPipe, xCond, 1);
             xCond = temporal.atAnotherStepsDate(AssociationJoins.withOuterDatedWindow(temporal, t, xCs, subChain, xCond,
                     xPipe), subChain, t, pipe, xPipe, xg.classFqn());

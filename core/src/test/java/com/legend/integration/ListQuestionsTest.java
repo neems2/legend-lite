@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -73,6 +74,15 @@ class ListQuestionsTest {
             Runtime m::RT { mappings: [m::M]; connections: [m::DB: [c: m::Conn]]; }
             """;
 
+    /** The same, each step that is an association's end mapped by the association, and not by the class. */
+    private static final String ASSOCIATED = MODEL
+            .replaceAll(",\\s*boss: \\[m::DB] @Boss, .*@Tags", "")
+            .replace("*m::Pet: Relational",
+                    "m::Boss: Relational { AssociationMapping ( boss: [m::DB] @Boss, staff: [m::DB] @Staff ) }\n"
+                    + "m::Pets: Relational { AssociationMapping ( pets: [m::DB] @Pets, owner: [m::DB] @Pets ) }\n"
+                    + "m::Tags: Relational { AssociationMapping ( tags: [m::DB] @Tags, of: [m::DB] @Tags ) }\n"
+                    + "*m::Pet: Relational");
+
     /** Ann has no nick and no boss, and her tag x no note; Cid has no pets, and Dan two pets of one name; Bob's boss is
      *  Ann, Cid's and Dan's Bob. */
     private static final Map<String, List<List<String>>> ROWS = Map.of(
@@ -83,19 +93,41 @@ class ListQuestionsTest {
             "TAGS", List.of(cells(1, 1, "x", null), cells(2, 1, "y", "l"), cells(3, 2, "z", "k")),
             "ROOM", List.of(cells(1, 10, "hall"), cells(2, 10, "loft"), cells(3, 20, "den")));
 
+    /** Those, and a second pet of Bob's, two tags of Dan's and one of Cid's: the people Bob is the boss of have several
+     *  of each. */
+    private static final Map<String, List<List<String>>> MORE = Map.of("PERSON", ROWS.get("PERSON"),
+            "PET", with("PET", cells(7, 2, "max", 7)),
+            "TAGS", with("TAGS", cells(4, 4, "x", null), cells(5, 4, "q", null), cells(6, 3, "x", null)),
+            "ROOM", ROWS.get("ROOM"));
+
     private static Sessions.Session connection;
+    private static Sessions.Session several;
 
     @BeforeAll
     static void rows() {
-        connection = LaneFloor.backend().openSession();
-        try (Fixture st = Fixture.on(connection)) {
-            st.seed(Compiler.parseModel(MODEL).elements(), ROWS);
+        connection = holding(ROWS);
+        several = holding(MORE);
+    }
+
+    private static Sessions.Session holding(Map<String, List<List<String>>> rows) {
+        Sessions.Session session = LaneFloor.backend().openSession();
+        try (Fixture st = Fixture.on(session)) {
+            st.seed(Compiler.parseModel(MODEL).elements(), rows);
         }
+        return session;
+    }
+
+    @SafeVarargs
+    private static List<List<String>> with(String table, List<String>... more) {
+        List<List<String>> all = new ArrayList<>(ROWS.get(table));
+        all.addAll(List.of(more));
+        return all;
     }
 
     @AfterAll
     static void close() {
         connection.close();
+        several.close();
     }
 
     // ---- a step that picks some of a list picks them for each person ----
@@ -188,6 +220,7 @@ class ListQuestionsTest {
     void someOfAListIsNotARowEachYet() {
         for (String some : List.of("$x.pets.pn->distinct()", "$x.pets.pn->sort()->take(2)", "$x.pets.pn->sort()->drop(1)",
                 "$x.pets.pn->sort()->tail()", "$x.pets.pn->sort()->init()", "$x.pets->take(2).pn",
+                "$x.pets->distinct().pn", "$x.staff.boss->distinct().n", "$x.pets->distinct()->map(t|1)",
                 "$x.tags.t->concatenate('z')", "$x.tags.t->concatenate($x.pets.pn)",
                 "if($x.id > 1, |$x.pets.pn, |$x.boss.pets.pn)->concatenate('z')",
                 "$x.pets.pn->concatenate(if($x.id > 1, |$x.pets.pn, |$x.boss.pets.pn))",
@@ -201,8 +234,24 @@ class ListQuestionsTest {
 
     @Test
     void petsOfOneNameAreStillTwoPets() {
-        assertEquals(List.of("Ann 1", "Ann 1", "Ann 1", "Bob 1", "Cid null", "Dan 1", "Dan 1"),
-                each("$x.pets->distinct()->map(t|1)"));
+        assertEquals(List.of("Ann 3", "Bob 1", "Cid 0", "Dan 2"), each("$x.pets->distinct()->size()"));
+        assertEquals(List.of("Ann rex,tom,zed", "Bob kit", "Cid null", "Dan kit,kit"),
+                each("$x.pets->distinct().pn->sort()->joinStrings(',')"));
+    }
+
+    @Test
+    void oneBossOfTwoPeopleIsOnePerson() {
+        assertEquals(List.of("Ann 1", "Bob 1", "Cid 0", "Dan 0"), each("$x.staff.boss->distinct()->size()"));
+        assertEquals(List.of("Ann Ann", "Bob Bob", "Cid null", "Dan null"),
+                each("$x.staff.boss->distinct().n->joinStrings(',')"));
+        assertEquals(List.of("Ann", "Bob"), kept("$x.staff.boss->distinct().n->size() == 1"));
+    }
+
+    @Test
+    void theFirstOfAListWithoutItsRepeats() {
+        assertEquals(each("$x.pets->first().pn"), each("$x.pets->distinct()->first().pn"));
+        assertEquals(List.of("Ann tom", "Bob kit", "Cid null", "Dan kit"),
+                each("$x.pets->distinct()->sortBy(p|$p.w)->take(1).pn"));
     }
 
     // ---- a list that is there only for some ----
@@ -287,6 +336,18 @@ class ListQuestionsTest {
         assertEquals(List.of("Ann 0", "Bob 1", "Cid 0", "Dan 2"), each("$x.boss->map(b|$x.pets.pn)->size()"));
     }
 
+    /** An {@code if} between two lists for each of several people, the row or each of them saying which. */
+    @Test
+    void anIfBetweenTwoListsOfEachOfThem() {
+        assertEquals(List.of("Ann 1", "Bob 2", "Cid 0", "Dan 0"),
+                each("$x.staff->map(s|if($s.id > 3, |$s.pets.pn, |$s.tags.t))->size()"));
+        assertEquals(List.of("kit", "kit", "kit", "x", "y"),
+                values("|m::P.all()->map(x|if($x.id > 1, |$x.pets.pn, |$x.tags.t))", connection));
+        assertEquals("[[5]]", answer("m::P.all()->map(x|if($x.id > 1, |$x.pets.pn, |$x.tags.t))->size()"));
+        assertEquals(List.of("Ann", "one"),
+                values("|m::P.all()->map(x|if($x.id == 1, |'one', |$x.boss->filter(b|$b.id == 1).n))", connection));
+    }
+
     /** A step read plain and filtered: a filter of the step after it, on what the plain one reads. */
     @Test
     void aFilterBehindAFilterReadsThePerson() {
@@ -294,6 +355,51 @@ class ListQuestionsTest {
                 each("$x.boss->filter(b|$b.id > 0).pets->filter(q|$x.boss.nick->isNotEmpty()).pn"));
         assertEquals(List.of("Ann null", "Bob null", "Cid null", "Dan null"),
                 each("$x.boss->filter(b|$b.id > 0).pets->filter(q|$x.boss.nick == $q.pn).pn"));
+    }
+
+    /** The people a query comes to by a step of its own: what follows is of each of them, as of any other. */
+    @Test
+    void aListOfEachOfThoseAStepLeadsTo() {
+        List<String> ofThoseOver35 = List.of("z", "z");
+        for (String over35 : List.of("map(c|$c.tags->filter(t|$c.age > 35).t)", "map(c|$c->filter(y|$y.age > 35).tags.t)",
+                "map(c|if($c.age > 35, |$c.tags.t, |[]))")) {
+            assertEquals(ofThoseOver35, values("|m::P.all().boss->" + over35, several), over35);
+        }
+        assertEquals(List.of("Ann null", "Bob z", "Bob z", "null null"),
+                values("|m::P.all().boss->project(~[n: c|$c.n, r: c|$c.tags->filter(t|$c.age > 35).t])", several));
+        assertEquals(List.of("Cid", "Dan", "q", "q", "x", "x", "x", "x"),
+                values("|m::P.all().boss->map(x|$x.staff->map(v|if($x.age > 35, |$v.tags.t, |$v.staff.n)))", several));
+        assertEquals(List.of("kit", "kit"),
+                values("|m::P.all().staff->map(x|$x.staff->filter(v|$x.id > 1)->map(w|$w.pets.pn))", several));
+    }
+
+    /** A condition of the person alone may keep what any step leads to; one of what the step before leads to, too, only
+     *  that step's own. */
+    @Test
+    void aConditionOfThePersonTwoStepsDown() {
+        assertThrows(NotImplementedException.class, () -> values(
+                "|m::P.all().boss->map(x|$x.boss->map(v|$v.pets->filter(w|$x.nick->isNotEmpty()).pn))", several));
+    }
+
+    @Test
+    void theBossOfThoseAFilterKeeps() {
+        assertEquals(List.of("Ann null", "Bob null", "Cid z", "Dan z"),
+                each("$x->filter(y|$y.n != 'Ann').boss->map(b|if($b.age > 35, |$b.tags.t, |[]))", several));
+        assertEquals(List.of("Ann 0", "Bob 0", "Cid 1", "Dan 1"),
+                each("$x->filter(y|$y.n != 'Ann').boss->map(b|if($b.age > 35, |$b.tags.t, |[]))->size()", several));
+        assertEquals(List.of("Ann null", "Bob x", "Bob y", "Cid z", "Dan z"),
+                each("$x->filter(y|$y.n != 'Ann').boss->map(b|$b.tags.t)", several));
+    }
+
+    /** Some of one value, sorted or cut, is that value or none, and none of its letters. */
+    @Test
+    void someOfOneNick() {
+        for (String some : List.of("take(2)", "sort()", "distinct()", "slice(0, 3)")) {
+            assertEquals(List.of("Ann 0", "Bob 0", "Cid 1", "Dan 1"), each("$x.boss.nick->" + some + "->size()", several),
+                    some);
+        }
+        assertEquals(List.of("Ann false", "Bob false", "Cid false", "Dan false"),
+                each("$x.boss->map(b|['kit']->filter(v|$v != 'kit'))->contains('kit')", several));
     }
 
     /** Queries drawn at random, each with Pure's answer, which a model of these functions apart from lite worked out
@@ -309,7 +415,39 @@ class ListQuestionsTest {
         assertDrawn("/list-questions/drawn-held-as-lists.txt");
     }
 
+    /** Queries over the people's own people and what those have, each a chain of steps with filters, sorts and
+     *  {@code distinct()}; one starting {@code |} is a whole query. */
+    @Test
+    void queriesOverObjectsDrawnAtRandom() throws IOException {
+        assertDrawn("/list-questions/drawn-of-objects.txt", MODEL, several);
+    }
+
+    @Test
+    void queriesOverObjectsOfAnAssociationDrawnAtRandom() throws IOException {
+        assertDrawn("/list-questions/drawn-of-objects.txt", ASSOCIATED, several);
+    }
+
+    /** A condition of the person, or of whom a step leads to, on what the steps after it lead to. */
+    @Test
+    void aConditionOfWhomAnAssociationLeadsTo() {
+        assertEquals(List.of("Ann kit", "Ann max", "Bob kit", "Bob kit", "Cid null", "Dan null"),
+                each("$x.staff.pets->filter(p|$x.id < $p.w).pn", ASSOCIATED, several));
+        assertEquals(List.of("Ann null", "Bob rex", "Bob tom", "Bob zed", "Cid kit", "Cid max", "Dan null"),
+                each("$x.boss.pets->filter(p|$x.age > 35).pn", ASSOCIATED, several));
+        assertEquals(List.of("Ann null", "Bob null", "Cid kit", "Cid max", "Dan kit", "Dan max"),
+                each("$x.boss->map(b|$b.pets->filter(p|$b.n != 'Ann').pn)", ASSOCIATED, several));
+        for (String ofTwo : List.of("$x.boss->map(b|$b.pets->filter(p|$b.age > $x.age).pn)",
+                "$x.boss->map(b|$b.staff->map(s|$s.pets->filter(p|$b.age > 35).pn))")) {
+            assertThrows(NotImplementedException.class, () -> each(ofTwo, ASSOCIATED, several), ofTwo);
+            assertThrows(NotImplementedException.class, () -> each(ofTwo, several), ofTwo);
+        }
+    }
+
     private static void assertDrawn(String file) throws IOException {
+        assertDrawn(file, MODEL, connection);
+    }
+
+    private static void assertDrawn(String file, String model, Sessions.Session on) throws IOException {
         List<String> wrong = new ArrayList<>();
         List<RuntimeException> refused = new ArrayList<>();
         try (var in = Objects.requireNonNull(ListQuestionsTest.class.getResourceAsStream(file))) {
@@ -317,7 +455,8 @@ class ListQuestionsTest {
                 String[] drawn = line.split(" => ", -1);
                 String answer;
                 try {
-                    answer = String.join(", ", drawn[0].startsWith("?") ? kept(drawn[0].substring(1)) : each(drawn[0]));
+                    answer = String.join(", ", drawn[0].startsWith("?") ? kept(drawn[0].substring(1), model, on)
+                            : drawn[0].startsWith("|") ? values(drawn[0], model, on) : each(drawn[0], model, on));
                 } catch (RuntimeException e) {
                     answer = e.toString();
                     refused.add(e);
@@ -360,6 +499,19 @@ class ListQuestionsTest {
         assertEquals(everyone, kept("$x.pets->filter(t|$t.w > 100).pn != 'rex'"));
         assertEquals(kept("!($x.pets.pn == 'rex')"), kept("($x.pets.pn == 'rex') == false"));
         assertTrue(kept("($x.pets.pn == 'rex') == false").contains("Cid"));
+        for (String chain : List.of("$x.boss->filter(b|$b.id > 100).pets->filter(q|$q.w > 3).pn",
+                "$x.boss->filter(b|$b.id > 0).pets->filter(q|$q.w > 100).pn",
+                "$x.staff->filter(b|$b.id > 100).pets->filter(q|$q.w > 3).pn")) {
+            assertEquals(everyone, kept(chain + " != 'rex'"), chain);
+            assertEquals(everyone, kept("!(" + chain + " == 'rex')"), chain);
+            assertEquals(everyone, kept("(" + chain + " == 'rex') == false"), chain);
+        }
+    }
+
+    @Test
+    void theirBossOfThreePetsIsThirty() {
+        assertEquals(List.of("Bob"), kept("$x.boss->filter(b|$b.pets->size() > 1).age == 30"));
+        assertEquals(List.of("Bob"), kept("$x.staff->filter(s|$s.pets->isEmpty()).n == 'Cid'"));
     }
 
     @Test
@@ -377,13 +529,34 @@ class ListQuestionsTest {
 
     /** What {@code value} is of each person, a row a line, by name. */
     private static List<String> each(String value) {
-        return Lean.run(MODEL, "|m::P.all()->project(~[n: x|$x.n, r: x|" + value + "])", "m::RT", connection).rows()
+        return each(value, connection);
+    }
+
+    private static List<String> each(String value, Sessions.Session on) {
+        return each(value, MODEL, on);
+    }
+
+    private static List<String> each(String value, String model, Sessions.Session on) {
+        return Lean.run(model, "|m::P.all()->project(~[n: x|$x.n, r: x|" + value + "])", "m::RT", on).rows()
                 .stream().map(r -> r.get(0) + " " + r.get(1)).sorted().toList();
     }
 
     /** The people {@code condition} holds of, by name. */
     private static List<String> kept(String condition) {
-        return Lean.run(MODEL, "|m::P.all()->filter(x|" + condition + ")->project(~[n: x|$x.n])", "m::RT", connection)
+        return kept(condition, MODEL, connection);
+    }
+
+    private static List<String> values(String query, Sessions.Session on) {
+        return values(query, MODEL, on);
+    }
+
+    private static List<String> values(String query, String model, Sessions.Session on) {
+        return Lean.run(model, query, "m::RT", on).rows().stream()
+                .map(r -> r.stream().map(v -> String.valueOf(v)).collect(Collectors.joining(" "))).sorted().toList();
+    }
+
+    private static List<String> kept(String condition, String model, Sessions.Session on) {
+        return Lean.run(model, "|m::P.all()->filter(x|" + condition + ")->project(~[n: x|$x.n])", "m::RT", on)
                 .rows().stream().map(r -> String.valueOf(r.get(0))).sorted().toList();
     }
 

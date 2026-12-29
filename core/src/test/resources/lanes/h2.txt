@@ -366,7 +366,6 @@ WorkedAnswersTest#answers[#908]	measured 2026-12-25 (a new test): one-at-most: V
 WorkedAnswersTest#answers[#920]	measured 2026-12-25 (a new test): one-at-most: V/q.tl answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
 WorkedAnswersTest#answers[#921]	measured 2026-12-25 (a new test): one-at-most: V/q.in answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
 WorkedAnswersTest#answers[#925]	measured 2026-12-25 (a new test): one-at-most: V/q.co answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
-WorkedAnswersTest#answers[#931]	measured 2026-12-25 (a new test): one-at-most: V/q.somp answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e
 WorkedAnswersTest#answers[#936]	measured 2026-12-25 (a new test): one-at-most: O/o.di answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
 WorkedAnswersTest#answers[#937]	measured 2026-12-25 (a new test): one-at-most: O/o.sbf answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where 
 WorkedAnswersTest#answers[#938]	measured 2026-12-25 (a new test): one-at-most: O/o.sbt answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where 
@@ -376,10 +375,12 @@ WorkedAnswersTest#answers[#944]	measured 2026-12-25 (a new test): one-at-most: O
 WorkedAnswersTest#answers[#945]	measured 2026-12-25 (a new test): one-at-most: O/o.first answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, wher
 WorkedAnswersTest#answers[#946]	measured 2026-12-25 (a new test): one-at-most: O/o.take answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where
 WorkedAnswersTest#answers[#947]	measured 2026-12-25 (a new test): one-at-most: O/o.lim answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where 
+WorkedAnswersTest#answers[#952]	measured 2026-12-25 (a new test): one-at-most: O/s.di answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
 WorkedAnswersTest#answers[#953]	measured 2026-12-25 (a new test): one-at-most: O/s.sbf answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where 
 WorkedAnswersTest#answers[#954]	measured 2026-12-25 (a new test): one-at-most: O/s.sbt answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where 
 WorkedAnswersTest#answers[#955]	measured 2026-12-25 (a new test): one-at-most: O/s.sbd answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where 
 WorkedAnswersTest#answers[#956]	measured 2026-12-25 (a new test): one-at-most: O/s.sbl answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where 
+WorkedAnswersTest#answers[#960]	measured 2026-12-25 (a new test): one-at-most: O/s.fidi answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where
 WorkedAnswersTest#answers[#1007]	measured 2026-12-25 (a new test): cuts: Z/cut.fq01457 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
 WorkedAnswersTest#answers[#1008]	measured 2026-12-25 (a new test): cuts: Z/cut.fq01435 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
 WorkedAnswersTest#answers[#1010]	measured 2026-12-25 (a new test): cuts: Z/cut.fq01319 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
