@@ -107,8 +107,13 @@ public final class AccessPointPlanner {
         Map<String, Deployed> known = ctx.derived(Known.class, c -> new Known()).deployed;
         Deployed deployed = known.get(by + " " + path);
         if (deployed == null) {
-            DataProducts.refuseACircle(ctx, by, path);
-            deployed = deployed(ctx, by, dialect, read);
+            List<String> way = ctx.workingOut();
+            if (way.contains(path)) {
+                List<String> round = new ArrayList<>(way.subList(way.indexOf(path), way.size()));
+                round.add(path);
+                throw new MappingResolutionException(AccessPointReads.itself("access point", path, round), deployment);
+            }
+            deployed = deployed(ctx.workingOut(path), by, dialect, read);
             known.put(by + " " + path, deployed);
         }
         return AccessPointReads.asDeployed(read, by, deployed);

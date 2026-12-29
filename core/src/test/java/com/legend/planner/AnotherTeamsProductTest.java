@@ -146,22 +146,33 @@ class AnotherTeamsProductTest {
     }
 
     /** Two products that read each other through classes, each team's planned by itself, are refused by their names, asked and
-     *  deployed, wherever that is. */
+     *  deployed, wherever that is and whatever else would be refused of them. */
     @Test
     void aCircleThroughClassesIsRefusedByName() {
+        String dated = "Class <<temporal.processingtemporal>> risk::Limit";
         for (String database : List.of(FILE, SERVER)) {
-            ModelContext round = Compiler.compileModel(text(database, database).replace("trades: LH(|#I{desk::Trades.TRADE}#->latest())",
-                    "trades: LH(|risk::Limit.all()->project(~[ID: l|$l.id, QTY: l|$l.id])->withMapping(risk::Map))").replace(
-                            "limits: LH(|#I{risk::Limits.LIMITED}#->latest())",
-                            "limits: LH(|desk::Trade.all()->project(~[ID: t|$t.id, MOST: t|$t.id])->withMapping(desk::Map))"));
-            for (String on : List.of("desk::On", "risk::On", "risk::Asks")) {
-                circle(() -> sql(round, "|#P{desk::Book.trades}#", on));
-                circle(() -> sql(round, "|#P{risk::Product.limits}#", on));
+            String classes = text(database, database).replace("limits: LH(|#I{risk::Limits.LIMITED}#->latest())",
+                    "limits: LH(|desk::Trade.all()->project(~[ID: t|$t.id, MOST: t|$t.id])->withMapping(desk::Map))");
+            String past = "risk::Limit.all(%2026-01-01)->project(~[ID: l|$l.id, QTY: l|$l.id])->withMapping(risk::Map)";
+            for (String round : List.of(
+                    classes.replace(TRADES, "trades: LH(|" + past.replace("%2026-01-01", "") + ")"),
+                    classes.replace(TRADES, "trades: LH(|" + past.replace("%2026-01-01", "%latest") + ")").replace(
+                            "Class risk::Limit", dated),
+                    classes.replace(TRADES, "trades: LH(|" + past + ")").replace("Class risk::Limit", dated),
+                    classes.replace(TRADES, "trades: LH(|#P{risk::Product.limits}#->rename(~MOST, ~QTY)->concatenate(" + past + "))")
+                            .replace("Class risk::Limit", dated))) {
+                ModelContext ctx = Compiler.compileModel(round);
+                for (String on : List.of("desk::On", "risk::On", "risk::Asks")) {
+                    circle(() -> sql(ctx, "|#P{desk::Book.trades}#", on));
+                    circle(() -> sql(ctx, "|#P{risk::Product.limits}#", on));
+                }
+                circle(() -> AccessPointPlanner.deploy(ctx, "desk::On"));
+                circle(() -> AccessPointPlanner.deploy(ctx, "risk::On"));
             }
-            circle(() -> AccessPointPlanner.deploy(round, "desk::On"));
-            circle(() -> AccessPointPlanner.deploy(round, "risk::On"));
         }
     }
+
+    private static final String TRADES = "trades: LH(|#I{desk::Trades.TRADE}#->latest())";
 
     private static void circle(org.junit.jupiter.api.function.Executable asked) {
         String said = String.valueOf(assertThrows(RuntimeException.class, asked).getMessage());
