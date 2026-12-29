@@ -75,12 +75,18 @@ final class DeployCommand {
             access point the model no longer has, or no longer has here, stays where it is, and is listed as left over; one
             of a data product the deployment no longer deploys stays too, and is not listed. Last, but on BigQuery, a line
             for each table in the deployment's schemas that none of its ingests has.
-            Deploying again replaces each one. A view or a function of the same name that legend-lite did not deploy is
-            refused, and left as it was. On DuckDB and Postgres a deploy happens whole or not at all, but for tables in a
+            A deployed data product only grows. Deploying again may change what an access point computes and add columns
+            after its last, and whoever reads it still can. A column taken away, renamed, moved or of another type is
+            refused by its name, before any view is changed, and so are other parameters of a function, and a view where a
+            function was: such a change is a new access point. A view or a function of the same name that legend-lite did
+            not deploy is refused, and left as it was. On DuckDB and Postgres a deploy happens whole or not at all, but for tables in a
             catalog, which are made before the rest; on Snowflake and BigQuery each table, view and function is made by
             itself, and running it again finishes one that broke.
-            legend-lite gives nobody a right: a reader needs one on the schema and on the view or the function, and none
-            on the tables behind it. Rights already given stay; on Postgres, unless its columns or its parameters changed.
+            legend-lite gives nobody a right and takes none: a reader needs one on the schema and on the view or the
+            function, and none on the tables behind it. Rights already given stay. Postgres lets everybody call a new
+            function, so a deploy with one to make is refused there until an administrator turns that off, once, for the
+            user that deploys: ALTER DEFAULT PRIVILEGES FOR ROLE deployer REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC. There a
+            function has an empty view beside it, "trades_at columns", which holds its columns: leave it.
             Exits with 0 where every access point is deployed, 1 where the deploy is refused or fails, 2 where this command
             line is wrong.
             It signs in as legend-lite load does (legend-lite load --help), and the user must be allowed to make schemas,
