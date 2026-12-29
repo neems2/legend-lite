@@ -168,11 +168,12 @@ class AccessPointPlannerTest {
                 "ELSE \"SINCE\" END", "ELSE \"N\" END = 0 THEN",
                 "('Division by zero')", "ELSE \"FROM\" END $$");
         saysNo(function, "?", "LG#");
-        // the catalog's own views would take seconds to say what the schemas hold
-        String answer = statements(AccessPointPlanner.deploy(model(ACCOUNT, POINTS), "t::On")).getLast();
-        says(answer, "SHOW VIEWS IN SCHEMA \"T__DESK\";", "SHOW USER FUNCTIONS IN SCHEMA \"T__DESK\";",
-                "SHOW TABLES IN SCHEMA \"T__DESK\";", "SHOW TABLES IN SCHEMA \"PUBLIC\";", "WHERE o.\"of\" >= 10000");
-        saysNo(answer, "INFORMATION_SCHEMA", "SHOW VIEWS IN SCHEMA \"PUBLIC\"");
+        // the catalog's own views take seconds to answer
+        List<String> all = statements(AccessPointPlanner.deploy(model(ACCOUNT, POINTS), "t::On"));
+        all.forEach(statement -> saysNo(statement, "INFORMATION_SCHEMA"));
+        says(all.getFirst(), "'SHOW VIEWS IN SCHEMA ' ||", "'SHOW USER FUNCTIONS IN SCHEMA ' ||", "IF (n >= 10000) THEN");
+        says(all.getLast(), "[['T__DESK', '\"T__DESK\"', true], ['PUBLIC', '\"PUBLIC\"', false]]", "'SHOW VIEWS IN SCHEMA ' ||",
+                "'SHOW USER FUNCTIONS IN SCHEMA ' ||", "'SHOW TABLES IN SCHEMA ' ||", "IF (n >= 10000) THEN");
     }
 
     /** A deploy changes nothing of lite's own read: its statement binds its values and leaves the day to its session. */
