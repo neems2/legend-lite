@@ -3,6 +3,9 @@
 **Signed off:** the user, 2026-12-29, on the design and the answers that move: "Okay merge 750 but why didn't we fix past date and
 business dates while we have been waiting?"
 
+And again later that day, once told that a class with dates over a product that keeps older rows was refused too: "Okay merge
+750".
+
 **Waiting for the user's word:** what was added to rule 3 when it was built, later on 2026-12-29, which is the section "Asking a
 product for its past", with the one answer that moves.
 
