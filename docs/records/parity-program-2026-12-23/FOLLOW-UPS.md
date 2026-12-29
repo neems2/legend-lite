@@ -82,6 +82,10 @@ keeps. With `T` for `$x.pets->filter(t|$t.age > 3).pn == 'rex'`, of somebody non
 
 - `!T`, `!=` in place of `==`, and `T == false`: right since #751, behind any number of filters
   (`SyntheticHeads.FilterCtx.beneathNot`, `Questions.listWhere`; register `not-equal-behind-two-filters`).
+- `!(T || U)` and `!(T && U)`, where the list is one step to one object, filtered, and what is read of it is required:
+  `!($x.boss->filter(b|$b.id > 100).n == 'a' || $x.id == 1)` leaves everybody out. The filter types the read as a list, so
+  `Substitution.absentWith` does not mark its column as one that may be missing, and the `=` is not made false there. The
+  filter of one object at most is to be typed as one at most. Over a step to many it is refused.
 - `eq(T, false)`, `T->in([false])`, `T->toString() == 'false'`, `xor(T, true)`, and `T` compared with another
   test; a list that nothing filters has this fault too. Two such
   values that are both missing are not equal. In a sort by `T` the object comes last. As a column, or in a tree, `T` is null.
@@ -108,6 +112,11 @@ default set, has, and not what `o2` has. Its `item` comes back empty in a fetch 
 gave it. A source in tables is asked of the rows its line leads to (`SourceRows`): through the set the line names, an object
 that its owner's row holds, a `map` over a path, and lists put together. Where the lists differ, one with the property and
 one without, a table is refused.
+
+**Planning a query of `let`s that each read the one before twice.** The time doubles with each `let`: in a column, 8 take
+0.08 seconds to plan, 12 take 0.5, 16 more than 3 (2026-12-29, `main` too). A `let`'s value is one node read in many places, and
+the walks of the planner that follow every child (`mapChildren`, `children`) meet it at each of its reads;
+`TypedSpec.rewriteNodes` and `anyNode` meet it once.
 
 **A cut that counts rows.** Over plain tables: `P.all()->sortBy(x|-$x.id)->take(3)->filter(x|($x.pets.pn == 'rex') ==
 false)->take(5)`: only the last cut is put beneath the join of the list (`FlattenOps.cutBeneathAList`), and the first counts a

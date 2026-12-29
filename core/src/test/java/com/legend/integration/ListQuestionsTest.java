@@ -391,6 +391,17 @@ class ListQuestionsTest {
                 each("$x->filter(y|$y.n != 'Ann').boss->map(b|$b.tags.t)", several));
     }
 
+    /** One of two lists of the boss of each of the person's staff, a function within a function. */
+    @Test
+    void oneOfTwoListsWithinTwoFunctions() {
+        String either = "$x.staff->map(s|$s.boss->map(b|if($b.id > 1, |$b.pets.pn, |$b.tags.t)))";
+        for (String model : List.of(MODEL, ASSOCIATED)) {
+            assertEquals(List.of("Ann x", "Ann y", "Bob kit", "Bob kit", "Bob max", "Bob max", "Cid null", "Dan null"),
+                    each(either, model, several));
+            assertEquals(List.of("Ann 2", "Bob 4", "Cid 0", "Dan 0"), each(either + "->size()", model, several));
+        }
+    }
+
     /** Some of one value, sorted or cut, is that value or none, and none of its letters. */
     @Test
     void someOfOneNick() {
