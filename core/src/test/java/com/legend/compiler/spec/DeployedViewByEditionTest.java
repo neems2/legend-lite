@@ -43,7 +43,7 @@ class DeployedViewByEditionTest {
         WRONG.put("[ V( " + LATEST + " ); ]", "the view t::Views.V gives a snapshot of its function's rows, each the whole set");
         WRONG.put("[ V( " + INCOMING + " ) pk=[ ID ]; ]", "the view t::Views.V reads the batches it has not read yet"
                 + " (|incoming), which are added to a view declared AppendOnly or matched by key in one declared"
-                + " BatchMilestoned: its write mode is null");
+                + " BatchMilestoned: it declares no write mode");
         WRONG.put("[ V( |assert(1 == 1, |'no'); #I{t::Feed.T}#->latest()->select(~[ID, N]); )" + KEPT + " ]", "the view"
                 + " t::Views.V's function does something besides giving its rows: only let statements stand before its last expression");
         String today = "reads the clock (its statement asks the database for today's date)";

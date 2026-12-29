@@ -212,11 +212,14 @@ public final class LandedViews {
      *  the batches it has not read yet. */
     public static @Nullable String unlandedAs(IngestDefinition.View view, boolean incremental) {
         String mode = view.ingest().writeModeOf(view.dataset());
-        return view.ingest().milestoned(view.dataset()) || incremental && "append_only".equals(mode) ? null : "the view "
-                + view.name() + (incremental ? " reads the batches it has not read yet (|incoming), which are added to a view"
-                        + " declared AppendOnly or matched by key in one declared BatchMilestoned: its write mode is " + mode
-                        : " gives a snapshot of its function's rows, each the whole set: a snapshot keeps its history in a view"
-                                + " declared BatchMilestoned (writeMode=BatchMilestoned)");
+        if (view.ingest().milestoned(view.dataset()) || incremental && "append_only".equals(mode)) {
+            return null;
+        }
+        return "the view " + view.name() + (incremental ? " reads the batches it has not read yet (|incoming), which are added to"
+                + " a view declared AppendOnly or matched by key in one declared BatchMilestoned: "
+                + (mode == null ? "it declares no write mode" : "its write mode is " + mode)
+                : " gives a snapshot of its function's rows, each the whole set: a snapshot keeps its history in a view declared"
+                        + " BatchMilestoned (writeMode=BatchMilestoned)");
     }
 
     /** What tells the rows that {@code view}, one that reads what is new alone, is to close: null for one that only adds. */
