@@ -179,7 +179,12 @@ public final class LandedViews {
             return mode;
         }
         List<Afresh> asks = new ArrayList<>();
-        rows.eachNode(n -> Stream.ofNullable(Afresh.of(n)).forEach(asks::add));
+        rows.eachNode(n -> {
+            Afresh its = Afresh.of(n);
+            if (its != null) {
+                asks.add(its);
+            }
+        });
         if (!asks.isEmpty()) {
             return asks.getFirst().refusal(where, AGAIN);
         }

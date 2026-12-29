@@ -371,6 +371,16 @@ def run_command(
                 for sql in all_from_plan([] if copied else delivery["after"]):
                     send(database, sql).fetchall()
 
+    def scripted(script: Mapping[str, Any]) -> None:
+        # in the bracket its plan writes, and what ends that bracket where it fails: its commit may have ended it
+        try:
+            _sent(database, script, script["bracketed"], ())
+        except Exception:
+            if script.get("abort"):
+                with contextlib.suppress(Exception):
+                    _sent(database, script, script["abort"], ())
+            raise
+
     for sql in all_from_plan(target["session"]):
         send(database, sql).fetchall()
     if first:
@@ -381,7 +391,7 @@ def run_command(
         try:
             for made in first:
                 if made.get("script"):
-                    _script(database, made["script"])
+                    scripted(made["script"])
                 else:
                     _sent(database, made["sql"], made["sql"]["statement"], statement_params(made["sql"]))
             with _transaction(database, target.get("transaction")):
@@ -402,17 +412,6 @@ def run_command(
         # part of the pause is this run's own, so that two that clashed do not meet again
         time.sleep(0.005 * 2 ** (_RERUNS - left) * (1 + 3 * random.random()))
     return answer, _joined(database, root.get("after", []))
-
-
-def _script(database: Database, script: Mapping[str, Any]) -> None:
-    """A script in the bracket its plan writes, and what ends that bracket where it fails: its commit may have ended it."""
-    try:
-        send(database, from_plan(script["bracketed"])).fetchall()
-    except Exception:
-        if script.get("abort"):
-            with contextlib.suppress(Exception):
-                send(database, from_plan(script["abort"])).fetchall()
-        raise
 
 
 def _joined(database: Database, after: Sequence[Mapping[str, Any]]) -> list[tuple[str, str]]:
