@@ -144,8 +144,8 @@ final class RefreshedView {
                 : SqlUnion.ofBranches(of, true), "r", null);
         SqlExpr number = of.isEmpty() ? new SqlExpr.IntLit(0) : SqlExpr.Call.of(SqlFn.COALESCE, reduced(SqlAgg.Fn.SUM,
                 InSteps.inner("r", "n")), new SqlExpr.IntLit(0));
-        List<SqlExpr> logic = new ArrayList<>(List.of(InSteps.text(Hash.ofUtf8(dialect.renderStatement(its.text().body()).sql())
-                .hex())));
+        List<SqlExpr> logic = new ArrayList<>(List.of(InSteps.text(Hash.ofUtf8(dialect.ofAFunction().renderStatement(its.text()
+                .body()).sql()).hex())));
         // what theirs works out is this one's logic too, and its own text does not say it
         read.products().forEach(other -> logic.add(new SqlExpr.ScalarSubquery(InSteps.select(theirs(other, REFRESHED, elsewhere),
                 named(other), List.of(InSteps.value("digest", SqlType.Scalar.VARCHAR, InSteps.column("o", "digest")))))));
