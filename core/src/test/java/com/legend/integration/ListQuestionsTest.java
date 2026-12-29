@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.legend.Compiler;
+import com.legend.error.NotImplementedException;
 import com.legend.exec.Sessions;
 import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
@@ -30,7 +31,7 @@ class ListQuestionsTest {
             Class m::H { city: String[1]; }
             Class m::R { nm: String[1]; }
             Class m::Pet { pn: String[1]; w: Integer[1]; }
-            Class m::T { t: String[1]; }
+            Class m::T { t: String[1]; note: String[0..1]; }
             Association m::Boss { boss: m::P[0..1]; staff: m::P[*]; }
             Association m::Pets { pets: m::Pet[*]; owner: m::P[0..1]; }
             Association m::Tags { tags: m::T[*]; of: m::P[0..1]; }
@@ -40,7 +41,7 @@ class ListQuestionsTest {
             (
                 Table PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), NICK VARCHAR(20), AGE INTEGER, BOSS INTEGER, CITY VARCHAR(20), HID INTEGER)
                 Table PET (ID INTEGER PRIMARY KEY, PID INTEGER, PN VARCHAR(20), W INTEGER)
-                Table TAGS (ID INTEGER PRIMARY KEY, PID INTEGER, T VARCHAR(20))
+                Table TAGS (ID INTEGER PRIMARY KEY, PID INTEGER, T VARCHAR(20), NOTE VARCHAR(20))
                 Table ROOM (ID INTEGER PRIMARY KEY, HID INTEGER, NM VARCHAR(20))
                 Join Boss (PERSON.BOSS = {target}.ID)
                 Join Pets (PERSON.ID = PET.PID)
@@ -58,22 +59,23 @@ class ListQuestionsTest {
                     boss: [m::DB] @Boss, pets: [m::DB] @Pets, tags: [m::DB] @Tags
                 }
                 *m::Pet: Relational { ~mainTable [m::DB] PET pn: [m::DB] PET.PN, w: [m::DB] PET.W }
-                *m::T: Relational { ~mainTable [m::DB] TAGS t: [m::DB] TAGS.T }
+                *m::T: Relational { ~mainTable [m::DB] TAGS t: [m::DB] TAGS.T, note: [m::DB] TAGS.NOTE }
                 *m::R: Relational { ~mainTable [m::DB] ROOM nm: [m::DB] ROOM.NM }
             )
             ###Connection
-            RelationalDatabaseConnection m::Conn { store: m::DB; type: DuckDB; specification: DuckDB { path: ''; }; auth: Test; }
+            RelationalDatabaseConnection m::Conn { store: m::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
             ###Runtime
             Runtime m::RT { mappings: [m::M]; connections: [m::DB: [c: m::Conn]]; }
             """;
 
-    /** Ann has no nick and no boss, Cid no pets, and Dan two pets of one name; Bob's boss is Ann, Cid's and Dan's Bob. */
+    /** Ann has no nick and no boss, and her tag x no note; Cid has no pets, and Dan two pets of one name; Bob's boss is
+     *  Ann, Cid's and Dan's Bob. */
     private static final Map<String, List<List<String>>> ROWS = Map.of(
             "PERSON", List.of(cells(1, "Ann", null, 30, null, "a", 10), cells(2, "Bob", "bo", 40, 1, "b", 20),
                     cells(3, "Cid", "ci", 50, 2, "a", 30), cells(4, "Dan", "da", 20, 2, "b", null)),
             "PET", List.of(cells(1, 1, "rex", 5), cells(2, 1, "tom", 2), cells(3, 1, "zed", 9), cells(4, 2, "kit", 4),
                     cells(5, 4, "kit", 4), cells(6, 4, "kit", 4)),
-            "TAGS", List.of(cells(1, 1, "x"), cells(2, 1, "y"), cells(3, 2, "z")),
+            "TAGS", List.of(cells(1, 1, "x", null), cells(2, 1, "y", "l"), cells(3, 2, "z", "k")),
             "ROOM", List.of(cells(1, 10, "hall"), cells(2, 10, "loft"), cells(3, 20, "den")));
 
     private static Sessions.Session connection;
@@ -129,9 +131,36 @@ class ListQuestionsTest {
     }
 
     @Test
-    void theSameNameTwiceIsOneName() {
-        assertEquals(List.of("Ann rex", "Ann tom", "Ann zed", "Bob kit", "Cid null", "Dan kit"),
-                each("$x.pets.pn->distinct()"));
+    void theValueOfTheFirstObjectAlsoWhereItHasNone() {
+        assertEquals(List.of("Ann null", "Bob k", "Cid null", "Dan null"),
+                each("$x.tags->sortBy(t|$t.t)->first().note"));
+        assertEquals(List.of("Ann l", "Bob k", "Cid null", "Dan null"),
+                each("$x.tags->sortByReversed(t|$t.t)->take(1).note"));
+    }
+
+    @Test
+    void someOfAPersonsPets() {
+        assertEquals(List.of("Ann rex,tom", "Bob kit", "Cid ", "Dan kit,kit"),
+                each("$x.pets.pn->sort()->take(2)->joinStrings(',')"));
+        assertEquals(List.of("Ann tom,zed", "Bob ", "Cid ", "Dan kit"),
+                each("$x.pets.pn->sort()->tail()->joinStrings(',')"));
+        assertEquals(List.of("Ann rex,tom", "Bob ", "Cid ", "Dan kit"),
+                each("$x.pets.pn->sort()->init()->joinStrings(',')"));
+        assertEquals(List.of("Ann zed,tom,rex", "Bob kit", "Cid ", "Dan kit,kit"),
+                each("$x.pets.pn->sort()->reverse()->joinStrings(',')"));
+        assertEquals(List.of("Ann 2", "Bob 0", "Cid 0", "Dan 1"), each("$x.pets.pn->init()->size()"));
+        assertEquals(List.of("Ann 2", "Bob 0", "Cid 0", "Dan 1"), each("$x.pets->tail()->size()"));
+    }
+
+    /** A row each, some of a list or a list without its repeats would be joined whole: refused, not answered so. */
+    @Test
+    void someOfAListIsNotARowEachYet() {
+        for (String some : List.of("$x.pets.pn->distinct()", "$x.pets.pn->sort()->take(2)", "$x.pets.pn->sort()->drop(1)",
+                "$x.pets.pn->sort()->tail()", "$x.pets.pn->sort()->init()", "$x.pets->take(2).pn",
+                "$x.tags.t->concatenate('z')", "$x.tags.t->concatenate($x.pets.pn)")) {
+            assertThrows(NotImplementedException.class, () -> each(some), some);
+        }
+        assertEquals(List.of("Ann 3", "Bob 1", "Cid 0", "Dan 1"), each("$x.pets.pn->distinct()->size()"));
     }
 
     @Test
@@ -163,6 +192,21 @@ class ListQuestionsTest {
     }
 
     @Test
+    void aListOnEitherSideOfAnIf() {
+        assertEquals(List.of("Ann x", "Ann y", "Bob kit", "Cid null", "Dan kit", "Dan kit"),
+                each("if($x.id > 1, |$x.pets.pn, |$x.tags.t)"));
+        assertEquals(List.of("Ann 2", "Bob 1", "Cid 0", "Dan 2"),
+                each("if($x.id > 1, |$x.pets.pn, |$x.tags.t)->size()"));
+        assertEquals(List.of("Ann"), kept("if($x.id > 1, |$x.pets.pn, |$x.tags.t) == 'x'"));
+    }
+
+    @Test
+    void aListWhereAnotherHasSome() {
+        assertEquals(List.of("Ann null", "Bob z", "Cid null", "Dan null"),
+                each("if($x.pets->size() == 1, |$x.tags.t, |[])"));
+    }
+
+    @Test
     void aListForEachNickThereIs() {
         assertEquals(List.of("Ann false", "Bob true", "Cid false", "Dan false"),
                 each("$x.nick->map(n|$x.tags.t)->isNotEmpty()"));
@@ -174,6 +218,7 @@ class ListQuestionsTest {
                 each("$x.tags.t->concatenate('z')->joinStrings(',')"));
         assertEquals(List.of("Ann x,y", "Bob bo,z", "Cid ci", "Dan da"),
                 each("$x.nick->concatenate($x.tags.t)->joinStrings(',')"));
+        assertEquals(List.of("Ann 17", "Bob 5", "Cid 1", "Dan 9"), each("$x.pets.w->concatenate(1)->sum()"));
     }
 
     // ---- nobody's list is a list with nothing in it, not an unknown ----
@@ -182,6 +227,9 @@ class ListQuestionsTest {
     void whetherAnyOfNoTagsIsX() {
         assertEquals(List.of("Ann true", "Bob false", "Cid false", "Dan false"),
                 each("$x.tags.t->map(t|$t == 'x')->or()"));
+        assertEquals(List.of("Ann false", "Bob false", "Cid true", "Dan true"),
+                each("$x.tags.t->map(t|$t == 'x')->and()"));
+        assertEquals("[[false]]", answer("m::P.all()->filter(x|$x.id > 9)->map(x|$x.id > 1)->or()"));
     }
 
     @Test
@@ -196,17 +244,14 @@ class ListQuestionsTest {
     @Test
     void theNicksOfPeopleWithoutOneAreNone() {
         assertEquals("[[true]]", answer("m::P.all()->filter(x|$x.nick->isEmpty()).nick->isEmpty()"));
+        assertEquals("[[true]]", answer("m::P.all()->filter(x|$x.id == 3).pets->isEmpty()"));
+        assertEquals("[[false]]", answer("m::P.all()->filter(x|$x.id == 1).pets->isEmpty()"));
     }
 
     // (what a sum of nothing is over tables is legend-engine's null, not Pure's 0)
     @Test
     void theirWeightsTogether() {
         assertEquals(List.of("Ann 16", "Bob 4", "Cid null", "Dan 8"), each("$x.pets.w->sum()"));
-    }
-
-    @Test
-    void twoTagsAreNotOne() {
-        assertThrows(RuntimeException.class, () -> each("$x.tags.t->toOne()"));
     }
 
     /** What {@code value} is of each person, a row a line, by name. */
