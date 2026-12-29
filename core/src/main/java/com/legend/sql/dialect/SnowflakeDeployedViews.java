@@ -60,13 +60,13 @@ final class SnowflakeDeployedViews extends DeployedViews {
 
     /** {@inheritDoc} One for each schema. */
     @Override
-    public List<RenderedStatement> othersRefused(List<Made> made) {
+    public List<RenderedStatement> asked(List<Made> made) {
         List<RenderedStatement> refused = new ArrayList<>();
         for (String schema : schemas(made)) {
             refused.add(dialect.collectingRaises(() -> new RenderedStatement(one(views(schema) + " ->> " + functions(schema)
                     + " ->> SELECT CASE" + made.stream().filter(m -> m.schema().equals(schema)).map(m -> " WHEN COUNT_IF(o.\"n\" = "
                             + literal(held(m.name())) + " AND NOT ENDSWITH(COALESCE(o.\"c\", ''), " + literal(mark(m.path()))
-                            + ")) > 0 THEN " + taken(m)).collect(Collectors.joining()) + " ELSE NULL END FROM (SELECT \"name\""
+                            + ")) > 0 THEN " + raise(com.legend.sql.RaiseKind.DEPLOYED_NAME_TAKEN, m.path(), heldName(m))).collect(Collectors.joining()) + " ELSE NULL END FROM (SELECT \"name\""
                     + " AS \"n\", \"comment\" AS \"c\" FROM $2 UNION ALL SELECT \"name\", \"description\" FROM $1) AS o", schema),
                     List.of())));
         }
@@ -91,46 +91,8 @@ final class SnowflakeDeployedViews extends DeployedViews {
     }
 
     @Override
-    public List<String> making(SqlDdl.CreateView view, Made made) {
-        return List.of(dialect.render(view));
-    }
-
-    @Override
-    public List<String> making(SqlDdl.CreateFunction function, Made made) {
-        return List.of(dialect.render(function));
-    }
-
-    /** {@inheritDoc} One text for each schema: its functions asked for, and each one of a name made here dropped unless it
-     *  is the one made; then its views, where a function was made, and each one of a function's name dropped. */
-    @Override
-    public List<String> tidying(List<Made> made) {
-        List<String> tidied = new ArrayList<>();
-        for (String schema : schemas(made)) {
-            List<Made> its = made.stream().filter(m -> m.schema().equals(schema)).toList();
-            String stale = its.stream().map(m -> "(\"name\" = " + literal(held(m.name())) + (m.parameters() == null ? ""
-                    : " AND SPLIT_PART(\"arguments\", ' RETURN ', 1) <> " + literal(held(m.name()) + "(" + m.parameters()
-                            .stream().map(SnowflakeDeployedViews::shown).collect(Collectors.joining(", ")) + ")")) + ")")
-                    .collect(Collectors.joining(" OR "));
-            // a function is named by its name and its parameter types, which follow its name in what SHOW says of it
-            StringBuilder text = new StringBuilder("DECLARE f CURSOR FOR SELECT '\"' || REPLACE(\"name\","
-                    + " '\"', '\"\"') || '\"' || SUBSTR(SPLIT_PART(\"arguments\", ' RETURN ', 1), LENGTH(\"name\") + 1) AS \"its\""
-                    + " FROM TABLE(RESULT_SCAN(LAST_QUERY_ID())) WHERE " + stale + ";");
-            List<Made> functions = its.stream().filter(m -> m.parameters() != null).toList();
-            if (!functions.isEmpty()) {
-                text.append(" v CURSOR FOR SELECT '\"' || REPLACE(\"name\", '\"', '\"\"') || '\"' AS \"its\" FROM"
-                        + " TABLE(RESULT_SCAN(LAST_QUERY_ID())) WHERE \"name\" IN (").append(functions.stream().map(m ->
-                                literal(held(m.name()))).collect(Collectors.joining(", "))).append(");");
-            }
-            String in = literal(schema(schema) + ".");
-            text.append(" BEGIN ").append(functions(schema)).append("; FOR r IN f DO EXECUTE IMMEDIATE 'DROP FUNCTION ' || ")
-                    .append(in).append(" || r.\"its\"; END FOR;");
-            if (!functions.isEmpty()) {
-                text.append(" ").append(views(schema)).append("; FOR r IN v DO EXECUTE IMMEDIATE 'DROP VIEW ' || ").append(in)
-                        .append(" || r.\"its\"; END FOR;");
-            }
-            tidied.add(one(text.append(" END;").toString(), schema));
-        }
-        return tidied;
+    public List<RenderedStatement> making(Made made) {
+        return List.of(sent(dialect.render(made.text())));
     }
 
     /** A parameter's type as {@code SHOW USER FUNCTIONS} writes it. */

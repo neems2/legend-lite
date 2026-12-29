@@ -145,6 +145,21 @@ public enum RaiseKind {
     /** A view or a function a deploy would make, where one of its name is that lite did not deploy for its access point.
      *  Operands: the access point, and the name. */
     DEPLOYED_NAME_TAKEN,
+    /** A view where a function is deployed, or the other way. Operands: the access point, its name, what is there, and what
+     *  the model has. */
+    DEPLOYED_KIND_CHANGED,
+    /** A deployed function that would take other parameters. Operands: the access point, its name. */
+    DEPLOYED_PARAMETERS_CHANGED,
+    /** A deployed view or function with a column of another name or type where the model has one. Operands: the access
+     *  point, its name, the model's column. */
+    DEPLOYED_COLUMN_CHANGED,
+    /** A deployed view or function that would have fewer columns. Operands: the access point, its name. */
+    DEPLOYED_COLUMN_LOST,
+    /** A function that an earlier lite deployed, which its database does not turn into one of today's. Operands: the access
+     *  point, its name. */
+    DEPLOYED_FORM_OLD,
+    /** A deploy of functions where everybody may call each one it makes. Operand: their access points. */
+    FUNCTIONS_ARE_EVERYBODYS,
     /** A deploy of views or functions that ask who reads them, where the database tells a view no user. Operand: their
      *  access points. */
     READER_UNKNOWN,

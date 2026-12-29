@@ -34,11 +34,12 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
     }
 
     /** The connection names no user, so its driver signs in as the account this test runs as: the server's own, which
-     *  the target's {@code user.name} says. */
+     *  the target's {@code user.name} says. An administrator has said that not everybody may call each function it makes. */
     @Override
     Db database() {
         databases.add(TestBackends.of(DatabaseType.Postgres).openWorkspaceSession());
         String name = server().texts("SELECT current_database()").getFirst().getFirst();
+        server().execute("ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC");
         String body = "type: Postgres; specification: Static { name: '" + name + "'; host: '127.0.0.1'; port: "
                 + EmbeddedPostgres.shared().port() + "; }; auth: Test;";
         names.put(body, name);
@@ -167,6 +168,72 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
         }
         new Project(database, SECOND).deploy();
         refused("permission denied for view trades", () -> read(p, reader, UTC, its));
+    }
+
+    /** Where everybody may call each function an account makes, a deploy that has one makes nothing and says what an
+     *  administrator does; one of views alone is as ever. */
+    @Test
+    void whereEverybodyMayCallAFunctionNoneIsMade() throws Exception {
+        Db database = database();
+        Project p = new Project(database, FIRST);
+        String revoke = "ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC";
+        List<List<String>> opened = List.of(List.of("ALTER DEFAULT PRIVILEGES GRANT EXECUTE ON FUNCTIONS TO PUBLIC"),
+                List.of(revoke, "CREATE SCHEMA t__desk", "ALTER DEFAULT PRIVILEGES IN SCHEMA t__desk GRANT EXECUTE ON FUNCTIONS TO"
+                        + " PUBLIC"));
+        for (List<String> open : opened) {
+            p.change(open.toArray(String[]::new));
+            refused("everybody may call each new function of the account that deploys here, so none is made (t::Desk.at,"
+                    + " t::Desk.every): an administrator runs ALTER DEFAULT PRIVILEGES FOR ROLE <that account> REVOKE EXECUTE ON"
+                    + " FUNCTIONS FROM PUBLIC in this database, once", p::deploy);
+            refused("does not exist", () -> read(p, UTC, "SELECT ID FROM " + p.deployed("trades")));
+        }
+        assertEquals(1, new Project(database, "trades: LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID]))").deploy().size());
+        p.change("DROP SCHEMA t__desk CASCADE");
+        assertEquals(p.lines(FIRST_SAID), p.deploy());
+    }
+
+    /** A function in the form an earlier lite made is refused by name, and once it is dropped by hand a deploy makes it. */
+    @Test
+    void aFunctionOfAnEarlierFormIsRefusedByName() throws Exception {
+        Project p = new Project(database(), "one: LH(n: Integer[1]|#I{%1$s::Trades.TRADE}#->latest()->filter(t|$t.ID <= $n)"
+                + "->select(~[ID])), two: LH(n: Integer[1]|#I{%1$s::Trades.TRADE}#->latest()->filter(t|$t.ID <= $n)"
+                + "->select(~[ID, VENUE]))");
+        p.load(TRADES);
+        p.change("CREATE SCHEMA t__desk");
+        for (String its : List.of("one(n BIGINT) RETURNS TABLE(id BIGINT)", "two(n BIGINT) RETURNS TABLE(id BIGINT, venue VARCHAR)")) {
+            String name = its.substring(0, 3);
+            p.change("CREATE FUNCTION t__desk." + its + " LANGUAGE sql BEGIN ATOMIC SELECT 7" + (name.equals("two") ? ", 'x'" : "")
+                    + "; END", "COMMENT ON FUNCTION t__desk." + name + " IS '(access point t::Desk." + name
+                            + ", deployed by legend-lite)'");
+            refused("the access point t::Desk." + name + " is deployed as t__desk." + name + " by an earlier legend-lite, in a form"
+                    + " that the database turns into no other: drop that function by hand, once, and deploy again", p::deploy);
+            assertEquals(List.of("7"), read(p, UTC, "SELECT ID FROM " + p.deployed(name) + "(1)"));
+            p.change("DROP FUNCTION t__desk." + name);
+        }
+        p.deploy();
+        assertEquals(List.of("1", "2"), p.read(UTC, "ID", p.deployed("two") + "(2)"));
+    }
+
+    /** The view that a function's columns are: somebody else's of its name is refused; lite's own is listed once its function
+     *  is dropped by hand and the model has none, and not before, since it goes with it. */
+    @Test
+    void theViewBesideAFunctionIsLitesOwn() throws Exception {
+        String one = "one: LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID]))";
+        Db database = database();
+        Project p = new Project(database, one + ", " + "at: LH(n: Integer[1]|#I{%1$s::Trades.TRADE}#->latest()"
+                + "->filter(t|$t.ID <= $n)->select(~[ID]))");
+        String beside = "t__desk.\"at columns\"";
+        p.change("CREATE SCHEMA t__desk", "CREATE VIEW " + beside + " AS SELECT 7 AS x");
+        refused("the access point t::Desk.at is deployed as t__desk.at columns, and a view or a function of that name is there"
+                + " that legend-lite did not deploy for it: it is left as it was", p::deploy);
+        p.change("DROP VIEW " + beside);
+        p.deploy();
+        Project fewer = new Project(database, one);
+        assertEquals(List.of("t::desk.one,t__desk.one,view", "t::desk.at,t__desk.at,left over function"), fewer.deploy());
+        p.change("DROP FUNCTION t__desk.at");
+        assertEquals(List.of("t::desk.one,t__desk.one,view", "t::desk.at,t__desk.at columns,left over view"), fewer.deploy());
+        p.change("DROP VIEW " + beside);
+        assertEquals(List.of("t::desk.one,t__desk.one,view"), fewer.deploy());
     }
 
     /** A reader whose session writes a date another way reads the text lite answers: the view's text says the digits. The

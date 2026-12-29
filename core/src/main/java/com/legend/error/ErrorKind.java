@@ -211,6 +211,24 @@ public enum ErrorKind implements ErrorCode {
     /** [the access point, the name]: lite's own. */
     DEPLOYED_NAME_TAKEN(Form.of(2, "the access point %1$s is deployed as %2$s, and a view or a function of that name is"
             + " there that legend-lite did not deploy for it: it is left as it was")),
+    /** [the access point, the name, what is there, what the model has]: lite's own. */
+    DEPLOYED_KIND_CHANGED(Form.of(4, "the access point %1$s is deployed as %2$s, a %3$s, and would be a %4$s"
+            + ErrorKind.ONLY_GROWS)),
+    /** [the access point, the name]: lite's own. */
+    DEPLOYED_PARAMETERS_CHANGED(Form.of(2, "the access point %1$s is deployed as %2$s with other parameters"
+            + ErrorKind.ONLY_GROWS)),
+    /** [the access point, the name, the column]: lite's own. */
+    DEPLOYED_COLUMN_CHANGED(Form.of(3, "the access point %1$s is deployed as %2$s with a column of another name or type"
+            + " where %3$s is now" + ErrorKind.ONLY_GROWS)),
+    /** [the access point, the name]: lite's own. */
+    DEPLOYED_COLUMN_LOST(Form.of(2, "the access point %1$s is deployed as %2$s with more columns" + ErrorKind.ONLY_GROWS)),
+    /** [the access point, the name]: lite's own. */
+    DEPLOYED_FORM_OLD(Form.of(2, "the access point %1$s is deployed as %2$s by an earlier legend-lite, in a form that the"
+            + " database turns into no other: drop that function by hand, once, and deploy again")),
+    /** [the access points]: lite's own. */
+    FUNCTIONS_ARE_EVERYBODYS(Form.of(1, "everybody may call each new function of the account that deploys here, so none is"
+            + " made (%1$s): an administrator runs ALTER DEFAULT PRIVILEGES FOR ROLE <that account> REVOKE EXECUTE ON"
+            + " FUNCTIONS FROM PUBLIC in this database, once")),
     /** [the access points]: lite's own. */
     READER_UNKNOWN(Form.of(1, "the database tells a view no user here, so an access point that asks who reads it would"
             + " answer nobody's rows (%1$s): none is deployed")),
@@ -361,6 +379,10 @@ public enum ErrorKind implements ErrorCode {
         return !isDatabases() && this != FILE_TOO_LARGE && this != LOAD_REFUSED && this != PAYLOAD_REFUSED
                 && this != CONSTRAINT_VIOLATED && this != CONSTRAINT_UNEVALUABLE;
     }
+
+    /** How the refusal of a deployed view's or function's change ends. */
+    private static final String ONLY_GROWS = ": a deployed data product only gains columns, after its last, so a change like"
+            + " this needs a new one";
 
     /** A value the database computed and no plan holds, as every audience prints it (D1, register S389). */
     public static final String COMPUTED = "<computed>";

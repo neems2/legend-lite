@@ -378,17 +378,22 @@ public class Postgres extends AnsiSqlRenderer {
                 + (body.asksItsReader() ? " WITH (security_barrier)" : "") + " AS " + body.sql();
     }
 
+    /** The view beside the function {@code function}, whose row is the one it answers: Postgres takes a new last column
+     *  of a view in place, and none of a function's own. */
+    static String beside(String function) {
+        return function + " columns";
+    }
+
     /** {@inheritDoc} Its body is read once, as it is made, so its tables are those found then; it runs with its
-     *  owner's rights, as a view does, so that a reader needs none on the tables behind it. */
+     *  owner's rights, as a view does, so that a reader needs none on the tables behind it. The view {@link #beside} it is
+     *  there by then. */
     @Override
     protected String createFunction(com.legend.sql.SqlDdl.CreateFunction f) {
         // a STABLE one's answer may be read again for the same arguments in a statement; one that draws has another each time
         String drawn = StatementForms.of(f.body()).functions().stream().anyMatch(com.legend.sql.SqlFn::drawsAfresh) ? "VOLATILE" : "STABLE";
         return "CREATE OR REPLACE FUNCTION " + keptName(f.schema(), f.name()) + "(" + f.parameters().stream().map(p ->
                 storedName(p.name(), false) + " " + argumentType(p.type())).collect(java.util.stream.Collectors.joining(", "))
-                + ") RETURNS TABLE(" + f.returns().stream().map(c -> storedName(c.name(), false) + " "
-                        + castTypeName(c.type())).collect(java.util.stream.Collectors.joining(", "))
-                + ") LANGUAGE sql " + drawn + " SECURITY DEFINER BEGIN ATOMIC " + keptText(f.body(), f.parameters(), f.raises())
+                + ") RETURNS SETOF " + keptName(f.schema(), beside(f.name())) + " LANGUAGE sql " + drawn + " SECURITY DEFINER BEGIN ATOMIC " + keptText(f.body(), f.parameters(), f.raises())
                         .sql() + "; END";
     }
 

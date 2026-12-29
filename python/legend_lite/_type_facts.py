@@ -271,6 +271,24 @@ RAISE_FORMS: dict[str, list[dict[str, object]]] = {
     'DEPLOYED_NAME_TAKEN': [
         {'arity': 2, 'emptySlot': -1, 'template': 'the access point %1$s is deployed as %2$s, and a view or a function of that name is there that legend-lite did not deploy for it: it is left as it was', 'slots': [], 'shape': 'TEMPLATE'},
     ],
+    'DEPLOYED_KIND_CHANGED': [
+        {'arity': 4, 'emptySlot': -1, 'template': 'the access point %1$s is deployed as %2$s, a %3$s, and would be a %4$s: a deployed data product only gains columns, after its last, so a change like this needs a new one', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
+    'DEPLOYED_PARAMETERS_CHANGED': [
+        {'arity': 2, 'emptySlot': -1, 'template': 'the access point %1$s is deployed as %2$s with other parameters: a deployed data product only gains columns, after its last, so a change like this needs a new one', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
+    'DEPLOYED_COLUMN_CHANGED': [
+        {'arity': 3, 'emptySlot': -1, 'template': 'the access point %1$s is deployed as %2$s with a column of another name or type where %3$s is now: a deployed data product only gains columns, after its last, so a change like this needs a new one', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
+    'DEPLOYED_COLUMN_LOST': [
+        {'arity': 2, 'emptySlot': -1, 'template': 'the access point %1$s is deployed as %2$s with more columns: a deployed data product only gains columns, after its last, so a change like this needs a new one', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
+    'DEPLOYED_FORM_OLD': [
+        {'arity': 2, 'emptySlot': -1, 'template': 'the access point %1$s is deployed as %2$s by an earlier legend-lite, in a form that the database turns into no other: drop that function by hand, once, and deploy again', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
+    'FUNCTIONS_ARE_EVERYBODYS': [
+        {'arity': 1, 'emptySlot': -1, 'template': 'everybody may call each new function of the account that deploys here, so none is made (%1$s): an administrator runs ALTER DEFAULT PRIVILEGES FOR ROLE <that account> REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC in this database, once', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
     'READER_UNKNOWN': [
         {'arity': 1, 'emptySlot': -1, 'template': 'the database tells a view no user here, so an access point that asks who reads it would answer nobody\'s rows (%1$s): none is deployed', 'slots': [], 'shape': 'TEMPLATE'},
     ],

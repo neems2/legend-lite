@@ -35,6 +35,7 @@ import com.legend.sql.SqlType;
 import com.legend.sql.SqlUnion;
 import com.legend.sql.dialect.BatchLanding;
 import com.legend.sql.dialect.DeployedViews;
+import com.legend.sql.dialect.LandingInSteps;
 import com.legend.sql.dialect.RaiseSite;
 import com.legend.sql.dialect.RenderedStatement;
 import com.legend.sql.dialect.SqlDialect;
@@ -47,6 +48,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * THE PLAN THAT DEPLOYS A DEPLOYMENT on its history target: first the tables that its loads and refreshes land in ({@link
@@ -80,7 +82,6 @@ public final class AccessPointPlanner {
         Names names = new Names(landing.longestName(), connection.databaseType().name());
         List<DeployedViews.Made> made = new ArrayList<>();
         List<DeployedViews.Unmade> unmade = new ArrayList<>();
-        List<SqlDdl> texts = new ArrayList<>();
         List<String> schemas = new ArrayList<>();
         for (String name : new LinkedHashSet<>(ctx.findDeployment(deployment).orElseThrow().deployment().deploys())) {
             DataProductDefinition product = ctx.findDataProduct(name).orElse(null);
@@ -102,9 +103,8 @@ public final class AccessPointPlanner {
                                 + names.database + " so far"));
                         continue;
                     }
-                    texts.add(written("the access point " + path, names.database, () -> text(onHistory, deployment,
-                            dialect, names, name, schema, point)));
-                    made.add(made(path, texts.getLast()));
+                    made.add(new DeployedViews.Made(path, written("the access point " + path, names.database, () ->
+                            text(onHistory, deployment, dialect, names, name, schema, point))));
                 }
             }
         }
@@ -112,46 +112,59 @@ public final class AccessPointPlanner {
                 null), dialect);
         DeployedTables tables = new DeployedTables(ctx, deployment, dialect, target);
         unmade.addAll(tables.leftOut());
-        List<ExecutionPlan.Node> steps = new ArrayList<>(tables.steps());
         if (views == null) {
+            List<ExecutionPlan.Node> steps = new ArrayList<>(tables.steps());
             steps.add(answering(PlanMaker.sql(leftOut(unmade), dialect, target)));
             return ExecutionPlan.writing(List.of(), new ExecutionPlan.Sequence(tables.first(), steps, List.of()));
         }
         String whole = "the deployment " + deployment;
-        if (!made.isEmpty()) {
-            for (String schema : new LinkedHashSet<>(made.stream().map(DeployedViews.Made::schema).toList())) {
-                steps.add(sent("a schema's making", landing.whereMissing(new SqlDdl.CreateSchema(schema, false)), target));
-            }
-            deployed(views, whole, names.database, made, texts, dialect, target, steps);
+        Asked asked = new Asked(whole, names.database, dialect, target);
+        List<ExecutionPlan.Effect> first = new ArrayList<>();
+        List<ExecutionPlan.Node> steps = new ArrayList<>();
+        // what is deployed is asked before anything no transaction undoes, and else once a second deploy has waited
+        if (!(landing instanceof LandingInSteps)) {
+            steps.addAll(asked.checks(made, () -> views.asked(made)));
+        } else if (!tables.first().isEmpty()) {
+            first.addAll(asked.sent(made, () -> views.asked(made)));
         }
+        first.addAll(tables.first());
+        steps.addAll(tables.steps());
+        if (landing instanceof LandingInSteps && tables.first().isEmpty()) {
+            steps.addAll(asked.checks(made, () -> views.asked(made)));
+        }
+        for (String schema : DeployedViews.schemas(made)) {
+            steps.add(sent("a schema's making", landing.whereMissing(new SqlDdl.CreateSchema(schema, false)), target));
+        }
+        List<DeployedViews.Made> asking = DeployedViews.askingTheirReader(made);
+        steps.addAll(asked.checks(asking, () -> views.readerTold(asking)));
+        steps.addAll(asked.checks(made, () -> views.typesAsked(made)));
+        for (DeployedViews.Made its : made) {
+            steps.addAll(asked.sent("the access point " + its.path(), () -> views.making(its)));
+        }
+        steps.addAll(asked.checks(made, () -> views.typesHeld(made)));
         steps.add(answering(PlanMaker.sql(new RenderedStatement(written(whole, names.database, () -> views.answer(made, unmade,
                 schemas, tables.all())), List.of()), dialect, target)));
-        return ExecutionPlan.writing(List.of(), new ExecutionPlan.Sequence(tables.first(), steps, List.of()));
+        return ExecutionPlan.writing(List.of(), new ExecutionPlan.Sequence(first, steps, List.of()));
     }
 
-    /** Adds to {@code steps} what puts each of {@code texts}, {@code made}, in its schema, which is there by then. */
-    private static void deployed(DeployedViews views, String whole, String database, List<DeployedViews.Made> made,
-            List<SqlDdl> texts, SqlDialect dialect, ExecutionPlan.Target target, List<ExecutionPlan.Node> steps) {
-        for (RenderedStatement refused : written(whole, database, () -> views.othersRefused(made))) {
-            steps.add(new ExecutionPlan.Check(PlanMaker.sql(refused, dialect, target)));
+    /** How the statements that a database's own views and functions take are the plan's. */
+    private record Asked(String whole, String database, SqlDialect dialect, ExecutionPlan.Target target) {
+
+        /** What {@code statements} writes for {@code made}, each sent for what it does; none where that is empty. */
+        List<ExecutionPlan.Effect> sent(List<DeployedViews.Made> made, Supplier<List<RenderedStatement>> statements) {
+            return made.isEmpty() ? List.of() : sent(whole, statements);
         }
-        List<DeployedViews.Made> asking = new ArrayList<>();
-        for (int i = 0; i < made.size(); i++) {
-            if (views.asksItsReader(body(texts.get(i)))) {
-                asking.add(made.get(i));
-            }
+
+        List<ExecutionPlan.Effect> sent(String what, Supplier<List<RenderedStatement>> statements) {
+            return written(what, database, statements).stream().map(s -> new ExecutionPlan.Effect(PlanMaker.sql(s, dialect,
+                    target), null)).toList();
         }
-        for (RenderedStatement told : written(whole, database, () -> views.readerTold(asking))) {
-            steps.add(new ExecutionPlan.Check(PlanMaker.sql(told, dialect, target)));
+
+        /** As {@link #sent}, each that may raise a query for its raise. */
+        List<ExecutionPlan.Node> checks(List<DeployedViews.Made> made, Supplier<List<RenderedStatement>> statements) {
+            return sent(made, statements).stream().<ExecutionPlan.Node>map(e -> e.sql().sites().isEmpty() ? e
+                    : new ExecutionPlan.Check(e.sql())).toList();
         }
-        for (int i = 0; i < made.size(); i++) {
-            SqlDdl text = texts.get(i);
-            DeployedViews.Made its = made.get(i);
-            written("the access point " + its.path(), database, () -> making(views, text, its)).forEach(statement ->
-                    steps.add(sent("a view's making", statement, target)));
-        }
-        written(whole, database, () -> views.tidying(made)).forEach(statement -> steps.add(sent("a view's dropping",
-                statement, target)));
     }
 
     private static ExecutionPlan.Node answering(ExecutionPlan.Sql answer) {
@@ -189,7 +202,7 @@ public final class AccessPointPlanner {
 
     /** What {@code work} writes. What its dialect cannot write in a text any session reads is refused in the dialect's
      *  words, naming {@code what}. */
-    private static <T> T written(String what, String database, java.util.function.Supplier<T> work) {
+    private static <T> T written(String what, String database, Supplier<T> work) {
         try {
             return work.get();
         } catch (DialectCapability refused) {
@@ -202,25 +215,9 @@ public final class AccessPointPlanner {
         return new ExecutionPlan.Effect(PlanMaker.text(what, statement, target), null);
     }
 
-    /** The statements that make {@code text}, {@code made}. */
-    private static List<String> making(DeployedViews views, SqlDdl text, DeployedViews.Made made) {
-        return text instanceof SqlDdl.CreateFunction function ? views.making(function, made)
-                : views.making((SqlDdl.CreateView) text, made);
-    }
-
-    private static SqlQuery body(SqlDdl text) {
-        return text instanceof SqlDdl.CreateFunction function ? function.body() : ((SqlDdl.CreateView) text).body();
-    }
-
-    private static DeployedViews.Made made(String path, SqlDdl text) {
-        return text instanceof SqlDdl.CreateFunction f ? new DeployedViews.Made(path, f.schema(), f.name(),
-                f.parameters().stream().map(SqlDdl.Parameter::type).toList())
-                : new DeployedViews.Made(path, ((SqlDdl.CreateView) text).schema(), ((SqlDdl.CreateView) text).name(), null);
-    }
-
     /** {@code point} of {@code product} as the view or the function it is deployed as: its body the statement lite's own
      *  read of it plans on the deployment, its columns that read's. */
-    private static SqlDdl text(ModelContext ctx, String deployment, SqlDialect dialect, Names names, String product,
+    private static SqlDdl.Kept text(ModelContext ctx, String deployment, SqlDialect dialect, Names names, String product,
             String schema, Protocol.PLakehouseAccessPoint point) {
         String path = product + "." + point.id();
         TypedQuery read = Compiler.queryResolved(ctx, DataProductAccessor.withItsOwnParameters(product, point.id(),

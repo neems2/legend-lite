@@ -12,14 +12,24 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /** {@link DeployedViews} on DuckDB: a view, and for a function a table macro. Making either is undone with its
- *  transaction. A name is read in any case. */
+ *  transaction. A name is read in any case. A macro says no columns and no types: its columns are those of a
+ *  call, and a parameter's type is the one its text, as DuckDB writes it, casts it to. What was there before a deploy stays
+ *  in two variables of its session. */
 final class DuckDbDeployedViews extends DeployedViews {
 
-    /** The views and the table macros of the database a session is on: each one's schema, name, comment and kind. */
-    private static final String HELD = "(SELECT schema_name AS s, view_name AS n, comment AS c, 'view' AS k FROM"
-            + " duckdb_views() WHERE NOT internal AND database_name = current_database() UNION ALL SELECT schema_name,"
-            + " function_name, comment, 'function' FROM duckdb_functions() WHERE function_type = 'table_macro' AND NOT"
-            + " internal AND database_name = current_database())";
+    /** The views and the table macros of the database a session is on: each one's schema, name, comment and kind, and a
+     *  macro's parameters and its text. */
+    private static final String HELD = "(SELECT schema_name AS s, view_name AS n, comment AS c, 'view' AS k, CAST(NULL AS"
+            + " VARCHAR[]) AS takes, CAST(NULL AS VARCHAR) AS written FROM duckdb_views() WHERE NOT internal AND database_name"
+            + " = current_database() UNION ALL SELECT schema_name, function_name, comment, 'function', parameters,"
+            + " macro_definition FROM duckdb_functions() WHERE function_type = 'table_macro' AND NOT internal AND database_name"
+            + " = current_database())";
+
+    /** The query that answers the columns of lite's own macros of the names a deploy makes. */
+    private static final String ASKING = "legend_lite_asking";
+
+    /** What there is of the names a deploy makes, before it makes one. */
+    private static final String BEFORE = "legend_lite_before";
 
     /** A comment that ends in an access point's mark; its one group is the access point's path. */
     private static final String MARKED = "'\\(access point ([^ ]+), deployed by legend-lite\\)$'";
@@ -34,32 +44,83 @@ final class DuckDbDeployedViews extends DeployedViews {
     }
 
     @Override
-    public List<RenderedStatement> othersRefused(List<Made> made) {
-        return List.of(dialect.collectingRaises(() -> new RenderedStatement("SELECT CASE" + made.stream().map(m ->
-                " WHEN count(*) FILTER (WHERE " + is(m) + " AND NOT ends_with(coalesce(o.c, ''), " + literal(mark(m.path()))
-                        + ")) > 0 THEN " + taken(m)).collect(Collectors.joining()) + " ELSE NULL END FROM " + HELD + " AS o",
-                List.of())));
+    public List<RenderedStatement> asked(List<Made> made) {
+        String m = named(made);
+        String column = "list_position(list_transform(b.columns, lambda c, i: lower(c.n) IS DISTINCT FROM lower(m.columns[i])), true)";
+        return List.of(asking(m), sent("SET VARIABLE " + BEFORE + " = (SELECT list({'which': m.which, 'kind': o.k, 'ours':"
+                + " ends_with(coalesce(o.c, ''), m.mark), 'takes': o.takes, 'written': o.written, 'columns': c.columns}) FROM "
+                + there(m) + " LEFT JOIN (SELECT which, list({'n': n, 't': t} ORDER BY place) AS columns FROM (" + columns(m)
+                + ") GROUP BY which) AS c ON c.which = m.which)"),
+                raising(() -> refused(its(made), "SELECT which, place FROM (SELECT m.which, CASE WHEN NOT b.ours THEN "
+                        + Wrong.TAKEN.place + " WHEN b.kind <> m.kind THEN " + Wrong.KIND.place + " WHEN list_transform(b.takes,"
+                        + " lambda p: lower(p)) IS DISTINCT FROM list_transform(m.takes, lambda p: lower(p)) THEN "
+                        + Wrong.PARAMETERS.place + " ELSE " + column + " END AS place FROM " + before() + " JOIN " + m
+                        + " ON m.which = b.which) WHERE place <> 0", Wrong.TAKEN, Wrong.KIND, Wrong.PARAMETERS)));
     }
 
-    private String is(Made m) {
-        return "lower(o.s) = " + lower(m.schema()) + " AND lower(o.n) = " + lower(m.name());
+    private String named(List<Made> made) {
+        return rows(made, a -> List.of(literal(heldName(a)), literal(a.kind()), literal(mark(a.path())), a.parameters() == null
+                ? "CAST(NULL AS VARCHAR[])" : names(a.parameters().stream().map(SqlDdl.Parameter::name)), names(a.text().answers()
+                        .stream()), literal(named(a)))) + " AS m(which, its, kind, mark, takes, columns, called)";
     }
 
-    private String lower(String name) {
-        return literal(name.toLowerCase(Locale.ROOT));
+    /** What there is of {@code m}, as {@code o}. */
+    private static String there(String m) {
+        return HELD + " AS o JOIN " + m + " ON lower(o.s || '.' || o.n) = lower(m.its)";
+    }
+
+    /** The statement that keeps the query of the columns of each macro of lite's own in {@code m}, called with a value of each
+     *  parameter's type: DuckDB says a macro's columns of a call alone, and takes no NULL where a function's argument decides
+     *  how it is read. */
+    private RenderedStatement asking(String m) {
+        String type = type("o.written");
+        String given = "CASE WHEN ends_with(" + type + ", '[]') THEN '[]' WHEN " + type + " IN ('VARCHAR', 'DATE', 'TIMESTAMP') THEN"
+                + " '''2000-01-01''' WHEN " + type + " = 'BOOLEAN' THEN 'true' ELSE '1' END";
+        return sent("SET VARIABLE " + ASKING + " = (SELECT coalesce(string_agg('SELECT ' || m.which || ' AS which, row_number() OVER"
+                + " () AS place, column_name AS n, column_type AS t FROM (DESCRIBE SELECT * FROM ' || m.called || '(' ||"
+                + " array_to_string(list_transform(o.takes, lambda p: " + given + "), ', ') || '))', ' UNION ALL '), "
+                + literal("SELECT 0 AS which, 0 AS place, '' AS n, '' AS t WHERE false") + ") FROM " + there(m)
+                + " WHERE o.k = 'function' AND ends_with(o.c, m.mark))");
+    }
+
+    /** The columns of what there is of {@code m}, each by its place, once {@link #asking} is sent. */
+    private static String columns(String m) {
+        return "SELECT * FROM query(getvariable('" + ASKING + "')) UNION ALL SELECT m.which, o.column_index, o.column_name,"
+                + " o.data_type FROM duckdb_columns() AS o JOIN " + m + " ON lower(o.schema_name || '.' || o.table_name) ="
+                + " lower(m.its) AND m.kind = 'view' WHERE o.database_name = current_database()";
+    }
+
+    private static String before() {
+        return "(SELECT unnest(getvariable('" + BEFORE + "'), max_depth := 2)) AS b";
+    }
+
+    private String names(Stream<String> names) {
+        return "[" + names.map(this::literal).collect(Collectors.joining(", ")) + "]";
+    }
+
+    /** {@inheritDoc} One made again keeps no comment. */
+    @Override
+    public List<RenderedStatement> making(Made made) {
+        return List.of(sent(dialect.render(made.text())), sent("COMMENT ON " + (made.parameters() == null ? "VIEW " : "MACRO TABLE ")
+                + named(made) + " IS " + literal(made.text().comment())));
     }
 
     @Override
-    public List<String> making(SqlDdl.CreateView view, Made made) {
-        return List.of(dialect.render(view), "COMMENT ON VIEW " + named(made) + " IS " + literal(view.comment()),
-                "DROP MACRO TABLE IF EXISTS " + named(made));
+    public List<RenderedStatement> typesHeld(List<Made> made) {
+        String m = named(made);
+        return List.of(asking(m), raising(() -> refused(its(made), "SELECT n.which, n.place FROM (" + columns(m) + ") AS n JOIN "
+                + before() + " ON b.which = n.which WHERE b.columns[n.place].t <> n.t UNION ALL SELECT m.which, "
+                + Wrong.PARAMETERS.place + " FROM " + there(m) + " JOIN " + before() + " ON b.which = m.which WHERE"
+                + " len(list_filter(b.takes, lambda p: " + type("b.written") + " <> " + type("o.written") + ")) > 0",
+                Wrong.PARAMETERS)));
     }
 
-    /** {@inheritDoc} A macro made again takes the place of every one of its name, whatever its parameters. */
-    @Override
-    public List<String> making(SqlDdl.CreateFunction function, Made made) {
-        return List.of(dialect.render(function), "COMMENT ON MACRO TABLE " + named(made) + " IS "
-                + literal(function.comment()), "DROP VIEW IF EXISTS " + named(made));
+    /** The type that {@code written}, a macro's text, casts its parameter {@code p} to, or no value where it does not read
+     *  it; a decimal's is no cast of it. */
+    private static String type(String written) {
+        String p = "'(?i)\\(\"?' || regexp_escape(p) || '\"? ";
+        return "CASE WHEN regexp_matches(" + written + ", " + p + "\\+ CAST\\(0 AS ') THEN 'DECIMAL' ELSE nullif(regexp_extract("
+                + written + ", " + p + "AS ([A-Z_ ]+(?:\\[\\])?)\\)', 1), '') END";
     }
 
     @Override
