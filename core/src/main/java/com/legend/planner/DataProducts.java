@@ -181,7 +181,8 @@ public final class DataProducts {
     }
 
     /** Why no rows can be computed for {@code view}: it, or a view it reads, reads itself, by the functions and the classes
-     *  of the views between, which the typing of a view's function does not enter; null where none does. */
+     *  of the views between, which the typing of a view's function does not enter, and by other teams' products; null where
+     *  none does. */
     static @Nullable String loop(ModelContext ctx, String deployment, IngestDefinition.View view) {
         return loop(ctx, deployment, view, List.of(), new HashSet<>());
     }
@@ -193,13 +194,33 @@ public final class DataProducts {
         if (path.contains(view.name())) {
             return AccessPointReads.itself("view", view.name(), on.subList(path.indexOf(view.name()), on.size()));
         }
-        if (entered.add(view.name())) {
-            for (Dataset read : planned(ctx, deployment, view).map(Read::datasets).orElse(Set.of())) {
-                String loop = ctx.findIngestView(read.ingest(), read.name()).map(v -> loop(ctx, deployment, v, on, entered))
-                        .orElse(null);
-                if (loop != null) {
-                    return loop;
-                }
+        return entered.add(view.name()) ? planned(ctx, deployment, view).map(read -> loop(ctx, deployment, read, on, entered))
+                .orElse(null) : null;
+    }
+
+    /** {@link #loop} of what {@code read}, by the last of {@code path} on {@code deployment}, stands on. */
+    private static @Nullable String loop(ModelContext ctx, String deployment, Read read, List<String> path, Set<String> entered) {
+        for (Dataset dataset : read.datasets()) {
+            String loop = ctx.findIngestView(dataset.ingest(), dataset.name()).map(v -> loop(ctx, deployment, v, path, entered))
+                    .orElse(null);
+            if (loop != null) {
+                return loop;
+            }
+        }
+        for (String other : read.products()) {
+            int at = other.lastIndexOf('.');
+            String by = DeploymentPlanner.deployerOf(ctx, other.substring(0, at), deployment);
+            if (by == null || !entered.add(other)) {
+                continue;
+            }
+            DataProductDefinition product = ctx.findDataProduct(other.substring(0, at)).orElseThrow();
+            Protocol.PLakehouseAccessPoint point = product.dataProduct().accessPointGroups().stream().flatMap(g ->
+                    g.accessPoints().stream()).filter(ap -> ap.id().equals(other.substring(at + 1))).findFirst().orElseThrow();
+            List<String> on = new ArrayList<>(path);
+            on.add(other);
+            String loop = loop(ctx, by, whole(ctx, by, product, point), on, entered);
+            if (loop != null) {
+                return loop;
             }
         }
         return null;

@@ -122,6 +122,7 @@ public final class HistoryPlanner {
     private static final String FUNCTION = "function";
     private static final String LANDED = "landed";
     private static final String READ = "read";
+    private static final String OTHER = "other_";
 
     /** Whether a view's batch landed with its ingest's barrier not asked, by the word of whoever refreshed it. */
     private static final String BARRIER_IGNORED = "barrier_ignored";
@@ -589,6 +590,37 @@ public final class HistoryPlanner {
         return first[0];
     }
 
+    /** The first thing that what {@code others} stand for asks the database for afresh, as they are deployed, and what they
+     *  read of other teams in turn; with the access point that asks it. Null where none does. */
+    private static Map.@Nullable Entry<String, LandedViews.Afresh> asks(ModelContext ctx, List<OthersRead> others,
+            Set<String> entered) {
+        for (OthersRead other : others) {
+            if (!entered.add(other.accessPoint())) {
+                continue;
+            }
+            SqlQuery text = AccessPointPlanner.text(ctx, other.accessPoint(), other.deployment());
+            LandedViews.Afresh asks = asks(text);
+            if (asks != null) {
+                return Map.entry(other.accessPoint(), asks);
+            }
+            List<OthersRead> behind = new ArrayList<>();
+            new com.legend.sql.SqlRewriter() {
+                @Override
+                protected SqlSource source(SqlSource s) {
+                    if (s instanceof SqlSource.Deployed d) {
+                        behind.add(new OthersRead(d.accessPoint(), d.deployment(), d.schema()));
+                    }
+                    return s;
+                }
+            }.rewrite(text);
+            Map.Entry<String, LandedViews.Afresh> further = asks(ctx, behind, entered);
+            if (further != null) {
+                return further;
+            }
+        }
+        return null;
+    }
+
     /** The statements that the deployments of {@code ctx} land views by, for its compile: each is planned as its deploy plans
      *  it. */
     public static LandedViews.Statements statements(ModelContext ctx) {
@@ -603,8 +635,11 @@ public final class HistoryPlanner {
                     on = Optional.of(new On(DeploymentPlanner.history(ctx, deployment), ctx.onHistoryOf(deployment)));
                     known.put(deployment, on);
                 }
-                return on.map(o -> asks(new Reads(o.history(), deployment, view.ingest().qualifiedName(), o.connection(),
-                        Databases.dialect(o.connection().databaseType())).answer(view, table -> { }).rows())).orElse(null);
+                return on.map(o -> {
+                    Reads reads = new Reads(o.history(), deployment, view.ingest().qualifiedName(), o.connection(),
+                            Databases.dialect(o.connection().databaseType()));
+                    return reads.afresh(view, reads.answer(view, table -> { }));
+                }).orElse(null);
             } catch (LegendCompileException | NotImplementedException | IllegalArgumentException | IllegalStateException refused) {
                 return null;
             }
@@ -684,8 +719,10 @@ public final class HistoryPlanner {
         }
 
         /** What a view's function answers where a batch lands it: its statement, the plan's answer, whether it reads the
-         *  batches it has not read yet (it then gives a delta, as a Delta file does), and the ingests it reads. */
-        private record Answer(SqlQuery rows, ExecutionPlan.TdsResult answered, boolean incremental, Set<String> ingests) {
+         *  batches it has not read yet (it then gives a delta, as a Delta file does), the ingests it reads, and what it does
+         *  of other teams' products. */
+        private record Answer(SqlQuery rows, ExecutionPlan.TdsResult answered, boolean incremental, Set<String> ingests,
+                List<OthersRead> others) {
         }
 
         /** {@code view}'s function on the tables it reads, each as of the batch held for its ingest and each told to {@code
@@ -695,6 +732,7 @@ public final class HistoryPlanner {
             TypedQuery query = Compiler.queryResolved(ctx, view.function());
             refuse(LandedViews.besides(view, query.body()));
             Set<String> ingests = new LinkedHashSet<>();
+            Map<String, OthersRead> others = new LinkedHashMap<>();
             boolean[] incremental = new boolean[1];
             SqlDdl.CreateTable recorded = Batch.metadata(on.keeping(Ddl.createTable(IngestDefinition.table(d.name(), List.of(),
                     d.primaryKey(), view.ingest().milestoned(d), false), view.ingest().ingest().datasetGroup()), Set.of()),
@@ -711,9 +749,7 @@ public final class HistoryPlanner {
                     if (n instanceof TypedTableReference table) {
                         reading.accept(table);
                     } else if (n instanceof TypedDeployedRead product) {
-                        throw new NotImplementedException(LakehouseFeature.MATERIALIZED_VIEWS, "the view " + view.name() + " reads "
-                                + product.accessPoint() + ", a data product that " + deployment + " does not deploy: a refresh"
-                                + " does not read another team's product yet, and one of your own goes in its deploys");
+                        others.putIfAbsent(product.accessPoint(), OthersRead.of(product));
                     }
                 });
                 return List.of(asOf);
@@ -723,7 +759,19 @@ public final class HistoryPlanner {
                 throw new NotImplementedException(LakehouseFeature.MATERIALIZED_VIEWS, "the view " + view.name() + "'s function is"
                         + " not read by one statement on " + type + ", so a refresh does not land it so far");
             }
-            return new Answer(rows, answered, incremental[0], ingests);
+            return new Answer(rows, answered, incremental[0], ingests, List.copyOf(others.values()));
+        }
+
+        /** The refusal of what {@code view}'s rows ask the database for afresh, or what stands behind them of other teams'
+         *  products does; null where nothing does. */
+        @Nullable String afresh(IngestDefinition.View view, Answer answer) {
+            LandedViews.Afresh own = asks(answer.rows());
+            if (own != null) {
+                return own.refusal("the view " + view.name(), LandedViews.AGAIN);
+            }
+            Map.Entry<String, LandedViews.Afresh> behind = asks(ctx, answer.others(), new LinkedHashSet<>());
+            return behind == null ? null : behind.getValue().refusal("the view " + view.name() + " reads " + behind.getKey()
+                    + " of another team, and that access point", LandedViews.AGAIN);
         }
 
         /** {@code view} as a batch lands it, staged in {@code staged}: its function's statement, each dataset read as of
@@ -741,7 +789,7 @@ public final class HistoryPlanner {
             if (answer.incremental()) {
                 changes.add(d.name());
             }
-            keptAgain("the view " + view.name(), rows, LandedViews.AGAIN);
+            refuse(afresh(view, answer));
             SqlDdl.CreateTable table = table(view, columns, rows, milestoned);
             Change change;
             // its key and its write mode, which its table was made with, then what a refresh alone reads
@@ -765,7 +813,7 @@ public final class HistoryPlanner {
             }
             return new Landing(table, Own.of(on, view.ingest().qualifiedName()), tableOf(view.ingest(), d, on, connection), staged,
                     new Source.View(rows, Hash.ofUtf8(dialect.renderStatement(rows).sql()).hex(), Json.toCompact(landed),
-                            List.copyOf(answer.ingests())), change, d.storageLayoutClusterColumns(), true,
+                            List.copyOf(answer.ingests()), answer.others()), change, d.storageLayoutClusterColumns(), true,
                     Cleaning.NONE);
         }
 
@@ -904,6 +952,11 @@ public final class HistoryPlanner {
     private record Landing(SqlDdl.CreateTable table, Own beside, String name, String staged, Source from, Change change,
             List<String> order, boolean straight, Cleaning cleaning) {
 
+        /** What it reads of other teams' products. */
+        List<OthersRead> others() {
+            return from instanceof Source.View view ? view.others() : List.of();
+        }
+
         /** How its ingest has a delivery's file read. */
         BatchLanding.Delivered delivered() {
             return ((Source.Delivered) from).read();
@@ -1033,7 +1086,7 @@ public final class HistoryPlanner {
         /** Its file's rows wait in the session, to be compared with those its table keeps or to be put in order, or since
          *  its database reads none straight into a table it keeps. */
         boolean waits() {
-            return change.compares() || !order.isEmpty() || !straight || cleaning.ofRows();
+            return change.compares() || !order.isEmpty() || !straight || cleaning.ofRows() || !others().isEmpty();
         }
 
         /** What its table is kept sorted by: what the model says, a time by its day; or else, where its rows are compared, its
@@ -1123,10 +1176,13 @@ public final class HistoryPlanner {
         /** A view's function: {@code rows}, the statement that answers its rows, each dataset it reads as it was at the
          *  batch the refresh holds for the dataset's ingest; {@code function}, the SHA-256 of that statement's text;
          *  {@code landed}, how its rows are landed, as one text: its key, its write mode, its partitions and whether a
-         *  snapshot overwrites; and {@code reads}, the ingests it reads, the view's own among them where it reads it. */
-        record View(SqlQuery rows, String function, String landed, List<String> reads) implements Source {
+         *  snapshot overwrites; {@code reads}, the ingests it reads, the view's own among them where it reads it; and
+         *  {@code others}, what it reads of other teams' products. */
+        record View(SqlQuery rows, String function, String landed, List<String> reads, List<OthersRead> others)
+                implements Source {
             public View {
                 reads = List.copyOf(reads);
+                others = List.copyOf(others);
             }
         }
     }
@@ -1691,8 +1747,24 @@ public final class HistoryPlanner {
 
         /** Its plan. */
         final ExecutionPlan.Sequence sequence() {
-            List<ExecutionPlan.Node> steps = steps();
+            List<ExecutionPlan.Node> steps = new ArrayList<>(landings.stream().flatMap(l -> l.others().stream()).distinct().map(
+                    o -> (ExecutionPlan.Node) new ExecutionPlan.Check(PlanMaker.sql(o.asked(), dialect, target))).toList());
+            steps.addAll(steps());
             return new ExecutionPlan.Sequence(List.of(), steps, after);
+        }
+
+        /** Whether one of its views reads another team's product. */
+        final boolean readsOthers() {
+            return landings.stream().anyMatch(l -> !l.others().isEmpty());
+        }
+
+        /** What {@code l}'s rows, staged in {@code table}, say of what they were read from of other teams put by, and
+         *  nothing landed where that is two states of one thing. */
+        final void sayOthers(Landing l, String table) {
+            if (!l.others().isEmpty()) {
+                OthersRead.kept(l.name(), table, l.others()).forEach(this::write);
+                refuse(l.others().stream().flatMap(o -> o.refused(ingest)).toList());
+            }
         }
 
         /** The tables it needs, each once, which a deploy makes: the datasets' and the views' first, since one of those is
@@ -1834,6 +1906,14 @@ public final class HistoryPlanner {
                 said.add(value(READ + i, SqlType.Scalar.BIGINT, recordedRead(view.reads().get(i))));
                 same = and(same, EqSame.ofThePlansOwn(inner("f", READ + i), lastBatch(view.reads().get(i))));
             }
+            for (int i = 0; i < view.others().size(); i++) {
+                OthersRead other = view.others().get(i);
+                said.add(value(OTHER + i, SqlType.Scalar.BIGINT, recordedOther(other.accessPoint(), "number", SqlType.Scalar.BIGINT)));
+                said.add(value(OTHER + "digest_" + i, SqlType.Scalar.VARCHAR, recordedOther(other.accessPoint(), "digest",
+                        SqlType.Scalar.VARCHAR)));
+                same = and(same, and(EqSame.ofThePlansOwn(inner("f", OTHER + i), other.now("number")), EqSame.ofThePlansOwn(
+                        inner("f", OTHER + "digest_" + i), other.now("digest"))));
+            }
             return new SqlExpr.Exists(select(new SqlSource.Subselect(select(read(metadata, "m"), is("table_name", l.name()),
                     said).withOrderBy(List.of(SqlSelect.SortKey.desc(column("m", "table_batch_id")))).withLimit(1L), "f",
                     null), same, List.of(one())));
@@ -1850,6 +1930,14 @@ public final class HistoryPlanner {
                             "table_batch_id")))).withLimit(1L);
             return select(new SqlSource.Dual(), null, List.of(value("batch_id", SqlType.Scalar.BIGINT, SqlExpr.Call.of(
                     SqlFn.COALESCE, new SqlExpr.ScalarSubquery(last), none()))));
+        }
+
+        /** What the row {@code m} of {@link #METADATA} says its view read {@code accessPoint}, another team's, as. */
+        static SqlExpr recordedOther(String accessPoint, String column, SqlType type) {
+            return new SqlExpr.Cast(SqlExpr.Call.of(SqlFn.VARIANT_GET, SqlExpr.Call.of(SqlFn.VARIANT_GET, SqlExpr.Call.of(
+                    SqlFn.VARIANT_GET, SqlExpr.Column.of("m", "batch_source_info", SqlType.Scalar.JSON, false,
+                            OutputCol.Origin.PHYSICAL), text(READ)), text(accessPoint)), text(column)), type,
+                    SqlExpr.Reason.CARRIER);
         }
 
         static SqlExpr recordedRead(String of) {
@@ -2293,8 +2381,10 @@ public final class HistoryPlanner {
                 }
                 case Source.View v -> {
                     file.addAll(List.of(text(FUNCTION), text(v.function()), text(LANDED), text(v.landed()), text(READ),
-                            new SqlExpr.JsonObject(v.reads().stream().flatMap(of -> Stream.of(text(of), batchRead(of)))
-                                    .toList())));
+                            new SqlExpr.JsonObject(Stream.concat(v.reads().stream().flatMap(of -> Stream.of(text(of),
+                                    batchRead(of))), v.others().stream().flatMap(o -> Stream.of(text(o.accessPoint()),
+                                            new SqlExpr.JsonObject(List.of(text("number"), o.read(l.name(), "number"),
+                                                    text("digest"), o.read(l.name(), "digest")))))).toList())));
                     if (asked instanceof Asked.Refresh r && r.ignoresItsBarrier()) {
                         file.addAll(List.of(text(BARRIER_IGNORED), new SqlExpr.BoolLit(true)));
                     }
@@ -2403,6 +2493,11 @@ public final class HistoryPlanner {
             for (String of : view.reads()) {
                 said.add(text((said.isEmpty() ? "" : ", ") + of + " "));
                 said.add(new SqlExpr.Cast(recordedRead(of), SqlType.Scalar.VARCHAR, SqlExpr.Reason.OPERATOR));
+            }
+            for (OthersRead other : view.others()) {
+                said.add(text((said.isEmpty() ? "" : ", ") + other.accessPoint() + " "));
+                said.add(new SqlExpr.Cast(recordedOther(other.accessPoint(), "number", SqlType.Scalar.BIGINT),
+                        SqlType.Scalar.VARCHAR, SqlExpr.Reason.OPERATOR));
             }
             return said.isEmpty() ? text("") : SqlExpr.Call.of(SqlFn.CONCAT, said.toArray(SqlExpr[]::new));
         }
@@ -2680,6 +2775,9 @@ public final class HistoryPlanner {
                     landings.forEach(l -> asDeclared(asKept(l)));
                     r.read().forEach(this::asDeclared);
                     hold(r);
+                    if (readsOthers()) {
+                        ddl(OthersRead.READ);
+                    }
                     takeNumber();
                     for (Landing l : landings) {
                         compute(l, (Source.View) l.from());
@@ -2692,6 +2790,9 @@ public final class HistoryPlanner {
             drop(NUMBER);
             if (asked instanceof Asked.Refresh) {
                 drop(HELD);
+            }
+            if (readsOthers()) {
+                drop(OthersRead.TABLE);
             }
             if (barrier() != null) {
                 drop(BEHIND);
@@ -2769,8 +2870,12 @@ public final class HistoryPlanner {
 
         /** {@code l}'s function's rows staged, as a file's are read: none where the refresh lands nothing. */
         private void compute(Landing l, Source.View view) {
-            write(new SqlDml.CreateTempTableAs(ROWS, SqlSelect.starOf(new SqlSource.Subselect(view.rows(), "f", null))
-                    .withWhere(numbered()), l.own().stream().map(SqlDdl.Column::name).toList(), false));
+            List<OthersRead> others = view.others();
+            SqlQuery rows = others.isEmpty() ? view.rows() : OthersRead.staged(view.rows(), l.own(), others);
+            write(new SqlDml.CreateTempTableAs(ROWS, SqlSelect.starOf(new SqlSource.Subselect(rows, "f", null))
+                    .withWhere(numbered()), Stream.concat(l.own().stream(), others.isEmpty() ? Stream.of()
+                            : OthersRead.beside(others).stream()).map(SqlDdl.Column::name).toList(), false));
+            sayOthers(l, ROWS);
             landing.staged(temporary(l.staged(), staging(l)), l.change().compares() ? l.digest() : null, temporary(ROWS,
                     l.own()), l.table().table()).forEach(s -> steps.add(new ExecutionPlan.Effect(PlanMaker.sql(s, dialect,
                             target), null)));
@@ -3060,6 +3165,9 @@ public final class HistoryPlanner {
                     landings.stream().filter(Landing::waits).forEach(l -> acts.add(new LandingInOneText.Act.Waiting(waitingFor(l),
                             l.digest())));
                     landings.stream().filter(l -> l.dated() != null).forEach(l -> make(changed(l)));
+                    if (readsOthers()) {
+                        make(OthersRead.READ);
+                    }
                     held.addAll(Objects.requireNonNull(names).read);
                     if (r.barrier() != null) {
                         // whether it is behind first, and the barrier asked only then
@@ -3110,8 +3218,11 @@ public final class HistoryPlanner {
 
         /** The table of the session's own that {@code l}'s rows wait in, each column named as it is written. */
         private static SqlDdl.CreateTable waitingFor(Landing l) {
-            return temporary(l.staged(), l.brought().stream().map(c -> new SqlDdl.Column(c.name(), true, c.type(),
-                    c.primaryKey() || c.notNull(), false)).toList());
+            List<OthersRead> others = l.others();
+            // the row that stands for none has nothing in any of them
+            return temporary(l.staged(), Stream.concat(l.brought().stream().map(c -> new SqlDdl.Column(c.name(), true, c.type(),
+                    others.isEmpty() && (c.primaryKey() || c.notNull()), false)), others.isEmpty() ? Stream.of()
+                            : OthersRead.beside(others).stream()).toList());
         }
 
         /** What has been added to {@link #acts} since it was last asked. */
@@ -3170,8 +3281,10 @@ public final class HistoryPlanner {
             if (l.waits()) {
                 if (l.from() instanceof Source.View view) {
                     SqlDdl.CreateTable waiting = waitingFor(l);
-                    acts.add(new LandingInOneText.Act.Computed(l.table().table(), view.rows(), waiting, waiting.columns(),
-                            l.digest(), List.of()));
+                    acts.add(new LandingInOneText.Act.Computed(l.table().table(), l.others().isEmpty() ? view.rows()
+                            : OthersRead.staged(view.rows(), l.own(), l.others()), waiting, waiting.columns(), l.digest(),
+                            List.of()));
+                    sayOthers(l, l.staged());
                     refuse(Stream.concat(twice(l), empty(l)).toList());
                     keep(l);
                 }

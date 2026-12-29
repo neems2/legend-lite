@@ -257,6 +257,12 @@ public enum ErrorKind implements ErrorCode {
     PRODUCT_AMONG_OTHERS(Form.of(3, "the database refused a statement that reads %1$s and something else: one of them is not"
             + " there as this model has it (deploy %2$s first), or this account may not use it (ask for access to it). The database"
             + " says: %3$s")),
+    /** [the access point, the deployment that deploys it]: lite's own. */
+    PRODUCT_NOT_REFRESHED(Form.of(2, "%1$s is there, and its product does not say what it was refreshed from: deploy %2$s"
+            + " again first")),
+    /** [the access point, the ingest]: lite's own. */
+    PRODUCT_MOVED(Form.of(2, "%1$s changed while %2$s was refreshed, so its views would stand on two states of it, and none of"
+            + " them has landed: refresh %2$s again")),
     /** [the access points]: lite's own. */
     READER_UNKNOWN(Form.of(1, "the database tells a view no user here, so an access point that asks who reads it would"
             + " answer nobody's rows (%1$s): none is deployed")),

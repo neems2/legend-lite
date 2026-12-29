@@ -7,6 +7,7 @@ import com.legend.compiler.element.ModelContext;
 import com.legend.cache.Hash;
 import com.legend.lowering.EqSame;
 import com.legend.model.DataProductDefinition;
+import com.legend.model.IngestDefinition;
 import com.legend.planner.HistoryPlanner.InSteps;
 import com.legend.sql.NameQuoting;
 import com.legend.sql.SqlAgg;
@@ -22,6 +23,7 @@ import com.legend.sql.dialect.DeployedViews;
 import com.legend.sql.dialect.SqlDialect;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,7 +42,7 @@ final class RefreshedView {
     static final String REFRESHED = "refreshed";
     static final String BEHIND = "refreshed_from";
 
-    private static final Map<String, SqlType> OF_ITSELF = columns("access_point", "number", "refreshed_at", "digest");
+    static final Map<String, SqlType> OF_ITSELF = columns("access_point", "number", "refreshed_at", "digest");
     private static final Map<String, SqlType> OF_OTHERS = columns("access_point", "reads", "direct", "number", "digest", "read_at");
 
     private RefreshedView() {
@@ -74,6 +76,13 @@ final class RefreshedView {
                 others.add(direct(its.path(), other, elsewhere));
                 others.add(behind(its.path(), other, elsewhere));
             }
+            for (IngestDefinition.View view : views(ctx, deployment, read)) {
+                HistoryPlanner.Recorded in = HistoryPlanner.recorded(ctx, deployment, new DataProducts.Dataset(view.ingest()
+                        .qualifiedName(), view.dataset().name()));
+                for (String other : DataProducts.whole(ctx, deployment, view).products()) {
+                    others.add(kept(its.path(), other, in));
+                }
+            }
         }
         if (others.isEmpty()) {
             others.add(row(OF_OTHERS, new SqlSource.Dual(), new SqlExpr.BoolLit(false), OF_OTHERS.keySet().stream().<SqlExpr>map(
@@ -81,6 +90,32 @@ final class RefreshedView {
         }
         return List.of(view(product, schema, REFRESHED, "When each access point was refreshed last", OF_ITSELF, own), view(product,
                 schema, BEHIND, "What each access point reads of other teams, and what is behind that", OF_OTHERS, others));
+    }
+
+    /** The materialized views that {@code read} stands on, and those they do. */
+    private static Collection<IngestDefinition.View> views(ModelContext ctx, String deployment, DataProducts.Read read) {
+        Map<String, IngestDefinition.View> all = new LinkedHashMap<>();
+        List<DataProducts.Dataset> next = new ArrayList<>(read.datasets());
+        while (!next.isEmpty()) {
+            DataProducts.Dataset dataset = next.removeFirst();
+            IngestDefinition.View view = ctx.findIngestView(dataset.ingest(), dataset.name()).orElse(null);
+            if (view != null && all.putIfAbsent(view.name(), view) == null) {
+                next.addAll(DataProducts.whole(ctx, deployment, view).datasets());
+            }
+        }
+        return all.values();
+    }
+
+    /** The row that says which state of {@code other} the last batch of a view behind {@code path} is of. */
+    private static SqlQuery kept(String path, String other, HistoryPlanner.Recorded in) {
+        SqlSelect last = InSteps.select(InSteps.read(in.records(), "m"), InSteps.is("table_name", in.name()), List.of(
+                InSteps.value("n", SqlType.Scalar.BIGINT, InSteps.recordedOther(other, "number", SqlType.Scalar.BIGINT)),
+                InSteps.value("d", SqlType.Scalar.VARCHAR, InSteps.recordedOther(other, "digest", SqlType.Scalar.VARCHAR)),
+                InSteps.value("at", SqlType.Scalar.TIMESTAMP, InSteps.column("m", "batch_end_ts_utc")))).withOrderBy(List.of(
+                        SqlSelect.SortKey.desc(InSteps.column("m", "table_batch_id")))).withLimit(1L);
+        return row(OF_OTHERS, new SqlSource.Subselect(last, "r", null), SqlExpr.Call.of(SqlFn.IS_NOT_NULL, InSteps.inner("r",
+                "n")), List.of(InSteps.text(path), InSteps.text(other), new SqlExpr.BoolLit(true), InSteps.inner("r", "n"),
+                        InSteps.inner("r", "d"), InSteps.inner("r", "at")));
     }
 
     private static DeployedViews.Made view(DataProductDefinition product, String schema, String name, String says,

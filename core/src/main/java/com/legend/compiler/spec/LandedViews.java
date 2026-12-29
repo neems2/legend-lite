@@ -42,9 +42,9 @@ public final class LandedViews {
     /** The statements that deployments land views by, as the planner writes them ({@code planner.HistoryPlanner.statements}). */
     @FunctionalInterface
     public interface Statements {
-        /** What the one that {@code deployment} lands {@code view} by asks for afresh; null where it asks for nothing so, and
-         *  where there is none, which its deploy says. */
-        @Nullable Afresh asks(String deployment, IngestDefinition.View view);
+        /** The refusal of what the one that {@code deployment} lands {@code view} by asks for afresh, itself or in what it
+         *  reads of another team; null where it asks for nothing so, and where there is none, which its deploy says. */
+        @Nullable String asks(String deployment, IngestDefinition.View view);
     }
 
     private final SpecCompiler specs;
@@ -182,9 +182,9 @@ public final class LandedViews {
         if (mode != null) {
             return mode;
         }
-        Afresh asks = statements.asks(deployment, view);
+        String asks = statements.asks(deployment, view);
         if (asks != null) {
-            return asks.refusal(where, AGAIN);
+            return asks;
         }
         Type.RelationType its = Type.relationSchema(rows.info().type());
         if (its == null) {
