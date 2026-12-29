@@ -141,8 +141,8 @@ public final class PmcdParser {
     /**
      * Text to JSON for a model (the conversion legend-engine's {@code grammarToJson/model} makes, its
      * {@code returnSourceInformation} the second argument): {@link #parseDocument}, without any source
-     * information when it is off -- every span, the named ones ({@code classSourceInformation}, ...) included
-     * ({@code SourceInformation.stripAll}); legend-engine's five kept spans are the edge's form
+     * information when it is off -- every span, the named ones ({@code classSourceInformation}, ...) included;
+     * legend-engine's five kept spans are the edge's form
      * ({@code edge.EngineSpans}, J35's residue, 2026-11-18; CorpusSweepTest's claim 1c).
      */
     public static String parseDocument(String source, boolean sourceInformation) {
@@ -154,18 +154,17 @@ public final class PmcdParser {
      *  legend-engine's, which the edge's door alone reaches ({@code SystemArchitectureTest.legendEnginesGrammarIsTheEdgesAlone}). */
     public static String parseDocument(String source, boolean sourceInformation, GrammarLevel dialect) {
         TokenStream tokens = Lexer.tokenize(source);
-        String json = ProtocolEmitter.emit(parse(tokens, source, dialect).model(), jsonRoom(tokens));
-        return sourceInformation ? json : com.legend.protocol.SourceInformation.stripAll(json);
+        return ProtocolEmitter.emit(parse(tokens, source, dialect).model(), jsonRoom(tokens), sourceInformation);
     }
 
-    /** The elements of {@code source} at {@code dialect} as a JSON array, their spans in it
+    /** The elements of {@code source} at {@code dialect} as a JSON array, no span in it
      *  ({@link ProtocolEmitter#emitElements}): of the kinds in {@code kinds} alone, or every one where it is null.
      *  Chosen kinds are an unknown part of the text, so their JSON starts with no room and grows. */
     public static String parseElements(String source, GrammarLevel dialect,
             @com.legend.base.Nullable java.util.Set<String> kinds) {
         TokenStream tokens = Lexer.tokenize(source);
         return ProtocolEmitter.emitElements(parse(tokens, source, dialect).model().elements(), kinds,
-                kinds == null ? jsonRoom(tokens) : 0);
+                kinds == null ? jsonRoom(tokens) : 0, false);
     }
 
     /** More than a document's JSON takes for each token of its text: the most over six large models is 59. */
