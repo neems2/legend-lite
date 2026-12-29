@@ -234,6 +234,20 @@ public final class HistoryPlanner {
     record Tables(List<Kept> kept, List<BatchLanding.Deployed> own, List<DeployedViews.Behind> behind) {
     }
 
+    /** Where the batches of a dataset are recorded, and the name they are recorded by. */
+    record Recorded(SqlDdl.CreateTable records, String name) {
+    }
+
+    /** Where {@code deployment} records the batches of {@code dataset}. */
+    static Recorded recorded(ModelContext ctx, String deployment, DataProducts.Dataset dataset) {
+        BatchLanding on = landing(ctx, deployment);
+        IngestDefinition of = ctx.findIngest(dataset.ingest()).orElseThrow();
+        SqlDdl.CreateTable beside = on.keeping(new SqlDdl.CreateTable(of.ingest().datasetGroup(), LOCK, NameQuoting.BARE,
+                List.of(), false, true), Set.of());
+        return new Recorded(Batch.metadata(beside, Own.of(on, dataset.ingest())), tableOf(of, of.dataset(dataset.name())
+                .orElseThrow(), on, DeploymentPlanner.history(ctx, deployment)));
+    }
+
     /** Whether a refresh lands a view by {@code on}. */
     static boolean landsViews(BatchLanding on) {
         return switch (on) {

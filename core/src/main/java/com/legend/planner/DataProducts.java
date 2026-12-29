@@ -61,16 +61,23 @@ public final class DataProducts {
      *  {@code through}: the classes, the stores' own views and the queries in another language that a text reads, whose
      *  tables the text does not name, and each name it calls that more than one function has, one of which reads a table
      *  no ingest makes; none in what is known {@link #whole}. {@code refused}: why lite does not plan the
-     *  one function this is of, and {@code datasets} is then what its text names. */
-    public record Read(Set<Dataset> datasets, List<String> unlanded, Set<String> through, @Nullable String refused) {
+     *  one function this is of, and {@code datasets} is then what its text names. {@code products}: each access point read of
+     *  another team's product, by its path. */
+    public record Read(Set<Dataset> datasets, List<String> unlanded, Set<String> through, @Nullable String refused,
+            Set<String> products) {
         Read() {
             this(new LinkedHashSet<>(), new ArrayList<>(), new LinkedHashSet<>(), null);
+        }
+
+        Read(Set<Dataset> datasets, List<String> unlanded, Set<String> through, @Nullable String refused) {
+            this(datasets, unlanded, through, refused, new LinkedHashSet<>());
         }
 
         private void add(Read other) {
             datasets.addAll(other.datasets());
             other.unlanded().stream().filter(u -> !unlanded.contains(u)).forEach(unlanded::add);
             through.addAll(other.through());
+            products.addAll(other.products());
         }
     }
 
@@ -153,9 +160,15 @@ public final class DataProducts {
         if (planned == null) {
             try {
                 planned = new Read();
+                Set<String> products = planned.products();
                 for (TypedTableReference t : CrossStoreGuard.tables(ProductStatements.resolved(Compiler.queryResolved(
-                        ctx, function), read -> enters(ctx, deployment).test(read.product()) ? null
-                                : AccessPointReads.elsewhere(read)))) {
+                        ctx, function), read -> {
+                            if (enters(ctx, deployment).test(read.product())) {
+                                return null;
+                            }
+                            products.add(read.product() + "." + read.accessPoint());
+                            return AccessPointReads.elsewhere(read);
+                        }))) {
                     land(ctx, t.connectedStore(), t.historyOf() != null ? t.historyOf() : t.table(), planned);
                 }
             } catch (RuntimeException | StackOverflowError refused) {
@@ -318,7 +331,9 @@ public final class DataProducts {
                 if (!into.unlanded().contains(what)) {
                     into.unlanded().add(what);
                 }
-            } else if (walk.enters().test(read.product()) && walk.entered().add(name)) {
+            } else if (!walk.enters().test(read.product())) {
+                into.products().add(name);
+            } else if (walk.entered().add(name)) {
                 scan(ctx, point.func(), out, walk, into);
             }
         } else if (v instanceof IngestAccessor read) {

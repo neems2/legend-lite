@@ -181,6 +181,14 @@ public final class AccessPointPlanner {
                             text(onHistory, deployment, dialect, names, name, schema, point))));
                 }
             }
+            if (views != null) {
+                List<DeployedViews.Made> its = made.stream().filter(m -> m.text().schema().equals(schema)).toList();
+                if (!its.isEmpty()) {
+                    names.object(schema, RefreshedView.NAME, name + "." + RefreshedView.NAME);
+                    made.add(RefreshedView.of(onHistory, deployment, dialect, product, schema, its, new Names(names.longest,
+                            names.database)::schema));
+                }
+            }
         }
         ExecutionPlan.Target target = Targets.of(new ExecutionPlan.Database.Declared(ConnectionPlans.ofHistory(ctx, deployment),
                 null), dialect);
@@ -333,17 +341,6 @@ public final class AccessPointPlanner {
                     "the access point " + path + " is not read by one statement on "
                     + names.database + ", so it is not deployed as a view so far");
         }
-        new SqlRewriter() {
-            @Override
-            protected SqlSource source(SqlSource s) {
-                if (s instanceof SqlSource.Deployed other) {
-                    throw new NotImplementedException(LakehouseFeature.VIEWS_AND_FUNCTIONS, "the access point " + path + " reads "
-                            + other.accessPoint() + ", which " + deployment + " does not deploy: an access point over another"
-                            + " team's product is not deployed yet, and one of your own goes in its deploys");
-                }
-                return s;
-            }
-        }.rewrite(body);
         DeployedViews views = dialect.deployedViews();
         KeptOrder order = order(read, body);
         if (views != null && order.hidden() != null) {
@@ -511,7 +508,7 @@ public final class AccessPointPlanner {
         String schema(String product) {
             String schema = kept(product.replace("::", "__"), "the data product " + product + "'s schema");
             String other = schemas.putIfAbsent(schema.toLowerCase(Locale.ROOT), product);
-            if (other != null) {
+            if (other != null && !other.equals(product)) {
                 throw new IllegalArgumentException("the data products " + other + " and " + product + " would be deployed"
                         + " in one schema, " + schema + ": a schema holds one product alone");
             }
