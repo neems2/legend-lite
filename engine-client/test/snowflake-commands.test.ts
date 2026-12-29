@@ -388,20 +388,28 @@ describe("a page's commands on Snowflake", () => {
 { title: 'Risk' accessPoints: [ tables ('Its tables') [ quotes ('Every quote'): LH(|#I{feed::Quotes.QUOTE}#) ] ] }
 ###Relational`);
     const plan = JSON.parse((await planner.deploymentPlan(two, FIXTURE.deployment, { deploy: {} })).plan) as { root: { steps: { _type: string;
-      sql: { statement: string; sites?: { n: number; operands: { string?: string }[] }[]; target: { session: string[] } } }[] } };
+      sql: { statement: string; sites?: { n: number; kind: string; operands: { string?: string }[] }[]; target: { session: string[] } } }[] } };
     let line = 1 + plan.root.steps[0]!.sql.target.session.reduce((lines, s) => lines + s.split('\n').length + 1, 0);
     const said: string[] = [];
     for (const step of plan.root.steps) {
-      // the first reason a check may give of an access point of each product, and any of a table's
-      const first = ['feed::desk.trades', 'feed::Risk.quotes'].flatMap((point) => step.sql.sites?.find((site) => site.operands[0]?.string === point)?.n ?? []);
-      for (const n of step._type !== 'check' ? [] : first.length > 0 ? first : [1]) {
+      // the first reason a check may give of an access point of each product and its last column's, and any of a table's
+      const some = ['feed::desk.trades', 'feed::Risk.quotes'].flatMap((point) => {
+        const sites = (step.sql.sites ?? []).filter((site) => site.operands[0]?.string === point);
+        return [sites[0], sites.findLast((site) => site.kind === 'DEPLOYED_COLUMN_CHANGED')].flatMap((site) => site?.n ?? []);
+      });
+      for (const n of step._type !== 'check' ? [] : some.length > 0 ? some : [1]) {
         const { on: snowflake } = standIn(0, { refused: among(`Uncaught exception of type 'STATEMENT_ERROR' on line 1 at position 9 : Numeric value '${RAISE.SENTINEL}${RAISE.TOKEN}${n}${RAISE.SENTINEL}' is not recognized`, line) });
         said.push(await runsOnSnowflake(snowflake, planner).deploymentRun(two, FIXTURE.deployment, { deploy: {} }).then(() => 'deployed', (e: Error) => e.message));
       }
       line += step.sql.statement.split('\n').length + 1;
     }
     assert.deepEqual(said.filter((words) => words.startsWith('the access point')).map((words) => /^the access point (\S+) is deployed as (\S+), (and something of that name is there|where \S+ has another type)/.exec(words)?.slice(1)),
-      ['and something of that name is there', 'where VENUE has another type'].flatMap((why) => [['feed::desk.trades', 'FEED__DESK.TRADES', why], ['feed::Risk.quotes', 'FEED__RISK.QUOTES', why]]));
+      // the names are asked first, then the types
+      ([['and something of that name is there', 'and something of that name is there'], ['where ID has another type', 'where SYMBOL has another type']] as const)
+        .flatMap(([trades, quotes]) => [
+          ...[trades, 'where AT has another type'].map((why) => ['feed::desk.trades', 'FEED__DESK.TRADES', why]),
+          ...[quotes, 'where LAKE_OUT_ID has another type'].map((why) => ['feed::Risk.quotes', 'FEED__RISK.QUOTES', why]),
+        ]));
   });
 
   it('are stopped in Snowflake too where the page stops them', async () => {

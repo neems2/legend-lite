@@ -105,8 +105,8 @@ the right to read and write, on every database, so it is alerted on too.
 5. **A Postgres function's columns** are those of a type of the function's own name, since Postgres gives a type a new last
    column in place and a function's own columns none. (*Amended 2026-12-29:* a type, where this page had an empty view
    beside the function, which people saw in their lists of tables.) A function that lite deployed before this has another
-   form, which Postgres does not turn into this one: a deploy refuses it by name, and it is dropped by hand once. None is
-   known outside lite's tests.
+   form, which Postgres does not turn into this one: a deploy refuses it with the one statement that drops every function of
+   the deployment, and whoever read one is given the right again after the next deploy.
 6. **Lite prints the rights each account needs,** one list per ingest and data product, for the entitlements service to give.
 
 ## A table only grows, as a data product does
