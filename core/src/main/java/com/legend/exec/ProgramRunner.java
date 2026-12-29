@@ -288,7 +288,10 @@ public final class ProgramRunner {
                 open.close();
             }
         } else {
-            try (Sessions.Session session = shape.changes() ? sessions.openToChange(on) : sessions.open(on)) {
+            // what is sent before the steps changes the database, whatever they do
+            boolean changes = shape.changes() || !first.isEmpty();
+            int again = changes ? reruns : 0;
+            try (Sessions.Session session = changes ? sessions.openToChange(on) : sessions.open(on)) {
                 // the caller's mark, on the sessions it handed (a fixture's seeding: SEED), every step's mark under it
                 Statements st = PlanRunner.opened(session, on, sessions.mark());
                 ExecutionPlan.Target system = shape.system();
@@ -302,7 +305,7 @@ public final class ProgramRunner {
                         Routes rt = new Routes(st, homeIsSystem, null, null, user);
                         Open open = new Open(declared, live, rt);
                         try {
-                            bracketed(shape, st, reruns, fresh, () -> runFirst(first, live, session, st),
+                            bracketed(shape, st, again, fresh, () -> runFirst(first, live, session, st),
                                     () -> runSteps(program, live, callbacks, session, rt, stores, held, sink, open));
                             unjoined = runAfter(after, live, session, st);
                         } finally {
@@ -323,7 +326,7 @@ public final class ProgramRunner {
                                 null);
                         Open open = new Open(declared, live, rt);
                         try {
-                            bracketed(shape, st, reruns, fresh, () -> runFirst(first, live, session, st),
+                            bracketed(shape, st, again, fresh, () -> runFirst(first, live, session, st),
                                     () -> runSteps(program, live, callbacks, session, rt, stores, held, sink, open));
                             unjoined = runAfter(after, live, session, st);
                         } finally {
@@ -561,7 +564,7 @@ public final class ProgramRunner {
      *  to run again. */
     private static void bracketed(Shape shape, Statements st, int reruns, Runnable fresh, Statements.Work first,
             Statements.Work work) throws IOException {
-        int left = shape.changes() && st.ownsTransaction() ? reruns : 0;
+        int left = st.ownsTransaction() ? reruns : 0;
         for (long wait = 5; ; wait *= 2, left--) {
             try {
                 first.run();

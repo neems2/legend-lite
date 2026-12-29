@@ -44,6 +44,7 @@ import com.legend.sql.SqlSource;
 import com.legend.sql.SqlType;
 import com.legend.sql.TypeFact;
 import com.legend.sql.dialect.BatchLanding;
+import com.legend.sql.dialect.DeployedViews;
 import com.legend.sql.dialect.HostOperation;
 import com.legend.sql.dialect.LandingInOneText;
 import com.legend.sql.dialect.LandingInSteps;
@@ -226,8 +227,9 @@ public final class HistoryPlanner {
                 ingest.ingest().datasetGroup()), ingest.finest(d));
     }
 
-    /** What an ingest keeps on a history target: its datasets' tables and its views', and lite's own beside them. */
-    record Tables(List<Kept> kept, List<BatchLanding.Deployed> own) {
+    /** What an ingest keeps on a history target: its datasets' tables and its views', and lite's own beside them; and how each
+     *  of its views that its model has changed since it was last refreshed is told. */
+    record Tables(List<Kept> kept, List<BatchLanding.Deployed> own, List<DeployedViews.Behind> behind) {
     }
 
     /** Whether a refresh lands a view by {@code on}. */
@@ -268,6 +270,7 @@ public final class HistoryPlanner {
             };
             Reads reads = new Reads(ctx.onHistoryOf(deployment), deployment, name, connection, dialect, places);
             List<Kept> kept = new ArrayList<>();
+            List<DeployedViews.Behind> behind = new ArrayList<>();
             boolean says = false;
             for (Protocol.PIngestDataset d : ingest.ingest().datasets()) {
                 DataProducts.Dataset its = new DataProducts.Dataset(name, d.name());
@@ -275,9 +278,14 @@ public final class HistoryPlanner {
                     kept.add(reads.kept(ingest, d));
                     says |= ingest.keepsBusinessDates(d) && new Dated(ingest.businessDates(d), null, says(ingest)).keepsDays();
                 } else if (views && landed.views().contains(its)) {
-                    readsNoRowsOfItsOwn(ctx, new IngestDefinition.View(ingest, d));
-                    Landing view = named(name + "." + d.name(), connection, () -> reads.elsewhere(ingest, d));
-                    kept.add(reads.kept(ingest, d, view.table(), view.laid()));
+                    IngestDefinition.View of = new IngestDefinition.View(ingest, d);
+                    readsNoRowsOfItsOwn(ctx, of);
+                    // as a refresh plans it, in the order of its ingest's, so that both write one text of its function
+                    Landing view = named(name + "." + d.name(), connection, () -> reads.landing(of, STAGED, true,
+                            new LinkedHashSet<>()));
+                    kept.add(reads.kept(ingest, d, view));
+                    behind.add(new DeployedViews.Behind(name + "." + d.name(), reads.changes.contains(d.name()),
+                            Batch.changed(kept.getLast(), view)));
                     says |= view.dated() != null && view.dated().keepsDays();
                 }
             }
@@ -288,7 +296,7 @@ public final class HistoryPlanner {
             if (says) {
                 its.add(new BatchLanding.Deployed.Own(Batch.own(beside, own.said(), Timeline.saidColumns())));
             }
-            all.add(new Tables(kept, its));
+            all.add(new Tables(kept, its, behind));
         }
         return all;
     }
@@ -722,8 +730,7 @@ public final class HistoryPlanner {
                 }
                 return;
             } else {
-                Landing anothers = elsewhere(of, d);
-                kept = kept(of, d, anothers.table(), anothers.laid());
+                kept = kept(of, d, elsewhere(of, d));
             }
             finest.put(table.table(), FinestTimes.of(kept.table()));
             read.putIfAbsent(kept.name(), kept);
@@ -737,14 +744,20 @@ public final class HistoryPlanner {
         Kept kept(IngestDefinition of, Protocol.PIngestDataset d) {
             SqlDdl.CreateTable declared = declared(ctx, on, of, d);
             return kept(of, d, declared, HistoryPlanner.laid(declared, change(of, d, false, null),
-                    d.storageLayoutClusterColumns()));
+                    d.storageLayoutClusterColumns()), false);
         }
 
-        /** {@code d} of {@code of}, whose table is {@code declared} so, as its batches keep it. */
-        Kept kept(IngestDefinition of, Protocol.PIngestDataset d, SqlDdl.CreateTable declared, List<BatchLanding.Part> laid) {
+        /** The view {@code d} of {@code of}, landed as {@code view}, as its refreshes keep it. */
+        Kept kept(IngestDefinition of, Protocol.PIngestDataset d, Landing view) {
+            return kept(of, d, view.table(), view.laid(), true);
+        }
+
+        private Kept kept(IngestDefinition of, Protocol.PIngestDataset d, SqlDdl.CreateTable declared,
+                List<BatchLanding.Part> laid, boolean computed) {
             boolean milestoned = of.milestoned(d);
             return new Kept(of.qualifiedName(), Batch.kept(declared, milestoned), tableOf(of, d, on, connection),
-                    Batch.metadata(declared, Own.of(on, of.qualifiedName())), laid, milestoned ? openRows(declared) : null);
+                    Batch.metadata(declared, Own.of(on, of.qualifiedName())), laid, milestoned ? openRows(declared) : null,
+                    computed);
         }
 
         /** The view {@code d} of {@code of} as a refresh of its own lands it: its table is its own function's columns. */
@@ -1515,15 +1528,21 @@ public final class HistoryPlanner {
     }
 
     /** A table of {@code ingest}'s, as its history target keeps it; {@code name}, what {@code records}, its ingest's record,
-     *  calls it; {@code laid}: what it is kept sorted by; {@code open}: how its current rows are told, or null. */
+     *  calls it; {@code laid}: what it is kept sorted by; {@code open}: how its current rows are told, or null; {@code
+     *  computed}: whether it is a view's. */
     record Kept(String ingest, SqlDdl.CreateTable table, String name, SqlDdl.CreateTable records, List<BatchLanding.Part> laid,
-            BatchLanding.@Nullable OpenRows open) {
+            BatchLanding.@Nullable OpenRows open, boolean computed) {
         Kept {
             laid = List.copyOf(laid);
         }
 
-        BatchLanding.Deployed deployed() {
-            return new BatchLanding.Deployed.Rows(table, laid, open);
+        BatchLanding.Deployed.Rows deployed() {
+            List<String> all = table.columns().stream().map(SqlDdl.Column::name).toList();
+            int added = open == null ? IngestWords.BATCHES.size() : IngestWords.MILESTONES.size() + (all.getLast().equals(
+                    IngestWords.LAKE_OUT_ID) ? 0 : IngestWords.HOLDS.size());
+            List<String> declared = all.subList(0, all.size() - added);
+            return new BatchLanding.Deployed.Rows(table, laid, open, computed, Stream.concat(IngestWords.MILESTONES.stream(),
+                    IngestWords.HOLDS.stream()).filter(its -> declared.stream().noneMatch(its::equalsIgnoreCase)).toList());
         }
     }
 
@@ -1648,7 +1667,8 @@ public final class HistoryPlanner {
 
         /** {@code l}'s table as it keeps its rows. */
         final Kept asKept(Landing l) {
-            return new Kept(ingest, kept(l), l.name(), metadata, l.laid(), l.change() instanceof Change.Append ? null : l.open());
+            return new Kept(ingest, kept(l), l.name(), metadata, l.laid(), l.change() instanceof Change.Append ? null : l.open(),
+                    l.from() instanceof Source.View);
         }
 
         /** Its steps, in order. */
@@ -1732,14 +1752,32 @@ public final class HistoryPlanner {
             };
         }
 
+        /** The query that answers a row where the last batch of {@code view}, whose table is {@code kept}, was computed by
+         *  another function than it has now, or landed otherwise. */
+        static SqlSelect changed(Kept kept, Landing view) {
+            Source.View its = (Source.View) view.from();
+            return select(new SqlSource.Subselect(select(read(kept.records(), "m"), is("table_name", kept.name()), computedBy())
+                    .withOrderBy(List.of(SqlSelect.SortKey.desc(column("m", "table_batch_id")))).withLimit(1L), "f", null), not(
+                            isComputedBy(its)), List.of(one()));
+        }
+
+        /** What a view's record says it was computed by, and how it was landed. */
+        private static List<SqlSelect.Projection> computedBy() {
+            return Stream.of(FUNCTION, LANDED).map(said -> value(said, SqlType.Scalar.VARCHAR, member("batch_source_info", said)))
+                    .toList();
+        }
+
+        /** The record {@code f} says so of {@code view} as it is now. */
+        private static SqlExpr isComputedBy(Source.View view) {
+            return and(EqSame.ofThePlansOwn(inner("f", FUNCTION), text(view.function())), EqSame.ofThePlansOwn(inner("f", LANDED),
+                    text(view.landed())));
+        }
+
         /** {@code l}, a view, is as its last batch left it. */
         private SqlExpr current(Landing l) {
             Source.View view = (Source.View) l.from();
-            List<SqlSelect.Projection> said = new ArrayList<>(List.of(value(FUNCTION, SqlType.Scalar.VARCHAR,
-                    member("batch_source_info", FUNCTION)), value(LANDED, SqlType.Scalar.VARCHAR, member(
-                            "batch_source_info", LANDED))));
-            SqlExpr same = and(EqSame.ofThePlansOwn(inner("f", FUNCTION), text(view.function())), EqSame.ofThePlansOwn(
-                    inner("f", LANDED), text(view.landed())));
+            List<SqlSelect.Projection> said = new ArrayList<>(computedBy());
+            SqlExpr same = isComputedBy(view);
             for (int i = 0; i < view.reads().size(); i++) {
                 said.add(value(READ + i, SqlType.Scalar.BIGINT, recordedRead(view.reads().get(i))));
                 same = and(same, EqSame.ofThePlansOwn(inner("f", READ + i), lastBatch(view.reads().get(i))));
@@ -2624,7 +2662,7 @@ public final class HistoryPlanner {
         private void asDeclared(Kept kept) {
             SqlDdl.CreateTable model = modelOf(kept);
             effect("a table's making", landing.modelled(model));
-            steps.addAll(asDeclared(landing, dialect, target, kept, model));
+            steps.addAll(asDeclared(landing, dialect, target, kept, model, asked.deployment()));
         }
 
         /** An empty table of the session's own with the columns of {@code kept}, for {@link #asDeclared}. */
@@ -2632,44 +2670,35 @@ public final class HistoryPlanner {
             return temporary("__made", kept.table().columns());
         }
 
-        /** The steps that refuse {@code kept} where its columns or its key are not those of {@code model}, which is made by
-         *  then and goes. */
+        /** The steps that refuse {@code kept} where it is not as the model declares it ({@link BatchLanding#asDeclared}), last
+         *  for what {@code deployment}'s deploy would mend; {@code model} is made by then and goes. */
         static List<ExecutionPlan.Node> asDeclared(LandingInSteps landing, SqlDialect dialect, ExecutionPlan.Target target,
-                Kept kept, SqlDdl.CreateTable model) {
-            List<ExecutionPlan.Node> steps = new ArrayList<>(List.of(new ExecutionPlan.Check(PlanMaker.sql(landing.asDeclared(
-                    kept.table(), model), dialect, target)), new ExecutionPlan.Effect(PlanMaker.dropping(dialect, model.table(),
-                            target), null)));
+                Kept kept, SqlDdl.CreateTable model, @Nullable String deployment) {
+            List<ExecutionPlan.Node> steps = new ArrayList<>();
             if (landing.catalog() != null) {
-                steps.add(new ExecutionPlan.Check(PlanMaker.sql(keyedOtherwise(landing, kept), dialect, target)));
+                steps.add(new ExecutionPlan.Check(PlanMaker.sql(landing.asDeclared(kept.deployed(), model, null), dialect,
+                        target)));
+                steps.add(new ExecutionPlan.Check(PlanMaker.sql(keyedOtherwise(kept), dialect, target)));
             }
+            steps.add(new ExecutionPlan.Check(PlanMaker.sql(landing.asDeclared(kept.deployed(), model, deployment), dialect,
+                    target)));
+            steps.add(new ExecutionPlan.Effect(PlanMaker.dropping(dialect, model.table(), target), null));
             return steps;
         }
 
         /** What raises where the last batch of {@code its} table was landed by another key than its own: a table in a catalog
-         *  keeps none, and so its record says it ({@link #keyText}). The two are compared whole, and what is told is the first
-         *  of its columns that one of them has and the other not. */
-        private static SqlSelect keyedOtherwise(LandingInSteps landing, Kept its) {
-            SqlDdl.CreateTable kept = its.table();
-            List<SqlDdl.Column> key = keyOf(kept);
-            String table = written(kept);
+         *  keeps none, and so its record says it ({@link #keyText}). */
+        static SqlSelect keyedOtherwise(Kept its) {
+            List<SqlDdl.Column> key = keyOf(its.table());
             SqlSource last = new SqlSource.Subselect(select(read(its.records(), "m"), is("table_name", its.name()), List.of(value(KEY,
                     SqlType.Scalar.VARCHAR, SqlExpr.Call.of(SqlFn.COALESCE, member("additional_metadata", KEY), text("")))))
                             .withOrderBy(List.of(SqlSelect.SortKey.desc(column("m", "table_batch_id")))).withLimit(1L), "f", null);
-            SqlExpr listed = SqlExpr.Call.of(SqlFn.CONCAT, text(BETWEEN), column("f", KEY), text(BETWEEN));
-            List<SqlExpr.Case.When> changed = kept.columns().stream().map(c -> {
-                SqlExpr has = SqlExpr.Call.of(SqlFn.GREATER, SqlExpr.Call.of(SqlFn.STRPOS, listed, text(BETWEEN + inAKey(c)
-                        + BETWEEN)), none());
-                return new SqlExpr.Case.When(key.contains(c) ? not(has) : has, otherwise(table, c.name(), landing.typeOf(c)
-                        + (key.contains(c) ? " in its key" : "")));
-            }).toList();
+            List<String> ours = its.deployed().ours();
+            List<SqlExpr> facts = Stream.of(written(its.table()), key.stream().map(SqlDdl.Column::name).filter(c -> !ours.contains(
+                    c)).collect(Collectors.joining(", "))).filter(f -> !f.isEmpty()).map(Batch::text).toList();
             return select(last, not(EqSame.ofThePlansOwn(column("f", KEY), text(keyText(key)))), List.of(value("refused",
-                    SqlType.Scalar.VARCHAR, new SqlExpr.Case(changed, otherwise(table), SqlExpr.Reason.RAISE))));
-        }
-
-        /** The table told of is not as the model declares it, by {@code facts}. */
-        private static SqlExpr otherwise(String... facts) {
-            return SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.TABLE_NOT_AS_DECLARED, Stream.of(facts).map(
-                    Batch::text).toList()));
+                    SqlType.Scalar.VARCHAR, SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.TABLE_KEYED_OTHERWISE,
+                            facts)))));
         }
 
         /** The last batch of each other ingest the views read, held in {@link #HELD}: none yet where it has landed

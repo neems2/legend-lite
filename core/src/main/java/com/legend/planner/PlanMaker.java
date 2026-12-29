@@ -1090,6 +1090,22 @@ public final class PlanMaker {
                 target);
     }
 
+    /** {@code statements} as one script in {@code dialect}'s bracket: all of them or none. */
+    static ExecutionPlan.Effect script(String what, List<String> statements, SqlDialect dialect, ExecutionPlan.Target target) {
+        return script(what, statements, dialect.script(statements), dialect, target);
+    }
+
+    /** {@code bracketed}, a script that brackets itself. */
+    static ExecutionPlan.Effect script(String what, String bracketed, SqlDialect dialect, ExecutionPlan.Target target) {
+        return script(what, List.of(bracketed), bracketed, dialect, target);
+    }
+
+    private static ExecutionPlan.Effect script(String what, List<String> statements, String bracketed, SqlDialect dialect,
+            ExecutionPlan.Target target) {
+        return new ExecutionPlan.Effect(text(what, String.join("\n", statements), target), new ExecutionPlan.Effect.Script(statements,
+                bracketed, dialect.scriptAbort()));
+    }
+
     /** The statement that makes {@code table} of {@code staged}: a temporary table of the session holding its rows. */
     static ExecutionPlan.Sql staging(SqlDialect dialect, Staged staged, String table, ExecutionPlan.Target target) {
         return sql(new SqlDml.CreateTempTableAs(table, Objects.requireNonNull(staged.queries().get(table), table)),

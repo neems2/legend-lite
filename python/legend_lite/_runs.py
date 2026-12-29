@@ -254,8 +254,10 @@ def _clashed(failure: BaseException) -> bool:
     if type(failure).__name__ != "TransactionException":
         return made and words.startswith("HTTP Error: ")
     cause = words.removeprefix("TransactionContext Error: ").removeprefix("Failed to commit: ")
-    # and that a table is no longer as this transaction read it
-    moved = "(Conflict_409)" in cause and "CommitFailedException" in cause
+    # and that a table is no longer as this transaction read it, in the catalog's words or, where it has another column, DuckDB's
+    moved = (
+        "(Conflict_409)" in cause and "CommitFailedException" in cause
+    ) or " changed incompatibly while retrying commit" in cause
     return cause.startswith(_CLASHES) or (
         cause.startswith("Failed to commit Iceberg transaction: ") and (made or moved)
     )
@@ -289,10 +291,13 @@ def _command(plan: dict[str, Any], database: Database) -> tuple[dict[str, Any], 
                     )
         elif kind not in ("effect", "check", "update", "tdsResult") or step.get("script") or step.get("count"):
             raise LoadRefused(f"a deployment's command has no step like this {kind}")
-    alone = [*root.get("first", []), *(joining["effect"] for joining in root.get("after", []))]
+    after = [joining["effect"] for joining in root.get("after", [])]
+    alone = [*root.get("first", []), *after]
     for step in alone:
-        if step["_type"] != "effect" or step.get("script"):
+        if step["_type"] != "effect":
             raise LoadRefused(f"a command sends statements alone outside its transaction, and no {step['_type']}")
+    if any(step.get("script") for step in after):
+        raise LoadRefused("a command sends no script once it has landed")
     if [s["_type"] for s in steps].count("tdsResult") != 1:
         raise LoadRefused("a deployment's command answers one typed result")
     targets = [step["target"] if step["_type"] == "load" else step["sql"]["target"] for step in [*steps, *alone]]
@@ -375,7 +380,10 @@ def run_command(
     for left in range(_RERUNS, -1, -1):
         try:
             for made in first:
-                _sent(database, made["sql"], made["sql"]["statement"], statement_params(made["sql"]))
+                if made.get("script"):
+                    _script(database, made["script"])
+                else:
+                    _sent(database, made["sql"], made["sql"]["statement"], statement_params(made["sql"]))
             with _transaction(database, target.get("transaction")):
                 for step in steps:
                     if step["_type"] == "load":
@@ -394,6 +402,17 @@ def run_command(
         # part of the pause is this run's own, so that two that clashed do not meet again
         time.sleep(0.005 * 2 ** (_RERUNS - left) * (1 + 3 * random.random()))
     return answer, _joined(database, root.get("after", []))
+
+
+def _script(database: Database, script: Mapping[str, Any]) -> None:
+    """A script in the bracket its plan writes, and what ends that bracket where it fails: its commit may have ended it."""
+    try:
+        send(database, from_plan(script["bracketed"])).fetchall()
+    except Exception:
+        if script.get("abort"):
+            with contextlib.suppress(Exception):
+                send(database, from_plan(script["abort"])).fetchall()
+        raise
 
 
 def _joined(database: Database, after: Sequence[Mapping[str, Any]]) -> list[tuple[str, str]]:

@@ -136,9 +136,24 @@ public enum ErrorKind implements ErrorCode {
             + " judge compares by no typed value: refused")),
     /** [the table's column count]: lite's own, a CSV record wider than its table (a load). */
     CSV_TOO_WIDE(Form.of(1, "a record of the CSV file has more cells than its table's %1$s column(s)")),
-    /** [the table], or [the table, the column, its type]: lite's own, a table a load lands in that was made otherwise. */
-    TABLE_NOT_AS_DECLARED(Form.of(1, "the table %1$s has a column the model does not declare"),
-            Form.of(3, "the table %1$s has no column %2$s of type %3$s, which the model declares")),
+    /** [the table]: lite's own, as each of the four after it is. */
+    TABLE_NOT_AS_DECLARED(Form.of(1, "the table %1$s has a column the model does not declare: a table keeps every column, so"
+            + " declare it again" + ErrorKind.OR_ANOTHER_TABLE)),
+    /** [the table, the column, the type declared]. */
+    TABLE_COLUMN_OF_ANOTHER_TYPE(Form.of(3, "the table %1$s has a column %2$s of another type than %3$s, which the model"
+            + " declares: a column keeps its type, so declare that one, or a new column")),
+    /** [the table, the column], or [the table, the column, the deployment]. */
+    TABLE_WITHOUT_A_COLUMN(Form.of(2, "the table %1$s has no column %2$s, which the model declares required: declare it"
+            + " optional ([0..1]), since the rows already there have nothing in it"),
+            Form.of(3, "the table %1$s has no column %2$s, which the model declares: deploy %3$s first")),
+    /** [the table], or [the table, the key declared]. */
+    TABLE_KEYED_OTHERWISE(Form.of(1, "the table %1$s has a key, and the model declares none: a table keeps its key, so declare"
+            + " that one" + ErrorKind.OR_ANOTHER_TABLE),
+            Form.of(2, "the table %1$s has another key than %2$s, which the model declares: a table keeps its key, so declare"
+                    + " that one" + ErrorKind.OR_ANOTHER_TABLE)),
+    /** [the table]. */
+    TABLE_KEPT_OTHERWISE(Form.of(1, "the table %1$s is kept by another write mode than the one the model declares: a table keeps"
+            + " its write mode, so declare that one" + ErrorKind.OR_ANOTHER_TABLE)),
     /** [the ingest, the table, the deployment]: lite's own. */
     TABLE_NOT_DEPLOYED(Form.of(3, "%1$s has no table %2$s yet: deploy %3$s first")),
     /** [the table]: lite's own. */
@@ -379,6 +394,9 @@ public enum ErrorKind implements ErrorCode {
         return !isDatabases() && this != FILE_TOO_LARGE && this != LOAD_REFUSED && this != PAYLOAD_REFUSED
                 && this != CONSTRAINT_VIOLATED && this != CONSTRAINT_UNEVALUABLE;
     }
+
+    /** How the refusal of a table's change that no deploy makes ends. */
+    private static final String OR_ANOTHER_TABLE = ", or give the dataset another name, which makes a new table";
 
     /** How the refusal of a deployed view's or function's change ends. */
     private static final String ONLY_GROWS = ": a deployed data product only gains columns, after its last, so a change like"

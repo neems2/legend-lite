@@ -233,13 +233,18 @@ abstract class DeployedAccessPoints {
 
         /** {@code side}: the access points of a second data product the deployment deploys, or null for none. */
         Project(Db database, String points, @com.legend.base.Nullable String side) {
+            this(database, points, side, "");
+        }
+
+        /** {@code more}: what the trades' table has after its other columns. */
+        Project(Db database, String points, @com.legend.base.Nullable String side, String more) {
             ingests = List.of("Trades", "Ticks", "Positions", "Every", "Fills", "Marks").stream().filter(i -> i.equals("Fills")
                     || i.equals("Marks") || (points + side).contains("::" + i + ".")).toList();
             ctx = Compiler.compileModel("""
                     ###Lakehouse
                     Ingest %1$s::Trades Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned %2$s
                     [ TRADE( ID: BigInt[1], VENUE: Varchar(8), QTY: Double, DAY: StrictDate, PX: Decimal(18,4), SEEN: Timestamp,
-                        OK: Boolean ) pk=[ ID ]; ]
+                        OK: Boolean%11$s ) pk=[ ID ]; ]
                     Ingest %1$s::Ticks Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned %2$s
                     [ TICK( TS: Timestamp[1], SYMBOL: Varchar(8)[1], DATA: Variant ) pk=[ TS, SYMBOL ]; ]
                     Ingest %1$s::Positions Delta<CSV(parseHeader=true, quoteCharacter='"')> businessTemporalField=AS_OF
@@ -309,7 +314,7 @@ abstract class DeployedAccessPoints {
                             + "::Side", side == null ? "" : "DataProduct " + database.own() + "::Side { title: 'Side'"
                             + " accessPoints: [ tables ('Its tables') [ " + side.formatted(database.own()).strip()
                             + " ] ] }", database.group() == null ? "" : database.group() + ".", tables(), beside(database), ingests.stream()
-                            .map(i -> database.own() + "::" + i).collect(java.util.stream.Collectors.joining(", "))));
+                            .map(i -> database.own() + "::" + i).collect(java.util.stream.Collectors.joining(", ")), more));
             this.database = database;
             target = ((ExecutionPlan.TdsResult) Compiler.query(ctx, "|1 + 1").executionPlan(deployment()).root()).sql()
                     .target();
@@ -1132,6 +1137,33 @@ abstract class DeployedAccessPoints {
                     "DATE '2026-01-01'")));
             assertThrows(DataError.class, () -> p.read(UTC, "ID", p.deployed("before")), change.getKey());
         }
+    }
+
+    /** A table that holds rows is given a new column with the view and the function that read it, whoever reads them still
+     *  can, and the rows there have nothing in it. Where one of those would no longer have what its readers have, no table is
+     *  given anything: a load of the model as it was lands still. */
+    @Test
+    void aTableGrowsWithWhatReadsIt_orNothingChanges() throws Exception {
+        Db database = database();
+        Project p = new Project(database, KEPT + ", " + CALLED);
+        p.load(TRADES);
+        p.deploy();
+        String more = ", DESK: Varchar(4), RATE: Double";
+        for (String broken : List.of("->select(~[ID, DESK, PX]))", "->select(~[ID, VENUE, RATE])->rename(~RATE, ~PX))")) {
+            Project refused = new Project(database, "v: LH(|" + TRADE + broken + ", " + CALLED, null, more);
+            assertTrue(String.valueOf(assertThrows(DataError.class, refused::deploy, broken).getMessage()).contains(
+                    ": a deployed data product only gains columns, after its last"), broken);
+            p.load(TRADES);
+        }
+        Project grown = new Project(database, KEPT.replace("PX]", "PX, DESK, RATE]") + ", " + CALLED.replace("PX]", "PX, DESK]"),
+                null, more);
+        assertEquals(p.deploy(), grown.deploy());
+        assertEquals(List.of("1,1.5000,,", "2,2.2500,,", "3,3.0000,,"), grown.read(UTC, "ID, PX, DESK, RATE", p.deployed("v")));
+        assertEquals(List.of("1,XLON,"), grown.read(UTC, "ID, VENUE, DESK", called(p.deployed("f"), "1", "DATE '2026-01-01'")));
+        grown.load(TRADES.replace(",OK\n", ",OK,DESK,RATE\n").replace("true\n", "true,FX,1.5\n").replace("false\n", "false,,\n"));
+        assertEquals(List.of("1,1.5000,FX", "2,2.2500,", "3,3.0000,FX"), grown.read(UTC, "ID, PX, DESK", p.deployed("v")));
+        assertEquals(List.of("1,XLON,FX"), grown.read(UTC, "ID, VENUE, DESK", called(p.deployed("f"), "1", "DATE '2026-01-01'")));
+        assertEquals(grown.deploy(), grown.deploy());
     }
 
     /** What an earlier deploy made for a product whose access points are all left out now is listed too, and a product

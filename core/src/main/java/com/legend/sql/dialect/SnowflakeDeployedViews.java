@@ -188,9 +188,9 @@ final class SnowflakeDeployedViews extends DeployedViews {
     private static final int AT_ONCE = 500;
 
     /** {@inheritDoc} One text for them all: where a view of one is there, each view of the model's is read in one of the
-     *  session's own, and the types Snowflake gives its columns are held to those of the view that is there. */
+     *  session's own, made beside it, and the types Snowflake gives its columns are held to those of the view that is there. */
     @Override
-    public List<RenderedStatement> typesAsked(List<Made> made) {
+    public List<RenderedStatement> typesAsked(List<Made> made, List<WillBe> tables) {
         List<Made> views = made.stream().filter(m -> m.parameters() == null).toList();
         if (views.isEmpty()) {
             return List.of();
@@ -207,26 +207,27 @@ final class SnowflakeDeployedViews extends DeployedViews {
                 columns = 0;
             }
             columns += view.columns().size();
-            read.add("(" + ((Snowflake) dialect).readBy(view) + ") AS \"" + i + "\"(" + IntStream.rangeClosed(1, view.columns()
+            read.add("(" + asTheyWillBe(tables, () -> ((Snowflake) dialect).readBy(view)) + ") AS \"" + i + "\"(" + IntStream.rangeClosed(1, view.columns()
                     .size()).mapToObj(c -> "\"" + which + " " + c + "\"").collect(Collectors.joining(", ")) + ")");
         }
         own.add(String.join(" CROSS JOIN ", read));
-        String name = schema(views.getFirst().schema()) + ".\"LEGEND_LITE$WOULD_BE_";
+        String name = ".\"LEGEND_LITE$WOULD_BE_";
         String facts = schemas(views).stream().map(s -> "[" + literal(held(s)) + ", {" + IntStream.range(0, views.size()).filter(
                 i -> views.get(i).schema().equals(s)).mapToObj(i -> literal(held(views.get(i).name())) + ": " + i).collect(
                         Collectors.joining(", ")) + "}]").collect(Collectors.joining(", ", "[", "]"));
         String held = "LET w VARCHAR := SPLIT_PART(c.\"name\", ' ', 1); LET k INTEGER := SPLIT_PART(c.\"name\", ' ', 2)::INTEGER;"
                 + " LET p INTEGER := IFF(GET(has, w)[k - 1]::VARCHAR <> c.\"type\", k, 0); " + wrong("w::INTEGER", "p");
-        return List.of(raising(() -> "DECLARE " + KEPT + "made ARRAY DEFAULT " + facts + "; has OBJECT DEFAULT {}; which INTEGER"
+        return List.of(raising(() -> "DECLARE " + KEPT + "made ARRAY DEFAULT " + facts + "; has OBJECT DEFAULT {}; beside VARCHAR; which INTEGER"
                 + " DEFAULT " + views.size() + "; place INTEGER DEFAULT 0; BEGIN " + loop("made", "LET at VARCHAR := '\"'"
                         + " || its[0]::VARCHAR || '\"'; " + shown("VIEWS", "LET listed INTEGER := n; LET w VARCHAR :="
                                 + " GET(its[1], r.\"name\")::VARCHAR; IF (w IS NOT NULL) THEN LET types ARRAY := []; " + each(
                                         "'DESC VIEW ' || at || '.\"' || r.\"name\" || '\"'", "c",
                                         "types := ARRAY_APPEND(types, c.\"type\"); ")
-                                + "has := OBJECT_INSERT(has, w, types); END IF; n := listed; "))
-                + "IF (ARRAY_SIZE(OBJECT_KEYS(has)) > 0) THEN " + IntStream.range(0, own.size()).mapToObj(i -> "EXECUTE IMMEDIATE "
-                        + literal("CREATE OR REPLACE TEMPORARY VIEW " + name + i + "\" AS SELECT * FROM " + own.get(i)) + "; "
-                        + each(literal("DESC VIEW " + name + i + "\""), "c", held)).collect(Collectors.joining())
+                                + "has := OBJECT_INSERT(has, w, types); beside := at; END IF; n := listed; "))
+                + "IF (ARRAY_SIZE(OBJECT_KEYS(has)) > 0) THEN " + IntStream.range(0, own.size()).mapToObj(i -> "ask := 'CREATE OR"
+                        + " REPLACE TEMPORARY VIEW ' || beside || " + literal(name + i + "\" AS SELECT * FROM " + own.get(i))
+                        + "; EXECUTE IMMEDIATE :ask; " + each("'DESC VIEW ' || beside || " + literal(name + i + "\""), "c", held))
+                        .collect(Collectors.joining())
                 + "END IF; " + judged(views)));
     }
 
@@ -254,9 +255,10 @@ final class SnowflakeDeployedViews extends DeployedViews {
 
     /** {@inheritDoc} A schema is not there where every access point of its product is another engine's to serve. */
     @Override
-    public String answer(List<Made> made, List<Unmade> unmade, List<String> schemas, List<SqlDdl.CreateTable> tables) {
+    public String answer(List<Made> made, List<Unmade> unmade, List<Behind> behind, List<String> schemas,
+            List<SqlDdl.CreateTable> tables) {
         java.util.function.UnaryOperator<String> column = c -> "\"" + c + "\"";
-        List<String> rows = known(made, unmade, column);
+        List<String> rows = known(made, unmade, behind, column);
         List<String> products = schemas.stream().map(this::held).distinct().toList();
         List<String> every = Stream.concat(products.stream(), tables.stream().map(this::heldSchema)).distinct().toList();
         String path = "LET path VARCHAR := REGEXP_SUBSTR(r.\"%s\", " + MARKED + ", 1, 1, 'e', 1); IF (path IS NOT NULL AND NOT"

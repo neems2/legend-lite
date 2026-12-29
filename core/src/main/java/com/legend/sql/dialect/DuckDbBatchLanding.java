@@ -61,11 +61,23 @@ class DuckDbBatchLanding extends LandingInSteps {
         return withoutAnIndex(model);
     }
 
+    /** {@inheritDoc} A column that is there already changes nothing, and so clashes with nobody. */
+    @Override
+    public List<String> growing(List<String> ingests, List<Deployed.Rows> tables) {
+        return tables.stream().filter(t -> !t.grows().isEmpty()).map(this::grown).toList();
+    }
+
+    /** What adds to {@code rows}' table, one statement a column. */
+    final String grown(Deployed.Rows rows) {
+        return rows.grows().stream().map(c -> "ALTER TABLE " + named(rows.table()) + " ADD COLUMN IF NOT EXISTS " + typed(c)
+                + ";").collect(Collectors.joining(" "));
+    }
+
     private String withoutAnIndex(SqlDdl.CreateTable table) {
         String key = table.columns().stream().filter(SqlDdl.Column::primaryKey).map(c -> declared(c) + " IS NOT NULL").collect(
                 Collectors.joining(" AND "));
         return "CREATE " + (table.temporary() ? "TEMPORARY " : "") + "TABLE " + (table.ifNotExists() ? "IF NOT EXISTS " : "")
-                + named(table) + "(" + table.columns().stream().map(c -> declared(c) + " " + dialect.ddlType(c.type())
+                + named(table) + "(" + table.columns().stream().map(c -> typed(c)
                         + (c.primaryKey() || c.notNull() ? " NOT NULL" : " NULL")).collect(Collectors.joining(", "))
                 + (key.isEmpty() ? "" : ", CHECK(" + key + ")") + ");";
     }
@@ -92,11 +104,11 @@ class DuckDbBatchLanding extends LandingInSteps {
         String where = table.temporary() ? "database_name = 'temp'"
                 : "database_name = current_database() AND lower(schema_name) = lower("
                         + (table.schema() == null ? "current_schema()" : literal(table.schema())) + ")";
-        return "SELECT lower(column_name) AS name, data_type || CASE WHEN EXISTS (SELECT 1 FROM duckdb_constraints() k WHERE"
+        return "SELECT lower(column_name) AS name, data_type AS type, CASE WHEN EXISTS (SELECT 1 FROM duckdb_constraints() k WHERE"
                 + " k.database_name = c.database_name AND k.schema_name = c.schema_name AND k.table_name = c.table_name AND"
                 + " (k.constraint_type = 'PRIMARY KEY' OR k.constraint_type = 'CHECK' AND list_contains(["
                 + "lower(n) FOR n IN k.constraint_column_names], 'lake_in_id')) AND list_contains(k.constraint_column_names, c.column_name)) THEN"
-                + " ' key' ELSE '' END AS type, column_index AS place FROM duckdb_columns() c WHERE " + where
+                + " 'key' ELSE '' END AS keyed, column_index AS place FROM duckdb_columns() c WHERE " + where
                 + " AND lower(table_name) = lower(" + literal(table.table()) + ")";
     }
 

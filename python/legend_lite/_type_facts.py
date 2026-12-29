@@ -184,8 +184,21 @@ RAISE_FORMS: dict[str, list[dict[str, object]]] = {
         {'arity': 1, 'emptySlot': -1, 'template': 'a record of the CSV file has more cells than its table\'s %1$s column(s)', 'slots': [], 'shape': 'TEMPLATE'},
     ],
     'TABLE_NOT_AS_DECLARED': [
-        {'arity': 1, 'emptySlot': -1, 'template': 'the table %1$s has a column the model does not declare', 'slots': [], 'shape': 'TEMPLATE'},
-        {'arity': 3, 'emptySlot': -1, 'template': 'the table %1$s has no column %2$s of type %3$s, which the model declares', 'slots': [], 'shape': 'TEMPLATE'},
+        {'arity': 1, 'emptySlot': -1, 'template': 'the table %1$s has a column the model does not declare: a table keeps every column, so declare it again, or give the dataset another name, which makes a new table', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
+    'TABLE_COLUMN_OF_ANOTHER_TYPE': [
+        {'arity': 3, 'emptySlot': -1, 'template': 'the table %1$s has a column %2$s of another type than %3$s, which the model declares: a column keeps its type, so declare that one, or a new column', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
+    'TABLE_WITHOUT_A_COLUMN': [
+        {'arity': 2, 'emptySlot': -1, 'template': 'the table %1$s has no column %2$s, which the model declares required: declare it optional ([0..1]), since the rows already there have nothing in it', 'slots': [], 'shape': 'TEMPLATE'},
+        {'arity': 3, 'emptySlot': -1, 'template': 'the table %1$s has no column %2$s, which the model declares: deploy %3$s first', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
+    'TABLE_KEYED_OTHERWISE': [
+        {'arity': 1, 'emptySlot': -1, 'template': 'the table %1$s has a key, and the model declares none: a table keeps its key, so declare that one, or give the dataset another name, which makes a new table', 'slots': [], 'shape': 'TEMPLATE'},
+        {'arity': 2, 'emptySlot': -1, 'template': 'the table %1$s has another key than %2$s, which the model declares: a table keeps its key, so declare that one, or give the dataset another name, which makes a new table', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
+    'TABLE_KEPT_OTHERWISE': [
+        {'arity': 1, 'emptySlot': -1, 'template': 'the table %1$s is kept by another write mode than the one the model declares: a table keeps its write mode, so declare that one, or give the dataset another name, which makes a new table', 'slots': [], 'shape': 'TEMPLATE'},
     ],
     'TABLE_NOT_DEPLOYED': [
         {'arity': 3, 'emptySlot': -1, 'template': '%1$s has no table %2$s yet: deploy %3$s first', 'slots': [], 'shape': 'TEMPLATE'},

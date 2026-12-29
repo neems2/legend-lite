@@ -152,8 +152,9 @@ final class PostgresDeployedViews extends DeployedViews {
     }
 
     @Override
-    public String answer(List<Made> made, List<Unmade> unmade, List<String> schemas, List<SqlDdl.CreateTable> tables) {
-        List<String> rows = known(made, unmade, c -> c);
+    public String answer(List<Made> made, List<Unmade> unmade, List<Behind> behind, List<String> schemas,
+            List<SqlDdl.CreateTable> tables) {
+        List<String> rows = known(made, unmade, behind, c -> c);
         String path = "substring(o.c from " + MARKED + ")";
         // the view beside a function goes with it
         rows.add(row(rows.size(), path, "o.s || '.' || o.n", "'left over ' || o.k", c -> c) + " FROM " + HELD

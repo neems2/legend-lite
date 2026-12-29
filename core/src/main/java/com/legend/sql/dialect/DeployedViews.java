@@ -4,14 +4,17 @@
 package com.legend.sql.dialect;
 
 import com.legend.base.Nullable;
+import com.legend.sql.NameQuoting;
 import com.legend.sql.RaiseKind;
 import com.legend.sql.SqlDdl;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlFn;
+import com.legend.sql.SqlSelect;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -67,6 +70,15 @@ public abstract class DeployedViews {
         }
     }
 
+    /** A materialized view, by its {@code name}, that is to be refreshed where {@code changed} answers a row: its model is another
+     *  than the one its rows were computed by. {@code incoming}: it computes none again. */
+    public record Behind(String name, boolean incoming, SqlSelect changed) {
+        String kind() {
+            return "to refresh: its definition has changed since its last refresh" + (incoming ? ", and the rows it holds stay as"
+                    + " they are, since it reads only what comes next (|incoming)" : "");
+        }
+    }
+
     /** How the comment of what lite deployed for the access point {@code path} ends. */
     public static String mark(String path) {
         return "(access point " + path + ", deployed by legend-lite)";
@@ -96,27 +108,39 @@ public abstract class DeployedViews {
      *  {@link #mark}, or it is lite's own and would lose or change what its readers have, but for a column's type. */
     public abstract List<RenderedStatement> asked(List<Made> made);
 
-    /** The statements that raise where a column of one deployed would have another type, sent before the first of {@code
-     *  made} is made, their tables there: where a statement stands by itself. */
-    public List<RenderedStatement> typesAsked(List<Made> made) {
+    /** A table that {@code made} may read, and the query of no rows that has the columns and the types that it will have once
+     *  the deploy has made it or given it what it lacks. */
+    public record WillBe(SqlDdl.CreateTable table, String rows) {
+    }
+
+    /** What makes the views and the functions of a model, keeps the types their columns have in the session, and takes it all
+     *  back, as one text: where a transaction undoes the making of one, and not all that a deploy does. None elsewhere. */
+    public @Nullable String tried(List<Made> made, List<WillBe> tables) {
+        return null;
+    }
+
+    /** The statements that raise where a column of one deployed would have another type, sent before anything is made or
+     *  changed: {@code tables}, every one the deploy makes or gives a column, may not be there or not have it yet. */
+    public List<RenderedStatement> typesAsked(List<Made> made, List<WillBe> tables) {
         return List.of();
     }
 
     /** The statements that make {@code made}, in place of lite's own of its name, which keeps what was given on it. */
     public abstract List<RenderedStatement> making(Made made);
 
-    /** As {@link #typesAsked}, sent once each of {@code made} is made: where the database undoes them all. */
+    /** As {@link #typesAsked}, sent once each of {@code made} is made: where one transaction undoes all that a deploy does. */
     public List<RenderedStatement> typesHeld(List<Made> made) {
         return List.of();
     }
 
     /** The statement that answers {@link #ANSWER}: a row for each of {@code made} and of {@code unmade}, in their
-     *  order, then one for each view and function {@code schemas} hold whose comment ends in the mark of an access
+     *  order, and for each of {@code behind} that is, then one for each view and function {@code schemas} hold whose comment ends in the mark of an access
      *  point that is none of {@code made}'s, which no deploy makes any more, and one for each table there, or in a schema
      *  that one of {@code tables} is in, that none of those is. {@code schemas}: every deployed product's, one that holds
      *  nothing made here too, which the database may not have. {@code tables}: every one a load or a refresh lands in, its
      *  schema said. */
-    public abstract String answer(List<Made> made, List<Unmade> unmade, List<String> schemas, List<SqlDdl.CreateTable> tables);
+    public abstract String answer(List<Made> made, List<Unmade> unmade, List<Behind> behind, List<String> schemas,
+            List<SqlDdl.CreateTable> tables);
 
     // ---- what the three share
 
@@ -196,6 +220,22 @@ public abstract class DeployedViews {
         return rows(made, facts, m -> true);
     }
 
+    /** What {@code work} writes where each of {@code tables} is read as it will be. */
+    final <T> T asTheyWillBe(List<WillBe> tables, Supplier<T> work) {
+        Map<String, String> rows = tables.stream().collect(Collectors.toMap(t -> place(t.table()), WillBe::rows, (one, same) -> one));
+        return dialect.standingIn(t -> {
+            int dot = t.name().indexOf('.');
+            return rows.get(place(new SqlDdl.CreateTable(dot <= 0 ? null : t.name().substring(0, dot), t.name().substring(dot + 1),
+                    t.quoting(), List.of(), false)));
+        }, work);
+    }
+
+    /** Where {@code table} is, the same for every way that a statement writes its name. */
+    String place(SqlDdl.CreateTable table) {
+        NameQuoting.Catalog in = table.quoting().in();
+        return (in == null ? "" : in.name()) + "." + (table.schema() == null ? "" : heldSchema(table)) + "." + heldTable(table);
+    }
+
     final String heldName(Made m) {
         return held(m.schema()) + "." + held(m.name());
     }
@@ -207,7 +247,11 @@ public abstract class DeployedViews {
     }
 
     final String heldName(SqlDdl.CreateTable table) {
-        return heldSchema(table) + "." + (table.quoting().table() ? table.table() : held(table.table()));
+        return heldSchema(table) + "." + heldTable(table);
+    }
+
+    private String heldTable(SqlDdl.CreateTable table) {
+        return table.quoting().table() ? table.table() : held(table.table());
     }
 
     /** {@code names} as a list of literals, for an {@code IN}: of one that nothing is named, where there are none. */
@@ -229,15 +273,20 @@ public abstract class DeployedViews {
         return new ArrayList<>(made.stream().map(Made::schema).collect(Collectors.toCollection(LinkedHashSet::new)));
     }
 
-    /** The rows the model itself gives, each a SELECT of an order and {@link #ANSWER}'s three, their columns named by
+    /** The rows of what the model itself has, each a SELECT of an order and {@link #ANSWER}'s three, their columns named by
      *  {@code column}. */
-    final List<String> known(List<Made> made, List<Unmade> unmade, java.util.function.UnaryOperator<String> column) {
+    final List<String> known(List<Made> made, List<Unmade> unmade, List<Behind> behind,
+            java.util.function.UnaryOperator<String> column) {
         List<String> rows = new ArrayList<>();
         for (Made m : made) {
             rows.add(row(rows.size(), literal(m.path()), literal(heldName(m)), literal(m.kind()), column));
         }
         for (Unmade u : unmade) {
             rows.add(row(rows.size(), orNull(u.path()), orNull(u.name()), literal(u.kind()), column));
+        }
+        for (Behind b : behind) {
+            rows.add(row(rows.size(), "NULL", literal(b.name()), literal(b.kind()), column) + " WHERE EXISTS (" + dialect
+                    .renderInline(b.changed()) + ")");
         }
         return rows;
     }

@@ -966,8 +966,24 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
         // a tabular function is CALLED (upstream: schema.fn())
         String schema = !keptText() || t.call() || t.storedTypes().isEmpty() || t.name().indexOf('.') > 0
                 ? null : keptSchema();
-        return writer.append(tableName(schema == null ? t.name() : schema + "." + t.name(), t.quoting()))
-                .append(t.call() ? "()" : "");
+        String rows = standsIn.apply(t);
+        return writer.append(rows != null ? "(" + rows + ")" : tableName(schema == null ? t.name() : schema + "." + t.name(),
+                t.quoting())).append(t.call() ? "()" : "");
+    }
+
+    /** The query written in a table's place, or null where it is read by its name. */
+    private java.util.function.Function<SqlSource.Table, @com.legend.base.Nullable String> standsIn = t -> null;
+
+    /** What {@code work} writes where each table that {@code standsIn} gives a query for is read as that query's rows. */
+    final <T> T standingIn(java.util.function.Function<SqlSource.Table, @com.legend.base.Nullable String> standsIn,
+            java.util.function.Supplier<T> work) {
+        var previous = this.standsIn;
+        this.standsIn = standsIn;
+        try {
+            return work.get();
+        } finally {
+            this.standsIn = previous;
+        }
     }
 
     /** A CTE's name, at its head and wherever a {@link SqlSource.Cte} reads it: as written. A dialect whose unquoted

@@ -13,8 +13,8 @@ import java.util.stream.Stream;
 
 /** {@link DeployedViews} on DuckDB: a view, and for a function a table macro. Making either is undone with its
  *  transaction. A name is read in any case. A macro says no columns and no types: its columns are those of a
- *  call, and a parameter's type is the one its text, as DuckDB writes it, casts it to. What was there before a deploy stays
- *  in two variables of its session. */
+ *  call, and a parameter's type is the one its text, as DuckDB writes it, casts it to. What was there before a deploy, and
+ *  what would be after it, stay in variables of its session. */
 final class DuckDbDeployedViews extends DeployedViews {
 
     /** The views and the table macros of the database a session is on: each one's schema, name, comment and kind, and a
@@ -30,6 +30,9 @@ final class DuckDbDeployedViews extends DeployedViews {
 
     /** What there is of the names a deploy makes, before it makes one. */
     private static final String BEFORE = "legend_lite_before";
+
+    /** The columns and the parameters of what a deploy makes, once it is made or tried. */
+    private static final String AFTER = "legend_lite_after";
 
     /** A comment that ends in an access point's mark; its one group is the access point's path. */
     private static final String MARKED = "'\\(access point ([^ ]+), deployed by legend-lite\\)$'";
@@ -112,10 +115,36 @@ final class DuckDbDeployedViews extends DeployedViews {
 
     @Override
     public List<RenderedStatement> typesHeld(List<Made> made) {
+        return Stream.concat(typesKept(made).stream(), typesAsked(made, List.of()).stream()).toList();
+    }
+
+    /** The statements that keep the types of what there is of {@code made}. */
+    private List<RenderedStatement> typesKept(List<Made> made) {
         String m = named(made);
-        return List.of(asking(m), raising(() -> refused(its(made), "SELECT n.which, greatest(n.place, " + Wrong.PARAMETERS.place
-                + ") AS place FROM (" + columns(m) + ") AS n JOIN " + before() + " ON b.which = n.which WHERE list_filter(b.columns,"
-                + " lambda c: c.place = n.place)[1].t <> n.t", Wrong.PARAMETERS)));
+        return List.of(asking(m), sent("SET VARIABLE " + AFTER + " = (SELECT list({'which': which, 'place': place, 't': t}) FROM ("
+                + columns(m) + "))"));
+    }
+
+    @Override
+    public String tried(List<Made> made, List<WillBe> tables) {
+        return asTheyWillBe(tables, () -> Stream.of(Stream.of("BEGIN TRANSACTION"), schemas(made).stream().map(s ->
+                "CREATE SCHEMA IF NOT EXISTS " + dialect.storedName(s, false)), made.stream().flatMap(m -> making(m).stream()).map(
+                        RenderedStatement::sql), typesKept(made).stream().map(RenderedStatement::sql), Stream.of("ROLLBACK")).flatMap(
+                                s -> s).map(s -> s.endsWith(";") ? s : s + ";").collect(Collectors.joining("\n")));
+    }
+
+    /** {@inheritDoc} Those that {@link #tried} kept. */
+    @Override
+    public List<RenderedStatement> typesAsked(List<Made> made, List<WillBe> tables) {
+        return List.of(raising(() -> refused(its(made), "SELECT n.which, greatest(n.place, " + Wrong.PARAMETERS.place + ") AS place"
+                + " FROM (SELECT unnest(getvariable('" + AFTER + "'), max_depth := 2)) AS n JOIN " + before() + " ON b.which = n.which"
+                + " WHERE list_filter(b.columns, lambda c: c.place = n.place)[1].t <> n.t", Wrong.PARAMETERS)));
+    }
+
+    /** {@inheritDoc} DuckDB takes a name in any case, quoted or not. */
+    @Override
+    String place(SqlDdl.CreateTable table) {
+        return super.place(table).toLowerCase(Locale.ROOT);
     }
 
     /** The type that {@code written}, a macro's text, casts its parameter {@code p} to, or no value where it does not read
@@ -127,8 +156,9 @@ final class DuckDbDeployedViews extends DeployedViews {
     }
 
     @Override
-    public String answer(List<Made> made, List<Unmade> unmade, List<String> schemas, List<SqlDdl.CreateTable> tables) {
-        List<String> rows = known(made, unmade, c -> c);
+    public String answer(List<Made> made, List<Unmade> unmade, List<Behind> behind, List<String> schemas,
+            List<SqlDdl.CreateTable> tables) {
+        List<String> rows = known(made, unmade, behind, c -> c);
         String path = "regexp_extract(o.c, " + MARKED + ", 1)";
         rows.add(row(rows.size(), path, "o.s || '.' || o.n", "'left over ' || o.k", c -> c) + " FROM " + HELD
                 + " AS o WHERE lower(o.s) IN (" + lowered(schemas.stream()) + ") AND regexp_matches(o.c, " + MARKED + ") AND "

@@ -36,7 +36,6 @@ import com.legend.sql.SqlType;
 import com.legend.sql.SqlUnion;
 import com.legend.sql.dialect.BatchLanding;
 import com.legend.sql.dialect.DeployedViews;
-import com.legend.sql.dialect.LandingInSteps;
 import com.legend.sql.dialect.RaiseSite;
 import com.legend.sql.dialect.RenderedStatement;
 import com.legend.sql.dialect.SqlDialect;
@@ -113,39 +112,58 @@ public final class AccessPointPlanner {
                 null), dialect);
         DeployedTables tables = new DeployedTables(ctx, deployment, dialect, target);
         unmade.addAll(tables.leftOut());
-        if (views == null) {
-            List<ExecutionPlan.Node> steps = new ArrayList<>(tables.steps());
-            steps.add(answering(PlanMaker.sql(leftOut(unmade), dialect, target)));
-            return ExecutionPlan.writing(List.of(), new ExecutionPlan.Sequence(tables.first(), steps, List.of()));
-        }
+        // what is committed a statement at a time, and what is sent in the one transaction after
+        List<ExecutionPlan.Node> alone = new ArrayList<>();
+        List<ExecutionPlan.Node> steps = new ArrayList<>();
+        List<ExecutionPlan.Node> asking = tables.alone() ? alone : steps;
         String whole = "the deployment " + deployment;
         Asked asked = new Asked(whole, names.database, dialect, target);
-        List<ExecutionPlan.Effect> first = new ArrayList<>();
-        List<ExecutionPlan.Node> steps = new ArrayList<>();
-        // what is deployed is asked before anything no transaction undoes, and else once a second deploy has waited
-        if (!(landing instanceof LandingInSteps)) {
-            steps.addAll(asked.checks(made, () -> views.asked(made)));
-        } else if (!tables.first().isEmpty()) {
-            first.addAll(asked.sent(made, () -> views.asked(made)));
+        if (views == null) {
+            asking.addAll(tables.asked());
+            asking.addAll(tables.made());
+            steps.add(answering(PlanMaker.sql(leftOut(unmade), dialect, target)));
+            return planned(alone, steps);
         }
-        first.addAll(tables.first());
-        steps.addAll(tables.steps());
-        if (landing instanceof LandingInSteps && tables.first().isEmpty()) {
+        if (tables.undone()) {
+            // what is deployed is asked once a second deploy has waited for the first
+            steps.addAll(tables.made());
             steps.addAll(asked.checks(made, () -> views.asked(made)));
+        } else {
+            // nothing undoes what is made from here on, so everything is asked before that
+            asking.addAll(asked.checks(made, () -> views.asked(made)));
+            asking.addAll(tables.asked());
+            String tried = made.isEmpty() ? null : written(whole, names.database, () -> views.tried(made, tables.willBe()));
+            if (tried != null) {
+                asking.add(PlanMaker.script("the access points tried", tried, dialect, target));
+            }
+            asking.addAll(asked.checks(made, () -> views.typesAsked(made, tables.willBe())));
+        }
+        if (tables.alone()) {
+            alone.addAll(tables.made());
         }
         for (String schema : DeployedViews.schemas(made)) {
             steps.add(sent("a schema's making", landing.whereMissing(new SqlDdl.CreateSchema(schema, false)), target));
         }
-        List<DeployedViews.Made> asking = DeployedViews.askingTheirReader(made);
-        steps.addAll(asked.checks(asking, () -> views.readerTold(asking)));
-        steps.addAll(asked.checks(made, () -> views.typesAsked(made)));
+        List<DeployedViews.Made> askingTheirReader = DeployedViews.askingTheirReader(made);
+        steps.addAll(asked.checks(askingTheirReader, () -> views.readerTold(askingTheirReader)));
+        if (!tables.undone() && !tables.alone()) {
+            steps.addAll(tables.made());
+        }
         for (DeployedViews.Made its : made) {
             steps.addAll(asked.sent("the access point " + its.path(), () -> views.making(its)));
         }
-        steps.addAll(asked.checks(made, () -> views.typesHeld(made)));
+        if (tables.undone()) {
+            steps.addAll(asked.checks(made, () -> views.typesHeld(made)));
+        }
         steps.add(answering(PlanMaker.sql(new RenderedStatement(written(whole, names.database, () -> views.answer(made, unmade,
-                schemas, tables.all())), List.of()), dialect, target)));
-        return ExecutionPlan.writing(List.of(), new ExecutionPlan.Sequence(first, steps, List.of()));
+                tables.behind(), schemas, tables.all())), List.of()), dialect, target)));
+        return planned(alone, steps);
+    }
+
+    /** A plan of {@code alone}, each committed by itself, then {@code steps} in one transaction. */
+    private static ExecutionPlan planned(List<ExecutionPlan.Node> alone, List<ExecutionPlan.Node> steps) {
+        return ExecutionPlan.writing(List.of(), new ExecutionPlan.Sequence(alone.stream().map(n -> n instanceof ExecutionPlan.Check c
+                ? new ExecutionPlan.Effect(c.sql()) : (ExecutionPlan.Effect) n).toList(), steps, List.of()));
     }
 
     /** How the statements that a database's own views and functions take are the plan's. */

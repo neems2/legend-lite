@@ -206,4 +206,10 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
             super(HistoryLoadsDuckDbTest.this, 8);
         }
     }
+
+    /** {@inheritDoc} A text's column has no length here. */
+    @Override
+    boolean tellsALongerTextApart() {
+        return false;
+    }
 }
