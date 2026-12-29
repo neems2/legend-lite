@@ -189,17 +189,21 @@ public abstract class DeployedViews {
     }
 
     /** One of a name a deploy makes, as a refusal says it: its access point's path, its name, its kind and its columns, and
-     *  what takes away the one that is there: of its kind and its parameters, of the other kind, and of other parameters. */
+     *  what takes away the one that is there: of its kind and its parameters, of the other kind, and of other parameters; and
+     *  what takes away every function of its deployment. */
     record Its(String path, String name, String kind, List<String> columns, String dropped, String otherDropped,
-            String calledOtherwiseDropped) {
+            String calledOtherwiseDropped, String everyDropped) {
     }
 
     final List<Its> its(List<Made> made) {
+        // by their names alone, since an earlier one's parameters may be others; not each may be there yet
+        List<String> functions = made.stream().filter(m -> m.parameters() != null).map(this::named).toList();
+        String every = "DROP FUNCTION " + (functions.size() > 1 ? "IF EXISTS " : "") + String.join(", ", functions);
         return made.stream().map(m -> {
             boolean view = m.parameters() == null;
             String otherwise = dropped(m, null);
             return new Its(m.path(), heldName(m), m.kind(), m.text().answers(), view ? viewDropped(m) : dropped(m, called(m)),
-                    view ? otherwise : viewDropped(m), otherwise);
+                    view ? otherwise : viewDropped(m), otherwise, every);
         }).toList();
     }
 
@@ -218,11 +222,12 @@ public abstract class DeployedViews {
     }
 
     /** The text that raises the first refusal of {@code found}, a relation of {@code which}, the place of one in {@code
-     *  its}, and {@code place}: one of {@code wrong}, or a column's ({@link Wrong}). */
+     *  its}, and {@code place}: one of {@code wrong}, or a column's ({@link Wrong}). What is somebody else's is told before all
+     *  else, so that no refusal gives a statement that takes it away. */
     final String refused(List<Its> its, String found, Wrong... wrong) {
         return "SELECT CASE f.which" + IntStream.range(0, its.size()).mapToObj(i -> " WHEN " + i + " THEN " + refusal(its.get(i),
                 "f.place", wrong)).collect(Collectors.joining()) + " ELSE NULL END FROM (" + found
-                + " ORDER BY which, place LIMIT 1) AS f";
+                + " ORDER BY CASE WHEN place = " + Wrong.TAKEN.place + " THEN 0 ELSE 1 END, which, place LIMIT 1) AS f";
     }
 
     /** The refusal of {@code its} that {@code place} says, or no value where that is none. */
@@ -233,7 +238,7 @@ public abstract class DeployedViews {
                 case TAKEN -> raise(RaiseKind.DEPLOYED_NAME_TAKEN, its.path(), its.name());
                 case KIND -> raise(RaiseKind.DEPLOYED_KIND_CHANGED, its.path(), its.name(), its.otherDropped(),
                         its.kind().equals("view") ? "function" : "view", its.kind());
-                case FORM -> raise(RaiseKind.DEPLOYED_FORM_OLD, its.path(), its.name());
+                case FORM -> raise(RaiseKind.DEPLOYED_FORM_OLD, its.path(), its.name(), its.everyDropped());
                 case PARAMETERS -> raise(RaiseKind.DEPLOYED_PARAMETERS_CHANGED, its.path(), its.name(),
                         its.calledOtherwiseDropped());
             });

@@ -266,7 +266,7 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
     { arity: 4, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s with a column that the model does not give any more (it gives %4$s): a deployed data product only gains columns, so leave this one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again: whoever reads it loses it', slots: [], shape: 'TEMPLATE' },
   ],
   DEPLOYED_FORM_OLD: [
-    { arity: 2, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s by an earlier legend-lite, in a form that the database turns into no other: drop that function by hand, once, and deploy again', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s by an earlier legend-lite, in a form that the database turns into no other: have %3$s run, which is every function of this deployment, and deploy again: whoever reads one loses it, until they are given the right again', slots: [], shape: 'TEMPLATE' },
   ],
   FUNCTIONS_ARE_EVERYBODYS: [
     { arity: 1, emptySlot: -1, template: 'everybody may call each new function of the account that deploys here, so none is made (%1$s): an administrator runs ALTER DEFAULT PRIVILEGES FOR ROLE <that account> REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC in this database, once', slots: [], shape: 'TEMPLATE' },

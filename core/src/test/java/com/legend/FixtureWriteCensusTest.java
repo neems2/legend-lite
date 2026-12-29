@@ -184,7 +184,7 @@ class FixtureWriteCensusTest {
      *  (DeployedAccessPointsDuckDbIcebergTest, 1). 1010 -> 1011 (2026-12-29, a deployed data product only grows,
      *  docs/designs/2026-12-28-who-makes-and-who-loads.md): a deploy on Postgres is refused where everybody may call the
      *  functions that its account makes, which an administrator turns off once for the account and no model says
-     *  (DeployedAccessPointsPostgresTest, 1 -> 2, for the shared deployment cases too). */
+     *  (testbackend.TestBackends, 1, for the deploy tests and the shared deployment cases). */
     private static final int CEILING = 1011;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
@@ -221,8 +221,7 @@ class FixtureWriteCensusTest {
             // 2026-12-28: the reader's own sign-in to the catalog (the ceiling's note)
             Map.entry("core/src/test/java/com/legend/exec/DeployedAccessPointsDuckDbIcebergTest.java", 1),
             Map.entry("core/src/test/java/com/legend/exec/DeployedAccessPointsDuckDbTest.java", 2),
-            // 1 -> 2, 2026-12-29: who may call the functions the test's account makes (the ceiling's note)
-            Map.entry("core/src/test/java/com/legend/exec/DeployedAccessPointsPostgresTest.java", 2),
+            Map.entry("core/src/test/java/com/legend/exec/DeployedAccessPointsPostgresTest.java", 1),
             // 2026-12-24, the same step: 7 with the stranger's session, which sets what a session of lite's sets another
             // way, puts lite's own back and takes its date forms off again (the ceiling's note)
             // 7 -> 6 (2026-12-25, a Snowflake session of lite's names its date and time formats): other settings are
@@ -377,6 +376,8 @@ class FixtureWriteCensusTest {
             Map.entry("core/src/test/java/com/legend/sql/dialect/SqlWriterTest.java", 2),
             Map.entry("core/src/test/java/com/legend/sql/dialect/TempTableAsTest.java", 2),
             Map.entry("core/src/test/java/com/legend/testbackend/PostgresBackend.java", 2),
+            // 2026-12-29: who may call the functions that a deploy makes (the ceiling's note)
+            Map.entry("core/src/test/java/com/legend/testbackend/TestBackends.java", 1),
             Map.entry("core/src/test/java/com/legend/testcases/CypherParity.java", 4),
             // (testcases/IqParity.java, 1: 0 since 2026-12-15, PR #314, the tests' contract -- the IQ corpus's seed is a
             // typed fixture load, as the #TS tests' are)

@@ -34,21 +34,15 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
     }
 
     /** The connection names no user, so its driver signs in as the account this test runs as: the server's own, which
-     *  the target's {@code user.name} says. An administrator has said that not everybody may call each function it makes. */
+     *  the target's {@code user.name} says. */
     @Override
     Db database() {
-        databases.add(TestBackends.of(DatabaseType.Postgres).openWorkspaceSession());
+        databases.add(TestBackends.postgresToDeployOn());
         String name = server().texts("SELECT current_database()").getFirst().getFirst();
-        notEverybodyCalls(server());
         String body = "type: Postgres; specification: Static { name: '" + name + "'; host: '127.0.0.1'; port: "
                 + EmbeddedPostgres.shared().port() + "; }; auth: Test;";
         names.put(body, name);
         return new Db(body, "t", null);
-    }
-
-    /** As an administrator says of the functions that this account makes. */
-    static void notEverybodyCalls(Fixture server) {
-        server.execute("ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC");
     }
 
     @Override
@@ -209,7 +203,9 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
         assertEquals(p.lines(FIRST_SAID), p.deploy());
     }
 
-    /** A function in the form an earlier lite made is refused by name, and once it is dropped by hand a deploy makes it. */
+    /** Functions in the form an earlier lite made are refused by the first one's name, with the one statement that takes away
+     *  all of them, and once it is run a deploy makes each. Where somebody else has a function of one's name, that is what is
+     *  said, and no statement that would take theirs away. */
     @Test
     void aFunctionOfAnEarlierFormIsRefusedByName() throws Exception {
         Project p = new Project(database(), "one: LH(n: Integer[1]|#I{%1$s::Trades.TRADE}#->latest()->filter(t|$t.ID <= $n)"
@@ -217,16 +213,24 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
                 + "->select(~[ID, VENUE]))");
         p.load(TRADES);
         p.change("CREATE SCHEMA t__desk");
-        for (String its : List.of("one(n BIGINT) RETURNS TABLE(id BIGINT)", "two(n BIGINT) RETURNS TABLE(id BIGINT, venue VARCHAR)")) {
+        String every = "DROP FUNCTION IF EXISTS t__desk.one, t__desk.two";
+        // one of them and then both, the second of other parameters than the model's
+        for (String its : List.of("two(n BIGINT, m BIGINT) RETURNS TABLE(id BIGINT, venue VARCHAR)", "one(n BIGINT) RETURNS TABLE(id BIGINT)")) {
             String name = its.substring(0, 3);
             p.change("CREATE FUNCTION t__desk." + its + " LANGUAGE sql BEGIN ATOMIC SELECT 7" + (name.equals("two") ? ", 'x'" : "")
-                    + "; END", "COMMENT ON FUNCTION t__desk." + name + " IS '(access point t::Desk." + name
-                            + ", deployed by legend-lite)'");
+                    + "; END");
+            refused("the access point t::Desk." + name + " is deployed as t__desk." + name + ", and something of that name is there"
+                    + " that legend-lite did not deploy for it: it is left as it was", p::deploy);
+            p.change("COMMENT ON FUNCTION t__desk." + name + " IS '(access point t::Desk." + name + ", deployed by legend-lite)'");
             refused("the access point t::Desk." + name + " is deployed as t__desk." + name + " by an earlier legend-lite, in a form"
-                    + " that the database turns into no other: drop that function by hand, once, and deploy again", p::deploy);
-            assertEquals(List.of("7"), read(p, UTC, "SELECT ID FROM " + p.deployed(name) + "(1)"));
-            p.change("DROP FUNCTION t__desk." + name);
+                    + " that the database turns into no other: have " + every + " run, which is every function of this deployment, and"
+                    + " deploy again: whoever reads one loses it, until they are given the right again", p::deploy);
+            assertEquals(List.of("7"), read(p, UTC, "SELECT ID FROM " + p.deployed(name) + (name.equals("two") ? "(1, 2)" : "(1)")));
         }
+        p.change("COMMENT ON FUNCTION t__desk.two IS NULL");
+        refused("the access point t::Desk.two is deployed as t__desk.two, and something of that name is there that legend-lite did"
+                + " not deploy for it: it is left as it was", p::deploy);
+        p.change(every);
         p.deploy();
         assertEquals(List.of("1", "2"), p.read(UTC, "ID", p.deployed("two") + "(2)"));
     }

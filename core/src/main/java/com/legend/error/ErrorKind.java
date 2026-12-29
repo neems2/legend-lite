@@ -240,9 +240,10 @@ public enum ErrorKind implements ErrorCode {
     /** [the access point, the name, what takes it away, the columns the model gives]: lite's own. */
     DEPLOYED_COLUMN_LOST(Form.of(4, "the access point %1$s is deployed as %2$s with a column that the model does not give any"
             + " more (it gives %4$s)" + ErrorKind.ONLY_GROWS)),
-    /** [the access point, the name]: lite's own. */
-    DEPLOYED_FORM_OLD(Form.of(2, "the access point %1$s is deployed as %2$s by an earlier legend-lite, in a form that the"
-            + " database turns into no other: drop that function by hand, once, and deploy again")),
+    /** [the access point, the name, what takes away every function of its deployment]: lite's own. */
+    DEPLOYED_FORM_OLD(Form.of(3, "the access point %1$s is deployed as %2$s by an earlier legend-lite, in a form that the"
+            + " database turns into no other: have %3$s run, which is every function of this deployment, and deploy again:"
+            + " whoever reads one loses it, until they are given the right again")),
     /** [the access points]: lite's own. */
     FUNCTIONS_ARE_EVERYBODYS(Form.of(1, "everybody may call each new function of the account that deploys here, so none is"
             + " made (%1$s): an administrator runs ALTER DEFAULT PRIVILEGES FOR ROLE <that account> REVOKE EXECUTE ON"
