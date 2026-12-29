@@ -479,9 +479,11 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
             String n = kind.equals("PARQUET") ? "Last, First" : "N";
             Project p = new Project(database, "t::" + kind, "Snapshot<" + file.getValue() + "> writeMode=BatchMilestoned", "[ T_"
                     + kind + "( ID: BigInt[1], '" + n + "': BigInt ) pk=[ ID ]; ]", "");
+            // and it has one more, which the load says it does not read
+            String unread = kind.equals("PARQUET") ? ",\"ID, x\"" : "";
             String at = put(p, file.getKey(), "alice=40LITE.TEST/a day's/");
-            assertEquals(List.of("T_" + kind + ",1,false,2,2,0,0"), p.loadAt("one", "T_" + kind, at), at);
-            assertEquals(List.of("T_" + kind + ",2,false,2,0,0,0"), p.loadAt("two", "T_" + kind, at), at);
+            assertEquals(List.of("T_" + kind + ",1,false,2,2,0,0" + unread), p.loadAt("one", "T_" + kind, at), at);
+            assertEquals(List.of("T_" + kind + ",2,false,2,0,0,0" + unread), p.loadAt("two", "T_" + kind, at), at);
             assertEquals(List.of("1,10,1", "2,20,1"), p.rows("SELECT id, \"" + n.toUpperCase(Locale.ROOT)
                     + "\", lake_in_id FROM t_" + kind + " ORDER BY 1"), at);
         }
@@ -505,7 +507,7 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
         parquet.loadAt("one", "P", day + "comma.parquet");
         csv.loadAt("one", "C", day + "one.csv");
         toAWriter(parquet);
-        assertEquals(List.of("P,2,false,2,0,0,0"), parquet.loadAt("two", "P", day + "comma.parquet"));
+        assertEquals(List.of("P,2,false,2,0,0,0,\"ID, x\""), parquet.loadAt("two", "P", day + "comma.parquet"));
         assertEquals(List.of("C,2,false,2,0,1,0"), csv.loadAt("two", "C", day + "two.csv"));
     }
 
