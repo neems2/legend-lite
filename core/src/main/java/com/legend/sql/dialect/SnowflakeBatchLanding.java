@@ -471,10 +471,11 @@ class SnowflakeBatchLanding extends LandingInOneText {
 
     /** What declares {@code name} in a lane's text with the value that it has as the lane begins. */
     private String passed(String name, String type) {
-        String value = type.equals("TIMESTAMP_NTZ") ? "TO_VARCHAR(:" + name + ", 'YYYY-MM-DD\"T\"HH24:MI:SS.FF9')"
+        String value = type.equals("TIMESTAMP_NTZ") ? "TO_VARCHAR(:" + name + ", 'YYYY-MM-DD HH24:MI:SS.FF9')"
                 : "TO_VARCHAR(:" + name + ")";
+        String quote = literal("'");
         return literal(name + " " + type + " DEFAULT ") + " || COALESCE(" + (type.equals("INTEGER") ? value
-                : " || " + value + " || ") + ", 'NULL') || '; ' || ";
+                : quote + " || " + value + " || " + quote) + ", 'NULL') || '; ' || ";
     }
 
     /** {@code sent} taken away: it, and no other whose name begins as its own does. Where the session may not delete there
