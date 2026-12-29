@@ -252,6 +252,7 @@ meta::relational::tests::postProcessor::filterPushDown::testPushFiltersDownToJoi
 meta::relational::tests::postProcessor::testDb2ColumnRename
 meta::relational::tests::postProcessor::testPostProcessTransformJoinOp
 meta::relational::tests::projection::exists::testSimpleExists
+meta::relational::tests::projection::filter::testChainedFiltersQuery
 meta::relational::tests::projection::filter::testFilterAfterJoinInRelation
 meta::relational::tests::projection::filter::testFilterAfterJoinInRelationWithExtendedPrimitives
 meta::relational::tests::projection::qualifier::testQualifierFunctionConsistencyWithDataTypeProperty

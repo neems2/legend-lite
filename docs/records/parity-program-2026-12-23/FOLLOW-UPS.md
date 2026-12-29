@@ -80,8 +80,8 @@ where `projection_pullup` is: `DuckDatabase`, `DuckDbHostOperations`, `python/le
 **A test of a list, where there is nothing in the list.** It is nothing in place of false, so an object is left out that Pure
 keeps. With `T` for `$x.pets->filter(t|$t.age > 3).pn == 'rex'`, of somebody none of whose pets the filter keeps:
 
-- `!T`, `!=` in place of `==`, and `T == false`: right since #751 (`SyntheticHeads.FilterCtx.beneathNot`,
-  `Questions.listWhere`).
+- `!T`, `!=` in place of `==`, and `T == false`: right since #751, behind any number of filters
+  (`SyntheticHeads.FilterCtx.beneathNot`, `Questions.listWhere`; register `not-equal-behind-two-filters`).
 - `eq(T, false)`, `T->in([false])`, `T->toString() == 'false'`, `xor(T, true)`, and `T` compared with another
   test; a list that nothing filters has this fault too. Two such
   values that are both missing are not equal. In a sort by `T` the object comes last. As a column, or in a tree, `T` is null.
@@ -99,7 +99,7 @@ since #665 where no line works a value out; before it `T` was right there and `!
 Several lists put together, a merged class's sets or two that the query puts together, are answered as one of them is, so
 wrong in a table where that is wrong; a fetch of them is refused whatever the lines (`ListsTogether.ofEachObject` asks each
 list for a fetch of no property: that goes with the fix). Where two steps are filtered,
-`$x.os->filter(…).qs->filter(…).nm != 'a'`, legend-engine makes the first filter a condition of the row, and the fix does too.
+`$x.os->filter(…).qs->filter(…).nm != 'a'`, the answer is Pure's, as in a table (register `not-equal-behind-two-filters`).
 
 **What a source's objects have, where the source is itself mapped in Pure.** Lost by #665, and wrong with no error; step 2's
 JSON part takes it, which changes the same check (`ClassSources.given`). With `*t::O[o1]: Pure { i: … }`,
@@ -122,8 +122,7 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
   `$x.pets->isDistinct()`.
 - A function of each value of a list sorted, cut, without its repeats or of an optional object, asked for one value
   (`$x.pets.pn->sort()->map(v|$v + '!')->joinStrings(',')`, `…->distinct()->map(…)->or()`): refused, "class query under
-  TypedMap". Of 2,640 questions drawn at random on 2026-12-29, 334 are not answered, 99 of them for this, the most of any;
-  `exists(…)` and `forAll(…)` of the same lists answer. The rows of values are to be mapped as a class's are.
+  TypedMap"; `exists(…)` and `forAll(…)` of the same lists answer. The rows of values are to be mapped as a class's are.
 - A list shown a row each where the optional object it is asked of is another's than the list's
   (`$x.boss->map(b|if($b.id > 1, |$b.pets.pn, |$x.pets.pn))`): an internal error ("IsolationWall"); asked for one value it answers.
 - The one value of another object sorted and then cut, `$x.boss.nick->sort()->take(1)->size()`: an internal error
@@ -131,8 +130,14 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
 - Refused by name since #751, wrong with no error before it: a list cut short or without its repeats, and two lists put
   together, SHOWN a row each (`$x.pets.pn->distinct()`, `$x.tags->sort()->take(2)`, `$x.tags->concatenate('z')`,
   `$x.pets.pn->concatenate($x.pets->filter(…).pn)`). Asked for
-  one value (`joinStrings`, `size`) each answers. The rows are to be planned as a list of each person's own and joined to the
-  person: that is a design of its own.
+  one value (`joinStrings`, `size`) each answers. A list of objects cut or without its repeats is refused the same way. The
+  rows are to be planned as a list of each person's own and joined to the person: that is a design of its own. Of 2,960
+  questions drawn at random on 2026-12-29, 559 are not answered, more than half of them for this.
+- Refused by name since #751, where `main` left the condition out or asked it of the wrong object: a filter whose condition is
+  of an object more than one step before it, other than the row's own
+  (`P.all().staff->map(x|$x.boss->map(b|$b.tags->filter(t|$x.age > 45).t))`: "has no application site yet"); and on an
+  association mapping a condition that takes a step of its own, `$x.staff.pets->filter(p|$x.boss.age < 35)` ("nested navigation
+  'boss.age' inside an exists/isEmpty predicate", `main`'s too).
 - Refused: `$x.pets->sortBy(…).pn`; `$x.pets->last().pn` and `$x.pets->at(0).pn`; `$x.pets.pn->filter(…)` as rows;
   `$x.nick->concatenate('z')->filter(…)`;
   `P.all()->distinct().pets->…`.
@@ -234,7 +239,7 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
 - At a root, what a step after a sort or a cut leads to comes in no stated order.
 
 **The tests.** The 5,713 copied stress services (a Pure mapping put in front of each) and the 5,100 random questions are not
-in the repository. They found most of this page, and are worth keeping as tests. 193 questions of lists drawn at random, each
+in the repository. They found most of this page, and are worth keeping as tests. 456 questions of lists drawn at random, each
 with Pure's answer, are (`core/src/test/resources/list-questions/`, `ListQuestionsTest`).
 
 ## 3. Computed properties of an object that is not there

@@ -852,9 +852,12 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   column gives a firm a row for each value of the list it is, and one empty row where that has none; so does
   `$f.nick->map(n|$f.tags.name)`, a list for a firm that has a nick. legend-engine joins every list written, and gives a firm
   a row for each value of one list by each of the other's.
+- **`!=` behind two filters** (register `not-equal-behind-two-filters`):
+  `$f.people->filter(p|$p.age > 60).tags->filter(t|$t.kind == 'a').name != 'x'` holds for a firm that has nobody over 60, as
+  behind one filter it does in both. legend-engine leaves that firm out.
 - **The first object** (`$f.people->first().name`) is one row's, the same for each value read of it: the least by the sort
   written before it, and then by the table's primary key.
-- **Measured:** legend-engine 4.145.0, 2026-12-24 and 2026-12-29, and seven of its own tests, listed in the rows.
+- **Measured:** legend-engine 4.145.0, 2026-12-24 and 2026-12-29, and eight of its own tests, listed in the rows.
 
 ### 71. A function of an object that is not there answers nothing (ruled by the user, 2026-12-25; register `function-of-a-missing-object`)
 - **You write** a function of an object some rows do not have: `$p.boss->map(b|$b.first + ' ' + $b.last)`.

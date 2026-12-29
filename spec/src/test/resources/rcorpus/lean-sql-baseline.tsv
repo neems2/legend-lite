@@ -205,7 +205,7 @@ corpus	DuckDB	meta::relational::tests::projection::concatenate::tdsQueries	4	120
 corpus	DuckDB	meta::relational::tests::projection::drop	8	1243	27816	9	0	0
 corpus	DuckDB	meta::relational::tests::projection::enumeration	18	4260	97764	3	0	0
 corpus	DuckDB	meta::relational::tests::projection::exists	6	2270	41684	10	33	0
-corpus	DuckDB	meta::relational::tests::projection::filter	9	2461	64314	9	0	0
+corpus	DuckDB	meta::relational::tests::projection::filter	9	2410	63246	9	0	0
 corpus	DuckDB	meta::relational::tests::projection::filter::dates	1	160	3162	0	0	0
 corpus	DuckDB	meta::relational::tests::projection::filter::dates::adjust	2	441	7662	0	0	0
 corpus	DuckDB	meta::relational::tests::projection::filter::dates::firstDay	7	847	19047	0	0	0
@@ -518,7 +518,7 @@ corpus	H2	meta::relational::tests::projection::concatenate::tdsQueries	4	1372	30
 corpus	H2	meta::relational::tests::projection::drop	8	1387	32192	9	0	0
 corpus	H2	meta::relational::tests::projection::enumeration	18	4564	107570	3	0	0
 corpus	H2	meta::relational::tests::projection::exists	6	2426	45062	10	33	0
-corpus	H2	meta::relational::tests::projection::filter	8	2334	59868	8	0	1
+corpus	H2	meta::relational::tests::projection::filter	8	2275	58784	8	0	1
 corpus	H2	meta::relational::tests::projection::filter::dates	0	0	0	0	0	1
 corpus	H2	meta::relational::tests::projection::filter::dates::adjust	2	471	8736	0	0	0
 corpus	H2	meta::relational::tests::projection::filter::dates::firstDay	7	907	22740	0	0	0

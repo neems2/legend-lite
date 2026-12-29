@@ -374,6 +374,7 @@ meta::relational::tests::projection::exists::testSimpleExists
 meta::relational::tests::projection::filter::dates::testDateWithSeconds
 meta::relational::tests::projection::filter::in::H2Test
 meta::relational::tests::projection::filter::testChainedFiltersGet
+meta::relational::tests::projection::filter::testChainedFiltersQuery
 meta::relational::tests::projection::filter::testFilterAfterJoinInRelation
 meta::relational::tests::projection::filter::testFilterAfterJoinInRelationWithExtendedPrimitives
 meta::relational::tests::projection::view::testJoinThroughView

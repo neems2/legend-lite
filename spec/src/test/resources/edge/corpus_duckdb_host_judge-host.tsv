@@ -3850,9 +3850,7 @@ meta::relational::tests::projection::filter::testChainedFiltersGet	2	meta::relat
 meta::relational::tests::projection::filter::testChainedFiltersProject	0	meta::pure::functions::asserts::assertSize	PASS
 meta::relational::tests::projection::filter::testChainedFiltersProject	1	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::projection::filter::testChainedFiltersProject	2	meta::relational::functions::asserts::assertSameSQL	PASS
-meta::relational::tests::projection::filter::testChainedFiltersQuery	0	meta::pure::functions::asserts::assertSize	PASS
-meta::relational::tests::projection::filter::testChainedFiltersQuery	1	meta::pure::functions::asserts::assertEquals	PASS
-meta::relational::tests::projection::filter::testChainedFiltersQuery	2	meta::relational::functions::asserts::assertSameSQL	PASS
+meta::relational::tests::projection::filter::testChainedFiltersQuery	0	meta::pure::functions::asserts::assertSize	FAIL	AssertFailed: expected size: 1, actual size: 4
 meta::relational::tests::projection::filter::testCompressSQLforINFilter	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::projection::filter::testCompressSQLforINFilter2	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::projection::filter::testFilterAfterJoinInRelation	0	meta::relational::functions::asserts::assertSameSQL	FAIL	AssertFailed: assertSameSQL (sql-text, oracle declined: golden execution: Syntax error in SQL statement "select""root"".LEGALNAMEas""name"",""persontable_0"".FIRSTNAMEas""employeeName""[*]fromfirmTableas""root""leftouterjoinpersonTableas""persontable_0""on(""root"".ID=""persontable_0"".FIRMID)where""root"".LEGALNAME='foo'"; SQL statement: | select"root".LEGALNAMEas"name","persontable_0".FIRSTNAMEas"employeeName"fromfirmTableas"root"leftouterjoinpersonTableas"persontable_0"on("root".ID="persontable_0".FIRMID)where"root".LEGALNAME='foo' [42000-214])
