@@ -66,7 +66,7 @@ public final class LandedViews {
     void readBy(String product, TypedSpec body) {
         String deployment = keptBy.get(product);
         if (deployment != null) {
-            views(inlined(specs, List.of(body))).forEach(v -> landedBy.putIfAbsent(v.name(), deployment));
+            views(AccessPointReads.inlined(specs, List.of(body))).forEach(v -> landedBy.putIfAbsent(v.name(), deployment));
         }
     }
 
@@ -114,17 +114,13 @@ public final class LandedViews {
         List<TypedSpec> known = functions.get(view.name());
         if (known == null) {
             try {
-                known = inlined(specs, typed(view));
+                known = AccessPointReads.inlined(specs, typed(view));
             } catch (LegendCompileException | NotImplementedException untyped) {
                 known = List.of();
             }
             functions.put(view.name(), known);
         }
         return known;
-    }
-
-    private static List<TypedSpec> inlined(SpecCompiler specs, List<TypedSpec> body) {
-        return new UserCallInliner(specs, null, inner -> null).inlineBody(body);
     }
 
     /** The views that {@code body} reads. */
@@ -273,18 +269,17 @@ public final class LandedViews {
                     + " would be other rows";
         }
 
-        private static final Map<FunctionId, Afresh> CALLS = new HashMap<>();
-
+        private static final List<FunctionId> TODAY = ids(Pure.AT_DATE_TODAY, Pure.AT_DATE_FIRST_DAY_OF_THIS_MONTH,
+                Pure.AT_DATE_FIRST_DAY_OF_THIS_QUARTER, Pure.AT_DATE_FIRST_DAY_OF_THIS_YEAR);
         /** Those that ask for today where no date is given to them. */
-        private static final Set<FunctionId> OF_A_DATE = new HashSet<>();
+        private static final List<FunctionId> OF_A_DATE = ids(Pure.AT_DATE_MOST_RECENT_DAY_OF_WEEK,
+                Pure.AT_DATE_PREVIOUS_DAY_OF_WEEK);
+        private static final List<FunctionId> NOW = ids(Pure.AT_DATE_NOW);
+        private static final List<FunctionId> WHO = ids(Pure.AT_RUNTIME_CURRENT_USER_ID, Pure.AT_CORE_RUNTIME_CURRENT_USER_ID);
 
-        static {
-            Stream.of(Pure.AT_DATE_TODAY, Pure.AT_DATE_FIRST_DAY_OF_THIS_MONTH, Pure.AT_DATE_FIRST_DAY_OF_THIS_QUARTER,
-                    Pure.AT_DATE_FIRST_DAY_OF_THIS_YEAR).flatMap(List::stream).forEach(f -> CALLS.put(f, DATE));
-            Pure.AT_DATE_NOW.forEach(f -> CALLS.put(f, TIME));
-            Stream.of(Pure.AT_RUNTIME_CURRENT_USER_ID, Pure.AT_CORE_RUNTIME_CURRENT_USER_ID).flatMap(List::stream).forEach(f ->
-                    CALLS.put(f, READER));
-            Stream.of(Pure.AT_DATE_MOST_RECENT_DAY_OF_WEEK, Pure.AT_DATE_PREVIOUS_DAY_OF_WEEK).forEach(OF_A_DATE::addAll);
+        @SafeVarargs
+        private static List<FunctionId> ids(List<FunctionId>... functions) {
+            return Stream.of(functions).flatMap(List::stream).toList();
         }
 
         private static @Nullable Afresh of(TypedSpec n) {
@@ -292,7 +287,8 @@ public final class LandedViews {
                 return null;
             }
             FunctionId f = call.callee().id();
-            return UserCallInliner.isADraw(n) ? DRAW : OF_A_DATE.contains(f) && call.args().size() == 1 ? DATE : CALLS.get(f);
+            return UserCallInliner.isADraw(n) ? DRAW : TODAY.contains(f) || OF_A_DATE.contains(f) && call.args().size() == 1 ? DATE
+                    : NOW.contains(f) ? TIME : WHO.contains(f) ? READER : null;
         }
     }
 }

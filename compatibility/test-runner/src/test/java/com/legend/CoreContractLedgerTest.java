@@ -345,7 +345,10 @@ class CoreContractLedgerTest {
     // 254 -> 252 (2026-12-25, docs/designs/2026-12-25-a-question-is-a-query-of-its-own.md; a shrink): Literals#isConstant
     // and Lets#binding below it are no doors for the tests alone -- the resolver asks by them whether a question's list is
     // a written value (resolver.Questions). Count 9 holds at 1477
-    static final int TEST_ONLY_DOORS = 252;
+    // 252 -> 250 (2026-12-29, docs/designs/2026-12-28-who-makes-and-who-loads.md; a shrink): SqlDialect#script and
+    // SqlDialect#scriptAbort are no doors for the tests alone -- the planner writes a deploy's statements that hold
+    // together as one script (PlanMaker.script). Count 9 holds at 1477
+    static final int TEST_ONLY_DOORS = 250;
 
     static final Set<String> MACHINERY_PACKAGES = Set.of("com.legend.testplan", "com.legend.testexec",
             "com.legend.testexecutionplan", "com.legend.test", "com.legend.testdoor", "com.legend.probe");

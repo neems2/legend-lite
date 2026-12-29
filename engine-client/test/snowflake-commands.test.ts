@@ -400,8 +400,8 @@ describe("a page's commands on Snowflake", () => {
       }
       line += step.sql.statement.split('\n').length + 1;
     }
-    assert.deepEqual(said.filter((words) => words.startsWith('the access point')).map((words) => /^the access point (\S+) is deployed as (\S+?),? (and a view or a function of that name is|with a column of another name or type)/.exec(words)?.slice(1)),
-      ['and a view or a function of that name is', 'with a column of another name or type'].flatMap((why) => [['feed::desk.trades', 'FEED__DESK.TRADES', why], ['feed::Risk.quotes', 'FEED__RISK.QUOTES', why]]));
+    assert.deepEqual(said.filter((words) => words.startsWith('the access point')).map((words) => /^the access point (\S+) is deployed as (\S+), (and something of that name is there|where \S+ has another type)/.exec(words)?.slice(1)),
+      ['and something of that name is there', 'where VENUE has another type'].flatMap((why) => [['feed::desk.trades', 'FEED__DESK.TRADES', why], ['feed::Risk.quotes', 'FEED__RISK.QUOTES', why]]));
   });
 
   it('are stopped in Snowflake too where the page stops them', async () => {

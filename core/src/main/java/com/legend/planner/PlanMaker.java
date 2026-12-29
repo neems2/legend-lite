@@ -233,8 +233,8 @@ public final class PlanMaker {
                 projectDatabase);
         SqlQuery lowered = DataSources.read(EnumValueTables.apply(l.plan()), dialect);
         Staged staged = stagedShared(dialect, lowered, target, 0);
-        ExecutionPlan.Node answer = stampedIfRead(typed(l.root(), staged.statement(), dialect, target),
-                st.reads().ownStamp());
+        ExecutionPlan.Node answer = deployedFirst(stampedIfRead(typed(l.root(), staged.statement(), dialect, target),
+                st.reads().ownStamp()), AccessPointPlanner.columnMissing(l.ctx(), st.accessPoints(), runtime, dialect));
         if (staged.tables().isEmpty()) {
             if (made.isEmpty()) {
                 // the tree typed() handed the dialect for a relation's rows or a value
@@ -440,6 +440,17 @@ public final class PlanMaker {
             }
             default -> throw new IllegalStateException("a stamped " + step.getClass().getSimpleName()
                     + ": only a query's or a check's statement reads its own stamp");
+        };
+    }
+
+    /** {@code answer}, refused as {@code by} says where a column that it reads is not there; as it is where {@code by} is null. */
+    private static ExecutionPlan.Node deployedFirst(ExecutionPlan.Node answer,
+            AccessPointPlanner.@Nullable ColumnMissing by) {
+        return by == null ? answer : switch (answer) {
+            case ExecutionPlan.TdsResult t -> new ExecutionPlan.TdsResult(t.shape(), t.columns(), by.of(t.sql()));
+            case ExecutionPlan.Keyed k -> new ExecutionPlan.Keyed(by.of(k.keys()), k.keysOf(), k.admitted(), k.keyFields(),
+                    k.outputs(), k.perKeyAt(), by.of(k.body()), k.snapshot(), k.maxColumns(), k.shape());
+            default -> answer;
         };
     }
 

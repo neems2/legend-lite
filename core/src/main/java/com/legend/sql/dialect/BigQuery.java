@@ -3310,8 +3310,7 @@ public class BigQuery extends AnsiSqlRenderer {
                     + storedName(cs.schema(), cs.quoted()) + ";";
             case com.legend.sql.SqlDdl.DropSchema ds -> "DROP SCHEMA IF EXISTS " + storedName(ds.schema(), ds.quoted())
                     + " CASCADE;";
-            case com.legend.sql.SqlDdl.CreateView v -> createView(v);
-            case com.legend.sql.SqlDdl.CreateFunction f -> createFunction(f);
+            case com.legend.sql.SqlDdl.Kept k -> throw notRendered(k);
         };
     }
 

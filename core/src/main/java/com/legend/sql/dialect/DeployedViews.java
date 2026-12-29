@@ -27,10 +27,11 @@ import java.util.stream.IntStream;
  * (docs/designs/2026-12-23-access-points-as-views.md): how one is made in place of the one before it, how the database
  * tells lite's own from somebody else's, and what it holds of them. Each has a comment that ends in its access point's
  * {@link #mark}: one of its name without that is somebody else's, refused and never replaced. One of lite's own only
- * grows: what would take away or change what its readers have, a column's name, place or type as the database itself says
- * it, a parameter, its kind, is refused by name, so none is ever dropped, and nothing here gives a right or takes one
- * (docs/designs/2026-12-28-who-makes-and-who-loads.md). The view's and the function's own text is a typed tree its dialect
- * renders ({@link SqlDdl.Kept}). One for each use, as its dialect is.
+ * grows: what would take away or change what its readers have, a column of a name, its type as the database itself says it,
+ * a parameter, its kind, is refused by name, so none is ever dropped, and nothing here gives a right or takes one
+ * (docs/designs/2026-12-28-who-makes-and-who-loads.md). Where a column stands is storage: each keeps the place it has there,
+ * whatever order the model gives, and a new one goes last, where the database makes a view of a text that it works out. What a
+ * view and a function read is a typed tree its dialect renders ({@link SqlDdl.Kept}). One for each use, as its dialect is.
  */
 public abstract class DeployedViews {
 
@@ -116,6 +117,12 @@ public abstract class DeployedViews {
     /** How a statement that reads {@code read} is refused where that is not there, and where its reader may not read it. */
     abstract List<Refusal> refusals(SqlSource.Deployed read);
 
+    /** How the database's words begin where a table lacks a column that a statement reads of it: where lite reads an access point
+     *  from the tables behind it. */
+    public List<String> columnMissing() {
+        return List.of();
+    }
+
     /** {@code read}'s access point, and in brackets what whoever gives rights on it calls it: its name as the database's
      *  catalog holds it, a function's with its parameters' types. */
     final String said(SqlSource.Deployed read) {
@@ -168,8 +175,9 @@ public abstract class DeployedViews {
 
     // ---- what the three share
 
-    /** What is wrong with one that is there, as the number a relation has in its column {@code place}; one above zero is a
-     *  column's place. */
+    /** What is wrong with one that is there, as the number a relation has in its column {@code place}; one above zero is the
+     *  place in the model of a column that has another type there, and the one after the model's last says that a column is
+     *  there which the model has none of. */
     enum Wrong {
         TAKEN(-4), KIND(-3), FORM(-2), PARAMETERS(-1);
 
@@ -210,7 +218,7 @@ public abstract class DeployedViews {
     }
 
     /** The text that raises the first refusal of {@code found}, a relation of {@code which}, the place of one in {@code
-     *  its}, and {@code place}: one of {@code wrong}, or a column's place, the one after its last for one too many. */
+     *  its}, and {@code place}: one of {@code wrong}, or a column's ({@link Wrong}). */
     final String refused(List<Its> its, String found, Wrong... wrong) {
         return "SELECT CASE f.which" + IntStream.range(0, its.size()).mapToObj(i -> " WHEN " + i + " THEN " + refusal(its.get(i),
                 "f.place", wrong)).collect(Collectors.joining()) + " ELSE NULL END FROM (" + found
@@ -235,7 +243,8 @@ public abstract class DeployedViews {
                     its.name(), its.dropped(), its.columns().get(c)));
         }
         return text.append(" WHEN ").append(its.columns().size() + 1).append(" THEN ").append(raise(
-                RaiseKind.DEPLOYED_COLUMN_LOST, its.path(), its.name(), its.dropped())).append(" ELSE NULL END").toString();
+                RaiseKind.DEPLOYED_COLUMN_LOST, its.path(), its.name(), its.dropped(), String.join(", ", its.columns())))
+                .append(" ELSE NULL END").toString();
     }
 
     /** The refusal of {@code asking}, whose reader the database would not tell them. */
@@ -266,14 +275,14 @@ public abstract class DeployedViews {
         return rows(made, facts, m -> true);
     }
 
-    /** What {@code work} writes where each of {@code tables} is read as it will be. */
-    final <T> T asTheyWillBe(List<WillBe> tables, Supplier<T> work) {
+    /** What is written in the place of each of {@code tables}: the rows it will have. */
+    final Function<SqlSource.Table, @Nullable String> asTheyWillBe(List<WillBe> tables) {
         Map<String, String> rows = tables.stream().collect(Collectors.toMap(t -> place(t.table()), WillBe::rows, (one, same) -> one));
-        return dialect.standingIn(t -> {
+        return t -> {
             int dot = t.name().indexOf('.');
             return rows.get(place(new SqlDdl.CreateTable(dot <= 0 ? null : t.name().substring(0, dot), t.name().substring(dot + 1),
                     t.quoting(), List.of(), false)));
-        }, work);
+        };
     }
 
     /** Where {@code table} is, the same for every way that a statement writes its name. */

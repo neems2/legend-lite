@@ -64,7 +64,7 @@ export function raiseIn(message: string): { readonly site?: readonly [number, ..
 export function failure(message: string, sql: string, options: { cause?: unknown }, sites = declaredSites(sql), code?: string): QueryError {
   const raise = raiseIn(message);
   if (raise === undefined) {
-    const told = code === undefined ? undefined : sites?.find((site) => site.codes?.includes(code));
+    const told = sites?.find((site) => site.codes?.some((one) => one === code || message.startsWith(one)));
     // no envelope: the database's own failure, its words verbatim
     if (told === undefined) return new DatabaseError(message, sql, options);
     const operands = [...(told.operands ?? []).slice(0, -1), { string: message }];
@@ -87,8 +87,8 @@ export function failure(message: string, sql: string, options: { cause?: unknown
 export interface RaiseSiteFacts {
   readonly kind: string;
   readonly operands?: readonly Readonly<Record<string, unknown>>[];
-  /** Where the statement raises no token for it: what the database refuses the statement with then; its last operand is then
-   *  the database's words. */
+  /** Where the statement raises no token for it: what the database refuses the statement with then, a code or how its words
+   *  begin; its last operand is then the database's words. */
   readonly codes?: readonly string[];
 }
 

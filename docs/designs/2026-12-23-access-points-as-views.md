@@ -43,9 +43,9 @@ never depends on what is deployed. (Amended 2026-12-29: on Postgres and Snowflak
 4. **Deploying again** replaces each one. Each carries, as its comment, the access point's description and its path, and
    a view or a function of that name without them is somebody else's: it is refused by name, never replaced. A function
    whose parameters have changed is replaced too, not left beside the new one.
-   *Amended 2026-12-29:* a deployed data product only grows: a deploy may change its logic and add columns after its last,
-   and is refused by name where a column is taken away, renamed, moved or of another type, where a function's parameters
-   changed, and where one kind became the other (`2026-12-28-who-makes-and-who-loads.md`, point 3).
+   *Amended 2026-12-29:* a deployed data product only grows: a deploy may change its logic and add columns, and is refused by
+   name where a column is taken away, renamed or of another type, where a function's parameters changed, and where one kind
+   became the other (`2026-12-28-who-makes-and-who-loads.md`, point 3).
 5. **An access point taken out of the model** stays in the database, and the answer lists it as left over.
 6. **All or nothing** on DuckDB and Postgres. On Snowflake each such statement stands by itself: a deploy that breaks
    there leaves the ones before it done, each whole, and running it again finishes it.

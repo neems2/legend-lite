@@ -381,7 +381,15 @@ public final class PeRatchets {
                     + " docs/designs/2026-12-29-lite-reads-a-product-as-it-is-deployed.md): its model of classes over"
                     + " a data product, whose ###Lakehouse ingests, Deployment and ###DataProduct are lite's own"
                     + " declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16"
-                    + " LITE-DESIGN-lakehouse), and whose access point's function is a %s the test fills");
+                    + " LITE-DESIGN-lakehouse), and whose access point's function is a %s the test fills",
+            "own_corpus.rejected:src/test/java/com/legend/compiler/spec/DeployedProductByEditionTest.java and"
+                    + " DeployedViewByEditionTest.java 0 -> 1 each, two new test files (2026-12-29,"
+                    + " docs/designs/2026-12-28-who-makes-and-who-loads.md): the one model of each, whose ###Lakehouse"
+                    + " ingests, Deployment and ###DataProduct are lite's own declared grammar, which legend-engine refuses"
+                    + " (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse), its parts each a %s the test fills",
+            "own_corpus.rejected:src/test/java/com/legend/exec/HistoryViews.java 0 -> 1 (2026-12-29, the same page): its"
+                    + " model of a class over a view that gained a column, whose store includes ###Lakehouse ingests, lite's"
+                    + " own declared grammar, and whose function's body is a %s the test fills");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {

@@ -370,36 +370,9 @@ public class Postgres extends AnsiSqlRenderer {
      *  {@code current_user} is its owner. */
     private static final String ACTING_ROLE = "COALESCE(NULLIF(current_setting('role'), 'none'), session_user)";
 
-    /** {@inheritDoc} One that asks who reads it lets no reader's own function or filter see the rows it hides. */
-    @Override
-    protected String createView(com.legend.sql.SqlDdl.CreateView v) {
-        KeptText body = keptText(v.body(), List.of(), v.raises());
-        return "CREATE OR REPLACE VIEW " + keptName(v.schema(), v.name()) + " " + keptNames(v.columns())
-                + (body.asksItsReader() ? " WITH (security_barrier)" : "") + " AS " + body.sql();
-    }
-
-    /** The view beside the function {@code function}, whose row is the one it answers: Postgres takes a new last column
-     *  of a view in place, and none of a function's own. */
-    static String beside(String function) {
-        return function + " columns";
-    }
-
-    /** {@inheritDoc} Its body is read once, as it is made, so its tables are those found then; it runs with its
-     *  owner's rights, as a view does, so that a reader needs none on the tables behind it. The view {@link #beside} it is
-     *  there by then. */
-    @Override
-    protected String createFunction(com.legend.sql.SqlDdl.CreateFunction f) {
-        // a STABLE one's answer may be read again for the same arguments in a statement; one that draws has another each time
-        String drawn = StatementForms.of(f.body()).functions().stream().anyMatch(com.legend.sql.SqlFn::drawsAfresh) ? "VOLATILE" : "STABLE";
-        return "CREATE OR REPLACE FUNCTION " + keptName(f.schema(), f.name()) + "(" + f.parameters().stream().map(p ->
-                headed(p.name()) + " " + argumentType(p.type())).collect(java.util.stream.Collectors.joining(", "))
-                + ") RETURNS SETOF " + keptName(f.schema(), beside(f.name())) + " LANGUAGE sql " + drawn + " SECURITY DEFINER BEGIN ATOMIC " + keptText(f.body(), f.parameters(), f.raises())
-                        .sql() + "; END";
-    }
-
     /** A parameter's name, in quotes whatever it is: some words name a table's column bare and may name no parameter
      *  ({@code least}, {@code time}, {@code position}). */
-    private String headed(String name) {
+    String headed(String name) {
         String stored = storedName(name, false);
         return stored.startsWith("\"") ? stored : delimited(stored);
     }
