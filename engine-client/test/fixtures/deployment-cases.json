@@ -4444,7 +4444,11 @@
               ]
             }
           },
-          "refused": "the table SLIP has no column VENUE, which the model declares: deploy feed::OfMoreSlips first",
+          "refused": "deploy feed::OfMoreSlips first",
+          "refusedOn": {
+            "Postgres": "the table SLIP has no column VENUE, which the model declares: deploy feed::OfMoreSlips first",
+            "Snowflake": "the table SLIP has no column VENUE, which the model declares: deploy feed::OfMoreSlips first"
+          },
           "tables": [
             {
               "sql": "SELECT CAST(count(*) AS VARCHAR) FROM slip",
@@ -4463,7 +4467,11 @@
               "ingest": "feed::MoreSlipViews"
             }
           },
-          "refused": "the table BY_N has no column MOST, which the model declares: deploy feed::OfMoreSlips first",
+          "refused": "deploy feed::OfMoreSlips first",
+          "refusedOn": {
+            "Postgres": "the table BY_N has no column MOST, which the model declares: deploy feed::OfMoreSlips first",
+            "Snowflake": "the table BY_N has no column MOST, which the model declares: deploy feed::OfMoreSlips first"
+          },
           "tables": [
             {
               "sql": "SELECT CAST(count(*) AS VARCHAR) FROM by_n",
