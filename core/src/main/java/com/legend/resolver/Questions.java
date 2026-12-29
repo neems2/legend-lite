@@ -40,6 +40,9 @@ import com.legend.error.NotImplementedException;
 import com.legend.model.FunctionId;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -572,35 +575,84 @@ final class Questions {
     private TypedSpec asked(TypedSpec q, String of, Set<String> row, Set<String> enclosing) {
         Places places = Places.in(q, placesAround);
         TypedSpec list = listOf(q);
-        TypedSpec open = q instanceof TypedSerialize ? replaced(q, list, openedList(withinEach(list), row, places))
-                : q.mapChildren(c -> c == list ? openedList(withinEach(c), row, places)
-                        : opened(c, row, Set.of(), places));
+        FreeReads reads = new FreeReads();
+        TypedSpec open = q instanceof TypedSerialize ? replaced(q, list, openedList(withinEach(list), row, places, reads))
+                : q.mapChildren(c -> c == list ? openedList(withinEach(c), row, places, reads)
+                        : opened(c, row, new HashSet<>(), places, reads));
         TypedSubQuery asked = places.question(of, open, q.info());
         return asked.mapChildren(r -> of(r, row, enclosing));
     }
 
     /** {@code list} opened but for the steps it takes. */
-    private TypedSpec openedList(TypedSpec list, Set<String> row, Places places) {
+    private TypedSpec openedList(TypedSpec list, Set<String> row, Places places, FreeReads reads) {
         if (list instanceof TypedNativeCall c && Pure.AT_COLLECTION_CONCATENATE.contains(c.callee().id())) {
-            return c.mapChildren(l -> openedList(l, row, places));
+            return c.mapChildren(l -> openedList(l, row, places, reads));
         }
         TypedSpec from = stepFrom(list);
-        return from == null ? list : list.mapChildren(c -> c == from ? openedList(c, row, places)
-                : opened(c, row, Set.of(), places));
+        return from == null ? list : list.mapChildren(c -> c == from ? openedList(c, row, places, reads)
+                : opened(c, row, new HashSet<>(), places, reads));
     }
 
     /** {@code n}, each value of the row alone in it, and each value the question around this one has a place for, left
      *  as a place to be filled. */
-    private TypedSpec opened(TypedSpec n, Set<String> row, Set<String> bound, Places places) {
+    private TypedSpec opened(TypedSpec n, Set<String> row, Set<String> bound, Places places, FreeReads reads) {
         if (n instanceof TypedLambda l) {
-            return l.mapChildren(c -> opened(c, row, union(bound, new LinkedHashSet<>(l.parameters())), places));
+            List<String> mine = scoped(l, bound);
+            TypedSpec within = l.mapChildren(c -> opened(c, row, bound, places, reads));
+            bound.removeAll(mine);
+            return within;
         }
         boolean given = n instanceof TypedVariable v ? !bound.contains(v.name())
-                : row.stream().anyMatch(r -> readsVar(n, r)) && bound.stream().noneMatch(b -> readsVar(n, b));
+                : !Collections.disjoint(reads.of(n), row) && Collections.disjoint(reads.of(n), bound);
         if (given && oneValue(n)) {
             return places.of(n);
         }
-        return n.mapChildren(c -> opened(c, row, bound, places));
+        return n.mapChildren(c -> opened(c, row, bound, places, reads));
+    }
+
+    /** {@code l}'s parameters added to the names {@code bound} around it; those it added, for its caller to take out
+     *  again when it leaves the lambda. */
+    private static List<String> scoped(TypedLambda l, Set<String> bound) {
+        List<String> mine = new ArrayList<>(l.parameters().size());
+        for (String parameter : l.parameters()) {
+            if (bound.add(parameter)) {
+                mine.add(parameter);
+            }
+        }
+        return mine;
+    }
+
+    /** The variables each node reads that no lambda between the node and the read binds ({@link #readsVar}, of every
+     *  variable at once), each node walked once however many nodes above it ask. */
+    private static final class FreeReads {
+        private final Map<TypedSpec, Set<String>> known = new IdentityHashMap<>();
+
+        Set<String> of(TypedSpec n) {
+            Set<String> had = known.get(n);
+            if (had != null) {
+                return had;
+            }
+            Set<String> out = n instanceof TypedVariable v ? Set.of(v.name()) : Set.of();
+            boolean own = false;
+            for (TypedSpec c : n.children()) {
+                Set<String> below = of(c);
+                if (out.isEmpty()) {
+                    out = below;
+                } else if (!out.containsAll(below)) {
+                    if (!own) {
+                        out = new HashSet<>(out);
+                        own = true;
+                    }
+                    out.addAll(below);
+                }
+            }
+            if (n instanceof TypedLambda l && !Collections.disjoint(out, l.parameters())) {
+                out = new HashSet<>(out);
+                out.removeAll(l.parameters());
+            }
+            known.put(n, out);
+            return out;
+        }
     }
 
     private static boolean oneValue(TypedSpec n) {
@@ -633,7 +685,7 @@ final class Questions {
             return n.children();
         }
         List<TypedSpec> out = new ArrayList<>(q.reads());
-        listsReadOf(q.query(), Set.of(), out);
+        listsReadOf(q.query(), new HashSet<>(), out);
         return out;
     }
 
@@ -641,8 +693,9 @@ final class Questions {
         if (isRead(n) && n.info().multiplicity().isMany() && isLedTo(readOf(n), bound)) {
             out.add(readOf(n));
         }
-        Set<String> within = n instanceof TypedLambda l ? union(bound, new LinkedHashSet<>(l.parameters())) : bound;
-        n.children().forEach(c -> listsReadOf(c, within, out));
+        List<String> mine = n instanceof TypedLambda l ? scoped(l, bound) : List.of();
+        n.children().forEach(c -> listsReadOf(c, bound, out));
+        bound.removeAll(mine);
     }
 
     /** Whether steps to one object each lead to {@code n} from an object other than those {@code bound}. */
