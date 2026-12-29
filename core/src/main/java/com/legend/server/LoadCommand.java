@@ -50,9 +50,10 @@ final class LoadCommand {
               --ingest NAME        the ingest it is a delivery of, one the deployment deploys
               --file DATASET=PATH  a dataset's file, CSV, Parquet or JSON as the ingest's format says; one or more for
                                    each dataset the deployment lands of the ingest, each named by itself: all of them
-                                   are one delivery, which lands whole or not at all. A CSV file's values are its columns, in
-                                   their order, and after them the field that marks a row deleted, where that is none of
-                                   them. It is laid out as the ingest's format says (fieldDelimiter, quoteCharacter,
+                                   are one delivery, which lands whole or not at all. A CSV file with a header that is read
+                                   has its columns by their names, in any order; one without has them in their order,
+                                   and after them the field that marks a row deleted, where that is none of them. It is
+                                   laid out as the ingest's format says (fieldDelimiter, quoteCharacter,
                                    escapeCharacter, headerRowsToSkipCount, parseHeader): what that leaves out is a comma
                                    between values, no quote, and no line at the top that is no row. A file with a first
                                    line of the columns' names and values in double quotes is
@@ -76,6 +77,10 @@ final class LoadCommand {
                                    Any other file of no rows is refused. So is a snapshot with fewer than its ingest
                                    keeps of the rows there (lake::landing.keepAtLeast), and this lets that land too. An
                                    ingest tagged lake::landing.keepAtLeast = 'DATASET 0%' says it for good; repeatable
+              --may-be-missing COLUMN  a column that a file may lack, which is then empty in each of its rows. A file is read
+                                   by its columns' names, a CSV one by its header (parseHeader=true): one that its dataset
+                                   has not is not read, and named in the column not_read; one that the file has not is
+                                   refused but for this; repeatable
               --request ID         the delivery's id, 1 to 64 characters. An id lands once: given again with the same
                                    files it lands nothing and is answered with the batch it was, and with other files it
                                    is refused. None given, the files are their own id, each with its dataset, so two

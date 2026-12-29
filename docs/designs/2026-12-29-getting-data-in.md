@@ -59,6 +59,11 @@ Parquet file of 0 bytes is no empty file but a broken one, and is called that wh
 'prices.parquet' is not a whole Parquet file: it has no bytes`. A file named by its address is read before its size is
 known, so a CSV one of 0 bytes there is still refused for its header.
 
+*Amended 2026-12-29, as step 3 was built:* **in JSON, the field that marks a row deleted may be on no line of a file,** where
+the dataset has no such column: a sender that writes it only when something is deleted would otherwise be refused every quiet
+evening. The load's answer says it, `no_deletes: the file 'trades.json' has no field GONE`, so that a sender who renames the
+field is seen the same evening. In CSV and Parquet, whose files name their columns, it is refused as any other.
+
 ## The same file twice
 
 - The same files again, in any order: nothing lands, as today.
