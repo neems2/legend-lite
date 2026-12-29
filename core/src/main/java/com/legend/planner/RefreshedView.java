@@ -25,58 +25,73 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 
 /**
- * WHEN EACH ACCESS POINT OF A PRODUCT WAS REFRESHED, AND WHAT IT READS OF OTHER TEAMS, as a view beside them that whoever
- * uses the product may read (docs/designs/2026-12-29-teams-use-each-others-models.md, "The graph"). A row of an access point
- * itself, whose {@code reads} is empty: its {@code number}, the sum of the last batch of each dataset it reads itself and of
- * the number of each other team's access point it does, and the {@code digest} of its text. Whoever read it is behind where
- * either is another. Then a row for each other team's access point behind it. It names no ingest and no table.
+ * WHEN EACH ACCESS POINT OF A PRODUCT WAS REFRESHED, AND WHAT IS BEHIND IT OF OTHER TEAMS, as two views beside them that
+ * whoever uses the product may be given (docs/designs/2026-12-29-teams-use-each-others-models.md, "The graph"). {@link
+ * #REFRESHED} has a row for each access point of the product and no other: its {@code number}, the sum of the last batch of each
+ * dataset it reads itself and of the number of each other team's access point it does, and the {@code digest} of its logic,
+ * with that of theirs. Whoever read it is behind where either is another. {@link #BEHIND} has a row for each other team's access
+ * point behind one. Neither names an ingest or a table.
  */
 final class RefreshedView {
 
-    /** Its name, and the end of its path. */
-    static final String NAME = "refreshed";
+    static final String REFRESHED = "refreshed";
+    static final String BEHIND = "refreshed_from";
 
-    private static final Map<String, SqlType> COLUMNS = columns();
+    private static final Map<String, SqlType> OF_ITSELF = columns("access_point", "number", "refreshed_at", "digest");
+    private static final Map<String, SqlType> OF_OTHERS = columns("access_point", "reads", "direct", "number", "digest", "read_at");
 
     private RefreshedView() {
     }
 
-    private static Map<String, SqlType> columns() {
+    private static Map<String, SqlType> columns(String... names) {
         Map<String, SqlType> all = new LinkedHashMap<>();
-        all.put("access_point", SqlType.Scalar.VARCHAR);
-        all.put("reads", SqlType.Scalar.VARCHAR);
-        all.put("direct", SqlType.Scalar.BOOLEAN);
-        all.put("number", SqlType.Scalar.BIGINT);
-        all.put("refreshed_at", SqlType.Scalar.TIMESTAMP);
-        all.put("digest", SqlType.Scalar.VARCHAR);
+        for (String name : names) {
+            all.put(name, switch (name) {
+                case "direct" -> SqlType.Scalar.BOOLEAN;
+                case "number" -> SqlType.Scalar.BIGINT;
+                case "refreshed_at", "read_at" -> SqlType.Scalar.TIMESTAMP;
+                default -> SqlType.Scalar.VARCHAR;
+            });
+        }
         return all;
     }
 
-    /** The one of {@code product}, whose access points are deployed as {@code made} in {@code schema}; {@code elsewhere}:
-     *  the schema of another team's product. */
-    static DeployedViews.Made of(ModelContext ctx, String deployment, SqlDialect dialect, DataProductDefinition product,
-            String schema, List<DeployedViews.Made> made, java.util.function.UnaryOperator<String> elsewhere) {
-        List<SqlQuery> rows = new ArrayList<>();
+    /** Those of {@code product}, whose access points are deployed as {@code made} in {@code schema}; {@code elsewhere}: the
+     *  schema of another team's product. */
+    static List<DeployedViews.Made> of(ModelContext ctx, String deployment, SqlDialect dialect, DataProductDefinition product,
+            String schema, List<DeployedViews.Made> made, UnaryOperator<String> elsewhere) {
+        List<SqlQuery> own = new ArrayList<>();
+        List<SqlQuery> others = new ArrayList<>();
         for (DeployedViews.Made its : made) {
             DataProducts.Read read = product.dataProduct().accessPointGroups().stream().flatMap(g -> g.accessPoints().stream())
                     .filter(ap -> its.path().equals(product.qualifiedName() + "." + ap.id())).map(ap -> DataProducts.whole(ctx,
                             deployment, product, ap)).findFirst().orElseThrow();
-            rows.add(itself(ctx, deployment, dialect, its, read, elsewhere));
+            own.add(itself(ctx, deployment, dialect, its, read, elsewhere));
             for (String other : read.products()) {
-                rows.add(behind(its.path(), other, true, elsewhere));
-                rows.add(behind(its.path(), other, false, elsewhere));
+                others.add(direct(its.path(), other, elsewhere));
+                others.add(behind(its.path(), other, elsewhere));
             }
         }
-        String path = product.qualifiedName() + "." + NAME;
-        return new DeployedViews.Made(path, new SqlDdl.CreateView(schema, NAME, List.copyOf(COLUMNS.keySet()), DeployedViews
-                .comment("When each access point was refreshed, and what it reads of other teams", path), rows.size() == 1
-                        ? rows.getFirst() : SqlUnion.ofBranches(rows, true), List.of()));
+        if (others.isEmpty()) {
+            others.add(row(OF_OTHERS, new SqlSource.Dual(), new SqlExpr.BoolLit(false), OF_OTHERS.keySet().stream().<SqlExpr>map(
+                    c -> new SqlExpr.NullLit()).toList()));
+        }
+        return List.of(view(product, schema, REFRESHED, "When each access point was refreshed last", OF_ITSELF, own), view(product,
+                schema, BEHIND, "What each access point reads of other teams, and what is behind that", OF_OTHERS, others));
+    }
+
+    private static DeployedViews.Made view(DataProductDefinition product, String schema, String name, String says,
+            Map<String, SqlType> columns, List<SqlQuery> rows) {
+        String path = product.qualifiedName() + "." + name;
+        return new DeployedViews.Made(path, new SqlDdl.CreateView(schema, name, List.copyOf(columns.keySet()), DeployedViews
+                .comment(says, path), rows.size() == 1 ? rows.getFirst() : SqlUnion.ofBranches(rows, true), List.of()));
     }
 
     private static SqlQuery itself(ModelContext ctx, String deployment, SqlDialect dialect, DeployedViews.Made its,
-            DataProducts.Read read, java.util.function.UnaryOperator<String> elsewhere) {
+            DataProducts.Read read, UnaryOperator<String> elsewhere) {
         List<SqlQuery> of = new ArrayList<>();
         for (DataProducts.Dataset dataset : read.datasets()) {
             HistoryPlanner.Recorded in = HistoryPlanner.recorded(ctx, deployment, dataset);
@@ -86,7 +101,7 @@ final class RefreshedView {
                             "batch_end_ts_utc"))))));
         }
         for (String other : read.products()) {
-            of.add(InSteps.select(theirs(other, elsewhere), itsOwn(other), List.of(InSteps.value("n", SqlType.Scalar.BIGINT,
+            of.add(InSteps.select(theirs(other, REFRESHED, elsewhere), named(other), List.of(InSteps.value("n", SqlType.Scalar.BIGINT,
                     InSteps.column("o", "number")), InSteps.value("at", SqlType.Scalar.TIMESTAMP, InSteps.column("o",
                             "refreshed_at")))));
         }
@@ -94,44 +109,46 @@ final class RefreshedView {
                 : SqlUnion.ofBranches(of, true), "r", null);
         SqlExpr number = of.isEmpty() ? new SqlExpr.IntLit(0) : SqlExpr.Call.of(SqlFn.COALESCE, reduced(SqlAgg.Fn.SUM,
                 InSteps.inner("r", "n")), new SqlExpr.IntLit(0));
-        return row(all, null, List.of(InSteps.text(its.path()), none(SqlType.Scalar.VARCHAR), none(SqlType.Scalar.BOOLEAN),
-                number, of.isEmpty() ? none(SqlType.Scalar.TIMESTAMP) : reduced(SqlAgg.Fn.MAX, InSteps.inner("r", "at")),
-                InSteps.text(Hash.ofUtf8(dialect.renderStatement(its.text().body()).sql()).hex())));
+        List<SqlExpr> logic = new ArrayList<>(List.of(InSteps.text(Hash.ofUtf8(dialect.renderStatement(its.text().body()).sql())
+                .hex())));
+        // what theirs works out is this one's logic too, and its own text does not say it
+        read.products().forEach(other -> logic.add(new SqlExpr.ScalarSubquery(InSteps.select(theirs(other, REFRESHED, elsewhere),
+                named(other), List.of(InSteps.value("digest", SqlType.Scalar.VARCHAR, InSteps.column("o", "digest")))))));
+        return row(OF_ITSELF, all, null, List.of(InSteps.text(its.path()), number, of.isEmpty() ? new SqlExpr.NullLit()
+                : reduced(SqlAgg.Fn.MAX, InSteps.inner("r", "at")), logic.size() == 1 ? logic.getFirst() : SqlExpr.Call.of(
+                        SqlFn.SHA256, SqlExpr.Call.of(SqlFn.CONCAT, logic.toArray(SqlExpr[]::new)))));
     }
 
-    /** The rows that say that {@code path} reads {@code other}, or what {@code other}'s team says is behind that. */
-    private static SqlQuery behind(String path, String other, boolean direct, java.util.function.UnaryOperator<String> elsewhere) {
-        return row(theirs(other, elsewhere), direct ? itsOwn(other) : InSteps.and(named(other), SqlExpr.Call.of(
-                SqlFn.IS_NOT_NULL, InSteps.column("o", "reads"))), List.of(InSteps.text(path), direct ? InSteps.text(other)
-                        : InSteps.column("o", "reads"), new SqlExpr.BoolLit(direct), InSteps.column("o", "number"), InSteps
-                                .column("o", "refreshed_at"), InSteps.column("o", "digest")));
+    /** The row that says that {@code path} reads {@code other}: whenever it is asked itself, so at no time of its own. */
+    private static SqlQuery direct(String path, String other, UnaryOperator<String> elsewhere) {
+        return row(OF_OTHERS, theirs(other, REFRESHED, elsewhere), named(other), List.of(InSteps.text(path), InSteps.text(other),
+                new SqlExpr.BoolLit(true), InSteps.column("o", "number"), InSteps.column("o", "digest"), new SqlExpr.NullLit()));
     }
 
-    private static SqlSource theirs(String accessPoint, java.util.function.UnaryOperator<String> elsewhere) {
-        return new SqlSource.Table(elsewhere.apply(accessPoint.substring(0, accessPoint.lastIndexOf('.'))) + "." + NAME, "o",
+    /** The rows of what {@code other}'s team says is behind that. */
+    private static SqlQuery behind(String path, String other, UnaryOperator<String> elsewhere) {
+        return row(OF_OTHERS, theirs(other, BEHIND, elsewhere), named(other), List.of(InSteps.text(path), InSteps.column("o",
+                "reads"), new SqlExpr.BoolLit(false), InSteps.column("o", "number"), InSteps.column("o", "digest"),
+                InSteps.column("o", "read_at")));
+    }
+
+    private static SqlSource theirs(String accessPoint, String view, UnaryOperator<String> elsewhere) {
+        return new SqlSource.Table(elsewhere.apply(accessPoint.substring(0, accessPoint.lastIndexOf('.'))) + "." + view, "o",
                 List.of(), false, Map.of(), NameQuoting.BARE);
-    }
-
-    private static SqlExpr itsOwn(String accessPoint) {
-        return InSteps.and(named(accessPoint), SqlExpr.Call.of(SqlFn.IS_NULL, InSteps.column("o", "reads")));
     }
 
     private static SqlExpr named(String accessPoint) {
         return EqSame.ofThePlansOwn(InSteps.column("o", "access_point"), InSteps.text(accessPoint));
     }
 
-    private static SqlSelect row(SqlSource from, @com.legend.base.Nullable SqlExpr where, List<SqlExpr> values) {
+    private static SqlSelect row(Map<String, SqlType> columns, SqlSource from, @com.legend.base.Nullable SqlExpr where, List<SqlExpr> values) {
         List<SqlSelect.Projection> row = new ArrayList<>();
         int i = 0;
-        for (Map.Entry<String, SqlType> column : COLUMNS.entrySet()) {
+        for (Map.Entry<String, SqlType> column : columns.entrySet()) {
             row.add(InSteps.value(column.getKey(), column.getValue(), new SqlExpr.Cast(values.get(i++), column.getValue(),
                     SqlExpr.Reason.CARRIER)));
         }
         return InSteps.select(from, where, row);
-    }
-
-    private static SqlExpr none(SqlType type) {
-        return new SqlExpr.NullLit();
     }
 
     private static SqlExpr reduced(SqlAgg.Fn by, SqlExpr of) {

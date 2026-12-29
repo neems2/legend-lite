@@ -184,8 +184,7 @@ public final class AccessPointPlanner {
             if (views != null) {
                 List<DeployedViews.Made> its = made.stream().filter(m -> m.text().schema().equals(schema)).toList();
                 if (!its.isEmpty()) {
-                    names.object(schema, RefreshedView.NAME, name + "." + RefreshedView.NAME);
-                    made.add(RefreshedView.of(onHistory, deployment, dialect, product, schema, its, new Names(names.longest,
+                    made.addAll(RefreshedView.of(onHistory, deployment, dialect, product, schema, its, new Names(names.longest,
                             names.database)::schema));
                 }
             }

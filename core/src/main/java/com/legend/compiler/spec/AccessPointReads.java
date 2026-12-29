@@ -152,11 +152,19 @@ public final class AccessPointReads {
                 new Type.Param(body.info().type(), body.info().multiplicity()))));
     }
 
+    /** The names of what a deploy makes beside a product's access points: when each was refreshed, from what, and each time. */
+    private static final List<String> OF_LITES_OWN = List.of("refreshed", "refreshed_from", "refreshes");
+
     /** Holds {@code read}, the access point {@code path}'s as typed, to what {@code deployment} can deploy: people read its
      *  columns by name, so each is known before its rows are, and no two are one name to a database, which reads a name in
      *  any case. One whose columns lite does not tell ({@link #tellsColumns}) is a deploy's to refuse. */
     public static void deployed(SpecCompiler specs, String path, String deployment, TypedSpec read) {
         String deploys = ", and the deployment " + deployment + " deploys it: ";
+        String id = path.substring(path.lastIndexOf('.') + 1);
+        if (OF_LITES_OWN.contains(id.toLowerCase(java.util.Locale.ROOT))) {
+            throw new TypeInferenceException("the access point " + path + " has the name of a view that legend-lite makes beside a"
+                    + " product's access points (" + String.join(", ", OF_LITES_OWN) + ")" + deploys + "give it another name");
+        }
         Type.RelationType rows = columns(specs, read);
         if (rows == null) {
             return;
