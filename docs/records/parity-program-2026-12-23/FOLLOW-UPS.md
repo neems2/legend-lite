@@ -60,7 +60,9 @@ All of it is `main`'s too, over plain tables. `x` is a person: an optional `boss
 `friends`, `staff` and `tags`; Ann has no nick, the pets rex and tom, and the tags x and y.
 
 **Wrong, with no error.** Asked again on 2026-12-29, each as a column of `P.all()->project(…)`. The rest of this list was
-fixed by #751 (`ListQuestionsTest`): a list behind an `if`, a `first()`, a cut, an optional value or a value put beside it.
+fixed by #751 (`ListQuestionsTest`): a list behind an `if`, a `first()`, a cut, an optional value or object, or a value put
+beside it; and a filter that was left out, behind another filter, where the query also reads the first step without one
+(`$x.boss->filter(…).pets->filter(q|$x.boss.nick->isNotEmpty()).pn`).
 
 | The query | It answers | Right |
 |---|---|---|
@@ -70,6 +72,9 @@ fixed by #751 (`ListQuestionsTest`): a list behind an `if`, a `first()`, a cut, 
 | `$x.tags->plus()` on SQLite | 0 | the texts joined; DuckDB and H2: an error |
 | `P.all().nick->sort()` on H2 and SQLite | an empty row for each person without | none |
 | `P.all().nick->map(n\|1)->isEmpty()`: the only rows hold no value | false | true |
+
+Refused before #751, and since then the right value in a list of one (`[x]`): `distinct()` of a list cut to one inside two
+functions of optional values, `$x.nick->map(n|$x.boss->map(b|$b.tags.t->sort()->take(1)))->distinct()`.
 
 And DuckDB 2.0.1's `common_subplan` optimizer gives a wrong answer for one of the random questions. It would be switched off
 where `projection_pullup` is: `DuckDatabase`, `DuckDbHostOperations`, `python/legend_lite`.
@@ -117,9 +122,15 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
 - An internal error: `$x.friends->filter(c|$c.boss.boss.firm.nm == 'one').staff->size()`; `$x.tags->tail()->count()`, and
   with `init()` (`size()` answers); `P.all()->distinct().tags`; `P.all()->exists(p|$p.id == 1)`, but on SQLite;
   `$x.pets->isDistinct()`.
-- A raw database error: `$x.tags->sort()->map(…)`.
+- A function of each value of a list sorted, cut, without its repeats or of an optional object, asked for one value
+  (`$x.pets.pn->sort()->map(v|$v + '!')->joinStrings(',')`, `…->distinct()->map(…)->or()`): refused, "class query under
+  TypedMap". Of 660 questions drawn at random on 2026-12-29 this was the reason 45 were not answered, the most of any;
+  `exists(…)` and `forAll(…)` of the same lists answer. The rows of values are to be mapped as a class's are.
+- A list shown a row each where the optional object it is asked of is another's than the list's
+  (`$x.boss->map(b|if($b.id > 1, |$b.pets.pn, |$x.pets.pn))`): an internal error ("IsolationWall"); asked for one value it answers.
 - Refused by name since #751, wrong with no error before it: a list cut short or without its repeats, and two lists put
-  together, SHOWN a row each (`$x.pets.pn->distinct()`, `$x.tags->sort()->take(2)`, `$x.tags->concatenate('z')`). Asked for
+  together, SHOWN a row each (`$x.pets.pn->distinct()`, `$x.tags->sort()->take(2)`, `$x.tags->concatenate('z')`,
+  `$x.pets.pn->concatenate($x.pets->filter(…).pn)`). Asked for
   one value (`joinStrings`, `size`) each answers. The rows are to be planned as a list of each person's own and joined to the
   person: that is a design of its own.
 - Refused: `$x.pets->sortBy(…).pn`; `$x.pets->last().pn` and `$x.pets->at(0).pn`; `$x.pets.pn->filter(…)` as rows;
@@ -223,7 +234,8 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
 - At a root, what a step after a sort or a cut leads to comes in no stated order.
 
 **The tests.** The 5,713 copied stress services (a Pure mapping put in front of each) and the 5,100 random questions are not
-in the repository. They found most of this page, and are worth keeping as tests.
+in the repository. They found most of this page, and are worth keeping as tests. 160 questions of lists drawn at random, each
+with Pure's answer, are (`core/src/test/resources/list-questions/`, `ListQuestionsTest`).
 
 ## 3. Computed properties of an object that is not there
 

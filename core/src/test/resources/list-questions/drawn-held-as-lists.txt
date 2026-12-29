@@ -1,0 +1,23 @@
+$x.boss.pets.pn->distinct()->isNotEmpty() => Ann false, Bob true, Cid true, Dan true
+$x.boss.pets.pn->distinct()->contains('kit') => Ann false, Bob false, Cid true, Dan true
+?$x.boss.tags.t->distinct()->distinct()->isEmpty() => Ann
+?$x.pets->map(q|$q.pn + '!')->distinct()->isEmpty() => Cid
+$x.nick->map(n|$x.pets->map(q|$q.pn + '!')->distinct())->size() => Ann 0, Bob 1, Cid 0, Dan 1
+if(true, |$x.boss.pets.pn, |$x.pets.pn)->map(v|$v == 'kit')->or() => Ann false, Bob false, Cid true, Dan true
+?$x.boss->map(b|$x.nick->concatenate($x.boss.tags.t)->distinct())->isEmpty() => Ann
+?$x.boss->map(p|$p.pets->filter(q|$q.pn != 'rex').pn->distinct())->isEmpty() => Ann
+$x.nick->concatenate($x->filter(y|$y.age > 35).tags.t->distinct())->isEmpty() => Ann true, Bob false, Cid false, Dan false
+?$x.boss.pets.pn->concatenate($x.pets->map(q|$q.pn + '!'))->distinct()->isEmpty() => 
+$x.boss->filter(b|$b.id == 1).pets.pn->concatenate('kit')->map(v|$v == 'kit')->or() => Ann true, Bob true, Cid true, Dan true
+$x.tags.t->concatenate($x.pets->filter(q|$q.pn != 'rex').pn)->map(v|$v == 'kit')->or() => Ann false, Bob true, Cid false, Dan true
+if($x.pets->size() > 1, |$x.boss->filter(b|$b.id == 1).pets.pn, |$x.pets.pn)->map(v|$v == 'kit')->or() => Ann false, Bob true, Cid false, Dan false
+$x.boss->map(p|if(true, |$p.boss.tags.t, |$x.pets->filter(q|$q.w > 3).pn))->distinct()->contains('kit') => Ann false, Bob false, Cid false, Dan false
+$x.boss.pets.pn->concatenate($x.pets->map(q|$q.pn + '!'))->distinct()->concatenate('kit')->isNotEmpty() => Ann true, Bob true, Cid true, Dan true
+$x.boss->map(p|if($x.pets->isEmpty(), |$p.boss.pets.pn->distinct(), |$x.nick->concatenate($x.pets.pn)))->isEmpty() => Ann true, Bob false, Cid false, Dan false
+$x.boss->map(p|if($x.pets->isEmpty(), |$p->filter(y|$y.age > 35).tags.t, |$x.boss.tags.t))->distinct()->contains('kit') => Ann false, Bob false, Cid false, Dan false
+$x.nick->concatenate(if($x.tags.t->contains('z'), |$x.pets->filter(q|$q.pn != 'rex').pn, |[]))->map(v|$v == 'kit')->or() => Ann false, Bob true, Cid false, Dan false
+?$x->filter(y|$y.age > 35).tags.t->concatenate($x.nick->map(n|$x.pets->filter(q|$q.w > 3).pn))->map(v|$v == 'kit')->or() => Bob, Dan
+if($x.boss->isEmpty(), |$x.nick->concatenate($x.nick->map(n|$x.pets->filter(q|$q.w > 3).pn)), |[])->map(v|$v == 'kit')->or() => Ann false, Bob false, Cid false, Dan false
+$x.nick->map(n|$x.nick->map(n|$x.boss->map(p|if($x.nick->isEmpty(), |$p.boss.pets.pn, |$x.boss.tags.t))))->map(v|$v == 'kit')->or() => Ann false, Bob false, Cid false, Dan false
+?if($x.id > 1, |$x.boss->filter(b|$b.id == 1).pets.pn, |$x->filter(y|$y.age > 35).tags.t)->concatenate('kit')->map(v|$v == 'kit')->or() => Ann, Bob, Cid, Dan
+$x.nick->map(n|if($x.tags.t->contains('z'), |$x.pets->filter(q|$q.pn != 'rex').pn, |$x.pets->filter(q|$q.w > 3).pn))->map(v|$v == 'kit')->or() => Ann false, Bob true, Cid false, Dan true

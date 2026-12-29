@@ -1986,7 +1986,9 @@ public final class StoreResolver {
             // itself materializes once for the first identity.
             String priorHead = navHeadByAlias.get(alias);
             if (priorHead != null && !priorHead.equals(headKey)) {
-                extraNavHeads.putIfAbsent(headKey, alias);
+                boolean rerouted = assocMaterial.explodingReroutePred(path, mid, cs) != null;
+                (rerouted ? corrNavHeads : extraNavHeads).putIfAbsent(headKey, alias);
+                synthetics.unappliedCorrelatedWall(path, rerouted ? mid + 1 : mid);
                 List<List<String>> et = extraNavTails
                         .computeIfAbsent(headKey, k -> new ArrayList<>());
                 et.add(path.subList(mid, path.size()));
@@ -2771,7 +2773,7 @@ public final class StoreResolver {
                     nav.target()).classFqn();
             ClassSource target = sources.navTarget(cs, targetClass, nav, headKey);
             NavMaterializer.NavMat mat = navMaterializer.navTargetMaterialized(temporal, target, targetClass,
-                    navTailsByAlias.getOrDefault(alias, List.of()),
+                    extraNavTails.getOrDefault(headKey, navTailsByAlias.getOrDefault(alias, List.of())),
                     headKey, TemporalContext.NONE);
             TypedSpec tPipe = temporal.temporalTargetPipe(cs, target, headKey, mat.pipeline());
             tPipe = synthetics.applyToPipe(lastStep(headKey), tPipe, target, temporal.nestedFrame(targetClass, headKey), (p, pred) ->

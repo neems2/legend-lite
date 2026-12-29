@@ -14,8 +14,12 @@ import com.legend.exec.Sessions;
 import com.legend.testbackend.Fixture;
 import com.legend.testing.LaneFloor;
 import com.legend.testing.Lean;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -120,7 +124,9 @@ class ListQuestionsTest {
 
     @Test
     void takingOneTakesOneOfEachPersons() {
-        assertEquals(List.of("Ann x", "Bob z", "Cid null", "Dan null"), each("$x.tags.t->sort()->take(1)"));
+        for (String one : List.of("take(1)", "take(1)->distinct()", "first()->distinct()", "take(1)->sort()")) {
+            assertEquals(List.of("Ann x", "Bob z", "Cid null", "Dan null"), each("$x.tags.t->sort()->" + one), one);
+        }
     }
 
     @Test
@@ -182,7 +188,12 @@ class ListQuestionsTest {
     void someOfAListIsNotARowEachYet() {
         for (String some : List.of("$x.pets.pn->distinct()", "$x.pets.pn->sort()->take(2)", "$x.pets.pn->sort()->drop(1)",
                 "$x.pets.pn->sort()->tail()", "$x.pets.pn->sort()->init()", "$x.pets->take(2).pn",
-                "$x.tags.t->concatenate('z')", "$x.tags.t->concatenate($x.pets.pn)")) {
+                "$x.tags.t->concatenate('z')", "$x.tags.t->concatenate($x.pets.pn)",
+                "if($x.id > 1, |$x.pets.pn, |$x.boss.pets.pn)->concatenate('z')",
+                "$x.pets.pn->concatenate(if($x.id > 1, |$x.pets.pn, |$x.boss.pets.pn))",
+                "$x.pets.pn->concatenate($x.pets->filter(q|$q.w > 3).pn)",
+                "$x.nick->map(n|$x.pets.pn)->concatenate($x.nick)",
+                "$x.boss->map(b|$b.pets.pn)->concatenate($x.nick)")) {
             assertThrows(NotImplementedException.class, () -> each(some), some);
         }
         assertEquals(List.of("Ann 3", "Bob 1", "Cid 0", "Dan 1"), each("$x.pets.pn->distinct()->size()"));
@@ -249,6 +260,72 @@ class ListQuestionsTest {
     void aListForEachNickThereIs() {
         assertEquals(List.of("Ann false", "Bob true", "Cid false", "Dan false"),
                 each("$x.nick->map(n|$x.tags.t)->isNotEmpty()"));
+    }
+
+    /** An {@code if} between two lists, inside what is asked or shown. */
+    @Test
+    void anIfWithinAnotherFunction() {
+        assertEquals(List.of("Ann false", "Bob true", "Cid false", "Dan true"),
+                each("$x.nick->map(n|if($x.id > 1, |$x.pets.pn, |$x.boss.pets.pn))->isNotEmpty()"));
+        assertEquals(List.of("Ann null", "Bob kit", "Cid null", "Dan kit", "Dan kit"),
+                each("$x.nick->map(n|if($x.id > 1, |$x.pets.pn, |$x.boss.pets.pn))"));
+        assertEquals(List.of("Ann 3", "Bob 2", "Cid 0", "Dan 4"),
+                each("$x.pets.pn->concatenate(if($x.id > 1, |$x.pets.pn, |$x.boss.pets.pn))->size()"));
+        assertEquals(List.of("Ann false", "Bob true", "Cid true", "Dan false"),
+                each("if($x.pets->size() > 1, |$x.pets.pn->concatenate('kit'), |[])->isEmpty()"));
+    }
+
+    @Test
+    void aListForTheBossThereIs() {
+        assertEquals(List.of("Ann null", "Bob x", "Bob y", "Cid kit", "Dan kit"),
+                each("$x.boss->map(b|if($b.id > 1, |$b.pets.pn, |$b.tags.t))"));
+        assertEquals(List.of("Ann 0", "Bob 2", "Cid 1", "Dan 1"),
+                each("$x.boss->map(b|if($b.id > 1, |$b.pets.pn, |$b.tags.t))->size()"));
+        assertEquals(List.of("Ann null", "Bob x", "Bob y", "Cid kit", "Dan kit"),
+                each("$x.boss->filter(b|$b.id > 0)->map(b|if($b.id > 1, |$b.pets.pn, |$b.tags.t))"));
+        assertEquals(List.of("Ann null", "Bob kit", "Cid null", "Dan kit", "Dan kit"), each("$x.boss->map(b|$x.pets.pn)"));
+        assertEquals(List.of("Ann 0", "Bob 1", "Cid 0", "Dan 2"), each("$x.boss->map(b|$x.pets.pn)->size()"));
+    }
+
+    /** A step read plain and filtered: a filter of the step after it, on what the plain one reads. */
+    @Test
+    void aFilterBehindAFilterReadsThePerson() {
+        assertEquals(List.of("Ann null", "Bob null", "Cid kit", "Dan kit"),
+                each("$x.boss->filter(b|$b.id > 0).pets->filter(q|$x.boss.nick->isNotEmpty()).pn"));
+        assertEquals(List.of("Ann null", "Bob null", "Cid null", "Dan null"),
+                each("$x.boss->filter(b|$b.id > 0).pets->filter(q|$x.boss.nick == $q.pn).pn"));
+    }
+
+    /** Queries drawn at random, each with Pure's answer, which a model of these functions apart from lite worked out
+     *  from {@link #ROWS}; one starting {@code ?} is a condition of the person. */
+    @Test
+    void queriesDrawnAtRandom() throws IOException {
+        assertDrawn("/list-questions/drawn.txt");
+    }
+
+    /** The drawn queries whose SQL holds a list in one value. */
+    @Test
+    void queriesDrawnAtRandomWithAListHeld() throws IOException {
+        assertDrawn("/list-questions/drawn-held-as-lists.txt");
+    }
+
+    private static void assertDrawn(String file) throws IOException {
+        List<String> wrong = new ArrayList<>();
+        try (var in = Objects.requireNonNull(ListQuestionsTest.class.getResourceAsStream(file))) {
+            for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList()) {
+                String[] drawn = line.split(" => ", -1);
+                String answer;
+                try {
+                    answer = String.join(", ", drawn[0].startsWith("?") ? kept(drawn[0].substring(1)) : each(drawn[0]));
+                } catch (RuntimeException e) {
+                    answer = e.toString();
+                }
+                if (!answer.equals(drawn[1])) {
+                    wrong.add(line + "\n    " + answer);
+                }
+            }
+        }
+        assertEquals(List.of(), wrong, () -> String.join("\n", wrong));
     }
 
     @Test

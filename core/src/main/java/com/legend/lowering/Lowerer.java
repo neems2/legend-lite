@@ -1203,7 +1203,7 @@ public final class Lowerer {
                 // relation lane): Fold#cellPresentFiltered.
                 if (Stamps.isMany(spec) && Fold.optionalScalarCell(colMult)) {
                     return Fold.cellPresentFiltered(proj, "value",
-                            nextAlias());
+                            this::nextAlias);
                 }
                 return proj;
             }
@@ -5470,7 +5470,7 @@ public final class Lowerer {
     /** {@code rows}, a row an object, as the values they list: an object without one lists none. */
     SqlSelect valuesOf(SqlSelect rows, Type.RelationType columns) {
         return Fold.listsValues(columns) && Fold.optionalScalarCell(columns.columns().get(0).multiplicity())
-                ? Fold.cellPresentFiltered(rows, columns.columns().get(0).name(), nextAlias()) : rows;
+                ? Fold.cellPresentFiltered(rows, columns.columns().get(0).name(), this::nextAlias) : rows;
     }
 
     SqlSelect isolate(SqlSelect s) {

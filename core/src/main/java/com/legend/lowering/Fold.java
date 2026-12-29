@@ -907,7 +907,7 @@ final class Fold {
      * clause-equivalent (pre-aggregation vs post-aggregation, window
      * partitions, LIMIT). */
     static SqlSelect cellPresentFiltered(SqlSelect proj, String col,
-            String sub) {
+            java.util.function.Supplier<String> alias) {
         SqlExpr cell = proj.projections().isEmpty() ? sourceColumn(proj.from(), col)
                 : proj.projections().size() == 1 ? proj.projections().get(0).expr() : null;
         if (proj.groupBy().isEmpty() && proj.having() == null
@@ -921,6 +921,7 @@ final class Fold {
             return proj.withWhere(proj.where() == null ? cond
                     : SqlExpr.Call.of(SqlFn.AND, proj.where(), cond));
         }
+        String sub = alias.get();
         return SqlSelect.starOf(new SqlSource.Subselect(proj, sub, null))
                 .withWhere(SqlExpr.Call.of(SqlFn.IS_NOT_NULL,
                         proj.outputs().stream()
@@ -993,7 +994,7 @@ final class Fold {
         if (rt.columns().size() == 1 && many) {
             var col = rt.columns().get(0);
             if (mapChannel && optionalScalarCell(col.multiplicity())) {
-                rel = cellPresentFiltered(rel, col.name(), alias.get());
+                rel = cellPresentFiltered(rel, col.name(), alias);
             }
         }
         // the map-binder channel (single synthetic u_map__ column) IS a

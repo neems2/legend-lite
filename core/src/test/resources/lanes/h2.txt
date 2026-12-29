@@ -35,6 +35,7 @@ AbsentArgumentIntegrationTest#shift	measured 2026-12-24: BIT_SHIFT_LEFT reached 
 ConvertTimeZoneIntegrationTest#anAbsentTimeOrZone	measured 2026-12-24 (lite's H2 dialect writes no zone shift of a mapped column that may be absent; the query's form answers): Cannot parse "TIMESTAMP WITH TIME ZONE" constant "UTC" [22007-252]
 ListOfOneValueTest#withoutEmptySetsAnEmptyListIsLeftOut	measured 2026-12-25 (no option that leaves a property out runs on H2): a JSON merge reached H2, which has no json_merge_patch()
 ListQuestionsTest#allButTheFirstIsNoneOfOne	measured 2026-12-29 (a new test): LIST_SLICE reached a dialect without a list encoding
+ListQuestionsTest#queriesDrawnAtRandomWithAListHeld	measured 2026-12-29 (a new test): LIST_BOOL_OR reached a dialect without a list encoding
 ListQuestionsTest#someOfAPersonsPets	measured 2026-12-29 (a new test): collection reduction 'STRING_AGG' reached a dialect without a list encoding
 ListQuestionsTest#takingOneTakesOneOfEachPersons	measured 2026-12-29 (a new test): LIST_GET reached a dialect without a list encoding
 ListQuestionsTest#valuesPutBesideAList	measured 2026-12-29 (a new test): collection reduction 'STRING_AGG' reached a dialect without a list encoding

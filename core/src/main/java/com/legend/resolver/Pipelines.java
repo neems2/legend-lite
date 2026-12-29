@@ -1496,6 +1496,9 @@ public final class Pipelines {
             case TypedEnumValue ignored -> n;
             // a mapping's refused property reads no row: it stays itself, refused where a query reads it
             case com.legend.compiler.spec.typed.TypedRefusal ignored -> n;
+            // a question asked of other rows: what it reads of this one
+            case com.legend.compiler.spec.typed.TypedSubQuery asked -> asked.mapChildren(k ->
+                    prefixColumns(k, rowVar, colPrefix, varRewrite));
             case com.legend.compiler.spec.typed.TypedRunTimeComparison kept -> kept.mapChildren(k ->
                     prefixColumns(k, rowVar, colPrefix, varRewrite));
             default -> throw new IllegalStateException(
