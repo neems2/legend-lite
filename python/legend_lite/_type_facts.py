@@ -282,19 +282,19 @@ RAISE_FORMS: dict[str, list[dict[str, object]]] = {
         {'arity': 1, 'emptySlot': -1, 'template': 'the file for %1$s landed before, and its rows or how it is read have changed since: to land it again, give it an id of its own (--request)', 'slots': [], 'shape': 'TEMPLATE'},
     ],
     'DEPLOYED_NAME_TAKEN': [
-        {'arity': 2, 'emptySlot': -1, 'template': 'the access point %1$s is deployed as %2$s, and a view or a function of that name is there that legend-lite did not deploy for it: it is left as it was', 'slots': [], 'shape': 'TEMPLATE'},
+        {'arity': 2, 'emptySlot': -1, 'template': 'the access point %1$s is deployed as %2$s, and something of that name is there that legend-lite did not deploy for it: it is left as it was', 'slots': [], 'shape': 'TEMPLATE'},
     ],
     'DEPLOYED_KIND_CHANGED': [
-        {'arity': 5, 'emptySlot': -1, 'template': 'the access point %1$s is deployed as %2$s, a %4$s, and would be a %5$s: a deployed data product only gains columns, after its last, so leave this one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again: whoever reads it loses it', 'slots': [], 'shape': 'TEMPLATE'},
+        {'arity': 5, 'emptySlot': -1, 'template': 'the access point %1$s is deployed as %2$s, a %4$s, and would be a %5$s: a deployed data product only gains columns, so leave this one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again: whoever reads it loses it', 'slots': [], 'shape': 'TEMPLATE'},
     ],
     'DEPLOYED_PARAMETERS_CHANGED': [
-        {'arity': 3, 'emptySlot': -1, 'template': 'the access point %1$s is deployed as %2$s with other parameters: a deployed data product only gains columns, after its last, so leave this one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again: whoever reads it loses it', 'slots': [], 'shape': 'TEMPLATE'},
+        {'arity': 3, 'emptySlot': -1, 'template': 'the access point %1$s is deployed as %2$s with other parameters: a deployed data product only gains columns, so leave this one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again: whoever reads it loses it', 'slots': [], 'shape': 'TEMPLATE'},
     ],
     'DEPLOYED_COLUMN_CHANGED': [
-        {'arity': 4, 'emptySlot': -1, 'template': 'the access point %1$s is deployed as %2$s with a column of another name or type where %4$s is now: a deployed data product only gains columns, after its last, so leave this one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again: whoever reads it loses it', 'slots': [], 'shape': 'TEMPLATE'},
+        {'arity': 4, 'emptySlot': -1, 'template': 'the access point %1$s is deployed as %2$s, where %4$s has another type: a deployed data product only gains columns, so leave this one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again: whoever reads it loses it', 'slots': [], 'shape': 'TEMPLATE'},
     ],
     'DEPLOYED_COLUMN_LOST': [
-        {'arity': 3, 'emptySlot': -1, 'template': 'the access point %1$s is deployed as %2$s with more columns: a deployed data product only gains columns, after its last, so leave this one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again: whoever reads it loses it', 'slots': [], 'shape': 'TEMPLATE'},
+        {'arity': 4, 'emptySlot': -1, 'template': 'the access point %1$s is deployed as %2$s with a column that the model does not give any more (it gives %4$s): a deployed data product only gains columns, so leave this one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again: whoever reads it loses it', 'slots': [], 'shape': 'TEMPLATE'},
     ],
     'DEPLOYED_FORM_OLD': [
         {'arity': 2, 'emptySlot': -1, 'template': 'the access point %1$s is deployed as %2$s by an earlier legend-lite, in a form that the database turns into no other: drop that function by hand, once, and deploy again', 'slots': [], 'shape': 'TEMPLATE'},
@@ -312,7 +312,7 @@ RAISE_FORMS: dict[str, list[dict[str, object]]] = {
         {'arity': 3, 'emptySlot': -1, 'template': '%1$s is not there as this model has it, or this account may not read it: deploy %2$s first, or ask for access to it. The database says: %3$s', 'slots': [], 'shape': 'TEMPLATE'},
     ],
     'PRODUCT_AMONG_OTHERS': [
-        {'arity': 3, 'emptySlot': -1, 'template': 'the database refused a statement that reads %1$s and something else: one of them is not there (deploy %2$s first), or this account may not use it (ask for access to it). The database says: %3$s', 'slots': [], 'shape': 'TEMPLATE'},
+        {'arity': 3, 'emptySlot': -1, 'template': 'the database refused a statement that reads %1$s and something else: one of them is not there as this model has it (deploy %2$s first), or this account may not use it (ask for access to it). The database says: %3$s', 'slots': [], 'shape': 'TEMPLATE'},
     ],
     'READER_UNKNOWN': [
         {'arity': 1, 'emptySlot': -1, 'template': 'the database tells a view no user here, so an access point that asks who reads it would answer nobody\'s rows (%1$s): none is deployed', 'slots': [], 'shape': 'TEMPLATE'},

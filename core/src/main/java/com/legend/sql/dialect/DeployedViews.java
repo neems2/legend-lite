@@ -117,6 +117,12 @@ public abstract class DeployedViews {
     /** How a statement that reads {@code read} is refused where that is not there, and where its reader may not read it. */
     abstract List<Refusal> refusals(SqlSource.Deployed read);
 
+    /** How the database's words begin where a table lacks a column that a statement reads of it: where lite reads an access point
+     *  from the tables behind it. */
+    public List<String> columnMissing() {
+        return List.of();
+    }
+
     /** {@code read}'s access point, and in brackets what whoever gives rights on it calls it: its name as the database's
      *  catalog holds it, a function's with its parameters' types. */
     final String said(SqlSource.Deployed read) {
@@ -237,7 +243,8 @@ public abstract class DeployedViews {
                     its.name(), its.dropped(), its.columns().get(c)));
         }
         return text.append(" WHEN ").append(its.columns().size() + 1).append(" THEN ").append(raise(
-                RaiseKind.DEPLOYED_COLUMN_LOST, its.path(), its.name(), its.dropped())).append(" ELSE NULL END").toString();
+                RaiseKind.DEPLOYED_COLUMN_LOST, its.path(), its.name(), its.dropped(), String.join(", ", its.columns())))
+                .append(" ELSE NULL END").toString();
     }
 
     /** The refusal of {@code asking}, whose reader the database would not tell them. */
