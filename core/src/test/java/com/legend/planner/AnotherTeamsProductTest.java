@@ -153,7 +153,7 @@ class AnotherTeamsProductTest {
                     classes.replace(TRADES, "trades: LH(|" + past + ")").transform(AnotherTeamsProductTest::dated),
                     classes.replace(TRADES, "trades: LH(|#P{risk::Product.limits}#->rename(~MOST, ~QTY)->concatenate(" + past + "))")
                             .transform(AnotherTeamsProductTest::dated))) {
-                ModelContext ctx = Compiler.compileModel(round);
+                ModelContext ctx = Compiler.compileModel(each);
                 for (String on : List.of("desk::On", "risk::On", "risk::Asks")) {
                     round(() -> sql(ctx, "|#P{desk::Book.trades}#", on));
                     round(() -> sql(ctx, "|#P{risk::Product.limits}#", on));

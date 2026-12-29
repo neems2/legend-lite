@@ -184,6 +184,7 @@ abstract class HistoryLoads {
         /** A model of several {@code ingests}, all deployed on {@code database}, with the data products {@code more} declares: a
          *  load is of the first, unless it says. */
         Project(Db database, List<Declared> ingests, String more) {
+            products = PRODUCT.matcher(more).results().map(m -> m.group(1)).toList();
             ctx = model(database, ingests, more);
             Db theirs = loading(database);
             loads = theirs.equals(database) ? ctx : model(theirs, ingests, more);
@@ -195,6 +196,7 @@ abstract class HistoryLoads {
 
         /** {@code its} project, each data product that a query reads worked out from the tables, as a refresh works it out. */
         private Project(Project its) {
+            products = its.products;
             ctx = its.ctx.onHistoryOf("t::Deployed");
             loads = its.loads;
             database = its.database;
@@ -205,6 +207,19 @@ abstract class HistoryLoads {
 
         Project ofItsTables() {
             return new Project(this);
+        }
+
+        /** The data products of the model, as a test names them. */
+        private final List<String> products;
+
+        /** {@code text}, each data product it names in a package of the test's own where the tests share one database: what is
+         *  deployed is in a schema by the product's name. */
+        private String owned(Db database, String text) {
+            String its = text;
+            for (String product : database.own() == null ? List.<String>of() : products) {
+                its = its.replaceAll(product + "\\b", database.own() + product.substring(product.indexOf("::")));
+            }
+            return its;
         }
 
         private ModelContext model(Db database, List<Declared> ingests, String more) {
@@ -222,7 +237,7 @@ abstract class HistoryLoads {
                     %s
                     """.formatted(ingests.stream().map(i -> "Ingest " + i.tagged() + i.name() + " " + i.lands() + " " + database.placed(
                             i.datasets())).collect(Collectors.joining("\n")), Stream.concat(ingests.stream().map(Declared::name),
-                                    PRODUCT.matcher(more).results().map(m -> m.group(1))).collect(Collectors.joining(", ")), tables(), database.body(), beside(database) + more));
+                                    products.stream().map(p -> owned(database, p))).collect(Collectors.joining(", ")), tables(), database.body(), beside(database) + owned(database, more)));
         }
 
         private final String ingest;
@@ -378,7 +393,7 @@ abstract class HistoryLoads {
         /** {@code query}'s rows, as a server answers it in {@code runtime}. */
         List<String> query(String query, String runtime) throws IOException {
             StringWriter out = new StringWriter();
-            answer(this, query, runtime, new Output.Csv(out));
+            answer(this, owned(database, query), runtime, new Output.Csv(out));
             return out.toString().lines().toList();
         }
 

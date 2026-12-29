@@ -610,22 +610,18 @@ public final class HistoryPlanner {
         return null;
     }
 
-    /** The refusal of what {@code view} asks of its database afresh, itself or in what it reads of another team, as a deploy of {@code deployment} lands it ({@link LandedViews.Asked}):
-     *  told from the statement it is landed by, planned as a deploy plans it. */
+    /** The refusal of what {@code view} asks of its database afresh, itself or in what it reads of another team, as a deploy of
+     *  {@code deployment} lands it ({@link LandedViews.Asked}): told from the statement it is landed by, planned as a deploy plans it. Null too where nothing tells it, which is the
+     *  deploy's to say: the deployment's history target keeps no history, or the view has no such statement. */
     public static @Nullable String viewAsks(ModelContext ctx, String deployment, IngestDefinition.View view) {
-        Map<String, Optional<Lands>> known = ctx.derived(KnownLands.class, c -> new KnownLands()).of;
         try (var planning = com.legend.base.RunScope.plans("what a view asks of its database")) {
-            Optional<Lands> on = known.get(deployment);
-            if (on == null) {
-                known.put(deployment, Optional.empty());
-                on = Optional.of(new Lands(DeploymentPlanner.history(ctx, deployment), ctx.onHistoryOf(deployment)));
-                known.put(deployment, on);
-            }
-            return on.map(o -> {
-                Reads reads = new Reads(o.model(), deployment, view.ingest().qualifiedName(), o.connection(),
-                        Databases.dialect(o.connection().databaseType()));
-                return reads.afresh(view, reads.answer(view, table -> { }));
-            }).orElse(null);
+            Lands on = ctx.derived(KnownLands.class, c -> new KnownLands()).of.computeIfAbsent(deployment, d -> {
+                ModelContext its = ctx.onHistoryOf(d);
+                return new Lands(DeploymentPlanner.history(its, d), its);
+            });
+            Reads reads = new Reads(on.model(), deployment, view.ingest().qualifiedName(), on.connection(),
+                    Databases.dialect(on.connection().databaseType()));
+            return reads.afresh(view, reads.answer(view, table -> { }));
         } catch (LegendCompileException | NotImplementedException | IllegalArgumentException | IllegalStateException refused) {
             return null;
         }
@@ -635,9 +631,9 @@ public final class HistoryPlanner {
     private record Lands(ConnectionDefinition connection, ModelContext model) {
     }
 
-    /** That of each deployment asked of so far; none of one that lands nothing. */
+    /** That of each deployment asked of so far. */
     private static final class KnownLands {
-        private final Map<String, Optional<Lands>> of = new java.util.concurrent.ConcurrentHashMap<>();
+        private final Map<String, Lands> of = new java.util.concurrent.ConcurrentHashMap<>();
     }
 
     /** Why a query on {@code deployment} does not find the materialized view {@code view} where it runs, or null where
