@@ -1,13 +1,14 @@
 // A RAISE AS LITE'S SERVER TELLS IT, read back: in a file of its own, for what a page starts with asks no server.
 
 import { RAISE_FORMS } from './generated/lite-raise.ts';
-import { PlanRaise } from './raised.ts';
+import { asSaid, PlanRaise } from './raised.ts';
 
 /** The raise that a server's refusal tells of, its `raise` in lower camel and its words: its kind, and what its words are of,
  *  read back by the catalog's own sentence. */
 export function raiseTold(raise: string, words: string): PlanRaise {
   const kind = raise.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase();
-  for (const { template, way } of RAISE_FORMS[kind] ?? []) {
+  for (const form of RAISE_FORMS[kind] ?? []) {
+    const template = asSaid(form);
     const slots: number[] = [];
     const said = new RegExp(`^${template.split(/%(\d+)\$s/).map((part, i) => {
       if (i % 2 === 0) return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -17,8 +18,7 @@ export function raiseTold(raise: string, words: string): PlanRaise {
     if (said === null) continue;
     const operands: { string: string }[] = [];
     slots.forEach((n, i) => { operands[n - 1] = { string: said[i + 1]! }; });
-    // what goes on in spite of it is said past its values, and is none of them
-    return new PlanRaise(kind, words, '', undefined, way === undefined ? operands : operands.slice(0, -1));
+    return new PlanRaise(kind, words, '', undefined, operands);
   }
   return new PlanRaise(kind, words, '');
 }

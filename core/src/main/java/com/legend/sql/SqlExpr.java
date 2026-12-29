@@ -1326,8 +1326,7 @@ public sealed interface SqlExpr
         public RaiseText {
             java.util.Objects.requireNonNull(kind, "a raise's kind");
             operands = List.copyOf(operands);
-            // a copy of an empty map cannot be asked in a browser
-            among = among.isEmpty() ? java.util.Map.of() : java.util.Map.copyOf(among);
+            among = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(among));
         }
 
         public RaiseText(RaiseKind kind, List<SqlExpr> operands) {

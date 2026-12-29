@@ -101,6 +101,12 @@ const WAYS: Readonly<Record<NonNullable<RaiseForm['way']>, (of: string) => strin
   IGNORE_BARRIER: () => '"barrier": "ignore"',
 };
 
+/** `form`'s template over its values alone: what goes on in spite of it, which it names past them, spelled of the value it
+ *  is about. */
+export function asSaid({ template, arity, way, of = 0 }: RaiseForm): string {
+  return way === undefined ? template : template.replace(`%${arity + 1}$s`, () => WAYS[way](`%${of + 1}$s`));
+}
+
 /** A site's sentence, the one catalog's (error.ErrorKind's forms, generated: RAISE_FORMS): the first form that takes
  *  the operands, each operand printed as the form's slot says, a value the database computed `<computed>` -- what
  *  Java's runner says (result.RaiseWords). A kind or a count of operands no form says is refused by name. */
@@ -111,12 +117,11 @@ export function sentence(site: RaiseSiteFacts): string {
   const empty = (i: number): boolean => ops[i]?.string === '';
   // a form takes the operands its sentence names, at least (result.RaiseWords refuses fewer by name, as here)
   const named = (t: string): number => Math.max(0, ...[...t.matchAll(/%(\d+)\$s/g)].map((m) => Number(m[1])));
-  const form = forms.find((f) => (f.arity < 0 || f.arity === ops.length) && ops.length + (f.way === undefined ? 0 : 1) >= named(f.template)
+  const form = forms.find((f) => (f.arity < 0 || f.arity === ops.length) && ops.length >= named(asSaid(f))
       && (f.emptySlot < 0 || (f.emptySlot < ops.length && empty(f.emptySlot))));
   if (form === undefined) throw new Error(`no sentence of ${site.kind} says ${ops.length} values`);
   const values = ops.map((o, i) => print(o, form.slots[i] ?? 'TEXT'));
-  if (form.way !== undefined) values.push(WAYS[form.way](values[form.of ?? 0] ?? ''));
-  return form.template.replace(/%(\d+)\$s/g, (_, n: string) => {
+  return asSaid(form).replace(/%(\d+)\$s/g, (_, n: string) => {
     const v = values[Number(n) - 1];
     if (v === undefined) throw new Error(`a sentence of ${site.kind} names value ${n}, which its site lacks`);
     return v;

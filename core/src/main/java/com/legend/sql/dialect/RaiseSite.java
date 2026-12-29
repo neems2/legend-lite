@@ -33,8 +33,7 @@ public record RaiseSite(int n, RaiseKind kind, List<SqlExpr> operands, Map<Integ
         }
         Objects.requireNonNull(kind, "a raise site's kind");
         operands = List.copyOf(operands);
-        // a copy of an empty map cannot be asked in a browser
-        among = among.isEmpty() ? Map.of() : Map.copyOf(among);
+        among = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(among));
         codes = List.copyOf(codes);
         if (kind == RaiseKind.USER_FAIL) {
             throw new IllegalArgumentException("a user's fail raises its own message, never a site's token");

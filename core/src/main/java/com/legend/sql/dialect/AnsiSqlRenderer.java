@@ -1698,7 +1698,7 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
     private static SqlExpr sent(RaiseSite site) {
         SqlExpr token = new SqlExpr.StringLit(com.legend.sql.RaiseKind.token(site.n()));
         List<SqlExpr> text = new java.util.ArrayList<>(List.of(token));
-        List<SqlExpr> numbers = new java.util.ArrayList<>(site.among().keySet().stream().sorted().map(site.operands()
+        List<SqlExpr> numbers = new java.util.ArrayList<>(site.among().keySet().stream().map(site.operands()
                 ::get).toList());
         numbers.addAll(site.operands().subList(site.operands().size() - site.kind().counts(), site.operands().size()));
         for (SqlExpr count : numbers) {
