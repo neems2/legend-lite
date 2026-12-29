@@ -6,6 +6,7 @@ import unittest
 import psycopg
 import teams
 from postgres_server import USER, postgres
+from psycopg.sql import SQL, Identifier
 
 PORT = 0
 TEAMS = ("desk", "risk", "fin")
@@ -16,7 +17,7 @@ def setUpModule():
     PORT = unittest.enterModuleContext(postgres())
     with psycopg.connect(host="127.0.0.1", port=PORT, user=USER, dbname="postgres", autocommit=True) as admin:
         for team in TEAMS:
-            admin.execute(f"CREATE ROLE {team} LOGIN")
+            admin.execute(SQL("CREATE ROLE {} LOGIN").format(Identifier(team)))
 
 
 class OnPostgres(teams.Teams):
@@ -27,11 +28,13 @@ class OnPostgres(teams.Teams):
         OnPostgres.databases += 1
         self.database = f"shared{OnPostgres.databases}"
         with psycopg.connect(host="127.0.0.1", port=PORT, user=USER, dbname="postgres", autocommit=True) as admin:
-            admin.execute(f"CREATE DATABASE {self.database}")
+            admin.execute(SQL("CREATE DATABASE {}").format(Identifier(self.database)))
         with self.opens(USER, autocommit=True) as admin:
             for team in TEAMS:
-                admin.execute(f"GRANT CREATE ON DATABASE {self.database} TO {team}")
-                admin.execute(f"ALTER DEFAULT PRIVILEGES FOR ROLE {team} REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC")
+                its = Identifier(team)
+                admin.execute(SQL("GRANT CREATE ON DATABASE {} TO {}").format(Identifier(self.database), its))
+                revoked = SQL("ALTER DEFAULT PRIVILEGES FOR ROLE {} REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC")
+                admin.execute(revoked.format(its))
 
     def connection(self):
         at = f"name: '{self.database}'; host: '127.0.0.1'; port: {PORT};"
@@ -44,10 +47,11 @@ class OnPostgres(teams.Teams):
         return {"opens": functools.partial(self.opens, team)}
 
     def give(self, team, product, views, functions, to):
-        schema = product.replace("::", "__")
+        schema, reader = product.replace("::", "__").lower(), Identifier(to)
         with self.opens(team) as c:
-            c.execute(f"GRANT USAGE ON SCHEMA {schema} TO {to}")
+            c.execute(SQL("GRANT USAGE ON SCHEMA {} TO {}").format(Identifier(schema), reader))
             for view in views:
-                c.execute(f"GRANT SELECT ON {schema}.{view} TO {to}")
+                c.execute(SQL("GRANT SELECT ON {} TO {}").format(Identifier(schema, view), reader))
             for function in functions:
-                c.execute(f"GRANT EXECUTE ON FUNCTION {schema}.{function}(VARCHAR) TO {to}")
+                call = SQL("GRANT EXECUTE ON FUNCTION {}(VARCHAR) TO {}")
+                c.execute(call.format(Identifier(schema, function), reader))

@@ -6,8 +6,11 @@ worked out by hand."""
 import datetime
 import tempfile
 import unittest
+from collections.abc import Mapping
 from decimal import Decimal
 from pathlib import Path
+from types import MappingProxyType
+from typing import Any
 
 import legend_lite as ll
 
@@ -15,8 +18,8 @@ TRADES = "ID,SYMBOL,QTY\nt1,AAPL,100\nt2,AAPL,-30\nt3,MSFT,50\nt4,TSLA,10\n"
 PRICES = "SYM,PX\nAAPL,200.5\nMSFT,400\nTSLA,10\n"
 LIMITS = "SYM,MOST\nAAPL,10000\nMSFT,25000\n"
 # AAPL 100 - 30 = 70 at 200.5, MSFT 50 at 400, TSLA 10 at 10; TSLA has no limit
-WORTH = {"AAPL": Decimal("14035"), "MSFT": Decimal("20000"), "TSLA": Decimal("100")}
-MOST = {"AAPL": Decimal("10000"), "MSFT": Decimal("25000"), "TSLA": None}
+WORTH = {"AAPL": Decimal(14035), "MSFT": Decimal(20000), "TSLA": Decimal(100)}
+MOST = {"AAPL": Decimal(10000), "MSFT": Decimal(25000), "TSLA": None}
 
 # {o}: the packages' own prefix; {c}: the database, as a connection says it; {d}, {r}: the schemas of the teams' tables
 MODEL = """
@@ -88,6 +91,7 @@ Association {o}fin::Position_Limit {{ held: {o}desk::Position[0..1]; allowed: {o
 function {o}desk::positions(): meta::pure::metamodel::relation::Relation<Any>[1] {{ #P{{{o}desk::Book.positions}}# }}
 function {o}desk::loaded(): meta::pure::metamodel::relation::Relation<Any>[1] {{ #I{{{o}desk::Trades.TRADE}}# }}
 function {o}desk::known(): meta::pure::metamodel::relation::Relation<Any>[1] {{ #P{{{o}desk::Book.known}}# }}
+function {o}risk::trades(of: String[1]): Integer[1] {{ #P{{{o}desk::Book.trades_of($of)}}#->size() }}
 function {o}risk::limits(): meta::pure::metamodel::relation::Relation<Any>[1] {{ #P{{{o}risk::Product.limits}}# }}
 
 ###Mapping
@@ -131,7 +135,7 @@ class Teams(unittest.TestCase):
     """The story. A database says how each team signs in (``session``) and how one gives another its product (``give``)."""
 
     own = ""
-    schemas = {"d": "desk_tables", "r": "risk_tables"}
+    schemas: Mapping[str, str] = MappingProxyType({"d": "desk_tables", "r": "risk_tables"})
     # whether a database has accounts, so that a team given nothing is refused
     accounts = True
 
@@ -145,7 +149,7 @@ class Teams(unittest.TestCase):
         """The database, as a model's connection says one."""
         raise NotImplementedError
 
-    def session(self, team):
+    def session(self, team) -> dict[str, Any]:
         """How ``team`` runs a command and a query: the arguments that say so."""
         raise NotImplementedError
 
@@ -210,8 +214,12 @@ class Teams(unittest.TestCase):
             sorted(self.ask("risk", "{s: String[1]|#P{@desk::Book.trades_of($s)}#}", {"s": "AAPL"})),
             [("t1", "AAPL", 100), ("t2", "AAPL", -30)],
         )
+        # given a value of the row beside it, by a function that is given one
+        each = "|#P{@desk::Book.positions}#->extend(~[N: p|@risk::trades($p.SYMBOL)])->select(~[SYMBOL, N])"
+        self.assertEqual(sorted(self.ask("risk", each)), [("AAPL", 2), ("MSFT", 1), ("TSLA", 1)])
         # RISK's class beside the desk's, by a model join over the desk's data space
-        both = "|@desk::Position.all()->project(~[s: x|$x.symbol, v: x|$x.value, m: x|$x.limit.most])->sort(ascending(~s))"
+        both = "|@desk::Position.all()->project(~[s: x|$x.symbol, v: x|$x.value, m: x|$x.limit.most])"
+        both += "->sort(ascending(~s))"
         joined = [(symbol, WORTH[symbol], MOST[symbol]) for symbol in ("AAPL", "MSFT", "TSLA")]
         self.assertEqual(self.ask("risk", both + "->withMapping(@risk::Joined)"), joined)
         over = "|@desk::Position.all()->filter(x|$x.value > $x.limit.most)->project(~[s: x|$x.symbol])"

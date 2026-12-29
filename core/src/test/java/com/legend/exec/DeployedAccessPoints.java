@@ -2037,6 +2037,23 @@ abstract class DeployedAccessPoints {
         p.load("Marks", "MARK", MARKS);
     }
 
+    /** A function given a value of the row beside it answers for that row, whatever its own text calls its tables. */
+    @Test
+    void aFunctionIsGivenAValueOfTheRowBesideIt() throws Exception {
+        Db database = database();
+        String alike = "###Pure\nfunction " + database.own() + "::alike(symbol: String[1]): Integer[1] { #P{" + database.own()
+                + "::Desk.of($symbol)}#->size() }\n";
+        Project p = new Project(database, "rows: LH(|" + FILL + "->filter(x|$x.SYMBOL->isNotEmpty())->select(~[ID, SYMBOL])),"
+                + " of: LH(symbol: String[1]|" + FILL + "->filter(x|$x.SYMBOL == $symbol)->select(~[ID]))", null, model -> model + alike);
+        p.load("Fills", "FILL", FILLS);
+        p.deploy();
+        String rows = "|#P{" + p.point("rows") + "}#";
+        List<String> symbols = p.query(rows + "->select(~[SYMBOL])");
+        assertEquals(inOrder(symbols.stream().map(s -> s + "," + java.util.Collections.frequency(symbols, s)).toList()), inOrder(
+                p.query(rows + "->extend(~[N: x|" + database.own() + "::alike($x.SYMBOL->toOne())])->select(~[SYMBOL, N])")));
+        assertTrue(java.util.Collections.frequency(symbols, symbols.getFirst()) < symbols.size(), symbols.toString());
+    }
+
     /** A product is read alike on the deployment that deploys it and on another of the same database, which names it nowhere. */
     @Test
     void anotherDeploymentReadsAProductAsItIsDeployed() throws Exception {

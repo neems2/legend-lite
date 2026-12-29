@@ -29,7 +29,8 @@ class OnAnAccount(teams.Teams):
             for role in roles:
                 if role in (ROLE, "PUBLIC"):
                     continue
-                may = {(on, name) for _, what, on, name, *_ in asked(c, f'SHOW GRANTS TO ROLE "{role}"') if what == "USAGE"}
+                given = asked(c, f'SHOW GRANTS TO ROLE "{role}"')
+                may = {(on, name) for _, what, on, name, *_ in given if what == "USAGE"}
                 houses = sorted(name for on, name in may if on == "WAREHOUSE")
                 if houses and ("DATABASE", SAID["snowflake.database"]) in may:
                     cls.theirs = (role, houses[0])

@@ -1566,6 +1566,9 @@ _PYTHON_TARGETS = [
     ":seam",
     ":server_kerberos_program",
     ":server_test",
+    ":teams_postgres_test",
+    ":teams_snowflake_live_test",
+    ":teams_test",
     ":ts_builder_test",
     ":wheel_test",
 ]

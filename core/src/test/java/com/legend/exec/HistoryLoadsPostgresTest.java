@@ -43,7 +43,7 @@ class HistoryLoadsPostgresTest extends HistoryLoads {
      *  the target's {@code user.name} says. */
     @Override
     Db database() {
-        databases.add(TestBackends.of(DatabaseType.Postgres).openWorkspaceSession());
+        databases.add(TestBackends.postgresToDeployOn());
         return new Db("type: Postgres; specification: Static { name: '" + server().texts("SELECT current_database()")
                 .getFirst().getFirst() + "'; host: '127.0.0.1'; port: " + EmbeddedPostgres.shared().port()
                 + "; }; auth: Test;", null);

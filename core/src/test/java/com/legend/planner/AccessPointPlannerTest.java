@@ -340,7 +340,7 @@ class AccessPointPlannerTest {
                 + "$t.VENUE->in($venues) && ($t.ID > $above))->select(~[ID])})";
         java.util.function.BiFunction<String, String, String> made = (history, begins) -> statements(AccessPointPlanner.deploy(
                 model(history, points), "t::On")).stream().filter(s -> s.contains(begins)).findFirst().orElseThrow();
-        says(made.apply(FILE, "CREATE OR REPLACE MACRO"), "p(venues, above)", "list_contains((SELECT CAST(venues AS VARCHAR[])), t0.VENUE)",
+        says(made.apply(FILE, "CREATE OR REPLACE MACRO"), "p(venues, above)", "list_contains((SELECT CAST(venues AS VARCHAR[])), t__Desk_p_t0.VENUE)",
                 "ELSE (above + CAST(0 AS DECIMAL(1, 0))) END");
         says(made.apply(SERVER, "CREATE OR REPLACE FUNCTION"), "p(\"venues\" VARCHAR[], \"above\" NUMERIC)", "venue = ANY($1)", "ELSE $2 END");
         says(made.apply(ACCOUNT, "CREATE OR REPLACE FUNCTION"), "(\"VENUES\" ARRAY, \"ABOVE\" DECIMAL(38, 18))",
