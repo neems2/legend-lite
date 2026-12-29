@@ -21,3 +21,21 @@ if($x.boss->isEmpty(), |$x.nick->concatenate($x.nick->map(n|$x.pets->filter(q|$q
 $x.nick->map(n|$x.nick->map(n|$x.boss->map(p|if($x.nick->isEmpty(), |$p.boss.pets.pn, |$x.boss.tags.t))))->map(v|$v == 'kit')->or() => Ann false, Bob false, Cid false, Dan false
 ?if($x.id > 1, |$x.boss->filter(b|$b.id == 1).pets.pn, |$x->filter(y|$y.age > 35).tags.t)->concatenate('kit')->map(v|$v == 'kit')->or() => Ann, Bob, Cid, Dan
 $x.nick->map(n|if($x.tags.t->contains('z'), |$x.pets->filter(q|$q.pn != 'rex').pn, |$x.pets->filter(q|$q.w > 3).pn))->map(v|$v == 'kit')->or() => Ann false, Bob true, Cid false, Dan true
+if($x.id == 2, |$x.nick->concatenate('z'), |$x.tags.t) => Ann x, Ann y, Bob bo, Bob z, Cid null, Dan null
+if($x.id == 2, |$x.nick->concatenate('z'), |[]) => Ann null, Bob bo, Bob z, Cid null, Dan null
+if($x.id == 2, |$x.nick->concatenate('z'), |$x.nick) => Ann null, Bob bo, Bob z, Cid ci, Dan da
+$x.nick->map(n|if($x.nick->isEmpty(), |$x.pets.pn->sort()->take(1)->concatenate('z'), |$x.tags.t)) => Ann null, Bob z, Cid null, Dan null
+if($x.id == 2, |['a','b'], |['c'])->take(1)->joinStrings(',') => Ann c, Bob a, Cid c, Dan c
+if($x.id == 2, |['a','b'], |$x.tags.t) => Ann x, Ann y, Bob a, Bob b, Cid null, Dan null
+$x.boss->map(b|['b','a']) => Ann null, Bob a, Bob b, Cid a, Cid b, Dan a, Dan b
+$x.boss->map(b|['b','a'])->size() => Ann 0, Bob 2, Cid 2, Dan 2
+$x.boss->map(b|if($x.id > 2, |$b.pets.pn, |['b','a']))->size() => Ann 0, Bob 2, Cid 1, Dan 1
+$x.nick->concatenate('z')->distinct() => Ann z, Bob bo, Bob z, Cid ci, Cid z, Dan da, Dan z
+$x.nick->concatenate('z')->concatenate($x.n)->sort()->tail() => Ann z, Bob bo, Bob z, Cid ci, Cid z, Dan da, Dan z
+$x.pets.pn->sort()->take(1)->drop($x.id - 1) => Ann rex, Bob null, Cid null, Dan null
+$x.pets.pn->sort()->take(1)->sort()->take(2) => Ann rex, Bob kit, Cid null, Dan kit
+if($x.age > 35, |$x.pets.pn, |$x.tags.t)->sort()->tail()->isEmpty() => Ann false, Bob true, Cid true, Dan true
+$x.boss->map(b|if($b.age > 35, |$b.pets.pn, |$b.tags.t))->sort()->tail()->isEmpty() => Ann true, Bob false, Cid true, Dan true
+$x.pets.pn->concatenate($x.tags.t)->sort()->tail()->isEmpty() => Ann false, Bob false, Cid true, Dan false
+$x.pets.pn->concatenate($x.tags.t)->sort()->reverse()->first() => Ann zed, Bob z, Cid null, Dan kit
+$x.boss->map(b|$x.nick->distinct())->sort()->first() => Ann null, Bob bo, Cid ci, Dan da

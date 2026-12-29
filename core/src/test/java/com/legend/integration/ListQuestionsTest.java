@@ -311,6 +311,7 @@ class ListQuestionsTest {
 
     private static void assertDrawn(String file) throws IOException {
         List<String> wrong = new ArrayList<>();
+        List<RuntimeException> refused = new ArrayList<>();
         try (var in = Objects.requireNonNull(ListQuestionsTest.class.getResourceAsStream(file))) {
             for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList()) {
                 String[] drawn = line.split(" => ", -1);
@@ -319,11 +320,15 @@ class ListQuestionsTest {
                     answer = String.join(", ", drawn[0].startsWith("?") ? kept(drawn[0].substring(1)) : each(drawn[0]));
                 } catch (RuntimeException e) {
                     answer = e.toString();
+                    refused.add(e);
                 }
                 if (!answer.equals(drawn[1])) {
                     wrong.add(line + "\n    " + answer);
                 }
             }
+        }
+        if (!refused.isEmpty() && refused.size() == wrong.size()) {
+            throw refused.get(0);   // none is wrong: what this database does not write yet
         }
         assertEquals(List.of(), wrong, () -> String.join("\n", wrong));
     }

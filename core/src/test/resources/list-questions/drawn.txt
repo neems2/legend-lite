@@ -135,3 +135,17 @@ if($x.tags.t->contains('z'), |$x.boss->map(b|$x.boss->filter(b|$b.id == 1).pets.
 $x.nick->map(n|if($x.pets->isEmpty(), |$x.boss->map(b|$x.pets.pn), |$x.tags.t->concatenate($x->filter(y|$y.age > 35).tags.t)))->contains('kit') => Ann false, Bob false, Cid false, Dan false
 $x.boss->filter(b|$b.id == 1).pets.pn->concatenate('z')->concatenate(if($x.tags.t->contains('z'), |$x.pets->filter(q|$q.pn != 'rex').pn, |[]))->size() => Ann 1, Bob 5, Cid 1, Dan 1
 $x.nick->map(n|if($x.tags.t->contains('z'), |$x->filter(y|$y.age > 35).tags.t, |$x.pets->filter(q|$q.w > 3).pn))->filter(v|$v != 'x')->contains('kit') => Ann false, Bob false, Cid false, Dan true
+$x.nick->sort()->drop(1) => Ann null, Bob null, Cid null, Dan null
+$x.nick->take(1)->size() => Ann 0, Bob 1, Cid 1, Dan 1
+$x.nick->take(0) => Ann null, Bob null, Cid null, Dan null
+$x.nick->take($x.id - 2) => Ann null, Bob null, Cid ci, Dan da
+$x.nick->drop($x.id - 2)->size() => Ann 0, Bob 1, Cid 0, Dan 0
+$x.nick->sort()->slice(1,2) => Ann null, Bob null, Cid null, Dan null
+$x.age->sort()->drop(1) => Ann null, Bob null, Cid null, Dan null
+$x.pets.pn->sort()->first()->drop(1) => Ann null, Bob null, Cid null, Dan null
+$x.boss->map(b|if($x.id > 2, |$b.nick, |['b','a']))->isNotEmpty() => Ann false, Bob true, Cid true, Dan true
+$x.boss->filter(b|$b.id == 2).nick->distinct() => Ann null, Bob null, Cid bo, Dan bo
+if($x.id == 1, |$x.boss.nick->distinct(), |$x.boss->filter(b|$b.id == 1).pets.pn)->isEmpty() => Ann true, Bob false, Cid true, Dan true
+$x.nick->map(n|$x.n) => Ann null, Bob Bob, Cid Cid, Dan Dan
+$x.boss->map(b|$x.n) => Ann null, Bob Bob, Cid Cid, Dan Dan
+$x.boss->map(b|$x.n)->size() => Ann 0, Bob 1, Cid 1, Dan 1

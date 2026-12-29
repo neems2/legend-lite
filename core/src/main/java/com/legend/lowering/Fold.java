@@ -1059,10 +1059,33 @@ final class Fold {
         return ft.result().multiplicity().isMany()
                 && Type.schemaView(ft.result().type()) == null
                 && (VariantShapes.listOfADocument(body.get(body.size() - 1))
-                        || body.get(body.size() - 1)
-                                instanceof com.legend.compiler.spec.typed.TypedNativeCall nc
-                        && "meta::pure::functions::collection::concatenate"
-                                .equals(nc.callee().qualifiedName()));
+                        // a row's cells are a written list: one value, of the row
+                        || !(body.get(body.size() - 1) instanceof com.legend.compiler.spec.typed.TypedCollection)
+                                && joinsValues(body.get(body.size() - 1)));
+    }
+
+    /** Whether {@code n} is values put together, some of them, or an {@code if} that may give such a list. */
+    private static boolean joinsValues(com.legend.compiler.spec.typed.TypedSpec n) {
+        if (!n.info().multiplicity().isMany()) {
+            return false;
+        }
+        return switch (n) {
+            case com.legend.compiler.spec.typed.TypedIf i -> joinsValues(PureSql.thunkBody(i.thenBranch()))
+                    || i.elseBranch().map(PureSql::thunkBody).filter(Fold::joinsValues).isPresent();
+            case com.legend.compiler.spec.typed.TypedCollection c -> !c.elements().isEmpty();
+            case com.legend.compiler.spec.typed.TypedMap m -> joinsValues(m.source());
+            case com.legend.compiler.spec.typed.TypedFilter f -> joinsValues(f.source());
+            case com.legend.compiler.spec.typed.TypedSort o -> joinsValues(o.source());
+            case com.legend.compiler.spec.typed.TypedSortBy o -> joinsValues(o.source());
+            case com.legend.compiler.spec.typed.TypedDistinct o -> joinsValues(o.source());
+            case com.legend.compiler.spec.typed.TypedLimit o -> joinsValues(o.source());
+            case com.legend.compiler.spec.typed.TypedDrop o -> joinsValues(o.source());
+            case com.legend.compiler.spec.typed.TypedSlice o -> joinsValues(o.source());
+            case com.legend.compiler.spec.typed.TypedNativeCall nc ->
+                    "meta::pure::functions::collection::concatenate".equals(nc.callee().qualifiedName())
+                            || !nc.args().isEmpty() && joinsValues(nc.args().get(0));
+            default -> false;
+        };
     }
 
     /** The column-collect fold over relation rows as the MAP it is

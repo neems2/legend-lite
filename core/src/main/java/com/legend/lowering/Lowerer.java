@@ -4158,6 +4158,15 @@ public final class Lowerer {
         return CollectionLanes.withoutEmptySlots(list, scalar(list, columns));
     }
 
+    /** {@code source} as the list a cut takes some of: one value, or none, is a list of it. */
+    private SqlExpr cutFrom(TypedSpec source, ColumnResolver columns) {
+        SqlExpr list = listOf(source, columns);
+        if (CollectionLanes.c1Literal(source)) {
+            return PureSql.asList(list, false);
+        }
+        return Stamps.atMostOne(source) && !Type.relationValued(source.info()) ? ListEncodings.concatSide(true, list) : list;
+    }
+
     /** {@code side}, declared many and read by no statement of its own, evaluated where it stands: the one value
      *  the SQL carries it as, or "none, or some" of the list it is. */
     private static SqlExpr readWhereItStands(TypedSpec side, SqlExpr where) {
@@ -4703,15 +4712,13 @@ public final class Lowerer {
             // six collection ops were hard Binder errors on singletons)
             case TypedSlice s when isAList(s.source()) ->
                     ListEncodings.slice(
-                            PureSql.asList(listOf(s.source(), columns),
-                                    !CollectionLanes.c1Literal(s.source())),
+                            cutFrom(s.source(), columns),
                             scalar(s.start(), columns),
                             scalar(s.stop(), columns),
                             !com.legend.builtin.Pure.AT_LEGEND_LITE_SLICE_AS_THE_DATABASE.contains(s.function()));
             // drop(n): the suffix from n+1; negative n drops nothing (PCT).
             case TypedDrop d when isAList(d.source()) -> {
-                SqlExpr src = PureSql.asList(listOf(d.source(), columns),
-                        !CollectionLanes.c1Literal(d.source()));
+                SqlExpr src = cutFrom(d.source(), columns);
                 yield SqlExpr.Call.of(SqlFn.LIST_SLICE, src,
                         ListEncodings.onePlus(ListEncodings.clamp0(scalar(d.count(), columns))),
                         SqlExpr.Call.of(SqlFn.LIST_LENGTH, src));
@@ -4720,8 +4727,7 @@ public final class Lowerer {
             // matters because DuckDB reads a negative bound FROM THE END.
             case TypedLimit t when isAList(t.source()) ->
                     SqlExpr.Call.of(SqlFn.LIST_SLICE,
-                            PureSql.asList(listOf(t.source(), columns),
-                                    !CollectionLanes.c1Literal(t.source())),
+                            cutFrom(t.source(), columns),
                             new SqlExpr.IntLit(1),
                             ListEncodings.clamp0(scalar(t.count(), columns)));
             // A let in EXPRESSION position (a callee shape the statement

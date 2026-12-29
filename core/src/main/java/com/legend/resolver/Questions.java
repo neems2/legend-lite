@@ -270,9 +270,16 @@ final class Questions {
                 && m.mapper().body().get(0).info().multiplicity().isMany() && !leadsFrom(m)) {
             TypedSpec list = applied(m.mapper(), m.source());
             kept = keptWhere(list, held(m.source()), lists);
-            if (kept == null && eitherOf(list) != null) {
+            if (kept == null && (eitherOf(list) != null || stepsToMany(list) == 0)) {
                 kept = new TypedIf(held(m.source()), list, Optional.of(new TypedCollection(List.of(), m.info())), m.info());
             }
+        } else if (n instanceof TypedMap m && Multiplicity.Bounded.ZERO_ONE.equals(m.source().info().multiplicity())
+                && m.mapper().body().size() == 1 && m.mapper().parameters().size() == 1
+                && !m.mapper().body().get(0).info().multiplicity().isMany()
+                && !(Type.asClassType(m.info().type()) instanceof Type.ClassType)
+                && !com.legend.compiler.spec.typed.VarUse.reads(m.mapper().body().get(0), m.mapper().parameters().get(0))) {
+            // it stands where the value does, whatever else it reads
+            kept = whereThere(held(m.source()), m.mapper().body().get(0));
         } else if (n instanceof TypedNativeCall c && Comparisons.EQUAL.contains(c.callee().id())
                 && c.args().stream().anyMatch(Questions::isFalse)) {
             TypedSpec asked = c.args().get(isFalse(c.args().get(0)) ? 1 : 0);
@@ -283,9 +290,11 @@ final class Questions {
         } else if (n instanceof TypedNativeCall c && asks(c) && eitherLists(listOf(c), lists) instanceof TypedSpec both
                 && both != listOf(c)) {
             kept = replaced(c, listOf(c), both);
-        } else if (n instanceof TypedNativeCall c && Pure.AT_COLLECTION_TAIL.contains(c.callee().id()) && isLed(c)) {
+        } else if (n instanceof TypedNativeCall c && Pure.AT_COLLECTION_TAIL.contains(c.callee().id())
+                && c.args().get(0).info().multiplicity().isMany()) {
             kept = withoutFirst(c.args().get(0), c.info());
-        } else if (n instanceof TypedNativeCall c && Pure.AT_COLLECTION_REVERSE.contains(c.callee().id()) && isLed(c)) {
+        } else if (n instanceof TypedNativeCall c && Pure.AT_COLLECTION_REVERSE.contains(c.callee().id())
+                && c.args().get(0).info().multiplicity().isMany()) {
             kept = otherWayRound(c.args().get(0));
         } else if (n instanceof TypedNativeCall c && Pipelines.isClassDistinct(c) && isLed(c) && stepsToMany(n) == 1
                 && Type.asClassType(c.info().type()) instanceof Type.ClassType) {
@@ -394,6 +403,10 @@ final class Questions {
 
     /** {@code values}, of the row itself or written, where {@code condition} holds, and none where it does not. */
     private TypedSpec onlyWhere(TypedSpec values, TypedSpec condition) {
+        if (values.info().multiplicity().isMany() && stepsToMany(values) == 0) {
+            // no rows of a table to keep: the list, or none
+            return new TypedIf(condition, values, Optional.of(none(values)), values.info());
+        }
         return values.info().multiplicity().isMany() ? new TypedFilter(values, new TypedLambda(List.of("_k"),
                 List.of(condition), ofACondition(values.info().type())), values.info(), TypedFilter.Stamp.NONE)
                 : whereThere(condition, values);
@@ -498,7 +511,8 @@ final class Questions {
     }
 
     private static boolean isNone(TypedSpec n) {
-        return n instanceof TypedCollection c && c.elements().isEmpty();
+        return n instanceof TypedCollection c && c.elements().isEmpty()
+                || n.info().multiplicity().isMany() && stepFrom(n) instanceof TypedSpec from && isNone(from);
     }
 
     /** Whether {@code condition}, of which nothing is as good as false, does not hold. */
@@ -612,6 +626,11 @@ final class Questions {
             if (cut != list) {
                 return of(replaced(c, list, cut), row, enclosing);
             }
+            if (list instanceof TypedNativeCall itself && isOfOneItself(itself.callee().id())
+                    && !(Type.asClassType(list.info().type()) instanceof Type.ClassType)
+                    && theOneIn(itself.args().get(0)) instanceof TypedSpec one) {
+                return of(replaced(c, list, one), row, enclosing);
+            }
             TypedSpec value = theOneOf(list);
             TypedSpec any = value == null && inAnyOrder(c) ? unsorted(list) : list;
             TypedSpec plain = value != null ? askedOf(c, value) : any == list ? c : replaced(c, list, any);
@@ -626,6 +645,9 @@ final class Questions {
         if (n instanceof TypedMilestonedAccess at) {
             // the join a dated step is reads its date off a row, a first object's too
             return at.mapChildren(c -> c != at.source() && isOfTheFirst(c) ? c : of(c, row, enclosing));
+        }
+        if (cutOfOne(n) instanceof TypedSpec left) {
+            return of(left, row, enclosing);
         }
         if (cutToOne(n) instanceof TypedSpec one) {
             return of(one, row, enclosing);
@@ -643,15 +665,40 @@ final class Questions {
         }
         if (n instanceof TypedMap m && ofEachObject(m) && hopOf(m.source(), row) != null) {
             Set<String> joined = union(row, Set.of(m.mapper().parameters().get(0)));
-            return new TypedMap(of(m.source(), row, enclosing),
-                    (TypedLambda) m.mapper().mapChildren(c -> of(c, joined, enclosing)), m.info());
+            TypedLambda each = (TypedLambda) m.mapper().mapChildren(c -> of(c, joined, enclosing));
+            return new TypedMap(of(m.source(), row, enclosing), each, isOne(m.source()) && given(m.mapper()).isMany()
+                    && !given(each).isMany() ? new ExprType(m.info().type(), Multiplicity.Bounded.ZERO_ONE) : m.info());
         }
         if (n instanceof TypedFilter f && ofOneObject(f.predicate()) && hopOf(f, row) != null) {
             TypedSpec source = of(f.source(), row, enclosing);
             Set<String> each = union(row, new LinkedHashSet<>(f.predicate().parameters()));
             return f.mapChildren(c -> c == f.source() ? source : c.mapChildren(b -> of(b, each, enclosing)));
         }
-        return n.mapChildren(c -> of(c, row, enclosing));
+        TypedSpec made = n.mapChildren(c -> of(c, row, enclosing));
+        if (stepFrom(n) instanceof TypedSpec list && list.info().multiplicity().isMany()
+                && stepFrom(made) instanceof TypedSpec one && !one.info().multiplicity().isMany()) {
+            // the list turned out to be one value
+            TypedSpec left = cutOfOne(made) instanceof TypedSpec cut ? cut : cutToOne(made);
+            return left != null ? left : made;
+        }
+        // a list each way, cut to one value each way, is one value
+        return made instanceof TypedIf now && n instanceof TypedIf was && givesAList(was) && !givesAList(now)
+                ? either(now).allMatch(Questions::isNone) ? none(n)
+                        : now.withInfo(new ExprType(now.info().type(), Multiplicity.Bounded.ZERO_ONE)) : made;
+    }
+
+    private static Multiplicity given(TypedLambda by) {
+        return by.body().get(by.body().size() - 1).info().multiplicity();
+    }
+
+    private static boolean givesAList(TypedIf n) {
+        return either(n).anyMatch(b -> b.info().multiplicity().isMany() && !isNone(b));
+    }
+
+    /** What {@code n} may give. */
+    private static java.util.stream.Stream<TypedSpec> either(TypedIf n) {
+        return java.util.stream.Stream.concat(java.util.stream.Stream.of(n.thenBranch()), n.elseBranch().stream())
+                .map(b -> b instanceof TypedLambda l ? l.body().get(l.body().size() - 1) : b);
     }
 
     /** Each list of values {@code n} shows a row each is the whole of the table's rows its steps lead to: they are joined
@@ -770,8 +817,7 @@ final class Questions {
             cur = Objects.requireNonNull(stepFrom(cur));
         }
         if (n instanceof TypedNativeCall c && isOfOneItself(c.callee().id())) {
-            TypedSpec one = cutToOne(c.args().get(0));
-            return one != null || c.args().get(0).info().multiplicity().isMany() ? one : c.args().get(0);
+            return theOneIn(c.args().get(0));
         }
         TypedSpec from = cur instanceof TypedLimit l && isNumber(l.count(), 1) ? l.source()
                 : cur instanceof TypedSlice s && isNumber(s.start(), 0) && isNumber(s.stop(), 1) ? s.source() : null;
@@ -780,6 +826,50 @@ final class Questions {
         }
         return ofOne(n, cur, new TypedNativeCall(
                 callees.of(Pure.FIRST__T_MANY), List.of(from), new ExprType(cur.info().type(), Multiplicity.Bounded.ZERO_ONE)));
+    }
+
+    /** {@code list}, of values, as the one it holds, or none; null where it may hold several. */
+    private @Nullable TypedSpec theOneIn(TypedSpec list) {
+        return !list.info().multiplicity().isMany() || isOne(list) ? list : cutToOne(list);
+    }
+
+    /** {@code n}, a cut of one value or of none, as what it leaves of it; null for any other. */
+    private @Nullable TypedSpec cutOfOne(TypedSpec n) {
+        TypedSpec from = n instanceof TypedLimit || n instanceof TypedDrop || n instanceof TypedSlice
+                ? Objects.requireNonNull(stepFrom(n)) : null;
+        if (from == null || Type.relationValued(from.info()) || Type.asClassType(from.info().type()) instanceof Type.ClassType) {
+            return null;
+        }
+        TypedSpec one = theOneIn(from);
+        if (one == null) {
+            return null;
+        }
+        return switch (n) {
+            case TypedLimit l -> whereAny(l.count(), one, none(n));
+            case TypedDrop d -> whereAny(d.count(), none(n), one);
+            case TypedSlice s when wholeNumber(s.start()) instanceof Long start && wholeNumber(s.stop()) instanceof Long stop
+                    && start <= stop -> start <= 0 && stop > 0 ? one : none(n);
+            default -> null;
+        };
+    }
+
+    private static TypedSpec none(TypedSpec list) {
+        return new TypedCollection(List.of(), list.info());
+    }
+
+    /** {@code any} where {@code count} is above zero, else {@code other}. */
+    private TypedSpec whereAny(TypedSpec count, TypedSpec any, TypedSpec other) {
+        if (wholeNumber(count) instanceof Long known) {
+            return known > 0 ? any : other;
+        }
+        return new TypedIf(new TypedNativeCall(callees.of(Pure.GREATER_THAN__NUMBER_1__NUMBER_1), List.of(count,
+                new com.legend.compiler.spec.typed.TypedCInteger(0L, ExprType.one(Type.Primitive.INTEGER))),
+                ExprType.one(Type.Primitive.BOOLEAN)), any, Optional.of(other),
+                new ExprType(any.info().type(), Multiplicity.Bounded.ZERO_ONE));
+    }
+
+    private static @Nullable Long wholeNumber(TypedSpec n) {
+        return n instanceof com.legend.compiler.spec.typed.TypedCInteger i ? (Long) i.value().longValue() : null;
     }
 
     private static boolean isNumber(TypedSpec n, long value) {

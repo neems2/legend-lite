@@ -71,10 +71,8 @@ beside it; and a filter that was left out, behind another filter, where the quer
 | `$x.nick->map(n\|$x.words)`, `words` texts that a line reads through a join (`@Tags \| TAGS.T`) | Ann's words, who has no nick | none, as `$x.nick->map(n\|$x.tags)` answers |
 | `$x.tags->plus()` on SQLite | 0 | the texts joined; DuckDB and H2: an error |
 | `P.all().nick->sort()` on H2 and SQLite | an empty row for each person without | none |
+| `['a','b']`, a written list alone as a column (`['a','b']->concatenate('c')` too) | one row, the list in its cell | a row for each; a row's own cells, `rows->map(r\|$r.values)`, come the same way, so the two are to be told apart first |
 | `P.all().nick->map(n\|1)->isEmpty()`: the only rows hold no value | false | true |
-
-Refused before #751, and since then the right value in a list of one (`[x]`): `distinct()` of a list cut to one inside two
-functions of optional values, `$x.nick->map(n|$x.boss->map(b|$b.tags.t->sort()->take(1)))->distinct()`.
 
 And DuckDB 2.0.1's `common_subplan` optimizer gives a wrong answer for one of the random questions. It would be switched off
 where `projection_pullup` is: `DuckDatabase`, `DuckDbHostOperations`, `python/legend_lite`.
@@ -134,7 +132,7 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
   one value (`joinStrings`, `size`) each answers. The rows are to be planned as a list of each person's own and joined to the
   person: that is a design of its own.
 - Refused: `$x.pets->sortBy(…).pn`; `$x.pets->last().pn` and `$x.pets->at(0).pn`; `$x.pets.pn->filter(…)` as rows;
-  `$x.tags->limit(1)->size()` and `$x.nick->take(1)`, with `limit`, `take`, `drop` and `slice` alike;
+  `$x.nick->concatenate('z')->filter(…)`;
   `P.all()->distinct().pets->…`.
 
 **In a graph fetch.** Found with step 2's second piece, and `main`'s too:
