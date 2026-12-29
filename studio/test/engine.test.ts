@@ -70,6 +70,20 @@ describe("Studio's compiler over the session's engine", () => {
     ]);
   });
 
+  it("on legend-lite's server: a compile told to stop ends its request, and fails as the stop, not as a server that did not answer", async () => {
+    let sent: AbortSignal | undefined;
+    // a server that never answers: the request ends only when its signal says so
+    const hung = new LiteServer('http://lite.example/api', (_to, init) => new Promise<Response>((_answer, fail) => {
+      sent = init!.signal!;
+      sent.addEventListener('abort', () => fail(sent!.reason));
+    }));
+    const stop = new AbortController();
+    const compiling = new Compiler(hung).compile(GOOD, stop.signal);
+    stop.abort(new Error('a newer text'));
+    await assert.rejects(compiling, (e: unknown) => e === stop.signal.reason);
+    assert.equal(sent, stop.signal);
+  });
+
   it("on a server with no lite route (legend-engine), Studio's compiler is refused by its 404 and asks nothing else", async () => {
     const engine = server(false);
     const compiler = new Compiler(new LiteServer('http://engine.example/api', engine.fetch));

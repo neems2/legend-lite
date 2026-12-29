@@ -86,8 +86,8 @@ export class LiteServer implements LiteEngine {
     return (await this.#ask(route, request, signal)).text();
   }
 
-  async modelCheck(model: string): Promise<readonly LiteError[]> {
-    const { errors } = JSON.parse(await this.#text('model/check', { model })) as { readonly errors: readonly unknown[] };
+  async modelCheck(model: string, signal?: AbortSignal): Promise<readonly LiteError[]> {
+    const { errors } = JSON.parse(await this.#text('model/check', { model }, signal)) as { readonly errors: readonly unknown[] };
     return errors.map(liteError);
   }
 

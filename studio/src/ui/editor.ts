@@ -23,11 +23,15 @@ import { typeIcon } from '../../../legend-art/src/type-icon.ts';
 import type { IconName } from '../../../legend-art/src/icons.ts';
 import { conflictsAmong, showDiff, showMerge, type ElementChange } from './diff.ts';
 import { clear, dialog, h, headerAction, menu, sideHead, subPanel, toast } from './dom.ts';
+import { oneAtATimeStopping } from './one-at-a-time.ts';
 import { editorTheme, PURE } from './pure-language.ts';
 import { field } from './setup.ts';
 import { renderProject, renderReview } from './sdlc-panels.ts';
 import { openSearch } from './search.ts';
 import { theme, toggleTheme } from './theme.ts';
+
+/** How long typing pauses before the model is compiled. */
+const COMPILE_PAUSE_MS = 250;
 
 export interface EditorContext {
   readonly client: SdlcClient;
@@ -661,15 +665,23 @@ export async function renderEditor(root: HTMLElement, ctx: EditorContext): Promi
     if (activity === 'explorer') renderSide();
   };
 
+  // a compile of a large model outlasts a pause in typing: one at a time, the text as it stands then compiled next;
+  // a server's check stops for the next, so one that never answers holds nothing up
+  const compileLatest = oneAtATimeStopping(async (stop) => {
+    try {
+      setProblems(await ws.compile(stop));
+    } catch (e) {
+      if (!stop.aborted) setProblems([{ message: e instanceof Error ? e.message : String(e) }]);
+    }
+  });
+
   const compile = async (): Promise<void> => {
     if (compileTimer) clearTimeout(compileTimer);
     compiling = true;
     renderProblems();
     renderStatus();
     try {
-      setProblems(await ws.compile());
-    } catch (e) {
-      setProblems([{ message: e instanceof Error ? e.message : String(e) }]);
+      await compileLatest();
     } finally {
       compiling = false;
       renderProblems();
@@ -679,7 +691,7 @@ export async function renderEditor(root: HTMLElement, ctx: EditorContext): Promi
 
   const scheduleCompile = (): void => {
     if (compileTimer) clearTimeout(compileTimer);
-    compileTimer = setTimeout(() => void compile(), 700);
+    compileTimer = setTimeout(() => void compile(), COMPILE_PAUSE_MS);
   };
 
   // ---- actions ----

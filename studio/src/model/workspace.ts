@@ -254,10 +254,11 @@ export class Workspace {
     return { text, starts };
   }
 
-  /** Compiles everything, and attaches each error to the file (and line) it comes from when it can. */
-  async compile(): Promise<Problem[]> {
+  /** Compiles everything, and attaches each error to the file (and line) it comes from when it can. `stop` ends a
+   *  compile that can be stopped (a server's), which then throws. */
+  async compile(stop?: AbortSignal): Promise<Problem[]> {
     const { text, starts } = this.model();
-    const errors = await this.#compiler.compile(text);
+    const errors = await this.#compiler.compile(text, stop);
     const problems = errors.map((message) => this.#attach(message, starts));
     return this.dependencyProblem ? [{ message: this.dependencyProblem }, ...problems] : problems;
   }

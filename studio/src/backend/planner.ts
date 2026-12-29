@@ -14,8 +14,9 @@ export { WorkerPort, type PlannerPort } from '../../../engine-client/src/legend/
 export interface ModelCompiler {
   /** lite's `model/elements`: the elements a text declares, or the parser's refusal (thrown). */
   modelElements(model: string): Promise<PureModelContextData>;
-  /** lite's `model/check`: none when the model compiles, else every error (lite's API v1 spec §2). */
-  modelCheck(model: string): Promise<readonly LiteError[]>;
+  /** lite's `model/check`: none when the model compiles, else every error (lite's API v1 spec §2). `stop` ends a
+   *  check that can be stopped (a server's request; the tab's worker runs every check to its end). */
+  modelCheck(model: string, stop?: AbortSignal): Promise<readonly LiteError[]>;
 }
 
 /** One element read from a file's text. */
@@ -41,8 +42,8 @@ export class Compiler {
   }
 
   /** The model's compile errors, each its words (its position before them): [] when it compiles. */
-  async compile(model: string): Promise<string[]> {
-    return (await this.#engine.modelCheck(model)).map((e) => e.message);
+  async compile(model: string, stop?: AbortSignal): Promise<string[]> {
+    return (await this.#engine.modelCheck(model, stop)).map((e) => e.message);
   }
 
   /** Builds what a first compile needs while the page is still busy with other things. */
