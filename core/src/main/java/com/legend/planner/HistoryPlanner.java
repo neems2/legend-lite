@@ -1873,12 +1873,12 @@ public final class HistoryPlanner {
         final Stream<SqlExpr.Case.When> empty(Landing l) {
             Dated dated = l.dated();
             if (dated != null && dated.says() == Timeline.Says.DAYS && dated.day() == null && l.timeline(null).scope().isEmpty()) {
-                return Stream.of(new SqlExpr.Case.When(and(numbered(), not(new SqlExpr.Exists(select(staged(l), null, List.of(
+                return Stream.of(new SqlExpr.Case.When(and(numbered(), not(new SqlExpr.Exists(select(arrived(l), null, List.of(
                         one()))))), SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.SNAPSHOT_EMPTY, List.of(text(
                                 l.table().table()), text(dated.holds().from()))))));
             }
             return l.change().mayBeEmpty() || keepsAShare(l) && l.from() instanceof Source.View ? Stream.of()
-                    : Stream.of(new SqlExpr.Case.When(and(numbered(), not(new SqlExpr.Exists(select(staged(l), null, List.of(
+                    : Stream.of(new SqlExpr.Case.When(and(numbered(), not(new SqlExpr.Exists(select(arrived(l), null, List.of(
                             one()))))), isEmpty(l)));
         }
 

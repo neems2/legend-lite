@@ -2247,6 +2247,11 @@ abstract class HistoryLoads {
         String said = refused("a version twice", () -> p.load(null, "VERSIONS", header + "5,a,9\n5,b,9\n5,c,8\n"));
         assertTrue(said.contains("two of its rows have the same ID"), said);
         assertEquals(landed, p.everything());
+        // a file of older versions alone is no file without rows, and changes nothing
+        assertEquals(List.of("VERSIONS,3,false,1,0,0,0"), p.load(null, "VERSIONS", header + "1,late,2\n"));
+        assertEquals(List.of("1,new,3", "2,newer,8", "3,first,1"), p.rows(current));
+        assertTrue(refused("no rows", () -> p.load(null, "VERSIONS", header)).contains(
+                "is empty: say that it may be (--may-be-empty VERSIONS)"));
 
         // with no word of increasing, the highest of a delivery lands whatever the table keeps
         Project any = new Project(database(), "t::Latest", "Snapshot<" + HEADED + "> writeMode=BatchMilestoned", cleaned(
