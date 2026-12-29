@@ -175,6 +175,8 @@ that two have in common, worked out by the function; a function that asks for a 
   under it, upstream has an element for this, `Availability`: that is what to build then, no field of our own.
 - **The product's public description,** so that a dependent compiles without the owner's model. Until then it can see the
   ingests, though it can use none.
+  *Amended 2026-12-29:* no longer left for later: it is the public file of a data space
+  (`2026-12-29-teams-use-each-others-models.md`).
 
 ## Downsides
 
