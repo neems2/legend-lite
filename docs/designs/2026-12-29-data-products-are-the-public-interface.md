@@ -7,7 +7,7 @@ And again later that day, once told that a class with dates over a product that 
 750".
 
 **Waiting for the user's word:** what was added to rule 3 when it was built, later on 2026-12-29, which is the section "Asking a
-product for its past", with the one answer that moves.
+product for its past", with the answers that move.
 
 The user, 2026-12-29: "Teams should not be able to see/use other people's ingest specs, only data products that's an
 invariant - data product is the public API. Its a graph/DAG so data products need to know when their inputs are refreshed so
@@ -78,6 +78,20 @@ names the past of each access point on its own line, or says why it has none.
 | both | is one of the last two kinds | its past at that time, and the day as above | its past |
 | every version | is any | the access point, every row it shows | the product |
 
+**A class over several of them,** joined, chosen from, grouped or ranked: each dataset and each product that keeps business
+dates is asked for the class's day where it is read, whichever side of a join it is on and whatever columns are kept above it.
+So a join gives one row where each side has one that day, a rank is a rank within the day, and a row whose other side has
+nothing that day is kept by a left join. Two things follow from what the function itself says:
+
+- **A step that works with the days themselves is given every period.** The number held before this one, or the price when a
+  holding began, needs more than one day's rows. It is seen by what the step reads: `LAKE_FROM`, `LAKE_THRU`, the column the
+  ingest takes its day from (`AS_OF`), or a column worked out from those. The class's day is then asked of the days that the
+  rows go on to show.
+- **A day that the function writes itself, `asOf(%2026-11-10)`, stays that day** beside others that are asked for the class's.
+
+This holds over the tables of an ingest as over products. A class gives the same rows over either, or is refused over the
+product by its name (below).
+
 **A day alone is easy to get wrong,** so a query refuses it: `known_at` at 2 December could be read as the end of that day, and
 lite would have to take its first moment, before anything that came in on it. The refusal says how to write each. Two places
 take a day alone, and both mean its first moment: a class with a processing date, since that is what a date with no time means
@@ -92,20 +106,54 @@ function's comment in the database says it.
   database keeps no name that long (63 bytes on Postgres), or it has a parameter called `known_at` or `true_on`. The deploy says
   so, and so does the refusal, since deploying again would not help;
 - a business date over an access point that neither shows the two columns nor asks `asOf(%latest)`. Its owner can do either;
-- the days between two business dates, or a date that each row gives, over one that asks `asOf(%latest)`: it gives one day;
+- one over an access point that shows the two columns, and works its other columns out from rows of other days too: a rank or a
+  total over every period, or a join to another dataset's periods that does not show them. Over the tables the same function is
+  answered, since there each dataset can be asked;
+- the days between two business dates, or a date that each row gives, over anything that asks `asOf(%latest)`: it gives one day.
+  The second also over a join of two that both have days, a rank, or rows that do not show their days;
+- a business date over a left join, by the days, of rows that have none to rows that have them, as each trade beside what was
+  held that day: a row may come back with no day to ask;
 - versions known between two times, a processing date that each row gives, and an object's own `milestoning`;
 - a class with a processing date over a function that asks an access point for its past already;
 - any past where a query runs on a live target, which keeps the present alone.
 
-**One answer moves.** A class with a business date over data that is read through `asOf(%latest)`, asked for a past day, now gives
-what held on that day. *Before, it left out, without a word, every row whose number had changed since,* over the tables of an
-ingest as well as over a product: it looked for the day among the latest rows alone. In the example AAA holds 100 from
-1 November, 120 from 15 November and 150 from 1 December, and BBB holds 11 all along. The class asked for 25 November:
+## The answers that move
 
-| | DuckDB, tables or product | Postgres and Snowflake, tables | Postgres and Snowflake, product |
+They are all of a class with a business date, over the tables of an ingest as well as over a product. In the example AAA is
+held 100 from 1 November, 120 from 15 November and 150 from 1 December; BBB 11 and CCC 7 all along. AAA costs 10 from
+1 November and 12 from 20 November, BBB 5 all along, and CCC has no price. "Before" is what `main` answers over the tables, the
+same on DuckDB and on Postgres; over a product it answers the same on DuckDB, and refuses on Postgres and Snowflake.
+
+**1. A past day, over what asks `asOf(%latest)`.** The day was looked for among the latest rows alone, so every row whose number
+had changed since was left out, without a word.
+
+**2. Between two days, over what asks `asOf(%latest)`.** It was answered in the same way, so wrongly, and *is refused now.* The
+right rows are AAA 100, AAA 120, BBB 11 and CCC 7.
+
+**3. Any day, the latest too, over a join, a union, a rank or a group.** The day was asked of one side alone, whichever stood on
+the left, or of neither once a `select` had dropped the days.
+
+| The class is over | Asked for | Before | Now |
 |---|---|---|---|
-| before | BBB 11 | BBB 11 | refused, since the pull request before this one |
-| after | AAA 120, BBB 11 | AAA 120, BBB 11 | AAA 120, BBB 11 |
+| what asks `asOf(%latest)` | 25 November | BBB 11, CCC 7 | AAA 120, BBB 11, CCC 7 |
+| the same | 5 to 20 November | BBB 11, CCC 7 | refused |
+| that, joined to the holdings' periods | 25 November | AAA 150 beside 120 | AAA 120 beside 120 |
+| the same, only the numbers kept | 25 November | no AAA | AAA 120 beside 120 |
+| the same | the latest | AAA 150 beside 100, 120 and 150 | AAA 150 beside 150 |
+| holdings' periods, joined to the prices' by symbol | 25 November | AAA 120 at 10 and at 12 | AAA 120 at 12 |
+| the same, a total for each symbol | 25 November | AAA 240, of two rows | AAA 120, of one |
+| what asks `asOf(%latest)`, left joined to the prices' periods | the latest | AAA, BBB: no CCC | AAA 150 at 12, BBB 11 at 5, CCC 7 at none |
+| a union of the periods and what asks `asOf(%latest)` | 25 November | AAA 120 once, BBB 11 twice | each twice |
+| periods, with the rank of each by its number | 25 November | AAA is 2nd, BBB 4th | AAA is 1st, BBB 2nd |
+| periods, the largest alone | 25 November | none | AAA 120 |
+| the periods joined to the prices', asked for a day that each trade gives | 12 November | AAA 100 at 10 and at 12 | refused |
+
+Answered now, and refused before: a dataset that keeps no business dates, joined to one that does; and, where the days
+themselves are renamed or not among the columns kept, the number held before this one and the first rows of an order.
+
+**What does not move:** a class over one dataset, whatever is filtered from it or added to it; the row before, or a running
+total, by `LAKE_FROM` or `AS_OF`; the price as of the day a holding began; two datasets joined by the same `AS_OF`; the days
+that two have in common, worked out by the function; a function that asks for a day it writes itself, alone.
 
 ## Left for later, on purpose
 
@@ -116,6 +164,9 @@ ingest as well as over a product: it looked for the day among the latest rows al
 
 ## Downsides
 
+- What a step does with the days is seen by the columns it reads. One that ranks or totals every period on purpose, without
+  reading their days, is asked within the class's day now. A running total in the order of `LAKE_FROM` reads them, and stays
+  over all.
 - A load does not start another team's refresh: lite runs nothing in the background. Their scheduler does, and it does nothing
   where no number is higher.
 - Two access points can be at different moments. Who joins them reads both at one time, or says so in a barrier.
@@ -157,14 +208,18 @@ on Snowflake when a pull request asks for its cloud databases. Every number was 
 |---|---|---|---|
 | A product at eight times (before the first load, a day with no load, at the last load, far ahead) and five days, by lite and by plain SQL; corrected, moved and deleted rows | tests | tests | tests, at three of the times and days; once at all of them |
 | Classes with one date or both over nine products; one with a parameter; one over two datasets of different kinds; one over a materialized view; links between classes (`exists`, `size`) at a past date | tests | tests | tests, at three of the times and days |
+| Classes over 25 joins, unions, ranks, groups and filters of products, and over the same of the tables: each way round, inner and left, their days kept and dropped, at a past day, at the latest, between two days, and as known on 1 December | tests | tests | tests |
 | Each refusal above, by its words | tests | tests | tests |
 | The product alone, the product and its past, the tables alone: each reads what it was given and no more | no accounts there | tests, three accounts | by hand, with a second role |
 | Month end, as a finance team would do it with the product and its past alone (the report as it was known on the day, what changed since, one day against the day before, the report asked again later) | not played | by hand, in Python | by hand, in Python |
-| The answer that moves, before and after | by hand | by hand | by hand |
+| The answers that move, before and after | by hand | by hand | by hand, the first alone |
+
+DuckDB's tests also run with their tables in Iceberg.
 
 On Postgres the month end was played with the Python package's own native library, on Snowflake with the same compiler run as
 Java.
 
 **Not tried:** a person in DataCube's page (what it offers and the queries it writes were checked, the page was not opened);
 Python's `sql()` or a notebook on the past; BigQuery and Databricks, where access points are not deployed at all; a product of
-many rows, so no time is given for reading the past; two deploys at once.
+many rows, so no time is given for reading the past; two deploys at once. With its tables in Iceberg, Snowflake was run before
+the business dates of joins were changed, and not since.

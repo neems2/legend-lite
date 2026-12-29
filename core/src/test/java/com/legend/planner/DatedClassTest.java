@@ -300,8 +300,27 @@ class DatedClassTest {
                 });
     }
 
+    /** Rows that have no days, joined by the days of others, are asked for a day by those; a row that is kept with none beside it
+     *  has none to be asked by. */
+    @Test
+    void rowsJoinedByTheirDaysToRowsThatHaveNoneAreOfNoDay() {
+        String join = "#I{t::Deals.DEAL}#->latest()->rename(~ID, ~ITS)->join(#I{t::Feed.HELD}#->latest()->select(~[ID, QTY, LAKE_FROM,"
+                + " LAKE_THRU]), JoinKind.%s, {a, b|($a.ITS == $b.ID) && ($b.LAKE_FROM->datePart() <= $a.DAY)"
+                + " && ($b.LAKE_THRU->datePart() > $a.DAY)})->select(~[ID, QTY, LAKE_FROM, LAKE_THRU])";
+        String asked = "|t::Held.all(%2026-11-25)->project(~[id: h|$h.id, qty: h|$h.qty])->withMapping(t::M)";
+        assertTrue(over(join.formatted("INNER"), asked).contains("LAKE_FROM"));
+        String said = String.valueOf(assertThrows(com.legend.error.NotImplementedException.class, () -> over(join.formatted(
+                "LEFT"), asked)).getMessage());
+        assertTrue(said.startsWith("'t::Held' is asked with a business date, and what it is mapped to joins rows by the days they"
+                + " hold on, LAKE_FROM and LAKE_THRU, to rows that keep none"), said);
+    }
+
     /** The statement of a trade beside what was held on its own day, by a class that {@code function} is mapped to. */
     private static String linked(String function) {
+        return over(function, "|t::Deal.all()->project(~[no: d|$d.no, qty: d|$d.held($d.day).qty])->withMapping(t::M)");
+    }
+
+    private static String over(String function, String query) {
         return Compiler.query(Compiler.compileModel("""
                 ###Lakehouse
                 Ingest t::Feed Delta<CSV(parseHeader=true, quoteCharacter='"')> businessTemporalField=AS_OF writeMode=BatchMilestonedBusinessTemporal
@@ -326,8 +345,7 @@ class DatedClassTest {
                   *t::Held: Relation { ~func t::held():Relation<Any>[1] id: ID, qty: QTY }
                   t::Its: XStore { held[t_Deal, t_Held]: $this.id == $that.id }
                 )
-                """.formatted(function)), "|t::Deal.all()->project(~[no: d|$d.no, qty: d|$d.held($d.day).qty])->withMapping(t::M)").plan(
-                        "t::On").sql();
+                """.formatted(function)), query).plan("t::On").sql();
     }
 
     @Test
