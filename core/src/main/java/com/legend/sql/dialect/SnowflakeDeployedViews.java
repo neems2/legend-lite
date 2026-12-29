@@ -60,6 +60,12 @@ final class SnowflakeDeployedViews extends DeployedViews {
         return "EXECUTE IMMEDIATE $$ " + text + " $$";
     }
 
+    /** The most that a {@code SHOW} lists of a schema, and says nothing of any beyond. */
+    private static final int LISTED = 10_000;
+
+    /** The state of Snowflake's refusal of a schema that is not there. */
+    private static final String NOT_THERE = "EXCEPTION WHEN OTHER THEN IF (SQLSTATE <> '02000') THEN RAISE; END IF; ";
+
     /** {@inheritDoc} One text for each schema, of which one that is not there holds nothing. */
     @Override
     public List<RenderedStatement> asked(List<Made> made) {
@@ -67,15 +73,19 @@ final class SnowflakeDeployedViews extends DeployedViews {
             List<Made> its = in(schema, made);
             List<Made> functions = its.stream().filter(m -> m.parameters() != null).toList();
             boolean views = functions.size() < its.size();
-            return raising(() -> "BEGIN LET v VARCHAR; LET f VARCHAR; LET views INTEGER; LET functions INTEGER; BEGIN "
-                    + views(schema) + "; v := SQLID; " + functions(schema) + "; f := SQLID; EXCEPTION WHEN OTHER THEN RETURN NULL;"
-                    + " END; " + refused(its(its), "SELECT m.\"which\" AS which, IFF(ENDSWITH(COALESCE(o.\"c\", ''), m.\"mark\"), "
+            String ofThese = "o.\"n\" IN (" + listed(its.stream().map(m -> held(m.name()))) + ")";
+            return raising(() -> "DECLARE full EXCEPTION (-20001, " + literal("the schema " + held(schema) + " holds 10,000"
+                    + " views or functions, and Snowflake lists no more at once: what is deployed there cannot be held to the"
+                    + " model") + "); v VARCHAR; f VARCHAR; views INTEGER; functions INTEGER; most INTEGER; BEGIN BEGIN "
+                    + views(schema) + "; v := SQLID; " + functions(schema) + "; f := SQLID; " + NOT_THERE + "RETURN NULL; END;"
+                    + " SELECT COUNT_IF(o.\"k\" = 'view' AND " + ofThese + "), COUNT_IF(o.\"k\" = 'function' AND " + ofThese
+                    + "), GREATEST(COUNT_IF(o.\"k\" = 'view'), COUNT_IF(o.\"k\" = 'function')) INTO :views, :functions, :most FROM "
+                    + HELD + "; IF (most >= " + LISTED + ") THEN RAISE full; END IF; IF (views + functions > 0) THEN " + refused(
+                            its(its), "SELECT m.\"which\" AS which, IFF(ENDSWITH(COALESCE(o.\"c\", ''), m.\"mark\"), "
                             + Wrong.KIND.place + ", " + Wrong.TAKEN.place + ") AS place FROM " + HELD + " JOIN (VALUES " + rows(its,
                                     m -> List.of(literal(held(m.name())), literal(m.kind()), literal(mark(m.path())))) + ") AS"
                             + " m(\"which\", \"n\", \"kind\", \"mark\") ON o.\"n\" = m.\"n\" WHERE NOT ENDSWITH(COALESCE(o.\"c\", ''),"
-                            + " m.\"mark\") OR o.\"k\" <> m.\"kind\"", Wrong.TAKEN, Wrong.KIND)
-                    + "; SELECT COUNT_IF(o.\"k\" = 'view'), COUNT_IF(o.\"k\" = 'function') INTO :views, :functions FROM " + HELD
-                    + " WHERE o.\"n\" IN (" + listed(its.stream().map(m -> held(m.name()))) + "); "
+                            + " m.\"mark\") OR o.\"k\" <> m.\"kind\"", Wrong.TAKEN, Wrong.KIND) + "; END IF; "
                     + (views ? "IF (views > 0) THEN " + refused(its(its), renamed(schema, its)) + "; END IF; " : "")
                     + (functions.isEmpty() ? "" : "IF (functions > 0) THEN " + signatures(schema, functions) + refused(its(its),
                             others(its), Wrong.PARAMETERS) + "; END IF; ") + "END");
@@ -191,18 +201,20 @@ final class SnowflakeDeployedViews extends DeployedViews {
             }
             own.add(String.join(" CROSS JOIN ", read));
             String name = "LEGEND_LITE$WOULD_BE_";
-            String types = Stream.of("DATA_TYPE", "CHARACTER_MAXIMUM_LENGTH", "NUMERIC_PRECISION", "NUMERIC_SCALE",
-                    "DATETIME_PRECISION").map(t -> "c." + t + " IS DISTINCT FROM w." + t).collect(Collectors.joining(" OR "));
+            String ours = "STARTSWITH(c.TABLE_NAME, " + literal(name) + ")";
+            String type = Stream.of("CHARACTER_MAXIMUM_LENGTH", "NUMERIC_PRECISION", "NUMERIC_SCALE", "DATETIME_PRECISION").map(
+                    t -> " || ' ' || COALESCE(c." + t + "::VARCHAR, '')").collect(Collectors.joining("", "c.DATA_TYPE", ""));
             return raising(() -> "BEGIN LET views INTEGER; " + views(schema) + "; SELECT COUNT(*) INTO :views FROM TABLE("
                     + "RESULT_SCAN(LAST_QUERY_ID())) WHERE \"name\" IN (" + listed(its.stream().map(m -> held(m.name()))) + ");"
                     + " IF (views > 0) THEN " + IntStream.range(0, own.size()).mapToObj(i -> "EXECUTE IMMEDIATE " + literal(
                             "CREATE OR REPLACE TEMPORARY VIEW " + schema(schema) + ".\"" + name + i + "\" AS SELECT * FROM "
-                                    + own.get(i)) + "; ").collect(Collectors.joining()) + refused(its(its), "SELECT m.\"which\" AS"
-                    + " which, c.ORDINAL_POSITION AS place FROM INFORMATION_SCHEMA.COLUMNS AS c JOIN (VALUES " + rows(its, m ->
-                            List.of(literal(held(m.name()))), m -> m.parameters() == null) + ") AS m(\"which\", \"n\") ON"
-                    + " c.TABLE_NAME = m.\"n\" JOIN INFORMATION_SCHEMA.COLUMNS AS w ON w.COLUMN_NAME = m.\"which\" || ' ' ||"
-                    + " c.ORDINAL_POSITION WHERE c.TABLE_SCHEMA = " + literal(held(schema)) + " AND w.TABLE_SCHEMA = "
-                    + literal(held(schema)) + " AND STARTSWITH(w.TABLE_NAME, " + literal(name) + ") AND (" + types + ")")
+                                    + own.get(i)) + "; ").collect(Collectors.joining()) + refused(its(its), "SELECT \"which\" AS"
+                    + " which, \"place\" AS place FROM (SELECT IFF(" + ours + ", TRY_TO_NUMBER(SPLIT_PART(c.COLUMN_NAME, ' ', 1)),"
+                    + " m.\"which\") AS \"which\", IFF(" + ours + ", TRY_TO_NUMBER(SPLIT_PART(c.COLUMN_NAME, ' ', 2)),"
+                    + " c.ORDINAL_POSITION) AS \"place\", " + type + " AS \"type\" FROM INFORMATION_SCHEMA.COLUMNS AS c LEFT JOIN"
+                    + " (VALUES " + rows(its, m -> List.of(literal(held(m.name()))), m -> m.parameters() == null) + ") AS"
+                    + " m(\"which\", \"n\") ON c.TABLE_NAME = m.\"n\" WHERE c.TABLE_SCHEMA = " + literal(held(schema)) + " AND ("
+                    + ours + " OR m.\"which\" IS NOT NULL)) GROUP BY \"which\", \"place\" HAVING MIN(\"type\") <> MAX(\"type\")")
                     + "; END IF; END");
         }).toList();
     }
@@ -229,24 +241,51 @@ final class SnowflakeDeployedViews extends DeployedViews {
         return List.of(sent(dialect.render(made.text())));
     }
 
-    /** {@inheritDoc} What the schemas hold is read from the database's own catalog views, which answer nothing for a
-     *  schema that is not there, where {@code SHOW} refuses one. */
+    /** {@inheritDoc} What the schemas hold is asked with {@code SHOW}, since the catalog's own views take seconds to answer. One
+     *  is not there where every access point of its product is another engine's to serve. */
     @Override
     public String answer(List<Made> made, List<Unmade> unmade, List<String> schemas, List<SqlDdl.CreateTable> tables) {
         java.util.function.UnaryOperator<String> column = c -> "\"" + c + "\"";
         List<String> rows = known(made, unmade, column);
-        String in = listed(schemas.stream().map(this::held));
+        List<String> products = schemas.stream().map(this::held).distinct().toList();
+        List<String> every = Stream.concat(products.stream(), tables.stream().map(this::heldSchema)).distinct().toList();
+        StringBuilder text = new StringBuilder("BEGIN ");
+        List<String> all = new ArrayList<>();
+        for (int i = 0; i < every.size(); i++) {
+            String its = "SELECT \"schema_name\" AS \"s\", \"name\" AS \"n\", ";
+            if (i < products.size()) {
+                text.append(shown("v" + i, "VIEWS", every.get(i))).append(shown("f" + i, "USER FUNCTIONS", every.get(i)));
+                all.add(its + "\"comment\" AS \"c\", 'view' AS \"k\" FROM TABLE(RESULT_SCAN(:v" + i + "))");
+                all.add(its + "\"description\" AS \"c\", 'function' AS \"k\" FROM TABLE(RESULT_SCAN(:f" + i + "))");
+            }
+            text.append(shown("t" + i, "TABLES", every.get(i)));
+            all.add(its + "IFF(\"kind\" = 'TEMPORARY' OR \"is_external\" = 'Y' OR \"is_event\" = 'Y', 'no', NULL) AS \"c\", 'table'"
+                    + " AS \"k\" FROM TABLE(RESULT_SCAN(:t" + i + "))");
+        }
+        if (all.isEmpty()) {
+            all.add("SELECT '' AS \"s\", '' AS \"n\", '' AS \"c\", '' AS \"k\" WHERE FALSE");
+        }
+        String name = "o.\"s\" || '.' || o.\"n\"";
         String path = "REGEXP_SUBSTR(o.\"c\", " + MARKED + ", 1, 1, 'e', 1)";
-        rows.add(row(rows.size(), path, "o.\"s\" || '.' || o.\"n\"", "'left over ' || o.\"k\"", column) + " FROM (SELECT"
-                + " TABLE_SCHEMA AS \"s\", TABLE_NAME AS \"n\", COMMENT AS \"c\", 'view' AS \"k\" FROM INFORMATION_SCHEMA.VIEWS"
-                + " WHERE TABLE_SCHEMA IN (" + in + ") UNION ALL SELECT FUNCTION_SCHEMA, FUNCTION_NAME, COMMENT, 'function'"
-                + " FROM INFORMATION_SCHEMA.FUNCTIONS WHERE FUNCTION_SCHEMA IN (" + in + ")) AS o WHERE " + path + " NOT IN ("
-                + paths(made) + ")");
-        rows.add(row(rows.size(), "NULL", "TABLE_SCHEMA || '.' || TABLE_NAME", literal(STRAY), column)
-                + " FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE' AND TABLE_SCHEMA IN (" + listed(Stream.concat(
-                        schemas.stream().map(this::held), tables.stream().map(this::heldSchema)))
-                + ") AND TABLE_SCHEMA || '.' || TABLE_NAME NOT IN (" + listed(tables.stream().map(this::heldName)) + ")");
-        return "SELECT a.\"" + ANSWER.get(0) + "\", a.\"" + ANSWER.get(1) + "\", a.\"" + ANSWER.get(2) + "\" FROM ("
-                + String.join(" UNION ALL ", rows) + ") AS a ORDER BY a.\"ord\", a.\"" + ANSWER.get(1) + "\"";
+        rows.add(row(rows.size(), path, name, "'left over ' || o.\"k\"", column) + " FROM o WHERE o.\"k\" <> 'table' AND " + path
+                + " NOT IN (" + paths(made) + ")");
+        rows.add(row(rows.size(), "NULL", name, literal(STRAY), column) + " FROM o WHERE o.\"k\" = 'table' AND o.\"c\" IS NULL AND "
+                + name + " NOT IN (" + listed(tables.stream().map(this::heldName)) + ")");
+        rows.add(row(rows.size(), "NULL", "o.\"s\"", "'holds 10,000 ' || o.\"k\" || 's or more, and Snowflake"
+                + " lists no more at once: any others are not looked at'", column) + " FROM o WHERE o.\"of\" >= " + LISTED
+                + " GROUP BY o.\"s\", o.\"k\"");
+        return text + "LET answer RESULTSET := (WITH o AS (SELECT h.*, COUNT(*) OVER (PARTITION BY h.\"s\", h.\"k\") AS \"of\" FROM ("
+                + String.join(" UNION ALL ", all) + ") AS h) SELECT a.\"" + ANSWER.get(0) + "\", a.\"" + ANSWER.get(1) + "\", a.\""
+                + ANSWER.get(2) + "\" FROM (" + String.join(" UNION ALL ", rows) + ") AS a ORDER BY a.\"ord\", a.\"" + ANSWER.get(1)
+                + "\"); RETURN TABLE(answer); END";
+    }
+
+    /** The statements that hold in {@code into} what {@code SHOW} lists of the {@code what} in {@code schema}, as the catalog
+     *  holds its name: nothing where it is not there. */
+    private String shown(String into, String what, String schema) {
+        return "LET " + into + " VARCHAR; BEGIN SHOW " + what + " IN SCHEMA " + dialect.storedName(schema, true) + "; " + into
+                + " := SQLID; " + NOT_THERE + "SELECT " + Stream.of("schema_name", "name", "comment", "description", "kind",
+                        "is_external", "is_event").map(c -> "'' AS \"" + c + "\"").collect(Collectors.joining(", "))
+                + " WHERE FALSE; " + into + " := SQLID; END; ";
     }
 }
