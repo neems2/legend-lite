@@ -938,6 +938,15 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
             return new Sql(statement, slots, target, tree, regions, name, content, sites, request, null, null, before);
         }
 
+        /** This statement, the database's refusal of it by one of {@code codes} told as {@code kind} of {@code operands} and of
+         *  its words. */
+        public Sql refused(com.legend.sql.RaiseKind kind, List<Operand> operands, List<String> codes) {
+            List<Site> all = new java.util.ArrayList<>(sites);
+            all.add(new Site(all.size() + 1, kind, java.util.stream.Stream.concat(operands.stream(), java.util.stream.Stream.of(
+                    Operand.Computed.IT)).toList(), codes));
+            return new Sql(statement, slots, target, tree, regions, stamp, content, all, request, alone, named, before);
+        }
+
         /** This statement, {@code asked} just before it. */
         public Sql after(List<String> asked) {
             return new Sql(statement, slots, target, tree, regions, stamp, content, sites, request, null, named, asked);
@@ -1078,7 +1087,8 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
      * facts; until v59 the plan carried the product's sentence as {@code message}, and the edge recorded legend-pure's
      * beside it.
      * {@code codes}: where the statement raises no token for it, what the database refuses the statement with then, each a
-     * SQLSTATE or a number of its own; its last operand is then the database's own words, which the run has. Else empty.
+     * SQLSTATE, a number of its own, or how its words begin where it gives neither; its last operand is then the database's own
+     * words, which the run has. Else empty.
      */
     public record Site(int n, com.legend.sql.RaiseKind kind, List<Operand> operands, List<String> codes) {
         public Site {

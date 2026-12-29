@@ -47,10 +47,6 @@ class AccessPointPlannerTest {
     }
 
     private static ModelContext model(String history, String points, String deployment) {
-        return model(history, points, deployment, "");
-    }
-
-    private static ModelContext model(String history, String points, String deployment, String more) {
         return Compiler.compileModel("""
                 ###Lakehouse
                 Ingest t::Trades Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned
@@ -84,11 +80,14 @@ class AccessPointPlannerTest {
                 RelationalDatabaseConnection t::History { store: t::DB; %s }
                 RelationalDatabaseConnection t::Tab { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
                 RelationalDatabaseConnection t::World { type: Simulated; specification: Simulated { world: 'desk'; }; auth: Test; }
-                %s
-                """.formatted(deployment, points.strip(), history, more));
+                RelationalDatabaseConnection t::Lake { store: t::DB; type: Iceberg; specification: Iceberg {
+                  uri: 'https://catalog.test:8181/api/catalog/'; warehouse: 'desk'; };
+                  auth: UserNamePassword { userNameVaultReference: 'LAKE_ID'; passwordVaultReference: 'LAKE_SECRET'; }; }
+                """.formatted(deployment, points.strip(), history));
     }
 
-    /** Each statement the plan sends, in order. */
+    /** Each statement the plan sends, in order; the text that a block makes a view or a function by as its database is given it,
+     *  each quote and each backslash once. */
     private static List<String> statements(ExecutionPlan plan) {
         return ((ExecutionPlan.Sequence) plan.root()).all().stream().map(step -> switch (step) {
             case ExecutionPlan.Effect e -> e.sql().statement();
@@ -99,7 +98,7 @@ class AccessPointPlannerTest {
             case ExecutionPlan.Load l -> throw new IllegalStateException("a deploy loads nothing");
             case ExecutionPlan.Constant c -> throw new IllegalStateException("a deploy answers what the database holds");
             case ExecutionPlan.Sequence s -> throw new IllegalStateException("a sequence inside a sequence");
-        }).toList();
+        }).map(s -> s.contains("DECLARE ") && s.contains("CREATE OR REPLACE ") ? s.replace("''", "'").replace("\\\\\\\\", "\\\\") : s).toList();
     }
 
     private static String made(String history, String begins) {
@@ -145,35 +144,38 @@ class AccessPointPlannerTest {
         String view = made(SERVER, "COMMENT ON VIEW t__desk.trades");
         says(view, "t__desk.trades IS 'Every trade''s row (access point t::Desk.trades, deployed by legend-lite)'");
         String made = made(SERVER, "CREATE OR REPLACE VIEW t__desk.trades");
-        says(made, "VIEW t__desk.trades (id, venue, day, today, now, monday) AS SELECT", "FROM trade AS",
-                "CAST((now() AT TIME ZONE 'UTC') AS DATE) AS \"TODAY\"", "EXCEPTION WHEN invalid_table_definition THEN CREATE OR"
-                        + " REPLACE VIEW t__desk.\"legend_lite as it would be\" (id, venue, day, today, now, monday) AS SELECT", "RAISE; END");
+        // each column in the place that it has in the one that is there, by its name
+        says(made, "unnest(ARRAY['id', 'venue', 'day', 'today', 'now', 'monday']) WITH ORDINALITY", "'CREATE OR REPLACE VIEW"
+                + " t__desk.trades (' || its || ') AS ' || CASE WHEN its = own THEN", "FROM trade AS",
+                "CAST((now() AT TIME ZONE 'UTC') AS DATE) AS \"TODAY\"", "EXCEPTION WHEN invalid_table_definition THEN CREATE"
+                        + " VIEW t__desk.\"legend_lite as it would be\" (id, venue, day, today, now, monday) AS SELECT", "RAISE; END");
         saysNo(made, "current_date");
         String function = made(SERVER, "CREATE OR REPLACE FUNCTION");
         says(function, "FUNCTION t__desk.at(\"venue\" VARCHAR, \"since\" DATE, \"n\" BIGINT, \"from\" TIMESTAMP) RETURNS SETOF"
-                + " t__desk.\"at columns\" LANGUAGE sql STABLE SECURITY DEFINER BEGIN ATOMIC SELECT", "IS NOT DISTINCT FROM $1",
+                + " t__desk.at LANGUAGE sql STABLE SECURITY DEFINER BEGIN ATOMIC ' || CASE", "IS NOT DISTINCT FROM $1",
                 ">= CASE WHEN $2 IS NULL THEN CAST(",
-                "ELSE $2 END", "ELSE $3 END = 0 THEN", "('Division by zero')", "ELSE $4 END; END");
+                "ELSE $2 END", "ELSE $3 END = 0 THEN", "('Division by zero')", "ELSE $4 END'", "|| '; END'");
         saysNo(function, "?", "LG#");
-        // its columns are an empty view's, which takes a new last one in place
-        says(made(SERVER, "CREATE OR REPLACE VIEW t__desk.\"at columns\""), "(id, share) AS SELECT CAST(NULL AS BIGINT), CAST(NULL AS"
-                + " DOUBLE PRECISION) WHERE false");
+        // its columns are a type's, which takes a new last one in place
+        says(function, "IF to_regtype('t__desk.at') IS NULL THEN CREATE TYPE t__desk.at AS (id BIGINT, share DOUBLE PRECISION); END IF;",
+                "'ALTER TYPE t__desk.at ' || more");
     }
 
     @Test
     void aTextSaysWhatASessionOfLitesSets_onAnAccount() {
         String view = made(ACCOUNT, "CREATE OR REPLACE VIEW");
-        says(view, "VIEW \"T__DESK\".\"TRADES\" (\"ID\", \"VENUE\", \"DAY\", \"TODAY\", \"NOW\", \"MONDAY\") COPY GRANTS COMMENT ="
-                + " 'Every trade''s row (access point t::Desk.trades, deployed by legend-lite)' AS SELECT",
+        says(view, "own ARRAY DEFAULT ['\"ID\"', '\"VENUE\"', '\"DAY\"', '\"TODAY\"', '\"NOW\"', '\"MONDAY\"']", "VIEW \"T__DESK\""
+                + ".\"TRADES\" (' || ARRAY_TO_STRING(its, ', ') || ') COPY GRANTS COMMENT = 'Every trade''s row (access point"
+                + " t::Desk.trades, deployed by legend-lite)' AS ' || query",
                 "FROM \"PUBLIC\".\"TRADE\" AS", "CAST(SYSDATE() AS DATE) AS \"TODAY\"", "SYSDATE() AS \"NOW\"",
                 "CAST(DATEADD(DAY, 1 - DAYOFWEEKISO(\"t0\".\"DAY\"), \"t0\".\"DAY\") AS DATE) AS \"MONDAY\"");
         saysNo(view, "current_date", "CURRENT_TIMESTAMP", "DATE_TRUNC");
         String function = made(ACCOUNT, "CREATE OR REPLACE FUNCTION");
         says(function, "FUNCTION \"T__DESK\".\"AT\"(\"VENUE\" VARCHAR, \"SINCE\" DATE, \"N\" BIGINT, \"FROM\" TIMESTAMP_NTZ) COPY"
-                + " GRANTS RETURNS TABLE(\"ID\" BIGINT, \"SHARE\" DOUBLE) LANGUAGE SQL COMMENT = '(access point t::Desk.at,"
-                + " deployed by legend-lite)' AS $$ SELECT", "IS NOT DISTINCT FROM \"VENUE\"", ">= CASE WHEN \"SINCE\" IS NULL THEN CAST(",
+                + " GRANTS RETURNS TABLE(' || ARRAY_TO_STRING(its, ', ') || ') LANGUAGE SQL COMMENT = '(access point t::Desk.at,"
+                + " deployed by legend-lite)' AS $$ ' || query || ' $$'", "its ARRAY DEFAULT ['\"ID\" BIGINT', '\"SHARE\" DOUBLE']", "IS NOT DISTINCT FROM \"VENUE\"", ">= CASE WHEN \"SINCE\" IS NULL THEN CAST(",
                 "ELSE \"SINCE\" END", "ELSE \"N\" END = 0 THEN",
-                "('Division by zero')", "ELSE \"FROM\" END $$");
+                "('Division by zero')", "ELSE \"FROM\" END'; BEGIN");
         saysNo(function, "?", "LG#");
         // the catalog's own views take seconds to answer
         List<String> all = statements(AccessPointPlanner.deploy(model(ACCOUNT, POINTS), "t::On"));
@@ -291,8 +293,8 @@ class AccessPointPlannerTest {
                 AccessPointPlanner.deploy(model(history, points), "t::On")).stream().filter(s -> s.contains(begins))
                 .findFirst().orElseThrow(() -> new AssertionError(begins));
         String acting = "COALESCE(NULLIF(current_setting('role'), 'none'), session_user)";
-        says(made.apply(SERVER, "VIEW t__desk.mine "), "CREATE OR REPLACE VIEW t__desk.mine (id) WITH (security_barrier) AS"
-                + " SELECT", "= " + acting);
+        says(made.apply(SERVER, "VIEW t__desk.mine "), "CREATE OR REPLACE VIEW t__desk.mine (' || its || ') WITH (security_barrier)"
+                + " AS '", "= " + acting);
         says(made.apply(SERVER, "FUNCTION t__desk.mine_up_to("), "SECURITY DEFINER BEGIN ATOMIC", "= " + acting);
         saysNo(made.apply(SERVER, "VIEW t__desk.every "), "security_barrier", "session_user");
         String own = Compiler.query(model(SERVER, points), "|#P{t::Desk.mine}#").plan("t::Tables").sql();
@@ -301,8 +303,8 @@ class AccessPointPlannerTest {
         // as legend-engine asks Snowflake for it, in lite's own read as in a view
         String principal = "COALESCE(SYS_CONTEXT('SNOWFLAKE$ORGANIZATION_SESSION','PRINCIPAL_NAME'),"
                 + " SYS_CONTEXT('SNOWFLAKE$SESSION','PRINCIPAL_NAME'))";
-        says(made.apply(ACCOUNT, "VIEW \"T__DESK\".\"MINE\" "), "CREATE OR REPLACE SECURE VIEW \"T__DESK\".\"MINE\" (\"ID\")"
-                + " COPY GRANTS", "= " + principal);
+        says(made.apply(ACCOUNT, "VIEW \"T__DESK\".\"MINE\" "), "CREATE OR REPLACE SECURE VIEW \"T__DESK\".\"MINE\" ("
+                + "' || ARRAY_TO_STRING(its, ', ') || ') COPY GRANTS", "= " + principal);
         says(made.apply(ACCOUNT, "FUNCTION \"T__DESK\".\"MINE_UP_TO\"("), "CREATE OR REPLACE SECURE FUNCTION", "= " + principal);
         saysNo(made.apply(ACCOUNT, "VIEW \"T__DESK\".\"EVERY\" "), "SECURE");
         saysNo(made.apply(ACCOUNT, "FUNCTION \"T__DESK\".\"EVERY_UP_TO\"("), "SECURE");
@@ -385,7 +387,7 @@ class AccessPointPlannerTest {
             String points = "mine: LH(|" + rows + "->filter(t|" + filter + ")->select(~[ID])), mine_up_to: LH(n: Integer[1]|"
                     + rows + "->filter(t|(" + filter + ") && ($t.ID <= $n))->select(~[ID]))";
             List<String> server = statements(AccessPointPlanner.deploy(model(SERVER, points), "t::On"));
-            assertTrue(server.stream().anyMatch(s -> s.contains("VIEW t__desk.mine (id) WITH (security_barrier) AS")), filter);
+            assertTrue(server.stream().anyMatch(s -> s.contains("VIEW t__desk.mine (' || its || ') WITH (security_barrier) AS")), filter);
             List<String> account = statements(AccessPointPlanner.deploy(model(ACCOUNT, points), "t::On"));
             assertTrue(account.stream().anyMatch(s -> s.contains("SECURE VIEW \"T__DESK\".\"MINE\" ")), filter);
             assertTrue(account.stream().anyMatch(s -> s.contains("SECURE FUNCTION \"T__DESK\".\"MINE_UP_TO\"(")), filter);
@@ -518,8 +520,7 @@ class AccessPointPlannerTest {
         assertEquals("SELECT pg_advisory_xact_lock(7417001)", sent.getFirst());
         int schema = IntStream.range(0, sent.size()).filter(i -> sent.get(i).contains("Create Schema if not exists t__desk;"))
                 .findFirst().orElseThrow();
-        says(sent.get(schema + 1), "CREATE OR REPLACE VIEW t__desk.trades (id, venue, day, today, now, monday) AS SELECT",
-                "FROM trade AS \"t0\"");
+        says(sent.get(schema + 1), "CREATE OR REPLACE VIEW t__desk.trades (' || its || ') AS '", "FROM trade AS \"t0\"");
         says(Compiler.query(ctx, "|#P{t::Desk.trades}#").plan("t::On").sql(), "FROM TRADE AS t0");
     }
 
@@ -543,15 +544,12 @@ class AccessPointPlannerTest {
         String points = POINTS.strip() + ", mine: LH(|" + rows + "->filter(t|$t.VENUE == currentUserId())), mine_up_to: LH("
                 + "n: Integer[1]|" + rows + "->filter(t|($t.VENUE == currentUserId()) && ($t.ID <= $n)))";
         String keeps = "deploys: [ t::Desk ]; history: t::History%s keep [ appended: all, milestoned: versions ];";
-        String lake = "RelationalDatabaseConnection t::Lake { store: t::DB; type: Iceberg; specification: Iceberg { uri:"
-                + " 'https://catalog.test:8181/api/catalog/'; warehouse: 'desk'; }; auth: UserNamePassword {"
-                + " userNameVaultReference: 'LAKE_ID'; passwordVaultReference: 'LAKE_SECRET'; }; }";
         java.util.Set<String> deployed = new java.util.TreeSet<>();
         for (List<String> on : List.of(List.of(FILE, ""), List.of(FILE, " as Iceberg(catalog=t::Lake, namespace='desk')"), List.of(
                 SERVER, ""), List.of(ACCOUNT, ""), List.of(ACCOUNT, " as Iceberg"), List.of(BILLED, ""))) {
             deployed.add(on.getFirst().substring("type: ".length(), on.getFirst().indexOf(';')));
             ExecutionPlan.Sequence plan = (ExecutionPlan.Sequence) AccessPointPlanner.deploy(model(on.getFirst(),
-                    points, keeps.formatted(on.getLast()), lake), "t::On").root();
+                    points, keeps.formatted(on.getLast())), "t::On").root();
             List<String> sent = new java.util.ArrayList<>(plan.first().stream().map(e -> e.sql().statement()).toList());
             sent.addAll(statements(ExecutionPlan.writing(List.of(), plan)));
             for (String s : sent) {
@@ -599,10 +597,12 @@ class AccessPointPlannerTest {
         java.util.function.BiFunction<String, String, List<List<String>>> codes = (history, point) -> Compiler.query(model(history,
                 points), "|#P{t::Desk." + point + "}#").plan("t::On").plan().answerSql().sites().stream().map(
                         com.legend.executionplan.ExecutionPlan.Site::codes).toList();
-        assertEquals(List.of(List.of("2003", "90105")), codes.apply(ACCOUNT, "all"));
-        assertEquals(List.of(List.of("2143")), codes.apply(ACCOUNT, "p(1)"));
-        assertEquals(List.of(List.of("42P01"), List.of("42501")), codes.apply(SERVER, "all"));
-        assertEquals(List.of(List.of("42883", "3F000"), List.of("42501")), codes.apply(SERVER, "p(1)"));
+        assertEquals(List.of(List.of("2003", "90105"), List.of("904")), codes.apply(ACCOUNT, "all"));
+        assertEquals(List.of(List.of("2143"), List.of("904")), codes.apply(ACCOUNT, "p(1)"));
+        assertEquals(List.of(List.of("42P01", "42703"), List.of("42501")), codes.apply(SERVER, "all"));
+        assertEquals(List.of(List.of("42883", "3F000", "42703"), List.of("42501")), codes.apply(SERVER, "p(1)"));
+        // DuckDB tells no code, so by how its words begin, where lite reads the deployment's own tables
+        assertEquals(List.of(List.of("Binder Error: Table \"", "Binder Error: Referenced column \"")), codes.apply(FILE, "all"));
     }
 
     /** A view keeps no order, so what is sorted by a value that it does not show, or that is not carried to its column as it

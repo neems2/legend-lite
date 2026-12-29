@@ -81,13 +81,7 @@ public final class ExecuteChainAssembly {
     /** The query argument of {@code ec} peeled as far as {@link #queryLambda} peels it, the concatenate fold left
      *  unfolded: the shape a refusal names. */
     private static TypedSpec peeled(TypedNativeCall ec, List<TypedSpec> letPrefix, SpecCompiler specs) {
-        TypedSpec q = Lets.bound(ec.args().get(0), letPrefix);
-        // a LAMBDA-BUILDING user call in query position (corpus
-        // buildQuery(value) returning FunctionDefinition<{->Person[*]}>):
-        // β-inline it — the body's single expression IS the lambda literal
-        if (q instanceof TypedUserCall) {
-            q = new UserCallInliner(specs).inlineBody(List.of(q)).get(0);
-        }
+        TypedSpec q = queryOf(ec, letPrefix, specs);
         // preval(query, extensions) / withFeatureFlags(query, flags):
         // plan-time wrappers, IDENTITY for row semantics — read through
         // to the wrapped query lambda. RECEIPTS: withFeatureFlags's body
@@ -108,6 +102,13 @@ public final class ExecuteChainAssembly {
         // picks the query; no value is computed. A non-literal condition
         // stays on the loud wall below.
         return peelSelections(q, letPrefix);
+    }
+
+    /** The query argument of {@code ec}: what a let gives it, or a function that builds a lambda, whose one expression is the
+     *  lambda. */
+    private static TypedSpec queryOf(TypedNativeCall ec, List<TypedSpec> letPrefix, SpecCompiler specs) {
+        TypedSpec q = Lets.bound(ec.args().get(0), letPrefix);
+        return q instanceof TypedUserCall ? new UserCallInliner(specs).inlineBody(List.of(q)).get(0) : q;
     }
 
     /** The refusal {@link #prepare} raises where {@link #queryLambda} answers null, naming the peeled shape. */
@@ -172,10 +173,7 @@ public final class ExecuteChainAssembly {
      */
     public static Prepared prepareLegendQuery(TypedNativeCall ec,
             List<TypedSpec> letPrefix, SpecCompiler specs) {
-        TypedSpec q = Lets.bound(ec.args().get(0), letPrefix);
-        if (q instanceof TypedUserCall) {
-            q = new UserCallInliner(specs).inlineBody(List.of(q)).get(0);
-        }
+        TypedSpec q = queryOf(ec, letPrefix, specs);
         q = peelSelections(q, letPrefix);
         if (!(q instanceof TypedLambda lam)) {
             throw new com.legend.error.NotImplementedException(

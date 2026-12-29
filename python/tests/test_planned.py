@@ -1522,7 +1522,7 @@ class ARaiseIsWorded(unittest.TestCase):
                 said = raised_words(case["message"], fixture["statement"])
                 if said is None and case["kind"].startswith("PRODUCT_"):
                     refusal = Refusal(case["message"])
-                    refusal.sqlstate, refusal.errno = case["sqlstate"], case.get("number")
+                    refusal.sqlstate, refusal.errno = case.get("sqlstate"), case.get("number")
                     self.assertEqual(refused_words(refusal, fixture["statement"]), case["words"])
                     continue
                 self.assertEqual(case["message"] if said is None else said, case["words"])

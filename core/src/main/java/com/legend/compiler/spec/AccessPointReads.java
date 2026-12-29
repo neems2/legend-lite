@@ -153,8 +153,7 @@ public final class AccessPointReads {
         String deploys = ", and the deployment " + deployment + " deploys it: ";
         Type.RelationType rows = Type.relationSchema(read.info().type());
         if (rows == null) {
-            rows = Type.relationSchema(new UserCallInliner(specs, null, inner -> null).inlineBody(List.of(read)).getLast().info()
-                    .type());
+            rows = Type.relationSchema(inlined(specs, List.of(read)).getLast().info().type());
         }
         if (rows == null || !rows.dynamicColumns().isEmpty()) {
             throw new TypeInferenceException("the access point " + path + " has columns that only its rows can name" + deploys
@@ -168,6 +167,11 @@ public final class AccessPointReads {
                         + other + " and " + c.name() + deploys + "give one of them another name");
             }
         }
+    }
+
+    /** {@code body} with each call in it inlined, and in the place of each access point it reads that one's function. */
+    static List<TypedSpec> inlined(SpecCompiler specs, List<TypedSpec> body) {
+        return new UserCallInliner(specs, null, inner -> null).inlineBody(body);
     }
 
     /** The read of {@code point}: its {@code function} applied to {@code values}. */
