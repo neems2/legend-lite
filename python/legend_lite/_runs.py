@@ -407,7 +407,9 @@ def run_command(
                         answer = [dict(zip(names, row, strict=True)) for row in rows]
             break
         except Exception as refused:
-            if left == 0 or not _clashed(refused):
+            # another team landed what this read twice, so that nothing did
+            moved = getattr(refused, "raise_kind", None) == "PRODUCT_MOVED"
+            if left == 0 or not (moved or _clashed(refused)):
                 raise
         # part of the pause is this run's own, so that two that clashed do not meet again
         time.sleep(0.005 * 2 ** (_RERUNS - left) * (1 + 3 * random.random()))

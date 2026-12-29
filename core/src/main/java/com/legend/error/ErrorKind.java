@@ -263,6 +263,9 @@ public enum ErrorKind implements ErrorCode {
     /** [the access point, the ingest]: lite's own. */
     PRODUCT_MOVED(Form.of(2, "%1$s changed while %2$s was refreshed, so its views would stand on two states of it, and none of"
             + " them has landed: refresh %2$s again")),
+    /** [the access point, the one of another team it reads]: lite's own. */
+    PRODUCT_CIRCLE(Form.of(2, "the access point %1$s reads %2$s, which itself stands on %1$s through what other teams have"
+            + " deployed: no access point can be worked out from its own rows, so nothing is deployed")),
     /** [the access points]: lite's own. */
     READER_UNKNOWN(Form.of(1, "the database tells a view no user here, so an access point that asks who reads it would"
             + " answer nobody's rows (%1$s): none is deployed")),

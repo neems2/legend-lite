@@ -21,6 +21,7 @@ import com.legend.sql.NameQuoting;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -72,12 +73,25 @@ record OthersRead(String accessPoint, String deployment, String schema) {
                         RaiseKind.PRODUCT_NOT_REFRESHED, accessPoint, deployment))), null, SqlExpr.Reason.RAISE))));
     }
 
+    /** What refuses the deploy of {@code reader}, an access point that reads it, where its product says that it stands on
+     *  that: no one team's model has to have the whole circle. */
+    SqlSelect closes(String reader) {
+        SqlExpr stands = new SqlExpr.Exists(InSteps.select(theirs(RefreshedView.BEHIND, RefreshedView.OF_OTHERS), InSteps.and(
+                its("o"), EqSame.ofThePlansOwn(InSteps.column("o", "reads"), InSteps.text(reader))), List.of(InSteps.one())));
+        return InSteps.select(new SqlSource.Dual(), null, List.of(InSteps.value("refused", SqlType.Scalar.VARCHAR,
+                new SqlExpr.Case(List.of(new SqlExpr.Case.When(stands, raised(RaiseKind.PRODUCT_CIRCLE, reader, accessPoint))),
+                        null, SqlExpr.Reason.RAISE))));
+    }
+
+    private SqlSource theirs(String view, Map<String, SqlType> columns) {
+        return new SqlSource.Deployed(accessPoint.substring(0, accessPoint.lastIndexOf('.')) + "." + view, deployment, schema,
+                view, false, List.of(), "o", columns.entrySet().stream().map(c -> new OutputCol(c.getKey(), c.getValue(), true,
+                        OutputCol.Origin.PHYSICAL)).toList());
+    }
+
     /** What its team's view of it says now in {@code column}. */
     SqlExpr now(String column) {
-        SqlSource theirs = new SqlSource.Deployed(accessPoint.substring(0, accessPoint.lastIndexOf('.')) + "."
-                + RefreshedView.REFRESHED, deployment, schema, RefreshedView.REFRESHED, false, List.of(), "o",
-                RefreshedView.OF_ITSELF.entrySet().stream().map(c -> new OutputCol(c.getKey(), c.getValue(), true,
-                        OutputCol.Origin.PHYSICAL)).toList());
+        SqlSource theirs = theirs(RefreshedView.REFRESHED, RefreshedView.OF_ITSELF);
         return new SqlExpr.ScalarSubquery(InSteps.select(theirs, EqSame.ofThePlansOwn(InSteps.column("o", "access_point"),
                 InSteps.text(accessPoint)), List.of(InSteps.value(column, typeOf(column), InSteps.column("o", column)))));
     }
@@ -130,7 +144,7 @@ record OthersRead(String accessPoint, String deployment, String schema) {
                             InSteps.value("number", SqlType.Scalar.BIGINT, InSteps.column("s", number(i))),
                             InSteps.value("digest", SqlType.Scalar.VARCHAR, InSteps.column("s", digest(i))))).withLimit(1L)));
         }
-        all.add(new SqlDml.DeleteWhere(null, table, NameQuoting.BARE, "s", java.util.Map.of(), SqlExpr.Call.of(SqlFn.IS_NULL,
+        all.add(new SqlDml.DeleteWhere(null, table, NameQuoting.BARE, "s", Map.of(), SqlExpr.Call.of(SqlFn.IS_NULL,
                 InSteps.column("s", GIVEN))));
         return all;
     }

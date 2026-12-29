@@ -43,7 +43,7 @@ final class RefreshedView {
     static final String BEHIND = "refreshed_from";
 
     static final Map<String, SqlType> OF_ITSELF = columns("access_point", "number", "refreshed_at", "digest");
-    private static final Map<String, SqlType> OF_OTHERS = columns("access_point", "reads", "direct", "number", "digest", "read_at");
+    static final Map<String, SqlType> OF_OTHERS = columns("access_point", "reads", "direct", "number", "digest", "read_at");
 
     private RefreshedView() {
     }
@@ -81,6 +81,7 @@ final class RefreshedView {
                         .qualifiedName(), view.dataset().name()));
                 for (String other : DataProducts.whole(ctx, deployment, view).products()) {
                     others.add(kept(its.path(), other, in));
+                    others.add(beyond(its.path(), other, elsewhere));
                 }
             }
         }
@@ -93,7 +94,7 @@ final class RefreshedView {
     }
 
     /** The materialized views that {@code read} stands on, and those they do. */
-    private static Collection<IngestDefinition.View> views(ModelContext ctx, String deployment, DataProducts.Read read) {
+    static Collection<IngestDefinition.View> views(ModelContext ctx, String deployment, DataProducts.Read read) {
         Map<String, IngestDefinition.View> all = new LinkedHashMap<>();
         List<DataProducts.Dataset> next = new ArrayList<>(read.datasets());
         while (!next.isEmpty()) {
@@ -116,6 +117,12 @@ final class RefreshedView {
         return row(OF_OTHERS, new SqlSource.Subselect(last, "r", null), SqlExpr.Call.of(SqlFn.IS_NOT_NULL, InSteps.inner("r",
                 "n")), List.of(InSteps.text(path), InSteps.text(other), new SqlExpr.BoolLit(true), InSteps.inner("r", "n"),
                         InSteps.inner("r", "d"), InSteps.inner("r", "at")));
+    }
+
+    /** The rows of what {@code other}'s team says is behind that now, of which {@code path}'s kept rows do not say the state. */
+    private static SqlQuery beyond(String path, String other, UnaryOperator<String> elsewhere) {
+        return row(OF_OTHERS, theirs(other, BEHIND, elsewhere), named(other), List.of(InSteps.text(path), InSteps.column("o",
+                "reads"), new SqlExpr.BoolLit(false), new SqlExpr.NullLit(), new SqlExpr.NullLit(), new SqlExpr.NullLit()));
     }
 
     private static DeployedViews.Made view(DataProductDefinition product, String schema, String name, String says,

@@ -3088,7 +3088,7 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
             case com.legend.sql.SqlDdl.CreateTable ct -> {
                 // a TEMPORARY table: the one ANSI spelling every target here accepts
                 // (H2: CREATE [LOCAL] TEMPORARY TABLE; DuckDB: CREATE TEMPORARY TABLE)
-                StringBuilder sb = new StringBuilder(ct.temporary() ? "Create Temporary Table " : ddlMakesTable())
+                StringBuilder sb = new StringBuilder(ct.temporary() ? ddlMakesTemporary() : ddlMakesTable())
                         .append(ct.ifNotExists() ? "if not exists " : "")
                         .append(ddlQualified(ct.schema(), ct.table(), ct.quoting())).append("(")
                         .append(ddlColumns(ct.columns()));
@@ -3140,6 +3140,11 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
     protected String createSchema(com.legend.sql.SqlDdl.CreateSchema cs) {
         return "Create Schema " + (cs.ifNotExists() ? "if not exists " : "") + (cs.in() != null
                 ? inCatalog(cs.in(), cs.schema(), null) : storedName(cs.schema(), cs.quoted())) + ";";
+    }
+
+    /** How a table of the session's own is made. */
+    protected String ddlMakesTemporary() {
+        return "Create Temporary Table ";
     }
 
     /** The words that make a table of the database's own, before its name. */

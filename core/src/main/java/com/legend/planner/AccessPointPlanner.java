@@ -59,6 +59,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * THE PLAN THAT DEPLOYS A DEPLOYMENT on its history target: first the tables that its loads and refreshes land in ({@link
@@ -229,8 +230,9 @@ public final class AccessPointPlanner {
             steps.add(answering(PlanMaker.sql(leftOut(unmade), dialect, target)));
             return planned(alone, steps);
         }
-        others(ctx, deployment, new Names(names.longest, names.database)).forEach(o -> asking.add(new ExecutionPlan.Check(PlanMaker.sql(o.asked(), dialect,
-                target))));
+        others(ctx, deployment, new Names(names.longest, names.database)).forEach((other, readers) -> Stream.concat(Stream.of(
+                other.asked()), readers.stream().map(other::closes)).forEach(q -> asking.add(new ExecutionPlan.Check(
+                        PlanMaker.sql(q, dialect, target)))));
         if (tables.undone()) {
             // what is deployed is asked once a second deploy has waited for the first
             steps.addAll(tables.made());
@@ -267,18 +269,29 @@ public final class AccessPointPlanner {
         return planned(alone, steps);
     }
 
-    /** What {@code deployment}'s access points and its materialized views read of other teams. */
-    private static List<OthersRead> others(ModelContext ctx, String deployment, Names names) {
-        java.util.Set<String> read = new LinkedHashSet<>();
-        ctx.findDeployment(deployment).orElseThrow().deployment().deploys().stream().flatMap(name -> ctx.findDataProduct(name)
-                .stream()).forEach(p -> read.addAll(DataProducts.whole(ctx, deployment, p).products()));
-        DeploymentPlanner.landed(ctx, deployment).views().forEach(v -> read.addAll(DataProducts.whole(ctx, deployment,
-                ctx.findIngestView(v.ingest(), v.name()).orElseThrow()).products()));
-        return read.stream().map(path -> {
+    /** What {@code deployment}'s access points and its materialized views read of other teams, each with the access points that
+     *  stand on it. */
+    private static Map<OthersRead, List<String>> others(ModelContext ctx, String deployment, Names names) {
+        Map<String, List<String>> readers = new java.util.LinkedHashMap<>();
+        for (String name : ctx.findDeployment(deployment).orElseThrow().deployment().deploys()) {
+            ctx.findDataProduct(name).ifPresent(product -> product.dataProduct().accessPointGroups().stream().flatMap(g ->
+                    g.accessPoints().stream()).forEach(ap -> {
+                        DataProducts.Read read = DataProducts.whole(ctx, deployment, product, ap);
+                        Stream.concat(read.products().stream(), RefreshedView.views(ctx, deployment, read).stream().flatMap(v ->
+                                DataProducts.whole(ctx, deployment, v).products().stream())).distinct().forEach(other ->
+                                        readers.computeIfAbsent(other, o -> new ArrayList<>()).add(name + "." + ap.id()));
+                    }));
+        }
+        DeploymentPlanner.landed(ctx, deployment).views().forEach(v -> DataProducts.whole(ctx, deployment, ctx.findIngestView(
+                v.ingest(), v.name()).orElseThrow()).products().forEach(other -> readers.computeIfAbsent(other, o ->
+                        new ArrayList<>())));
+        Map<OthersRead, List<String>> all = new java.util.LinkedHashMap<>();
+        readers.forEach((path, by) -> {
             String product = path.substring(0, path.lastIndexOf('.'));
-            return new OthersRead(path, java.util.Objects.requireNonNull(DeploymentPlanner.deployerOf(ctx, product, deployment)),
-                    names.schema(product));
-        }).toList();
+            all.put(new OthersRead(path, java.util.Objects.requireNonNull(DeploymentPlanner.deployerOf(ctx, product, deployment)),
+                    names.schema(product)), by);
+        });
+        return all;
     }
 
     /** A plan of {@code alone}, each committed by itself, then {@code steps} in one transaction. */
