@@ -228,6 +228,14 @@ public class DuckDb extends AnsiSqlRenderer {
         return called(writer, d);
     }
 
+    /** {@inheritDoc} Then its names set apart from a deployed function's ({@link NamesBesideMacros#asking}), but in a text the
+     *  database keeps, which has its own. */
+    @Override
+    com.legend.sql.SqlQuery passed(com.legend.sql.SqlQuery query) {
+        com.legend.sql.SqlQuery passed = super.passed(query);
+        return keptText() ? passed : NamesBesideMacros.asking(passed);
+    }
+
     /** {@inheritDoc} A decimal goes as it is: no one DECIMAL holds every number, and the macro reads it by its own digits
      *  ({@link #argument}). */
     @Override

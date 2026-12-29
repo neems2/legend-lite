@@ -4,22 +4,14 @@
 package com.legend.sql.dialect;
 
 import com.legend.base.Nullable;
-import com.legend.sql.AliasPrefix;
-import com.legend.sql.OuterReads;
 import com.legend.sql.RaiseKind;
 import com.legend.sql.SqlDdl;
-import com.legend.sql.SqlQuery;
-import com.legend.sql.SqlRewriter;
 import com.legend.sql.SqlSource;
-import com.legend.sql.SqlWith;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.Function;
-import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -163,27 +155,13 @@ final class DuckDbDeployedViews extends DeployedViews {
                                             + literal(macro.comment())));
     }
 
-    /** {@code macro}, each name its body gives a table or a relation of its own said with the macro's: an argument is read inside
-     *  the body, so one that names a row of the statement that calls it would else be of the body's row of that name. */
+    /** {@code macro}, each name in its body said with the macro's ({@link NamesBesideMacros}). */
     private static SqlDdl.CreateFunction namesApart(SqlDdl.CreateFunction macro) {
         String its = macro.schema() + "_" + macro.name() + "_";
-        Set<String> aliases = new HashSet<>();
-        SqlQuery body = new SqlRewriter() {
-            @Override
-            protected SqlWith.Cte cte(SqlWith.Cte c) {
-                return new SqlWith.Cte(its + c.name(), c.query(), c.materialized());
-            }
-
-            @Override
-            protected SqlSource source(SqlSource s) {
-                aliases.addAll(OuterReads.aliases(s));
-                return s instanceof SqlSource.Cte c ? new SqlSource.Cte(its + c.name(), c.alias(), c.outputs()) : s;
-            }
-        }.rewrite(macro.body());
-        UnaryOperator<String> name = alias -> aliases.contains(alias) ? its + alias : alias;
+        NamesBesideMacros body = new NamesBesideMacros(macro.body(), name -> its + name, name -> its + name);
         return new SqlDdl.CreateFunction(macro.schema(), macro.name(), macro.parameters(), macro.returns(), macro.comment(),
-                AliasPrefix.renamed(body, name), macro.raises().stream().map(r -> new SqlDdl.Worded(r.kind(), r.operands().stream()
-                        .map(o -> AliasPrefix.renamed(o, name)).toList(), r.words())).toList());
+                body.query(), macro.raises().stream().map(r -> new SqlDdl.Worded(r.kind(), r.operands().stream().map(body::value)
+                        .toList(), r.words())).toList());
     }
 
     @Override
