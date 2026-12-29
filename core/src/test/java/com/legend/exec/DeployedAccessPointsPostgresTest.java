@@ -39,11 +39,16 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
     Db database() {
         databases.add(TestBackends.of(DatabaseType.Postgres).openWorkspaceSession());
         String name = server().texts("SELECT current_database()").getFirst().getFirst();
-        server().execute("ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC");
+        notEverybodyCalls(server());
         String body = "type: Postgres; specification: Static { name: '" + name + "'; host: '127.0.0.1'; port: "
                 + EmbeddedPostgres.shared().port() + "; }; auth: Test;";
         names.put(body, name);
         return new Db(body, "t", null);
+    }
+
+    /** As an administrator says of the functions that this account makes. */
+    static void notEverybodyCalls(Fixture server) {
+        server.execute("ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC");
     }
 
     @Override

@@ -32,7 +32,7 @@ class DeploymentCasesPostgresTest extends DeploymentCases {
     @Override
     String database() {
         databases.add(TestBackends.of(DatabaseType.Postgres).openWorkspaceSession());
-        Fixture.on(databases.getLast()).execute("ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC");
+        DeployedAccessPointsPostgresTest.notEverybodyCalls(Fixture.on(databases.getLast()));
         String name = Fixture.on(databases.getLast()).texts("SELECT current_database()").getFirst().getFirst();
         return "type: Postgres; specification: Static { name: '" + name + "'; host: '127.0.0.1'; port: "
                 + EmbeddedPostgres.shared().port() + "; }; auth: Test;";
