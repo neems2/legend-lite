@@ -106,8 +106,8 @@ view, though adding it by hand worked. So:
      line says so.
 2. **Everything else is refused,** as before: a column taken away, one of another type, another key, an ordinary table where
    the model keeps an Iceberg one. So is a longer text, for now, on Postgres and in Snowflake's own tables. On DuckDB, on
-   BigQuery and in an Iceberg table a text has no length, and a longer one changes nothing; on Databricks a table is not asked
-   for it, as before. The words say what is wrong, what the model says and what to do, which is often a dataset of another name.
+   BigQuery and in an Iceberg table a text has no length, and a longer one changes nothing. The words say what is wrong, what
+   the model says and what to do, which is often a dataset of another name.
 3. **A load or a refresh adds no column.** Where a table lacks one it is refused, and says which deployment to deploy first.
    One planned from the model as it was before is refused too, once the table has the new column.
 4. **Every check of a deploy comes before its first change,** so that one refused leaves nothing half grown on a
