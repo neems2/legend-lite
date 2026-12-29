@@ -348,6 +348,9 @@ final class QuestionPlanner {
                     + " several lists joined into one, told apart, sorted or cut together, is not supported yet");
         }
         for (TypedSpec list : lists) {
+            if (lists.size() > 1 && !Questions.readsVar(list, q.of())) {
+                continue;   // a value joined to the lists
+            }
             Hop hop = hopOf(list, row.containsKey(q.of()) ? row.get(q.of()) : enclosing.get(q.of()), q.of(), context);
             // (an object made of another's values: a question about its objects is still asked of the row)
             if (hop == null || sources.asMapped(hop.from().of().of()).over() != null) {

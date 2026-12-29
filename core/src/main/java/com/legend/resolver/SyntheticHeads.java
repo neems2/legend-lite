@@ -139,12 +139,6 @@ final class SyntheticHeads {
         }
     }
 
-    /** The head names a chain the query filters ({@code #fN}): one that only its set's own filter keeps
-     *  ({@code #sN}) is what the property leads to, whole. */
-    static boolean isFiltered(String head) {
-        return JoinIdentity.of(head).kind() == JoinIdentity.Kind.FILTERED;
-    }
-
     /** Whether {@code head} is a property read at another date than the one its own name is joined at. */
     static boolean isAtAnotherDate(String head) {
         return JoinIdentity.of(head).kind() == JoinIdentity.Kind.DATED;
@@ -576,10 +570,30 @@ final class SyntheticHeads {
      * pending conjuncts at the NEAREST boolean ancestor — the consuming
      * comparison — reproducing the engine's per-disjunct
      * (qual-pred AND cmp) grouping (testQualifierQueryWithOr cell)
-     * structurally, for every operator family. */
-    private record FilterCtx(List<TypedSpec> pending) {
+     * structurally, for every operator family.
+     * {@code beneathNot}: a comparison that holds of nothing. The filter of
+     * the step it reads is no condition of it, and those of the steps
+     * before that one stand beside the {@code not}, as legend-engine
+     * writes them (testChainedFiltersQuery). */
+    private record FilterCtx(List<TypedSpec> pending, boolean beneathNot) {
         FilterCtx() {
-            this(new java.util.ArrayList<>());
+            this(new java.util.ArrayList<>(), false);
+        }
+
+        /** What the branches of {@code either} are lifted in: a filter in the one is no condition of the other's. */
+        static @com.legend.base.Nullable FilterCtx within(TypedIf either, @com.legend.base.Nullable FilterCtx fc) {
+            return either.info().type() == Type.Primitive.BOOLEAN ? fc : null;
+        }
+
+        /** What the arguments of {@code c} are lifted in; null where a filter of theirs is no condition of a row. */
+        static @com.legend.base.Nullable FilterCtx beneath(TypedNativeCall c, @com.legend.base.Nullable FilterCtx fc) {
+            boolean not = com.legend.builtin.Pure.AT_BOOLEAN_NOT.contains(c.callee().id());
+            if (fc == null || CorrelatedSubselects.isAggregate(c)
+                    || com.legend.builtin.Pure.AT_COLLECTION_IS_EMPTY.contains(c.callee().id())
+                    || not && !Substitution.keepsNothing(c.args().get(0))) {
+                return null;
+            }
+            return not ? new FilterCtx(fc.pending(), true) : fc;
         }
     }
 
@@ -590,7 +604,7 @@ final class SyntheticHeads {
     private TypedSpec liftFilteredHeads(TypedSpec n, boolean enabled,
             @com.legend.base.Nullable FilterCtx fc) {
         TypedSpec r = liftArms(n, enabled, fc);
-        if (fc != null && !fc.pending().isEmpty()
+        if (fc != null && !fc.beneathNot() && !fc.pending().isEmpty()
                 && r.info().type() == Type.Primitive.BOOLEAN
                 && r.info().multiplicity()
                         instanceof Multiplicity.Bounded mb1
@@ -842,23 +856,11 @@ final class SyntheticHeads {
             // subselect is the measured cell; a conjunct would widen
             // the boolean leaf across agg heads: the validation
             // milestoning-aggregation trio walled on exactly that).
-            // NEGATION suspends it too: the to-many negation arm
-            // transcribes the engine's null-compensation for equal/in
-            // — not(and(guard, cmp)) is outside its vocabulary
-            // (validateComplexValidation6 walled). Negated-consumption
-            // pad behavior stays the batch-7 residue (ledgered).
             // So does whether NOTHING is there, which holds of an object
             // its filter leaves out.
             case TypedNativeCall c ->
                     c.withChildren(c.args().stream()
-                            .map(a -> liftFilteredHeads(a, enabled,
-                                    CorrelatedSubselects.isAggregate(c)
-                                            || com.legend.builtin.Pure.AT_COLLECTION_IS_EMPTY.contains(c.callee().id())
-                                            || "meta::pure::functions::boolean::not"
-                                                    .equals(c.callee()
-                                                            .qualifiedName())
-                                            ? null : fc))
-                                    .toList());
+                            .map(a -> liftFilteredHeads(a, enabled, FilterCtx.beneath(c, fc))).toList());
             case TypedPropertyAccess pa ->
                     new TypedPropertyAccess(
                             liftFilteredHeads(pa.source(), enabled),
@@ -899,9 +901,9 @@ final class SyntheticHeads {
             case TypedIf i ->
                     new TypedIf(
                             liftFilteredHeads(i.condition(), enabled, fc),
-                            liftFilteredHeads(i.thenBranch(), enabled, fc),
+                            liftFilteredHeads(i.thenBranch(), enabled, FilterCtx.within(i, fc)),
                             i.elseBranch().map(e ->
-                                    liftFilteredHeads(e, enabled, fc)),
+                                    liftFilteredHeads(e, enabled, FilterCtx.within(i, fc))),
                             i.info());
             case TypedCollection c -> c.withChildren(c.elements().stream().map(e ->
                     liftFilteredHeads(e, enabled, fc)).toList());
@@ -1090,7 +1092,7 @@ final class SyntheticHeads {
     private TypedSpec liftFilteredReadArm(TypedPropertyAccess pa,
             TypedFilter f, @com.legend.base.Nullable FilterCtx fc) {
         if (fc != null && f.predicate().body().size() == 1 && kindOf(f) == JoinIdentity.Kind.FILTERED) {
-            TypedSpec headF = liftFilteredHeads(f.source(), true, fc);
+            TypedSpec headF = liftFilteredHeads(f.source(), true, new FilterCtx(fc.pending(), false));
             TypedSpec renamedF;
             if (headF instanceof TypedMilestonedAccess maF) {
                 renamedF = new TypedMilestonedAccess(maF.source(),
@@ -1102,9 +1104,11 @@ final class SyntheticHeads {
                         parkFiltered(hpF.property(), f),
                         hpF.info());
             }
-            fc.pending().add(Substitution.inlineParam(
-                    f.predicate().body().get(0),
-                    f.predicate().parameters().get(0), renamedF));
+            if (!fc.beneathNot()) {
+                fc.pending().add(Substitution.inlineParam(
+                        f.predicate().body().get(0),
+                        f.predicate().parameters().get(0), renamedF));
+            }
             return new TypedPropertyAccess(renamedF, pa.property(),
                     pa.info());
         }
