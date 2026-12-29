@@ -4,26 +4,22 @@
 package com.legend.compiler.spec;
 
 import com.legend.base.Nullable;
-import com.legend.builtin.Pure;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedGetAll;
 import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedLet;
-import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedTableReference;
 import com.legend.error.LegendCompileException;
 import com.legend.error.NotImplementedException;
 import com.legend.error.TypeInferenceException;
 import com.legend.model.DeploymentDefinition;
-import com.legend.model.FunctionId;
 import com.legend.model.IngestDefinition;
 import com.legend.protocol.IngestWords;
 import com.legend.protocol.Protocol;
 import com.legend.sql.SqlType;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -37,12 +33,23 @@ import java.util.stream.Stream;
  * WHAT NO DATABASE COULD LAND OF A MATERIALIZED VIEW, once a deployment that keeps history lands it
  * (docs/designs/2026-12-28-who-makes-and-who-loads.md): an error at compile in lite's edition ({@link
  * SpecCompiler#checkEveryBody}), and the words in which a deploy and a refresh refuse it in every edition. It is told from the
- * view's function as typed, each call in it inlined. What only a class's mapping says, and what only the database does, is
- * asked where the refresh is planned ({@code planner.HistoryPlanner}).
+ * view's function as typed, each call in it inlined; what its rows ask of the database, from the statement that a refresh lands
+ * them by ({@link Asked}). What else only a class's mapping says, and what only the database does, is asked where the
+ * refresh is planned ({@code planner.HistoryPlanner}).
  */
 public final class LandedViews {
 
+    /** What a view asks of its database, as its deploy lands it: the planner's to answer ({@code
+     *  planner.HistoryPlanner.viewAsks}). */
+    @FunctionalInterface
+    public interface Asked {
+        /** What the statement that {@code deployment} lands {@code view} by asks for afresh; null where it asks for nothing so,
+         *  and where there is none, which its deploy says. */
+        @Nullable Afresh asks(String deployment, IngestDefinition.View view);
+    }
+
     private final SpecCompiler specs;
+    private final Asked asked;
     /** The deployment that keeps the history of each ingest or data product that one does, by the name it deploys. */
     private final Map<String, String> keptBy = new HashMap<>();
     /** The one that lands each view, by the view's name. */
@@ -50,8 +57,9 @@ public final class LandedViews {
     private final Map<String, List<TypedSpec>> functions = new HashMap<>();
 
     /** Of one compile, whose deployments land what they name: an ingest's views, and those {@link #readBy} is told of. */
-    LandedViews(SpecCompiler specs) {
+    LandedViews(SpecCompiler specs, Asked asked) {
         this.specs = specs;
+        this.asked = asked;
         specs.ctx().deployments().map(DeploymentDefinition::deployment).filter(d -> d.history() != null).forEach(d -> d.deploys()
                 .forEach(named -> keptBy.putIfAbsent(named, d.qualifiedName())));
         keptBy.forEach((named, deployment) -> specs.ctx().findIngest(named).ifPresent(ingest -> views(ingest).forEach(v ->
@@ -82,7 +90,7 @@ public final class LandedViews {
         if (loop != null) {
             throw new TypeInferenceException(loop);
         }
-        refuse(unlanded(view, function(view)), deployment);
+        refuse(unlanded(view, function(view), deployment), deployment);
     }
 
     /** Refuses the share that {@code ingest} says a snapshot keeps where it would guard nothing: of a view landed that gives
@@ -162,8 +170,8 @@ public final class LandedViews {
                 + "'s function does something besides giving its rows: only let statements stand before its last expression";
     }
 
-    /** Why no table could keep the rows that {@code function} gives for {@code view}, or null. */
-    private static @Nullable String unlanded(IngestDefinition.View view, List<TypedSpec> function) {
+    /** Why no table could keep the rows that {@code function} gives for {@code view}, landed by {@code deployment}, or null. */
+    private @Nullable String unlanded(IngestDefinition.View view, List<TypedSpec> function, String deployment) {
         String where = "the view " + view.name();
         if (function.isEmpty()) {
             return null;
@@ -175,7 +183,7 @@ public final class LandedViews {
         if (mode != null) {
             return mode;
         }
-        Afresh asks = Afresh.in(List.of(rows));
+        Afresh asks = asked.asks(deployment, view);
         if (asks != null) {
             return asks.refusal(where, AGAIN);
         }
@@ -243,7 +251,7 @@ public final class LandedViews {
                         : "is the name " + column + " twice to a database, whatever its letters' case";
     }
 
-    /** What a function asks of the database that would be answered otherwise the next time. A view's rows are computed once
+    /** What a statement asks of the database that would be answered otherwise the next time. A view's rows are computed once
      *  and kept. */
     public enum Afresh {
         DATE("reads the clock (its statement asks the database for today's date)"),
@@ -262,40 +270,6 @@ public final class LandedViews {
         public String refusal(String where, String again) {
             return where + "'s function " + asks + ": a view's rows are computed once and kept, and " + again
                     + " would be other rows";
-        }
-
-        private static final List<FunctionId> TODAY = ids(Pure.AT_DATE_TODAY, Pure.AT_DATE_FIRST_DAY_OF_THIS_MONTH,
-                Pure.AT_DATE_FIRST_DAY_OF_THIS_QUARTER, Pure.AT_DATE_FIRST_DAY_OF_THIS_YEAR);
-        /** Those that ask for today where no date is given to them. */
-        private static final List<FunctionId> OF_A_DATE = ids(Pure.AT_DATE_MOST_RECENT_DAY_OF_WEEK,
-                Pure.AT_DATE_PREVIOUS_DAY_OF_WEEK);
-        private static final List<FunctionId> NOW = ids(Pure.AT_DATE_NOW);
-        private static final List<FunctionId> WHO = ids(Pure.AT_RUNTIME_CURRENT_USER_ID, Pure.AT_CORE_RUNTIME_CURRENT_USER_ID);
-
-        @SafeVarargs
-        private static List<FunctionId> ids(List<FunctionId>... functions) {
-            return Stream.of(functions).flatMap(List::stream).toList();
-        }
-
-        /** The first of these, in their order here, that {@code body} asks for; null where it asks for none. */
-        static @Nullable Afresh in(List<TypedSpec> body) {
-            Set<Afresh> asked = EnumSet.noneOf(Afresh.class);
-            body.forEach(statement -> statement.eachNode(n -> {
-                Afresh its = of(n);
-                if (its != null) {
-                    asked.add(its);
-                }
-            }));
-            return asked.stream().findFirst().orElse(null);
-        }
-
-        private static @Nullable Afresh of(TypedSpec n) {
-            if (!(n instanceof TypedNativeCall call)) {
-                return null;
-            }
-            FunctionId f = call.callee().id();
-            return UserCallInliner.isADraw(n) ? DRAW : TODAY.contains(f) || OF_A_DATE.contains(f) && call.args().size() == 1 ? DATE
-                    : NOW.contains(f) ? TIME : WHO.contains(f) ? READER : null;
         }
     }
 }

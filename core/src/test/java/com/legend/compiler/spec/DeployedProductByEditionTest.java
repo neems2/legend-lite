@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.legend.Compiler;
 import com.legend.compiler.spec.edition.Edition;
+import com.legend.error.NotImplementedException;
 import com.legend.error.TypeInferenceException;
 import com.legend.planner.AccessPointPlanner;
 import java.util.List;
@@ -89,6 +90,22 @@ class DeployedProductByEditionTest {
         }
         assertTrue(Compiler.query(Compiler.compileModel(model(ROWS, ROWS, true)), "|" + open).plan("t::On").sql().contains(
                 "SELECT"));
+    }
+
+    /** What lite does not tell yet of a product is no error of its model's: its deploy says it, and what to write. */
+    @Test
+    void whatLiteDoesNotTellIsTheDeploysToSay() {
+        for (String more : List.of("->limit(10)", "->filter(r|true)", "->concatenate(t::wide())")) {
+            String model = model("t::wide()" + more, ROWS + "->select(~[ID, VENUE, QTY])", true);
+            assertEquals(List.of(), errors(model, Edition.LITE), more);
+            String said = String.valueOf(assertThrows(NotImplementedException.class, () -> AccessPointPlanner.deploy(
+                    Compiler.compileModel(model), "t::On"), more).getMessage());
+            assertTrue(said.contains("the access point t::Desk.p is not deployed on DuckDB: it does more with the rows of a function"
+                    + " that says of them only Relation<Any>, and lite does not tell their columns there so far. Have that function"
+                    + " say them, as in Relation<(ID: Integer[1])>[1]"), said);
+            AccessPointPlanner.deploy(Compiler.compileModel(model.replace("Relation<Any>", "Relation<(ID: Integer[1], VENUE:"
+                    + " String[0..1], QTY: Float[0..1])>")), "t::On");
+        }
     }
 
     /** One that answers no table is refused whether it is deployed or not, since no query could read it. */

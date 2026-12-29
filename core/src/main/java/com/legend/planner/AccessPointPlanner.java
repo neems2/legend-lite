@@ -465,6 +465,12 @@ public final class AccessPointPlanner {
         String path = point.path();
         TypedQuery read = read(ctx, point);
         AccessPointReads.deployed(read.specs(), path, deployment, read.body().getLast());
+        if (!AccessPointReads.tellsColumns(read.specs(), read.body().getLast())) {
+            throw new NotImplementedException(LakehouseFeature.VIEWS_AND_FUNCTIONS, "the access point " + path
+                    + " is not deployed on " + names.database + ": it does more with the rows of a function that says of them only"
+                    + " Relation<Any>, and lite does not tell their columns there so far. Have that function say them, as in"
+                    + " Relation<(ID: Integer[1])>[1]");
+        }
         PlanMaker.Read planned = PlanMaker.readOfAFunction(read, deployment, onItsTables);
         SqlQuery body = asTheirParametersTake(ctx, planned.statement(), read.parameters());
         if (body == null || !(planned.plan().root() instanceof ExecutionPlan.TdsResult rows)) {

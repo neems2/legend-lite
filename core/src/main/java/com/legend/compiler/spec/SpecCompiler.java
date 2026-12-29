@@ -568,10 +568,11 @@ public final class SpecCompiler {
      *       (neither upstream has a data product).</li>
      * </ul>
      * {@code bootIds}, {@code boot}: the boot layer's functions and names, typed once at boot and no part of a
-     * model's check.
+     * model's check. {@code asked}: what a deployed view asks of its database, for lite's edition.
      */
     public java.util.Map<String, RuntimeException> checkEveryBody(
-            java.util.Set<com.legend.model.FunctionId> bootIds, com.legend.compiler.NameUniverse boot) {
+            java.util.Set<com.legend.model.FunctionId> bootIds, com.legend.compiler.NameUniverse boot,
+            LandedViews.Asked asked) {
         java.util.Map<String, RuntimeException> walls = new java.util.LinkedHashMap<>();
         com.legend.compiler.spec.edition.EditionRules.MappingChecks mappings = mappingChecks();
         boolean structure = mappings != com.legend.compiler.spec.edition.EditionRules.MappingChecks.NAMES;
@@ -674,7 +675,7 @@ public final class SpecCompiler {
             }));
         }
         if (everyFunction) {
-            checkProductsAndViews(mappingFailures);
+            checkProductsAndViews(mappingFailures, asked);
             checkBarriers(mappingFailures);
         }
         // the mappings a function of whose the typer refused
@@ -790,8 +791,8 @@ public final class SpecCompiler {
     /** Each access point of a data product and each materialized view of an ingest typed, every one a function of its own, as a
      *  read of it types it, and held to what a deployment that has it needs of it: lite's edition alone, neither upstream has
      *  one. */
-    private void checkProductsAndViews(java.util.Map<String, RuntimeException> failures) {
-        LandedViews landed = new LandedViews(this);
+    private void checkProductsAndViews(java.util.Map<String, RuntimeException> failures, LandedViews.Asked asked) {
+        LandedViews landed = new LandedViews(this, asked);
         java.util.Map<String, String> deployedBy = new java.util.HashMap<>();
         ctx.deployments().forEach(d -> d.deployment().deploys().forEach(named -> deployedBy.putIfAbsent(named,
                 d.qualifiedName())));

@@ -1201,6 +1201,11 @@ final class ArchitectureTest {
             // page)
             "planner.DeploymentPlanner#place(com.legend.compiler.element.ModelContext, java.lang.String)",
             "com.legend.Compiler",
+            // what a view asks of its database, as its deploy lands it, which the compile check refuses it by (2026-12-29, the
+            // review of #753's S1, docs/designs/2026-12-28-who-makes-and-who-loads.md: the deploy's judgement and no second
+            // one; no entry gave it, a deploy's plan being the whole deployment's and a query's not what is landed)
+            "planner.HistoryPlanner#viewAsks(com.legend.compiler.element.ModelContext, java.lang.String, "
+                    + "com.legend.model.IngestDefinition$View)", "com.legend.Compiler",
             // (planner.HistoryPlanner#load(ModelContext, String, String, Map, Set, String) from com.legend.Execution, the
             // `load` command's one planning call since 2026-12-22, step 2 of the same page: an entry no longer since
             // 2026-12-24, step 3 of the same page, docs/designs/2026-12-23-access-points-as-views.md -- the `deploy`
