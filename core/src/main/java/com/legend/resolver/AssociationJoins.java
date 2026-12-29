@@ -68,22 +68,30 @@ final class AssociationJoins {
      * and can never compose on the flat step's ON. Null when the chain
      * composes on the slot spine. */
     @com.legend.base.Nullable TypedLambda explodingReroutePred(
-            List<String> path, int mid) {
+            List<String> path, int mid, ClassSource parent) {
         if (mid != 1) {
-            return null;
+            // behind objects the row holds: the condition of the step itself, where no step before it has one
+            TypedLambda own = synthetics.isElementScoped(path.get(mid - 1))
+                    || path.subList(0, mid - 1).stream().anyMatch(s -> synthetics.correlatedPred(s) != null) ? null
+                    : synthetics.correlatedPred(path.get(mid - 1));
+            return own != null && corrPredDemandsParentNav(own, parent) ? own : null;
         }
         TypedLambda cp = synthetics.correlatedPred(path.get(0));
+        if (cp == null && path.size() > mid && synthetics.isOfTheRow(path.get(mid))) {
+            // of the row's object, which the step behind the head does not join
+            return synthetics.correlatedPred(path.get(mid));
+        }
         if (cp == null) {
             // an ELEMENT-scoped tail pred (re-based onto the head's
             // element, batch 106) applies inside the head's target — it
             // never triggers the ROOT's parent-copy reroute
             cp = path.subList(mid, path.size()).stream()
-                    .filter(seg -> !synthetics.isElementScoped(seg))
+                    .filter(seg -> !synthetics.isElementScoped(seg) && !synthetics.isOfItsOwner(seg))
                     .map(synthetics::correlatedPred)
                     .filter(java.util.Objects::nonNull)
                     .findFirst().orElse(null);
         }
-        return cp != null && corrPredDemandsParentNav(cp) ? cp : null;
+        return cp != null && corrPredDemandsParentNav(cp, parent) ? cp : null;
     }
 
     AssociationJoins(ModelContext ctx, ClassSources sources,
@@ -1072,14 +1080,15 @@ final class AssociationJoins {
         // widen distinct/union keys too.
         TypedLambda corr = synthetics.correlatedPred(head);
         TypedLambda corrSub = null;
-        if (corr != null) {
+        // behind another step, a condition of no object of this join's is asked where that object is
+        if (corr != null && (chainKey.indexOf('.') < 0 || synthetics.isOfItsOwner(head))) {
             // ROUTE RULE (engine parity, testFunctionVariables goldens):
             // a pred whose OUTER reads are plain parent properties
             // composes into the flat join ON (both rows in scope); a pred
             // demanding a parent NAV hop ($f.address.name) can never
             // resolve there — it rides the parent-copy subselect at the
             // fold (#69, the exploding variant of the aggregated shape).
-            if (corrPredDemandsParentNav(corr)) {
+            if (corrPredDemandsParentNav(corr, cs)) {
                 corrSub = corr;
             } else {
                 oriented = andCorrelatedIntoCondition(temporal, chainKey, oriented, corr, cs,
@@ -1815,7 +1824,7 @@ final class AssociationJoins {
     /** True when a correlated pred's OUTER reads hop a parent NAVIGATION
      * ($f.address.name — depth >= 2): those can never resolve on the flat
      * join ON's source row; the pred rides the parent-copy subselect. */
-    boolean corrPredDemandsParentNav(TypedLambda pred) {
+    boolean corrPredDemandsParentNav(TypedLambda pred, ClassSource parent) {
         Set<String> free = new LinkedHashSet<>();
         for (TypedSpec b : pred.body()) {
             collectFreeVars(b, new LinkedHashSet<>(pred.parameters()), free);
@@ -1826,12 +1835,19 @@ final class AssociationJoins {
                 FlattenOps.consumedPaths(b, outer, paths);
             }
             for (List<String> p : paths) {
-                if (p.size() >= 2) {
+                if (p.size() >= 2 && !isInTheRow(p, parent)) {
                     return true;
                 }
             }
         }
         return false;
+    }
+
+    /** Whether {@code path} ends at a column of the row of {@code of}, through objects the row holds. */
+    private static boolean isInTheRow(List<String> path, ClassSource of) {
+        TypedSpec value = Substitution.embeddedAt(of.bindings().get(SyntheticHeads.realHead(path.get(0))), path, 1);
+        return value != null && !value.anyNode(n -> n instanceof TypedPropertyAccess column
+                && column.source() instanceof TypedPropertyAccess);
     }
 
     /** {@code cond}, the join of {@code parent}'s rows to {@code target}'s, which {@code chain} leads to, and

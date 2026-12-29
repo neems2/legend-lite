@@ -765,7 +765,7 @@ meta::relational::tests::advanced::resultSourcing::relationalResultSourcingOfLis
 meta::relational::tests::advanced::structure::testForcedIsolationFilterOnTop	0	meta::relational::functions::asserts::assertSameSQL	PASS
 meta::relational::tests::advanced::structure::testIfIncludingQualifiers	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::advanced::structure::testIfIncludingQualifiers	1	meta::pure::functions::asserts::assertEquals	PASS
-meta::relational::tests::advanced::structure::testIfIncludingQualifiers	2	meta::relational::functions::asserts::assertSameSQL	PASS
+meta::relational::tests::advanced::structure::testIfIncludingQualifiers	2	meta::relational::functions::asserts::assertSameSQL	FAIL	AssertFailed: assertSameSQL (sql-text ROW verdict — golden rows vs ours diverged): h2-advisory divergence: golden SQL on H2 gave 16 row(s), our pipeline gave 4 row(s); golden-only [Allen, Allen, Allen, Hill, Hill] (and 7 more; all 12 rows' sha256 sum 1769f63fc531b88b), ours-only []
 meta::relational::tests::advanced::structure::testLiteralConditionsForcedIsolation	0	meta::relational::functions::asserts::assertSameSQL	PASS
 meta::relational::tests::advanced::structure::testMultipleIsolationWithSameProp	0	meta::relational::functions::asserts::assertSameSQL	PASS
 meta::relational::tests::advanced::structure::testQualifierContainingAJoinWithIsolationAndExistsDeep	0	meta::relational::functions::asserts::assertSameSQL	PASS
@@ -3850,9 +3850,7 @@ meta::relational::tests::projection::filter::testChainedFiltersGet	2	meta::relat
 meta::relational::tests::projection::filter::testChainedFiltersProject	0	meta::pure::functions::asserts::assertSize	PASS
 meta::relational::tests::projection::filter::testChainedFiltersProject	1	meta::pure::functions::asserts::assertSameElements	PASS
 meta::relational::tests::projection::filter::testChainedFiltersProject	2	meta::relational::functions::asserts::assertSameSQL	PASS
-meta::relational::tests::projection::filter::testChainedFiltersQuery	0	meta::pure::functions::asserts::assertSize	PASS
-meta::relational::tests::projection::filter::testChainedFiltersQuery	1	meta::pure::functions::asserts::assertEquals	PASS
-meta::relational::tests::projection::filter::testChainedFiltersQuery	2	meta::relational::functions::asserts::assertSameSQL	PASS
+meta::relational::tests::projection::filter::testChainedFiltersQuery	0	meta::pure::functions::asserts::assertSize	FAIL	AssertFailed: expected size: 1, actual size: 4
 meta::relational::tests::projection::filter::testCompressSQLforINFilter	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::projection::filter::testCompressSQLforINFilter2	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::projection::filter::testFilterAfterJoinInRelation	0	meta::relational::functions::asserts::assertSameSQL	FAIL	AssertFailed: assertSameSQL (sql-text, oracle declined: golden execution: Syntax error in SQL statement "select""root"".LEGALNAMEas""name"",""persontable_0"".FIRSTNAMEas""employeeName""[*]fromfirmTableas""root""leftouterjoinpersonTableas""persontable_0""on(""root"".ID=""persontable_0"".FIRMID)where""root"".LEGALNAME='foo'"; SQL statement: | select"root".LEGALNAMEas"name","persontable_0".FIRSTNAMEas"employeeName"fromfirmTableas"root"leftouterjoinpersonTableas"persontable_0"on("root".ID="persontable_0".FIRMID)where"root".LEGALNAME='foo' [42000-214])

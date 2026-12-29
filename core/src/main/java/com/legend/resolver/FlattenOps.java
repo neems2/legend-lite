@@ -258,11 +258,13 @@ final class FlattenOps {
             java.util.Set<List<String>> out) {
         for (TypedSpec n : nodes) {
             if (n instanceof TypedLambda lam && !lam.parameters().isEmpty()) {
+                // a function within it is of what it reads, and of no row of these
                 for (TypedSpec b : lam.body()) {
                     consumedPaths(b, lam.parameters().get(0), out);
                 }
+            } else {
+                collectLambdaPaths(n.children(), out);
             }
-            collectLambdaPaths(n.children(), out);
         }
     }
 
@@ -272,8 +274,9 @@ final class FlattenOps {
             if (n instanceof TypedLambda lam && !lam.parameters().isEmpty()) {
                 InnerDemand.collectParamPathHeads(lam,
                         lam.parameters().get(0), out);
+            } else {
+                collectLambdaHeads(n.children(), out);
             }
-            collectLambdaHeads(n.children(), out);
         }
     }
 

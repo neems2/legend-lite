@@ -876,7 +876,7 @@ public final class Lowerer {
             // under it (LetBinding); the query as it was where nothing repeats
             q = LetBinding.bindRepeats(q);
         }
-        return LeanRules.of(QuestionJoins.of(JoinedTables.of(q, tied), tied, this::nextAlias), tied, tableKeys,
+        return LeanRules.of(QuestionJoins.of(JoinedTables.of(q, tied), tied, tableKeys, this::nextAlias), tied, tableKeys,
                 this::nextAlias);
     }
 
@@ -1203,7 +1203,7 @@ public final class Lowerer {
                 // relation lane): Fold#cellPresentFiltered.
                 if (Stamps.isMany(spec) && Fold.optionalScalarCell(colMult)) {
                     return Fold.cellPresentFiltered(proj, "value",
-                            nextAlias());
+                            this::nextAlias);
                 }
                 return proj;
             }
@@ -4158,6 +4158,15 @@ public final class Lowerer {
         return CollectionLanes.withoutEmptySlots(list, scalar(list, columns));
     }
 
+    /** {@code source} as the list a cut takes some of: one value, or none, is a list of it. */
+    private SqlExpr cutFrom(TypedSpec source, ColumnResolver columns) {
+        SqlExpr list = listOf(source, columns);
+        if (CollectionLanes.c1Literal(source)) {
+            return PureSql.asList(list, false);
+        }
+        return Stamps.atMostOne(source) && !Type.relationValued(source.info()) ? ListEncodings.concatSide(true, list) : list;
+    }
+
     /** {@code side}, declared many and read by no statement of its own, evaluated where it stands: the one value
      *  the SQL carries it as, or "none, or some" of the list it is. */
     private static SqlExpr readWhereItStands(TypedSpec side, SqlExpr where) {
@@ -4701,27 +4710,24 @@ public final class Lowerer {
             // slice/drop/take consume the LIST carrier — a to-one-stamped
             // source ([7], the c1 collapse) BOXES by stamp (DEEP_AUDIT §3:
             // six collection ops were hard Binder errors on singletons)
-            case TypedSlice s when !Type.relationValued(s.source().info()) ->
+            case TypedSlice s when isAList(s.source()) ->
                     ListEncodings.slice(
-                            PureSql.asList(listOf(s.source(), columns),
-                                    !CollectionLanes.c1Literal(s.source())),
+                            cutFrom(s.source(), columns),
                             scalar(s.start(), columns),
                             scalar(s.stop(), columns),
                             !com.legend.builtin.Pure.AT_LEGEND_LITE_SLICE_AS_THE_DATABASE.contains(s.function()));
             // drop(n): the suffix from n+1; negative n drops nothing (PCT).
-            case TypedDrop d when !Type.relationValued(d.source().info()) -> {
-                SqlExpr src = PureSql.asList(listOf(d.source(), columns),
-                        !CollectionLanes.c1Literal(d.source()));
+            case TypedDrop d when isAList(d.source()) -> {
+                SqlExpr src = cutFrom(d.source(), columns);
                 yield SqlExpr.Call.of(SqlFn.LIST_SLICE, src,
                         ListEncodings.onePlus(ListEncodings.clamp0(scalar(d.count(), columns))),
                         SqlExpr.Call.of(SqlFn.LIST_LENGTH, src));
             }
             // take(n): the prefix; negative n takes nothing (PCT) — the clamp
             // matters because DuckDB reads a negative bound FROM THE END.
-            case TypedLimit t when !Type.relationValued(t.source().info()) ->
+            case TypedLimit t when isAList(t.source()) ->
                     SqlExpr.Call.of(SqlFn.LIST_SLICE,
-                            PureSql.asList(listOf(t.source(), columns),
-                                    !CollectionLanes.c1Literal(t.source())),
+                            cutFrom(t.source(), columns),
                             new SqlExpr.IntLit(1),
                             ListEncodings.clamp0(scalar(t.count(), columns)));
             // A let in EXPRESSION position (a callee shape the statement
@@ -4733,6 +4739,12 @@ public final class Lowerer {
             }
             default -> scalarValueTailArms(spec, columns);
         };
+    }
+
+    /** Whether {@code n} is a list of values: one written, or the values a query's rows list. */
+    private static boolean isAList(TypedSpec n) {
+        return !Type.relationValued(n.info())
+                || Type.relationSchema(n.info().type()) instanceof Type.RelationType rows && Fold.listsValues(rows);
     }
 
     /** A ROW'S CELLS JOINED ({@code $r.values->joinStrings(...)}): statically enumerated cells
@@ -5459,6 +5471,12 @@ public final class Lowerer {
             }
             return r;
         };
+    }
+
+    /** {@code rows}, a row an object, as the values they list: an object without one lists none. */
+    SqlSelect valuesOf(SqlSelect rows, Type.RelationType columns) {
+        return Fold.listsValues(columns) && Fold.optionalScalarCell(columns.columns().get(0).multiplicity())
+                ? Fold.cellPresentFiltered(rows, columns.columns().get(0).name(), this::nextAlias) : rows;
     }
 
     SqlSelect isolate(SqlSelect s) {

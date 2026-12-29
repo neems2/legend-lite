@@ -65,6 +65,7 @@ final class QuestionPlanner {
     private final IntSupplier fresh;
     private final BiFunction<TypedSpec, StoreResolver.Context, TypedSpec> resolved;
     private final BiFunction<TypedSpec, StoreResolver.Context, TypedSpec> onTheRow;
+    private final BiFunction<StoreResolver.Context, String, String> dispatch;
     private final Questions questions;
     /** The rows each question is over, by the name its extent carries. */
     private final Map<String, Rows> extents = new HashMap<>();
@@ -76,10 +77,11 @@ final class QuestionPlanner {
     private final Set<String> placesAround = new LinkedHashSet<>();
 
     /** {@code resolved}: a query, resolved in a context; {@code onTheRow}: an expression as the row that holds every
-     *  object it reads works it out. */
+     *  object it reads works it out; {@code dispatch}: the mapping a class is read by. */
     QuestionPlanner(ModelContext ctx, ClassSources sources, AssociationJoins joins, Callees callees, IntSupplier fresh,
             BiFunction<TypedSpec, StoreResolver.Context, TypedSpec> resolved,
-            BiFunction<TypedSpec, StoreResolver.Context, TypedSpec> onTheRow) {
+            BiFunction<TypedSpec, StoreResolver.Context, TypedSpec> onTheRow,
+            BiFunction<StoreResolver.Context, String, String> dispatch) {
         this.ctx = ctx;
         this.sources = sources;
         this.joins = joins;
@@ -87,6 +89,7 @@ final class QuestionPlanner {
         this.fresh = fresh;
         this.resolved = resolved;
         this.onTheRow = onTheRow;
+        this.dispatch = dispatch;
         this.questions = new Questions(ctx, callees, placesAround);
     }
 
@@ -94,8 +97,46 @@ final class QuestionPlanner {
     record Rows(ClassSource of, TemporalFrame dates) {}
 
     /** {@code chain} with the questions its lambdas ask taken out of them. */
-    TypedSpec taken(TypedSpec chain) {
-        return questions.taken(chain, enclosing.keySet());
+    TypedSpec taken(TypedSpec chain, StoreResolver.Context context) {
+        return questions.taken(chain, enclosing.keySet(), read -> isInTheRow(read, context), read -> isOfTables(read, context));
+    }
+
+    /** {@code answer}, the database's to {@code question} ({@link Questions#ofNone}). */
+    TypedSpec ofNone(TypedSpec answer, TypedSpec question) {
+        return questions.ofNone(answer, question);
+    }
+
+    /** Whether what {@code read} leads to, an object or a list of values, is held in its owner's row. */
+    boolean isInTheRow(TypedSpec read, StoreResolver.Context context) {
+        if (Type.asClassType(read.info().type()) instanceof Type.ClassType) {
+            return held(read, context) != null;
+        }
+        return Type.asClassType(Questions.readOf(read).info().type()) instanceof Type.ClassType of
+                && SourceQueries.mappingOf(of.fqn(), dispatch, context) instanceof String mapping
+                && ClassSources.isOfJson(sources.get(mapping, of.fqn(), context));
+    }
+
+    /** Whether {@code read} is of an object that a table's row is. */
+    private boolean isOfTables(TypedSpec read, StoreResolver.Context context) {
+        return Type.asClassType(Questions.readOf(read).info().type()) instanceof Type.ClassType of
+                && SourceQueries.mappingOf(of.fqn(), dispatch, context) instanceof String mapping
+                && sources.isOfTables(mapping, of.fqn());
+    }
+
+    /** The object {@code read} leads to as its owner's row holds it; null where it has a row of its own, or its owner's
+     *  mapping is not told by its class. */
+    private @Nullable TypedNewInstance held(TypedSpec read, StoreResolver.Context context) {
+        TypedSpec owner = Pipelines.unwrapToOne(Questions.readOf(read));
+        String property = SyntheticHeads.realHead(Questions.propertyOf(read));
+        TypedNewInstance inPlace = Questions.isRead(owner) ? held(owner, context) : null;
+        if (inPlace != null && inPlace.properties().containsKey(property)) {
+            return Substitution.embeddedPartialOf(inPlace.properties().get(property));
+        }
+        if (!(Type.asClassType(owner.info().type()) instanceof Type.ClassType of)) {
+            return null;
+        }
+        String mapping = SourceQueries.mappingOf(of.fqn(), dispatch, context);
+        return mapping == null ? null : sources.held(mapping, of.fqn(), property, context);
     }
 
     /** The rows of the question whose objects {@code all} are; null where they are a class's own. */
@@ -319,6 +360,9 @@ final class QuestionPlanner {
                     + " several lists joined into one, told apart, sorted or cut together, is not supported yet");
         }
         for (TypedSpec list : lists) {
+            if (lists.size() > 1 && !Questions.readsVar(list, q.of())) {
+                continue;   // a value joined to the lists
+            }
             Hop hop = hopOf(list, row.containsKey(q.of()) ? row.get(q.of()) : enclosing.get(q.of()), q.of(), context);
             // (an object made of another's values: a question about its objects is still asked of the row)
             if (hop == null || sources.asMapped(hop.from().of().of()).over() != null) {
@@ -350,8 +394,8 @@ final class QuestionPlanner {
         if (answered instanceof TypedSerializeGraph graph && !q.info().multiplicity().isMany()) {
             answered = graph.ofOne();
         }
-        return places.question(q.of(), Questions.reduced(questions.closed(Questions.keptAbove(answered), row.keySet(),
-                places)), q.info());
+        return questions.ofNone(places.question(q.of(), Questions.reduced(questions.closed(Questions.keptAbove(answered),
+                row.keySet(), places)), q.info()), q.query());
     }
 
     /** {@code graph}, of what the row {@code of} holds itself: an object's nodes are the row's own, each read through
@@ -368,7 +412,8 @@ final class QuestionPlanner {
         }
         TypedVariable v = (TypedVariable) own.row();
         UnaryOperator<TypedLambda> planned = f -> planned((TypedLambda) onTheRow.apply(
-                questions.ofEach(f, enclosing.keySet()), context), own.of(), context);
+                questions.ofEach(f, enclosing.keySet(), read -> isInTheRow(read, context), read -> isOfTables(read, context)),
+                context), own.of(), context);
         GraphValues values = new GraphValues(fetch.tree().stream().map(t -> through(t, fetch.source(), v)).toList(),
                 fetch.rules() == null ? null : fetch.rules().stream().map(r -> through(r, fetch.source(), v)).toList())
                 .with(planned);

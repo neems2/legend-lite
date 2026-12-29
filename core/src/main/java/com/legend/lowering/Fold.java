@@ -907,17 +907,21 @@ final class Fold {
      * clause-equivalent (pre-aggregation vs post-aggregation, window
      * partitions, LIMIT). */
     static SqlSelect cellPresentFiltered(SqlSelect proj, String col,
-            String sub) {
+            java.util.function.Supplier<String> alias) {
+        SqlExpr cell = proj.projections().isEmpty() ? sourceColumn(proj.from(), col)
+                : proj.projections().size() == 1 ? proj.projections().get(0).expr() : null;
         if (proj.groupBy().isEmpty() && proj.having() == null
                 && proj.qualify() == null && proj.limit() == null
                 && proj.offset() == null && !proj.distinct()
-                && proj.projections().size() == 1
-                && whereSafe(proj.projections().get(0).expr())) {
-            SqlExpr cond = SqlExpr.Call.of(SqlFn.IS_NOT_NULL,
-                    proj.projections().get(0).expr());
+                && cell != null && whereSafe(cell)) {
+            if (cell instanceof SqlExpr.IntLit || KnownConditions.compares(proj.where(), cell)) {
+                return proj;   // none is missing
+            }
+            SqlExpr cond = SqlExpr.Call.of(SqlFn.IS_NOT_NULL, cell);
             return proj.withWhere(proj.where() == null ? cond
                     : SqlExpr.Call.of(SqlFn.AND, proj.where(), cond));
         }
+        String sub = alias.get();
         return SqlSelect.starOf(new SqlSource.Subselect(proj, sub, null))
                 .withWhere(SqlExpr.Call.of(SqlFn.IS_NOT_NULL,
                         proj.outputs().stream()
@@ -965,6 +969,12 @@ final class Fold {
                 && b.lower() == 0 && b.upper() != null && b.upper() <= 1;
     }
 
+    /** Whether a relation of these columns is a list of values, the column a value may be missing from. */
+    static boolean listsValues(com.legend.compiler.element.type.Type.RelationType columns) {
+        return columns.columns().size() == 1
+                && columns.columns().get(0).name().startsWith(SqlSelect.SYNTH_MAP_COL);
+    }
+
     /** A relation-rooted query at the statement root: a COLLECTION-shaped
      * root (single synthetic map column, optional cell, many stamp — the
      * ResultShape.COLLECTION classification) filters empty cells at
@@ -980,13 +990,11 @@ final class Fold {
         // declared column types — the same rule as the value roots. A
         // star select gains explicit projections over its own outputs first.
         rel = declaredKindEnvelope(rel, rt, alias);
-        boolean mapChannel = rt.columns().size() == 1
-                && rt.columns().get(0).name()
-                        .startsWith(SqlSelect.SYNTH_MAP_COL);
+        boolean mapChannel = listsValues(rt);
         if (rt.columns().size() == 1 && many) {
             var col = rt.columns().get(0);
             if (mapChannel && optionalScalarCell(col.multiplicity())) {
-                rel = cellPresentFiltered(rel, col.name(), alias.get());
+                rel = cellPresentFiltered(rel, col.name(), alias);
             }
         }
         // the map-binder channel (single synthetic u_map__ column) IS a
@@ -1051,10 +1059,34 @@ final class Fold {
         return ft.result().multiplicity().isMany()
                 && Type.schemaView(ft.result().type()) == null
                 && (VariantShapes.listOfADocument(body.get(body.size() - 1))
-                        || body.get(body.size() - 1)
-                                instanceof com.legend.compiler.spec.typed.TypedNativeCall nc
-                        && "meta::pure::functions::collection::concatenate"
-                                .equals(nc.callee().qualifiedName()));
+                        // a row's cells are a written list: one value, of the row
+                        || !(body.get(body.size() - 1) instanceof com.legend.compiler.spec.typed.TypedCollection)
+                                && joinsValues(body.get(body.size() - 1)));
+    }
+
+    /** Whether {@code n} is values put together, some of them, or an {@code if} that may give such a list. */
+    private static boolean joinsValues(com.legend.compiler.spec.typed.TypedSpec n) {
+        if (!n.info().multiplicity().isMany()) {
+            return false;
+        }
+        return switch (n) {
+            case com.legend.compiler.spec.typed.TypedIf i -> joinsValues(PureSql.thunkBody(i.thenBranch()))
+                    || i.elseBranch().map(PureSql::thunkBody).filter(Fold::joinsValues).isPresent();
+            case com.legend.compiler.spec.typed.TypedCollection c -> !c.elements().isEmpty();
+            case com.legend.compiler.spec.typed.TypedMap m -> joinsValues(m.source());
+            case com.legend.compiler.spec.typed.TypedFilter f -> joinsValues(f.source());
+            case com.legend.compiler.spec.typed.TypedSort o -> joinsValues(o.source());
+            case com.legend.compiler.spec.typed.TypedSortBy o -> joinsValues(o.source());
+            case com.legend.compiler.spec.typed.TypedDistinct o -> joinsValues(o.source());
+            // a cut of one value is the list of it, or none
+            case com.legend.compiler.spec.typed.TypedLimit o -> Stamps.atMostOne(o.source()) || joinsValues(o.source());
+            case com.legend.compiler.spec.typed.TypedDrop o -> Stamps.atMostOne(o.source()) || joinsValues(o.source());
+            case com.legend.compiler.spec.typed.TypedSlice o -> Stamps.atMostOne(o.source()) || joinsValues(o.source());
+            case com.legend.compiler.spec.typed.TypedNativeCall nc ->
+                    "meta::pure::functions::collection::concatenate".equals(nc.callee().qualifiedName())
+                            || !nc.args().isEmpty() && joinsValues(nc.args().get(0));
+            default -> false;
+        };
     }
 
     /** The column-collect fold over relation rows as the MAP it is

@@ -139,12 +139,6 @@ final class SyntheticHeads {
         }
     }
 
-    /** The head names a chain the query filters ({@code #fN}): one that only its set's own filter keeps
-     *  ({@code #sN}) is what the property leads to, whole. */
-    static boolean isFiltered(String head) {
-        return JoinIdentity.of(head).kind() == JoinIdentity.Kind.FILTERED;
-    }
-
     /** Whether {@code head} is a property read at another date than the one its own name is joined at. */
     static boolean isAtAnotherDate(String head) {
         return JoinIdentity.of(head).kind() == JoinIdentity.Kind.DATED;
@@ -304,7 +298,7 @@ final class SyntheticHeads {
      * still share one identity. */
     private String parkFiltered(String prop, TypedFilter f,
             boolean valuePosition) {
-        return parkFiltered(prop, f.predicate(), kindOf(f), valuePosition, null);
+        return parkFiltered(prop, f.predicate(), kindOf(f), valuePosition, null, askedBy(f));
     }
 
     private static JoinIdentity.Kind kindOf(TypedFilter f) {
@@ -315,7 +309,7 @@ final class SyntheticHeads {
      * ({@link #rebaseToElement}) — part of the identity: two chains off
      * different heads never share one re-based predicate. */
     private String parkFiltered(String prop, TypedLambda pred, JoinIdentity.Kind kind,
-            boolean valuePosition, @com.legend.base.Nullable ElementScope scope) {
+            boolean valuePosition, @com.legend.base.Nullable ElementScope scope, @com.legend.base.Nullable Asked whose) {
         boolean closed = predClosedOverParam(pred);
         java.util.Map<String, TypedLambda> pool = closed ? preds : corrPreds;
         TypedSpec canon = alphaCanonicalBody(pred);
@@ -323,6 +317,7 @@ final class SyntheticHeads {
             if (realHead(e.getKey()).equals(prop) && JoinIdentity.of(e.getKey()).kind() == kind
                     && alphaCanonicalBody(e.getValue()).equals(canon)
                     && innerValueHeads.contains(e.getKey()) == valuePosition
+                    && (closed || asked.get(e.getKey()) == whose)
                     && java.util.Objects.equals(elementScopes.get(e.getKey()),
                             scope)) {
                 return e.getKey();
@@ -335,6 +330,9 @@ final class SyntheticHeads {
         }
         if (scope != null) {
             elementScopes.put(synth, scope);
+        }
+        if (whose != null && !closed) {
+            asked.put(synth, whose);
         }
         return synth;
     }
@@ -402,6 +400,9 @@ final class SyntheticHeads {
             } else {
                 cur = pa.source();
             }
+        }
+        if (inTheRow.getFirst().test(first)) {
+            return null;   // no element of its own: what is read of it is the row's
         }
         String bottom = ((TypedVariable) first.source()).name();
         TypedSpec body = pred.body().get(0);
@@ -479,11 +480,18 @@ final class SyntheticHeads {
      * heads have an application site and pass. */
     void unappliedCorrelatedWall(List<String> path, int from,
             boolean parentScopedApply) {
+        unappliedCorrelatedWall(path, from, parentScopedApply, -1);
+    }
+
+    /** {@code ofTheRow}: the step whose condition of the row's object is asked of a copy of the row. */
+    void unappliedCorrelatedWall(List<String> path, int from,
+            boolean parentScopedApply, int ofTheRow) {
         for (int hi = from; hi < path.size(); hi++) {
             // an ELEMENT-scoped pred (re-based onto path[0]'s element)
             // applies inside the head's target materialization (batch 106)
             if (correlatedPred(path.get(hi)) != null
                     && !(parentScopedApply && isParentScoped(path.get(hi)))
+                    && !(hi == ofTheRow && isOfTheRow(path.get(hi)))
                     && !(hi >= 1 && isElementScopedTo(path.get(hi), path.get(0)))) {
                 throw new com.legend.error.NotImplementedException(
                         "correlated filter predicate on hop '"
@@ -553,9 +561,18 @@ final class SyntheticHeads {
      * so an unlifted shape keeps today's loud not-substitutable error —
      * never silent SQL.
      */
-    TypedSpec liftFilteredHeads(TypedSpec n) {
-        return liftFilteredHeads(n, true);
+    TypedSpec liftFilteredHeads(TypedSpec n, java.util.function.Predicate<TypedSpec> inTheRow) {
+        this.inTheRow.push(inTheRow);
+        try {
+            return liftFilteredHeads(n instanceof TypedProject p && ScalarValueReads.isOfAMap(p)
+                    ? liftValueFilters(p) : n, true);
+        } finally {
+            this.inTheRow.pop();
+        }
     }
+
+    /** Whether the object a read leads to is held in its owner's row, in each lift under way. */
+    private final java.util.Deque<java.util.function.Predicate<TypedSpec>> inTheRow = new java.util.ArrayDeque<>();
 
 
     /** §4AD P2: filter-position conjoin channel. Inside a TypedFilter
@@ -564,10 +581,28 @@ final class SyntheticHeads {
      * pending conjuncts at the NEAREST boolean ancestor — the consuming
      * comparison — reproducing the engine's per-disjunct
      * (qual-pred AND cmp) grouping (testQualifierQueryWithOr cell)
-     * structurally, for every operator family. */
-    private record FilterCtx(List<TypedSpec> pending) {
+     * structurally, for every operator family.
+     * {@code beneathNot}: a comparison that holds of nothing, so that no
+     * filter of the steps to what it reads is a condition of it. */
+    private record FilterCtx(List<TypedSpec> pending, boolean beneathNot) {
         FilterCtx() {
-            this(new java.util.ArrayList<>());
+            this(new java.util.ArrayList<>(), false);
+        }
+
+        /** What the branches of {@code either} are lifted in: a filter in the one is no condition of the other's. */
+        static @com.legend.base.Nullable FilterCtx within(TypedIf either, @com.legend.base.Nullable FilterCtx fc) {
+            return either.info().type() == Type.Primitive.BOOLEAN ? fc : null;
+        }
+
+        /** What the arguments of {@code c} are lifted in; null where a filter of theirs is no condition of a row. */
+        static @com.legend.base.Nullable FilterCtx beneath(TypedNativeCall c, @com.legend.base.Nullable FilterCtx fc) {
+            boolean not = com.legend.builtin.Pure.AT_BOOLEAN_NOT.contains(c.callee().id());
+            if (fc == null || CorrelatedSubselects.isAggregate(c)
+                    || com.legend.builtin.Pure.AT_COLLECTION_IS_EMPTY.contains(c.callee().id())
+                    || not && !Substitution.keepsNothing(c.args().get(0))) {
+                return null;
+            }
+            return not ? new FilterCtx(fc.pending(), true) : fc;
         }
     }
 
@@ -578,7 +613,7 @@ final class SyntheticHeads {
     private TypedSpec liftFilteredHeads(TypedSpec n, boolean enabled,
             @com.legend.base.Nullable FilterCtx fc) {
         TypedSpec r = liftArms(n, enabled, fc);
-        if (fc != null && !fc.pending().isEmpty()
+        if (fc != null && !fc.beneathNot() && !fc.pending().isEmpty()
                 && r.info().type() == Type.Primitive.BOOLEAN
                 && r.info().multiplicity()
                         instanceof Multiplicity.Bounded mb1
@@ -723,9 +758,7 @@ final class SyntheticHeads {
                 renamed = new TypedPropertyAccess(
                         hp.source(), synth, hp.info());
             }
-            return new TypedMap(renamed,
-                    (TypedLambda) liftFilteredHeads(tm2.mapper(), enabled),
-                    tm2.info());
+            return new TypedMap(renamed, lifted(tm2.mapper(), false, b -> liftFilteredHeads(b, true)), tm2.info());
         }
         // BARE-AGGREGATE filtered navigation (no leaf read) — see
         // liftAggBareFilter.
@@ -790,11 +823,7 @@ final class SyntheticHeads {
                             .map(b -> Substitution.inlineParam(b, ip, iv)).toList(),
                             p0.info());
                 }
-                TypedLambda p2 = new TypedLambda(p0.parameters(),
-                        p0.body().stream()
-                                .map(b -> liftFilteredHeads(b, enabled, pfc))
-                                .toList(),
-                        p0.info());
+                TypedLambda p2 = lifted(p0, true, b -> liftFilteredHeads(b, enabled, pfc));
                 if (!pfc.pending().isEmpty()) {
                     throw new IllegalStateException("resolver bug: "
                             + pfc.pending().size() + " filter-position"
@@ -822,31 +851,17 @@ final class SyntheticHeads {
                     : s.mapChildren(c -> liftFilteredHeads(c, enabled));
             case com.legend.compiler.spec.typed.TypedGraphFetch g -> filtersAList(g.source(), false) ? g
                     : g.mapChildren(c -> liftFilteredHeads(c, enabled));
-            case TypedLambda l -> new TypedLambda(l.parameters(),
-                    l.body().stream().map(b -> liftFilteredHeads(b, enabled))
-                            .toList(), l.info());
+            case TypedLambda l -> lifted(l, true, b -> liftFilteredHeads(b, enabled));
             // AGGREGATION arguments suspend the filter-conjoin channel
             // (aggregated reads ride the GROUPED route — pred-in-
             // subselect is the measured cell; a conjunct would widen
             // the boolean leaf across agg heads: the validation
             // milestoning-aggregation trio walled on exactly that).
-            // NEGATION suspends it too: the to-many negation arm
-            // transcribes the engine's null-compensation for equal/in
-            // — not(and(guard, cmp)) is outside its vocabulary
-            // (validateComplexValidation6 walled). Negated-consumption
-            // pad behavior stays the batch-7 residue (ledgered).
             // So does whether NOTHING is there, which holds of an object
             // its filter leaves out.
             case TypedNativeCall c ->
                     c.withChildren(c.args().stream()
-                            .map(a -> liftFilteredHeads(a, enabled,
-                                    CorrelatedSubselects.isAggregate(c)
-                                            || com.legend.builtin.Pure.AT_COLLECTION_IS_EMPTY.contains(c.callee().id())
-                                            || "meta::pure::functions::boolean::not"
-                                                    .equals(c.callee()
-                                                            .qualifiedName())
-                                            ? null : fc))
-                                    .toList());
+                            .map(a -> liftFilteredHeads(a, enabled, FilterCtx.beneath(c, fc))).toList());
             case TypedPropertyAccess pa ->
                     new TypedPropertyAccess(
                             liftFilteredHeads(pa.source(), enabled),
@@ -870,26 +885,17 @@ final class SyntheticHeads {
                 boolean classMapper = enabled && Type.asClassType(m.source().info().type())
                         instanceof Type.ClassType
                         && m.mapper().parameters().size() == 1;
-                if (classMapper) {
-                    mapperScope.push(m.mapper().parameters().get(0));
-                }
-                try {
-                    yield new TypedMap(
-                            liftFilteredHeads(m.source(), enabled),
-                            (TypedLambda) liftFilteredHeads(m.mapper(), classMapper),
-                            m.info());
-                } finally {
-                    if (classMapper) {
-                        mapperScope.pop();
-                    }
-                }
+                yield new TypedMap(
+                        liftFilteredHeads(m.source(), enabled),
+                        lifted(m.mapper(), !startsAtAVariable(m.source()), b -> liftFilteredHeads(b, classMapper)),
+                        m.info());
             }
             case TypedIf i ->
                     new TypedIf(
                             liftFilteredHeads(i.condition(), enabled, fc),
-                            liftFilteredHeads(i.thenBranch(), enabled, fc),
+                            liftFilteredHeads(i.thenBranch(), enabled, FilterCtx.within(i, fc)),
                             i.elseBranch().map(e ->
-                                    liftFilteredHeads(e, enabled, fc)),
+                                    liftFilteredHeads(e, enabled, FilterCtx.within(i, fc))),
                             i.info());
             case TypedCollection c -> c.withChildren(c.elements().stream().map(e ->
                     liftFilteredHeads(e, enabled, fc)).toList());
@@ -1090,9 +1096,12 @@ final class SyntheticHeads {
                         parkFiltered(hpF.property(), f),
                         hpF.info());
             }
-            fc.pending().add(Substitution.inlineParam(
-                    f.predicate().body().get(0),
-                    f.predicate().parameters().get(0), renamedF));
+            // a question about a list of the object's is answered where the object is joined, and only there
+            if (!fc.beneathNot() && !f.predicate().anyNode(com.legend.compiler.spec.typed.TypedSubQuery.class::isInstance)) {
+                fc.pending().add(Substitution.inlineParam(
+                        f.predicate().body().get(0),
+                        f.predicate().parameters().get(0), renamedF));
+            }
             return new TypedPropertyAccess(renamedF, pa.property(),
                     pa.info());
         }
@@ -1110,51 +1119,68 @@ final class SyntheticHeads {
             // first hop is the fan-out element's own — re-base (batch 106)
             Rebased rb = rebaseToElement(f.predicate(), hp.source());
             synth = rb == null ? parkFiltered(hp.property(), f)
-                    : parkFiltered(hp.property(), rb.pred(), kindOf(f), false, rb.scope());
+                    : parkFiltered(hp.property(), rb.pred(), kindOf(f), false, rb.scope(),
+                            Questions.isRead(hp.source()) && Questions.readOf(hp.source()) instanceof TypedVariable
+                                    ? Asked.OF_ITS_OWNER : Asked.OF_THE_ROW);
             renamed = new TypedPropertyAccess(hp.source(), synth, hp.info());
         }
-        markParentScoped(synth, f);
         return new TypedPropertyAccess(renamed, pa.property(), pa.info());
     }
 
-    /** The lift is walking a mapper body over a CLASS collection: the
-     * mapper's element variable, innermost first. */
-    private final java.util.ArrayDeque<String> mapperScope = new java.util.ArrayDeque<>();
+    /** Whose the condition of a filtered step is, where it asks of one object only: of the one the step is read of, asked
+     *  where the two are joined ({@link NavMaterializer#onTheParent}); or of the row's own, steps before that one, asked
+     *  of a copy of the row ({@link CorrelatedSubselects#explodingSubselect}). */
+    private enum Asked { OF_ITS_OWNER, OF_THE_ROW }
 
-    /** Heads minted INSIDE a class-collection mapper whose filtered
-     * navigation hangs directly off the mapper's element and whose
-     * correlated predicate reads ONLY that element: the predicate's outer
-     * reads are the PARENT hop's own row — the sub-hop join's ON clause
-     * is its application site (NavMaterializer's conditionFor). Any other
-     * correlated sub-hop predicate keeps the unapplied wall. */
-    private final Set<String> parentScopedHeads = new java.util.LinkedHashSet<>();
+    private final Map<String, Asked> asked = new LinkedHashMap<>();
+
+    /** The parameters of the functions of a row that what is being lifted is within, the innermost first. */
+    private final java.util.ArrayDeque<List<String>> rows = new java.util.ArrayDeque<>();
 
     boolean isParentScoped(String head) {
-        return parentScopedHeads.contains(head);
+        return isOfItsOwner(head) && !isElementScoped(head);
     }
 
-    private void markParentScoped(String synth, TypedFilter f) {
-        String scope = mapperScope.peek();
-        if (scope == null || !corrPreds.containsKey(synth)
-                || !(f.source() instanceof TypedPropertyAccess src0)
-                || !(src0.source() instanceof TypedVariable v0)
-                || !v0.name().equals(scope)) {
-            return;
-        }
-        TypedLambda pred = f.predicate();
+    /** Whether the condition of {@code head} is of the object the step is read of, and of no other. */
+    boolean isOfItsOwner(String head) {
+        return asked.get(head) == Asked.OF_ITS_OWNER;
+    }
+
+    /** Whether the condition of {@code head} is of the row's own object, steps before the one the step is read of. */
+    boolean isOfTheRow(String head) {
+        return asked.get(head) == Asked.OF_THE_ROW;
+    }
+
+    private @com.legend.base.Nullable Asked askedBy(TypedFilter f) {
         Set<String> reads = new java.util.LinkedHashSet<>();
-        for (TypedSpec b : pred.body()) {
-            readVarNames(b, reads);
+        f.predicate().body().forEach(b -> readVarNames(b, reads));
+        reads.removeAll(f.predicate().parameters());
+        TypedSpec owner = Questions.isRead(f.source()) ? Questions.readOf(f.source()) : null;
+        return owner instanceof TypedVariable v && reads.equals(Set.of(v.name())) ? Asked.OF_ITS_OWNER
+                : !rows.isEmpty() && rows.peek().size() == 1 && reads.equals(Set.of(rows.peek().get(0))) ? Asked.OF_THE_ROW
+                : null;
+    }
+
+    /** {@code l}, a function of the objects that a row's steps lead to, or for {@code ofTheRow}, one of a row. */
+    private TypedLambda lifted(TypedLambda l, boolean ofTheRow, java.util.function.Function<TypedSpec, TypedSpec> lift) {
+        if (ofTheRow) {
+            rows.push(l.parameters());
         }
-        reads.removeAll(pred.parameters());
-        if (reads.equals(Set.of(scope))) {
-            parentScopedHeads.add(synth);
+        try {
+            return new TypedLambda(l.parameters(), l.body().stream().map(lift).toList(), l.info());
+        } finally {
+            if (ofTheRow) {
+                rows.pop();
+            }
         }
     }
 
     private static void readVarNames(TypedSpec n, Set<String> out) {
         if (n instanceof TypedVariable v) {
             out.add(v.name());
+        }
+        if (n instanceof com.legend.compiler.spec.typed.TypedSubQuery q) {
+            out.add(q.of());
         }
         if (n instanceof TypedLambda l) {
             Set<String> inner = new java.util.LinkedHashSet<>();
@@ -1213,11 +1239,10 @@ final class SyntheticHeads {
      * predicate; the predicate joins the chain as an injected
      * object-space filter whose reads inline through the synthetic head.
      */
-    TypedMap liftValueMapFilter(
-            TypedMap m) {
-        TypedLambda mapper = m.mapper();
+    private TypedProject liftValueFilters(TypedProject values) {
+        TypedLambda mapper = values.columns().get(0).fn();
         if (mapper.parameters().size() != 1) {
-            return m;
+            return values;
         }
         // §4AD P1 (placement addendum §6): COMPUTED mapper bodies walk
         // too — the old single-plain-read guard was the defect boundary
@@ -1250,17 +1275,13 @@ final class SyntheticHeads {
                 .info().multiplicity() instanceof Multiplicity.Bounded rb
                 && Integer.valueOf(1).equals(rb.upper());
         boolean[] lifted = {false};
-        List<TypedSpec> body2 = new java.util.ArrayList<>(mapper.body().size());
-        for (TypedSpec b : mapper.body()) {
-            body2.add(liftValueRead(b, mapper, lifted, !reduces));
-        }
+        TypedLambda mapper2 = lifted(mapper, true, b -> liftValueRead(b, mapper, lifted, !reduces));
         if (!lifted[0]) {
-            return m;
+            return values;
         }
-        TypedLambda mapper2 = new TypedLambda(mapper.parameters(), body2,
-                mapper.info());
         valuesLambdas.add(mapper2);
-        return new TypedMap(m.source(), mapper2, m.info());
+        return new TypedProject(values.source(), List.of(new TypedFuncCol(values.columns().get(0).name(), mapper2)),
+                values.info());
     }
 
     /** One VALUE-position filtered read — {@code $p.prop->filter(pred)
@@ -1276,16 +1297,22 @@ final class SyntheticHeads {
      * ALL-preds-AND-one-WHERE row behavior, by composition. */
     private TypedSpec liftValueRead(TypedSpec n, TypedLambda mapper,
             boolean[] lifted, boolean rowDropping) {
-        if (n instanceof TypedLambda) {
-            return n;
+        if (n instanceof TypedMap m) {
+            return liftFilteredHeads(m.mapChildren(c -> c == m.mapper() ? c
+                    : liftValueRead(c, mapper, lifted, rowDropping)), true);
+        }
+        if (n instanceof TypedLambda || n instanceof TypedIf) {
+            // of another's row; or a branch, which leaves no row out where it is not the one
+            return liftFilteredHeads(n, true);
         }
         if (n instanceof TypedPropertyAccess pa
                 && filterBehindToOne(pa.source()) instanceof TypedFilter f
                 && f.predicate().parameters().size() == 1
                 && f.predicate().body().size() == 1
                 && Type.asClassType(f.info().type()) instanceof Type.ClassType
-                && isLiftableNav(f.source())
-                && mapper.parameters().get(0).equals(bottomVarOf(f.source()))) {
+                && Questions.isRead(f.source())
+                && liftValueRead(f.source(), mapper, lifted, rowDropping) instanceof TypedSpec step && isLiftableNav(step)
+                && mapper.parameters().get(0).equals(bottomVarOf(step))) {
             // a `->toOne()`/`->first()` NARROWED read keeps the row-dropping
             // join whatever the body does: pure has NO answer for an empty
             // toOne (a runtime error), so the engine's measured cell is the
@@ -1294,14 +1321,14 @@ final class SyntheticHeads {
             // has pure's one-value-per-parent answer and joins LEFT
             boolean dropping = rowDropping || !(pa.source() instanceof TypedFilter);
             TypedSpec renamed;
-            if (f.source() instanceof com.legend.compiler.spec.typed
+            if (step instanceof com.legend.compiler.spec.typed
                     .TypedMilestonedAccess ma) {
                 renamed = new TypedMilestonedAccess(
                         ma.source(),
                         parkFiltered(ma.property(), f, dropping),
                         ma.dates(), ma.sweep(), ma.info());
             } else {
-                var hp = (TypedPropertyAccess) f.source();
+                var hp = (TypedPropertyAccess) step;
                 renamed = new TypedPropertyAccess(
                         hp.source(),
                         parkFiltered(hp.property(), f, dropping),
@@ -1432,10 +1459,16 @@ final class SyntheticHeads {
         return pred.body().stream().allMatch(b -> readsOnly(b, bound));
     }
 
+    /** Whether {@code v} is a value, the same whichever rows a query has, as one a question is given is; not an object
+     *  or a row. */
+    private static boolean isOneValue(TypedVariable v) {
+        return v.info().type() instanceof Type.Primitive || v.info().type() instanceof Type.EnumType;
+    }
+
     private static boolean readsOnly(TypedSpec n, Set<String> allowed) {
         if (n instanceof TypedVariable v
                 && !allowed.contains(v.name())) {
-            return false;
+            return isOneValue(v);
         }
         if (n instanceof com.legend.compiler.spec.typed.TypedSubQuery q && !allowed.contains(q.of())) {
             return false;
@@ -1973,6 +2006,10 @@ final class SyntheticHeads {
     }
 
     /** The variable a liftable navigation chain bottoms at. */
+    private static boolean startsAtAVariable(TypedSpec n) {
+        return n instanceof TypedVariable || !n.children().isEmpty() && startsAtAVariable(n.children().get(0));
+    }
+
     private static String bottomVarOf(@com.legend.base.Nullable TypedSpec n) {
         return switch (n) {
             case TypedVariable v -> v.name();

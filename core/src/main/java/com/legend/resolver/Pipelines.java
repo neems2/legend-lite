@@ -1389,6 +1389,9 @@ public final class Pipelines {
                     rewriteRowReads(cast.source(), rowVar, prefixes, stripped, varRewrite)));
             case com.legend.compiler.spec.typed.TypedRunTimeComparison kept -> kept.mapChildren(k ->
                     rewriteRowReads(k, rowVar, prefixes, stripped, varRewrite));
+            // a question asked of other rows: what it reads of this one
+            case com.legend.compiler.spec.typed.TypedSubQuery asked -> asked.mapChildren(k ->
+                    rewriteRowReads(k, rowVar, prefixes, stripped, varRewrite));
             default -> throw new IllegalStateException(
                     "resolver bug: row-read rewrite hit "
                             + n.getClass().getSimpleName()
@@ -1493,6 +1496,9 @@ public final class Pipelines {
             case TypedEnumValue ignored -> n;
             // a mapping's refused property reads no row: it stays itself, refused where a query reads it
             case com.legend.compiler.spec.typed.TypedRefusal ignored -> n;
+            // a question asked of other rows: what it reads of this one
+            case com.legend.compiler.spec.typed.TypedSubQuery asked -> asked.mapChildren(k ->
+                    prefixColumns(k, rowVar, colPrefix, varRewrite));
             case com.legend.compiler.spec.typed.TypedRunTimeComparison kept -> kept.mapChildren(k ->
                     prefixColumns(k, rowVar, colPrefix, varRewrite));
             default -> throw new IllegalStateException(
@@ -1615,8 +1621,8 @@ public final class Pipelines {
                         instanceof Type.ClassType ct)) {
             return nc;
         }
-        return (TypedNativeCall) nc.withChildren(
-                List.of(constantProjectOver(nc.args().get(0), ct)));
+        return (TypedNativeCall) nc.withChildren(List.of(ScalarValueReads.scalarMapAsProject(nc.args().get(0),
+                one(ct), com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_MANY)));
     }
 
     /** {@code size()} or {@code count()} of a class's objects: how many rows they are. */
@@ -1634,19 +1640,22 @@ public final class Pipelines {
     static TypedSpec constantProjectOver(TypedSpec chain,
             Type.ClassType elementType) {
         var one = com.legend.compiler.element.type.Multiplicity.Bounded.ONE;
-        ExprType intT = new ExprType(Type.Primitive.INTEGER, one);
-        TypedLambda fn = new TypedLambda(java.util.List.of("_e"),
-                java.util.List.of(new com.legend.compiler.spec.typed
-                        .TypedCInteger(1, intT)),
-                new ExprType(new Type.FunctionType(
-                        java.util.List.of(new Type.Param(elementType, one)),
-                        new Type.Param(Type.Primitive.INTEGER, one)), one));
+        TypedLambda fn = one(elementType);
         return new TypedProject(chain,
                 java.util.List.of(new com.legend.compiler.spec.typed
                         .TypedFuncCol("c", fn)),
                 new ExprType(Type.relation(new Type.RelationType(java.util.List.of(
                         new Type.Column("c", Type.Primitive.INTEGER, one)))),
                         one));
+    }
+
+    /** {@code _e|1}, for an object of {@code of}. */
+    private static TypedLambda one(Type.ClassType of) {
+        var one = com.legend.compiler.element.type.Multiplicity.Bounded.ONE;
+        return new TypedLambda(java.util.List.of("_e"),
+                java.util.List.of(new com.legend.compiler.spec.typed.TypedCInteger(1, new ExprType(Type.Primitive.INTEGER, one))),
+                new ExprType(new Type.FunctionType(java.util.List.of(new Type.Param(of, one)),
+                        new Type.Param(Type.Primitive.INTEGER, one)), one));
     }
 
     /** The dot-rule DESUGAR — pure's own definition applied once at

@@ -200,6 +200,7 @@ meta::relational::testDataGeneration::tests::testGenerateNecessaryTableColumnsFo
 meta::relational::tests::advanced::forced::structure::testQualifierWithOperation
 meta::relational::tests::advanced::forced::structure::testTwoQualifiersWithOperation
 meta::relational::tests::advanced::resultSourcing::relationalResultSourcingOfListExecutionPlan
+meta::relational::tests::advanced::structure::testIfIncludingQualifiers
 meta::relational::tests::ddl::createCreateTableStatement
 meta::relational::tests::ddl::createCreateTableStatementWithReservedWorks
 meta::relational::tests::ddl::testCreateTempTableStatement
@@ -373,6 +374,7 @@ meta::relational::tests::projection::exists::testSimpleExists
 meta::relational::tests::projection::filter::dates::testDateWithSeconds
 meta::relational::tests::projection::filter::in::H2Test
 meta::relational::tests::projection::filter::testChainedFiltersGet
+meta::relational::tests::projection::filter::testChainedFiltersQuery
 meta::relational::tests::projection::filter::testFilterAfterJoinInRelation
 meta::relational::tests::projection::filter::testFilterAfterJoinInRelationWithExtendedPrimitives
 meta::relational::tests::projection::view::testJoinThroughView

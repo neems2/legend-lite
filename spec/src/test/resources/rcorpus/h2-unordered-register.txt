@@ -885,7 +885,6 @@ unordered-chain meta::relational::tests::projection::filter::lessThan::testLessT
 unordered-chain meta::relational::tests::projection::filter::lessThanEqual::testIsolationOfFiltersWithoutAliasWithChainedJoins
 unordered-chain meta::relational::tests::projection::filter::lessThanEqual::testLessThanEqual
 unordered-chain meta::relational::tests::projection::filter::testChainedFiltersProject
-unordered-chain meta::relational::tests::projection::filter::testChainedFiltersQuery
 unordered-chain meta::relational::tests::projection::filter::testCompressSQLforINFilter
 unordered-chain meta::relational::tests::projection::filter::testCompressSQLforINFilter2
 unordered-chain meta::relational::tests::projection::filter::testIsNotNullColumn

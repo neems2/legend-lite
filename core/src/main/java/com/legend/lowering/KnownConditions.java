@@ -150,6 +150,12 @@ final class KnownConditions {
         return out;
     }
 
+    /** Whether {@code where} keeps no row {@code x} is missing from: a conjunct of it compares {@code x}
+     *  ({@link #comparesNull}). */
+    static boolean compares(@com.legend.base.Nullable SqlExpr where, SqlExpr x) {
+        return where != null && Conditions.conjuncts(where).stream().anyMatch(c -> comparesNull(c, x));
+    }
+
     /** Whether every conjunct but the {@code i}th and the {@code j}th raises nothing: then none can raise where the
      *  test, left out, would have ended the AND before it. */
     private static boolean othersQuiet(List<SqlExpr> conjuncts, int i, int j) {

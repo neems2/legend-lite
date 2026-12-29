@@ -875,31 +875,41 @@ t::Low.all()->graphFetch(#{t::Low{id,low{name}}}#)->serialize(#{t::Low{id,low{na
 @@q S with_a_value_each t::RT
 t::W.all()->graphFetch(#{t::W{id,each}}#)->serialize(#{t::W{id,each}}#)
 @@a
-!! NotImplementedException: a value a fetched object holds, worked out of its list 'names' and of a value of its own, is not supported yet
+[{"id":1,"each":["x","y"]}]
+[{"id":2,"each":["z"]}]
+[{"id":3,"each":[]}]
 @@q S with_a_value_with t::RT
 t::W.all()->graphFetch(#{t::W{id,with}}#)->serialize(#{t::W{id,with}}#)
 @@a
-!! NotImplementedException: a value a fetched object holds, worked out of its list 'names' and of a value of its own, is not supported yet
+!! NotImplementedException: a list a fetched object holds, joined to a value of its own, is not supported yet
 @@q S with_a_value_if1 t::RT
 t::W.all()->graphFetch(#{t::W{id,if1}}#)->serialize(#{t::W{id,if1}}#)
 @@a
-!! NotImplementedException: a value a fetched object holds, worked out of its list 'names' and of a value of its own, is not supported yet
+[{"id":1,"if1":["x","y"]}]
+[{"id":2,"if1":[]}]
+[{"id":3,"if1":[]}]
 @@q S with_a_value_lit t::RT
 t::W.all()->graphFetch(#{t::W{id,lit}}#)->serialize(#{t::W{id,lit}}#)
 @@a
-!! NotImplementedException: a value a fetched object holds, worked out of its list 'names' and of a value of its own, is not supported yet
+!! NotImplementedException: a list a fetched object holds, joined to a value of its own, is not supported yet
 @@q S with_a_value_parts t::RT
 t::W.all()->graphFetch(#{t::W{id,parts}}#)->serialize(#{t::W{id,parts}}#)
 @@a
-!! NotImplementedException: a value a fetched object holds, worked out of its list 'parts' and of a value of its own, is not supported yet
+[{"id":1,"parts":["x","y"]}]
+[{"id":2,"parts":["z"]}]
+[{"id":3,"parts":[]}]
 @@q S with_a_value_there t::RT
 t::W.all()->graphFetch(#{t::W{id,there}}#)->serialize(#{t::W{id,there}}#)
 @@a
-!! NotImplementedException: a value a fetched object holds, worked out of its list 'names' and of a value of its own, is not supported yet
+[{"id":1,"there":true}]
+[{"id":2,"there":true}]
+[{"id":3,"there":false}]
 @@q S with_a_value_text t::RT
 t::W.all()->graphFetch(#{t::W{id,text}}#)->serialize(#{t::W{id,text}}#)
 @@a
-!! NotImplementedException: a value a fetched object holds, worked out of its list 'names' and of a value of its own, is not supported yet
+[{"id":1,"text":"x,y"}]
+[{"id":2,"text":"z"}]
+[{"id":3,"text":""}]
 @@seed O
 S|1|x1
 S|2|x2

@@ -608,13 +608,11 @@ class ResolveNavigationTest {
     void notEqualCrossingKeepsNegationInsideExists() {
         String sql = sqlOf("m::Firm.all()->filter(f|$f.staff.name != 'Ann')"
                 + "->project(~[legal: f|$f.legal])->from(m::RT)");
-        // Engine negation isolation over the JOIN (testInNegated golden:
-        // `NOT X OR <read> IS NULL` over a bare LEFT JOIN): the negation
-        // applies per exploded row, and a NULL crossing read (no child, or
-        // a null child value) passes.
+        // the negation applies per joined row, and a read that is NULL (no
+        // child, or a null child value) passes, as it is written null-safe
         assertEquals(0, count(sql, "EXISTS"), sql);
         assertEquals(1, count(sql, "LEFT OUTER JOIN"), sql);
-        assertEquals(1, count(sql, "CASE"), sql);
+        assertEquals(1, count(sql, "IS DISTINCT FROM 'Ann'"), sql);
         // THE DATA PIN: Ann's row fails ¬(name='Ann'), Cat's row passes —
         // ACME survives once, via Cat.
         assertEquals(List.of("ACME"), exec(sql));

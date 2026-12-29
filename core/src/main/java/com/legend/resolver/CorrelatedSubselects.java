@@ -330,7 +330,7 @@ final class CorrelatedSubselects {
         }
         for (String snHead0 : aj.targetSubNavs().keySet()) {
             TypedLambda tp0 = assocMaterial.synthetics().correlatedPred(snHead0);
-            if (tp0 != null) {
+            if (tp0 != null && assocMaterial.synthetics().isOfTheRow(snHead0)) {
                 allCorrs.add(tp0);
             }
         }
@@ -382,7 +382,7 @@ final class CorrelatedSubselects {
         for (var snE : aj.targetSubNavs().entrySet()) {
             TypedLambda parked =
                     assocMaterial.synthetics().correlatedPred(snE.getKey());
-            if (parked == null) {
+            if (parked == null || !assocMaterial.synthetics().isOfTheRow(snE.getKey())) {
                 continue;
             }
             TypedLambda w2 = assocMaterial.corrPredOnJoinedRowForSubNav(
@@ -1881,17 +1881,18 @@ static boolean isCountFamily(TypedNativeCall nc) {
     }
 
     /** The reducer's value over an EMPTY group, read where the decorrelated
-     * grouped row is absent: 0 for the count family, TRUE for pure's
+     * grouped row is absent: 0 for the count family, TRUE for and() and pure's
      * isDistinct ({@code []->isDistinct()} — removeDuplicates of nothing is
-     * nothing, sizes equal), null (stays NULL) for every other reducer. */
+     * nothing, sizes equal), false for or(), null (stays NULL) for every other reducer. */
     static @com.legend.base.Nullable TypedSpec emptyGroupValue(TypedNativeCall nc) {
         if (isCountFamily(nc)) {
             return new com.legend.compiler.spec.typed.TypedCInteger(0L,
                     new ExprType(Type.Primitive.INTEGER, com.legend.compiler.element.type.Multiplicity.Bounded.ONE));
         }
-        if (nc.callee().qualifiedName().equals(
-                com.legend.builtin.Pure.IS_DISTINCT__T_MANY.qualifiedName())) {
-            return new com.legend.compiler.spec.typed.TypedCBoolean(true,
+        boolean none = com.legend.builtin.Pure.AT_COLLECTION_OR.contains(nc.callee().id());
+        if (none || com.legend.builtin.Pure.AT_COLLECTION_AND.contains(nc.callee().id())
+                || nc.callee().qualifiedName().equals(com.legend.builtin.Pure.IS_DISTINCT__T_MANY.qualifiedName())) {
+            return new com.legend.compiler.spec.typed.TypedCBoolean(!none,
                     new ExprType(Type.Primitive.BOOLEAN, com.legend.compiler.element.type.Multiplicity.Bounded.ONE));
         }
         return null;
