@@ -188,6 +188,20 @@ class LoadCommandTest {
                         "TRADES=4", "--rows", "Late notes=1")));
     }
 
+    /** Files of one name are told apart by as much of their paths as it takes, and by no more. */
+    @Test
+    void filesOfOneNameAreToldByTheirFolders() {
+        Path day = Path.of("home", "me", "eod");
+        List<Path> files = List.of(day.resolve("emea").resolve("trades.csv"), day.resolve("amer").resolve("trades.csv"),
+                day.resolve("prices.csv"));
+        assertEquals(List.of("emea/trades.csv", "amer/trades.csv", "prices.csv"), files.stream().map(LoadCommand.told(files)
+                ::get).toList());
+        List<Path> deeper = List.of(day.resolve("1").resolve("emea").resolve("t.csv"), day.resolve("2").resolve("emea").resolve(
+                "t.csv"), Path.of("t.csv"));
+        assertEquals(List.of("1/emea/t.csv", "2/emea/t.csv", "t.csv"), deeper.stream().map(LoadCommand.told(deeper)::get)
+                .toList());
+    }
+
     private static List<String> and(List<String> args, String... more) {
         List<String> all = new ArrayList<>(args);
         all.addAll(List.of(more));

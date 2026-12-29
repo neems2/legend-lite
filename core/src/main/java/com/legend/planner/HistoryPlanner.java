@@ -185,7 +185,7 @@ public final class HistoryPlanner {
         BatchLanding on = landing(ctx, deployment);
         boolean straight = !(on instanceof LandingInOneText text) || text.readsIntoATable();
         String kind = Objects.requireNonNull(Objects.requireNonNull(declared.ingest().readMode()).formatType());
-        BatchLanding.Layout written = kind.equals("CSV") ? WrittenLayout.of(declared) : null;
+        BatchLanding.Layout layout = kind.equals("CSV") ? WrittenLayout.of(declared) : null;
         BatchDocument document = BatchDocument.of(ctx, ingest, attributes, "a load");
         List<Landing> landings = new ArrayList<>();
         for (Protocol.PIngestDataset d : declared.ingest().datasets()) {
@@ -200,11 +200,19 @@ public final class HistoryPlanner {
                             + ", which lite does not land together on a " + connection.databaseType()
                             + " database yet: give it one");
                 }
+                Set<String> addresses = new HashSet<>();
+                for (DatasetFile file : its) {
+                    if (file instanceof DatasetFile.Located located && !addresses.add(name(located))) {
+                        throw new IllegalArgumentException("a load was given the file of " + d.name() + " at " + name(located)
+                                + " twice");
+                    }
+                }
                 List<Source.Delivered> read = new ArrayList<>();
                 for (String as : told(its)) {
                     DatasetFile file = its.get(read.size());
-                    BatchLanding.Layout layout = written != null && noByte(file) ? new BatchLanding.Layout(written.delimiter(),
-                            written.quote(), written.escape(), 0, false) : written;
+                    if (kind.equals("Parquet") && noByte(file)) {
+                        throw new IllegalArgumentException("the file '" + as + "' is not a whole Parquet file: it has no bytes");
+                    }
                     BatchLanding.Delivered delivered = layout != null
                             ? new BatchLanding.Delivered.Csv(BatchLanding.Named.of(as), layout, dates, cleaning.trim())
                             : kind.equals("JSON") ? new BatchLanding.Delivered.Json(BatchLanding.Named.of(as), dates, cleaning.trim())
@@ -220,7 +228,7 @@ public final class HistoryPlanner {
                     if (unread != null) {
                         throw new IllegalArgumentException("the file of " + d.name() + " is at " + name(file) + ", " + unread);
                     }
-                    read.add(new Source.Delivered(delivered, written, written(file, format, kind), format,
+                    read.add(new Source.Delivered(delivered, written(file, format, kind), format,
                             file instanceof DatasetFile.AsText text ? put(text, format, connection.databaseType()) : null));
                 }
                 String staged = STAGED + (landings.size() + 1);
@@ -261,13 +269,10 @@ public final class HistoryPlanner {
                 ? names.get(i) : names.get(i) + " (" + (i + 1) + ")").toList();
     }
 
-    /** {@code file} holds nothing, not the header its ingest has read: its rows are none, whatever its layout. */
+    /** {@code file} holds nothing. A text one, not the header its ingest has read: its rows are none, whatever its layout, so it
+     *  is neither sent nor read. */
     private static boolean noByte(DatasetFile file) {
-        return switch (file) {
-            case DatasetFile.Handed handed -> handed.ref().size() == 0;
-            case DatasetFile.AsText text -> text.ref().size() == 0;
-            case DatasetFile.Located located -> false;
-        };
+        return file instanceof DatasetFile.Handed handed && handed.ref().size() == 0;
     }
 
     /** The table of {@code d}, a dataset of {@code ingest}, as its model declares it and {@code on} keeps it. */
@@ -1057,8 +1062,13 @@ public final class HistoryPlanner {
         /** Its file's rows wait in the session, to be compared with those its table keeps or to be put in order, or since
          *  its database reads none straight into a table it keeps. */
         boolean waits() {
-            return change.compares() || !order.isEmpty() || !straight || cleaning.ofRows() || from instanceof Source.Files
-                    || place != null;
+            return change.compares() || !order.isEmpty() || !straight || cleaning.ofRows() || isNothing()
+                    || from instanceof Source.Files || place != null;
+        }
+
+        /** It is a file of no bytes. */
+        boolean isNothing() {
+            return from instanceof Source.Delivered d && noByte(d.file());
         }
 
         /** What its table is kept sorted by: what the model says, a time by its day; or else, where its rows are compared, its
@@ -1096,7 +1106,7 @@ public final class HistoryPlanner {
             }
             csv.dates().forEach((column, its) -> read.add(Arrays.asList(column, its.format() == null ? null : its.words(),
                     its.zone())));
-            BatchLanding.Layout layout = Objects.requireNonNull(one().said());
+            BatchLanding.Layout layout = csv.layout();
             if (!layout.equals(WrittenLayout.HEADED)) {
                 read.add(Arrays.asList(String.valueOf(layout.delimiter()), layout.quote() == null ? null
                         : String.valueOf(layout.quote()), layout.escape() == null ? null : String.valueOf(layout.escape()),
@@ -1142,10 +1152,10 @@ public final class HistoryPlanner {
     /** Where a landing's rows of a batch come from. */
     private sealed interface Source {
 
-        /** A delivered file: how it is {@code read}, how its ingest has a CSV one laid out, the file, the {@code format} it
-         *  is in, and what writes it where it is sent as a text, or null. */
-        record Delivered(BatchLanding.Delivered read, BatchLanding.@Nullable Layout said, DatasetFile file,
-                DataRef.Format format, LandingInOneText.@Nullable Put put) implements Source {
+        /** A delivered file: how its ingest has it {@code read}, the file, the {@code format} it is in, and what writes it
+         *  where it is sent as a text, or null. */
+        record Delivered(BatchLanding.Delivered read, DatasetFile file, DataRef.Format format,
+                LandingInOneText.@Nullable Put put) implements Source {
         }
 
         /** A dataset's files, two or more: each read into a table of its own, then all of them gathered. */
@@ -1932,7 +1942,7 @@ public final class HistoryPlanner {
         final Stream<SqlExpr.Case.When> givenTwice(Landing l) {
             Map<String, Landing> given = new HashMap<>();
             return l.files().stream().flatMap(f -> {
-                Landing same = given.putIfAbsent(Objects.requireNonNullElse(f.sha256(), name(f.file())), f);
+                Landing same = f.sha256() == null ? null : given.putIfAbsent(f.sha256(), f);
                 return same == null ? Stream.of() : Stream.of(new SqlExpr.Case.When(and(numbered(), hasRows(f)),
                         SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.FILE_GIVEN_TWICE, List.of(text(
                                 same.delivered().name().only()), text(f.delivered().name().only()), text(l.table().table()))))));
@@ -3003,6 +3013,13 @@ public final class HistoryPlanner {
                 }
                 return;
             }
+            if (l.isNothing()) {
+                make(temporary(l.arrived(), l.waiting()));
+                if (l.cleaning().ofRows() && l.place() == null) {
+                    waiting(l);
+                }
+                return;
+            }
             // rows that are cleaned arrive in a table with no key: a key two of them have is no error there
             List<SqlDdl.Column> columns = l.cleaning().ofRows() ? l.brought().stream().map(c -> new SqlDdl.Column(c.name(),
                     c.declaredQuoted(), c.type(), c.notNull(), false)).toList() : staging(l);
@@ -3205,14 +3222,14 @@ public final class HistoryPlanner {
             List<LandingInOneText.Act> asked;
             switch (this.asked) {
                 case Asked.Delivery d -> {
-                    List<Landing> each = landings.stream().flatMap(l -> l.files().stream()).toList();
-                    List<LoadSteps> files = each.stream().map(l -> switch (l.file()) {
+                    List<Landing> sent = landings.stream().flatMap(l -> l.files().stream()).filter(l -> !l.isNothing()).toList();
+                    List<LoadSteps> files = sent.stream().map(l -> switch (l.file()) {
                         case DatasetFile.Handed handed -> LoadSteps.sent(handed.ref(), landing.place(l.sent()));
                         case DatasetFile.AsText text -> LoadSteps.text(text.ref(), l.put().statement(), l.put().away());
                         case DatasetFile.Located located -> LoadSteps.located(located.at().url(), located.digest(),
                                 l.one().format());
                     }).toList();
-                    enters(each.stream().map(Landing::sent).toList(), entering);
+                    enters(sent.stream().map(Landing::sent).toList(), entering);
                     files.forEach(entering::add);
                     if (!d.zones().isEmpty()) {
                         acts.add(new LandingInOneText.Act.Zones(d.zones()));
@@ -3320,6 +3337,16 @@ public final class HistoryPlanner {
                 together(l, all.each());
                 return;
             }
+            if (l.isNothing()) {
+                make(temporary(l.arrived(), l.waiting()));
+                if (l.cleaning().ofRows()) {
+                    waiting(l);
+                }
+                if (l.dated() != null) {
+                    make(changed(l));
+                }
+                return;
+            }
             if (l.sent().at() != null) {
                 acts.add(new LandingInOneText.Act.Found(l.sent()));
             }
@@ -3342,7 +3369,8 @@ public final class HistoryPlanner {
 
         /** {@code l}'s {@code files} checked, and read at once into the one table their rows are landed from. */
         private void together(Landing l, List<Landing> files) {
-            for (Landing f : files) {
+            List<Landing> read = files.stream().filter(f -> !f.isNothing()).toList();
+            for (Landing f : read) {
                 if (f.sent().at() != null) {
                     acts.add(new LandingInOneText.Act.Found(f.sent()));
                 }
@@ -3350,10 +3378,14 @@ public final class HistoryPlanner {
                     acts.add(new LandingInOneText.Act.Header(f.sent()));
                 }
             }
-            BatchLanding.Named any = new BatchLanding.Named(files.stream().map(f -> f.delivered().name().only()).toList(),
-                    LandingInOneText.Act.Together.ROW);
-            acts.add(new LandingInOneText.Act.Together(files.stream().map(Landing::sent).toList(), files.getFirst().delivered()
-                    .named(any), temporary(l.arrived(), l.waiting()), l.digest(), FILE));
+            if (read.isEmpty()) {
+                make(temporary(l.arrived(), l.waiting()));
+            } else {
+                BatchLanding.Named any = new BatchLanding.Named(files.stream().map(f -> f.delivered().name().only()).toList(),
+                        LandingInOneText.Act.Together.ROW);
+                acts.add(new LandingInOneText.Act.Together(read.stream().map(Landing::sent).toList(), read.getFirst().delivered()
+                        .named(any), temporary(l.arrived(), l.waiting()), l.digest(), FILE));
+            }
             if (l.cleaning().ofRows()) {
                 waiting(l);
             }

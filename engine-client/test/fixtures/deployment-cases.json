@@ -4122,7 +4122,7 @@
               ]
             }
           },
-          "refused": "the files 'emea.csv (1)' and 'emea.csv (3)' of DEAL are the same file: give it once",
+          "refused": "of DEAL are the same file: give it once",
           "tables": [
             {
               "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM deal WHERE lake_out_id = 999999999 ORDER BY 1",

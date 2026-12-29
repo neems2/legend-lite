@@ -308,14 +308,14 @@ abstract class HistoryViews {
 
                 ###Pure
                 Class t::Desk { name: String[1]; count: Integer[1]; }
-                function t::desks(): Relation<Any>[1] { #I{t::Views.BY_DESK}#->filter(r|$r.LAKE_IN_ID == 1) }
+                function t::desks(): Relation<Any>[1] { %s }
                 ###Relational
                 Database t::Store ( include Ingest t::Views )
                 ###Mapping
                 Mapping t::Desks ( t::Desk: Relation { ~func t::desks():Relation<Any>[1] name: DESK, count: CNT } )
                 ###Runtime
                 Runtime t::OnHistory { mappings: [ t::Desks ]; connections: [ t::Store: [ c: t::History ] ]; }
-                """).undeployed();
+                """.formatted("#I{t::Views.BY_DESK}#->filter(r|$r.LAKE_IN_ID == 1)")).undeployed();
         more.deploy();
         for (boolean refreshed : List.of(false, true)) {
             String earlier = "|#I{t::Views.BY_DESK}#" + (refreshed ? "->forVectorJSON('{\"t__Views\": {\"batchId\": 1}}')"

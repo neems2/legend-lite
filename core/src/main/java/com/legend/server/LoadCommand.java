@@ -251,6 +251,30 @@ final class LoadCommand {
         return value;
     }
 
+    /** What each of {@code files} is told by: its own name, or, where another of them has that name, as much of its path as
+     *  tells the two apart. No more of it leaves this machine. */
+    static Map<Path, String> told(List<Path> files) {
+        Map<Path, String> told = new LinkedHashMap<>();
+        for (Path file : files) {
+            int parts = 1;
+            while (parts < file.getNameCount() && alike(files, file, parts)) {
+                parts++;
+            }
+            // a folder that is no name tells nothing: the load then tells them by their places
+            told.put(file, last(file, parts).startsWith("..") ? last(file, 1) : last(file, parts));
+        }
+        return told;
+    }
+
+    private static boolean alike(List<Path> files, Path file, int parts) {
+        return files.stream().anyMatch(other -> !other.equals(file) && last(other, parts).equals(last(file, parts)));
+    }
+
+    private static String last(Path file, int parts) {
+        int all = file.getNameCount();
+        return file.subpath(Math.max(0, all - parts), all).toString().replace('\\', '/');
+    }
+
     private static final java.util.regex.Pattern ROWS = java.util.regex.Pattern.compile("(.+)=([0-9]{1,18})");
 
     /** A command line, read. */
@@ -262,13 +286,16 @@ final class LoadCommand {
             Map<String, List<DeploymentCommand.DatasetFile>> delivered = new LinkedHashMap<>();
             addresses.forEach((dataset, its) -> delivered.put(dataset, new ArrayList<>(its)));
             Map<String, Path> stored = new LinkedHashMap<>();
-            for (Map.Entry<String, List<Path>> its : files.entrySet()) {
-                for (Path file : its.getValue()) {
+            Map<Path, String> names = told(files.values().stream().flatMap(List::stream).toList());
+            for (Map.Entry<String, List<Path>> of : files.entrySet()) {
+                for (Path file : of.getValue()) {
                     if (!Files.isRegularFile(file)) {
-                        throw new IllegalArgumentException("--file " + its.getKey() + "=" + file + ": no such file");
+                        throw new IllegalArgumentException("--file " + of.getKey() + "=" + file + ": no such file");
                     }
-                    DataRef ref = DataStores.reference(file, DataRef.Csv.DEFAULT);
-                    delivered.computeIfAbsent(its.getKey(), d -> new ArrayList<>()).add(
+                    DataRef its = DataStores.reference(file, DataRef.Csv.DEFAULT);
+                    DataRef ref = new DataRef(its.namespace(), java.util.Objects.requireNonNull(names.get(file)), its.digest(),
+                            its.size(), its.format());
+                    delivered.computeIfAbsent(of.getKey(), d -> new ArrayList<>()).add(
                             new DeploymentCommand.DatasetFile.Handed(ref));
                     stored.put(ref.digest(), file);
                 }

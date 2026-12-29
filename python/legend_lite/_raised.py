@@ -277,13 +277,13 @@ def raised_kind(message: str, statement: str) -> str | None:
 
 def refused_words(failure: BaseException, statement: str, given: list[dict[str, Any]] | None = None) -> str | None:
     """The words of the database's own refusal ``failure`` of ``statement``, where one of its sites is told by the code that
-    the database gives, a SQLSTATE or a number of its own: the site's last operand is what the database said. None where none
-    is."""
+    the database gives, a SQLSTATE or a number of its own, or by how its words begin: the site's last operand is what the
+    database said. None where none is."""
     codes = {
         str(code) for code in (getattr(failure, "sqlstate", None), getattr(failure, "errno", None)) if code is not None
     }
     for site in _DECLARED.get(statement, []) if given is None else given:
-        if codes.intersection(site.get("codes", ())):
+        if any(code in codes or str(failure).startswith(code) for code in site.get("codes", ())):
             return sentence({**site, "operands": [*site["operands"][:-1], {"string": str(failure)}]})
     return None
 

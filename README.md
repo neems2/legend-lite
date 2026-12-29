@@ -388,10 +388,12 @@ SELECT * FROM trades__desk.trades_at('XLON');          -- on Snowflake: FROM TAB
 On Postgres and Snowflake `#P{trades::Desk.positions}#` reads that view, so whoever may read it needs no right on the
 tables behind it, and a change to the product is seen once it is deployed; on DuckDB legend-lite reads the tables
 themselves. `currentUserId()` alone is its reader's, the database user who is querying, so a filter on it gives each
-reader their own rows. Deployed again, one may compute something else and gain columns after its last, and is refused where
-a column is taken away, renamed, moved or of another type: such a change is an access point of its own. Where nobody uses
-it yet, its owner may choose to drop it instead, by the statement that the refusal gives, and deploy again; whoever read it
-has to be given the right again.
+reader their own rows. Deployed again, one may compute something else and gain columns, and is refused where a column is taken away,
+renamed or of another type: such a change is an access point of its own. A new column may stand anywhere in the model; on
+Postgres and Snowflake each deployed one keeps its place in the view and the new one goes last, and on DuckDB they stand as
+the model gives them. Where nobody uses it yet, its owner may choose to drop it instead, by the statement that the refusal
+gives, and deploy again; whoever read it has to be given the right again. A model that is newer than what is deployed is
+told so: "... is not there as this model has it: deploy trades::OnPostgres first".
 
 After the first deploy an administrator, or your entitlements service, says who may read, on Postgres and Snowflake; what
 they give stays when it is deployed again:

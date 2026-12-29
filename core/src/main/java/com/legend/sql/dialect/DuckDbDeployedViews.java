@@ -5,10 +5,12 @@ package com.legend.sql.dialect;
 
 import com.legend.base.Nullable;
 import com.legend.sql.SqlDdl;
+import com.legend.sql.SqlSource;
 
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -54,6 +56,11 @@ final class DuckDbDeployedViews extends DeployedViews {
     }
 
     @Override
+    public List<String> columnMissing() {
+        return List.of("Binder Error: Table \"", "Binder Error: Referenced column \"");
+    }
+
+    @Override
     public String held(String name) {
         return name;
     }
@@ -61,8 +68,8 @@ final class DuckDbDeployedViews extends DeployedViews {
     @Override
     public List<RenderedStatement> asked(List<Made> made) {
         String m = named(made);
-        String column = "list_min(list_transform(b.columns, lambda c: CASE WHEN c.place > 0 AND lower(c.n) IS DISTINCT FROM"
-                + " lower(m.columns[c.place]) THEN c.place END))";
+        String column = "CASE WHEN len(list_filter(b.columns, lambda c: c.place > 0 AND NOT list_contains(list_transform(m.columns,"
+                + " lambda n: lower(n)), lower(c.n)))) > 0 THEN len(m.columns) + 1 END";
         return List.of(asking(m), sent("SET VARIABLE " + BEFORE + " = (SELECT list({'which': m.which, 'kind': o.k, 'ours':"
                 + " ends_with(coalesce(o.c, ''), m.mark), 'takes': o.takes, 'columns': c.columns}) FROM " + there(m)
                 + " LEFT JOIN (SELECT which, list({'place': place, 'n': n, 't': t}) AS columns FROM (" + columns(m)
@@ -123,11 +130,26 @@ final class DuckDbDeployedViews extends DeployedViews {
         return "DROP MACRO TABLE " + named(made);
     }
 
-    /** {@inheritDoc} One made again keeps no comment. */
+    /** {@inheritDoc} One made again keeps no comment. A database file made before DuckDB 1.4 takes no type on a macro's
+     *  parameter, so each is cast where the body reads it ({@link DuckDb#argument}); a macro declares no columns, so the body's
+     *  are named again. */
     @Override
     public List<RenderedStatement> making(Made made) {
-        return List.of(sent(dialect.render(made.text())), sent("COMMENT ON " + (made.parameters() == null ? "VIEW " : "MACRO TABLE ")
-                + named(made) + " IS " + literal(made.text().comment())));
+        return making(made, t -> null);
+    }
+
+    /** {@code willBe}: what is written in a table's place, or null where it is read by its name. */
+    private List<RenderedStatement> making(Made made, Function<SqlSource.Table, @Nullable String> willBe) {
+        return switch (made.text()) {
+            case SqlDdl.CreateView view -> List.of(sent("CREATE OR REPLACE VIEW " + named(made) + " " + dialect.keptNames(view
+                    .columns()) + " AS " + dialect.keptText(view.body(), List.of(), view.raises(), willBe).sql()), sent("COMMENT ON VIEW "
+                            + named(made) + " IS " + literal(view.comment())));
+            case SqlDdl.CreateFunction macro -> List.of(sent("CREATE OR REPLACE MACRO " + named(made) + dialect.keptNames(macro
+                    .parameters().stream().map(SqlDdl.Parameter::name).toList()) + " AS TABLE SELECT * FROM (" + dialect.keptText(
+                            macro.body(), macro.parameters(), macro.raises(), willBe).sql() + ") AS " + dialect.delimited("of") + " "
+                                    + dialect.keptNames(macro.answers())), sent("COMMENT ON MACRO TABLE " + named(made) + " IS "
+                                            + literal(macro.comment())));
+        };
     }
 
     @Override
@@ -138,16 +160,17 @@ final class DuckDbDeployedViews extends DeployedViews {
     /** The statements that keep the types of what there is of {@code made}. */
     private List<RenderedStatement> typesKept(List<Made> made) {
         String m = named(made);
-        return List.of(asking(m), sent("SET VARIABLE " + AFTER + " = (SELECT list({'which': which, 'place': place, 't': t}) FROM ("
+        return List.of(asking(m), sent("SET VARIABLE " + AFTER + " = (SELECT list({'which': which, 'place': place, 'n': n, 't': t}) FROM ("
                 + columns(m) + "))"));
     }
 
     @Override
     public String tried(List<Made> made, List<WillBe> tables) {
-        return asTheyWillBe(tables, () -> Stream.of(Stream.of("BEGIN TRANSACTION"), schemas(made).stream().map(s ->
-                "CREATE SCHEMA IF NOT EXISTS " + dialect.storedName(s, false)), made.stream().flatMap(m -> making(m).stream()).map(
-                        RenderedStatement::sql), typesKept(made).stream().map(RenderedStatement::sql), Stream.of("ROLLBACK")).flatMap(
-                                s -> s).map(s -> s.endsWith(";") ? s : s + ";").collect(Collectors.joining("\n")));
+        var willBe = asTheyWillBe(tables);
+        return Stream.of(Stream.of("BEGIN TRANSACTION"), schemas(made).stream().map(s -> "CREATE SCHEMA IF NOT EXISTS " + dialect
+                .storedName(s, false)), made.stream().flatMap(m -> making(m, willBe).stream()).map(RenderedStatement::sql), typesKept(
+                        made).stream().map(RenderedStatement::sql), Stream.of("ROLLBACK")).flatMap(s -> s).map(s -> s.endsWith(";") ? s
+                                : s + ";").collect(Collectors.joining("\n"));
     }
 
     /** {@inheritDoc} Those that {@link #tried} kept. */
@@ -155,7 +178,8 @@ final class DuckDbDeployedViews extends DeployedViews {
     public List<RenderedStatement> typesAsked(List<Made> made, List<WillBe> tables) {
         return List.of(raising(() -> refused(its(made), "SELECT n.which, greatest(n.place, " + Wrong.PARAMETERS.place + ") AS place"
                 + " FROM (SELECT unnest(getvariable('" + AFTER + "'), max_depth := 2)) AS n JOIN " + before() + " ON b.which = n.which"
-                + " WHERE list_filter(b.columns, lambda c: c.place = n.place)[1].t <> n.t", Wrong.PARAMETERS)));
+                + " WHERE list_filter(b.columns, lambda c: CASE WHEN n.place < 0 THEN c.place = n.place ELSE c.place > 0 AND lower(c.n)"
+                + " = lower(n.n) END)[1].t <> n.t", Wrong.PARAMETERS)));
     }
 
     /** {@inheritDoc} DuckDB takes a name in any case, quoted or not. */

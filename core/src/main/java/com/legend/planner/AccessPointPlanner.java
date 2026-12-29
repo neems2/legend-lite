@@ -56,6 +56,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
  * THE PLAN THAT DEPLOYS A DEPLOYMENT on its history target: first the tables that its loads and refreshes land in ({@link
@@ -86,9 +87,7 @@ public final class AccessPointPlanner {
      *  and in what the deployment itself lands and makes, its views and functions among that. Whether it was deployed
      *  only the database knows, which refuses one that was not. */
     static @Nullable TypedSpec asDeployed(ModelContext ctx, TypedAccessPointRead read, String deployment) {
-        DeploymentDefinition on = ctx.findDeployment(deployment).orElse(null);
-        if (on == null || ctx.isOnHistoryOf(deployment) || on.deployment().live() != null
-                || on.deployment().history() == null || !on.deployment().deploys().contains(read.product())) {
+        if (!onHistory(ctx, read.product(), deployment)) {
             return null;
         }
         SqlDialect dialect = Databases.dialect(DeploymentPlanner.history(ctx, deployment).databaseType());
@@ -104,6 +103,33 @@ public final class AccessPointPlanner {
             known.put(deployment + " " + path, deployed);
         }
         return AccessPointReads.asDeployed(read, deployment, deployed);
+    }
+
+    /** Whether a query on {@code deployment} reads {@code product} where it keeps the history of what it deploys. */
+    private static boolean onHistory(ModelContext ctx, String product, String deployment) {
+        DeploymentDefinition on = ctx.findDeployment(deployment).orElse(null);
+        return on != null && !ctx.isOnHistoryOf(deployment) && on.deployment().live() == null
+                && on.deployment().history() != null && on.deployment().deploys().contains(product);
+    }
+
+    /** What a statement is refused by that reads {@code accessPoints} from the tables of {@code deployment}, where the database
+     *  says, beginning as one of {@code words}, that one lacks a column. */
+    record ColumnMissing(String accessPoints, String deployment, List<String> words) {
+        ExecutionPlan.Sql of(ExecutionPlan.Sql statement) {
+            return statement.refused(RaiseKind.PRODUCT_NOT_DEPLOYED, List.of(new Operand.Text(accessPoints), new Operand.Text(
+                    deployment)), words);
+        }
+    }
+
+    /** What {@code dialect}'s database says of a column that the model gives one of {@code accessPoints}, each by its path, and
+     *  no deploy of {@code deployment} has made yet. Null where it tells that by a code, or none is read there. */
+    static @Nullable ColumnMissing columnMissing(ModelContext ctx, Set<String> accessPoints, String deployment,
+            SqlDialect dialect) {
+        DeployedViews views = dialect.deployedViews();
+        List<String> words = views == null ? List.of() : views.columnMissing();
+        String read = accessPoints.stream().filter(a -> onHistory(ctx, a.substring(0, a.indexOf('.')), deployment)).collect(
+                Collectors.joining(", "));
+        return words.isEmpty() || read.isEmpty() ? null : new ColumnMissing(read, deployment, words);
     }
 
     /** What each access point read so far is deployed as, by its deployment and its path. */

@@ -224,22 +224,6 @@ public class DuckDb extends AnsiSqlRenderer {
     }
 
     @Override
-    protected String createView(com.legend.sql.SqlDdl.CreateView v) {
-        return "CREATE OR REPLACE VIEW " + keptName(v.schema(), v.name()) + " " + keptNames(v.columns()) + " AS "
-                + keptText(v.body(), java.util.List.of(), v.raises()).sql();
-    }
-
-    /** {@inheritDoc} A table macro. A database file made before DuckDB 1.4 takes no type on a macro's parameter, so each
-     *  is cast where the body reads it ({@link #argument}); a macro declares no columns, so the body's are named again. */
-    @Override
-    protected String createFunction(com.legend.sql.SqlDdl.CreateFunction f) {
-        return "CREATE OR REPLACE MACRO " + keptName(f.schema(), f.name()) + keptNames(f.parameters().stream().map(
-                com.legend.sql.SqlDdl.Parameter::name).toList()) + " AS TABLE SELECT * FROM (" + keptText(f.body(),
-                        f.parameters(), f.raises()).sql() + ") AS " + delimited("of") + " " + keptNames(f.returns().stream().map(
-                                com.legend.sql.SqlDdl.Returned::name).toList());
-    }
-
-    @Override
     protected com.legend.sql.SqlQuery withArguments(com.legend.sql.SqlQuery body) {
         return new ArgumentsBesideGroups().rewrite(body);
     }

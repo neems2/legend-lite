@@ -69,7 +69,7 @@ class DeployedViewByEditionTest {
                 + " t::Views.V's column 'X' is a TIME, which no dataset's table keeps so far");
         WRONG.put("[ V( |t::rowsOfV() )" + KEPT + " ]", "the view t::Views.V reads itself (t::Views.V -> t::Views.V): a view's"
                 + " function cannot read its own view");
-        WRONG.put("[ V( |t::rowsOfW() )" + KEPT + " W( |#I{t::Views.V}#->latest()->select(~[ID, N]) )" + KEPT + " ]", "the view"
+        WRONG.put("[ V( |#I{t::Views.W}#->latest()->select(~[ID]) )" + KEPT + " W( |t::rowsOfV() )" + KEPT + " ]", "the view"
                 + " t::Views.V reads itself (t::Views.V -> t::Views.W -> t::Views.V)");
     }
 
@@ -93,25 +93,20 @@ class DeployedViewByEditionTest {
                 Profile lake::landing { tags: [ keepAtLeast ]; }
                 function t::seen(): meta::pure::metamodel::relation::Relation<(ID: String[1], X: StrictDate[1])>[1]
                 { #I{t::Feed.T}#->latest()->extend(~X: r | today())->select(~[ID, X]) }
-                %s
+                function t::checked(): meta::pure::metamodel::relation::Relation<(ID: String[1], N: Integer[0..1])>[1]
+                { assert(1 == 1, |'no'); #I{t::Feed.T}#->latest()->select(~[ID, N]); }
+                function t::rowsOfV(): meta::pure::metamodel::relation::Relation<(ID: String[1])>[1] { #I{t::Views.V}#->select(~[ID]) }
                 ###Relational
                 Database t::DB ( )
                 ###Connection
                 RelationalDatabaseConnection t::History { store: t::DB; %s }
                 RelationalDatabaseConnection t::Tab { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
                 """.formatted(declared, views, on.isEmpty() ? "" : "Deployment t::On { deploys: [ t::Feed, t::Views ]; " + on + " }",
-                        (views.contains("rowsOfV") ? rowsOf("V") : "") + (views.contains("rowsOfW") ? rowsOf("W") : ""), database);
+                        database);
     }
 
-    private static String rowsOf(String view) {
-        return """
-                function t::rowsOf%1$s(): meta::pure::metamodel::relation::Relation<(ID: String[1], N: Integer[0..1])>[1]
-                { #I{t::Views.%1$s}#->select(~[ID, N]) }
-                """.formatted(view);
-    }
-
-    private static final String DUCKDB = "type: DuckDB; specification: DuckDB { path: '/tmp/x.duckdb'; }; auth: Test;";
-    private static final String POSTGRES = "type: Postgres; specification: Static { name: 'd'; host: 'h'; port: 5432; }; auth:"
+    private static final String ANY_NAME = "type: DuckDB; specification: DuckDB { path: '/tmp/x.duckdb'; }; auth: Test;";
+    private static final String SHORT_NAMES = "type: Postgres; specification: Static { name: 'd'; host: 'h'; port: 5432; }; auth:"
             + " Test;";
 
     private static List<String> errors(String model, Edition edition) {
@@ -139,9 +134,9 @@ class DeployedViewByEditionTest {
     @Test
     void whatNoDatabaseLandsIsAnErrorOnceItIsDeployed() {
         List<Executable> all = new ArrayList<>();
-        WRONG.forEach((views, words) -> all.add(() -> refused(model("Ingest t::Views", views, HISTORY, DUCKDB), words)));
+        WRONG.forEach((views, words) -> all.add(() -> refused(model("Ingest t::Views", views, HISTORY, ANY_NAME), words)));
         OF_WHAT_IS_NEW.forEach((declared, words) -> all.add(() -> refused(model(declared, "[ V( " + INCOMING + " )" + KEPT + " ]",
-                HISTORY, DUCKDB), words)));
+                HISTORY, ANY_NAME), words)));
         assertAll(all);
     }
 
@@ -150,10 +145,10 @@ class DeployedViewByEditionTest {
     void whatNothingLandsCompiles() {
         List<Executable> all = new ArrayList<>();
         for (String on : List.of("", LIVE)) {
-            WRONG.forEach((views, words) -> all.add(() -> assertEquals(List.of(), errors(model("Ingest t::Views", views, on, DUCKDB),
+            WRONG.forEach((views, words) -> all.add(() -> assertEquals(List.of(), errors(model("Ingest t::Views", views, on, ANY_NAME),
                     Edition.LITE), views)));
             OF_WHAT_IS_NEW.forEach((declared, words) -> all.add(() -> assertEquals(List.of(), errors(model(declared, "[ V( "
-                    + INCOMING + " )" + KEPT + " ]", on, DUCKDB), Edition.LITE), declared)));
+                    + INCOMING + " )" + KEPT + " ]", on, ANY_NAME), Edition.LITE), declared)));
         }
         assertAll(all);
     }
@@ -167,7 +162,7 @@ class DeployedViewByEditionTest {
                 DataProduct t::Desk { title: 'Desk' accessPoints: [ tables ('Its tables') [ p: LH(|#I{t::Views.V}#->select(~[ID, N])) ] ] }
                 """;
         String views = "[ V( " + LATEST + " ) writeMode=AppendOnly; ]";
-        String model = model("Ingest t::Views", views, HISTORY, DUCKDB).replace("t::Feed, t::Views ]", "t::Desk, t::Feed ]")
+        String model = model("Ingest t::Views", views, HISTORY, ANY_NAME).replace("t::Feed, t::Views ]", "t::Desk, t::Feed ]")
                 + product;
         List<String> found = errors(model, Edition.LITE);
         assertEquals(1, found.size(), found.toString());
@@ -178,11 +173,7 @@ class DeployedViewByEditionTest {
     /** An assert that a view's function calls is told as the view is planned. */
     @Test
     void anAssertThatIsCalledIsTheDeploysToSay() {
-        String model = model("Ingest t::Views", "[ V( |t::checked() )" + KEPT + " ]", HISTORY, DUCKDB) + """
-                ###Pure
-                function t::checked(): meta::pure::metamodel::relation::Relation<(ID: String[1], N: Integer[0..1])>[1]
-                { assert(1 == 1, |'no'); #I{t::Feed.T}#->latest()->select(~[ID, N]); }
-                """;
+        String model = model("Ingest t::Views", "[ V( |t::checked() )" + KEPT + " ]", HISTORY, ANY_NAME);
         assertEquals(List.of(), errors(model, Edition.LITE));
         String said = deployed(model);
         assertTrue(said.contains("the view t::Views.V is not landed on DuckDB: ") && said.contains("an assert in a query"), said);
@@ -192,9 +183,9 @@ class DeployedViewByEditionTest {
     @Test
     void whatOnlyItsDatabaseRefusesIsTheDeploysToSay() {
         String views = "[ V( |#I{t::Feed.T}#->latest()->select(~[ID, N])->rename(~N, ~" + "N".repeat(70) + ") )" + KEPT + " ]";
-        assertEquals(List.of(), errors(model("Ingest t::Views", views, HISTORY, POSTGRES), Edition.LITE));
-        assertTrue(deployed(model("Ingest t::Views", views, HISTORY, POSTGRES)).contains("the view t::Views.V is not landed on"
+        assertEquals(List.of(), errors(model("Ingest t::Views", views, HISTORY, SHORT_NAMES), Edition.LITE));
+        assertTrue(deployed(model("Ingest t::Views", views, HISTORY, SHORT_NAMES)).contains("the view t::Views.V is not landed on"
                 + " Postgres: the view t::Views.V's function gives a column that "));
-        AccessPointPlanner.deploy(Compiler.compileModel(model("Ingest t::Views", views, HISTORY, DUCKDB)), "t::On");
+        AccessPointPlanner.deploy(Compiler.compileModel(model("Ingest t::Views", views, HISTORY, ANY_NAME)), "t::On");
     }
 }

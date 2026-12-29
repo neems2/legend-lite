@@ -82,7 +82,8 @@ def load(
     Tables in a catalog are reached by DuckDB, signed in to it with the id and the secret in the environment variables that
     the model names. Once a load has landed, a warning says of a table whose small files could not be compacted, and why."""
     held = [(dataset, Path(path)) for dataset, given in (files or {}).items() for path in _each(given)]
-    said = [{"dataset": dataset, "name": path.name, **_measured(path)} for dataset, path in held]
+    names = _told([path for _, path in held])
+    said = [{"dataset": dataset, "name": names[path], **_measured(path)} for dataset, path in held]
     there = [
         {"dataset": dataset, "address": at} for dataset, given in (addresses or {}).items() for at in _each(given)
     ]
@@ -206,6 +207,26 @@ def _landed(
 def _each(given: OneOrMore) -> Sequence[str | os.PathLike[str]]:
     """``given``, one path or address, or several."""
     return [given] if isinstance(given, str | os.PathLike) else given
+
+
+def _told(paths: list[Path]) -> dict[Path, str]:
+    """What each of ``paths`` is told by: its own name, or, where another of them has that name, as much of its path as tells
+    the two apart. No more of it leaves this program."""
+
+    def last(path: Path, parts: int) -> str:
+        return "/".join(path.parts[-parts:])
+
+    def told(path: Path) -> str:
+        for parts in range(1, len(path.parts) + 1):
+            its = last(path, parts)
+            if path.parts[-parts] in ("..", path.anchor):
+                break
+            if all(last(other, parts) != its for other in paths if other != path):
+                return its
+        # a folder that is no name tells nothing: the load then tells them by their places
+        return path.name
+
+    return {path: told(path) for path in paths}
 
 
 def _measured(path: Path) -> dict[str, Any]:

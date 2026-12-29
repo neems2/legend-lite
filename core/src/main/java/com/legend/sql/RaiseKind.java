@@ -172,11 +172,11 @@ public enum RaiseKind {
     /** A deployed function that would take other parameters. Operands: the access point, its name, what takes it
      *  away. */
     DEPLOYED_PARAMETERS_CHANGED,
-    /** A deployed view or function with a column of another name or type where the model has one. Operands: the access
-     *  point, its name, what takes it away, the model's column. */
+    /** A deployed view or function that has one of the model's columns with another type. Operands: the access point, its
+     *  name, what takes it away, the column. */
     DEPLOYED_COLUMN_CHANGED,
-    /** A deployed view or function that would have fewer columns. Operands: the access point, its name, what takes it
-     *  away. */
+    /** A deployed view or function with a column that the model has none of. Which, only the database knows. Operands: the
+     *  access point, its name, what takes it away, the columns the model gives. */
     DEPLOYED_COLUMN_LOST,
     /** A function that an earlier lite deployed, which its database does not turn into one of today's. Operands: the access
      *  point, its name. */

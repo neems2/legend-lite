@@ -221,7 +221,10 @@ public final class RaisedErrors {
         }
         // no envelope: the database's own failure, its message verbatim (a document store's: no SQLSTATE)
         String own = String.valueOf(message);
-        return com.legend.error.DataError.database(com.legend.error.ErrorKind.DATABASE_ERROR, null, own, own, cause);
+        ExecutionPlan.Site refused = refusedAs(own, null, null, sites);
+        return refused != null ? dataErrorOf(new Raised(own, refused.refused(own), null, new java.sql.SQLException(own,
+                cause)))
+                : com.legend.error.DataError.database(com.legend.error.ErrorKind.DATABASE_ERROR, null, own, own, cause);
     }
 
     /** {@code un} as the platform's typed error: a site's raise by its kind and its planned words (phase D's Phase 2;
@@ -267,17 +270,18 @@ public final class RaisedErrors {
     static com.legend.error.DataError dataError(java.sql.SQLException e, List<ExecutionPlan.Site> sites,
             java.util.function.Supplier<@com.legend.base.Nullable String> held) {
         java.sql.SQLException un = unwrapped(e, sites, held);
-        ExecutionPlan.Site refused = un == e ? refusedAs(e, sites) : null;
-        return dataErrorOf(refused == null ? un : new Raised(String.valueOf(e.getMessage()),
-                refused.refused(String.valueOf(e.getMessage())), e.getSQLState(), e));
+        String own = String.valueOf(e.getMessage());
+        ExecutionPlan.Site refused = un == e ? refusedAs(own, e.getSQLState(), Integer.toString(e.getErrorCode()), sites) : null;
+        return dataErrorOf(refused == null ? un : new Raised(own, refused.refused(own), e.getSQLState(), e));
     }
 
-    /** The one of {@code sites} the plan has the database's own code of {@code e} tell; null where it has none. */
-    private static ExecutionPlan.@com.legend.base.Nullable Site refusedAs(java.sql.SQLException e,
-            List<ExecutionPlan.Site> sites) {
+    /** The one of {@code sites} that the plan has the database's own SQLSTATE or number tell, or how its words begin; null where
+     *  it has none. */
+    private static ExecutionPlan.@com.legend.base.Nullable Site refusedAs(String words,
+            @com.legend.base.Nullable String state, @com.legend.base.Nullable String number, List<ExecutionPlan.Site> sites) {
         for (ExecutionPlan.Site site : sites) {
             for (String code : site.codes()) {
-                if (code.equals(e.getSQLState()) || code.equals(Integer.toString(e.getErrorCode()))) {
+                if (code.equals(state) || code.equals(number) || words.startsWith(code)) {
                     return site;
                 }
             }

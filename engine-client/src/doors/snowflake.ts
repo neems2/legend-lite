@@ -125,6 +125,8 @@ type Chosen = HeldFile & { readonly said: Load['files'][number]; readonly to?: F
 async function chosen(on: PageSnowflake, given: PageFile): Promise<Chosen> {
   const file = await heldFile(given);
   const { dataset, name, size, digest } = file;
+  // one of no bytes is not read, and Snowflake could write none of a text
+  if (size === 0) return { ...file, said: { dataset, name, size, digest } };
   if (on.link === undefined) return { ...file, said: { dataset, name, size, digest, folder: ownId() } };
   const to = await on.link({ name, size, digest });
   return { ...file, to, said: { dataset, address: to.address, digest, sent: true } };

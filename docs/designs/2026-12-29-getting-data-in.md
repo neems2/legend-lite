@@ -53,6 +53,12 @@ knew none of it before today.
 an empty one (`FailEmptyBatch`). Lite writes the first and the third today, and takes the second. For the account it has none.
 What its lakehouse does with a CSV column it does not know is not public.
 
+*Amended 2026-12-29, as step 1 was built:* **a file of 0 bytes is a file with no rows,** in CSV and JSON alike: refused as
+empty, and landed where it may be. A CSV one was refused for its header, even where the load said that it may be empty. A
+Parquet file of 0 bytes is no empty file but a broken one, and is called that whatever the load says: `the file
+'prices.parquet' is not a whole Parquet file: it has no bytes`. A file named by its address is read before its size is
+known, so a CSV one of 0 bytes there is still refused for its header.
+
 ## The same file twice
 
 - The same files again, in any order: nothing lands, as today.

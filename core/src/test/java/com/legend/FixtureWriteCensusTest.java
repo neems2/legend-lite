@@ -181,8 +181,11 @@ class FixtureWriteCensusTest {
      *  model's data says (DeployedAccessPoints, 1). 1009 -> 1010 (2026-12-28, access points deployed on a catalog's
      *  tables, docs/designs/2026-12-27-iceberg-tables.md, point 9): the reader of a deployed view opens the DuckDB file
      *  with a DuckDB of their own and signs in to the catalog there, which no model of theirs says
-     *  (DeployedAccessPointsDuckDbIcebergTest, 1). */
-    private static final int CEILING = 1010;
+     *  (DeployedAccessPointsDuckDbIcebergTest, 1). 1010 -> 1011 (2026-12-29, a deployed data product only grows,
+     *  docs/designs/2026-12-28-who-makes-and-who-loads.md): a deploy on Postgres is refused where everybody may call the
+     *  functions that its account makes, which an administrator turns off once for the account and no model says
+     *  (DeployedAccessPointsPostgresTest, 1 -> 2, for the shared deployment cases too). */
+    private static final int CEILING = 1011;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
     private static final Map<String, Integer> PINNED = Map.ofEntries(
@@ -218,7 +221,8 @@ class FixtureWriteCensusTest {
             // 2026-12-28: the reader's own sign-in to the catalog (the ceiling's note)
             Map.entry("core/src/test/java/com/legend/exec/DeployedAccessPointsDuckDbIcebergTest.java", 1),
             Map.entry("core/src/test/java/com/legend/exec/DeployedAccessPointsDuckDbTest.java", 2),
-            Map.entry("core/src/test/java/com/legend/exec/DeployedAccessPointsPostgresTest.java", 1),
+            // 1 -> 2, 2026-12-29: who may call the functions the test's account makes (the ceiling's note)
+            Map.entry("core/src/test/java/com/legend/exec/DeployedAccessPointsPostgresTest.java", 2),
             // 2026-12-24, the same step: 7 with the stranger's session, which sets what a session of lite's sets another
             // way, puts lite's own back and takes its date forms off again (the ceiling's note)
             // 7 -> 6 (2026-12-25, a Snowflake session of lite's names its date and time formats): other settings are

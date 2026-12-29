@@ -180,7 +180,8 @@
         }
       ],
       "codes": [
-        "42P01"
+        "42P01",
+        "42703"
       ]
     },
     {
@@ -241,6 +242,24 @@
     },
     {
       "n": 17,
+      "kind": "PRODUCT_NOT_DEPLOYED",
+      "operands": [
+        {
+          "string": "t::Desk.trades"
+        },
+        {
+          "string": "t::Prod"
+        },
+        {
+          "computed": true
+        }
+      ],
+      "codes": [
+        "Binder Error: Table \""
+      ]
+    },
+    {
+      "n": 18,
       "kind": "FILES_KEY_TWICE",
       "operands": [
         {
@@ -263,7 +282,7 @@
       ]
     },
     {
-      "n": 18,
+      "n": 19,
       "kind": "FILES_ROWS_DIFFER",
       "operands": [
         {
@@ -392,13 +411,13 @@
     },
     {
       "name": "an operand that is one of several is told by the place the raise sends of it",
-      "message": "\u001f\u001cLG#17,1,3\u001f",
+      "message": "\u001f\u001cLG#18,1,3\u001f",
       "words": "the files 'emea.csv' and 'apac.csv' have rows with the same DAY, ID",
       "kind": "FILES_KEY_TWICE"
     },
     {
       "name": "one count, said before what the plan knows",
-      "message": "\u001f\u001cLG#18,236\u001f",
+      "message": "\u001f\u001cLG#19,236\u001f",
       "words": "the files of TRADE have 236 rows, and 240 were sent",
       "kind": "FILES_ROWS_DIFFER"
     },
@@ -430,6 +449,19 @@
       "kind": "PRODUCT_NOT_DEPLOYED"
     },
     {
+      "name": "what is deployed lacks a column that the model reads",
+      "message": "column t0.venue does not exist",
+      "sqlstate": "42703",
+      "words": "t::Desk.trades (t__desk.trades) is not there as this model has it: deploy t::Prod first. The database says: column t0.venue does not exist",
+      "kind": "PRODUCT_NOT_DEPLOYED"
+    },
+    {
+      "name": "a refusal told by how the database's words begin, where it gives no code",
+      "message": "Binder Error: Table \"t0\" does not have a column named \"VENUE\"",
+      "words": "t::Desk.trades is not there as this model has it: deploy t::Prod first. The database says: Binder Error: Table \"t0\" does not have a column named \"VENUE\"",
+      "kind": "PRODUCT_NOT_DEPLOYED"
+    },
+    {
       "name": "another of its codes: it may not be read",
       "message": "permission denied for schema t__desk",
       "sqlstate": "42501",
@@ -448,7 +480,7 @@
       "name": "a refusal of a statement that reads something else too",
       "message": "function t__desk.trades() does not exist",
       "sqlstate": "42883",
-      "words": "the database refused a statement that reads t::Desk.trades (t__desk.trades) and something else: one of them is not there (deploy t::Prod first), or this account may not use it (ask for access to it). The database says: function t__desk.trades() does not exist",
+      "words": "the database refused a statement that reads t::Desk.trades (t__desk.trades) and something else: one of them is not there as this model has it (deploy t::Prod first), or this account may not use it (ask for access to it). The database says: function t__desk.trades() does not exist",
       "kind": "PRODUCT_AMONG_OTHERS"
     },
     {

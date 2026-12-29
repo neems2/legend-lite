@@ -61,9 +61,9 @@ function worded(cause: unknown, sql: string, sites?: readonly Site[]): QueryErro
   if (cause instanceof StatementFailed) {
     const { message } = cause.error;
     if (raiseIn(message) !== undefined) return failure(message, sql, { cause }, sites);
-    // the words of a Postgres that a catalog is
-    const postgres = /ERROR: {2}(.*)/.exec(message)?.[1] ?? '';
-    const told = failure(postgres, sql, { cause }, sites, refusedWith(postgres));
+    // the words of a Postgres that a catalog is, else DuckDB's own
+    const said = /ERROR: {2}(.*)/.exec(message)?.[1] ?? message;
+    const told = failure(said, sql, { cause }, sites, refusedWith(said));
     if (told instanceof PlanRaise) return told;
   }
   return new QueryError(cause instanceof Error ? cause.message : String(cause), sql, { cause });
