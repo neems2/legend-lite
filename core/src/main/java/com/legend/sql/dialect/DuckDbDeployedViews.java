@@ -139,11 +139,27 @@ final class DuckDbDeployedViews extends DeployedViews {
     /** {@code willBe}: what is written in a table's place, or null where it is read by its name. */
     private List<RenderedStatement> making(Made made, Function<SqlSource.Table, @Nullable String> willBe) {
         return switch (made.text()) {
-            case SqlDdl.CreateView view -> List.of(sent("CREATE OR REPLACE VIEW " + named(made) + " " + dialect.keptNames(view
-                    .columns()) + " AS " + dialect.keptText(view.body(), List.of(), view.raises(), willBe).sql()), sent("COMMENT ON VIEW "
-                            + named(made) + " IS " + literal(view.comment())));
+            case SqlDdl.CreateView view -> view(made, asking(view), willBe);
             case SqlDdl.CreateFunction function -> macro(made, namesApart(function), willBe);
         };
+    }
+
+    /** {@code view}, which may give another team's function a value of its rows, as a statement that asks does. */
+    private static SqlDdl.CreateView asking(SqlDdl.CreateView view) {
+        NamesBesideMacros names = NamesBesideMacros.of(view.body());
+        return names == null ? view : new SqlDdl.CreateView(view.schema(), view.name(), view.columns(), view.comment(), names.query(),
+                raises(view.raises(), names));
+    }
+
+    private static List<SqlDdl.Worded> raises(List<SqlDdl.Worded> raises, NamesBesideMacros names) {
+        return raises.stream().map(r -> new SqlDdl.Worded(r.kind(), r.operands().stream().map(names::value).toList(), r.words()))
+                .toList();
+    }
+
+    private List<RenderedStatement> view(Made made, SqlDdl.CreateView view, Function<SqlSource.Table, @Nullable String> willBe) {
+        return List.of(sent("CREATE OR REPLACE VIEW " + named(made) + " " + dialect.keptNames(view
+                    .columns()) + " AS " + dialect.keptText(view.body(), List.of(), view.raises(), willBe).sql()), sent("COMMENT ON VIEW "
+                            + named(made) + " IS " + literal(view.comment())));
     }
 
     private List<RenderedStatement> macro(Made made, SqlDdl.CreateFunction macro,
@@ -160,8 +176,7 @@ final class DuckDbDeployedViews extends DeployedViews {
         String its = macro.schema() + "_" + macro.name() + "_";
         NamesBesideMacros body = new NamesBesideMacros(macro.body(), name -> its + name, name -> its + name);
         return new SqlDdl.CreateFunction(macro.schema(), macro.name(), macro.parameters(), macro.returns(), macro.comment(),
-                body.query(), macro.raises().stream().map(r -> new SqlDdl.Worded(r.kind(), r.operands().stream().map(body::value)
-                        .toList(), r.words())).toList());
+                body.query(), raises(macro.raises(), body));
     }
 
     @Override

@@ -4,6 +4,7 @@
 package com.legend.sql.dialect;
 
 import com.legend.sql.DialectCapability;
+import com.legend.base.Nullable;
 import com.legend.sql.AliasPrefix;
 import com.legend.sql.OuterReads;
 import com.legend.sql.SqlExpr;
@@ -62,6 +63,12 @@ final class NamesBesideMacros {
     /** {@code query} where it gives a deployed function a value of its own rows: its names are ones that no macro holds, one of
      *  an earlier lite either, whose text says {@code t0} as this does. Else as it is. */
     static SqlQuery asking(SqlQuery query) {
+        NamesBesideMacros asks = of(query);
+        return asks == null ? query : asks.query();
+    }
+
+    /** {@link #asking}'s names; null where {@code query} keeps its own. */
+    static @Nullable NamesBesideMacros of(SqlQuery query) {
         boolean[] gives = new boolean[1];
         new SqlRewriter() {
             @Override
@@ -79,7 +86,7 @@ final class NamesBesideMacros {
                 return s;
             }
         }.rewrite(query);
-        return gives[0] ? new NamesBesideMacros(query, name -> name + " asking", name -> "__asking" + name).query() : query;
+        return gives[0] ? new NamesBesideMacros(query, name -> name + " asking", name -> "__asking" + name) : null;
     }
 
     /** Whether {@code value} is worked out by a query, which may read one that the statement names. */

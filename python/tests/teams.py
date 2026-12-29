@@ -76,7 +76,8 @@ DataProduct {o}risk::Over
   accessPoints: [
     tables ('Its tables') [
       worth: LH(|#P{{{o}desk::Book.positions}}#->select(~[SYMBOL, VALUE])),
-      kept: LH(|#I{{{o}risk::Kept.HELD}}#->latest()->select(~[SYMBOL, VALUE, QTY]))
+      kept: LH(|#I{{{o}risk::Kept.HELD}}#->latest()->select(~[SYMBOL, VALUE, QTY])),
+      counted: LH(|#P{{{o}desk::Book.positions}}#->extend(~[N: p|{o}risk::trades($p.SYMBOL)])->select(~[SYMBOL, N]))
     ]
   ]
 }}
@@ -329,7 +330,7 @@ class Teams(unittest.TestCase):
         """The desk's product is RISK's to read, and RISK's is FINANCE's, each with what says when it was refreshed."""
         records = ["refreshed", "refreshed_from"]
         self.all_there()
-        self.give("desk", "desk::Book", ["positions", *records], [], to="risk")
+        self.give("desk", "desk::Book", ["positions", *records], ["trades_of"], to="risk")
         self.deploy("risk", deployment="Shares")
         self.give("risk", "risk::Over", ["worth", "kept", *records], [], to="fin")
         self.deploy("fin", deployment="Shares")
@@ -347,6 +348,8 @@ class Teams(unittest.TestCase):
             self.refused(words, self.deploy, "risk", deployment="Shares")
         self.shared()
         self.assertEqual(self.held(), {})
+        counted = [("AAPL", 2), ("MSFT", 1), ("TSLA", 1)]
+        self.assertEqual(sorted(self.ask("risk", "|#P{@risk::Over.counted}#")), counted)
         # one batch of each of the desk's two feeds; RISK's own first
         positions = f"{self.own}desk::Book.positions"
         first = {"WORTH": (False, f"{positions} 2"), "HELD": (False, f"{self.own}risk::Kept 1, {positions} 2")}
@@ -357,7 +360,8 @@ class Teams(unittest.TestCase):
         # what is read straight moves by itself; what is kept, as RISK refreshes it
         self.load("desk", "Prices", "PRICE", PRICES.replace("400", "401"))
         self.assertEqual(self.held(), worth)
-        self.assertEqual({k: n for k, (n, _) in self.refreshed("risk", "risk::Over").items()}, {"worth": 3, "kept": 1})
+        # what is counted is of the positions and of the trades
+        self.assertEqual({k: n for k, (n, _) in self.refreshed("risk", "risk::Over").items()}, {"worth": 3, "kept": 1, "counted": 4})
         seen = {
             ("worth", "risk::Over.worth"): (True, 3),
             ("worth", "desk::Book.positions"): (False, 3),
