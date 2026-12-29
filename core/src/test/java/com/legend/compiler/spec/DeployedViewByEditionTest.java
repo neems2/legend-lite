@@ -58,8 +58,15 @@ class DeployedViewByEditionTest {
             WRONG.put("[ V( |#I{t::Feed.T}#->latest()->extend(~X: r | " + draw + ")->select(~[ID, X]) )" + KEPT + " ]", "the view"
                     + " t::Views.V's function draws a value afresh at each run (a random number, a new identifier)" + again);
         }
-        // through a function, whose call is inlined
-        WRONG.put("[ V( |t::seen() )" + KEPT + " ]", "the view t::Views.V's function " + today + again);
+        // through a function, whose call is inlined, and through what its rows are told apart, ordered or chosen by; in a let;
+        // and through a class, of which only its mapping says it
+        for (String asks : List.of("t::seen()", "t::seen()->distinct()->select(~[ID])", "t::seen()->sort(~X->ascending())->select(~[ID])",
+                "#I{t::Feed.T}#->latest()->filter(r | if(true, |today() > %2026-01-01, |$r.N > 0))->select(~[ID, N])",
+                "let day = today(); #I{t::Feed.T}#->latest()->filter(r | $day > %2026-01-01)->select(~[ID, N]);",
+                "let rows = #I{t::Feed.T}#->latest()->extend(~X: r | today()); $rows->select(~[ID, X]);",
+                "t::Seen.all()->project(~[ID: s | $s.id, X: s | $s.on])->from(t::OfSeen, t::Run)")) {
+            WRONG.put("[ V( |" + asks + " )" + KEPT + " ]", "the view t::Views.V's function " + today + again);
+        }
         WRONG.put("[ V( |#I{t::Feed.T}#->latest()->select(~[ID])->extend(~[id: r | $r.ID]) )" + KEPT + " ]", "the view"
                 + " t::Views.V's function gives a column that is the name id twice to a database, whatever its letters' case");
         WRONG.put("[ V( |#I{t::Feed.T}#->latest()->select(~[ID, N])->rename(~N, ~lake_in_id) )" + KEPT + " ]", "the view"
@@ -72,6 +79,18 @@ class DeployedViewByEditionTest {
         WRONG.put("[ V( |#I{t::Views.W}#->latest()->select(~[ID]) )" + KEPT + " W( |t::rowsOfV() )" + KEPT + " ]", "the view"
                 + " t::Views.V reads itself (t::Views.V -> t::Views.W -> t::Views.V)");
     }
+
+    /** Functions that ask for as much, of whose rows none needs it: the statement that lands them asks for nothing. */
+    private static final List<String> UNASKED = List.of("t::seen()->select(~[ID])",
+            "#I{t::Feed.T}#->latest()->extend(~X: r | now())->select(~[ID, N])",
+            "#I{t::Feed.T}#->latest()->extend(~X: r | random())->select(~[ID, N])",
+            "#I{t::Feed.T}#->latest()->extend(~X: r | generateGuid())->select(~[ID, N])",
+            "#I{t::Feed.T}#->latest()->extend(~X: r | currentUserId())->select(~[ID, N])",
+            "#I{t::Feed.T}#->latest()->filter(r | if(true, |$r.N > 0, |today() > %2026-01-01))->select(~[ID, N])",
+            "let day = today(); #I{t::Feed.T}#->latest()->select(~[ID, N]);",
+            "let day = today(); #I{t::Feed.T}#->latest()->extend(~X: r | $day)->select(~[ID, N]);",
+            "let rows = #I{t::Feed.T}#->latest()->extend(~X: r | today()); $rows->select(~[ID, N]);",
+            "t::Seen.all()->project(~[ID: s | $s.id])->from(t::OfSeen, t::Run)");
 
     /** What a delivery's reader says of its rows, and what is wrong of a view then. */
     private static final Map<String, String> OF_WHAT_IS_NEW = Map.of(
@@ -91,13 +110,19 @@ class DeployedViewByEditionTest {
                 %s
                 ###Pure
                 Profile lake::landing { tags: [ keepAtLeast ]; }
+                Class t::Seen { id: String[1]; on: StrictDate[1]; }
                 function t::seen(): meta::pure::metamodel::relation::Relation<(ID: String[1], X: StrictDate[1])>[1]
                 { #I{t::Feed.T}#->latest()->extend(~X: r | today())->select(~[ID, X]) }
                 function t::checked(): meta::pure::metamodel::relation::Relation<(ID: String[1], N: Integer[0..1])>[1]
                 { assert(1 == 1, |'no'); #I{t::Feed.T}#->latest()->select(~[ID, N]); }
                 function t::rowsOfV(): meta::pure::metamodel::relation::Relation<(ID: String[1])>[1] { #I{t::Views.V}#->select(~[ID]) }
+                ###Mapping
+                Mapping t::OfSeen
+                ( *t::Seen: Relation { ~func t::seen():Relation<(ID: String[1], X: StrictDate[1])>[1] id: ID, on: X } )
                 ###Relational
                 Database t::DB ( )
+                ###Runtime
+                Runtime t::Run { mappings: [ t::OfSeen ]; connections: [ t::DB: [ c: t::History ] ]; }
                 ###Connection
                 RelationalDatabaseConnection t::History { store: t::DB; %s }
                 RelationalDatabaseConnection t::Tab { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
@@ -138,6 +163,16 @@ class DeployedViewByEditionTest {
         OF_WHAT_IS_NEW.forEach((declared, words) -> all.add(() -> refused(model(declared, "[ V( " + INCOMING + " )" + KEPT + " ]",
                 HISTORY, ANY_NAME), words)));
         assertAll(all);
+    }
+
+    /** What the statement that lands a view leaves out is none of its rows' asking: it compiles, and is deployed. */
+    @Test
+    void whatItsRowsDoNotNeedIsNoMatter() {
+        assertAll(UNASKED.stream().map(asks -> () -> {
+            String model = model("Ingest t::Views", "[ V( |" + asks + " )" + KEPT + " ]", HISTORY, ANY_NAME);
+            assertEquals(List.of(), errors(model, Edition.LITE), asks);
+            AccessPointPlanner.deploy(Compiler.compileModel(model), "t::On");
+        }));
     }
 
     /** None is an error where no deployment keeps its history: a query over it is what refuses it, if one is asked. */
