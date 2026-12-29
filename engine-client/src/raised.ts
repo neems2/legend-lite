@@ -14,7 +14,7 @@
 
 import { QueryError } from './engine.ts';
 import { declaredSites } from './declared-raises.ts';
-import { RAISE, RAISE_COUNTS, RAISE_FORMS } from './generated/lite-raise.ts';
+import { RAISE, RAISE_COUNTS, RAISE_FORMS, type RaiseForm } from './generated/lite-raise.ts';
 
 /** A product raise a plan's statement made: its kind, and its words, worded from its site, as its message. A
  *  QueryError, as every failure of a send is. (Its `where`, a site's fixed text, went with PlanJson v60, stage B's BE,
@@ -94,6 +94,13 @@ export interface RaiseSiteFacts {
   readonly codes?: readonly string[];
 }
 
+/** What goes on in spite of a refusal, as a command's document has it (error.Way.member). */
+const WAYS: Readonly<Record<NonNullable<RaiseForm['way']>, (of: string) => string>> = {
+  MAY_BE_EMPTY: (of) => `"mayBeEmpty": ["${of}"]`,
+  REQUEST: () => '"request"',
+  IGNORE_BARRIER: () => '"barrier": "ignore"',
+};
+
 /** A site's sentence, the one catalog's (error.ErrorKind's forms, generated: RAISE_FORMS): the first form that takes
  *  the operands, each operand printed as the form's slot says, a value the database computed `<computed>` -- what
  *  Java's runner says (result.RaiseWords). A kind or a count of operands no form says is refused by name. */
@@ -104,10 +111,11 @@ export function sentence(site: RaiseSiteFacts): string {
   const empty = (i: number): boolean => ops[i]?.string === '';
   // a form takes the operands its sentence names, at least (result.RaiseWords refuses fewer by name, as here)
   const named = (t: string): number => Math.max(0, ...[...t.matchAll(/%(\d+)\$s/g)].map((m) => Number(m[1])));
-  const form = forms.find((f) => (f.arity < 0 || f.arity === ops.length) && ops.length >= named(f.template)
+  const form = forms.find((f) => (f.arity < 0 || f.arity === ops.length) && ops.length + (f.way === undefined ? 0 : 1) >= named(f.template)
       && (f.emptySlot < 0 || (f.emptySlot < ops.length && empty(f.emptySlot))));
   if (form === undefined) throw new Error(`no sentence of ${site.kind} says ${ops.length} values`);
   const values = ops.map((o, i) => print(o, form.slots[i] ?? 'TEXT'));
+  if (form.way !== undefined) values.push(WAYS[form.way](values[form.of ?? 0] ?? ''));
   return form.template.replace(/%(\d+)\$s/g, (_, n: string) => {
     const v = values[Number(n) - 1];
     if (v === undefined) throw new Error(`a sentence of ${site.kind} names value ${n}, which its site lacks`);

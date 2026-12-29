@@ -7,7 +7,7 @@ import { PlanRaise } from './raised.ts';
  *  read back by the catalog's own sentence. */
 export function raiseTold(raise: string, words: string): PlanRaise {
   const kind = raise.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase();
-  for (const { template } of RAISE_FORMS[kind] ?? []) {
+  for (const { template, way } of RAISE_FORMS[kind] ?? []) {
     const slots: number[] = [];
     const said = new RegExp(`^${template.split(/%(\d+)\$s/).map((part, i) => {
       if (i % 2 === 0) return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -17,7 +17,8 @@ export function raiseTold(raise: string, words: string): PlanRaise {
     if (said === null) continue;
     const operands: { string: string }[] = [];
     slots.forEach((n, i) => { operands[n - 1] = { string: said[i + 1]! }; });
-    return new PlanRaise(kind, words, '', undefined, operands);
+    // what goes on in spite of it is said past its values, and is none of them
+    return new PlanRaise(kind, words, '', undefined, way === undefined ? operands : operands.slice(0, -1));
   }
   return new PlanRaise(kind, words, '');
 }

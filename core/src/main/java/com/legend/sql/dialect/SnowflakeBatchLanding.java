@@ -14,8 +14,11 @@ import com.legend.sql.SqlType;
 import com.legend.sql.TypeFact;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -635,56 +638,91 @@ class SnowflakeBatchLanding extends LandingInOneText {
         return values;
     }
 
-    /** A dataset's files read as they are by one {@code COPY} for each place they are at, which reads them side by side, each
-     *  row beside its file's place; and then their headers asked, and their rows converted. A {@code COPY} that raises tells
-     *  nothing of a row that it also asks where it is from, so it converts nothing. */
+    /** A dataset's files read by one {@code COPY} for each place they are at, which reads them side by side and converts as it
+     *  reads. One that raises tells nothing of a row that it also asks where it is from: so where it fails, the files are
+     *  read as they are, and what is wrong is asked of those rows. */
     private String together(Act.Together t) {
+        Digest compared = t.digest();
+        SqlDdl.CreateTable rows = compared == null ? t.rows() : new SqlDdl.CreateTable(null, t.rows().table() + "_rows",
+                NameQuoting.BARE, t.rows().columns().stream().filter(c -> !c.name().equals(compared.column().name())).toList(),
+                true);
         Sent first = t.files().getFirst();
         List<SqlDdl.Column> columns = first.columns();
-        boolean csv = t.file() instanceof Delivered.Csv;
-        boolean named = t.file() instanceof Delivered.Csv c && c.layout().named();
-        int cells = csv ? columns.size() + 1 : 1;
-        String read = dialect.storedName(first.as() + "_read", false);
-        String cell = name(new SqlDdl.Column("r", true, new SqlDdl.ColumnType.Plain(SqlDdl.ColumnType.Kind.VARCHAR), false,
-                false)) + ".C";
-        StringBuilder sql = new StringBuilder("CREATE TEMPORARY TABLE " + read + " (\"__file\" INTEGER, N INTEGER, "
-                + IntStream.rangeClosed(1, cells).mapToObj(i -> "C" + i + (csv ? " VARCHAR" : " VARIANT")).collect(
-                        Collectors.joining(", ")) + "); ");
-        int header = t.file() instanceof Delivered.Csv c && !named ? c.layout().header() : 0;
         Map<String, List<Sent>> places = t.files().stream().collect(Collectors.groupingBy(s -> s.at() == null ? "" : place(s)
-                + (s.own() ? " own" : ""), java.util.LinkedHashMap::new, Collectors.toList()));
-        for (List<Sent> there : places.values()) {
-            Sent one = there.getFirst();
-            String which = one.at() == null ? "SPLIT_PART(METADATA$FILENAME, '/', 1)" : "CASE SPLIT_PART(METADATA$FILENAME, '/',"
-                    + " -1)" + there.stream().map(s -> " WHEN " + literal(name(Objects.requireNonNull(s.at()))) + " THEN "
-                            + s.place()).collect(Collectors.joining()) + " END";
-            sql.append("COPY INTO ").append(read).append(" FROM (SELECT ").append(which).append(", METADATA$FILE_ROW_NUMBER, ")
-                    .append(IntStream.rangeClosed(1, cells).mapToObj(i -> "$" + i).collect(Collectors.joining(", ")))
-                    .append(" FROM ").append(one.at() == null ? "@" + stage(one) + ")" : literal(place(one)) + ") FILES = ("
-                            + there.stream().map(s -> literal(name(Objects.requireNonNull(s.at())))).collect(
-                                    Collectors.joining(", ")) + ")")
-                    .append(" FILE_FORMAT = (").append(format(one, header)).append(") ON_ERROR = ABORT_STATEMENT; ");
+                + (s.own() ? " own" : ""), LinkedHashMap::new, Collectors.toList()));
+        int header = t.file() instanceof Delivered.Csv csv ? csv.layout().header() : 0;
+        String into = "INSERT INTO " + named(rows) + " (" + columns.stream().map(this::name).collect(Collectors.joining(", "))
+                + ", " + dialect.ddlIdentifier(t.which(), true) + ") ";
+        StringBuilder sql = new StringBuilder(dialect.render(rows)).append(" ");
+        if (t.file() instanceof Delivered.Csv csv && csv.layout().named()) {
+            places.values().forEach(there -> sql.append(headers(t.file(), there)));
         }
+        sql.append("BEGIN ");
+        places.values().forEach(there -> sql.append("COPY ").append(into.substring("INSERT ".length())).append("FROM (SELECT ")
+                .append(String.join(", ", values(first.file(), columns, "$"))).append(", ").append(which(there)).append(
+                        read(there, header)));
+        sql.append("EXCEPTION WHEN OTHER THEN DELETE FROM ").append(named(rows)).append("; ").append(slowly(t, places.values(),
+                header, into)).append("END; ");
         t.files().stream().filter(s -> s.at() != null).map(this::stillFound).forEach(sql::append);
-        String from = " FROM " + read + " AS " + cell.substring(0, cell.length() - 2);
-        if (named) {
-            // a file that is sent in parts has its header in each
-            sql.append("SELECT ").append(raise(RaiseKind.FILE_HEADER_DIFFERS, t.file().name(), columns.stream().map(
-                    SqlDdl.Column::name).collect(Collectors.joining(", ")))).append(from).append(" WHERE N = 1 AND NOT COALESCE(")
-                    .append(IntStream.rangeClosed(1, columns.size()).mapToObj(i -> cell + i + " = " + literal(columns.get(i - 1)
-                            .name())).collect(Collectors.joining(" AND "))).append(" AND ").append(cell).append(cells)
-                    .append(" IS NULL, FALSE) ORDER BY 1 LIMIT 1; ");
+        if (compared == null) {
+            return sql.toString();
         }
-        List<String> values = values(t.file(), columns, cell);
-        Digest compared = t.digest();
-        String names = columns.stream().map(this::name).collect(Collectors.joining(", "));
-        String rows = "SELECT " + IntStream.range(0, columns.size()).mapToObj(i -> values.get(i) + " AS " + name(columns.get(
-                i))).collect(Collectors.joining(", ")) + ", \"__file\"" + from + (named ? " WHERE N > 1" : "");
-        String digest = compared == null ? "" : md5(compared.of());
-        return (digest.contains(DIGITS) ? MAKE_DIGITS : "") + sql + dialect.render(t.rows()) + " INSERT INTO " + named(t.rows())
-                + " (" + names + ", " + dialect.ddlIdentifier(t.which(), true) + (compared == null ? "" : ", " + name(
-                        compared.column())) + ") " + (compared == null ? rows : "SELECT v.*, " + digest + " FROM (" + rows
-                                + ") v") + "; DROP TABLE " + read + "; ";
+        String digest = md5(compared.of());
+        return (digest.contains(DIGITS) ? MAKE_DIGITS : "") + sql + "CREATE TEMPORARY VIEW " + named(t.rows())
+                + " AS SELECT r.*, " + digest + " AS " + name(compared.column()) + " FROM " + named(rows) + " r; ";
+    }
+
+    /** The files read as they are, each row beside its file's place, and then converted {@code into} their table: a row
+     *  that no column holds is told by its file. */
+    private String slowly(Act.Together t, Collection<List<Sent>> places, int header, String into) {
+        List<SqlDdl.Column> columns = t.files().getFirst().columns();
+        boolean csv = t.file() instanceof Delivered.Csv;
+        int cells = csv ? columns.size() + 1 : 1;
+        String read = dialect.storedName(t.files().getFirst().as() + "_read", false);
+        String row = dialect.ddlIdentifier("r", true);
+        String all = IntStream.rangeClosed(1, cells).mapToObj(i -> "$" + i).collect(Collectors.joining(", "));
+        return "CREATE TEMPORARY TABLE " + read + " (" + dialect.ddlIdentifier(t.which(), true) + " INTEGER, " + IntStream
+                .rangeClosed(1, cells).mapToObj(i -> "C" + i + (csv ? " VARCHAR" : " VARIANT")).collect(Collectors.joining(", "))
+                + "); " + places.stream().map(there -> "COPY INTO " + read + " FROM (SELECT " + which(there) + ", " + all
+                        + read(there, header)).collect(Collectors.joining())
+                + into + "SELECT " + String.join(", ", values(t.file(), columns, row + ".C")) + ", " + row + "."
+                + dialect.ddlIdentifier(t.which(), true) + " FROM " + read + " AS " + row + "; DROP TABLE " + read + "; ";
+    }
+
+    /** The end of a {@code COPY} of the files that lie {@code there}, but their first {@code header} lines. */
+    private String read(List<Sent> there, int header) {
+        Sent one = there.getFirst();
+        return " FROM " + (one.at() == null ? "@" + stage(one) + ")" : literal(place(one)) + ") FILES = (" + there.stream().map(
+                s -> literal(name(Objects.requireNonNull(s.at())))).collect(Collectors.joining(", ")) + ")")
+                + " FILE_FORMAT = (" + format(one, header) + ") ON_ERROR = ABORT_STATEMENT FORCE = TRUE; ";
+    }
+
+    /** Which of the files that lie {@code there} a row is from, by its place among its dataset's. */
+    private String which(List<Sent> there) {
+        return there.getFirst().at() == null ? "CAST(SPLIT_PART(METADATA$FILENAME, '/', 1) AS INTEGER)"
+                : "CASE SPLIT_PART(METADATA$FILENAME, '/', -1)" + there.stream().map(s -> " WHEN " + literal(name(Objects
+                        .requireNonNull(s.at()))) + " THEN " + s.place()).collect(Collectors.joining()) + " END";
+    }
+
+    /** The first of the files that lie {@code there} whose first line is not its columns' names refused: one that is sent in
+     *  parts has them in each. */
+    private String headers(Delivered file, List<Sent> there) {
+        List<String> names = there.getFirst().columns().stream().map(SqlDdl.Column::name).toList();
+        Sent one = there.getFirst();
+        String from = one.at() == null ? line(names, which(there)) + "@" + stage(one) + " WHERE METADATA$FILE_ROW_NUMBER = 1"
+                : there.stream().map(s -> line(names, String.valueOf(s.place())) + literal(place(s) + name(Objects.requireNonNull(
+                        s.at()))) + " (FILE_FORMAT => " + literal(stage(s)) + ") WHERE METADATA$FILE_ROW_NUMBER = 1 AND"
+                        + " METADATA$FILE_CONTENT_KEY = :" + s.checksum().name()).collect(Collectors.joining(" UNION ALL "));
+        String row = dialect.ddlIdentifier("r", true);
+        return "SELECT CASE WHEN " + row + ".\"__file\" IS NOT NULL THEN " + raise(RaiseKind.FILE_HEADER_DIFFERS, file.name(),
+                String.join(", ", names)) + " END FROM (SELECT MIN(CASE WHEN h.named THEN NULL ELSE h.which END) AS \"__file\""
+                + " FROM (" + from + ") h) " + row + "; ";
+    }
+
+    private String line(List<String> names, String which) {
+        return "SELECT " + which + " AS which, COALESCE(" + IntStream.range(0, names.size()).mapToObj(i -> "$" + (i + 1) + " = "
+                + literal(names.get(i))).collect(Collectors.joining(" AND ")) + " AND $" + (names.size() + 1)
+                + " IS NULL, FALSE) AS named FROM ";
     }
 
     /** {@code cell}, a Parquet file's value, as {@code c}'s: a text no longer than its column, a whole number within its

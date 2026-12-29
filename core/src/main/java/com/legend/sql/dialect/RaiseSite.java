@@ -7,6 +7,7 @@ import com.legend.sql.RaiseKind;
 import com.legend.sql.SqlExpr;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -19,11 +20,12 @@ import java.util.Objects;
  * it (stage B's
  * B1, 2026-11-20: lite's sentence when the raise is read back, legend-pure's the compatibility edge's formatter's).
  *
+ * @param among as the raise's own ({@link SqlExpr.RaiseText})
  * @param codes where the statement raises no token for it: what the database refuses the statement with then, a SQLSTATE, a
  *              number of its own, or how its words begin where it gives neither; its last operand is then those words. Else
  *              empty
  */
-public record RaiseSite(int n, RaiseKind kind, List<SqlExpr> operands, List<String> codes) {
+public record RaiseSite(int n, RaiseKind kind, List<SqlExpr> operands, Map<Integer, List<String>> among, List<String> codes) {
 
     public RaiseSite {
         if (n < 1) {
@@ -31,6 +33,8 @@ public record RaiseSite(int n, RaiseKind kind, List<SqlExpr> operands, List<Stri
         }
         Objects.requireNonNull(kind, "a raise site's kind");
         operands = List.copyOf(operands);
+        // a copy of an empty map cannot be asked in a browser
+        among = among.isEmpty() ? Map.of() : Map.copyOf(among);
         codes = List.copyOf(codes);
         if (kind == RaiseKind.USER_FAIL) {
             throw new IllegalArgumentException("a user's fail raises its own message, never a site's token");
@@ -39,6 +43,11 @@ public record RaiseSite(int n, RaiseKind kind, List<SqlExpr> operands, List<Stri
 
     /** One whose token the statement raises. */
     public RaiseSite(int n, RaiseKind kind, List<SqlExpr> operands) {
-        this(n, kind, operands, List.of());
+        this(n, kind, operands, Map.of(), List.of());
+    }
+
+    /** One the database's own words tell. */
+    public RaiseSite(int n, RaiseKind kind, List<SqlExpr> operands, List<String> codes) {
+        this(n, kind, operands, Map.of(), codes);
     }
 }

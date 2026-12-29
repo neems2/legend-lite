@@ -336,7 +336,7 @@ abstract class HistoryIncrementals {
         p.load(null, "T", "{\"ID\":1}\n");
         for (String none : List.of("", "\n")) {
             assertTrue(HistoryLoads.refused("json", () -> p.load(null, "T", none)).contains(
-                    "is empty: say that it may be (--may-be-empty T)"));
+                    "is empty: say that it may be (\"mayBeEmpty\": [\"T\"])"));
         }
         assertEquals(List.of("T,2,false,0,0,0,0"), p.loadMaybeEmpty(null, "T", ""));
         assertEquals(List.of("1,1,999999999"), p.rows("SELECT id, lake_in_id, lake_out_id FROM t"));
@@ -354,13 +354,13 @@ abstract class HistoryIncrementals {
         HistoryLoads.Project p = on.new Project(database, "t::Delta", read, datasets, "");
         String first = HistoryLoads.refused(mode, () -> p.load(null, "T", some, "U", none));
         assertTrue(first.contains("the file 'U-") && first.contains(
-                ".csv' is empty: say that it may be (--may-be-empty U)"), first);
+                ".csv' is empty: say that it may be (\"mayBeEmpty\": [\"U\"])"), first);
         p.load(null, "T", some, "U", some);
         List<String> kept = p.everything();
         assertTrue(HistoryLoads.refused(mode, () -> p.load(null, "T", none, "U", more)).contains(
-                "is empty: say that it may be (--may-be-empty T)"));
+                "is empty: say that it may be (\"mayBeEmpty\": [\"T\"])"));
         assertTrue(HistoryLoads.refused(mode, () -> p.load(null, "T", more, "U", "")).contains(
-                "is empty: say that it may be (--may-be-empty U)"), "a file of no bytes has no header to be wrong");
+                "is empty: say that it may be (\"mayBeEmpty\": [\"U\"])"), "a file of no bytes has no header to be wrong");
         assertEquals(kept, p.everything(), mode);
         assertEquals(List.of("T,2,false,0,0,0,0", "U,2,false,0,0,0,0"), p.loadMaybeEmpty("none", "T", none, "U", ""));
         assertEquals(List.of("T,2,true,0,0,0,0", "U,2,true,0,0,0,0"), p.load("none", "T", none, "U", ""),
@@ -368,7 +368,7 @@ abstract class HistoryIncrementals {
         HistoryLoads.Project tagged = on.new Project(database, List.of(new HistoryLoads.Declared(
                 "{lake::landing.keepAtLeast = 'U 0%'} ", "t::Delta", read, datasets)), HistoryLoads.LANDING);
         assertEquals(List.of("T,3,false,1,1,0,0", "U,3,false,0,0,0,0"), tagged.load(null, "T", more, "U", none));
-        assertTrue(HistoryLoads.refused(mode, () -> tagged.load(null, "T", none, "U", none)).contains("may-be-empty T)"));
+        assertTrue(HistoryLoads.refused(mode, () -> tagged.load(null, "T", none, "U", none)).contains("mayBeEmpty\": [\"T\"])"));
         assertEquals(List.of("1", "2"), p.rows("SELECT id FROM t ORDER BY id"), mode);
     }
 
@@ -397,7 +397,7 @@ abstract class HistoryIncrementals {
             if (appended) {
                 String twice = HistoryLoads.refused(read, () -> p.load(null, "T", emea, "T", later));
                 assertTrue(twice.contains("landed before, and T only grows, so its rows would be there twice: to land it again,"
-                        + " give it an id of its own (--request)"), twice);
+                        + " give it an id of its own (\"request\")"), twice);
                 assertEquals(List.of("T,2,false,3,3,0,0"), p.load("again", "T", emea, "T", later));
                 continue;
             }
@@ -427,7 +427,7 @@ abstract class HistoryIncrementals {
         p.deploy();
         List<String> none = p.everything();
         String empty = HistoryLoads.refused(mode, () -> p.load(null, "T", emea, "T", REGIONS, "T", amer));
-        assertTrue(empty.contains("the file 'T-2.csv' is empty: say that it may be (--may-be-empty T)"), empty);
+        assertTrue(empty.contains("the file 'T-2.csv' is empty: say that it may be (\"mayBeEmpty\": [\"T\"])"), empty);
         String shared = HistoryLoads.refused(mode, () -> p.load(null, "T", amer, "T", emea, "T", REGIONS + "e2,z,8\n"));
         assertTrue(shared.contains("the files 'T-5.csv' and 'T-6.csv' have rows with the same ID"), shared);
         String own = HistoryLoads.refused(mode, () -> p.load(null, "T", amer, "T", REGIONS + "e1,x,1\ne1,x,2\n"));

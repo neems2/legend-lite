@@ -130,7 +130,7 @@ final class DeployCommand {
         } catch (IOException | UncheckedIOException e) {
             why = e.toString();
         } catch (LegendCompileException | DataError | NotImplementedException | IllegalArgumentException e) {
-            why = String.valueOf(e.getMessage());
+            why = CommandRun.said(e);
         }
         err.println("ERROR: " + why + (code == NOT_UNDERSTOOD ? " (legend-lite deploy --help)" : ""));
         return code;

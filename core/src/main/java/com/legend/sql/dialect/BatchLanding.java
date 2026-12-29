@@ -170,9 +170,6 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
             return names.getFirst();
         }
 
-        SqlExpr told() {
-            return place == null ? new SqlExpr.StringLit(only()) : com.legend.executionplan.Operand.oneOf(names, place);
-        }
     }
 
     /** How a JSON file's lines are read where the database's reader of text reads them: each whole, as one value. A
@@ -415,17 +412,18 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
 
     /** A raise of {@code kind}, its {@code facts} the model's own words. */
     final String raise(RaiseKind kind, String... facts) {
-        return raise(kind, Stream.empty(), facts);
+        return raise(kind, Stream.empty(), Map.of(), facts);
     }
 
     /** {@link #raise(RaiseKind, String...)} of {@code file}, its first fact. */
     final String raise(RaiseKind kind, Named file, String... facts) {
-        return raise(kind, Stream.of(file.told()), facts);
+        return file.place() == null ? raise(kind, Stream.of(new SqlExpr.StringLit(file.only())), Map.of(), facts)
+                : raise(kind, Stream.of(file.place()), Map.of(0, file.names()), facts);
     }
 
-    private String raise(RaiseKind kind, Stream<SqlExpr> first, String... facts) {
+    private String raise(RaiseKind kind, Stream<SqlExpr> first, Map<Integer, List<String>> among, String... facts) {
         return dialect.newWriter().expr(SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(kind, Stream.concat(first,
-                Arrays.stream(facts).map(SqlExpr.StringLit::new)).toList())), 0).text();
+                Arrays.stream(facts).map(SqlExpr.StringLit::new)).toList(), among)), 0).text();
     }
 
     /** {@code table}'s name as its statements write it. */

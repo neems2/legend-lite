@@ -21,7 +21,6 @@ import com.legend.executionplan.Connection;
 import com.legend.executionplan.ConnectionSpecification;
 import com.legend.executionplan.DataRef;
 import com.legend.executionplan.ExecutionPlan;
-import com.legend.executionplan.Operand;
 import com.legend.json.Json;
 import com.legend.lowering.EqSame;
 import com.legend.model.ConnectionDefinition;
@@ -1963,7 +1962,7 @@ public final class HistoryPlanner {
         }
 
         /** {@code l}'s files, each in a table of its own, put into the one their rows are landed from. */
-        private void gather(Landing l) {
+        final void gather(Landing l) {
             make(temporary(l.arrived(), l.waiting()));
             List<String> names = l.waiting().stream().map(SqlDdl.Column::name).toList();
             for (Landing f : l.files()) {
@@ -1997,8 +1996,8 @@ public final class HistoryPlanner {
                                 f.delivered().name().only()), key)))));
             }
             why.add(new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.LESS, inner("k", "a"), inner("k", "b")), SqlExpr.Call.of(
-                    SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.FILES_KEY_TWICE, List.of(Operand.oneOf(names, inner("k", "a")),
-                            Operand.oneOf(names, inner("k", "b")), key)))));
+                    SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.FILES_KEY_TWICE, List.of(inner("k", "a"), inner("k", "b"),
+                            key), Map.of(0, names, 1, names)))));
             ask(select(first, null, List.of(value("refused", SqlType.Scalar.VARCHAR, new SqlExpr.Case(why, null,
                     SqlExpr.Reason.RAISE)))));
         }

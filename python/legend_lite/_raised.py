@@ -155,6 +155,10 @@ _DATE_FROM_MINUTE = re.compile(r"T\d{2}:\d{2}")
 _NUMBER = re.compile(r"^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$")
 
 
+# what goes on in spite of a refusal, as legend_lite's own calls have it (error.Way)
+_WAYS = {"MAY_BE_EMPTY": 'may_be_empty=["{}"]', "REQUEST": "request=", "IGNORE_BARRIER": "ignore_barrier=True"}
+
+
 def sentence(site: dict[str, Any]) -> str:
     """A site's sentence, the one catalog's (error.ErrorKind's forms, generated: ``RAISE_FORMS``): the first form that
     takes the operands, each operand printed as the form's slot says, a value the database computed ``<computed>`` --
@@ -169,7 +173,7 @@ def sentence(site: dict[str, Any]) -> str:
         if form["arity"] >= 0 and form["arity"] != len(ops):
             return False
         # a form takes the operands its sentence names, at least (result.RaiseWords refuses fewer by name, as here)
-        if len(ops) < max([int(n) for n in _PLACEHOLDER.findall(form["template"])] or [0]):
+        if len(ops) + ("way" in form) < max([int(n) for n in _PLACEHOLDER.findall(form["template"])] or [0]):
             return False
         slot = form["emptySlot"]
         return slot < 0 or (slot < len(ops) and ops[slot].get("string") == "")
@@ -179,6 +183,8 @@ def sentence(site: dict[str, Any]) -> str:
         raise ValueError(f"no sentence of {kind} says {len(ops)} values")
     slots = form["slots"]
     values = [_print(o, slots[i] if i < len(slots) else "TEXT") for i, o in enumerate(ops)]
+    if "way" in form:
+        values.append(_WAYS[form["way"]].replace("{}", values[form["of"]]))
     return _PLACEHOLDER.sub(lambda m: values[int(m.group(1)) - 1], form["template"])
 
 

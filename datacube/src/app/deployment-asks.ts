@@ -73,7 +73,7 @@ const ignored = (command: Extract<AskedCommand, { readonly refresh: unknown }>):
 /** Why `e` refused: without how a command line says to go on, where the window's own button does. */
 function words(e: unknown, anyway: SaidLine['anyway']): string {
   const said = e instanceof Error ? e.message : String(e);
-  return anyway ? said.replace(/(: say that it may( be)?)? \(--[^)]*\)$/, '') : said;
+  return anyway ? said.replace(/(: say that it may( be)?)? \("[^)]*\)$/, '') : said;
 }
 
 /** What a command and all that followed it did, a line each. */

@@ -915,6 +915,12 @@ class HistoryPlannerTest {
         DatasetFile b = file("b.csv", "b");
         for (String on : KEEPING) {
             ModelContext ctx = model(snapshots(TRADES), "t::Trades", on);
+            if (on.equals("t::Billed")) {
+                assertEquals("a load was given 2 files of TRADES, which lite does not land together on a BigQuery database yet:"
+                        + " give it one", assertThrows(IllegalArgumentException.class, () -> HistoryPlanner.load(ctx, "t::D",
+                                "t::Trades", Map.of("TRADES", List.of(a, b)), Map.of(), Set.of(), null)).getMessage());
+                continue;
+            }
             java.util.function.Function<List<DatasetFile>, String> id = files -> {
                 String text = statements(HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", files), Map.of(),
                         Set.of(), null));
@@ -1031,6 +1037,26 @@ class HistoryPlannerTest {
                 assertEquals(compares ? 0 : 1, text.split("COPY INTO \"" + table + "\" ", -1).length - 1, ingest);
             }
             assertEquals(2, text.split("COPY INTO ", -1).length - 1, "each file is read once: " + ingest);
+        }
+    }
+
+    /** A dataset's files are read side by side there, by one statement for each place they are at. */
+    @Test
+    void severalFilesAreReadByOneStatementWhereEachIsATrip() {
+        List<DatasetFile> sent = List.of(file("a.csv", "a"), file("b.csv", "b"), file("c.csv", "c"));
+        List<DatasetFile> there = List.of(at("@LANDING/day/a.csv", null), at("@LANDING/day/b.csv", null), at("@OTHER/c.csv",
+                null));
+        for (String format : List.of("CSV(parseHeader=true)", "CSV", "JSON")) {
+            ModelContext ctx = model(deltas(TRADES).replace("<CSV>", "<" + format + ">"), "t::Trades", "t::Cloud");
+            String all = text(HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", sent), Map.of("TRADES", 3L), Set.of(),
+                    null));
+            // the second reads them as they are, and only where the first failed
+            assertEquals(1, times("COPY INTO ", all.substring(0, all.indexOf("EXCEPTION WHEN OTHER THEN DELETE FROM"))), format);
+            assertEquals(2, times("COPY INTO ", all), format);
+            String located = text(HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", there), Map.of(), Set.of(),
+                    "day"));
+            assertEquals(4, times("COPY INTO ", located), format);
+            assertTrue(located.contains("FILES = ('a.csv', 'b.csv')"), located);
         }
     }
 

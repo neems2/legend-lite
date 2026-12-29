@@ -424,6 +424,10 @@ public final class MirJson {
                 tag(o, ExprTag.raiseText, r.type());
                 o.put("kind", r.kind().name());
                 o.put("operands", exprs(r.operands()));
+                if (!r.among().isEmpty()) {
+                    o.put("among", new java.util.TreeMap<>(r.among()).entrySet().stream().map(a -> java.util.Map.of("operand",
+                            a.getKey(), "texts", a.getValue())).toList());
+                }
             }
             case SqlExpr.ArrayLit a -> {
                 tag(o, ExprTag.arrayLit, a.type());

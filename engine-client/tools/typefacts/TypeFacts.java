@@ -127,6 +127,10 @@ public final class TypeFacts {
                 .append("  readonly template: string;\n")
                 .append("  readonly slots: readonly string[];\n")
                 .append("  readonly shape: 'TEMPLATE' | 'FILE_SIZE';\n")
+                .append("  /** What goes on in spite of it, which the template says past its values, of the value `of`, from 0. */\n")
+                .append("  readonly way?: ").append(java.util.Arrays.stream(com.legend.error.Way.values()).map(w -> "'" + w.name()
+                        + "'").collect(java.util.stream.Collectors.joining(" | "))).append(";\n")
+                .append("  readonly of?: number;\n")
                 .append("}\n\n")
                 .append("export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {\n");
         for (Map.Entry<String, java.util.List<com.legend.error.ErrorKind.Form>> e : forms().entrySet()) {
@@ -134,7 +138,8 @@ public final class TypeFacts {
             for (com.legend.error.ErrorKind.Form f : e.getValue()) {
                 out.append("    { arity: ").append(f.arity()).append(", emptySlot: ").append(f.emptySlot())
                         .append(", template: '").append(quoted(f.template())).append("', slots: [")
-                        .append(slots(f, "'")).append("], shape: '").append(f.shape().name()).append("' },\n");
+                        .append(slots(f, "'")).append("], shape: '").append(f.shape().name()).append("'")
+                        .append(f.way() == null ? "" : ", way: '" + f.way().name() + "', of: " + f.of()).append(" },\n");
             }
             out.append("  ],\n");
         }
@@ -207,7 +212,8 @@ public final class TypeFacts {
             for (com.legend.error.ErrorKind.Form f : e.getValue()) {
                 out.append("        {'arity': ").append(f.arity()).append(", 'emptySlot': ").append(f.emptySlot())
                         .append(", 'template': '").append(quoted(f.template())).append("', 'slots': [")
-                        .append(slots(f, "'")).append("], 'shape': '").append(f.shape().name()).append("'},\n");
+                        .append(slots(f, "'")).append("], 'shape': '").append(f.shape().name()).append("'")
+                        .append(f.way() == null ? "" : ", 'way': '" + f.way().name() + "', 'of': " + f.of()).append("},\n");
             }
             out.append("    ],\n");
         }

@@ -453,7 +453,7 @@
               "request": "p-3"
             }
           },
-          "refused": "the file 'l3.csv' is empty: say that it may be (--may-be-empty LIMITS)",
+          "refused": "the file 'l3.csv' is empty: say that it may be",
           "tables": [
             {
               "sql": "SELECT CAST(day AS VARCHAR), symbol, CAST(qty AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM position ORDER BY 1, 2, 4",
@@ -3262,7 +3262,7 @@
               "request": "stock-2"
             }
           },
-          "refused": "the snapshot of STOCK would leave 1 of the 4 rows it has now, and its ingest keeps at least 50%: say that it may (--may-be-empty STOCK)",
+          "refused": "the snapshot of STOCK would leave 1 of the 4 rows it has now, and its ingest keeps at least 50%: say that it may",
           "tables": [
             {
               "sql": "SELECT id, CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM stock ORDER BY 1",
@@ -3323,7 +3323,7 @@
           "next": [
             {
               "name": "feed::Held",
-              "refused": "the snapshot of HELD would leave 1 of the 4 rows it has now, and its ingest keeps at least 50%: say that it may (--may-be-empty HELD)"
+              "refused": "the snapshot of HELD would leave 1 of the 4 rows it has now, and its ingest keeps at least 50%: say that it may"
             }
           ],
           "failed": true,
@@ -3568,7 +3568,7 @@
               ]
             }
           },
-          "refused": "the file 'price-tue.csv' is empty: say that it may be (--may-be-empty PRICE)",
+          "refused": "the file 'price-tue.csv' is empty: say that it may be",
           "tables": [
             {
               "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM deal ORDER BY 1, 3",
@@ -3752,7 +3752,7 @@
               ]
             }
           },
-          "refused": "the file 'fixing-wed.csv' is empty: say that it may be (--may-be-empty FIXING)",
+          "refused": "the file 'fixing-wed.csv' is empty: say that it may be",
           "tables": [
             {
               "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR), CAST(lake_out_id AS VARCHAR) FROM deal ORDER BY 1, 3",
@@ -3983,7 +3983,7 @@
               }
             }
           },
-          "refused": "the file 'apac.csv' is empty: say that it may be (--may-be-empty DEAL)",
+          "refused": "the file 'apac.csv' is empty: say that it may be",
           "tables": [
             {
               "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM deal WHERE lake_out_id = 999999999 ORDER BY 1",

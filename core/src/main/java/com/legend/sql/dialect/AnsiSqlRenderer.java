@@ -1679,12 +1679,12 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
             throw new IllegalStateException("a raise of " + r.kind() + " written outside a statement's render: no"
                     + " statement's site table declares it (" + getClass().getSimpleName() + ")");
         }
-        RaiseSite written = new RaiseSite(raiseSites.size() + 1, r.kind(), r.operands());
+        RaiseSite written = new RaiseSite(raiseSites.size() + 1, r.kind(), r.operands(), r.among(), List.of());
         for (RaiseSite held : raiseSites) {
             // the same raise written again in the statement (a guard a dialect writes twice, a CASE copied): its one
             // site, said once -- the copies' text stays identical, so the database and the lean measure see one repeat
             if (held.kind() == written.kind()
-                    && held.operands().equals(written.operands())) {
+                    && held.operands().equals(written.operands()) && held.among().equals(written.among())) {
                 return sent(held);
             }
         }
@@ -1693,13 +1693,13 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
     }
 
     /** What a raise of {@code site} sends: its token; and behind it the place of each operand that is one of several ({@link
-     *  com.legend.executionplan.Operand#oneOf}), and, of a kind that counts ({@link com.legend.sql.RaiseKind#counts}), each
+     *  SqlExpr.RaiseText#among}), and, of a kind that counts ({@link com.legend.sql.RaiseKind#counts}), each
      *  count. */
     private static SqlExpr sent(RaiseSite site) {
         SqlExpr token = new SqlExpr.StringLit(com.legend.sql.RaiseKind.token(site.n()));
         List<SqlExpr> text = new java.util.ArrayList<>(List.of(token));
-        List<SqlExpr> numbers = new java.util.ArrayList<>(site.operands().stream().map(com.legend.executionplan.Operand::place)
-                .filter(java.util.Objects::nonNull).toList());
+        List<SqlExpr> numbers = new java.util.ArrayList<>(site.among().keySet().stream().sorted().map(site.operands()
+                ::get).toList());
         numbers.addAll(site.operands().subList(site.operands().size() - site.kind().counts(), site.operands().size()));
         for (SqlExpr count : numbers) {
             text.add(new SqlExpr.StringLit(String.valueOf(com.legend.sql.RaiseKind.COUNT)));

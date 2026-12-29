@@ -206,12 +206,12 @@ public enum ErrorKind implements ErrorCode {
             + " its own")),
     /** [the request's id]: lite's own. */
     REQUEST_LANDED_WITH_OTHER_ATTRIBUTES(Form.of(1, "the request %1$s has landed with other batch attributes, and a batch's"
-            + " record is never changed: a delivery that is new needs an id of its own (--request)")),
+            + " record is never changed: a delivery that is new needs an id of its own (%2$s)").by(Way.REQUEST, 0)),
     /** [the ingest, those its views read]: lite's own. */
     BARRIER_DOES_NOT_HOLD(Form.of(2, "the views of %1$s wait, and none is refreshed: their barrier does not hold over the"
-            + " last batches of %2$s (--ignore-barrier refreshes them all the same)")),
+            + " last batches of %2$s (%3$s refreshes them all the same)").by(Way.IGNORE_BARRIER, 0)),
     /** [the file, the dataset]: lite's own. */
-    FILE_EMPTY(Form.of(2, "the file '%1$s' is empty: say that it may be (--may-be-empty %2$s)")),
+    FILE_EMPTY(Form.of(2, "the file '%1$s' is empty: say that it may be (%3$s)").by(Way.MAY_BE_EMPTY, 1)),
     /** [the file, the other, the dataset]: lite's own. */
     FILE_GIVEN_TWICE(Form.of(3, "the files '%1$s' and '%2$s' of %3$s are the same file: give it once")),
     /** [the file, the other, the key's columns]: lite's own. */
@@ -220,20 +220,20 @@ public enum ErrorKind implements ErrorCode {
     FILES_ROWS_DIFFER(Form.of(3, "the files of %1$s have %3$s rows, and %2$s were sent")),
     /** [the file, the dataset]: lite's own. */
     FILE_LANDED_ALREADY(Form.of(2, "the file '%1$s' landed before, and %2$s only grows, so its rows would be there twice: to"
-            + " land it again, give it an id of its own (--request)")),
+            + " land it again, give it an id of its own (%3$s)").by(Way.REQUEST, 1)),
     /** [the dataset]: lite's own. */
-    SNAPSHOT_EMPTY(Form.of(1, "the snapshot of %1$s is empty: say that it may be (--may-be-empty %1$s)"),
+    SNAPSHOT_EMPTY(Form.of(1, "the snapshot of %1$s is empty: say that it may be (%2$s)").by(Way.MAY_BE_EMPTY, 0),
             Form.of(2, "the snapshot of %1$s is empty, and only its rows say its day (%2$s): a day with nothing in it lands"
                     + " where the delivery says the day (batchAttributesType)")),
     /** [the dataset, the share its ingest keeps, the rows it would leave, those it has], or, of a partitioned one, [the
      *  dataset, the share, its partitions' columns, the rows it would leave, those its partitions have]: lite's own. */
     SNAPSHOT_TOO_SMALL(Form.of(4, "the snapshot of %1$s would leave %3$s of the %4$s rows it has now, and its ingest keeps at"
-            + " least %2$s: say that it may (--may-be-empty %1$s)"),
+            + " least %2$s: say that it may (%5$s)").by(Way.MAY_BE_EMPTY, 0),
             Form.of(5, "the snapshot of %1$s would leave %4$s of the %5$s rows that the partitions it replaces (by %3$s)"
-                    + " have now, and its ingest keeps at least %2$s: say that it may (--may-be-empty %1$s)")),
+                    + " have now, and its ingest keeps at least %2$s: say that it may (%6$s)").by(Way.MAY_BE_EMPTY, 0)),
     /** [the dataset]: lite's own. */
     FILE_LANDED_BEFORE(Form.of(1, "the file for %1$s landed before, and its rows or how it is read have changed since: to land"
-            + " it again, give it an id of its own (--request)")),
+            + " it again, give it an id of its own (%2$s)").by(Way.REQUEST, 0)),
     /** [the access point, the name]: lite's own. */
     DEPLOYED_NAME_TAKEN(Form.of(2, "the access point %1$s is deployed as %2$s, and something of that name is there that"
             + " legend-lite did not deploy for it: it is left as it was")),
@@ -338,9 +338,11 @@ public enum ErrorKind implements ErrorCode {
      * One of a kind's sentences: chosen by the number of values (any, where {@code arity} is negative) and, where
      * {@code emptySlot} is not negative, by that value being empty; the first form of the kind that takes the values
      * says them. {@code template} is a format over the values, positional ({@code %1$s}, ...); {@code slots} how each is
-     * printed ({@link Slot#TEXT} past the last).
+     * printed ({@link Slot#TEXT} past the last). {@code way}: what goes on in spite of it, or null, which the template says
+     * past its values, of the value {@code of}, from 0.
      */
-    public record Form(int arity, int emptySlot, String template, java.util.List<Slot> slots, Shape shape) {
+    public record Form(int arity, int emptySlot, String template, java.util.List<Slot> slots, Shape shape,
+            @com.legend.base.Nullable Way way, int of) {
 
         /** How a form says its values. */
         public enum Shape {
@@ -355,7 +357,7 @@ public enum ErrorKind implements ErrorCode {
         }
 
         static Form of(int arity, String template, Slot... slots) {
-            return new Form(arity, -1, template, java.util.List.of(slots), Shape.TEMPLATE);
+            return new Form(arity, -1, template, java.util.List.of(slots), Shape.TEMPLATE, null, 0);
         }
 
         static Form any(String template, Slot... slots) {
@@ -363,12 +365,16 @@ public enum ErrorKind implements ErrorCode {
         }
 
         static Form whenEmpty(int slot, String template, Slot... slots) {
-            return new Form(-1, slot, template, java.util.List.of(slots), Shape.TEMPLATE);
+            return new Form(-1, slot, template, java.util.List.of(slots), Shape.TEMPLATE, null, 0);
         }
 
         static Form fileSize() {
             return new Form(4, -1, "Unable to read the CSV file '%1$s' Execution error at ??, \"File is too large, file"
-                    + " was %2$s Mb, limit is %3$s Mb\"", java.util.List.of(), Shape.FILE_SIZE);
+                    + " was %2$s Mb, limit is %3$s Mb\"", java.util.List.of(), Shape.FILE_SIZE, null, 0);
+        }
+
+        Form by(Way way, int of) {
+            return new Form(arity, emptySlot, template, slots, shape, way, of);
         }
 
         /** How value {@code i} is printed. */
@@ -377,7 +383,7 @@ public enum ErrorKind implements ErrorCode {
         }
 
         boolean takes(int size, java.util.function.IntPredicate empty) {
-            return (arity < 0 || arity == size) && size >= named()
+            return (arity < 0 || arity == size) && size + (way == null ? 0 : 1) >= named()
                     && (emptySlot < 0 || emptySlot < size && empty.test(emptySlot));
         }
 
@@ -392,9 +398,11 @@ public enum ErrorKind implements ErrorCode {
             return n;
         }
 
-        String say(java.util.List<String> values) {
+        String say(java.util.List<String> values, java.util.function.BiFunction<Way, String, String> spelled) {
             return switch (shape) {
-                case TEMPLATE -> String.format(java.util.Locale.ROOT, template, values.toArray());
+                case TEMPLATE -> String.format(java.util.Locale.ROOT, template, (way == null ? values : java.util.stream.Stream
+                        .concat(values.stream(), java.util.stream.Stream.of(spelled.apply(way, values.get(of)))).toList())
+                                .toArray());
                 case FILE_SIZE -> String.format(java.util.Locale.ROOT, template, values.get(0),
                         String.format(java.util.Locale.ROOT, "%.2f",
                                 Long.parseLong(values.get(2)) * 1.0 / (1024 * 1024L)), values.get(3));
@@ -459,6 +467,11 @@ public enum ErrorKind implements ErrorCode {
     /** The kind's sentence over {@code values}, each printed as its form's slot says. */
     @Override
     public String sentence(java.util.List<String> values) {
-        return form(values.size(), i -> values.get(i).isEmpty()).say(values);
+        return sentence(values, Way::member);
+    }
+
+    /** The same, the way to go on {@code spelled} as whoever asked writes it. */
+    public String sentence(java.util.List<String> values, java.util.function.BiFunction<Way, String, String> spelled) {
+        return form(values.size(), i -> values.get(i).isEmpty()).say(values, spelled);
     }
 }

@@ -44,26 +44,16 @@ public sealed interface Operand {
         if (e instanceof com.legend.sql.SqlExpr.TimestampLit t) {
             return new Instant(t.iso());
         }
-        java.util.List<String> names = names(e);
-        return names != null ? new OneOf(names) : Computed.IT;
+        return Computed.IT;
     }
 
-    /** One of {@code names}, the one at {@code place}, from 1, as a raise's operand: the statement sends the place alone. */
-    static com.legend.sql.SqlExpr oneOf(java.util.List<String> names, com.legend.sql.SqlExpr place) {
-        return com.legend.sql.SqlExpr.Call.of(com.legend.sql.SqlFn.LIST_GET, new com.legend.sql.SqlExpr.ArrayLit(names.stream()
-                .<com.legend.sql.SqlExpr>map(com.legend.sql.SqlExpr.StringLit::new).toList()), place);
-    }
-
-    /** The place that a statement sends of {@code e}, an operand made by {@link #oneOf}; null of any other. */
-    static com.legend.sql.@com.legend.base.Nullable SqlExpr place(com.legend.sql.SqlExpr e) {
-        return names(e) == null ? null : ((com.legend.sql.SqlExpr.Call) e).args().get(1);
-    }
-
-    private static java.util.@com.legend.base.Nullable List<String> names(com.legend.sql.SqlExpr e) {
-        return e instanceof com.legend.sql.SqlExpr.Call c && c.fn() == com.legend.sql.SqlFn.LIST_GET
-                && c.args().get(0) instanceof com.legend.sql.SqlExpr.ArrayLit list && list.elements().stream().allMatch(
-                        com.legend.sql.SqlExpr.StringLit.class::isInstance) ? list.elements().stream().map(s ->
-                                ((com.legend.sql.SqlExpr.StringLit) s).value()).toList() : null;
+    /** A raise's {@code operands}, each {@code among} others by its place told by all of them. */
+    static java.util.List<Operand> all(java.util.List<com.legend.sql.SqlExpr> operands,
+            java.util.Map<Integer, java.util.List<String>> among) {
+        return java.util.stream.IntStream.range(0, operands.size()).<Operand>mapToObj(i -> {
+            java.util.List<String> names = among.get(i);
+            return names == null ? of(operands.get(i)) : new OneOf(names);
+        }).toList();
     }
 
     /** A text literal: a label, a type's name, a bound, a value the query wrote. */

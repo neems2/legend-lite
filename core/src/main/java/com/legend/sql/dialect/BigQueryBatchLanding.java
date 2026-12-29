@@ -501,6 +501,7 @@ final class BigQueryBatchLanding extends LandingInOneText {
             }
             all.append(oneQuestion(asked)).append(switch (act) {
                 case Act.Staged s -> staged(s);
+                case Act.Together t -> throw new IllegalStateException("several files of a dataset are refused as they are planned");
                 case Act.Changed c -> dialect.render(c.rows()) + " ";
                 case Act.Copied c -> throw new IllegalStateException("BigQuery reads no file straight into a table it keeps");
                 case Act.Zones z -> throw new IllegalStateException("a zone is asked for before a batch's transaction");
@@ -556,7 +557,7 @@ final class BigQueryBatchLanding extends LandingInOneText {
                 + ") AS SELECT " + OWN + "v.*" + (digest == null ? "" : ", " + digest)
                 + " FROM (SELECT " + values + " FROM " + named(read(sent)) + (file.layout().named()
                         ? " WHERE NOT COALESCE(" + header(sent) + ", FALSE)" : "") + ") AS " + OWN + "v; EXCEPTION WHEN ERROR THEN IF STRPOS(@@error.message, CHR(31)) > 0 THEN RAISE;"
-                + " ELSE RAISE USING MESSAGE = CONCAT(" + literal("the file '" + sent.file().name() + "': ")
+                + " ELSE RAISE USING MESSAGE = CONCAT(" + literal("the file '" + sent.file().name().only() + "': ")
                 + ", @@error.message); END IF; END; ";
     }
 

@@ -313,7 +313,7 @@ public sealed interface SqlExpr
             case FormatLit ignored -> this;
             case DatePartLit ignored -> this;
             case JsonKindLit ignored -> this;
-            case RaiseText r -> new RaiseText(r.kind(), cs);
+            case RaiseText r -> new RaiseText(r.kind(), cs, r.among());
             case TypeNameLit ignored -> this;
             case PlanParam ignored -> this;
             case KeyCell ignored -> this;
@@ -1318,11 +1318,20 @@ public sealed interface SqlExpr
      * is since S3b.) No {@code where}: a raise is its kind and its operands, the facts, and its position in the query (the user's
      * ruling of 2026-11-15, "its kind and where it happened in the query", held by the operands and the position;
      * stage B's BE, 2026-11-21: until then a fixed text beside the operands, which repeated them or was prose).
+     *
+     * @param among what an operand is one of, by the operand's place in {@code operands}, from 0: texts that the plan holds, a
+     *              delivery's files, the operand itself then the place of its own, from 1, which is all the statement sends
      */
-    record RaiseText(RaiseKind kind, List<SqlExpr> operands) implements SqlExpr {
+    record RaiseText(RaiseKind kind, List<SqlExpr> operands, java.util.Map<Integer, List<String>> among) implements SqlExpr {
         public RaiseText {
             java.util.Objects.requireNonNull(kind, "a raise's kind");
             operands = List.copyOf(operands);
+            // a copy of an empty map cannot be asked in a browser
+            among = among.isEmpty() ? java.util.Map.of() : java.util.Map.copyOf(among);
+        }
+
+        public RaiseText(RaiseKind kind, List<SqlExpr> operands) {
+            this(kind, operands, java.util.Map.of());
         }
 
         /** A raise of {@code kind} placed by one fixed fact composed at planning, its one operand -- a bound, a

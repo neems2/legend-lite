@@ -9,6 +9,10 @@ import com.legend.base.RunControl;
 import com.legend.caller.Caller;
 import com.legend.caller.SignIn;
 import com.legend.compiler.element.ModelContext;
+import com.legend.error.DataError;
+import com.legend.error.ErrorKind;
+import com.legend.error.ErrorRecord;
+import com.legend.error.Way;
 import com.legend.executionplan.DataStores;
 import com.legend.json.Json;
 import com.legend.planner.DeploymentCommand;
@@ -93,9 +97,22 @@ public final class CommandRun {
             return false;
         }
         List<Follower> commands = next.commands().stream().map(f -> new Follower(f.name(), f.after(),
-                () -> print(ctx, deployment, f.command(), DataStores.none(), environment, out, err))).toList();
+                () -> {
+                    try {
+                        print(ctx, deployment, f.command(), DataStores.none(), environment, out, err);
+                    } catch (DataError e) {
+                        throw new IllegalArgumentException(said(e), e);
+                    }
+                })).toList();
         return goOn(commands, (name, why) -> err.println("ERROR: " + name + " is not refreshed: "
                 + why.message()));
+    }
+
+    /** Why a command was refused, as the command line says it: what goes on in spite of it is an option there. */
+    static String said(RuntimeException e) {
+        ErrorRecord record = e instanceof DataError d ? d.record() : null;
+        return record == null ? String.valueOf(e.getMessage()) : record.sentence((code, values) -> code instanceof ErrorKind k
+                ? k.sentence(values, Way::option) : code.sentence(values));
     }
 
     /** {@code deployment/run}'s answer: the command its request names, run as {@code who}, who asks, with the files they

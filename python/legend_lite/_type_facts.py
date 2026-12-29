@@ -265,36 +265,36 @@ RAISE_FORMS: dict[str, list[dict[str, object]]] = {
         {'arity': 1, 'emptySlot': -1, 'template': 'the request %1$s has landed with other files: another delivery needs an id of its own', 'slots': [], 'shape': 'TEMPLATE'},
     ],
     'REQUEST_LANDED_WITH_OTHER_ATTRIBUTES': [
-        {'arity': 1, 'emptySlot': -1, 'template': 'the request %1$s has landed with other batch attributes, and a batch\'s record is never changed: a delivery that is new needs an id of its own (--request)', 'slots': [], 'shape': 'TEMPLATE'},
+        {'arity': 1, 'emptySlot': -1, 'template': 'the request %1$s has landed with other batch attributes, and a batch\'s record is never changed: a delivery that is new needs an id of its own (%2$s)', 'slots': [], 'shape': 'TEMPLATE', 'way': 'REQUEST', 'of': 0},
     ],
     'BARRIER_DOES_NOT_HOLD': [
-        {'arity': 2, 'emptySlot': -1, 'template': 'the views of %1$s wait, and none is refreshed: their barrier does not hold over the last batches of %2$s (--ignore-barrier refreshes them all the same)', 'slots': [], 'shape': 'TEMPLATE'},
+        {'arity': 2, 'emptySlot': -1, 'template': 'the views of %1$s wait, and none is refreshed: their barrier does not hold over the last batches of %2$s (%3$s refreshes them all the same)', 'slots': [], 'shape': 'TEMPLATE', 'way': 'IGNORE_BARRIER', 'of': 0},
     ],
     'FILE_EMPTY': [
-        {'arity': 2, 'emptySlot': -1, 'template': 'the file \'%1$s\' is empty: say that it may be (--may-be-empty %2$s)', 'slots': [], 'shape': 'TEMPLATE'},
+        {'arity': 2, 'emptySlot': -1, 'template': 'the file \'%1$s\' is empty: say that it may be (%3$s)', 'slots': [], 'shape': 'TEMPLATE', 'way': 'MAY_BE_EMPTY', 'of': 1},
     ],
     'FILE_GIVEN_TWICE': [
         {'arity': 3, 'emptySlot': -1, 'template': 'the files \'%1$s\' and \'%2$s\' of %3$s are the same file: give it once', 'slots': [], 'shape': 'TEMPLATE'},
     ],
     'FILES_KEY_TWICE': [
-        {'arity': -1, 'emptySlot': -1, 'template': 'the files \'%1$s\' and \'%2$s\' have rows with the same %3$s', 'slots': [], 'shape': 'TEMPLATE'},
+        {'arity': 3, 'emptySlot': -1, 'template': 'the files \'%1$s\' and \'%2$s\' have rows with the same %3$s', 'slots': [], 'shape': 'TEMPLATE'},
     ],
     'FILES_ROWS_DIFFER': [
         {'arity': 3, 'emptySlot': -1, 'template': 'the files of %1$s have %3$s rows, and %2$s were sent', 'slots': [], 'shape': 'TEMPLATE'},
     ],
     'FILE_LANDED_ALREADY': [
-        {'arity': 2, 'emptySlot': -1, 'template': 'the file \'%1$s\' landed before, and %2$s only grows, so its rows would be there twice: to land it again, give it an id of its own (--request)', 'slots': [], 'shape': 'TEMPLATE'},
+        {'arity': 2, 'emptySlot': -1, 'template': 'the file \'%1$s\' landed before, and %2$s only grows, so its rows would be there twice: to land it again, give it an id of its own (%3$s)', 'slots': [], 'shape': 'TEMPLATE', 'way': 'REQUEST', 'of': 1},
     ],
     'SNAPSHOT_EMPTY': [
-        {'arity': 1, 'emptySlot': -1, 'template': 'the snapshot of %1$s is empty: say that it may be (--may-be-empty %1$s)', 'slots': [], 'shape': 'TEMPLATE'},
+        {'arity': 1, 'emptySlot': -1, 'template': 'the snapshot of %1$s is empty: say that it may be (%2$s)', 'slots': [], 'shape': 'TEMPLATE', 'way': 'MAY_BE_EMPTY', 'of': 0},
         {'arity': 2, 'emptySlot': -1, 'template': 'the snapshot of %1$s is empty, and only its rows say its day (%2$s): a day with nothing in it lands where the delivery says the day (batchAttributesType)', 'slots': [], 'shape': 'TEMPLATE'},
     ],
     'SNAPSHOT_TOO_SMALL': [
-        {'arity': 4, 'emptySlot': -1, 'template': 'the snapshot of %1$s would leave %3$s of the %4$s rows it has now, and its ingest keeps at least %2$s: say that it may (--may-be-empty %1$s)', 'slots': [], 'shape': 'TEMPLATE'},
-        {'arity': 5, 'emptySlot': -1, 'template': 'the snapshot of %1$s would leave %4$s of the %5$s rows that the partitions it replaces (by %3$s) have now, and its ingest keeps at least %2$s: say that it may (--may-be-empty %1$s)', 'slots': [], 'shape': 'TEMPLATE'},
+        {'arity': 4, 'emptySlot': -1, 'template': 'the snapshot of %1$s would leave %3$s of the %4$s rows it has now, and its ingest keeps at least %2$s: say that it may (%5$s)', 'slots': [], 'shape': 'TEMPLATE', 'way': 'MAY_BE_EMPTY', 'of': 0},
+        {'arity': 5, 'emptySlot': -1, 'template': 'the snapshot of %1$s would leave %4$s of the %5$s rows that the partitions it replaces (by %3$s) have now, and its ingest keeps at least %2$s: say that it may (%6$s)', 'slots': [], 'shape': 'TEMPLATE', 'way': 'MAY_BE_EMPTY', 'of': 0},
     ],
     'FILE_LANDED_BEFORE': [
-        {'arity': 1, 'emptySlot': -1, 'template': 'the file for %1$s landed before, and its rows or how it is read have changed since: to land it again, give it an id of its own (--request)', 'slots': [], 'shape': 'TEMPLATE'},
+        {'arity': 1, 'emptySlot': -1, 'template': 'the file for %1$s landed before, and its rows or how it is read have changed since: to land it again, give it an id of its own (%2$s)', 'slots': [], 'shape': 'TEMPLATE', 'way': 'REQUEST', 'of': 0},
     ],
     'DEPLOYED_NAME_TAKEN': [
         {'arity': 2, 'emptySlot': -1, 'template': 'the access point %1$s is deployed as %2$s, and something of that name is there that legend-lite did not deploy for it: it is left as it was', 'slots': [], 'shape': 'TEMPLATE'},
@@ -360,8 +360,4 @@ RAISE_FORMS: dict[str, list[dict[str, object]]] = {
 
 # How many whole numbers a raise of a kind sends behind its site's token, after a comma each: its site's last
 # operands (sql.RaiseKind.counts). A kind that is not here sends none.
-RAISE_COUNTS: dict[str, int] = {'FILES_KEY_TWICE': 2, 'FILES_ROWS_DIFFER': 1, 'SNAPSHOT_TOO_SMALL': 2}
-
-# The kinds whose numbers are places, from 1, in the list a site has after its first operand (sql.RaiseKind.picks):
-# what is there is told in their place, and then the first.
-RAISE_PICKS: list[str] = ['FILES_KEY_TWICE']
+RAISE_COUNTS: dict[str, int] = {'FILES_ROWS_DIFFER': 1, 'SNAPSHOT_TOO_SMALL': 2}

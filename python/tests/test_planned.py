@@ -1525,7 +1525,7 @@ class ARaiseIsWorded(unittest.TestCase):
                     refusal.sqlstate, refusal.errno = case.get("sqlstate"), case.get("number")
                     self.assertEqual(refused_words(refusal, fixture["statement"]), case["words"])
                     continue
-                self.assertEqual(case["message"] if said is None else said, case["words"])
+                self.assertEqual(case["message"] if said is None else said, case.get("python", case["words"]))
                 self.assertEqual(raised_kind(case["message"], fixture["statement"]), case.get("kind"))
 
     def test_a_token_its_statement_does_not_declare_is_refused_by_name(self):

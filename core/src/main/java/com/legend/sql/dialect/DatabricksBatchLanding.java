@@ -246,7 +246,7 @@ final class DatabricksBatchLanding extends LandingInOneText {
     /** {@inheritDoc} Nowhere: it reads a file by its address alone. */
     @Override
     public String place(Sent file) {
-        throw new IllegalArgumentException("the file " + file.file().name() + " is handed to the load: Databricks reads one"
+        throw new IllegalArgumentException("the file " + file.file().name().only() + " is handed to the load: Databricks reads one"
                 + " by its address, and lite sends it none");
     }
 
