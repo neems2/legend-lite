@@ -21,6 +21,9 @@ class OnAFile(teams.Teams):
     def give(self, team, product, views, functions, to):
         pass
 
+    def give_past(self, team, product, function, to):
+        pass
+
     def test_a_product_over_a_function_that_an_earlier_lite_deployed(self):
         self.all_there()
         # its text calls its rows as any statement of that lite did

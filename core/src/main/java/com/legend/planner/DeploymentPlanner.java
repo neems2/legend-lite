@@ -412,11 +412,14 @@ public final class DeploymentPlanner {
      * @param accessPoint whether it is an access point
      * @param view        whether it is a materialized view, which a refresh lands and no file is loaded into
      * @param businessDates whether its rows say the days they hold for, so that a reader may ask it for one
+     * @param asOf        of each deployment that a page reads an access point's history on, the dates it may be asked as of
+     *                    there, by the names its second form gives them; none where it is read live, since a live target
+     *                    keeps no version of a row but its last
      * @param on          the deployments a page reads it on: live, or, of one that keeps history alone, its history
      * @param why         why there is none; null where there is one
      */
     public record Table(String of, String name, boolean accessPoint, boolean view, boolean businessDates,
-            List<String> on, @com.legend.base.Nullable String why) {
+            Map<String, List<String>> asOf, List<String> on, @com.legend.base.Nullable String why) {
     }
 
     /** Every dataset and access point of the model, each with the deployments that hold it live: those that load every
@@ -432,11 +435,12 @@ public final class DeploymentPlanner {
         model.deployments().toList().forEach(d -> deployments.put(d.qualifiedName(), landed(ctx, d.qualifiedName())));
         List<Table> tables = new ArrayList<>();
         model.ingests().toList().forEach(i -> i.ingest().datasets().forEach(d -> tables.add(table(ctx,
-                i.qualifiedName(), d.name(), false, i.keepsBusinessDates(d),
+                i.qualifiedName(), d.name(), false, i.keepsBusinessDates(d), history -> List.of(),
                 new DataProducts.Read(java.util.Set.of(new DataProducts.Dataset(i.qualifiedName(), d.name())), List.of(),
                         java.util.Set.of(), null), null, null, deployments))));
         model.dataProducts().toList().forEach(p -> p.dataProduct().accessPointGroups().forEach(g -> g.accessPoints()
                 .forEach(ap -> tables.add(table(ctx, p.qualifiedName(), ap.id(), true, false,
+                        history -> AccessPointPlanner.dates(ctx, history.databaseType(), p.qualifiedName(), ap),
                         DataProducts.whole(ctx, null, p, ap), ap.targetEnvironment(), deployment ->
                                 DataProducts.whole(ctx, deployment, p, ap), deployments)))));
         return tables;
@@ -445,7 +449,8 @@ public final class DeploymentPlanner {
     /** {@code read}: what it reads, down to the last table; {@code deployed}: what a deployment that deploys its product lands
      *  for it, null for a dataset. */
     private static Table table(ModelContext ctx, String of, String name, boolean accessPoint, boolean businessDates,
-            DataProducts.Read read, @com.legend.base.Nullable String target,
+            java.util.function.Function<ConnectionDefinition, List<String>> asOf, DataProducts.Read read,
+            @com.legend.base.Nullable String target,
             java.util.function.@com.legend.base.Nullable Function<String, DataProducts.Read> deployed,
             Map<String, Landed> deployments) {
         List<String> on = new ArrayList<>();
@@ -506,7 +511,15 @@ public final class DeploymentPlanner {
         }
         boolean view = !accessPoint && read.datasets().stream().allMatch(d -> deployments.values().stream()
                 .anyMatch(landed -> landed.views().contains(d)));
-        return new Table(of, name, accessPoint, view, businessDates, on, on.isEmpty() ? String.join("; ", why) : null);
+        Map<String, List<String>> dates = new LinkedHashMap<>();
+        for (String deployment : on) {
+            ConnectionDefinition history = openedHistory(ctx, deployment, Databases.OPENED_FROM_A_PAGE);
+            List<String> its = history == null ? List.of() : asOf.apply(history);
+            if (!its.isEmpty()) {
+                dates.put(deployment, its);
+            }
+        }
+        return new Table(of, name, accessPoint, view, businessDates, dates, on, on.isEmpty() ? String.join("; ", why) : null);
     }
 
     /** The connection a page reads {@code deployment}'s tables on from its history: it has no live target, and its

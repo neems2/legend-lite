@@ -295,6 +295,7 @@ public enum OrderView {
                         .TypedPropertyAccess
                 || s instanceof com.legend.compiler.spec.typed.TypedCast
                 || s instanceof com.legend.compiler.spec.typed.TypedFrom
+                || s instanceof com.legend.compiler.spec.typed.TypedAsItStood
                 || s instanceof com.legend.compiler.spec.typed.TypedNavigate
                 || s instanceof com.legend.compiler.spec.typed
                         .TypedMilestonedAccess) {

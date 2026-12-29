@@ -147,33 +147,54 @@ public final class DataProducts {
         return Optional.of(planned(ctx, deployment, view.name(), view.function())).filter(read -> read.refused() == null);
     }
 
-    /** What each function planned so far reads, by its deployment and its name. */
+    /** Each function planned so far, by its deployment and its name. */
     private static final class Planned {
-        private final Map<String, Read> reads = new ConcurrentHashMap<>();
+        private final Map<String, Plan> plans = new ConcurrentHashMap<>();
+    }
+
+    /** What a function reads, and {@code body}, what it is once it stands on the tables it reads: empty where lite refuses to
+     *  plan it. */
+    private record Plan(Read read, List<TypedSpec> body) {
+    }
+
+    /** The query of {@code product}'s access point {@code ap} once it stands on the tables it reads; empty where lite refuses
+     *  to plan it. */
+    static List<TypedSpec> onItsTables(ModelContext ctx, String product, Protocol.PLakehouseAccessPoint ap) {
+        return plan(ctx, null, product + "." + ap.id(), ap.func()).body();
     }
 
     /** What {@code function}, {@code name}'s, reads, typed, so that each call is of the overload it runs, and planned as
      *  far as the tables that each class and view it reads stands on: once a model and a deployment. */
     private static Read planned(ModelContext ctx, @Nullable String deployment, String name, LambdaFunction function) {
-        Map<String, Read> known = ctx.derived(Planned.class, c -> new Planned()).reads;
-        Read planned = known.get(deployment + " " + name);
+        return plan(ctx, deployment, name, function).read();
+    }
+
+    /** {@code read}, of another team's product on {@code deployment}: as it is deployed there, where it is. */
+    private static TypedSpec another(ModelContext ctx, com.legend.compiler.spec.typed.TypedAccessPointRead read, String deployment) {
+        TypedSpec deployed = DeploymentPlanner.deployerOf(ctx, read.product(), deployment) == null ? null
+                : AccessPointPlanner.asDeployed(ctx, read, deployment);
+        return deployed == null ? AccessPointReads.elsewhere(read) : deployed;
+    }
+
+    private static Plan plan(ModelContext ctx, @Nullable String deployment, String name, LambdaFunction function) {
+        Map<String, Plan> known = ctx.derived(Planned.class, c -> new Planned()).plans;
+        Plan planned = known.get(deployment + " " + name);
         if (planned == null) {
             try {
-                planned = new Read();
-                Set<String> products = planned.products();
-                for (TypedTableReference t : CrossStoreGuard.tables(ProductStatements.resolved(Compiler.queryResolved(
-                        ctx, function), read -> {
-                            if (enters(ctx, deployment).test(read.product())) {
-                                return null;
-                            }
-                            products.add(read.product() + "." + read.accessPoint());
-                            return AccessPointReads.elsewhere(read);
-                        }))) {
-                    land(ctx, t.connectedStore(), t.historyOf() != null ? t.historyOf() : t.table(), planned);
+                Read reads = new Read();
+                planned = new Plan(reads, ProductStatements.resolved(Compiler.queryResolved(ctx, function), read -> {
+                    if (enters(ctx, deployment).test(read.product())) {
+                        return null;
+                    }
+                    reads.products().add(read.product() + "." + read.accessPoint());
+                    return another(ctx, read, java.util.Objects.requireNonNull(deployment));
+                }));
+                for (TypedTableReference t : CrossStoreGuard.tables(planned.body())) {
+                    land(ctx, t.connectedStore(), t.historyOf() != null ? t.historyOf() : t.table(), planned.read());
                 }
             } catch (RuntimeException | StackOverflowError refused) {
-                planned = new Read(Set.of(), List.of(), Set.of(), refused.getMessage() != null ? refused.getMessage()
-                        : refused.getClass().getSimpleName());
+                planned = new Plan(new Read(Set.of(), List.of(), Set.of(), refused.getMessage() != null ? refused.getMessage()
+                        : refused.getClass().getSimpleName()), List.of());
             }
             known.putIfAbsent(deployment + " " + name, planned);
         }

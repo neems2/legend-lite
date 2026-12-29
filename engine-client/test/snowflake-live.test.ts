@@ -200,8 +200,9 @@ describe("a page's commands on a Snowflake account", () => {
     await asked(`CREATE OR REPLACE VIEW ${OWN}__RISK.TRADES AS SELECT 1 AS X`);
     await assert.rejects(deploy(), (e: Error) => e.message.startsWith(`the access point ${OWN}::Risk.trades is deployed as ${OWN.toUpperCase()}__RISK.TRADES, and something of that name is there`));
     await asked(`DROP VIEW ${OWN}__RISK.TRADES`);
-    assert.deepEqual((await deploy()).rows, [[`${OWN}::Desk.symbols`, `${OWN.toUpperCase()}__DESK.SYMBOLS`, 'view'],
-      [`${OWN}::Desk.held`, `${OWN.toUpperCase()}__DESK.HELD`, 'function'], [`${OWN}::Risk.trades`, `${OWN.toUpperCase()}__RISK.TRADES`, 'view']]);
+    const [desk, risk] = [`${OWN.toUpperCase()}__DESK`, `${OWN.toUpperCase()}__RISK`];
+    assert.deepEqual((await deploy()).rows, [[`${OWN}::Desk.symbols`, `${desk}.SYMBOLS`, 'view', `${desk}.SYMBOLS_AS_OF`],
+      [`${OWN}::Desk.held`, `${desk}.HELD`, 'function', `${desk}.HELD_AS_OF`], [`${OWN}::Risk.trades`, `${risk}.TRADES`, 'view', `${risk}.TRADES_AS_OF`]]);
     assert.deepEqual(await asked(`SELECT SYMBOL, QTY FROM ${OWN}__DESK.SYMBOLS ORDER BY 1`), [['AAPL', '11'], ['MSFT', '5']]);
     assert.deepEqual(await asked(`SELECT QTY FROM TABLE(${OWN}__DESK.HELD('AAPL'))`), [['11']]);
   });
@@ -212,7 +213,7 @@ describe("a page's commands on a Snowflake account", () => {
       const read = `#P{${OWN}::Desk.${point}}#`;
       for (const [text, values] of [[`|${read}->select(~[ID])`, {}], [`|${read}->select(~[ID])->extend(~[DAY: t|'2026-12-01'->parseDate()])`, {}], [`{n: Integer[1]|${read}->filter(t|$t.QTY > $n)}`, { n: 1 }]] as const) {
         const said = await runsOnSnowflake(on, planner).queryRun(its, await planner.queryParse(text), `${OWN}::OnSnowflake`, values).then(() => 'answered', (e: Error) => e.message);
-        const begins = `${OWN}::Desk.${point.replace(/\(.*/, '')} (${OWN.toUpperCase()}__DESK.${deployed}) is not there as this model has it, or this account may not read it: deploy ${OWN}::OnSnowflake first, or ask for access to it. The database says: SQL compilation error:`;
+        const begins = `${OWN}::Desk.${point.replace(/\(.*/, '')} (${OWN.toUpperCase()}__DESK.${deployed}) is not there as this model has it, or this account may not read it: deploy ${OWN}::OnSnowflake first, and read what its answer says of it, or ask for access to it. The database says: SQL compilation error:`;
         assert.ok(said.startsWith(begins), `${text}: ${said}`);
       }
     });

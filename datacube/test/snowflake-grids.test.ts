@@ -98,7 +98,7 @@ describe("a grid's rows straight from Snowflake", () => {
     const said = "SQL compilation error:\nObject 'LAKE.DESK__DESK.TRADE' does not exist or not authorized.";
     answers = [json({ access_token: 'given' }), json({ code: '002003', message: said }, 422)];
     const message = 'desk::Desk.trade (DESK__DESK.TRADE)'
-      + ` is not there as this model has it, or this account may not read it: deploy desk::OnCloud first, or ask for access to it. The database says: ${said}`;
+      + ` is not there as this model has it, or this account may not read it: deploy desk::OnCloud first, and read what its answer says of it, or ask for access to it. The database says: ${said}`;
     await assert.rejects(grid.runner.host.planAndRun(query, 1), { name: 'QueryFailure', message });
     // in words that no site of the statement was told by
     assert.equal(await neverLanded(new Error(said), module, MODEL, 'desk::OnCloud'), undefined);
@@ -125,7 +125,7 @@ describe("a grid's rows straight from Snowflake", () => {
           + "(at line {1}, position {2}).\`.replace('{1}', LINES[i])' position 4\nstackstrace: \nSYSTEM$MULTISTMT line: 10" }, 422)();
       });
       await assert.rejects(grid.runner.host.planAndRun(query, 1), { name: 'QueryFailure', message: 'desk::Desk.trade (DESK__DESK.TRADE)'
-        + ` is not there as this model has it, or this account may not read it: deploy desk::OnCloud first, or ask for access to it. The database says: ${own}` });
+        + ` is not there as this model has it, or this account may not read it: deploy desk::OnCloud first, and read what its answer says of it, or ask for access to it. The database says: ${own}` });
     }
   });
 

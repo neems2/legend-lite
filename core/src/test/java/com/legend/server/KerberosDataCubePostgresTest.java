@@ -400,7 +400,7 @@ class KerberosDataCubePostgresTest {
                     "desk::Stock.STOCK has no table yet: deploy desk::Fresh first."));
             String none = does(hers, "open", "tables", fresh, "desk::StockDesk::now", List.of("ID"));
             assertTrue(none.contains("desk::StockDesk.now (desk__stockdesk.now) is not there as this model has it: deploy"
-                    + " desk::Fresh first. The database says: "), none);
+                    + " desk::Fresh first, and read what its answer says of it. The database says: "), none);
             assertEquals("[\"now is deployed\"]", deploys(hers, fresh));
             assertEquals("[\"STOCK: batch 1 landed. Rows: 4 read, 4 added, 0 changed, 0 ended.\",\"HELD: batch 1 landed. Rows: 4 read,"
                     + " 4 added, 0 changed, 0 ended.\"]", does(hers, "asks", fresh, "Load a file\u2026",

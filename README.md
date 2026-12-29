@@ -320,7 +320,7 @@ On Postgres an administrator first runs this once in the database, `deployer` be
 
 ```sql
 GRANT CREATE, TEMP ON DATABASE desk TO deployer;
--- else Postgres lets everybody call each function deployed, and a deploy that has one is refused
+-- else Postgres lets everybody call each new function: a deploy that has one is refused, and no access point gets its past
 ALTER DEFAULT PRIVILEGES FOR ROLE deployer REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 ```
 
@@ -393,7 +393,7 @@ renamed or of another type: such a change is an access point of its own. A new c
 Postgres and Snowflake each deployed one keeps its place in the view and the new one goes last, and on DuckDB they stand as
 the model gives them. Where nobody uses it yet, its owner may choose to drop it instead, by the statement that the refusal
 gives, and deploy again; whoever read it has to be given the right again. A model that is newer than what is deployed is
-told so: "... is not there as this model has it: deploy trades::OnPostgres first".
+told so: "... is not there as this model has it: deploy trades::OnPostgres first, and read what its answer says of it".
 
 After the first deploy an administrator, or your entitlements service, says who may read, on Postgres and Snowflake; what
 they give stays when it is deployed again:
@@ -416,6 +416,12 @@ Its `refresh` lands nothing where the other team has landed nothing and changed 
 read. A deploy that would close a circle of teams is refused.
 
 `java -jar server_deploy.jar deploy --help` says the rest: what is refused, and who may read.
+
+**Beside each it puts its past:** a function of the same name and `_as_of`, which gives the rows as they were known at a time,
+in UTC. A query asks it as `#P{trades::Desk.positions_as_of(%2026-12-01T18:00:00)}#`, `%latest` standing for now; a class with
+dates over the product asks it by itself. An access point that asks for the latest business day (`asOf(%latest)`) takes the
+day too: `positions_as_of(%2026-12-01T18:00:00, %2026-11-30)`. It is given to people separately, since it shows what was
+corrected since, and it gains a column when its access point does.
 
 **Check a data quality rule** over what has landed, or over any table the rule's query reads:
 

@@ -978,22 +978,26 @@
             [
               "feed::desk.trades",
               "feed__desk.trades",
-              "view"
+              "view",
+              "feed__desk.trades_as_of"
             ],
             [
               "feed::desk.trades_of",
               "feed__desk.trades_of",
-              "function"
+              "function",
+              "feed__desk.trades_of_as_of"
             ],
             [
               "feed::desk.refreshed",
               "feed__desk.refreshed",
-              "view"
+              "view",
+              "none: it says how the access points stand now"
             ],
             [
               "feed::desk.refreshed_from",
               "feed__desk.refreshed_from",
-              "view"
+              "view",
+              "none: it says how the access points stand now"
             ]
           ],
           "tables": [
@@ -4296,22 +4300,26 @@
             [
               "feed::desk.trades",
               "feed__desk.trades",
-              "view"
+              "view",
+              "feed__desk.trades_as_of"
             ],
             [
               "feed::desk.trades_of",
               "feed__desk.trades_of",
-              "function"
+              "function",
+              "feed__desk.trades_of_as_of"
             ],
             [
               "feed::desk.refreshed",
               "feed__desk.refreshed",
-              "view"
+              "view",
+              "none: it says how the access points stand now"
             ],
             [
               "feed::desk.refreshed_from",
               "feed__desk.refreshed_from",
-              "view"
+              "view",
+              "none: it says how the access points stand now"
             ]
           ],
           "tables": [
@@ -4384,22 +4392,26 @@
             [
               "feed::desk.trades",
               "feed__desk.trades",
-              "view"
+              "view",
+              "feed__desk.trades_as_of"
             ],
             [
               "feed::desk.trades_of",
               "feed__desk.trades_of",
-              "function"
+              "function",
+              "feed__desk.trades_of_as_of"
             ],
             [
               "feed::desk.refreshed",
               "feed__desk.refreshed",
-              "view"
+              "view",
+              "none: it says how the access points stand now"
             ],
             [
               "feed::desk.refreshed_from",
               "feed__desk.refreshed_from",
-              "view"
+              "view",
+              "none: it says how the access points stand now"
             ]
           ],
           "tables": [

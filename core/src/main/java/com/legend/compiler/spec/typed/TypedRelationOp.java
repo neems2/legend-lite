@@ -29,6 +29,7 @@ public sealed interface TypedRelationOp extends TypedSpec permits
         TypedExtendAgg,
         TypedRename,
         TypedRecurse,
+        TypedAsItStood,
         TypedSelect {
 
     /** The relation this operator reads. */

@@ -36,7 +36,7 @@ import java.util.stream.IntStream;
 public abstract class DeployedViews {
 
     /** The answer's columns. */
-    public static final List<String> ANSWER = List.of("access_point", "name", "kind");
+    public static final List<String> ANSWER = List.of("access_point", "name", "kind", "past");
 
     final AnsiSqlRenderer dialect;
 
@@ -44,14 +44,24 @@ public abstract class DeployedViews {
         this.dialect = dialect;
     }
 
-    /** One the model makes: its access point's path, and its text, whose names are bare ones. */
-    public record Made(String path, SqlDdl.Kept text) {
+    /** One the model makes: its access point's path, and its text, whose names are bare ones; {@code now}: of the function that
+     *  gives an access point's past, the view or the function that gives its rows now. */
+    public record Made(String path, SqlDdl.Kept text, @Nullable Made now) {
+        public Made(String path, SqlDdl.Kept text) {
+            this(path, text, null);
+        }
+
         String schema() {
             return text.schema();
         }
 
         String name() {
             return text.name();
+        }
+
+        /** The past of this one among {@code made}, or null where it has none. */
+        @Nullable Made past(List<Made> made) {
+            return made.stream().filter(m -> equals(m.now())).findFirst().orElse(null);
         }
 
         /** Its parameters, or null for a view. */
@@ -155,13 +165,14 @@ public abstract class DeployedViews {
     }
 
     /** The statement that answers {@link #ANSWER}: a row for each of {@code made} and of {@code unmade}, in their
-     *  order, and for each of {@code behind} that is, then one for each view and function {@code schemas} hold whose
-     *  comment ends in the mark of an access point that is none of {@code made}'s, which no deploy makes any more, and one
-     *  for each table there, or in a schema that one of {@code tables} is in, that none of those is. {@code schemas}: every
-     *  deployed product's, one that holds nothing made here too, which the database may not have. {@code tables}: every one
-     *  a load or a refresh lands in, its schema said. */
-    public abstract String answer(List<Made> made, List<Unmade> unmade, List<Behind> behind, List<String> schemas,
-            List<SqlDdl.CreateTable> tables);
+     *  order, the past of each access point beside it, or why it has none ({@code noPast}, by its path), and for each of
+     *  {@code behind} that is, then one for each view and function {@code schemas} hold whose comment ends in the mark of an
+     *  access point that is none of {@code made}'s, which no deploy makes any more, and one for each table there, or in a
+     *  schema that one of {@code tables} is in, that none of those is. {@code schemas}: every deployed product's, one that
+     *  holds nothing made here too, which the database may not have. {@code tables}: every one a load or a refresh lands in,
+     *  its schema said. */
+    public abstract String answer(List<Made> made, Map<String, String> noPast, List<Unmade> unmade, List<Behind> behind,
+            List<String> schemas, List<SqlDdl.CreateTable> tables);
 
     // ---- what the three share
 
@@ -190,20 +201,33 @@ public abstract class DeployedViews {
         List<String> functions = made.stream().filter(m -> m.parameters() != null).map(this::named).toList();
         String every = "DROP FUNCTION " + (functions.size() > 1 ? "IF EXISTS " : "") + String.join(", ", functions);
         return made.stream().map(m -> {
-            boolean view = m.parameters() == null;
-            String otherwise = dropped(m, null);
-            return new Its(m.path(), heldName(m), m.kind(), m.text().answers(), view ? viewDropped(m) : dropped(m, called(m)),
-                    view ? otherwise : viewDropped(m), otherwise, every);
+            Made past = m.past(made);
+            // a change that both forms of an access point show is told once, with what takes both away
+            String both = m.now() == null ? "" : dropped(m.now(), IF_THERE) + "; ";
+            String its = past == null ? "" : "; " + functionDropped(past, called(past), IF_THERE);
+            String itsOther = past == null ? "" : "; " + functionDropped(past, null, IF_THERE);
+            String view = viewDropped(m, "");
+            String function = functionDropped(m, null, "");
+            return new Its(m.now() == null ? m.path() : m.now().path(), heldName(m), m.kind(), m.text().answers(), both + dropped(m,
+                    "") + its, (m.parameters() == null ? function : view) + itsOther, function + itsOther, every);
         }).toList();
     }
 
-    private String viewDropped(Made made) {
-        return "DROP VIEW " + named(made);
+    /** How a statement that takes away what may not be there says so. */
+    private static final String IF_THERE = "IF EXISTS ";
+
+    private String dropped(Made made, String ifThere) {
+        return made.parameters() == null ? viewDropped(made, ifThere) : functionDropped(made, called(made), ifThere);
+    }
+
+    private String viewDropped(Made made, String ifThere) {
+        return "DROP VIEW " + ifThere + named(made);
     }
 
     /** The statements by which whoever owns {@code made}'s function takes it away, with all that lite made for it; {@code
-     *  called}: its name with its parameters' types, or null where the one that is there takes others, which no plan knows. */
-    abstract String dropped(Made made, @Nullable String called);
+     *  called}: its name with its parameters' types, or null where the one that is there takes others, which no plan knows;
+     *  {@code ifThere}: what each says where it may not be there. */
+    abstract String functionDropped(Made made, @Nullable String called, String ifThere);
 
     /** The function {@code made} as the database tells it from others of its name: by its parameters' types. */
     final String called(Made made) {
@@ -323,13 +347,17 @@ public abstract class DeployedViews {
         return new ArrayList<>(made.stream().map(Made::schema).collect(Collectors.toCollection(LinkedHashSet::new)));
     }
 
-    /** The rows of what the model itself has, each a SELECT of an order and {@link #ANSWER}'s three, their columns named by
+    /** The rows of what the model itself has, each a SELECT of an order and {@link #ANSWER}'s four, their columns named by
      *  {@code column}. */
-    final List<String> known(List<Made> made, List<Unmade> unmade, List<Behind> behind,
+    final List<String> known(List<Made> made, Map<String, String> noPast, List<Unmade> unmade, List<Behind> behind,
             java.util.function.UnaryOperator<String> column) {
         List<String> rows = new ArrayList<>();
         for (Made m : made) {
-            rows.add(row(rows.size(), literal(m.path()), literal(heldName(m)), literal(m.kind()), column));
+            if (m.now() == null) {
+                Made past = m.past(made);
+                rows.add(row(Integer.toString(rows.size()), literal(m.path()), literal(heldName(m)), literal(m.kind()), past == null ? literal(NONE
+                        + noPast.get(m.path())) : pastSaid(past), column));
+            }
         }
         for (Unmade u : unmade) {
             rows.add(row(rows.size(), orNull(u.path()), orNull(u.name()), literal(u.kind()), column));
@@ -339,6 +367,15 @@ public abstract class DeployedViews {
                     .renderInline(b.changed()) + ")");
         }
         return rows;
+    }
+
+    /** How the answer begins to say why an access point has no past. */
+    static final String NONE = "none: ";
+
+    /** What the answer says of {@code past}, the function that gives an access point's: its name, or, where its database has
+     *  made none, why, after {@link #NONE}. */
+    String pastSaid(Made past) {
+        return literal(heldName(past));
     }
 
     private String orNull(@Nullable String text) {
@@ -351,8 +388,22 @@ public abstract class DeployedViews {
     /** What a row of the answer selects; {@code column}: how its columns are named. */
     static String row(int order, String path, String name, String kind,
             java.util.function.UnaryOperator<String> column) {
-        return "SELECT " + order + " AS " + column.apply("ord") + ", " + path + " AS " + column.apply(ANSWER.get(0)) + ", "
-                + name + " AS " + column.apply(ANSWER.get(1)) + ", " + kind + " AS " + column.apply(ANSWER.get(2));
+        return row(Integer.toString(order), path, name, kind, "NULL", column);
+    }
+
+    /** {@code order}, as each value, an expression. */
+    static String row(String order, String path, String name, String kind, String past,
+            java.util.function.UnaryOperator<String> column) {
+        List<String> values = List.of(path, name, kind, past);
+        return "SELECT " + order + " AS " + column.apply("ord") + java.util.stream.IntStream.range(0, values.size()).mapToObj(i -> ", "
+                + values.get(i) + " AS " + column.apply(ANSWER.get(i))).collect(Collectors.joining());
+    }
+
+    /** The answer of {@code rows}, in their order. */
+    static String answered(List<String> rows, java.util.function.UnaryOperator<String> column) {
+        return "SELECT " + ANSWER.stream().map(c -> "a." + column.apply(c)).collect(Collectors.joining(", ")) + " FROM ("
+                + String.join(" UNION ALL ", rows) + ") AS a ORDER BY a." + column.apply("ord") + ", a."
+                + column.apply(ANSWER.get(1));
     }
 
     /** {@code made}'s paths, as a list of literals. */

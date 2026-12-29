@@ -6,6 +6,7 @@ worked out by hand."""
 import datetime
 import tempfile
 import threading
+import time
 import unittest
 from collections.abc import Mapping
 from decimal import Decimal
@@ -196,6 +197,10 @@ class Teams(unittest.TestCase):
         """``team`` gives ``to`` its deployed ``product``: these views and functions of it, and nothing else."""
         raise NotImplementedError
 
+    def give_past(self, team, product, function, to):
+        """``team`` gives ``to`` the function that says what an access point of its product was known to give at a time."""
+        raise NotImplementedError
+
     def model(self, *edits):
         text = MODEL.format(o=self.own, c=self.connection(), **self.schemas)
         for before, after in edits:
@@ -317,14 +322,20 @@ class Teams(unittest.TestCase):
     def test_a_class_with_dates_reads_a_product_that_is_itself_written_over_one(self):
         self.all_there()
         self.give("desk", "desk::Book", ["known"], [], to="risk")
+        self.give_past("desk", "desk::Book", "known_as_of", to="risk")
+        # a second apart from either load, whatever the database's clock says beside this one's
+        time.sleep(2)
+        before = datetime.datetime.now(datetime.UTC)
+        time.sleep(2)
         # t1 is corrected, t4 is gone and t5 is new
         self.load("desk", "Trades", "TRADE", "ID,SYMBOL,QTY\nt1,AAPL,60\nt2,AAPL,-30\nt3,MSFT,50\nt5,TSLA,7\n")
         shown = "|@desk::Shown.all(%latest)->project(~[id: x|$x.id, qty: x|$x.qty])->sort(ascending(~id))"
         shown += "->withMapping(@desk::Known)"
+        then = [("t1", 100), ("t2", -30), ("t3", 50), ("t4", 10)]
         for team in ("desk", "risk"):
             self.assertEqual(self.ask(team, shown), [("t1", 60), ("t2", -30), ("t3", 50), ("t5", 7)])
-            past = shown.replace("%latest", f"%{datetime.date(2026, 12, 1)}")
-            self.refused(["a class with a date is not read yet from @desk::Book.known"], self.ask, team, past)
+            self.assertEqual(self.ask(team, shown.replace("%latest", f"%{before:%Y-%m-%dT%H:%M:%S}")), then)
+            self.assertEqual(self.ask(team, shown.replace("%latest", "%2026-12-01")), [])
 
     def shared(self):
         """The desk's product is RISK's to read, and RISK's is FINANCE's, each with what says when it was refreshed."""

@@ -301,7 +301,7 @@ try {
     await holds('class', 'models', /The shop: Fills/, 'shop::Fill', ['id', 'qty']);
     const refused = (point) => open('tables', /OnPostgres/, `shop::Desk::${point}`).then(says, (e) => e.message);
     for (const [point, why] of [
-      ['later', 'is not there as this model has it: deploy shop::OnPostgres first. The database says: relation "shop__desk.later" does not exist'],
+      ['later', 'is not there as this model has it: deploy shop::OnPostgres first, and read what its answer says of it. The database says: relation "shop__desk.later" does not exist'],
       ['closed', 'this account may not read shop::Desk.closed (shop__desk.closed): ask for access to it. The database says: permission denied for view closed']]) {
       const said = await refused(point);
       if (said.includes(why) && said.includes(`shop::Desk.${point} (shop__desk.${point})`)) ok(`shop::Desk::${point} is refused: ${said}`);

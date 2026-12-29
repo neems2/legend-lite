@@ -177,7 +177,7 @@ describe('what a Postgres behind DuckDB refuses, whose code DuckDB does not keep
       () => assert.fail('answered'), (e: unknown) => e as Error);
   };
   const LINE = "\n\n\nLINE 1: SELECT * FROM postgres_query('attached', 'SELECT * FROM...\n                      ^^^^";
-  const gone = 'p::Desk.big (p__desk.big) is not there as this model has it: deploy p::On first. The database says: ';
+  const gone = 'p::Desk.big (p__desk.big) is not there as this model has it: deploy p::On first, and read what its answer says of it. The database says: ';
   const shut = 'this account may not read p::Desk.big (p__desk.big): ask for access to it. The database says: ';
   for (const [says, code, before, words] of [
     [gone, 'SQL_BIND', 'Binder Error: Failed to prepare query', 'relation "p__desk.big" does not exist'],

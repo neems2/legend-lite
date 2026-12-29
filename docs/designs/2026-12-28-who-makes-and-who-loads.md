@@ -158,6 +158,10 @@ whole deploy by name, before anything is changed.
 | lite does not plan it yet | no: a gap of lite's own fails no compile | yes |
 | its database lands no views (BigQuery) | no | the view is left out, and the answer says so |
 
+What a view's rows ask for is said at compile whatever else is wrong with its deployment, but not where the history target
+itself cannot keep a history (there is none, it is in memory, or it is a database on which lite keeps none, as H2): there the
+deploy says it, once the target is mended.
+
 **What this costs, and what it does not do:**
 
 - **A compile in lite's edition writes the statement of each view that a deployment lands,** as its deploy does. A model of
