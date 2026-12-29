@@ -175,6 +175,19 @@ class DeployedViewByEditionTest {
         assertTrue(deployed(model).contains("the view t::Views.V gives a snapshot"));
     }
 
+    /** An assert that a view's function calls is told as the view is planned. */
+    @Test
+    void anAssertThatIsCalledIsTheDeploysToSay() {
+        String model = model("Ingest t::Views", "[ V( |t::checked() )" + KEPT + " ]", HISTORY, DUCKDB) + """
+                ###Pure
+                function t::checked(): meta::pure::metamodel::relation::Relation<(ID: String[1], N: Integer[0..1])>[1]
+                { assert(1 == 1, |'no'); #I{t::Feed.T}#->latest()->select(~[ID, N]); }
+                """;
+        assertEquals(List.of(), errors(model, Edition.LITE));
+        String said = deployed(model);
+        assertTrue(said.contains("the view t::Views.V is not landed on DuckDB: ") && said.contains("an assert in a query"), said);
+    }
+
     /** A name longer than Postgres keeps is told by its bytes, and another database keeps it. */
     @Test
     void whatOnlyItsDatabaseRefusesIsTheDeploysToSay() {

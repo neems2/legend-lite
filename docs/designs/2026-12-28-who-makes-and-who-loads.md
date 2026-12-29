@@ -237,8 +237,9 @@ And on Postgres 16, a view and a function that a reader may use, deployed again:
   with nothing changed. One with a product of columns that are not fixed does not compile.
 - No statement of a deploy's plan reads a row of an ingest's table.
 - *Added 2026-12-29:* load, grow, load, refresh and read, on every database that a deploy serves; each change that is refused,
-  refused by the deploy and by a load, with every table as it was; a load under way as its table grows; every line of the
-  table of views above.
+  refused by the deploy and by a load, with every table as it was; a load under way as its table grows. Of the table of
+  views above, each line that a compile says, said by the compile and by the deploy; and of the others, by the deploy alone,
+  an assert that is called, a class, a long name and what lite does not plan yet.
 - On every database: each change of point 3 that is refused, refused with nothing changed; each that is taken, taken with
   the reader's access as it was.
 - No statement of any plan of lite's gives or takes access (a guard over every dialect's deploy).
