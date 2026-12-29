@@ -48,7 +48,8 @@ final class DeployCommand {
             when its model has a new dataset or a new column. A table that is there keeps its rows and is given each column
             that the model has and it lacks, empty in the rows it holds. So a dataset's new column has to be optional; a
             materialized view's may be required, and its next refresh fills it. A column taken away, or of another type (a
-            longer text too), or another key is refused by name: such a dataset takes a new name. A table is never dropped.
+            longer text too, where the database keeps its length), or another key is refused by name: such a dataset takes a
+            new name. A table is never dropped.
             Then each access point becomes a view, or a function where it takes parameters, in a schema named for its data
             product (trades::Desk.positions is trades__desk.positions). It answers what legend-lite answers for
             #P{trades::Desk.positions}# on that deployment, and legend-lite's own reads do not use it.
