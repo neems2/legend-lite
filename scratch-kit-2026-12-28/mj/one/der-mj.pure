@@ -1,0 +1,31 @@
+###Pure
+Class m::P { n: String[0..1]; fk: Integer[0..1]; zk: Integer[0..1]; age() { $this.firm.id->toOne() }: Integer[1]; fkey() { $this.firm.id }: Integer[0..1]; zkey() { $this.zone.id }: Integer[0..1]; }
+Class m::F { n: String[0..1]; id: Integer[0..1]; }
+Class m::Z { n: String[0..1]; id: Integer[0..1]; }
+Class m::Q { n: String[0..1]; p: m::P[0..1]; }
+Association m::A { firm: m::F[0..1]; staff: m::P[*]; }
+Association m::PZ { zone: m::Z[0..1]; people: m::P[*]; }
+
+###Relational
+Database m::DB ( Table P1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20), K1 INTEGER, Z1 INTEGER) Table F1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20), K1 INTEGER, Z1 INTEGER) Table Z1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20), K1 INTEGER) Table PC (ID INTEGER PRIMARY KEY, CODE INTEGER) Table FC (ID INTEGER PRIMARY KEY, CODE INTEGER) Table Q1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20), K1 INTEGER) Join QP (Q1.K1 = P1.ID) Join JP (P1.ID = PC.ID) Join JF (F1.ID = FC.ID) )
+###Connection
+RelationalDatabaseConnection m::Conn { store: m::DB; type: DuckDB; specification: DuckDB { path: ''; }; auth: Test; }
+###Runtime
+Runtime m::RT { mappings: [m::M]; connections: [m::DB: [c: m::Conn]]; }
+###Mapping
+Mapping m::M
+(
+  *m::P[p1]: Relational { ~mainTable [m::DB] P1  n: [m::DB] P1.N1, fk: [m::DB] P1.K1, zk: [m::DB] P1.Z1 }
+  *m::F[f1]: Relational { ~mainTable [m::DB] F1  n: [m::DB] F1.N1, id: [m::DB] F1.K1 }
+  *m::Q[q1]: Relational { ~mainTable [m::DB] Q1  n: [m::DB] Q1.N1, p: [m::DB] @QP }
+  *m::Z[z1]: Relational { ~mainTable [m::DB] Z1  n: [m::DB] Z1.N1, id: [m::DB] Z1.K1 }
+  m::PZ: ModelJoin { {zone: m::Z[1], people: m::P[1] | $people.zk == $zone.id} }
+  m::A: ModelJoin { {firm: m::F[1], staff: m::P[1] | $staff.zkey() == $firm.id} }
+)
+//? |m::P.all()->project(~[n: x|$x.n, f: x|$x.firm.n])
+//? |m::F.all()->project(~[n: x|$x.n, f: x|$x.staff.n])
+//? |m::P.all()->filter(x|$x.firm->isNotEmpty())->project(~[n: x|$x.n])
+//? |m::Z.all()->project(~[n: x|$x.n, c: x|$x.people->count()])
+//? |m::P.all()->graphFetch(#{m::P{n, firm{n}}}#)->serialize(#{m::P{n, firm{n}}}#)
+//? |m::P.all()->project(~[n: x|$x.n])
+//? |m::P.all().firm->project(~[n: x|$x.n])

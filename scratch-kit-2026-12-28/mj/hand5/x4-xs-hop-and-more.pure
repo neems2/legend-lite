@@ -1,0 +1,31 @@
+###Pure
+Class m::P { n: String[0..1]; fk: Integer[0..1]; }
+Class m::F { n: String[0..1]; id: Integer[0..1]; }
+Class m::Z { n: String[0..1]; id: Integer[0..1]; code: Integer[0..1]; }
+Association m::A { firm: m::F[0..1]; staff: m::P[*]; }
+Association m::PZ { zone: m::Z[0..1]; people: m::P[*]; }
+Association m::FZ { area: m::Z[0..1]; firms: m::F[*]; }
+
+###Relational
+Database m::DB ( Table P1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20), K1 INTEGER, Z1 INTEGER) Table F1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20), K1 INTEGER, Z1 INTEGER) Table Z1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20), K1 INTEGER, CODE INTEGER) )
+###Connection
+RelationalDatabaseConnection m::Conn { store: m::DB; type: DuckDB; specification: DuckDB { path: ''; }; auth: Test; }
+###Runtime
+Runtime m::RT { mappings: [m::M]; connections: [m::DB: [c: m::Conn]]; }
+###Mapping
+Mapping m::M
+(
+  *m::P[p1]: Relational { ~mainTable [m::DB] P1  n: [m::DB] P1.N1, fk: [m::DB] P1.K1, +zk: Integer[0..1]: [m::DB] P1.Z1 }
+  *m::F[f1]: Relational { ~mainTable [m::DB] F1  n: [m::DB] F1.N1, id: [m::DB] F1.K1, +zk: Integer[0..1]: [m::DB] F1.Z1 }
+  *m::Z[z1]: Relational { ~mainTable [m::DB] Z1  n: [m::DB] Z1.N1, id: [m::DB] Z1.K1, code: [m::DB] Z1.CODE }
+  m::PZ: XStore { zone[p1, z1]: $this.zk == $that.id, people[z1, p1]: $this.id == $that.zk }
+  m::FZ: XStore { area[f1, z1]: $this.zk == $that.id, firms[z1, f1]: $this.id == $that.zk }
+  m::A: XStore { firm[p1, f1]: ($this.fk == $that.id) && ($this.zone.code == $that.area.code), staff[f1, p1]: ($that.fk == $this.id) && ($that.zone.code == $this.area.code) }
+)
+
+//@ m::P.firm: SELECT p.N1, f.N1 FROM P1 p JOIN F1 f ON p.K1 = f.K1 AND (SELECT z.CODE FROM Z1 z WHERE z.K1 = p.Z1) = (SELECT z.CODE FROM Z1 z WHERE z.K1 = f.Z1)
+//@ m::F.staff: SELECT f.N1, p.N1 FROM P1 p JOIN F1 f ON p.K1 = f.K1 AND (SELECT z.CODE FROM Z1 z WHERE z.K1 = p.Z1) = (SELECT z.CODE FROM Z1 z WHERE z.K1 = f.Z1)
+//@ m::P.zone: SELECT p.N1, z.N1 FROM P1 p JOIN Z1 z ON p.Z1 = z.K1
+//@ m::Z.people: SELECT z.N1, p.N1 FROM P1 p JOIN Z1 z ON p.Z1 = z.K1
+//@ m::F.area: SELECT f.N1, z.N1 FROM F1 f JOIN Z1 z ON f.Z1 = z.K1
+//@ m::Z.firms: SELECT z.N1, f.N1 FROM F1 f JOIN Z1 z ON f.Z1 = z.K1

@@ -1,0 +1,23 @@
+###Pure
+Class m::P { n: String[0..1]; fk: Integer[0..1]; zone: m::Z[0..1]; }
+Class m::F { n: String[0..1]; id: Integer[0..1]; area: m::Z[0..1]; }
+Class m::Z { n: String[0..1]; id: Integer[0..1]; code: Integer[0..1]; }
+Association m::A { firm: m::F[0..1]; staff: m::P[*]; }
+
+###Relational
+Database m::DB ( Table P1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20), K1 INTEGER, Z1 INTEGER) Table F1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20), K1 INTEGER, Z1 INTEGER) Table Z1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20), K1 INTEGER, CODE INTEGER) Join PZ (P1.Z1 = Z1.K1) Join FZ (F1.Z1 = Z1.K1) )
+###Connection
+RelationalDatabaseConnection m::Conn { store: m::DB; type: DuckDB; specification: DuckDB { path: ''; }; auth: Test; }
+###Runtime
+Runtime m::RT { mappings: [m::M]; connections: [m::DB: [c: m::Conn]]; }
+###Mapping
+Mapping m::M
+(
+  *m::P[p1]: Relational { ~mainTable [m::DB] P1  n: [m::DB] P1.N1, fk: [m::DB] P1.K1, +zk: Integer[0..1]: [m::DB] P1.Z1, zone[z1]: [m::DB] @PZ }
+  *m::F[f1]: Relational { ~mainTable [m::DB] F1  n: [m::DB] F1.N1, id: [m::DB] F1.K1, +zk: Integer[0..1]: [m::DB] F1.Z1, area[z1]: [m::DB] @FZ }
+  *m::Z[z1]: Relational { ~mainTable [m::DB] Z1  n: [m::DB] Z1.N1, id: [m::DB] Z1.K1, code: [m::DB] Z1.CODE }
+  m::A: XStore { firm[p1, f1]: $this.zone.code == $that.id, staff[f1, p1]: $that.zone.code == $this.id }
+)
+
+//@ m::P.firm: SELECT p.N1, f.N1 FROM P1 p JOIN F1 f ON (SELECT z.CODE FROM Z1 z WHERE z.K1 = p.Z1) = f.K1
+//@ m::F.staff: SELECT f.N1, p.N1 FROM P1 p JOIN F1 f ON (SELECT z.CODE FROM Z1 z WHERE z.K1 = p.Z1) = f.K1

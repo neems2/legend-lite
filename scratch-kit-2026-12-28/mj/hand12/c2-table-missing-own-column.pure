@@ -1,0 +1,17 @@
+###Pure
+Class m::P { n: String[0..1]; fk: Integer[0..1]; }
+Class m::F { n: String[0..1]; }
+Association m::A { firm: m::F[0..1]; staff: m::P[*]; }
+###Relational
+Database m::DB ( Table P1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20), K1 INTEGER, Z1 INTEGER) Table F1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20), K1 INTEGER, Z1 INTEGER)  )
+###Connection
+RelationalDatabaseConnection m::Conn { store: m::DB; type: DuckDB; specification: DuckDB { path: ''; }; auth: Test; }
+###Runtime
+Runtime m::RT { mappings: [m::M]; connections: [m::DB: [c: m::Conn]]; }
+###Mapping
+Mapping m::M
+(
+  *m::P[p1]: Relational { ~mainTable [m::DB] P1  n: [m::DB] P1.N1, +k: String[0..1]: [m::DB] P1.NOPE, fk: [m::DB] P1.K1 }
+  *m::F[f1]: Relational { ~mainTable [m::DB] F1  n: [m::DB] F1.N1, +k: Integer[0..1]: [m::DB] F1.K1 }
+  m::A: ModelJoin { {firm: m::F[1], staff: m::P[1] | $staff.fk == $firm.k} }
+)

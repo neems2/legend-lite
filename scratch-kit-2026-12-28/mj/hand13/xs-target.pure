@@ -1,0 +1,47 @@
+###Pure
+Class m::P { n: String[0..1]; fk: Integer[0..1]; zk: Integer[0..1]; age() { $this.firm.id->toOne() }: Integer[1]; }
+Class m::F { n: String[0..1]; id: Integer[0..1]; }
+Class m::Z { n: String[0..1]; id: Integer[0..1]; }
+Association m::A { firm: m::F[0..1]; staff: m::P[*]; }
+Association m::PZ { zone: m::Z[0..1]; people: m::P[*]; }
+
+###Relational
+Database m::DB ( Table P1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20), K1 INTEGER, Z1 INTEGER) Table F1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20), K1 INTEGER, Z1 INTEGER) Table Z1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20), K1 INTEGER) Table PC (ID INTEGER PRIMARY KEY, CODE INTEGER) Table FC (ID INTEGER PRIMARY KEY, CODE INTEGER) Join JP (P1.ID = PC.ID) Join JF (F1.ID = FC.ID) )
+###Connection
+RelationalDatabaseConnection m::Conn { store: m::DB; type: DuckDB; specification: DuckDB { path: ''; }; auth: Test; }
+###Runtime
+Runtime m::RT { mappings: [m::M]; connections: [m::DB: [c: m::Conn]]; }
+###Mapping
+Mapping m::M
+(
+  *m::P[p1]: Relational { ~mainTable [m::DB] P1  n: [m::DB] P1.N1, fk: [m::DB] P1.K1, zk: [m::DB] P1.Z1 }
+  *m::F[f1]: Relational { ~mainTable [m::DB] F1  n: [m::DB] F1.N1, id: [m::DB] @JF | FC.CODE }
+  *m::Z[z1]: Relational { ~mainTable [m::DB] Z1  n: [m::DB] Z1.N1, id: [m::DB] Z1.K1 }
+  m::PZ: ModelJoin { {zone: m::Z[1], people: m::P[1] | $people.zk == $zone.id} }
+  m::A: XStore { firm[p1, f1]: $this.fk == $that.id, staff[f1, p1]: $this.id == $that.fk }
+)
+//? |m::P.all()->project(~[n: x|$x.n, to: x|$x.firm.n])
+//? |m::P.all()->project(~[n: x|$x.n, k: x|$x.fk, to: x|$x.firm.n, i: x|$x.firm.id])
+//? |m::P.all()->filter(x|$x.firm.n == 'F1b')->project(~[n: x|$x.n])
+//? |m::P.all()->filter(x|$x.firm.n != 'F1b' || $x.n == 'P1b')->project(~[n: x|$x.n, z: x|$x.zone.n])
+//? |m::P.all()->filter(x|$x.firm->isNotEmpty())->project(~[n: x|$x.n])
+//? |m::P.all()->filter(x|$x.firm->isEmpty())->project(~[n: x|$x.n])
+//? |m::F.all()->project(~[n: x|$x.n, to: x|$x.staff.n])
+//? |m::F.all()->project(~[n: x|$x.n, c: x|$x.staff->count()])
+//? |m::F.all()->project(~[n: x|$x.n, c: x|$x.staff.fk->sum()])
+//? |m::F.all()->filter(x|$x.staff->exists(y|$y.n == 'P1b'))->project(~[n: x|$x.n])
+//? |m::F.all()->filter(x|$x.staff->isEmpty())->project(~[n: x|$x.n])
+//? |m::F.all()->filter(x|$x.staff->size() > 1)->project(~[n: x|$x.n])
+//? |m::F.all()->project(~[n: x|$x.n, s: x|$x.staff->filter(y|$y.n != 'P1b').n])
+//? |m::F.all()->project(~[n: x|$x.n, s: x|$x.staff->map(y|$y.n)->joinStrings(',')->length()])
+//? |m::P.all()->groupBy([x|$x.firm.n], [agg(x|$x.n, y|$y->count())], ['f', 'c'])
+//? |m::Z.all()->project(~[n: x|$x.n, to: x|$x.people.firm.n])
+//? |m::Z.all()->project(~[n: x|$x.n, to: x|$x.people.firm.staff.n])
+//? |m::Z.all()->filter(x|$x.people->exists(p|$p.firm.n == 'F1b'))->project(~[n: x|$x.n])
+//? |m::Z.all()->project(~[n: x|$x.n, c: x|$x.people.firm->count()])
+//? |m::P.all()->graphFetch(#{m::P{n, firm{n}}}#)->serialize(#{m::P{n, firm{n}}}#)
+//? |m::F.all()->graphFetch(#{m::F{n, staff{n, zone{n}}}}#)->serialize(#{m::F{n, staff{n, zone{n}}}}#)
+//? |m::Z.all()->graphFetch(#{m::Z{n, people{n, firm{n, staff{n}}}}}#)->serialize(#{m::Z{n, people{n, firm{n, staff{n}}}}}#)
+//? |m::P.all()->sortBy(x|$x.firm.n)->project(~[n: x|$x.n, to: x|$x.firm.n])
+//? |m::P.all().firm->project(~[n: x|$x.n])
+//? |m::P.all()->filter(x|$x.age() > 0)->project(~[n: x|$x.n])

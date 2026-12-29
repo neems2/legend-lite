@@ -1,0 +1,23 @@
+###Pure
+Class m::P { n: String[0..1]; fk: Integer[0..1]; }
+Class m::F { n: String[0..1]; id: Integer[0..1]; }
+Class m::S { n: String[0..1]; k: Integer[0..1]; }
+
+Association m::A { firm: m::F[0..1]; staff: m::P[*]; }
+function m::f3(): meta::pure::metamodel::relation::Relation<Any>[1] { #>{m::DB.F3}# }
+###Relational
+Database m::DB ( Table P1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20), K1 INTEGER) Table P2 (ID INTEGER PRIMARY KEY, N2 VARCHAR(20), K2 INTEGER) Table F1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20), K1 INTEGER) Table F2 (ID INTEGER PRIMARY KEY, N2 VARCHAR(20), K2 INTEGER) Table F3 (ID INTEGER PRIMARY KEY, N3 VARCHAR(20), K3 INTEGER) )
+###Connection
+RelationalDatabaseConnection m::Conn { store: m::DB; type: DuckDB; specification: DuckDB { path: ''; }; auth: Test; }
+###Runtime
+Runtime m::RT { mappings: [m::M]; connections: [m::DB: [c: m::Conn]]; }
+###Mapping
+
+Mapping m::M
+(
+  *m::P[p1]: Relational { ~mainTable [m::DB] P1  n: [m::DB] P1.N1, fk: [m::DB] P1.K1 }
+  *m::F[f1]: Relational { ~mainTable [m::DB] F1  n: [m::DB] F1.N1, id: [m::DB] F1.K1 }
+  m::F[f2]: Relational { ~mainTable [m::DB] F2  n: [m::DB] F2.N2, id: [m::DB] F2.K2 }
+
+  m::A: XStore { firm[p1, f1]: $this.fk->m::none($that.id) }
+)

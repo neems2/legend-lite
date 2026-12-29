@@ -1,0 +1,19 @@
+###Pure
+Class m::P { n: String[0..1]; fk: Integer[0..1]; fk2: Integer[0..1]; }
+Class m::F { n: String[0..1]; id: Integer[0..1]; }
+Association m::A { firm: m::F[0..1]; staff: m::P[*]; }
+function m::rP1(): meta::pure::metamodel::relation::Relation<Any>[1] { #>{m::DB.P1}# }
+function m::rF1(): meta::pure::metamodel::relation::Relation<Any>[1] { #>{m::DB.F1}# }
+###Relational
+Database m::DB ( Table P1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20), K1 INTEGER, Z1 INTEGER) Table F1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20), K1 INTEGER, Z1 INTEGER)  )
+###Connection
+RelationalDatabaseConnection m::Conn { store: m::DB; type: DuckDB; specification: DuckDB { path: ''; }; auth: Test; }
+###Runtime
+Runtime m::RT { mappings: [m::M]; connections: [m::DB: [c: m::Conn]]; }
+###Mapping
+Mapping m::M
+(
+  *m::P[p1]: Relation { ~func m::rP1():Relation<Any>[1] n: N1, fk: K1, fk2: NOPE }
+  *m::F[f1]: Relation { ~func m::rF1():Relation<Any>[1] n: N1, id: K1 }
+  m::A: ModelJoin { {firm: m::F[1], staff: m::P[1] | $staff.fk == $firm.id} }
+)

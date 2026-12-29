@@ -1,0 +1,13 @@
+###Pure
+Class m::P { n: String[1]; fk: StrictDate[1]; }
+Class m::F { n: String[1]; id: String[1]; }
+Association m::A { firm: m::F[1]; staff: m::P[*]; }
+###Relational
+Database m::DB ( Table P1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20) NOT NULL, K1 DATE NOT NULL) Table F1 (ID INTEGER PRIMARY KEY, N1 VARCHAR(20) NOT NULL, K1 VARCHAR(20) NOT NULL) )
+###Mapping
+Mapping m::M
+(
+  *m::P[p1]: Relational { ~mainTable [m::DB] P1  n: [m::DB] P1.N1, fk: [m::DB] P1.K1 }
+  *m::F[f1]: Relational { ~mainTable [m::DB] F1  n: [m::DB] F1.N1, id: [m::DB] F1.K1 }
+  m::A: XStore { firm[p1, f1]: $this.fk == $that.id, staff[f1, p1]: $this.id == $that.fk }
+)
