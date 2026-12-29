@@ -194,6 +194,11 @@ public final class HistoryPlanner {
                 Map<String, BatchLanding.Written> dates = kind.equals("Parquet") ? Map.of() : WrittenTimes.of(declared, table,
                         on);
                 List<DatasetFile> its = Objects.requireNonNull(files.get(d.name()));
+                if (its.size() > 1 && !on.cleansADelivery()) {
+                    throw new IllegalArgumentException("a load was given " + its.size() + " files of " + d.name()
+                            + ", which lite does not land together on a " + connection.databaseType()
+                            + " database yet: give it one");
+                }
                 List<Source.Delivered> read = new ArrayList<>();
                 for (String as : told(its)) {
                     DatasetFile file = its.get(read.size());

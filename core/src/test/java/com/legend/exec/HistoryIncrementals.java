@@ -313,38 +313,49 @@ abstract class HistoryIncrementals {
 
     // ---- what a delta is refused for, and what it is not
 
+    @Test
+    void anEmptyFileOfChangesIsRefusedUnlessItMayBe() throws Exception {
+        aFileOfNoRowsIsRefusedUnlessItMayBe("BatchMilestoned", "");
+    }
+
+    @Test
+    void anEmptyFileOfAddedRowsIsRefusedUnlessItMayBe() throws Exception {
+        aFileOfNoRowsIsRefusedUnlessItMayBe("AppendOnly", "");
+    }
+
+    @Test
+    void anEmptyFileOfRowsAddedInOrderIsRefusedUnlessItMayBe() throws Exception {
+        aFileOfNoRowsIsRefusedUnlessItMayBe("AppendOnly", " storageLayoutClusterColumns=[ ID ]");
+    }
+
     /** A file of no rows is refused by its name, whatever its rows do to their table and whichever way they reach it, and
      *  the other dataset's do not land; one that may be empty changes nothing, and an ingest may say so for good. */
-    @Test
-    void aFileOfNoRowsIsRefusedUnlessItMayBe() throws Exception {
-        String two = "[ T( ID: BigInt[1] ) pk=[ ID ]; U( ID: BigInt[1] ) pk=[ ID ]%s; ]";
+    private void aFileOfNoRowsIsRefusedUnlessItMayBe(String mode, String order) throws Exception {
         String some = "ID\n1\n";
         String more = "ID\n2\n";
         String none = "ID\n";
-        for (String mode : List.of("BatchMilestoned", "AppendOnly", "AppendOnly, sorted")) {
-            HistoryLoads.Db database = on.database();
-            String datasets = two.formatted(mode.endsWith("sorted") ? " storageLayoutClusterColumns=[ ID ]" : "");
-            String read = "Delta<" + HistoryLoads.HEADED + "> writeMode=" + mode.split(",")[0];
-            HistoryLoads.Project p = on.new Project(database, "t::Delta", read, datasets, "");
-            String first = HistoryLoads.refused(mode, () -> p.load(null, "T", some, "U", none));
-            assertTrue(first.contains("the file 'U-") && first.contains(
-                    ".csv' is empty: say that it may be (--may-be-empty U)"), first);
-            p.load(null, "T", some, "U", some);
-            List<String> kept = p.everything();
-            assertTrue(HistoryLoads.refused(mode, () -> p.load(null, "T", none, "U", more)).contains(
-                    "is empty: say that it may be (--may-be-empty T)"));
-            assertTrue(HistoryLoads.refused(mode, () -> p.load(null, "T", more, "U", "")).contains(
-                    "is empty: say that it may be (--may-be-empty U)"), "a file of no bytes has no header to be wrong");
-            assertEquals(kept, p.everything(), mode);
-            assertEquals(List.of("T,2,false,0,0,0,0", "U,2,false,0,0,0,0"), p.loadMaybeEmpty("none", "T", none, "U", ""));
-            assertEquals(List.of("T,2,true,0,0,0,0", "U,2,true,0,0,0,0"), p.load("none", "T", none, "U", ""),
-                    "one that has landed is not asked again");
-            HistoryLoads.Project tagged = on.new Project(database, List.of(new HistoryLoads.Declared(
-                    "{lake::landing.keepAtLeast = 'U 0%'} ", "t::Delta", read, datasets)), HistoryLoads.LANDING);
-            assertEquals(List.of("T,3,false,1,1,0,0", "U,3,false,0,0,0,0"), tagged.load(null, "T", more, "U", none));
-            assertTrue(HistoryLoads.refused(mode, () -> tagged.load(null, "T", none, "U", none)).contains("may-be-empty T)"));
-            assertEquals(List.of("1", "2"), p.rows("SELECT id FROM t ORDER BY id"), mode);
-        }
+        HistoryLoads.Db database = on.database();
+        String datasets = "[ T( ID: BigInt[1] ) pk=[ ID ]; U( ID: BigInt[1] ) pk=[ ID ]" + order + "; ]";
+        String read = "Delta<" + HistoryLoads.HEADED + "> writeMode=" + mode;
+        HistoryLoads.Project p = on.new Project(database, "t::Delta", read, datasets, "");
+        String first = HistoryLoads.refused(mode, () -> p.load(null, "T", some, "U", none));
+        assertTrue(first.contains("the file 'U-") && first.contains(
+                ".csv' is empty: say that it may be (--may-be-empty U)"), first);
+        p.load(null, "T", some, "U", some);
+        List<String> kept = p.everything();
+        assertTrue(HistoryLoads.refused(mode, () -> p.load(null, "T", none, "U", more)).contains(
+                "is empty: say that it may be (--may-be-empty T)"));
+        assertTrue(HistoryLoads.refused(mode, () -> p.load(null, "T", more, "U", "")).contains(
+                "is empty: say that it may be (--may-be-empty U)"), "a file of no bytes has no header to be wrong");
+        assertEquals(kept, p.everything(), mode);
+        assertEquals(List.of("T,2,false,0,0,0,0", "U,2,false,0,0,0,0"), p.loadMaybeEmpty("none", "T", none, "U", ""));
+        assertEquals(List.of("T,2,true,0,0,0,0", "U,2,true,0,0,0,0"), p.load("none", "T", none, "U", ""),
+                "one that has landed is not asked again");
+        HistoryLoads.Project tagged = on.new Project(database, List.of(new HistoryLoads.Declared(
+                "{lake::landing.keepAtLeast = 'U 0%'} ", "t::Delta", read, datasets)), HistoryLoads.LANDING);
+        assertEquals(List.of("T,3,false,1,1,0,0", "U,3,false,0,0,0,0"), tagged.load(null, "T", more, "U", none));
+        assertTrue(HistoryLoads.refused(mode, () -> tagged.load(null, "T", none, "U", none)).contains("may-be-empty T)"));
+        assertEquals(List.of("1", "2"), p.rows("SELECT id FROM t ORDER BY id"), mode);
     }
 
     // ---- a delivery of several files

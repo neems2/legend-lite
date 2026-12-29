@@ -890,10 +890,39 @@ class HistoryPlannerTest {
         refusedLoad(ctx, "t::Trades", both, "x".repeat(65), "a load's request id is 1 to 64 characters");
         refusedLoad(ctx, "t::Trades", Map.of("TRADES", a, "NOTES", handed("b.parquet", "b", DataRef.Parquet.PARQUET)), null,
                 "the file b.parquet is Parquet");
+        Map<String, List<DatasetFile>> three = Map.of("TRADES", List.of(a, file("c.csv", "c"), file("d.csv", "d")));
+        ModelContext one = model(appended(TRADES), "t::Trades", "t::Billed");
+        assertEquals("a load was given 3 files of TRADES, which lite does not land together on a BigQuery database yet: give it"
+                + " one", assertThrows(IllegalArgumentException.class, () -> HistoryPlanner.load(one, "t::D", "t::Trades", three,
+                        Map.of(), Set.of(), null)).getMessage());
+        assertEquals("a load of t::Trades lands [TRADES], and was told how many rows [NOTES] have", assertThrows(
+                IllegalArgumentException.class, () -> HistoryPlanner.load(one, "t::D", "t::Trades", each(Map.of("TRADES", a)),
+                        Map.of("NOTES", 3L), Set.of(), null)).getMessage());
         ModelContext live = Compiler.compileModel(CONNECTIONS + "###Lakehouse\nIngest t::Trades Snapshot<CSV>"
                 + " writeMode=BatchMilestoned [ " + TRADES + " ]\nDeployment t::D { deploys: [ t::Trades ];"
                 + " live: t::InMemory keep [ milestoned: current ]; }");
         refusedLoad(live, "t::Trades", Map.of("TRADES", a), null, "the deployment t::D has no history target");
+    }
+
+    /** A delivery's id is made of all its files, in whatever order they are given, and one file's is what it was. */
+    @Test
+    void severalFilesMakeOneId() {
+        DatasetFile a = file("a.csv", "a");
+        DatasetFile b = file("b.csv", "b");
+        for (String on : KEEPING) {
+            ModelContext ctx = model(snapshots(TRADES), "t::Trades", on);
+            java.util.function.Function<List<DatasetFile>, String> id = files -> {
+                String text = statements(HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", files), Map.of(),
+                        Set.of(), null));
+                java.util.regex.Matcher said = Pattern.compile("ingest_request_id\"? = '([0-9a-f]{64})'",
+                        Pattern.CASE_INSENSITIVE).matcher(text);
+                assertTrue(said.find(), text);
+                return said.group(1);
+            };
+            assertEquals(id.apply(List.of(a, b)), id.apply(List.of(b, a)));
+            assertNotEquals(id.apply(List.of(a)), id.apply(List.of(a, b)));
+            assertEquals(com.legend.base.Hash.ofUtf8("a".repeat(64) + " trades").hex(), id.apply(List.of(a)));
+        }
     }
 
     /** The plan is data alone, the same for the same delivery, its files named by their digests: its request id, where
