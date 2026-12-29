@@ -85,7 +85,7 @@ public final class DatedReads {
         return found[0];
     }
 
-    /** Whether {@code body}, a function's with every call in it written out, gives the same rows where each dataset it reads
+    /** Whether {@code body}, a function's standing on the tables it reads, gives the same rows where each dataset it reads
      *  is read as it is known now ({@link #known} at {@code %latest}): each goes through {@code latest()}, with nothing but
      *  filters and a choice of columns between them. Where that is not seen, it does not. */
     public static boolean asKnownNow(ModelContext model, List<TypedSpec> body) {
@@ -94,13 +94,13 @@ public final class DatedReads {
 
     private static boolean asKnownNow(ModelContext model, TypedSpec of, boolean open) {
         return switch (of) {
-            case TypedTableReference table -> open && table.historyOf() == null && table.versions() == null
-                    && table.incoming() == null && dataset(model, table) != null;
+            case TypedTableReference table -> open && (table.versions() == TypedTableReference.Versions.NOW
+                    || table.historyOf() == null && table.versions() == null) && table.incoming() == null && dataset(model, table) != null;
             case TypedFilter filter -> asKnownNow(model, filter.source(), open || IngestReads.keepsTheOpen(filter.predicate()))
                     && asKnownNow(model, filter.predicate(), false);
             case TypedSelect select -> asKnownNow(model, select.source(), open);
             case TypedVariable variable -> true;
-            // a class's rows, a function's that is not written out, and a text's: what they read is not seen here
+            // what stands on no table yet, and a text: what they read is not seen here
             case TypedGetAll rows -> false;
             case TypedUserCall call -> false;
             case TypedAccessPointRead read -> false;
