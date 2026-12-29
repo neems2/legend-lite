@@ -142,19 +142,18 @@ class AnotherTeamsProductTest {
      *  deployed, wherever that is and whatever else would be refused of them. */
     @Test
     void aCircleThroughClassesIsRefusedByName() {
-        String dated = "Class <<temporal.processingtemporal>> risk::Limit";
         for (String database : List.of(FILE, SERVER)) {
             String classes = text(database, database).replace("limits: LH(|#I{risk::Limits.LIMITED}#->latest())",
                     "limits: LH(|desk::Trade.all()->project(~[ID: t|$t.id, MOST: t|$t.id])->withMapping(desk::Map))");
             String past = "risk::Limit.all(%2026-01-01)->project(~[ID: l|$l.id, QTY: l|$l.id])->withMapping(risk::Map)";
             for (String each : List.of(
                     classes.replace(TRADES, "trades: LH(|" + past.replace("%2026-01-01", "") + ")"),
-                    classes.replace(TRADES, "trades: LH(|" + past.replace("%2026-01-01", "%latest") + ")").replace(
-                            "Class risk::Limit", dated),
-                    classes.replace(TRADES, "trades: LH(|" + past + ")").replace("Class risk::Limit", dated),
+                    classes.replace(TRADES, "trades: LH(|" + past.replace("%2026-01-01", "%latest") + ")").transform(
+                            AnotherTeamsProductTest::dated),
+                    classes.replace(TRADES, "trades: LH(|" + past + ")").transform(AnotherTeamsProductTest::dated),
                     classes.replace(TRADES, "trades: LH(|#P{risk::Product.limits}#->rename(~MOST, ~QTY)->concatenate(" + past + "))")
-                            .replace("Class risk::Limit", dated))) {
-                ModelContext ctx = Compiler.compileModel(each);
+                            .transform(AnotherTeamsProductTest::dated))) {
+                ModelContext ctx = Compiler.compileModel(round);
                 for (String on : List.of("desk::On", "risk::On", "risk::Asks")) {
                     round(() -> sql(ctx, "|#P{desk::Book.trades}#", on));
                     round(() -> sql(ctx, "|#P{risk::Product.limits}#", on));
@@ -163,6 +162,12 @@ class AnotherTeamsProductTest {
                 round(() -> AccessPointPlanner.deploy(ctx, "risk::On"));
             }
         }
+    }
+
+    /** {@code model}, RISK's class one of processing dates. */
+    private static String dated(String model) {
+        assertTrue(model.contains(" risk::Limit { id"), model);
+        return model.replace(" risk::Limit { id", " <<temporal.processingtemporal>> risk::Limit { id");
     }
 
     private static final String TRADES = "trades: LH(|#I{desk::Trades.TRADE}#->latest())";
