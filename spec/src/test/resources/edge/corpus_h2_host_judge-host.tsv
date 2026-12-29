@@ -695,7 +695,7 @@ meta::relational::tests::advanced::resultSourcing::relationalResultSourcingOfLis
 meta::relational::tests::advanced::structure::testForcedIsolationFilterOnTop	0	meta::relational::functions::asserts::assertSameSQL	PASS
 meta::relational::tests::advanced::structure::testIfIncludingQualifiers	0	meta::pure::functions::asserts::assertEquals	PASS
 meta::relational::tests::advanced::structure::testIfIncludingQualifiers	1	meta::pure::functions::asserts::assertEquals	PASS
-meta::relational::tests::advanced::structure::testIfIncludingQualifiers	2	meta::relational::functions::asserts::assertSameSQL	PASS
+meta::relational::tests::advanced::structure::testIfIncludingQualifiers	2	meta::relational::functions::asserts::assertSameSQL	FAIL	AssertFailed: assertSameSQL (sql-text ROW verdict — golden rows vs ours diverged): h2-advisory divergence: golden SQL on H2 gave 16 row(s), our pipeline gave 4 row(s); golden-only [Allen, Allen, Allen, Hill, Hill] (and 7 more; all 12 rows' sha256 sum 1769f63fc531b88b), ours-only []
 meta::relational::tests::advanced::structure::testLiteralConditionsForcedIsolation	0	meta::relational::functions::asserts::assertSameSQL	PASS
 meta::relational::tests::advanced::structure::testMultipleIsolationWithSameProp	0	meta::relational::functions::asserts::assertSameSQL	PASS
 meta::relational::tests::advanced::structure::testQualifierContainingAJoinWithIsolationAndExistsDeep	0	meta::relational::functions::asserts::assertSameSQL	PASS

@@ -122,10 +122,12 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
   `$x.pets->isDistinct()`.
 - A function of each value of a list sorted, cut, without its repeats or of an optional object, asked for one value
   (`$x.pets.pn->sort()->map(v|$v + '!')->joinStrings(',')`, `…->distinct()->map(…)->or()`): refused, "class query under
-  TypedMap". Of 660 questions drawn at random on 2026-12-29 this was the reason 45 were not answered, the most of any;
+  TypedMap". Of 2,640 questions drawn at random on 2026-12-29, 334 are not answered, 99 of them for this, the most of any;
   `exists(…)` and `forAll(…)` of the same lists answer. The rows of values are to be mapped as a class's are.
 - A list shown a row each where the optional object it is asked of is another's than the list's
   (`$x.boss->map(b|if($b.id > 1, |$b.pets.pn, |$x.pets.pn))`): an internal error ("IsolationWall"); asked for one value it answers.
+- The one value of another object sorted and then cut, `$x.boss.nick->sort()->take(1)->size()`: an internal error
+  ("ONE-STAMP/LIST-SHAPE"); `$x.nick->sort()->take(1)->size()`, the person's own, answers.
 - Refused by name since #751, wrong with no error before it: a list cut short or without its repeats, and two lists put
   together, SHOWN a row each (`$x.pets.pn->distinct()`, `$x.tags->sort()->take(2)`, `$x.tags->concatenate('z')`,
   `$x.pets.pn->concatenate($x.pets->filter(…).pn)`). Asked for
@@ -232,7 +234,7 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
 - At a root, what a step after a sort or a cut leads to comes in no stated order.
 
 **The tests.** The 5,713 copied stress services (a Pure mapping put in front of each) and the 5,100 random questions are not
-in the repository. They found most of this page, and are worth keeping as tests. 160 questions of lists drawn at random, each
+in the repository. They found most of this page, and are worth keeping as tests. 193 questions of lists drawn at random, each
 with Pure's answer, are (`core/src/test/resources/list-questions/`, `ListQuestionsTest`).
 
 ## 3. Computed properties of an object that is not there
