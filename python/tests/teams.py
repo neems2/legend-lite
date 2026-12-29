@@ -161,7 +161,7 @@ Ingest {o}{t}::Views datasetGroup={g}
 Deployment {o}{t}::Round {{ deploys: [ {o}{t}::Feed, {o}{t}::Views, {o}{t}::Out ]; history: {o}{t}::Db; }}
 ###DataProduct
 DataProduct {o}{t}::Out
-{{ accessPoints: [ tables ('Its tables') [ rows: LH(|#I{{{o}{t}::Views.{n}_KEPT}}#->latest()->select(~[ID])) ] ] }}
+{{ accessPoints: [ tables ('Its tables') [ held: LH(|#I{{{o}{t}::Views.{n}_KEPT}}#->latest()->select(~[ID])) ] ] }}
 ###Relational
 Database {o}{t}::DB ( )
 ###Connection
@@ -173,7 +173,7 @@ class Teams(unittest.TestCase):
     """The story. A database says how each team signs in (``session``) and how one gives another its product (``give``)."""
 
     own = ""
-    schemas: Mapping[str, str] = MappingProxyType({"d": "desk_tables", "r": "risk_tables"})
+    schemas: Mapping[str, str] = MappingProxyType({"d": "desk_tables", "r": "risk_tables", "f": "fin_tables"})
     # whether a database has accounts, so that a team given nothing is refused
     accounts = True
 
@@ -418,14 +418,14 @@ class Teams(unittest.TestCase):
 
     def one(self, team, of=None):
         """``team``'s part of the round, its rows those of ``of``'s product, or of its own feed."""
-        name, group = team.upper(), self.schemas["d" if team == "desk" else "r"]
+        name, group = team.upper(), self.schemas[team[0]]
         rows = f"#I{{{self.own}{team}::Feed.{name}_ROWS}}#->latest()"
         if of is not None:
-            rows = f"#P{{{self.own}{of}::Out.rows}}#"
+            rows = f"#P{{{self.own}{of}::Out.held}}#"
         return ONE.format(o=self.own, t=team, n=name, g=group, of=rows, c=self.connection())
 
     def test_a_round_of_three_that_no_model_has_whole_is_refused_by_the_deploy_that_closes_it(self):
-        shared = ["rows", "refreshed", "refreshed_from"]
+        shared = ["held", "refreshed", "refreshed_from"]
         desk = self.one("desk")
         for team, model, to in (
             ("desk", desk, "risk"),
@@ -444,9 +444,9 @@ class Teams(unittest.TestCase):
             self.assertEqual((kept["already_landed"], kept["inserted"]), (False, 2))
         # FINANCE read a state of RISK's, and of the desk behind that it says the name alone
         rows = self.sql("fin", f"SELECT reads, direct, number FROM {self.own}fin__Out.refreshed_from ORDER BY direct DESC")
-        self.assertEqual([tuple(r) for r in rows], [(f"{self.own}risk::Out.rows", True, 1), (f"{self.own}desk::Out.rows", False, None)])
+        self.assertEqual([tuple(r) for r in rows], [(f"{self.own}risk::Out.held", True, 1), (f"{self.own}desk::Out.held", False, None)])
         closes = self.one("desk", "fin") + self.one("fin")
-        words = ["@desk::Out.rows reads @fin::Out.rows, which itself stands on @desk::Out.rows", "nothing is deployed"]
+        words = ["@desk::Out.held reads @fin::Out.held, which itself stands on @desk::Out.held", "nothing is deployed"]
         self.refused(words, self.deploy, "desk", closes, "Round")
-        still = ll.run_query(desk, f"|#P{{{self.own}desk::Out.rows}}#", f"{self.own}desk::Round", **self.session("desk"))
+        still = ll.run_query(desk, f"|#P{{{self.own}desk::Out.held}}#", f"{self.own}desk::Round", **self.session("desk"))
         self.assertEqual(sorted(row["ID"] for row in still), ["a", "b"])
