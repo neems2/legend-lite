@@ -817,7 +817,11 @@ final class Questions {
         }
         TypedSpec n = eitherRows(written, lists);
         if (n instanceof TypedLambda l) {
-            return l.parameters().isEmpty() ? l.mapChildren(c -> of(c, row, enclosing, lists)) : l;
+            if (l.parameters().isEmpty()) {
+                return l.mapChildren(c -> of(c, row, enclosing, lists));
+            }
+            l.body().forEach(b -> requireWholeWithin(b, lists));   // none of its questions is planned
+            return l;
         }
         if (n instanceof TypedNativeCall c && asks(c)) {
             TypedSpec list = listOf(c);
@@ -873,8 +877,7 @@ final class Questions {
             Set<String> each = union(row, new LinkedHashSet<>(f.predicate().parameters()));
             return f.mapChildren(c -> c == f.source() ? source : c.mapChildren(b -> of(b, each, enclosing, lists)));
         }
-        // each value is compared: one that is there twice says no more than one that is there once
-        boolean compares = n instanceof TypedNativeCall c && Comparisons.EQUAL.contains(c.callee().id());
+        boolean compares = comparesValues(n);
         TypedSpec made = n.mapChildren(c -> compares && c instanceof TypedNativeCall of && Pipelines.isClassDistinct(of)
                 ? shown(c, row, enclosing, lists) : of(c, row, enclosing, lists));
         if (stepFrom(n) instanceof TypedSpec list && list.info().multiplicity().isMany()
@@ -920,6 +923,22 @@ final class Questions {
                     + " where one value is asked of them, as joinStrings(',') does: as a value a row each they are not"
                     + " supported yet");
         }
+    }
+
+    /** Each list of {@code n}, what a function that is not planned gives, is whole ({@link #requireWhole}). */
+    private void requireWholeWithin(TypedSpec n, Lists lists) {
+        if (n instanceof TypedSubQuery || n instanceof TypedLambda l && l.parameters().isEmpty()) {
+            return;
+        }
+        requireWhole(n, lists);
+        boolean compares = comparesValues(n);
+        n.children().forEach(c -> requireWholeWithin(compares && c instanceof TypedNativeCall of
+                && Pipelines.isClassDistinct(of) ? of.args().get(0) : c, lists));
+    }
+
+    /** Whether {@code n} compares each value: one that is there twice says no more than one that is there once. */
+    private static boolean comparesValues(TypedSpec n) {
+        return n instanceof TypedNativeCall c && Comparisons.EQUAL.contains(c.callee().id());
     }
 
     /** Whether {@code n} leaves out some of a list, told by the others there are. */

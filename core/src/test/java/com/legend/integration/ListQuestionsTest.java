@@ -226,8 +226,12 @@ class ListQuestionsTest {
                 "$x.pets.pn->concatenate(if($x.id > 1, |$x.pets.pn, |$x.boss.pets.pn))",
                 "$x.pets.pn->concatenate($x.pets->filter(q|$q.w > 3).pn)",
                 "$x.nick->map(n|$x.pets.pn)->concatenate($x.nick)",
-                "$x.boss->map(b|$b.pets.pn)->concatenate($x.nick)")) {
-            assertThrows(NotImplementedException.class, () -> each(some), some);
+                "$x.boss->map(b|$b.pets.pn)->concatenate($x.nick)", "$x.pets.pn->map(n|$x.tags.t->concatenate('z'))",
+                "$x.pets.pn->map(n|$x.tags.t->concatenate($x.pets.pn))", "$x.pets.pn->map(n|$x.tags.t->distinct())",
+                "$x.pets.pn->map(n|$x.pets.pn->distinct())")) {
+            for (String model : List.of(MODEL, ASSOCIATED)) {
+                assertThrows(NotImplementedException.class, () -> each(some, model, several), some);
+            }
         }
         assertEquals(List.of("Ann 3", "Bob 1", "Cid 0", "Dan 1"), each("$x.pets.pn->distinct()->size()"));
     }
