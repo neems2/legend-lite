@@ -104,7 +104,8 @@ class PlanningScaleTest {
             // deeper than the lean pass once reached: each level keeps its key and the one value read
             new Shape("a long path through associations",
                     n -> "|desk::Trade.all()->project(~[v: x|$x" + ".order.trades".repeat(n) + ".id])", 16, 3.8, 3.9),
-            new Shape("an exists inside an exists", PlanningScaleTest::asked, 16, 3.1, 2.2));
+            new Shape("an exists inside an exists", PlanningScaleTest::asked, 16, 3.1, 2.2),
+            new Shape("joins in a row", PlanningScaleTest::joins, 64, 3.0, 2.2));
 
     private static String nested(int n) {
         return "if($x.QTY > 1.0, |".repeat(n) + "$x.PRICE" + ", |0.0)".repeat(n);
@@ -118,6 +119,15 @@ class PlanningScaleTest {
         }
         return out.append("$o").append(n).append(".id > 1").append("))".repeat(n)).append(")->project(~[id: x|$x.id])")
                 .toString();
+    }
+
+    private static String joins(int n) {
+        StringBuilder out = new StringBuilder(TRADE);
+        for (int i = 0; i < n; i++) {
+            out.append("->join(#>{store::Desk.TRADE}#->select(~[ID])->rename(~ID, ~t").append(i)
+                    .append("), JoinKind.INNER, {a, b|$a.ID == $b.t").append(i).append("})");
+        }
+        return out.toString();
     }
 
     private static String ladder(int n) {
