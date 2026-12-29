@@ -34,21 +34,22 @@ import java.util.stream.Stream;
  * (docs/designs/2026-12-28-who-makes-and-who-loads.md): an error at compile in lite's edition ({@link
  * SpecCompiler#checkEveryBody}), and the words in which a deploy and a refresh refuse it in every edition. It is told from the
  * view's function as typed, each call in it inlined; what its rows ask of the database, from the statement that a refresh lands
- * them by ({@link Statements}). What else only a class's mapping says, and what only the database does, is asked where the
+ * them by ({@link Asked}). What else only a class's mapping says, and what only the database does, is asked where the
  * refresh is planned ({@code planner.HistoryPlanner}).
  */
 public final class LandedViews {
 
-    /** The statements that deployments land views by, as the planner writes them ({@code planner.HistoryPlanner.statements}). */
+    /** What a view asks of its database, as its deploy lands it: the planner's to answer ({@code
+     *  planner.HistoryPlanner.viewAsks}). */
     @FunctionalInterface
-    public interface Statements {
-        /** The refusal of what the one that {@code deployment} lands {@code view} by asks for afresh, itself or in what it
+    public interface Asked {
+        /** The refusal of what the statement that {@code deployment} lands {@code view} by asks for afresh, itself or in what it
          *  reads of another team; null where it asks for nothing so, and where there is none, which its deploy says. */
         @Nullable String asks(String deployment, IngestDefinition.View view);
     }
 
     private final SpecCompiler specs;
-    private final Statements statements;
+    private final Asked asked;
     /** The deployment that keeps the history of each ingest or data product that one does, by the name it deploys. */
     private final Map<String, String> keptBy = new HashMap<>();
     /** The one that lands each view, by the view's name. */
@@ -56,9 +57,9 @@ public final class LandedViews {
     private final Map<String, List<TypedSpec>> functions = new HashMap<>();
 
     /** Of one compile, whose deployments land what they name: an ingest's views, and those {@link #readBy} is told of. */
-    LandedViews(SpecCompiler specs, Statements statements) {
+    LandedViews(SpecCompiler specs, Asked asked) {
         this.specs = specs;
-        this.statements = statements;
+        this.asked = asked;
         specs.ctx().deployments().map(DeploymentDefinition::deployment).filter(d -> d.history() != null).forEach(d -> d.deploys()
                 .forEach(named -> keptBy.putIfAbsent(named, d.qualifiedName())));
         keptBy.forEach((named, deployment) -> specs.ctx().findIngest(named).ifPresent(ingest -> views(ingest).forEach(v ->
@@ -182,7 +183,7 @@ public final class LandedViews {
         if (mode != null) {
             return mode;
         }
-        String asks = statements.asks(deployment, view);
+        String asks = asked.asks(deployment, view);
         if (asks != null) {
             return asks;
         }

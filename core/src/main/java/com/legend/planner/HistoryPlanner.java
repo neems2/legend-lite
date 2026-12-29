@@ -621,29 +621,34 @@ public final class HistoryPlanner {
         return null;
     }
 
-    /** The statements that the deployments of {@code ctx} land views by, for its compile: each is planned as its deploy plans
-     *  it. */
-    public static LandedViews.Statements statements(ModelContext ctx) {
-        record On(ConnectionDefinition connection, ModelContext history) {
-        }
-        Map<String, Optional<On>> known = new HashMap<>();
-        return (deployment, view) -> {
-            try (var planning = com.legend.base.RunScope.plans("a compile's check of a view")) {
-                Optional<On> on = known.get(deployment);
-                if (on == null) {
-                    known.put(deployment, Optional.empty());
-                    on = Optional.of(new On(DeploymentPlanner.history(ctx, deployment), ctx.onHistoryOf(deployment)));
-                    known.put(deployment, on);
-                }
-                return on.map(o -> {
-                    Reads reads = new Reads(o.history(), deployment, view.ingest().qualifiedName(), o.connection(),
-                            Databases.dialect(o.connection().databaseType()));
-                    return reads.afresh(view, reads.answer(view, table -> { }));
-                }).orElse(null);
-            } catch (LegendCompileException | NotImplementedException | IllegalArgumentException | IllegalStateException refused) {
-                return null;
+    /** The refusal of what {@code view} asks of its database afresh, itself or in what it reads of another team, as a deploy of {@code deployment} lands it ({@link LandedViews.Asked}):
+     *  told from the statement it is landed by, planned as a deploy plans it. */
+    public static @Nullable String viewAsks(ModelContext ctx, String deployment, IngestDefinition.View view) {
+        Map<String, Optional<Lands>> known = ctx.derived(KnownLands.class, c -> new KnownLands()).of;
+        try (var planning = com.legend.base.RunScope.plans("what a view asks of its database")) {
+            Optional<Lands> on = known.get(deployment);
+            if (on == null) {
+                known.put(deployment, Optional.empty());
+                on = Optional.of(new Lands(DeploymentPlanner.history(ctx, deployment), ctx.onHistoryOf(deployment)));
+                known.put(deployment, on);
             }
-        };
+            return on.map(o -> {
+                Reads reads = new Reads(o.model(), deployment, view.ingest().qualifiedName(), o.connection(),
+                        Databases.dialect(o.connection().databaseType()));
+                return reads.afresh(view, reads.answer(view, table -> { }));
+            }).orElse(null);
+        } catch (LegendCompileException | NotImplementedException | IllegalArgumentException | IllegalStateException refused) {
+            return null;
+        }
+    }
+
+    /** Where a deployment keeps the history of what it lands, and the model as it is read there. */
+    private record Lands(ConnectionDefinition connection, ModelContext model) {
+    }
+
+    /** That of each deployment asked of so far; none of one that lands nothing. */
+    private static final class KnownLands {
+        private final Map<String, Optional<Lands>> of = new java.util.concurrent.ConcurrentHashMap<>();
     }
 
     /** Why a query on {@code deployment} does not find the materialized view {@code view} where it runs, or null where
