@@ -4,14 +4,22 @@
 package com.legend.sql.dialect;
 
 import com.legend.base.Nullable;
+import com.legend.sql.AliasPrefix;
+import com.legend.sql.OuterReads;
 import com.legend.sql.RaiseKind;
 import com.legend.sql.SqlDdl;
+import com.legend.sql.SqlQuery;
+import com.legend.sql.SqlRewriter;
 import com.legend.sql.SqlSource;
+import com.legend.sql.SqlWith;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -139,27 +147,11 @@ final class DuckDbDeployedViews extends DeployedViews {
     /** {@code willBe}: what is written in a table's place, or null where it is read by its name. */
     private List<RenderedStatement> making(Made made, Function<SqlSource.Table, @Nullable String> willBe) {
         return switch (made.text()) {
-            case SqlDdl.CreateView view -> view(made, asking(view), willBe);
-            case SqlDdl.CreateFunction function -> macro(made, namesApart(function), willBe);
-        };
-    }
-
-    /** {@code view}, which may give another team's function a value of its rows, as a statement that asks does. */
-    private static SqlDdl.CreateView asking(SqlDdl.CreateView view) {
-        NamesBesideMacros names = NamesBesideMacros.of(view.body());
-        return names == null ? view : new SqlDdl.CreateView(view.schema(), view.name(), view.columns(), view.comment(), names.query(),
-                raises(view.raises(), names));
-    }
-
-    private static List<SqlDdl.Worded> raises(List<SqlDdl.Worded> raises, NamesBesideMacros names) {
-        return raises.stream().map(r -> new SqlDdl.Worded(r.kind(), r.operands().stream().map(names::value).toList(), r.words()))
-                .toList();
-    }
-
-    private List<RenderedStatement> view(Made made, SqlDdl.CreateView view, Function<SqlSource.Table, @Nullable String> willBe) {
-        return List.of(sent("CREATE OR REPLACE VIEW " + named(made) + " " + dialect.keptNames(view
+            case SqlDdl.CreateView view -> List.of(sent("CREATE OR REPLACE VIEW " + named(made) + " " + dialect.keptNames(view
                     .columns()) + " AS " + dialect.keptText(view.body(), List.of(), view.raises(), willBe).sql()), sent("COMMENT ON VIEW "
                             + named(made) + " IS " + literal(view.comment())));
+            case SqlDdl.CreateFunction function -> macro(made, namesApart(function), willBe);
+        };
     }
 
     private List<RenderedStatement> macro(Made made, SqlDdl.CreateFunction macro,
@@ -171,12 +163,27 @@ final class DuckDbDeployedViews extends DeployedViews {
                                             + literal(macro.comment())));
     }
 
-    /** {@code macro}, each name in its body said with the macro's ({@link NamesBesideMacros}). */
+    /** {@code macro}, each name its body gives a table or a relation of its own said with the macro's: an argument is read inside
+     *  the body, so one that names a row of the statement that calls it would else be of the body's row of that name. */
     private static SqlDdl.CreateFunction namesApart(SqlDdl.CreateFunction macro) {
         String its = macro.schema() + "_" + macro.name() + "_";
-        NamesBesideMacros body = new NamesBesideMacros(macro.body(), name -> its + name, name -> its + name);
+        Set<String> aliases = new HashSet<>();
+        SqlQuery body = new SqlRewriter() {
+            @Override
+            protected SqlWith.Cte cte(SqlWith.Cte c) {
+                return new SqlWith.Cte(its + c.name(), c.query(), c.materialized());
+            }
+
+            @Override
+            protected SqlSource source(SqlSource s) {
+                aliases.addAll(OuterReads.aliases(s));
+                return s instanceof SqlSource.Cte c ? new SqlSource.Cte(its + c.name(), c.alias(), c.outputs()) : s;
+            }
+        }.rewrite(macro.body());
+        UnaryOperator<String> name = alias -> aliases.contains(alias) ? its + alias : alias;
         return new SqlDdl.CreateFunction(macro.schema(), macro.name(), macro.parameters(), macro.returns(), macro.comment(),
-                body.query(), raises(macro.raises(), body));
+                AliasPrefix.renamed(body, name), macro.raises().stream().map(r -> new SqlDdl.Worded(r.kind(), r.operands().stream()
+                        .map(o -> AliasPrefix.renamed(o, name)).toList(), r.words())).toList());
     }
 
     @Override
