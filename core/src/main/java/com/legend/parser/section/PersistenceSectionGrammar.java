@@ -654,9 +654,9 @@ public final class PersistenceSectionGrammar
                     c.expect(TokenType.SEMI_COLON);
                 }
                 case INTEGER -> {
-                    // dataProcessingUnits: 10 — bare numbers stay unquoted, and are their value (007 is 7)
+                    // dataProcessingUnits: 10 — bare numbers stay unquoted
                     out.add(new Protocol.PPersistenceEntry.Scalar(key,
-                            new java.math.BigInteger(c.text()).toString(), false));
+                            c.text(), false));
                     c.advance();
                     c.expect(TokenType.SEMI_COLON);
                 }

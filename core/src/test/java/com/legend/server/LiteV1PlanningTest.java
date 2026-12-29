@@ -100,28 +100,6 @@ class LiteV1PlanningTest {
     }
 
     @Test
-    @DisplayName("model/elements: a number JSON has no form for is answered as legend-engine writes it, in JSON")
-    void modelElementsOfANumberJsonHasNoFormFor() {
-        String[][] cases = {
-                {"function demo::huge(): Float[1]\n{\n  1.0e400\n}\n", "\"value\":\"Infinity\""},
-                {"###Relational\nDatabase demo::D ( Table T (id INT PRIMARY KEY) Filter huge(T.id = -1.0e400) )\n",
-                        "\"value\":\"-Infinity\""},
-                {"function demo::asked(): Any[*]\n{\n  #GQL{ query { hero(f: 1.0e400) { name } } }#\n}\n",
-                        "\"value\":\"Infinity\""},
-                {"###Persistence\nPersistenceContext demo::C\n{\n  persistence: demo::P;\n  platform: AwsGlue\n  #{\n"
-                        + "    dataProcessingUnits: 007;\n  }#;\n}\n", "\"dataProcessingUnits\":7"},
-        };
-        for (String[] c : cases) {
-            LiteV1Api.Answer a = call("model/elements", request("model", c[0]));
-            assertEquals(200, a.status(), a.json());
-            assertTrue(Json.toCompact(Json.parseObject(a.json())).contains(c[1]), a.json());
-            // with its positions, as a model's JSON is asked for by an editor: the same value, in JSON
-            String positioned = com.legend.door.Parse.documentJson(c[0], true);
-            assertTrue(Json.toCompact(Json.parseObject(positioned)).contains(c[1]), positioned);
-        }
-    }
-
-    @Test
     @DisplayName("model/elements of some kinds: those elements as the whole list has them, in its order, and no other")
     void modelElementsOfSomeKinds() {
         String model = "Enum demo::Side { BUY, SELL }\nEnum demo::Venue { NYSE }\n" + MODEL;

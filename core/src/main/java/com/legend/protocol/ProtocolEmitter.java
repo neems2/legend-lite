@@ -927,10 +927,10 @@ public final class ProtocolEmitter {
                 b.append("\"sourceInformation\":");
                 srcInfo(b, l.sourceInformation());
                 b.append(",\"value\":");
-                switch (l.value()) {
-                    case String sv -> str(b, sv);
-                    case Double d -> b.append(floatText(d));
-                    default -> b.append(l.value());
+                if (l.value() instanceof String sv) {
+                    str(b, sv);
+                } else {
+                    b.append(l.value());
                 }
                 b.append('}');
             }
@@ -2187,7 +2187,7 @@ public final class ProtocolEmitter {
                     c.pos());
             case com.legend.protocol.spec.AppliedFunction f -> appliedFunction(b, f, null);
             case com.legend.protocol.spec.CFloat c ->
-                    literal(b, "float", floatText(c.value()), c.pos());
+                    literal(b, "float", Double.toString(c.value()), c.pos());
             case com.legend.protocol.spec.PackageableElementPtr ptr -> {
                 // the ROOT PACKAGE spelled '::' (fold(..., ::)) reaches the engine's
                 // serializer as a Java null — the wire carries LITERAL null (probe
@@ -3494,8 +3494,9 @@ public final class ProtocolEmitter {
     /**
      * The written wire with every span's member taken out: each key that is {@code sourceInformation} or ends in
      * {@code SourceInformation}, its value and one comma beside it. A reader that parsed the wire, dropped those members
-     * and wrote the rest again would give the same JSON; this passes over the text once and builds nothing. The wire has
-     * no space outside a string, so a value ends at the comma or bracket after it.
+     * and wrote the rest again would give the same JSON, and would refuse a value that is no JSON; this passes over the
+     * text once, builds nothing, and refuses the same ({@link #requireJsonScalar}). The wire has no space outside a
+     * string, so a value ends at the comma or bracket after it.
      */
     static StringBuilder withoutSpans(StringBuilder b) {
         int n = b.length();
@@ -3535,14 +3536,91 @@ public final class ProtocolEmitter {
                 depth--;
                 atKey = false;
                 i++;
-            } else {
+            } else if (c == ',' || c == ':') {
                 if (c == ',') {
                     atKey = object[depth - 1];
                 }
                 i++;
+            } else {
+                int end = scalarEnd(b, i);
+                requireJsonScalar(b, i, end);
+                i = end;
             }
         }
         return out.append(b, kept, n);
+    }
+
+    /** The index after the value at {@code from} that is no string, object or array: the comma or bracket after it. */
+    private static int scalarEnd(StringBuilder b, int from) {
+        int i = from;
+        while (i < b.length() && b.charAt(i) != ',' && b.charAt(i) != '}' && b.charAt(i) != ']') {
+            i++;
+        }
+        return i;
+    }
+
+    /**
+     * Refuses a value the writer wrote that JSON has no form for, such as the {@code Infinity} of a float too large:
+     * nothing reads this text back before it is answered, so it is held to JSON here.
+     */
+    private static void requireJsonScalar(StringBuilder b, int from, int to) {
+        boolean absent = to - from == 1 && b.charAt(from) == ABSENT;
+        if (!absent && !isJsonNumber(b, from, to) && !is(b, from, to, "true") && !is(b, from, to, "false")
+                && !is(b, from, to, "null")) {
+            throw new IllegalStateException("the model's JSON holds " + b.substring(from, to)
+                    + " where a JSON value belongs: a number of its text that JSON cannot carry");
+        }
+    }
+
+    private static boolean is(StringBuilder b, int from, int to, String word) {
+        if (to - from != word.length()) {
+            return false;
+        }
+        for (int k = 0; k < word.length(); k++) {
+            if (b.charAt(from + k) != word.charAt(k)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Whether {@code [from, to)} is a JSON number: a minus or none, digits with no leading zero, then a fraction and an
+     *  exponent or neither. */
+    private static boolean isJsonNumber(StringBuilder b, int from, int to) {
+        int i = from < to && b.charAt(from) == '-' ? from + 1 : from;
+        int whole = digits(b, i, to);
+        if (whole == i || (b.charAt(i) == '0' && whole > i + 1)) {
+            return false;
+        }
+        i = whole;
+        if (i < to && b.charAt(i) == '.') {
+            int fraction = digits(b, i + 1, to);
+            if (fraction == i + 1) {
+                return false;
+            }
+            i = fraction;
+        }
+        if (i < to && (b.charAt(i) == 'e' || b.charAt(i) == 'E')) {
+            i++;
+            if (i < to && (b.charAt(i) == '+' || b.charAt(i) == '-')) {
+                i++;
+            }
+            int exponent = digits(b, i, to);
+            if (exponent == i) {
+                return false;
+            }
+            i = exponent;
+        }
+        return i == to;
+    }
+
+    /** The index after the digits that start at {@code from}. */
+    private static int digits(StringBuilder b, int from, int to) {
+        int i = from;
+        while (i < to && b.charAt(i) >= '0' && b.charAt(i) <= '9') {
+            i++;
+        }
+        return i;
     }
 
     private static final String SPAN_KEY_END = "ourceInformation";
@@ -3626,14 +3704,6 @@ public final class ProtocolEmitter {
     /** RFC-8259 string escaping, matching Jackson's default output —
      *  the ONE table ({@link com.legend.json.Json#escapeTo(Appendable, String, boolean)},
      *  F3.1c), UPPERCASE hex (the byte-parity goldens pin Jackson's case). */
-    /**
-     * A Float's value as the engine's writer has it: its digits, and one that is no number (a literal past a
-     * Float's range) by its name in quotes, since JSON has no such number.
-     */
-    static String floatText(double v) {
-        return Double.isFinite(v) ? Double.toString(v) : '"' + Double.toString(v) + '"';
-    }
-
     static void str(StringBuilder b, String v) {
         b.append('"');
         try {

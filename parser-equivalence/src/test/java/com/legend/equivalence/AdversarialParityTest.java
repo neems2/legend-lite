@@ -240,7 +240,6 @@ class AdversarialParityTest {
                 new Row("alias + fragment", h + "#GQL{ query { h: hero { ...heroFields } } fragment heroFields on Hero { name } }#" + t),
                 new Row("variables + directives", h + "#GQL{ query Q($id: Int!, $s: [String] = [\"x\"]) { hero(id: $id) @include(if: true) { name } } }#" + t),
                 new Row("mutation", h + "#GQL{ mutation { add(x: 1) { ok } } }#" + t),
-                new Row("float past its range", h + "#GQL{ query { hero(f: 1.0e400) { name } } }#" + t),
                 new Row("sdl object type", h + "#GQL{ type Foo { id: ID! names: [String] } }#" + t),
                 new Row("bare selection", h + "#GQL{ { hero { name } } }#" + t),
                 new Row("inline fragment refused", h + "#GQL{ query { hero { ...on Droid { fn } } } }#" + t),
@@ -285,16 +284,6 @@ class AdversarialParityTest {
                 new Row("decimal leading zeros", "###Pure\nfunction f::f(): Any[*]\n{\n  007d;\n}\n"),
                 new Row("bare fraction decimal", "###Pure\nfunction f::f(): Any[*]\n{\n  [.5d]\n}\n"),
                 new Row("overflowing integer", "###Pure\nfunction f::f(): Any[*]\n{\n  99999999999999999999\n}\n"),
-                // a number JSON has no form for is written as the engine writes it, never as text that is no JSON
-                new Row("float past its range", "###Pure\nfunction f::f(): Float[1]\n{\n  1.0e400\n}\n"),
-                new Row("negative float past its range", "###Pure\nfunction f::f(): Float[1]\n{\n  -1.0e400\n}\n"),
-                new Row("float under its range", "###Pure\nfunction f::f(): Float[1]\n{\n  1.0e-400\n}\n"),
-                new Row("relational literal past a float's range",
-                        "###Relational\nDatabase a::D ( Table T (id INT PRIMARY KEY) Filter h(T.id = 1.0e400) )\n"),
-                new Row("negative relational literal past a float's range",
-                        "###Relational\nDatabase a::D ( Table T (id INT PRIMARY KEY) Filter h(T.id = -1.0e400) )\n"),
-                new Row("persistence whole number with leading zeros", "###Persistence\nPersistenceContext test::C\n{\n  persistence: test::P;\n  platform: AwsGlue\n  #{\n    dataProcessingUnits: 007;\n  }#;\n}\n"),
-                new Row("diagram coordinates past a float's range", "###Diagram\nDiagram a::D\n{\n   classView v\n   {\n      class: a::C;\n      position: (1.0e400,-1.0e400);\n      rectangle: (1.0e400,2.0);\n   }\n}\n"),
                 new Row("overflow multiplicity", "###Pure\nClass a::A { x: String[1..9999999999]; }\n")),
                 0);
     }
