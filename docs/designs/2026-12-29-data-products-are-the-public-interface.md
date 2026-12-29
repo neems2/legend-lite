@@ -175,7 +175,8 @@ that two have in common, worked out by the function; a function that asks for a 
 - One that asks for today's date, who is reading, or a live table has no second form: a deploy says which. So has one whose
   name or parameters leave no room for it (above).
 - The past is a function, so on Postgres it is slower than the view where the query filters its answer. A deploy makes two for
-  each access point, and a query that reads one works out what its past would be too; neither was measured.
+  each access point, and a query that reads one works out what its past would be too; neither was measured. DataCube's list of a
+  project's tables works them all out: a second more, for sixty access points.
 - A time that has only just passed can still change, since a load is seen a moment after the time it records. And the second
   form fixes the data, not the logic: a changed query answers for old times too.
 - A query of another deployment's ingest works today, and will not.

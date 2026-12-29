@@ -199,7 +199,7 @@ public final class AccessPointPlanner {
         try {
             return new SecondForm(asked, (SqlDdl.CreateFunction) text(ctx, deployment, dialect, names, second, schema, body -> {
             }), null);
-        } catch (DialectCapability | NotImplementedException refused) {
+        } catch (DialectCapability | NotImplementedException | LegendCompileException | IllegalArgumentException refused) {
             return SecondForm.none(String.valueOf(refused.getMessage()));
         }
     }
@@ -215,12 +215,8 @@ public final class AccessPointPlanner {
         SqlDialect dialect = Databases.dialect(connection.databaseType());
         Names names = new Names(java.util.Objects.requireNonNull(dialect.batchLanding()).longestName(),
                 connection.databaseType().name());
-        try {
-            return secondForm(ctx.onHistoryOf(deployment), deployment, dialect, names, Point.of(product, point),
-                    names.schema(product), onItsTables).dates();
-        } catch (LegendCompileException | IllegalArgumentException refused) {
-            return List.of();
-        }
+        return secondForm(ctx.onHistoryOf(deployment), deployment, dialect, names, Point.of(product, point),
+                names.schema(product), onItsTables).dates();
     }
 
     /** What is deployed of an access point: its name in its product, its parameters, and what it says of itself. */

@@ -40,6 +40,7 @@ import com.legend.model.FunctionId;
 import com.legend.protocol.IngestWords;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -100,6 +101,10 @@ final class BusinessDay {
         }
     }
 
+    /** What the walk found: something was asked for the date; it was, by its days, beneath a step that works its rows out;
+     *  something cannot be. */
+    private enum Found { ASKED, BENEATH, REFUSED }
+
     private static final String FROM = IngestWords.LAKE_FROM;
     private static final String THRU = IngestWords.LAKE_THRU;
 
@@ -109,9 +114,7 @@ final class BusinessDay {
     /** Whether a day that the rows are asked for in the mapping's own words stands. */
     private final boolean theirOwnStands;
     private final Map<TypedSpec, Rows> met = new IdentityHashMap<>();
-    /** Whether anything was asked, and whether it was beneath the rows' own days. */
-    private boolean asked;
-    private boolean beneath;
+    private final Set<Found> found = EnumSet.noneOf(Found.class);
 
     private BusinessDay(ModelContext model, String of, Asks asks, boolean theirOwnStands) {
         this.model = model;
@@ -129,15 +132,10 @@ final class BusinessDay {
 
     /** What the rows of {@code body}, an access point's query on the tables it reads, say of the days they hold on. */
     static Shown shown(ModelContext model, List<TypedSpec> body) {
-        BusinessDay day;
-        try {
-            day = of(model, body, "", AS_THEY_ARE);
-            body.subList(0, body.size() - 1).forEach(each -> day.closed(day.at(each)));
-        } catch (NotImplementedException none) {
-            return new Shown(TypedDeployedRead.Periods.HIDDEN, List.of());
-        }
+        BusinessDay day = of(model, body, "", AS_THEY_ARE);
+        body.subList(0, body.size() - 1).forEach(each -> day.closed(day.at(each)));
         Rows answer = day.at(body.getLast());
-        if (day.beneath || answer.days.size() > 1) {
+        if (day.found.contains(Found.REFUSED) || day.found.contains(Found.BENEATH) || answer.days.size() > 1) {
             return new Shown(TypedDeployedRead.Periods.HIDDEN, List.of());
         }
         if (answer.days.isEmpty()) {
@@ -174,8 +172,16 @@ final class BusinessDay {
     private static BusinessDay of(ModelContext model, List<TypedSpec> all, String of, Asks asks) {
         BusinessDay day = new BusinessDay(model, of, asks, true);
         List<Rows> met = all.stream().map(day::at).toList();
-        return day.asked || met.stream().anyMatch(each -> !each.days.isEmpty()) || met.stream().noneMatch(Rows::dated) ? day
-                : new BusinessDay(model, of, asks, false);
+        return day.found.contains(Found.ASKED) || met.stream().anyMatch(each -> !each.days.isEmpty())
+                || met.stream().noneMatch(Rows::dated) ? day : new BusinessDay(model, of, asks, false);
+    }
+
+    /** Something under the rows cannot be asked for the date: said to whoever asks for one, and noted where none is asked. */
+    private void refuse(NotImplementedException why) {
+        if (asks != AS_THEY_ARE) {
+            throw why;
+        }
+        found.add(Found.REFUSED);
     }
 
     // ---- the walk, from the reads up
@@ -197,8 +203,8 @@ final class BusinessDay {
         TypedSpec its = rows.rows;
         for (Days days : rows.days) {
             its = asks.ofRows(its, days.from(), days.thru());
-            asked = true;
-            beneath = true;
+            found.add(Found.ASKED);
+            found.add(Found.BENEATH);
         }
         return its;
     }
@@ -247,19 +253,22 @@ final class BusinessDay {
         TypedSpec its = product;
         if (product.asked() == TypedDeployedRead.Asked.KNOWN_AND_DAY) {
             if (!theirOwnStands) {
-                throw DatedReads.ofADayAlready(product);
+                refuse(DatedReads.ofADayAlready(product));
             }
             return Rows.asked(product, true);
         }
         if (product.asksOneDay()) {
-            asked = true;
+            found.add(Found.ASKED);
             its = asks.inItsPlace(product);
         }
         return switch (product.periods()) {
             case NONE -> Rows.asked(its, false);
             case ONE_DAY -> Rows.asked(its, true);
             case SHOWN -> shown(its, product.days());
-            case HIDDEN -> throw DatedReads.showsNoDays(of, product);
+            case HIDDEN -> {
+                refuse(DatedReads.showsNoDays(of, product));
+                yield Rows.asked(its, true);
+            }
         };
     }
 
@@ -277,7 +286,7 @@ final class BusinessDay {
         TypedFilter its = (TypedFilter) filter.withChildren(List.of(rows.rows, closed(filter.predicate())));
         Supplier<TypedSpec> sorted = rows.sorted == null ? null : () -> its.withChildren(List.of(closed(rows), its.predicate()));
         if (IngestReads.asksForNoEnd(its)) {
-            asked = true;
+            found.add(Found.ASKED);
             return new Rows(asks.inItsPlace(its), rows.days, rows.says, rows.dated, null).without(theirs(rows));
         }
         boolean aDay = theirOwnStands && IngestReads.asksForADay(its.predicate(), its.predicate().parameters().getFirst());
@@ -441,16 +450,16 @@ final class BusinessDay {
             }
         }
         if (left.days.isEmpty() && right.days.isEmpty() && !datedBeside && !(byLeft.isEmpty() && byRight.isEmpty())) {
-            throw new NotImplementedException(LakehouseFeature.READING_THE_PAST, "'" + of + "' is asked with a business date,"
+            refuse(new NotImplementedException(LakehouseFeature.READING_THE_PAST, "'" + of + "' is asked with a business date,"
                     + " and what it is mapped to joins rows by the days they hold on, " + FROM + " and " + THRU + ", to rows that"
                     + " keep none: no row says which day it is of. Join from the rows that have the days, or read them with"
-                    + " ->asOf(%latest)");
+                    + " ->asOf(%latest)"));
         }
         children.set(0, left.rows);
         children.set(1, right.rows);
         TypedSpec its = join.withChildren(children);
         if (IngestReads.asksForNoEnd(its)) {
-            asked = true;
+            found.add(Found.ASKED);
             its = asks.inItsPlace(its);
         }
         List<Days> days = new ArrayList<>(left.days);
