@@ -421,11 +421,22 @@ class AccessPointPlannerTest {
             }
             if (!history.equals(BILLED)) {
                 List<String> whole = statements(AccessPointPlanner.deploy(model(history, POINTS), "t::On"));
-                // a refused access point leaves no table made: Snowflake undoes none, and so is asked before them
-                int first = whole.indexOf(sent.getFirst());
-                assertEquals(history.equals(ACCOUNT) ? 1 : 0, first, history);
-                assertEquals(sent.subList(0, sent.size() - 1), whole.subList(first, first + sent.size() - 1), history);
-                assertTrue(whole.stream().skip(first + sent.size() - 1).noneMatch(s -> TRADES_MAKING.matcher(s).find()), history);
+                List<String> tables = sent.subList(0, sent.size() - 1);
+                int last = whole.indexOf(tables.getLast());
+                assertEquals(tables, whole.stream().filter(tables::contains).toList(), history);
+                assertTrue(whole.stream().skip(last + 1).noneMatch(s -> TRADES_MAKING.matcher(s).find()), history);
+                if (history.equals(ACCOUNT)) {
+                    // Snowflake undoes none, so all is asked before anything is made: a refused table or access point leaves none
+                    List<String> asked = whole.subList(0, 3);
+                    assertTrue(asked.stream().noneMatch(s -> s.matches("(?is).*\\b(IF NOT EXISTS|ALTER TABLE)\\b.*")), asked.toString());
+                    says(asked.get(0), "'(access point t::Desk.trades, deployed by legend-lite)'");
+                    assertEquals(tables.getFirst(), asked.get(1));
+                    says(asked.get(2), "{'TRADES': 0}");
+                    says(whole.get(3), "CREATE SCHEMA IF NOT EXISTS \"T__DESK\"");
+                    assertEquals(tables.subList(1, tables.size()), whole.subList(4, last + 1));
+                } else {
+                    assertEquals(tables.size() - 1, last, history);
+                }
             }
         }
     }
@@ -455,7 +466,7 @@ class AccessPointPlannerTest {
         saysNo(sent.get(schema - 1), "gone");
         List<String> begins = List.of("CREATE OR REPLACE VIEW t__Desk.trades ", "COMMENT ON VIEW t__Desk.trades IS",
                 "CREATE OR REPLACE MACRO t__Desk.\"at\"", "COMMENT ON MACRO TABLE t__Desk.\"at\" IS",
-                "SET VARIABLE legend_lite_asking", "SELECT CASE f.which ");
+                "SET VARIABLE legend_lite_asking", "SET VARIABLE legend_lite_after", "SELECT CASE f.which ");
         assertEquals(schema + 2 + begins.size(), sent.size(), sent.toString());
         for (int i = 0; i < begins.size(); i++) {
             assertTrue(sent.get(schema + 1 + i).startsWith(begins.get(i)), begins.get(i) + " in: " + sent.get(schema + 1 + i));

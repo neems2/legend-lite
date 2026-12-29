@@ -236,8 +236,7 @@ abstract class HistoryViews {
             List<String> before = keyed.everything();
             String said = HistoryLoads.said(String.valueOf(assertThrows(RuntimeException.class, () -> keyed.refresh(
                     "t::Views")).getMessage()));
-            assertTrue(said.contains("the table V has no column N of type ") && said.contains(" in its key, which the"
-                    + " model declares"), said);
+            assertTrue(said.contains("the table V has another key than ID, N, which the model declares"), said);
             assertEquals(before, keyed.everything());
         }
     }
@@ -466,7 +465,8 @@ abstract class HistoryViews {
                 + "->filter(r | $r.ID != 'a')->select(~[ID, Q])->rename(~Q, ~PX))");
         List<String> before = two.everything();
         String said = HistoryLoads.refused("a column of fewer places", () -> two.refresh("t::Views"));
-        assertTrue(said.contains("the table V has no column PX of type ") && said.contains(", which the model declares"), said);
+        assertTrue(said.contains("the table V has a column PX of another type than ") && said.contains(", which the model"
+                + " declares"), said);
         assertEquals(before, two.everything());
         for (String statement : on.widens("v", "px", "DECIMAL(12,4)")) {
             two.change(statement);

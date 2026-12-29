@@ -787,8 +787,8 @@ abstract class HistoryLoads {
         assertEquals(List.of("T,3,false,1,0,1,0"), p.load(null, "T", "ID,P,N\nb,x,4\n"));
     }
 
-    /** A table that is there with other columns than its model's, or another key, refuses the deploy, in the words a load is
-     *  refused in, and stays as it is. */
+    /** A table that is there with a column of another type than its model's, or one its model has not, or another key, refuses
+     *  the deploy, in the words a load is refused in, and stays as it is. */
     @Test
     void aDeployOverATableOfOtherColumnsOrAnotherKeyIsRefused() throws Exception {
         Db database = database();
@@ -797,11 +797,12 @@ abstract class HistoryLoads {
         List<String> rows = p.everything();
         List<String> lasting = lasting(p);
         Map<String, String> others = new java.util.LinkedHashMap<>(Map.of(KEYED.replace("N: BigInt", "N: Double"),
-                "ID,P,N\na,x,1\n", KEYED.replace("N: BigInt", "N: BigInt, M: BigInt"), "ID,P,N,M\na,x,1,2\n"));
+                "ID,P,N\na,x,1\n", KEYED.replace("N: BigInt", "M: BigInt"), "ID,P,M\na,x,2\n"));
         if (holdsATableToItsKey()) {
             others.put(KEYED.replace("pk=[ ID ]", "pk=[ ID, P ]"), "ID,P,N\na,x,1\n");
         }
-        java.util.regex.Pattern words = java.util.regex.Pattern.compile("the table T has no column [^,]*");
+        java.util.regex.Pattern words = java.util.regex.Pattern.compile("the table T has (a column|another"
+                + " key) [^:]*: a (table|column) keeps [^,]*, so declare [^,]*, or [a-z ,]*");
         for (Map.Entry<String, String> other : others.entrySet()) {
             Project its = new Project(database, "t::Feed", MILESTONED, other.getKey(), "");
             String load = refused("a load of " + other.getKey(), () -> its.undeployed().load(null, "T", other.getValue()));
@@ -2369,11 +2370,12 @@ abstract class HistoryLoads {
         new Project(database, "t::One", "[ T( ID: BigInt, name: Varchar(20) ); ]").load(null, "T", "ID,name\n1,a\n");
         Map<String, String> changed = Map.of(
                 "ID: BigInt", "the table T has a column the model does not declare",
-                "ID: BigInt, name: Varchar(20), QTY: Double", "the table T has no column QTY of type ",
-                "ID: BigInt, TITLE: Varchar(20)", "the table T has no column TITLE of type ",
-                "ID: Double, name: Varchar(20)", "the table T has no column ID of type ");
+                "ID: BigInt, name: Varchar(20), QTY: Double", "the table T has no column QTY, which the model declares: deploy"
+                        + " t::Deployed first",
+                "ID: BigInt, TITLE: Varchar(20)", "the table T has a column the model does not declare",
+                "ID: Double, name: Varchar(20)", "the table T has a column ID of another type than ");
         changed.forEach((columns, words) -> {
-            Project p = new Project(database, "t::One", "[ T( " + columns + " ); ]");
+            Project p = new Project(database, "t::One", "[ T( " + columns + " ); ]").undeployed();
             List<String> before = p.everything();
             String said = refused(columns, () -> p.load(null, "T", columns.replaceAll(": *[A-Za-z]+(\\(\\d+\\))?", "")
                     .replace(" ", "") + "\n"));
@@ -2394,8 +2396,8 @@ abstract class HistoryLoads {
         new Project(database, "t::Snap", kept, "[ T( ID: BigInt[1], N: BigInt[1] ) pk=[ ID ]; ]", "").load(null, "T",
                 "ID,N\n1,1\n");
         Map<String, String> changed = Map.of(
-                "pk=[ ID, N ]", "the table T has no column N of type ",
-                "pk=[ N ]", "the table T has no column ID of type ");
+                "pk=[ ID, N ]", "the table T has another key than ID, N",
+                "pk=[ N ]", "the table T has another key than N");
         for (Map.Entry<String, String> key : changed.entrySet()) {
             Project p = new Project(database, "t::Snap", kept, "[ T( ID: BigInt[1], N: BigInt[1] ) " + key.getKey() + "; ]",
                     "");
@@ -2431,14 +2433,15 @@ abstract class HistoryLoads {
                         header + "1,1,1,1,1," + i + "\n"), key);
             }
         }
-        // each key, another's near it, and the column told of
-        for (List<String> other : List.of(List.of("T3", "a, b", "a, b"), List.of("T3", "'a, b', b", "b"), List.of("T4", "'a, b'",
-                "a, b"), List.of("T4", "b", "a"), List.of("T1", "'/x', '$a'", "$a"))) {
+        // each key, and another's near it
+        for (List<String> other : List.of(List.of("T3", "a, b"), List.of("T3", "'a, b', b"), List.of("T4", "'a, b'"),
+                List.of("T4", "b"), List.of("T1", "'/x', '$a'"))) {
             Project p = new Project(database, "t::Named" + other.get(0), kept, "[ " + other.get(0) + "( " + columns + " ) pk=[ "
                     + other.get(1) + " ]; ]", "");
             List<String> before = p.everything();
             String said = refused(other.get(1), () -> p.load(null, other.get(0), header + "1,1,1,1,1,2\n"));
-            assertTrue(said.contains("the table " + other.get(0) + " has no column " + other.get(2) + " of type BIGINT"), said);
+            assertTrue(said.contains("the table " + other.get(0) + " has another key than " + other.get(1).replace("'", "")
+                    + ", which the model declares"), said);
             assertEquals(before, p.everything());
         }
     }
