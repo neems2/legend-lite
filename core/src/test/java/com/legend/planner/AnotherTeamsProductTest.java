@@ -138,6 +138,41 @@ class AnotherTeamsProductTest {
         assertEquals(List.of(), Compiler.compileFailures(text(FILE, FILE), com.legend.compiler.spec.edition.Edition.LITE));
     }
 
+    /** Two products that read each other through classes, each team's planned by itself, are refused by their names, asked and
+     *  deployed, wherever that is and whatever else would be refused of them. */
+    @Test
+    void aCircleThroughClassesIsRefusedByName() {
+        String dated = "Class <<temporal.processingtemporal>> risk::Limit";
+        for (String database : List.of(FILE, SERVER)) {
+            String classes = text(database, database).replace("limits: LH(|#I{risk::Limits.LIMITED}#->latest())",
+                    "limits: LH(|desk::Trade.all()->project(~[ID: t|$t.id, MOST: t|$t.id])->withMapping(desk::Map))");
+            String past = "risk::Limit.all(%2026-01-01)->project(~[ID: l|$l.id, QTY: l|$l.id])->withMapping(risk::Map)";
+            for (String each : List.of(
+                    classes.replace(TRADES, "trades: LH(|" + past.replace("%2026-01-01", "") + ")"),
+                    classes.replace(TRADES, "trades: LH(|" + past.replace("%2026-01-01", "%latest") + ")").replace(
+                            "Class risk::Limit", dated),
+                    classes.replace(TRADES, "trades: LH(|" + past + ")").replace("Class risk::Limit", dated),
+                    classes.replace(TRADES, "trades: LH(|#P{risk::Product.limits}#->rename(~MOST, ~QTY)->concatenate(" + past + "))")
+                            .replace("Class risk::Limit", dated))) {
+                ModelContext ctx = Compiler.compileModel(each);
+                for (String on : List.of("desk::On", "risk::On", "risk::Asks")) {
+                    round(() -> sql(ctx, "|#P{desk::Book.trades}#", on));
+                    round(() -> sql(ctx, "|#P{risk::Product.limits}#", on));
+                }
+                round(() -> AccessPointPlanner.deploy(ctx, "desk::On"));
+                round(() -> AccessPointPlanner.deploy(ctx, "risk::On"));
+            }
+        }
+    }
+
+    private static final String TRADES = "trades: LH(|#I{desk::Trades.TRADE}#->latest())";
+
+    private static void round(org.junit.jupiter.api.function.Executable asked) {
+        String said = String.valueOf(assertThrows(RuntimeException.class, asked).getMessage());
+        assertTrue(said.contains(" reads itself (") && said.contains("desk::Book.trades -> ") && said.contains("risk::Product.limits -> "),
+                said);
+    }
+
     /** A product over it is deployed over what its own team deployed, once that is there and may be read. */
     @Test
     void aProductOverItStandsOnWhatIsDeployed() {

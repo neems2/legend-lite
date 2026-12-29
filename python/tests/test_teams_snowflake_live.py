@@ -45,7 +45,7 @@ class OnAnAccount(teams.Teams):
         with contextlib.closing(opens()) as c:
             asked(c, f"CREATE SCHEMA {self.schemas['d']}")
             # what an administrator makes for a team whose role may make no schema
-            for schema in (self.schemas["r"], *(f"{self.own}{its}" for its in ("risk__Product", "risk__Over", "fin__Seen"))):
+            for schema in (self.schemas["r"], *(f"{self.own}{its}" for its in ("risk__Product", "risk__Over", "fin__Seen", "risk__Out", "fin__Out"))):
                 asked(c, f"CREATE SCHEMA {schema}")
                 asked(c, f'GRANT ALL ON SCHEMA {schema} TO ROLE "{self.theirs[0]}"')
 

@@ -106,12 +106,7 @@ public final class AccessPointPlanner {
                     + " it in the deploys of a deployment there, and deploy that", deployment);
         }
         String path = read.product() + "." + read.accessPoint();
-        Map<String, Known.Its> known = ctx.derived(Known.class, c -> new Known()).deployed;
-        Known.Its deployed = known.get(by + " " + path);
-        if (deployed == null) {
-            deployed = deployed(ctx, by, dialect, read.product(), read.accessPoint());
-            known.put(by + " " + path, deployed);
-        }
+        Known.Its deployed = worked(ctx, by, path, deployment);
         return AccessPointReads.asDeployed(read, by, deployed.as());
     }
 
@@ -130,15 +125,28 @@ public final class AccessPointPlanner {
 
     /** What {@code accessPoint}, by its path, asks as {@code deployment} deploys it. */
     static Asks asks(ModelContext ctx, String accessPoint, String deployment) {
-        int at = accessPoint.lastIndexOf('.');
+        return worked(ctx, deployment, accessPoint, deployment).asks();
+    }
+
+    /** {@code accessPoint}, by its path, as {@code by} deploys it, worked out once a model. Each is planned by itself: one met
+     *  again on its own way there is refused, as read on {@code deployment}. */
+    private static Known.Its worked(ModelContext ctx, String by, String accessPoint, String deployment) {
         Map<String, Known.Its> known = ctx.derived(Known.class, c -> new Known()).deployed;
-        Known.Its its = known.get(deployment + " " + accessPoint);
+        Known.Its its = known.get(by + " " + accessPoint);
         if (its == null) {
-            its = deployed(ctx, deployment, Databases.dialect(DeploymentPlanner.history(ctx, deployment).databaseType()),
+            List<String> way = ctx.workingOut();
+            if (way.contains(accessPoint)) {
+                List<String> round = new ArrayList<>(way.subList(way.indexOf(accessPoint), way.size()));
+                round.add(accessPoint);
+                throw new MappingResolutionException(AccessPointReads.itself("access point", accessPoint, round), deployment);
+            }
+            int at = accessPoint.lastIndexOf('.');
+            its = deployed(ctx.workingOut(accessPoint), by, Databases.dialect(ctx.findConnection(java.util.Objects.requireNonNull(
+                    ctx.findDeployment(by).orElseThrow().deployment().history()).connection()).orElseThrow().databaseType()),
                     accessPoint.substring(0, at), accessPoint.substring(at + 1));
-            known.put(deployment + " " + accessPoint, its);
+            known.put(by + " " + accessPoint, its);
         }
-        return its.asks();
+        return its;
     }
 
     private static Known.Its deployed(ModelContext ctx, String deployment, SqlDialect dialect, String product,

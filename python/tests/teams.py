@@ -151,6 +151,23 @@ RelationalDatabaseConnection {o}risk::Db {{ store: {o}desk::DB; {c} }}
 RelationalDatabaseConnection {o}fin::Db {{ store: {o}desk::DB; {c} }}
 """
 
+# one team of a round of three, each of which has its neighbour's product in its model and knows no further
+ONE = """
+###Lakehouse
+Ingest {o}{t}::Feed Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned datasetGroup={g}
+[ {n}_ROWS( ID: Varchar(20)[1] ) pk=[ ID ]; ]
+Ingest {o}{t}::Views datasetGroup={g}
+[ {n}_KEPT( |{of}->select(~[ID]) ) pk=[ ID ] writeMode=BatchMilestoned; ]
+Deployment {o}{t}::Round {{ deploys: [ {o}{t}::Feed, {o}{t}::Views, {o}{t}::Out ]; history: {o}{t}::Db; }}
+###DataProduct
+DataProduct {o}{t}::Out
+{{ accessPoints: [ tables ('Its tables') [ rows: LH(|#I{{{o}{t}::Views.{n}_KEPT}}#->latest()->select(~[ID])) ] ] }}
+###Relational
+Database {o}{t}::DB ( )
+###Connection
+RelationalDatabaseConnection {o}{t}::Db {{ store: {o}{t}::DB; {c} }}
+"""
+
 
 class Teams(unittest.TestCase):
     """The story. A database says how each team signs in (``session``) and how one gives another its product (``give``)."""
@@ -216,7 +233,7 @@ class Teams(unittest.TestCase):
         """What each access point of ``product`` reads of other teams: whether itself, and the number it did."""
         schema = (self.own + product).replace("::", "__")
         rows = self.sql(team, f"SELECT DISTINCT access_point, reads, direct, number FROM {schema}.refreshed_from")
-        said = {(str(a).rpartition(".")[2], str(r).removeprefix(self.own)): (d, int(n)) for a, r, d, n in rows}
+        said = {(str(a).rpartition(".")[2], str(r).removeprefix(self.own)): (d, n if n is None else int(n)) for a, r, d, n in rows}
         self.assertEqual(len(said), len(rows), rows)
         return said
 
@@ -398,3 +415,38 @@ class Teams(unittest.TestCase):
             desk.join()
         self.refresh()
         self.assertEqual(self.held()["MSFT"], (Decimal(50 * price), 50))
+
+    def one(self, team, of=None):
+        """``team``'s part of the round, its rows those of ``of``'s product, or of its own feed."""
+        name, group = team.upper(), self.schemas["d" if team == "desk" else "r"]
+        rows = f"#I{{{self.own}{team}::Feed.{name}_ROWS}}#->latest()"
+        if of is not None:
+            rows = f"#P{{{self.own}{of}::Out.rows}}#"
+        return ONE.format(o=self.own, t=team, n=name, g=group, of=rows, c=self.connection())
+
+    def test_a_round_of_three_that_no_model_has_whole_is_refused_by_the_deploy_that_closes_it(self):
+        shared = ["rows", "refreshed", "refreshed_from"]
+        desk = self.one("desk")
+        for team, model, to in (
+            ("desk", desk, "risk"),
+            ("risk", self.one("risk", "desk") + desk, "fin"),
+            ("fin", self.one("fin", "risk") + self.one("risk"), "desk"),
+        ):
+            self.deploy(team, model, "Round")
+            self.give(team, f"{team}::Out", shared, [], to=to)
+            if team == "desk":
+                path = self.folder / "rows.csv"
+                path.write_text("ID\na\nb\n", encoding="utf-8")
+                feed = f"{self.own}desk::Feed"
+                ll.load(model, f"{self.own}desk::Round", feed, {"DESK_ROWS": path}, **self.session("desk"))
+            views = f"{self.own}{team}::Views"
+            (kept,) = ll.refresh(model, f"{self.own}{team}::Round", views, **self.session(team))
+            self.assertEqual((kept["already_landed"], kept["inserted"]), (False, 2))
+        # FINANCE read a state of RISK's, and of the desk behind that it says the name alone
+        rows = self.sql("fin", f"SELECT reads, direct, number FROM {self.own}fin__Out.refreshed_from ORDER BY direct DESC")
+        self.assertEqual([tuple(r) for r in rows], [(f"{self.own}risk::Out.rows", True, 1), (f"{self.own}desk::Out.rows", False, None)])
+        closes = self.one("desk", "fin") + self.one("fin")
+        words = ["@desk::Out.rows reads @fin::Out.rows, which itself stands on @desk::Out.rows", "nothing is deployed"]
+        self.refused(words, self.deploy, "desk", closes, "Round")
+        still = ll.run_query(desk, f"|#P{{{self.own}desk::Out.rows}}#", f"{self.own}desk::Round", **self.session("desk"))
+        self.assertEqual(sorted(row["ID"] for row in still), ["a", "b"])
