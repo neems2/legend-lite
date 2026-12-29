@@ -471,6 +471,7 @@ and where lite goes beyond legend-engine's open loader, is the register's `inges
 - **Changing a table once it is made:** a table whose columns differ from the model's is refused by name.
 - **Avro files,** and Parquet files on Postgres, which cannot read them.
 - **The SQL forms** `i('…')` and `p('…')`, and a product's tests, sample values and secure views.
+  *Amended 2026-12-29:* `p('…')` is to be built (`2026-12-29-teams-use-each-others-models.md`).
 
 ## The proof
 
