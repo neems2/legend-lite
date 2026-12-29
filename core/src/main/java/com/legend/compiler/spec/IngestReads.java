@@ -535,9 +535,54 @@ final class IngestReads {
         return keeps != null && noEnd(keeps.body().getFirst(), null);
     }
 
-    /** Whether the rows that {@code join} joins are kept by having no end themselves. */
-    static boolean asksForNoEndOfTheJoined(TypedJoin join) {
-        return noEnd(join.condition().body().getFirst(), join.condition().parameters().get(1));
+    /** Whether {@code condition} holds of a row {@code of} only where that row has no end. */
+    static boolean asksForNoEnd(TypedLambda condition, String of) {
+        return noEnd(condition.body().getFirst(), of);
+    }
+
+    /** Whether {@code condition} asks the row {@code of} for a day the mapping writes, as {@code asOf(%2026-11-20)} does. */
+    static boolean asksForADay(TypedLambda condition, String of) {
+        List<TypedSpec> all = eachOf(condition);
+        return all.stream().anyMatch(from -> compares(from, Pure.AT_BOOLEAN_LESS_THAN_EQUAL, of, IngestWords.LAKE_FROM)
+                && !((TypedNativeCall) from).args().get(1).anyNode(TypedPropertyAccess.class::isInstance)
+                && all.stream().anyMatch(thru -> compares(thru, Pure.AT_BOOLEAN_GREATER_THAN, of, IngestWords.LAKE_THRU)
+                        && ((TypedNativeCall) thru).args().get(1).equals(((TypedNativeCall) from).args().get(1))));
+    }
+
+    private static boolean compares(TypedSpec n, List<com.legend.model.FunctionId> by, String of, String column) {
+        return n instanceof TypedNativeCall call && by.contains(call.callee().id())
+                && call.args().get(0) instanceof TypedPropertyAccess read && read.property().equals(column)
+                && read.source() instanceof TypedVariable row && row.name().equals(of);
+    }
+
+    /** What {@code condition} asks, each thing by itself. */
+    static List<TypedSpec> eachOf(TypedLambda condition) {
+        List<TypedSpec> all = new ArrayList<>();
+        condition.body().forEach(each -> eachOf(each, all));
+        return all;
+    }
+
+    private static void eachOf(TypedSpec holds, List<TypedSpec> all) {
+        if (isAnd(holds)) {
+            holds.children().forEach(each -> eachOf(each, all));
+        } else {
+            all.add(holds);
+        }
+    }
+
+    /** The columns of {@code table}, a dataset's or a view's, that its ingest takes a row's business dates from. */
+    static List<String> daysOf(ModelContext model, TypedTableReference table) {
+        IngestDefinition.View view = model.findIngestView(table.store(), table.table()).orElse(null);
+        IngestDefinition ingest = view != null ? view.ingest() : model.findDatasetOwner(table.store(), table.table()).flatMap(
+                model::findIngest).orElse(null);
+        Protocol.PIngestDataset dataset = view != null ? view.dataset() : ingest == null ? null : ingest.dataset(table.table())
+                .orElse(null);
+        if (ingest == null || dataset == null) {
+            return List.of();
+        }
+        IngestDefinition.BusinessDates days = ingest.businessDates(dataset);
+        return Type.requireRelationSchema(table.info().type()).columns().stream().map(Type.Column::name).filter(days::names)
+                .toList();
     }
 
     /** What {@code n} keeps its rows, or the rows it joins, by. */

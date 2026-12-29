@@ -26,6 +26,7 @@ import java.util.Objects;
  * @param asksItsReader whether its text asks who reads it, which a statement over it does not show
  * @param asKnownNow  whether its rows are those its datasets have as they are known now
  * @param periods     what its rows say of the business dates its datasets keep
+ * @param days        the columns beside {@code LAKE_FROM} and {@code LAKE_THRU} that say a day of a row that shows those two
  * @param asksOneDay  whether its text asks {@code asOf(%latest)}: its second form takes a day to ask in place of that
  * @param taken       the type each of the function's parameters was made with, in their order; none for a view
  * @param values      a value for each of them
@@ -35,7 +36,7 @@ import java.util.Objects;
  * @param info        the access point's relation type
  */
 public record TypedDeployedRead(String accessPoint, String deployment, String schema, String name, boolean asksItsReader,
-        boolean asKnownNow, Periods periods, boolean asksOneDay, List<SqlType> taken, List<TypedSpec> values,
+        boolean asKnownNow, Periods periods, List<String> days, boolean asksOneDay, List<SqlType> taken, List<TypedSpec> values,
         List<OutputCol> columns, AsOf asOf, Asked asked, ExprType info) implements TypedSpec {
 
     /** What an access point's rows say of the days they hold on. */
@@ -46,7 +47,7 @@ public record TypedDeployedRead(String accessPoint, String deployment, String sc
         SHOWN,
         /** Its rows are those of one day, since whatever it reads that keeps business dates it asks {@code asOf(%latest)}. */
         ONE_DAY,
-        /** Its rows are of several days, some of them, and do not say which. */
+        /** Its rows are of several days, or worked out from the rows of several, and do not say which. */
         HIDDEN
     }
 
@@ -66,6 +67,7 @@ public record TypedDeployedRead(String accessPoint, String deployment, String sc
     }
 
     public TypedDeployedRead {
+        days = List.copyOf(days);
         taken = List.copyOf(taken);
         values = List.copyOf(values);
         columns = List.copyOf(columns);
@@ -89,7 +91,7 @@ public record TypedDeployedRead(String accessPoint, String deployment, String sc
             given.add(day);
         }
         return new TypedDeployedRead(accessPoint + DataProductAccessor.AS_OF, deployment, schema,
-                Objects.requireNonNull(asOf.name()), false, true, periods, asksOneDay, asOf.taken(), given, asOf.columns(), asOf,
+                Objects.requireNonNull(asOf.name()), false, true, periods, days, asksOneDay, asOf.taken(), given, asOf.columns(), asOf,
                 Asked.KNOWN, info);
     }
 
@@ -97,7 +99,7 @@ public record TypedDeployedRead(String accessPoint, String deployment, String sc
     public TypedDeployedRead trueOn(TypedSpec day) {
         List<TypedSpec> given = new ArrayList<>(values);
         given.set(given.size() - 1, day);
-        return new TypedDeployedRead(accessPoint, deployment, schema, name, asksItsReader, asKnownNow, periods, asksOneDay, taken, given,
+        return new TypedDeployedRead(accessPoint, deployment, schema, name, asksItsReader, asKnownNow, periods, days, asksOneDay, taken, given,
                 columns, asOf, Asked.KNOWN_AND_DAY, info);
     }
 
@@ -109,13 +111,13 @@ public record TypedDeployedRead(String accessPoint, String deployment, String sc
     @Override
     public TypedSpec withChildren(List<TypedSpec> kids) {
         TypedSpec.expectChildren(kids, values.size(), "TypedDeployedRead");
-        return new TypedDeployedRead(accessPoint, deployment, schema, name, asksItsReader, asKnownNow, periods, asksOneDay, taken, kids,
+        return new TypedDeployedRead(accessPoint, deployment, schema, name, asksItsReader, asKnownNow, periods, days, asksOneDay, taken, kids,
                 columns, asOf, asked, info);
     }
 
     @Override
     public TypedSpec withInfo(ExprType info) {
-        return new TypedDeployedRead(accessPoint, deployment, schema, name, asksItsReader, asKnownNow, periods, asksOneDay, taken, values,
+        return new TypedDeployedRead(accessPoint, deployment, schema, name, asksItsReader, asKnownNow, periods, days, asksOneDay, taken, values,
                 columns, asOf, asked, info);
     }
 }

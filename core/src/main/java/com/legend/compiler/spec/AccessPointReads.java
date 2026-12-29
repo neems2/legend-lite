@@ -50,14 +50,15 @@ public final class AccessPointReads {
      * @param asksItsReader {@link TypedDeployedRead#asksItsReader}
      * @param asKnownNow    {@link TypedDeployedRead#asKnownNow}
      * @param periods       {@link TypedDeployedRead#periods}
+     * @param days          {@link TypedDeployedRead#days}
      * @param asksOneDay    {@link TypedDeployedRead#asksOneDay}
      * @param taken         {@link TypedDeployedRead#taken}
      * @param asOf          {@link TypedDeployedRead#asOf}
      * @param order         the columns it shows that its function sorts by; none where it sorts by none of them
      */
     public record Deployed(String schema, String name, boolean asksItsReader, boolean asKnownNow,
-            TypedDeployedRead.Periods periods, boolean asksOneDay, List<SqlType> taken, List<OutputCol> columns, TypedDeployedRead.AsOf asOf,
-            List<TypedSort.TypedSortKey> order) {
+            TypedDeployedRead.Periods periods, List<String> days, boolean asksOneDay, List<SqlType> taken, List<OutputCol> columns,
+            TypedDeployedRead.AsOf asOf, List<TypedSort.TypedSortKey> order) {
     }
 
     private AccessPointReads() {
@@ -76,8 +77,8 @@ public final class AccessPointReads {
     /** {@code read} answered by what {@code deployment} makes for its access point. */
     public static TypedSpec asDeployed(TypedAccessPointRead read, String deployment, Deployed made) {
         TypedSpec its = new TypedDeployedRead(read.product() + "." + read.accessPoint(), deployment, made.schema(), made.name(),
-                made.asksItsReader(), made.asKnownNow(), made.periods(), made.asksOneDay(), made.taken(), read.values(), made.columns(),
-                made.asOf(), TypedDeployedRead.Asked.NOTHING, read.info());
+                made.asksItsReader(), made.asKnownNow(), made.periods(), made.days(), made.asksOneDay(), made.taken(), read.values(),
+                made.columns(), made.asOf(), TypedDeployedRead.Asked.NOTHING, read.info());
         return made.order().isEmpty() ? its : new TypedSort(its, made.order(), read.info());
     }
 

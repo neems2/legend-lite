@@ -130,8 +130,8 @@ public final class AccessPointPlanner {
         SqlDdl.CreateFunction asOf = second.text();
         return new Deployed(made.schema(), made.name(), java.util.Objects.requireNonNull(dialect.deployedViews())
                 .asksItsReader(body(text)), DatedReads.asKnownNow(onHistory, PlanMaker.inlined(read(onHistory, its))),
-                DatedReads.periods(onHistory, onItsTables.getFirst()), DatedReads.asksOneDay(onItsTables.getFirst()), made.parameters() == null ? List.of()
-                        : made.parameters(), columns(text), asOf == null ? AccessPointReads.noSecondForm(
+                DatedReads.periods(onHistory, onItsTables.getFirst()), DatedReads.days(onHistory, onItsTables.getFirst()),
+                DatedReads.asksOneDay(onItsTables.getFirst()), made.parameters() == null ? List.of() : made.parameters(), columns(text), asOf == null ? AccessPointReads.noSecondForm(
                                 java.util.Objects.requireNonNull(second.none())) : AccessPointReads.secondForm(asOf.name(),
                                         asOf.parameters().stream().map(SqlDdl.Parameter::type).toList(), columns(asOf)),
                 order(read(onHistory, its), body(text)).shown());

@@ -276,6 +276,60 @@ class DatedClassTest {
         refused("t::Trade.all()->project(~[id: x|$x.position($x.booked->adjust(1, DurationUnit.DAYS)).id])", "t::OnDuckDb", why);
     }
 
+    /** A business date that each row gives is asked where the rows that are linked to say the days they hold on. Rows that are
+     *  joined, ranked or read for one day are refused: they would be of other days too. */
+    @Test
+    void aBusinessDateOfEachRowsOwnIsAskedOfRowsThatSayTheirDays() {
+        String held = "#I{t::Feed.HELD}#", now = held + "->latest()->select(~[ID, QTY, LAKE_FROM, LAKE_THRU])";
+        String join = "->join(#I{t::Feed.PRICE}#->latest()->select(~[ID, PX, LAKE_FROM, LAKE_THRU])->rename(~ID, ~I2)->rename(~LAKE_FROM, ~F2)"
+                + "->rename(~LAKE_THRU, ~T2), JoinKind.INNER, {a, b|($a.ID == $b.I2)%s})";
+        for (String function : new String[]{now, now + "->filter(r|$r.QTY > 1)", now + "->extend(over(~ID, ~LAKE_FROM->ascending()),"
+                + " ~WAS: {p, w, r|$p->lag($r).QTY})"}) {
+            assertTrue(linked(function).contains("LAKE_FROM"), function);
+        }
+        String oneDay = "'t::Held' is asked between two business dates, or with one that is each row's own, and what it is mapped to gives"
+                + " the rows of one day (it asks asOf(%latest))";
+        String ofOthers = "'t::Held' is asked with a business date that is each row's own, and what it is mapped to does not show"
+                + " LAKE_FROM and LAKE_THRU of all that it reads";
+        java.util.Map.of(held + "->asOf(%latest)->select(~[ID, QTY])", oneDay, now + join.formatted(""), ofOthers,
+                now + "->extend(over(~QTY->descending()), ~PLACE: {p, w, r|$p->rank($w, $r)})", ofOthers, now + "->select(~[ID, QTY])",
+                ofOthers).forEach((function, why) -> {
+                    String said = String.valueOf(assertThrows(com.legend.error.NotImplementedException.class, () -> linked(function),
+                            function).getMessage());
+                    assertTrue(said.startsWith(why), function + ": " + said);
+                });
+    }
+
+    /** The statement of a trade beside what was held on its own day, by a class that {@code function} is mapped to. */
+    private static String linked(String function) {
+        return Compiler.query(Compiler.compileModel("""
+                ###Lakehouse
+                Ingest t::Feed Delta<CSV(parseHeader=true, quoteCharacter='"')> businessTemporalField=AS_OF writeMode=BatchMilestonedBusinessTemporal
+                [ HELD( ID: Varchar(8)[1], AS_OF: StrictDate[1], QTY: Int ) pk=[ ID ]; PRICE( ID: Varchar(8)[1], AS_OF: StrictDate[1], PX: Int ) pk=[ ID ]; ]
+                Ingest t::Deals Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned
+                [ DEAL( NO: Varchar(8)[1], ID: Varchar(8)[1], DAY: StrictDate[1] ) pk=[ NO ]; ]
+                Deployment t::On { deploys: [ t::Feed, t::Deals ]; history: t::Duck keep [ milestoned: versions ]; }
+                ###Relational
+                Database t::DB ( )
+                ###Connection
+                RelationalDatabaseConnection t::Duck { store: t::DB; type: DuckDB; specification: DuckDB { path: '/t.duckdb'; }; auth: Test; }
+                ###Pure
+                Class t::Deal { no: String[1]; id: String[1]; day: StrictDate[1]; }
+                Class <<temporal.businesstemporal>> t::Held { id: String[1]; qty: Integer[0..1]; }
+                Association t::Its { deals: t::Deal[*]; held: t::Held[0..1]; }
+                function t::deals(): meta::pure::metamodel::relation::Relation<Any>[1] { #I{t::Deals.DEAL}#->latest() }
+                function t::held(): meta::pure::metamodel::relation::Relation<Any>[1] { %s }
+                ###Mapping
+                Mapping t::M
+                (
+                  *t::Deal: Relation { ~func t::deals():Relation<Any>[1] no: NO, id: ID, day: DAY }
+                  *t::Held: Relation { ~func t::held():Relation<Any>[1] id: ID, qty: QTY }
+                  t::Its: XStore { held[t_Deal, t_Held]: $this.id == $that.id }
+                )
+                """.formatted(function)), "|t::Deal.all()->project(~[no: d|$d.no, qty: d|$d.held($d.day).qty])->withMapping(t::M)").plan(
+                        "t::On").sql();
+    }
+
     @Test
     void theTimesARowWasKnownAreRefused() {
         refused("t::Position.all(%2026-12-01)->project(~[id: x|$x.milestoning.in])", "t::OnDuckDb", "'in' of ");

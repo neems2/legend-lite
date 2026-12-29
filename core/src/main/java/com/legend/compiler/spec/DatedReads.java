@@ -12,14 +12,9 @@ import com.legend.compiler.spec.typed.TypedAccessPointRead;
 import com.legend.compiler.spec.typed.TypedAsItStood;
 import com.legend.compiler.spec.typed.TypedCDate;
 import com.legend.compiler.spec.typed.TypedCLatestDate;
-import com.legend.compiler.spec.typed.TypedConcatenate;
 import com.legend.compiler.spec.typed.TypedDeployedRead;
-import com.legend.compiler.spec.typed.TypedDistinct;
-import com.legend.compiler.spec.typed.TypedExtend;
 import com.legend.compiler.spec.typed.TypedFilter;
-import com.legend.compiler.spec.typed.TypedFrom;
 import com.legend.compiler.spec.typed.TypedGetAll;
-import com.legend.compiler.spec.typed.TypedGroupBy;
 import com.legend.compiler.spec.typed.TypedJoin;
 import com.legend.compiler.spec.typed.TypedJoinSlot;
 import com.legend.compiler.spec.typed.TypedNativeCall;
@@ -27,7 +22,6 @@ import com.legend.compiler.spec.typed.TypedNavigate;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
 import com.legend.compiler.spec.typed.TypedRawSqlRelation;
 import com.legend.compiler.spec.typed.TypedSelect;
-import com.legend.compiler.spec.typed.TypedSort;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedTableReference;
 import com.legend.compiler.spec.typed.TypedUserCall;
@@ -116,46 +110,55 @@ public final class DatedReads {
         };
     }
 
-    /** Refuses a business date of {@code rows}, those of {@code of}, where what they are read from first keeps none, and where
-     *  a data product among them does not say which day a row of it holds on. */
+    /** Refuses a business date of {@code rows}, those of {@code of}, where nothing they are read from keeps any, and where a
+     *  data product among them does not say which day a row of it holds on. */
     public static void requireBusinessDates(ModelContext model, TypedSpec rows, String of) {
-        TypedSpec[] first = new TypedSpec[1];
+        List<TypedSpec> keep = new ArrayList<>();
+        List<String> none = new ArrayList<>();
         eachRead(rows, read -> {
-            if (first[0] == null && (read instanceof TypedDeployedRead || dataset(model, read) != null)) {
-                first[0] = read;
+            if (read instanceof TypedDeployedRead product && product.periods() == TypedDeployedRead.Periods.HIDDEN) {
+                throw showsNoDays(of, product);
+            }
+            if (keepsBusinessDates(model, read)) {
+                keep.add(read);
+            } else if (read instanceof TypedDeployedRead product) {
+                none.add(product.of());
+            } else if (dataset(model, read) instanceof TypedTableReference dataset) {
+                none.add(named(dataset));
             }
             return read;
         });
-        if (first[0] instanceof TypedDeployedRead product && product.periods() == TypedDeployedRead.Periods.NONE) {
-            throw keepsNoBusinessDate(of, product.of());
+        if (keep.isEmpty() && !none.isEmpty()) {
+            throw new NotImplementedException(LakehouseFeature.READING_THE_PAST, "'" + of + "' is asked with a business date,"
+                    + " and " + none.getFirst() + " keeps none: it keeps when each row was known, so a class over it is"
+                    + " <<temporal.processingtemporal>>, or has no dates");
         }
-        if (first[0] instanceof TypedTableReference dataset && dates(model, dataset).filter(kept -> kept.business() != null)
-                .isEmpty()) {
-            throw keepsNoBusinessDate(of, named(dataset));
-        }
-        for (TypedDeployedRead product : products(rows)) {
-            if (product.periods() == TypedDeployedRead.Periods.HIDDEN) {
-                throw new NotImplementedException(LakehouseFeature.READING_THE_PAST, "'" + of + "' is asked with a business"
-                        + " date, and " + product.of() + " does not say which day a row of it holds on. Its owner can say so in"
+    }
+
+    /** Whether {@code read}, a table or a deployed product, keeps the dates its rows hold for. */
+    private static boolean keepsBusinessDates(ModelContext model, TypedSpec read) {
+        return read instanceof TypedDeployedRead product ? product.periods() != TypedDeployedRead.Periods.NONE
+                : read instanceof TypedTableReference table && dates(model, table).filter(kept -> kept.business() != null)
+                        .isPresent();
+    }
+
+    static NotImplementedException showsNoDays(String of, TypedDeployedRead product) {
+        Type.RelationType row = Type.requireRelationSchema(product.info().type());
+        boolean some = IngestWords.HOLDS.stream().allMatch(day -> row.columns().stream().anyMatch(c -> c.name().equals(day)));
+        return new NotImplementedException(LakehouseFeature.READING_THE_PAST, "'" + of + "' is asked with a business"
+                + " date, and " + product.of() + (some ? " shows " + IngestWords.LAKE_FROM + " and " + IngestWords.LAKE_THRU
+                        + " of its rows, and works them out from rows of other days too (it joins, ranks, sums or limits them)."
+                        + " Its owner can read what it works them out from with ->asOf(%latest), or leave that step to whoever"
+                        + " reads it" : " does not say which day a row of it holds on. Its owner can say so in"
                         + " one of two ways: show the columns " + IngestWords.LAKE_FROM + " and " + IngestWords.LAKE_THRU
-                        + ", or read its data with ->asOf(%latest)");
-            }
-        }
+                        + ", or read its data with ->asOf(%latest)"));
     }
 
-    /** {@code rows}, where they are a dataset's that keeps business dates and is not read at a date yet, as they are known
-     *  now: what holds on a day is asked of what is known, so of no row a batch has closed. Any others as they are. */
+    /** {@code rows}, each dataset and product among them that is read at no date yet as it is known now: what holds on a day
+     *  is asked of what is known, so of no row a batch has closed. */
     public static TypedSpec settled(ModelContext model, TypedSpec rows) {
-        TypedTableReference dataset = dataset(model, rows);
-        return dataset != null && dataset.dated() ? rows : eachRead(rows, read -> read instanceof TypedDeployedRead product
-                ? product.asked() == TypedDeployedRead.Asked.NOTHING ? known(product, LATEST) : product
-                : read instanceof TypedTableReference table && dataset != null && dataset(model, table) != null
-                        && keepsBusinessDates(model, dataset) ? IngestReads.knownNow(model, table) : read);
-    }
-
-    /** Whether {@code dataset}'s rows say the dates they hold for. */
-    private static boolean keepsBusinessDates(ModelContext model, TypedTableReference dataset) {
-        return dates(model, dataset).filter(kept -> kept.business() != null).isPresent();
+        return eachDataset(model, rows, table -> table.dated() ? table : IngestReads.knownNow(model, table), other -> other,
+                product -> product.asked() == TypedDeployedRead.Asked.NOTHING ? known(product, LATEST) : product);
     }
 
     /** {@code rows}, each dataset among them that is read at no date yet asked for every version it keeps. */
@@ -164,11 +167,26 @@ public final class DatedReads {
                 : table.asking(TypedTableReference.Versions.EVERY), other -> other, product -> product);
     }
 
-    /** The dates {@code read} keeps, a table's or a deployed product's: those a filter on its columns can ask for. */
-    public static Optional<DatabaseDefinition.TableDefinition.Milestoning> kept(ModelContext model, TypedSpec read) {
-        return read instanceof TypedDeployedRead product ? Optional.of(product.periods() == TypedDeployedRead.Periods.SHOWN
-                ? IngestDefinition.KEPT_BY_BOTH : IngestDefinition.KEPT_BY_BATCH)
-                : read instanceof TypedTableReference table ? dates(model, table) : Optional.empty();
+    /** The dates {@code rows} keep that a filter on their columns can ask for, those of a dataset or a data product they are
+     *  read from. */
+    public static DatabaseDefinition.TableDefinition.Milestoning kept(ModelContext model, TypedSpec rows) {
+        boolean[] business = new boolean[1];
+        eachRead(rows, read -> {
+            business[0] |= read instanceof TypedDeployedRead product ? product.periods() == TypedDeployedRead.Periods.SHOWN
+                    : dataset(model, read) != null && keepsBusinessDates(model, read);
+            return read;
+        });
+        return business[0] ? IngestDefinition.KEPT_BY_BOTH : IngestDefinition.KEPT_BY_BATCH;
+    }
+
+    /** Whether any of what {@code rows} are read from keeps the dates they hold for. */
+    public static boolean keepBusinessDates(ModelContext model, TypedSpec rows) {
+        boolean[] any = new boolean[1];
+        eachRead(rows, read -> {
+            any[0] |= keepsBusinessDates(model, read);
+            return read;
+        });
+        return any[0];
     }
 
     /** The dates {@code table} keeps: those it declares, or a materialized view's, which is no table a mapping names and
@@ -256,17 +274,49 @@ public final class DatedReads {
         return date instanceof TypedCLatestDate ? LAST_DAY : date;
     }
 
-    /** {@code rows}, those of {@code of}, asked at the business date {@code day}: where what they are read through asks {@code
-     *  asOf(%latest)} itself, it asks for {@code day} in its place, in a function as in a deployed product. The rest is a
-     *  filter's, on the columns that say from when until when a row holds. */
-    public static TypedSpec trueOn(ModelContext model, TypedSpec rows, TypedSpec day, String of) {
-        if (day instanceof TypedCLatestDate) {
-            return rows;
-        }
-        if (day.anyNode(TypedPropertyAccess.class::isInstance)) {
+    /** How {@code rows} are asked for a business date: those that hold then by their columns {@code from} and {@code thru}. */
+    public interface Holding {
+        TypedSpec of(TypedSpec rows, String from, String thru);
+    }
+
+    /** {@code rows}, those of {@code of}, asked at the business date {@code day}, null where they are asked between two: each
+     *  dataset and each product where it is read ({@link BusinessDay}), by {@code holding}, or in place of the {@code
+     *  asOf(%latest)} it asks itself; {@code other}: how any other table among them is asked. */
+    public static TypedSpec trueOn(ModelContext model, TypedSpec rows, @Nullable TypedSpec day, String of, Holding holding,
+            UnaryOperator<TypedSpec> other) {
+        boolean theirOwn = day != null && day.anyNode(TypedPropertyAccess.class::isInstance);
+        if (day == null || theirOwn) {
             requireNoDayOfTheirOwn(rows, of);
         }
-        return eachNode(rows, n -> asksOneDay(n) ? trueOn(model, n, day) : n);
+        if (theirOwn) {
+            requireDaysOfEachRow(model, rows, of);
+        }
+        return BusinessDay.asked(model, rows, of, new BusinessDay.Asks() {
+            @Override
+            public TypedSpec ofRows(TypedSpec those, String from, String thru) {
+                return holding.of(those, from, thru);
+            }
+
+            @Override
+            public TypedSpec inItsPlace(TypedSpec asks) {
+                return day == null || day instanceof TypedCLatestDate ? asks : trueOn(model, asks, day);
+            }
+
+            @Override
+            public TypedSpec ofATable(TypedSpec table) {
+                return other.apply(table);
+            }
+        });
+    }
+
+    /** Refuses {@code rows}, those of {@code of}, asked for a day of each row's own, where a row does not say from when until
+     *  when it holds. */
+    public static void requireDaysOfEachRow(ModelContext model, TypedSpec rows, String of) {
+        if (BusinessDay.shown(model, List.of(rows)).periods() != TypedDeployedRead.Periods.SHOWN) {
+            throw new NotImplementedException(LakehouseFeature.READING_THE_PAST, "'" + of + "' is asked with a business date"
+                    + " that is each row's own, and what it is mapped to does not show " + IngestWords.LAKE_FROM + " and "
+                    + IngestWords.LAKE_THRU + " of all that it reads: ask for one date, or map the class to rows that show them");
+        }
     }
 
     /** Whether {@code n} asks {@code asOf(%latest)} of the rows under it, in a function's words or in a deployed product's. */
@@ -280,13 +330,14 @@ public final class DatedReads {
     }
 
     private static TypedSpec trueOn(TypedDeployedRead product, TypedSpec day) {
-        if (product.asked() == TypedDeployedRead.Asked.KNOWN_AND_DAY) {
-            throw new NotImplementedException(LakehouseFeature.READING_THE_PAST, "a class is asked with a business date, and"
-                    + " what it is mapped to reads " + product.accessPoint() + ", which is of a day already: read the access"
-                    + " point itself there, and the class's date says which day");
-        }
         return (product.asked() == TypedDeployedRead.Asked.NOTHING ? secondForm(product).knownAt(LAST_DAY, LAST_DAY) : product)
                 .trueOn(day);
+    }
+
+    static NotImplementedException ofADayAlready(TypedDeployedRead product) {
+        return new NotImplementedException(LakehouseFeature.READING_THE_PAST, "a class is asked with a business date, and"
+                + " what it is mapped to reads " + product.accessPoint() + ", which is of a day already: read the access"
+                + " point itself there, and the class's date says which day");
     }
 
     /** Refuses {@code rows}, those of {@code of}, asked for more than one day, or for a day of each row's own, where what they
@@ -315,74 +366,14 @@ public final class DatedReads {
     /** What the rows of {@code body}, an access point's function once it stands on the tables it reads, say of the business
      *  dates its datasets keep. */
     public static TypedDeployedRead.Periods periods(ModelContext model, List<TypedSpec> body) {
-        if (body.stream().noneMatch(n -> n.anyNode(read -> read instanceof TypedTableReference table
-                && keepsBusinessDates(model, table)))) {
-            return TypedDeployedRead.Periods.NONE;
-        }
-        TypedSpec answer = body.getLast();
-        if (!grouped(answer) && IngestWords.HOLDS.stream().allMatch(name -> shows(answer, name))) {
-            return TypedDeployedRead.Periods.SHOWN;
-        }
-        return body.stream().allMatch(n -> ofOneDay(model, n, false)) ? TypedDeployedRead.Periods.ONE_DAY
-                : TypedDeployedRead.Periods.HIDDEN;
+        return body.stream().noneMatch(n -> n.anyNode(read -> read instanceof TypedTableReference table
+                && dataset(model, table) != null && keepsBusinessDates(model, table))) ? TypedDeployedRead.Periods.NONE
+                        : BusinessDay.shown(model, body).periods();
     }
 
-    private static boolean shows(TypedSpec rows, String column) {
-        Type.RelationType row = Type.relationSchema(rows.info().type());
-        return row != null && row.columns().stream().anyMatch(c -> c.name().equals(column)
-                && c.type() == Type.Primitive.DATE_TIME);
-    }
-
-    /** Whether {@code rows} are those of one day by what they are read through, and no filter is to choose among them. */
-    public static boolean ofOneDay(ModelContext model, TypedSpec rows) {
-        return rows.anyNode(DatedReads::asksOneDay) && ofOneDay(model, rows, false);
-    }
-
-    /** Whether every row that {@code rows} are read from holds on one day: each dataset that keeps business dates is asked
-     *  {@code asOf(%latest)}, here or, as {@code asked} says, by what is around, which keeps the rows as they are. Where
-     *  that is not seen, it does not. */
-    private static boolean ofOneDay(ModelContext model, TypedSpec rows, boolean asked) {
-        return switch (rows) {
-            case TypedTableReference table -> asked || !keepsBusinessDates(model, table);
-            case TypedDeployedRead product -> switch (product.periods()) {
-                case NONE, ONE_DAY -> true;
-                case SHOWN -> asked;
-                case HIDDEN -> false;
-            };
-            case TypedFilter filter -> eachOfOneDay(model, filter, asked || IngestReads.asksForNoEnd(filter));
-            case TypedSelect kept -> eachOfOneDay(model, kept, asked);
-            case TypedExtend kept -> eachOfOneDay(model, kept, asked);
-            case TypedSort kept -> eachOfOneDay(model, kept, asked);
-            case TypedDistinct kept -> eachOfOneDay(model, kept, asked);
-            case TypedFrom kept -> eachOfOneDay(model, kept, asked);
-            case TypedConcatenate both -> ofOneDay(model, both.left(), asked) && ofOneDay(model, both.right(), asked);
-            case TypedJoin join -> {
-                // of two sides that both have the column, the left's keeps its name
-                boolean left = shows(join.left(), IngestWords.LAKE_THRU);
-                yield ofOneDay(model, join.left(), asked && left) && ofOneDay(model, join.right(), asked && !left
-                        || IngestReads.asksForNoEndOfTheJoined(join)) && ofOneDay(model, join.condition(), false);
-            }
-            default -> rows.children().stream().allMatch(child -> ofOneDay(model, child, false));
-        };
-    }
-
-    /** {@link #ofOneDay} of {@code step}, whose first child gives it its rows. */
-    private static boolean eachOfOneDay(ModelContext model, TypedSpec step, boolean asked) {
-        List<TypedSpec> of = step.children();
-        return ofOneDay(model, of.getFirst(), asked) && of.stream().skip(1).allMatch(each -> ofOneDay(model, each, false));
-    }
-
-    /** Whether {@code rows} are groups of others: a column of the groups may bear a milestoning column's name, and is an
-     *  aggregate all the same. */
-    public static boolean grouped(TypedSpec rows) {
-        TypedSpec at = rows;
-        while (!(at instanceof TypedGroupBy)) {
-            if (at instanceof TypedConcatenate || at.children().isEmpty()) {
-                return false;
-            }
-            at = at.children().get(0);
-        }
-        return true;
+    /** The columns beside {@code LAKE_FROM} and {@code LAKE_THRU} by which the rows of {@code body} say a day of theirs. */
+    public static List<String> days(ModelContext model, List<TypedSpec> body) {
+        return periods(model, body) == TypedDeployedRead.Periods.SHOWN ? BusinessDay.shown(model, body).days() : List.of();
     }
 
     // ---- an access point's second form, asked by its name
@@ -424,12 +415,6 @@ public final class DatedReads {
             rows = rows.rewriteNodes(n -> true, n -> asksOneDay(n) ? trueOn(model, n, day) : n);
         }
         return IngestReads.allKnownAt(model, rows, time);
-    }
-
-    private static NotImplementedException keepsNoBusinessDate(String of, String read) {
-        return new NotImplementedException(LakehouseFeature.READING_THE_PAST, "'" + of + "' is asked with a business date,"
-                + " and " + read + " keeps none: it keeps when each row was known, so a class over it is"
-                + " <<temporal.processingtemporal>>, or has no dates");
     }
 
     /** The refusal of a processing date of {@code rows} that another row gives, or a list of dates. */

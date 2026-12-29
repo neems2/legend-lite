@@ -380,7 +380,7 @@ abstract class DeployedAccessPointsPast extends DeployedAccessPoints {
 
     private static String refusal(Project p, String query) {
         try {
-            return "the answer " + p.query(query);
+            return "the answer " + String.join(" ", inOrder(p.query(query)));
         } catch (IOException | RuntimeException e) {
             return String.valueOf(e.getMessage());
         }
@@ -402,5 +402,190 @@ abstract class DeployedAccessPointsPast extends DeployedAccessPoints {
         assertEquals(List.of("AAA,2", "BBB,1"), asked(p, viewed + "_as_of(%latest)}#"));
         assertEquals(List.of("AAA,1", "BBB,1"), asked(p, viewed + "_as_of(%2026-12-01T00:00:00)}#"));
         assertEquals(List.of(), asked(p, viewed + "_as_of(%2026-11-20T00:00:00)}#"));
+    }
+
+    // ---- a day asked of several datasets at once
+
+    /** What {@link #JOINED} joins, a product of each: what is held and what it costs with the days each row holds, the same of
+     *  the last day alone, what was filled, which has no days, a price beside what is held for as long as both hold, and three
+     *  that work a row out from the rows of several days. */
+    private static final Map<String, String> OF_THE_JOINED = new LinkedHashMap<>();
+
+    /** A class over each by the name of what it is mapped to, where {@code <held>} is the product, or the text of it over the
+     *  tables; and its rows on 25 November, now, between 5 and 18 November, and now as was known on 1 December, or some words of
+     *  its refusal. */
+    private static final Map<String, List<String>> JOINED = new LinkedHashMap<>();
+
+    /** Between two days is no day to ask {@code asOf} for. */
+    private static final String ONE_DAY = "(it asks asOf(%latest)): ask for one date";
+    private static final String NO_DAYS = " keeps none: it keeps when each row was known";
+
+    static {
+        String holding = "#I{%1$s::Holdings.HOLDING}#", price = "#I{%1$s::Positions.POSITION}#";
+        String days = "->select(~[ID, QTY, LAKE_FROM, LAKE_THRU])";
+        String both = "->join(" + price + "->latest()" + days + "->rename(~ID, ~I2)->rename(~QTY, ~OTHER)->rename(~LAKE_FROM, ~F2)"
+                + "->rename(~LAKE_THRU, ~T2), JoinKind.INNER, {a, b|($a.ID == $b.I2) && ($a.LAKE_FROM < $b.T2) && ($b.F2 < $a.LAKE_THRU)})";
+        OF_THE_JOINED.put("held", holding + "->asOf(%%latest)->select(~[ID, QTY])");
+        OF_THE_JOINED.put("periods", holding + "->latest()" + days);
+        OF_THE_JOINED.put("prices", price + "->latest()" + days);
+        OF_THE_JOINED.put("priced", price + "->asOf(%%latest)->select(~[ID, QTY])");
+        OF_THE_JOINED.put("fills", FILLS_NOW + "->rename(~SYMBOL, ~ID)");
+        OF_THE_JOINED.put("beside", holding + "->latest()" + days + both + "->project(~[ID: r|$r.ID, QTY: r|$r.QTY, OTHER: r|$r.OTHER,"
+                + " LAKE_FROM: r|if($r.LAKE_FROM > $r.F2, |$r.LAKE_FROM, |$r.F2), LAKE_THRU: r|if($r.LAKE_THRU < $r.T2, |$r.LAKE_THRU, |$r.T2)])");
+        OF_THE_JOINED.put("ranked", holding + "->latest()->extend(over(~QTY->descending()), ~OTHER: {p, w, r|$p->rank($w, $r)})"
+                + "->select(~[ID, QTY, OTHER, LAKE_FROM, LAKE_THRU])");
+        OF_THE_JOINED.put("careless", holding + "->latest()" + days + "->join(" + price + "->latest()->select(~[ID, QTY])->rename(~ID, ~I2)"
+                + "->rename(~QTY, ~OTHER), JoinKind.INNER, {a, b|$a.ID == $b.I2})->select(~[ID, QTY, OTHER, LAKE_FROM, LAKE_THRU])");
+        OF_THE_JOINED.put("first", holding + "->latest()->sort(~QTY->descending())->limit(1)->extend(~OTHER: r|1)"
+                + "->select(~[ID, QTY, OTHER, LAKE_FROM, LAKE_THRU])");
+
+        String by = "->rename(~ID, ~I2)->rename(~QTY, ~OTHER)", its = by + "->rename(~LAKE_FROM, ~F2)->rename(~LAKE_THRU, ~T2)";
+        String inner = ", JoinKind.INNER, {a, b|$a.ID == $b.I2})", left = ", JoinKind.LEFT, {a, b|$a.ID == $b.I2})";
+        String shown = "->select(~[ID, QTY, OTHER])";
+        List<String> twice = List.of("AAA,120,120 BBB,11,11", "AAA,150,150 BBB,11,11", ONE_DAY, "AAA,120,120 BBB,11,11");
+        JOINED.put("held_periods", asked("<held>->join(<periods>" + by + inner, twice));
+        JOINED.put("periods_held", asked("<periods>->join(<held>" + by + inner, twice));
+        JOINED.put("held_periods_shown", asked("<held>->join(<periods>" + by + inner + shown, twice));
+        JOINED.put("periods_held_shown", asked("<periods>->join(<held>" + by + inner + shown, twice));
+        List<String> costs = List.of("AAA,120,12 BBB,11,", "AAA,150,13 BBB,11,5", "AAA,100,10 AAA,120,10 BBB,11, CCC,7,",
+                "AAA,120,12 BBB,11,5");
+        List<String> costsOfADay = List.of(costs.get(0), costs.get(1), ONE_DAY, costs.get(3));
+        JOINED.put("held_prices", asked("<held>->join(<prices>" + by + left, costsOfADay));
+        JOINED.put("held_prices_shown", asked("<held>->join(<prices>" + by + left + shown, costsOfADay));
+        JOINED.put("periods_priced", asked("<periods>->join(<priced>" + by + left, costsOfADay));
+        JOINED.put("periods_prices", asked("<periods>->join(<prices>" + its + left, costs));
+        JOINED.put("periods_prices_shown", asked("<periods>->join(<prices>" + its + left + shown, costs));
+        List<String> theirs = List.of("AAA,12,120", "AAA,13,150 BBB,5,11", "AAA,10,100 AAA,10,120", "AAA,12,120 BBB,5,11");
+        JOINED.put("prices_periods", asked("<prices>->join(<periods>" + its + inner, theirs));
+        // a product beside a dataset, each on either side
+        String prices = "#I{%1$s::Positions.POSITION}#->latest()" + days;
+        JOINED.put("periods_dataset", asked("<periods>->join(" + prices + its + left, costs));
+        JOINED.put("held_dataset", asked("<held>->join(" + prices + by + left + shown, costsOfADay));
+        JOINED.put("dataset_periods", asked("(" + prices + ")->join(<periods>" + its + inner + shown, theirs));
+        // rows that have no days beside rows that have
+        JOINED.put("fills_periods", asked("<fills>->join(<periods>" + by + left + shown, List.of("AAA,2,120 AAA,4,120 AAA,8,120",
+                "AAA,2,150 AAA,4,150 AAA,8,150", "AAA,2,100 AAA,2,120 AAA,4,100 AAA,4,120 AAA,8,100 AAA,8,120",
+                "AAA,2,120 AAA,4,120 AAA,8,120")));
+        JOINED.put("periods_fills", asked("<periods>->join(<fills>" + by + left, List.of("AAA,120,2 AAA,120,4 AAA,120,8 BBB,11,",
+                "AAA,150,2 AAA,150,4 AAA,150,8 BBB,11,", "AAA,100,2 AAA,100,4 AAA,100,8 AAA,120,2 AAA,120,4 AAA,120,8 BBB,11, CCC,7,",
+                "AAA,120,2 AAA,120,4 AAA,120,8 BBB,11,")));
+        JOINED.put("together", asked("<periods>->select(~[ID, QTY])->extend(~OTHER: r|0)->concatenate(<held>->extend(~OTHER: r|1))",
+                List.of("AAA,120,0 AAA,120,1 BBB,11,0 BBB,11,1", "AAA,150,0 AAA,150,1 BBB,11,0 BBB,11,1", ONE_DAY,
+                        "AAA,120,0 AAA,120,1 BBB,11,0 BBB,11,1")));
+        JOINED.put("grouped", asked("<periods>->join(<prices>" + its + inner + "->groupBy(~ID, ~[QTY: r|$r.QTY : y|$y->sum(), OTHER: r|$r.OTHER"
+                + " : y|$y->count()])", List.of("AAA,120,1", "AAA,150,1 BBB,11,1", "AAA,220,2", "AAA,120,1 BBB,11,1")));
+        JOINED.put("in_order", asked("<periods>->extend(over(~QTY->descending()), ~OTHER: {p, w, r|$p->rank($w, $r)})", List.of(
+                "AAA,120,1 BBB,11,2", "AAA,150,1 BBB,11,2", "AAA,100,2 AAA,120,1 BBB,11,3 CCC,7,4", "AAA,120,1 BBB,11,2")));
+        // what is worked out from the days themselves: what was held before, the price when it began to be held
+        JOINED.put("before", asked("<periods>->join(<periods>" + its + ", JoinKind.LEFT, {a, b|($a.ID == $b.I2) && ($a.LAKE_FROM == $b.T2)})",
+                List.of("AAA,120,100 BBB,11,", "AAA,150,120 BBB,11,", "AAA,100, AAA,120,100 BBB,11, CCC,7,",
+                        "AAA,120,100 BBB,11,")));
+        JOINED.put("at_first", asked("<periods>->join(<prices>" + its + ", JoinKind.LEFT, {a, b|($a.ID == $b.I2) && ($b.F2 <= $a.LAKE_FROM)"
+                + " && ($b.T2 > $a.LAKE_FROM)})" + shown, List.of("AAA,120,10 BBB,11,", "AAA,150,12 BBB,11,",
+                        "AAA,100,10 AAA,120,10 BBB,11, CCC,7,", "AAA,120,10 BBB,11,")));
+        JOINED.put("ended", asked("<periods>->extend(~OTHER: r|0)->filter(r|$r.LAKE_THRU < %%9999-01-01T00:00:00)", List.of("AAA,120,0", "",
+                "AAA,100,0 AAA,120,0 CCC,7,0", "")));
+        // a day that the mapping itself asks a dataset for stays, and the largest is the day's
+        JOINED.put("since_the_tenth", asked("<periods>->join(" + holding + "->asOf(%%2026-11-10)->select(~[ID, QTY])" + by + left, List.of(
+                "AAA,120,100 BBB,11,11", "AAA,150,100 BBB,11,11", "AAA,100,100 AAA,120,100 BBB,11,11 CCC,7,",
+                "AAA,120,100 BBB,11,11")));
+        JOINED.put("largest", asked("<periods>->extend(~OTHER: r|0)->sort(~QTY->descending())->limit(1)", List.of("AAA,120,0",
+                "AAA,150,0", "AAA,120,0", "AAA,120,0")));
+        JOINED.put("beside", asked("<beside>", List.of("AAA,120,12", "AAA,150,13 BBB,11,5", "AAA,100,10 AAA,120,10",
+                "AAA,120,12 BBB,11,5")));
+        JOINED.put("undated", asked("<fills>->extend(~OTHER: r|1)", List.of(NO_DAYS, NO_DAYS, NO_DAYS, NO_DAYS)));
+    }
+
+    private static List<String> asked(String mapped, List<String> rows) {
+        List<String> all = new ArrayList<>(List.of(mapped));
+        all.addAll(rows);
+        return all;
+    }
+
+    /** A class asked for a day gives the rows of that day of each dataset and each product it reads, on whichever side of a join
+     *  that is and whatever is selected after it: the same over the products as over the tables. A product that works its rows
+     *  out from those of several days, and shows days all the same, is refused where the product itself is what is read. */
+    @Test
+    void aDayIsAskedOfEachDatasetAndEachProductThatAClassReads() throws Exception {
+        StringBuilder classes = new StringBuilder("\n###Pure\n");
+        StringBuilder mapped = new StringBuilder();
+        Map<String, List<String>> cases = new LinkedHashMap<>(JOINED);
+        List<String> careless = List.of("ranked", "careless", "first");
+        careless.forEach(name -> cases.put(name, List.of("<" + name + ">")));
+        for (String form : List.of("products_", "tables_")) {
+            cases.forEach((name, its) -> {
+                String rows = its.getFirst();
+                for (Map.Entry<String, String> one : OF_THE_JOINED.entrySet()) {
+                    rows = rows.replace("<" + one.getKey() + ">", form.equals("products_") ? "#P{%1$s::Desk." + one.getKey() + "}#"
+                            : rows.startsWith("<" + one.getKey()) ? "(" + one.getValue() + ")" : one.getValue());
+                }
+                classes.append("function %1$s::rows_" + form + name + "(): meta::pure::metamodel::relation::Relation<Any>[1] { " + rows
+                        + " }\n");
+                for (List<String> kind : List.of(List.of("Held_", "business"), List.of("Both_", "bi"))) {
+                    classes.append("Class <<temporal." + kind.get(1) + "temporal>> %1$s::" + kind.get(0) + form + name
+                            + " { id: String[0..1]; qty: Integer[0..1]; other: Integer[0..1]; }\n");
+                    mapped.append("  *%1$s::" + kind.get(0) + form + name + ": Relation { ~func %1$s::rows_" + form + name
+                            + "():Relation<Any>[1] id: ID, qty: QTY, other: OTHER }\n");
+                }
+            });
+        }
+        Project p = new Project(database(), String.join(", ", OF_THE_JOINED.entrySet().stream().map(e -> e.getKey() + ": LH(|" + e.getValue()
+                + ")").toList()), null, classes + "\n###Mapping\nMapping %1$s::OfTheJoined\n(\n" + mapped + ")\n");
+        String file = "ID,AS_OF,QTY,GONE\n";
+        p.load("Holdings", "HOLDING", file + "AAA,2026-11-01,100,N\nBBB,2026-11-01,11,N\nCCC,2026-11-01,7,N\n");
+        p.load("Holdings", "HOLDING", file + "AAA,2026-11-15,120,N\nCCC,2026-11-10,,Y\n");
+        p.load("Holdings", "HOLDING", file + "AAA,2026-12-01,150,N\n");
+        p.load("Positions", "POSITION", "ID,AS_OF,QTY\nAAA,2026-11-01,10\nBBB,2026-12-01,5\n");
+        p.load("Positions", "POSITION", "ID,AS_OF,QTY\nAAA,2026-11-20,12\n");
+        p.load("Positions", "POSITION", "ID,AS_OF,QTY\nAAA,2026-12-05,13\n");
+        p.load("Fills", "FILL", "ID,DESK,SYMBOL,DAY,QTY,PX,FEE,LOT,RATE\n1,A,AAA,,8,,,,\n2,A,AAA,,2,,,,\n4,A,AAA,,4,,,,\n");
+        for (String table : List.of("HOLDING", "POSITION", "FILL")) {
+            p.ended(table, recorded(FIRST_LOAD), recorded(SECOND_LOAD), recorded(THIRD_LOAD));
+        }
+        p.deploy();
+        List<String> wrong = new ArrayList<>();
+        List<String> asks = List.of("Held_%s.all(%%2026-11-25)", "Held_%s.all(%%latest)", "Held_%s.all(%%2026-11-05, %%2026-11-18)",
+                "Both_%s.all(%%2026-12-01, %%latest)");
+        for (String form : List.of("products_", "tables_")) {
+            JOINED.forEach((name, its) -> {
+                for (int i = 0; i < asks.size(); i++) {
+                    String asked = asks.get(i).formatted(form + name);
+                    String said = refusal(p, ofTheJoined(p, asked));
+                    String expected = its.get(i + 1);
+                    if (expected.startsWith("(") || expected.startsWith(" ") ? !said.contains(expected) : !said.equals("the answer "
+                            + expected)) {
+                        wrong.add(asked + "\n  is " + said + "\n  not " + expected);
+                    }
+                }
+            });
+        }
+        if (readsWhatIsDeployed()) {
+            for (String name : careless) {
+                String said = refusal(p, ofTheJoined(p, asks.getFirst().formatted("products_" + name)));
+                if (!said.contains(p.point(name) + " shows LAKE_FROM and LAKE_THRU of its rows, and works them out from rows of other days"
+                        + " too")) {
+                    wrong.add(name + "\n  is " + said);
+                }
+            }
+        }
+        assertEquals("", String.join("\n", wrong));
+    }
+
+    private static String ofTheJoined(Project p, String asked) {
+        return "|" + p.database.own() + "::" + asked + "->project(~[id: x|$x.id, qty: x|$x.qty, other: x|$x.other])"
+                + "->withMapping(" + p.database.own() + "::OfTheJoined)";
+    }
+
+    /** A column of a product may be called what its past calls the time and the day it is asked for. */
+    @Test
+    void aColumnMayBeCalledWhatThePastCallsItsDates() throws Exception {
+        Project p = past(", stamped: LH(" + HELD + "->asOf(%%latest)->select(~[ID, QTY, AS_OF])->rename(~QTY, ~KNOWN_AT)"
+                + "->rename(~AS_OF, ~true_on)->filter(x|($x.KNOWN_AT > 9) && ($x.true_on < %%2026-12-31)))");
+        p.deploy();
+        assertEquals(List.of("AAA,100,2026-11-01", "BBB,10,2026-11-01"), asked(p, "|#P{" + p.point(
+                "stamped_as_of(%2026-12-01T00:00:00, %2026-11-25)}#")));
+        assertEquals(List.of("AAA,150,2026-12-01", "BBB,11,2026-11-01"), asked(p, "|#P{" + p.point("stamped}#")));
+        assertEquals(List.of("AAA,100", "BBB,10"), p.read(UTC, "ID, KNOWN_AT", called(p.deployed("stamped_as_of"),
+                written("2026-12-01"), written("2026-11-25"))));
     }
 }
