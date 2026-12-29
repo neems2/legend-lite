@@ -100,6 +100,15 @@ class LiteV1PlanningTest {
     }
 
     @Test
+    @DisplayName("model/elements: a number JSON cannot carry is refused, never answered as text that is no JSON")
+    void modelElementsOfANumberJsonCannotCarry() {
+        for (String model : List.of("function demo::huge(): Float[1]\n{\n  1.0e400\n}\n",
+                "###Relational\nDatabase demo::D ( Table T (id INT PRIMARY KEY) Filter huge(T.id = 1.0e400) )\n")) {
+            refused(call("model/elements", request("model", model)), "internal", 500, "Infinity where a JSON value belongs");
+        }
+    }
+
+    @Test
     @DisplayName("model/elements of some kinds: those elements as the whole list has them, in its order, and no other")
     void modelElementsOfSomeKinds() {
         String model = "Enum demo::Side { BUY, SELL }\nEnum demo::Venue { NYSE }\n" + MODEL;

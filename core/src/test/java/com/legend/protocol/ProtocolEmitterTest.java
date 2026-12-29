@@ -100,4 +100,30 @@ class ProtocolEmitterTest {
                     ProtocolEmitter.withoutSpans(new StringBuilder(wire)).toString(), wire);
         }
     }
+
+    /** A value that is no JSON is refused as a reader would refuse it, since no reader sees this text before it is
+     *  answered: every scalar the reader takes is kept, and each it refuses is refused, wherever it stands. */
+    @Test
+    void aWireWithoutItsSpansHoldsEachScalarToJson() {
+        for (String scalar : new String[] {"0", "-0", "-0.0", "7", "12", "1.5", "1.50", "1e3", "1E3", "1e+3", "1.0E-10",
+                "123456789012345678901234567890", "true", "false", "null",
+                "Infinity", "-Infinity", "NaN", "007", "01", "-01", ".5", "1.", "+1", "1e", "1e+", "--1", "tru", "nulls",
+                "0x10", "1.5D", "-"}) {
+            for (String wire : new String[] {
+                    "{\"a\":" + scalar + ",\"sourceInformation\":{\"endColumn\":1}}",
+                    "{\"sourceInformation\":{\"endColumn\":1},\"a\":[1," + scalar + "]}",
+                    "[" + scalar + "]"}) {
+                String read;
+                try {
+                    read = SourceInformation.stripAll(wire);
+                } catch (IllegalArgumentException refused) {
+                    org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                            () -> ProtocolEmitter.withoutSpans(new StringBuilder(wire)), wire);
+                    continue;
+                }
+                assertEquals(com.legend.json.Json.parse(read),
+                        com.legend.json.Json.parse(ProtocolEmitter.withoutSpans(new StringBuilder(wire)).toString()), wire);
+            }
+        }
+    }
 }
