@@ -120,9 +120,11 @@ final class QuestionPlanner {
         if (inPlace != null && inPlace.properties().containsKey(property)) {
             return Substitution.embeddedPartialOf(inPlace.properties().get(property));
         }
-        String of = Type.asClassType(owner.info().type()) instanceof Type.ClassType c ? c.fqn() : null;
-        String mapping = of == null ? null : SourceQueries.mappingOf(of, dispatch, context);
-        return mapping == null ? null : sources.held(mapping, of, property, context);
+        if (!(Type.asClassType(owner.info().type()) instanceof Type.ClassType of)) {
+            return null;
+        }
+        String mapping = SourceQueries.mappingOf(of.fqn(), dispatch, context);
+        return mapping == null ? null : sources.held(mapping, of.fqn(), property, context);
     }
 
     /** The rows of the question whose objects {@code all} are; null where they are a class's own. */

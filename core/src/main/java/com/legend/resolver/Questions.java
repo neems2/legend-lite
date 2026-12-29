@@ -188,8 +188,7 @@ final class Questions {
         TypedSpec kept = null;
         if (n instanceof TypedIf either && n.info().multiplicity().isMany()) {
             TypedSpec other = either.elseBranch().orElse(null);
-            boolean then = other == null || isNone(other);
-            kept = then ? keptWhere(either.thenBranch(), either.condition(), inTheRow)
+            kept = other == null || isNone(other) ? keptWhere(either.thenBranch(), either.condition(), inTheRow)
                     : isNone(either.thenBranch()) ? keptWhere(other, otherwise(either.condition()), inTheRow) : null;
         } else if (n instanceof TypedMap m && !m.source().info().multiplicity().isMany()
                 && m.mapper().body().size() == 1 && m.mapper().parameters().size() == 1
