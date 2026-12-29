@@ -220,7 +220,7 @@ class LoadCommandTest {
         refused(LoadCommand.REFUSED, "desk::Trades has no table TRADES yet: deploy desk::OnFile first", Map.of(),
                 args("desk::OnFile", "ID,QTY\na,1\n", "ID\n"));
         DeployCommandTest.deployed(model, "desk::OnFile");
-        refused(LoadCommand.REFUSED, "its header is not the columns the model declares, in order: ID, QTY", Map.of(),
+        refused(LoadCommand.REFUSED, "has no column QTY: say that it may be missing (--may-be-missing QTY)", Map.of(),
                 args("desk::OnFile", "ID,PX\na,1\n", "ID\n"));
 
         List<String> good = args("desk::OnFile", "ID,QTY\n", "ID\n");
