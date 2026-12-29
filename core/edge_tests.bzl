@@ -57,6 +57,7 @@ EDGE_TEST_SRCS = [
     # 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 3): what no database can keep of a data product, an
     # error at compile in lite's edition once a deployment deploys it, and its deploy's refusal in every other
     "src/test/java/com/legend/compiler/spec/DeployedProductByEditionTest.java",
+    "src/test/java/com/legend/compiler/spec/DeployedViewByEditionTest.java",
     # L4 (2026-12-02, census C08): the texts only legend-pure writes, admitted by the code's edition
     "src/test/java/com/legend/edge/PureOnlyTextsEditionTest.java",
     # build 3 of the one-edition program's commit Y (2026-12-04, RULED by the user 2026-12-04, "F fine" (piece 1's batch 1, A6: commit Y stays)): legend-engine's plan handle,

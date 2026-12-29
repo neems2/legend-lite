@@ -10,6 +10,7 @@ import com.legend.cache.Hash;
 import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.element.type.Multiplicity;
 import com.legend.compiler.element.type.Type;
+import com.legend.compiler.spec.LandedViews;
 import com.legend.compiler.spec.ViewReads;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedTableReference;
@@ -289,6 +290,7 @@ public final class HistoryPlanner {
                     says |= view.dated() != null && view.dated().keepsDays();
                 }
             }
+            ingest.checkKept(ctx::isView, reads.changes);
             Own own = Own.of(on, name);
             SqlDdl.CreateTable beside = kept.getFirst().table();
             List<BatchLanding.Deployed> its = new ArrayList<>(List.of(turns(on, places.lock(beside, name)),
@@ -543,23 +545,21 @@ public final class HistoryPlanner {
      *  function is written with, it asks the database for no clock, no reader and no value drawn afresh, since
      *  {@code again} (what the target would then do) would give other rows. */
     static void keptAgain(String where, SqlQuery rows, String again) {
-        asksNothingElse(rows, asks -> where + "'s function " + asks + ": a view's rows are computed once and kept, and "
-                + again + " would be other rows");
+        asksNothingElse(rows, asks -> asks.refusal(where, again));
     }
 
     /** {@code rows} asks the database for no clock, no reader and no value drawn afresh; refused as {@code refusal} words
      *  what it asks. */
-    static void asksNothingElse(SqlQuery rows, java.util.function.UnaryOperator<String> refusal) {
+    static void asksNothingElse(SqlQuery rows, java.util.function.Function<LandedViews.Afresh, String> refusal) {
         new com.legend.sql.SqlRewriter() {
             @Override
             protected SqlExpr expr(SqlExpr e) {
                 if (e instanceof SqlExpr.Call call) {
                     SqlFn fn = call.fn();
-                    String asks = fn == SqlFn.TODAY ? "reads the clock (its statement asks the database for today's date)"
-                            : fn == SqlFn.NOW || fn == SqlFn.CLOCK ? "reads the clock (its statement asks the database for the time)"
-                            : fn == SqlFn.CURRENT_USER_FN ? "asks who is querying"
-                            : fn.drawsAfresh() ? "draws a value afresh at each run (a random number, a new identifier)"
-                            : null;
+                    LandedViews.Afresh asks = fn == SqlFn.TODAY ? LandedViews.Afresh.DATE
+                            : fn == SqlFn.NOW || fn == SqlFn.CLOCK ? LandedViews.Afresh.TIME
+                            : fn == SqlFn.CURRENT_USER_FN ? LandedViews.Afresh.READER
+                            : fn.drawsAfresh() ? LandedViews.Afresh.DRAW : null;
                     if (asks != null) {
                         throw new IllegalArgumentException(refusal.apply(asks));
                     }
@@ -623,6 +623,12 @@ public final class HistoryPlanner {
             this.on = HistoryPlanner.landing(ctx, deployment);
         }
 
+        private static void refuse(@Nullable String why) {
+            if (why != null) {
+                throw new IllegalArgumentException(why);
+            }
+        }
+
         /** {@code view} as a batch lands it, staged in {@code staged}: its function's statement, each dataset read as of
          *  the batch held for its ingest, and its table, of the columns that statement answers. {@code after}: the views
          *  of its own ingest it reads. */
@@ -634,6 +640,7 @@ public final class HistoryPlanner {
             IngestDefinition.BusinessDates holds = view.ingest().keepsBusinessDates(d) ? view.ingest().businessDatesOfAView(d)
                     : null;
             TypedQuery query = Compiler.queryResolved(ctx, view.function());
+            refuse(LandedViews.besides(view, query.body()));
             Set<String> ingests = new LinkedHashSet<>();
             // whether its function reads the batches it has not read yet: it then gives a delta, as a Delta file does
             boolean[] incremental = new boolean[1];
@@ -643,22 +650,8 @@ public final class HistoryPlanner {
             String name = tableOf(view.ingest(), d, on, connection);
             // its function on the tables it reads, each as of the batch held
             PlanMaker.Read planned = PlanMaker.read(query, deployment, Set.of(), false, function -> {
-                if (function.size() != 1) {
-                    throw new NotImplementedException(LakehouseFeature.MATERIALIZED_VIEWS, where + "'s function is "
-                            + function.size() + " statements: a refresh lands a view whose function is one expression so"
-                            + " far");
-                }
                 incremental[0] = ViewReads.incremental(function.getFirst());
-                if (!incremental[0] && !milestoned) {
-                    throw new IllegalArgumentException(where + " gives a snapshot of its function's rows, each the whole"
-                            + " set: a snapshot keeps its history in a view declared BatchMilestoned"
-                            + " (writeMode=BatchMilestoned)");
-                }
-                if (incremental[0] && !milestoned && !"append_only".equals(mode)) {
-                    throw new IllegalArgumentException(where + " reads the batches it has not read yet (|incoming), which"
-                            + " are added to a view declared AppendOnly or matched by key in one declared"
-                            + " BatchMilestoned: its write mode is " + mode);
-                }
+                refuse(LandedViews.unlandedAs(view, incremental[0]));
                 if (incremental[0]) {
                     changes.add(d.name());
                 }
@@ -678,7 +671,7 @@ public final class HistoryPlanner {
                 throw new NotImplementedException(LakehouseFeature.MATERIALIZED_VIEWS, where + "'s function is not read"
                         + " by one statement on " + type + ", so a refresh does not land it so far");
             }
-            keptAgain(where, rows, "a batch of them worked out again");
+            keptAgain(where, rows, LandedViews.AGAIN);
             SqlDdl.CreateTable table = table(view, answered.columns(), rows, milestoned);
             Change change;
             // its key and its write mode, which its table was made with, then what a refresh alone reads
@@ -690,12 +683,8 @@ public final class HistoryPlanner {
                 landed.add(snapshot.overwrite());
                 change = snapshot;
             } else {
-                Protocol.PIngestReadMode read = view.ingest().ingest().readMode();
-                Protocol.PIngestDeleteIndicator deletes = !milestoned || read == null ? null : read.deleteIndicator();
-                if (deletes != null && answered.columns().stream().noneMatch(c -> c.name().equals(deletes.deleteField()))) {
-                    throw new IllegalArgumentException(where + " has no column '" + deletes.deleteField() + "', the field"
-                            + " its ingest's delete indicator reads: a view's function gives it among its rows");
-                }
+                refuse(LandedViews.unmarked(view, answered.columns().stream().map(ExecutionPlan.Column::name).toList()));
+                Protocol.PIngestDeleteIndicator deletes = LandedViews.marks(view);
                 landed.add("incoming");
                 landed.add(deletes == null ? List.of() : List.of(deletes.deleteField(), deletes.deleteValues()));
                 change = milestoned ? Change.Milestoned.delta(d, deletes, holds == null ? null
@@ -803,8 +792,7 @@ public final class HistoryPlanner {
             return new SqlDdl.ColumnType.Scaled("DECIMAL", dec.precision(), dec.scale());
         }
         if (kind == null) {
-            throw new NotImplementedException(LakehouseFeature.MATERIALIZED_VIEWS, of + "'s column '" + column
-                    + "' is a " + type + ", which no dataset's table keeps so far");
+            throw new NotImplementedException(LakehouseFeature.MATERIALIZED_VIEWS, LandedViews.unkept(of, column, type));
         }
         return new SqlDdl.ColumnType.Plain(kind);
     }
@@ -817,20 +805,13 @@ public final class HistoryPlanner {
         Protocol.PIngestDataset d = view.dataset();
         IngestDefinition.BusinessDates holds = view.ingest().keepsBusinessDates(d) ? view.ingest().businessDatesOfAView(d) : null;
         List<String> keyOf = holds == null ? d.primaryKey() : d.primaryKey().stream().filter(k -> !holds.names(k)).toList();
-        List<String> added = !milestoned ? IngestWords.BATCHES : holds == null ? IngestWords.MILESTONES
-                : Stream.concat(IngestWords.MILESTONES.stream(), IngestWords.HOLDS.stream()).toList();
         List<SqlDdl.Column> all = new ArrayList<>();
         Set<String> named = new LinkedHashSet<>();
         for (int i = 0; i < columns.size(); i++) {
             ExecutionPlan.Column c = columns.get(i);
             // a column's name is held as a dataset's written column's is
             String cut = cut(c.name(), longest, database);
-            String unkept = cut != null ? cut
-                    : added.stream().anyMatch(
-                            c.name()::equalsIgnoreCase) ? "is named " + c.name()
-                            + ", to a database the name of a column its history adds, whatever its letters' case"
-                    : named.add(c.name().toLowerCase(Locale.ROOT)) ? null
-                    : "is the name " + c.name() + " twice to a database, whatever its letters' case";
+            String unkept = cut != null ? cut : LandedViews.taken(view, c.name(), named);
             if (unkept != null) {
                 throw new IllegalArgumentException("the view " + view.name() + "'s function gives a column that "
                         + unkept);

@@ -674,7 +674,8 @@ public final class SpecCompiler {
             }));
         }
         // a data product's access points, each a function of its own: lite's edition alone, neither upstream has one
-        if (everyFunction) {
+        LandedViews landed = everyFunction ? new LandedViews(this) : null;
+        if (landed != null) {
             java.util.Map<String, String> deployedBy = new java.util.HashMap<>();
             ctx.deployments().forEach(d -> d.deployment().deploys().forEach(named -> deployedBy.putIfAbsent(named,
                     d.qualifiedName())));
@@ -688,19 +689,25 @@ public final class SpecCompiler {
                                                 Env.empty(), Expected.infer());
                                         String deployment = deployedBy.get(product.qualifiedName());
                                         if (deployment != null) {
+                                            TypedSpec its = ((com.legend.compiler.spec.typed.TypedLambda) read).body().getLast();
                                             AccessPointReads.deployed(this, product.qualifiedName() + "." + point.id(), deployment,
-                                                    ((com.legend.compiler.spec.typed.TypedLambda) read).body().getLast());
+                                                    its);
+                                            landed.readBy(product.qualifiedName(), its);
                                         }
                                     }))));
         }
         // an ingest's materialized views, each a function of its own, typed as a read of the view types it: lite's
         // edition alone, as an access point's
-        if (everyFunction) {
-            ctx.index().ifPresent(index -> index.ingests().toList().forEach(ingest -> ingest.ingest().datasets().stream()
-                    .filter(ctx::isView).forEach(view -> refusalOf(ingest.qualifiedName() + "." + view.name(),
-                            mappingFailures, everyFunction, () -> typeBody(
-                                    com.legend.protocol.spec.IngestAccessor.reading(ingest.qualifiedName(),
-                                            view.name()), Env.empty(), Expected.infer())))));
+        if (landed != null) {
+            ctx.index().ifPresent(index -> index.ingests().toList().forEach(ingest -> {
+                ingest.ingest().datasets().stream().filter(ctx::isView).forEach(view -> refusalOf(ingest.qualifiedName() + "."
+                        + view.name(), mappingFailures, everyFunction, () -> {
+                            typeBody(com.legend.protocol.spec.IngestAccessor.reading(ingest.qualifiedName(), view.name()),
+                                    Env.empty(), Expected.infer());
+                            landed.check(new com.legend.model.IngestDefinition.View(ingest, view));
+                        }));
+                refusalOf(ingest.qualifiedName(), mappingFailures, everyFunction, () -> landed.checkKept(ingest));
+            }));
         }
         if (everyFunction) {
             checkBarriers(mappingFailures);
