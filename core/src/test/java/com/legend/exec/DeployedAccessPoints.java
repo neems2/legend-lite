@@ -1402,20 +1402,18 @@ abstract class DeployedAccessPoints {
         String lost = " with a column that the model does not give any more (it gives %s)";
         String other = ", where PX has another type";
         Map<String, String> changes = ordered(
-                "v: LH(|" + TRADE + "->select(~[ID, VENUE]))", " with more columns",
-                "v: LH(|" + TRADE + "->select(~[ID, PX]))", other.formatted("PX"),
-                "v: LH(|" + TRADE + "->select(~[VENUE, ID, PX]))", other.formatted("VENUE"),
-                "v: LH(|" + TRADE + "->select(~[ID, VENUE, PX])->rename(~VENUE, ~PLACE))", other.formatted("PLACE"),
+                "v: LH(|" + TRADE + "->select(~[ID, VENUE]))", lost.formatted("ID, VENUE"),
+                "v: LH(|" + TRADE + "->select(~[ID, PX]))", lost.formatted("ID, PX"),
+                "v: LH(|" + TRADE + "->select(~[ID, VENUE, PX])->rename(~VENUE, ~PLACE))", lost.formatted("ID, PLACE, PX"),
                 "v: LH(|" + TRADE + "->extend(~[P: t|$t.PX->toOne()->toFloat()])->select(~[ID, VENUE, P])->rename(~P, ~PX))",
-                        other.formatted("PX"),
+                        other,
                 // a decimal of fewer digits
-                "v: LH(|" + wide + "->select(~[ID, SYMBOL, PX])->rename(~SYMBOL, ~VENUE))", other.formatted("PX"),
+                "v: LH(|" + wide + "->select(~[ID, SYMBOL, PX])->rename(~SYMBOL, ~VENUE))", other,
                 "v: LH(n: Integer[1]|" + TRADE + "->filter(t|$t.ID <= $n)->select(~[ID, VENUE, PX]))",
                         ", a view, and would be a function",
-                filtered + "->select(~[ID, VENUE])})", " with more columns",
-                filtered + "->select(~[ID, PX, VENUE])})", other.formatted("PX"),
+                filtered + "->select(~[ID, VENUE])})", lost.formatted("ID, VENUE"),
                 filtered + "->extend(~[P: t|$t.PX->toOne()->toFloat()])->select(~[ID, VENUE, P])->rename(~P, ~PX)})",
-                        other.formatted("PX"),
+                        other,
                 CALLED.replace("n: Integer[1]", "m: Integer[1]").replace("$n", "$m"), " with other parameters",
                 CALLED.replace("n: Integer[1]", "n: Float[1]").replace("$t.ID <= $n", "$t.QTY <= $n"), " with other parameters",
                 CALLED.replace("n: Integer[1], since: StrictDate[1]", "since: StrictDate[1], n: Integer[1]"), " with other parameters",
@@ -1427,9 +1425,9 @@ abstract class DeployedAccessPoints {
                     ? change.getKey() + ", " + CALLED : KEPT + ", " + change.getKey()));
             String said = String.valueOf(assertThrows(DataError.class, changed::deploy, change.getKey()).getMessage());
             assertEquals(("the access point " + p.point(its) + " is deployed as " + p.deployed(its) + change.getValue()
-                    + ": a deployed data product only gains columns, after its last, so leave this one as it is and make the change"
-                    + " in a new access point beside it, or, if nobody uses it yet, have " + droppedBy(said) + " run and deploy"
-                    + " again: whoever reads it loses it").toLowerCase(Locale.ROOT), said.toLowerCase(Locale.ROOT), change.getKey());
+                    + ": a deployed data product only gains columns, so leave this one as it is and make the change in a new"
+                    + " access point beside it, or, if nobody uses it yet, have " + droppedBy(said) + " run and deploy again:"
+                    + " whoever reads it loses it").toLowerCase(Locale.ROOT), said.toLowerCase(Locale.ROOT), change.getKey());
             assertEquals(List.of("1,XLON,1.5000", "2,XNYS,2.2500", "3,,3.0000"), p.read(UTC, "ID, VENUE, PX", p.deployed("v")));
             assertEquals(List.of("1,XLON,1.5000"), p.read(UTC, "ID, VENUE, PX", called(p.deployed("f"), "1",
                     "DATE '2026-01-01'")));
@@ -1451,24 +1449,29 @@ abstract class DeployedAccessPoints {
         String filtered = "LH({n: Integer[1], since: StrictDate[1]|" + TRADE + "->filter(t|($t.ID <= $n) && ($t.DAY >= $since))";
         String view = "LH(|" + TRADE + "->select(~[ID, VENUE, PX]))";
         String function = filtered + "->select(~[ID, VENUE, PX])})";
-        Project p = new Project(database, "fewer: " + view + ", moved: " + view + ", to_function: " + view + ", fewer_called: "
+        Project p = new Project(database, "fewer: " + view + ", moved: " + view + ", moved_called: " + function + ", to_function: " + view + ", fewer_called: "
                 + function + ", other_called: " + function + ", to_view: " + function);
         p.load(TRADES);
         p.deploy();
         String less = "LH(|" + TRADE + "->select(~[ID, VENUE]))";
-        Project changed = new Project(database, "fewer: " + less + ", moved: LH(|" + TRADE + "->select(~[VENUE, ID, PX])), to_function: "
-                + function + ", fewer_called: " + filtered + "->select(~[ID, VENUE])}), other_called: LH(n: Integer[1]|" + TRADE
+        Project changed = new Project(database, "fewer: " + less + ", moved: LH(|" + TRADE + "->select(~[VENUE, ID, PX])), moved_called: "
+                + filtered + "->select(~[PX, VENUE, ID])}), to_function: " + function + ", fewer_called: " + filtered + "->select(~[ID, VENUE])}), other_called: LH(n: Integer[1]|" + TRADE
                 + "->filter(t|$t.ID <= $n)->select(~[ID, VENUE, PX])), to_view: " + less);
         List<String> refused = new ArrayList<>();
-        for (String point : List.of("fewer", "moved", "to_function", "fewer_called", "other_called", "to_view")) {
+        for (String point : List.of("fewer", "to_function", "fewer_called", "other_called", "to_view")) {
             String said = String.valueOf(assertThrows(DataError.class, changed::deploy, point).getMessage());
             assertTrue(said.contains(p.point(point) + " is deployed as "), point + " in: " + said);
             refused.add(droppedBy(said));
             changed.change(droppedBy(said).replaceAll("<.*>", "NUMBER, DATE").split("; "));
         }
-        assertEquals(6, changed.deploy().size(), refused.toString());
+        assertEquals(7, changed.deploy().size(), refused.toString());
         assertEquals(List.of("1,XLON", "2,XNYS", "3,"), p.read(UTC, "ID, VENUE", p.deployed("fewer")));
-        assertEquals(List.of("1,XLON", "2,XNYS", "3,"), p.read(UTC, "ID, VENUE", p.deployed("moved")));
+        // a column that the model has moved is no change: nobody is asked to take anything away
+        for (String moved : List.of(p.deployed("moved"), called(p.deployed("moved_called"), "3", "DATE '2026-01-01'"))) {
+            assertEquals(List.of("1,XLON,1.5000", "2,XNYS,2.2500", "3,,3.0000"), p.read(UTC, "ID, VENUE, PX", moved));
+            assertEquals(keepsPlaces() ? "1" : moved.equals(p.deployed("moved")) ? "XLON" : "1.5000", p.byPlace(moved).stream()
+                    .filter(r -> r.contains("XLON")).findFirst().orElseThrow().getFirst());
+        }
         assertEquals(List.of("1,XLON"), p.read(UTC, "ID, VENUE", called(p.deployed("to_function"), "1", "DATE '2026-01-01'")));
         assertEquals(List.of("1,XLON"), p.read(UTC, "ID, VENUE", called(p.deployed("fewer_called"), "1", "DATE '2026-01-01'")));
         assertEquals(List.of("1,XLON"), p.read(UTC, "ID, VENUE", called(p.deployed("other_called"), "1")));
@@ -1488,7 +1491,7 @@ abstract class DeployedAccessPoints {
         for (String broken : List.of("->select(~[ID, DESK, PX]))", "->select(~[ID, VENUE, RATE])->rename(~RATE, ~PX))")) {
             Project refused = new Project(database, "v: LH(|" + TRADE + broken + ", " + CALLED, null, more);
             assertTrue(String.valueOf(assertThrows(DataError.class, refused::deploy, broken).getMessage()).contains(
-                    ": a deployed data product only gains columns, after its last"), broken);
+                    ": a deployed data product only gains columns, so leave this one"), broken);
             p.load(TRADES);
         }
         Project grown = new Project(database, KEPT.replace("PX]", "PX, DESK, RATE]") + ", " + CALLED.replace("PX]", "PX, DESK]"),
@@ -1502,9 +1505,6 @@ abstract class DeployedAccessPoints {
         assertEquals(grown.deploy(), grown.deploy());
     }
 
-    /** What an earlier deploy made for a product whose access points are all left out now is listed too, and a product
-     *  that never had one made here has no schema to look in. */
-    @Test
     /** Access points that show all of a dataset and of a materialized view: alone, with a column more, two of them joined, and
      *  a function over each. */
     static final String WHOLE = String.join(", ", List.of("trades: LH(|" + TRADE + ")", "sums: LH(|#I{%1$s::Sums.SUM}#->latest())",
@@ -1631,6 +1631,9 @@ abstract class DeployedAccessPoints {
         assertEquals(List.of("1,", "2,"), newer.query("|#P{" + newer.point("trades_to(2)}#") + "->select(~[ID, DESK])->sort(ascending(~ID))"));
     }
 
+    /** What an earlier deploy made for a product whose access points are all left out now is listed too, and a product
+     *  that never had one made here has no schema to look in. */
+    @Test
     void whatAProductNoLongerMakesHereIsListed() throws Exception {
         String one = "one: LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID]))";
         Db database = database();
@@ -2301,8 +2304,8 @@ abstract class DeployedAccessPoints {
         p.load(TRADES);
         p.change("CREATE SCHEMA " + p.database.own() + "__desk", "CREATE VIEW " + p.deployed("plain") + " AS SELECT 7 AS x");
         String said = String.valueOf(assertThrows(DataError.class, p::deploy).getMessage()).toLowerCase(Locale.ROOT);
-        assertEquals(("the access point " + p.point("plain") + " is deployed as " + p.deployed("plain") + ", and a view or a"
-                + " function of that name is there that legend-lite did not deploy for it: it is left as it was")
+        assertEquals(("the access point " + p.point("plain") + " is deployed as " + p.deployed("plain") + ", and something of that"
+                + " name is there that legend-lite did not deploy for it: it is left as it was")
                 .toLowerCase(Locale.ROOT), said);
         assertEquals(List.of("7"), p.read(UTC, "x", p.deployed("plain")));
         assertThrows(DataError.class, () -> p.read(UTC, "ID", p.deployed("trades")));

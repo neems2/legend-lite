@@ -231,25 +231,29 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
         assertEquals(List.of("1", "2"), p.read(UTC, "ID", p.deployed("two") + "(2)"));
     }
 
-    /** The view that a function's columns are: somebody else's of its name is refused; lite's own is listed once its function
-     *  is dropped by hand and the model has none, and not before, since it goes with it. */
+    /** The type that a function's rows are of, which has its name: somebody else's of it, or a table, is refused; lite's own is
+     *  listed once its function is dropped by hand and the model has none, and not before, since it goes with it; and no list of
+     *  the database's tables and views shows it. */
     @Test
-    void theViewBesideAFunctionIsLitesOwn() throws Exception {
+    void theTypeOfAFunctionsRowsIsLitesOwn() throws Exception {
         String one = "one: LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID]))";
         Db database = database();
         Project p = new Project(database, one + ", " + "at: LH(n: Integer[1]|#I{%1$s::Trades.TRADE}#->latest()"
                 + "->filter(t|$t.ID <= $n)->select(~[ID]))");
-        String beside = "t__desk.\"at columns\"";
-        p.change("CREATE SCHEMA t__desk", "CREATE VIEW " + beside + " AS SELECT 7 AS x");
-        refused("the access point t::Desk.at is deployed as t__desk.at columns, and a view or a function of that name is there"
-                + " that legend-lite did not deploy for it: it is left as it was", p::deploy);
-        p.change("DROP VIEW " + beside);
+        p.change("CREATE SCHEMA t__desk");
+        for (String theirs : List.of("TYPE t__desk.at AS (x INTEGER)", "TYPE t__desk.at AS ENUM ('x')", "TABLE t__desk.at (x INTEGER)")) {
+            p.change("CREATE " + theirs);
+            refused("the access point t::Desk.at is deployed as t__desk.at, and something of that name is there that legend-lite"
+                    + " did not deploy for it: it is left as it was", p::deploy);
+            p.change("DROP " + theirs.substring(0, theirs.indexOf(' ')) + " t__desk.at");
+        }
         p.deploy();
+        assertEquals(List.of("one"), read(p, UTC, "SELECT table_name FROM information_schema.tables WHERE table_schema = 't__desk'"));
         Project fewer = new Project(database, one);
         assertEquals(List.of("t::desk.one,t__desk.one,view", "t::desk.at,t__desk.at,left over function"), fewer.deploy());
         p.change("DROP FUNCTION t__desk.at");
-        assertEquals(List.of("t::desk.one,t__desk.one,view", "t::desk.at,t__desk.at columns,left over view"), fewer.deploy());
-        p.change("DROP VIEW " + beside);
+        assertEquals(List.of("t::desk.one,t__desk.one,view", "t::desk.at,t__desk.at,left over type"), fewer.deploy());
+        p.change("DROP TYPE t__desk.at");
         assertEquals(List.of("t::desk.one,t__desk.one,view"), fewer.deploy());
     }
 
@@ -297,7 +301,7 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
         String notThere = " is not there as this model has it: deploy " + p.deployment() + " first. The database says: ERROR: ";
         refused(view + notThere + "relation \"t__desk.trades\" does not exist", () -> p.query(trades));
         refused(function + notThere + "schema \"t__desk\" does not exist", () -> p.query(at));
-        refused("the database refused a statement that reads " + view + " and something else: one of them is not there (deploy "
+        refused("the database refused a statement that reads " + view + " and something else: one of them is not there as this model has it (deploy "
                 + p.deployment() + " first), or this account may not use it (ask for access to it). The database says: ERROR: ",
                 () -> p.query("|#P{t::Desk.trades}#->select(~[ID])->concatenate(#I{t::Trades.TRADE}#->latest()->select(~[ID]))"));
         p.deploy();
@@ -318,15 +322,6 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
                 + " for function at", () -> through(theirs, reader, at, Map.of()));
     }
 
-    /** The project on {@code database} as whoever signs in reads it. */
-    private Project signedIn(Db database) {
-        return new Project(theirs(database), FIRST);
-    }
-
-    /** {@code database} as whoever signs in reads it. */
-    private static Db theirs(Db database) {
-        return new Db(database.body().replace("auth: Test;", "auth: UserNamePassword { baseVaultReference:"
-                + " 'ITS_'; userNameVaultReference: 'READER'; passwordVaultReference: 'PASSWORD'; };"), "t", null);
     /** A person given what a product shows whole reads on as it grows, with no right given again: by lite, with the model before
      *  and the one after, and by SQL of their own, each column they had in its place. The type that a function's rows are of is
      *  nothing they need a right on. */
@@ -364,6 +359,15 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
         }
     }
 
+    /** The project on {@code database} as whoever signs in reads it. */
+    private Project signedIn(Db database) {
+        return new Project(theirs(database), FIRST);
+    }
+
+    /** {@code database} as whoever signs in reads it. */
+    private static Db theirs(Db database) {
+        return new Db(database.body().replace("auth: Test;", "auth: UserNamePassword { baseVaultReference:"
+                + " 'ITS_'; userNameVaultReference: 'READER'; passwordVaultReference: 'PASSWORD'; };"), "t", null);
     }
 
     /** {@code query} answered by lite as a server answers it for {@code user}, given {@code values}. */
