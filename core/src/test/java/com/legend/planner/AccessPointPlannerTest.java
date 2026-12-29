@@ -512,7 +512,13 @@ class AccessPointPlannerTest {
                 + "#I{t::Trades.TRADE}#->latest()->filter(t|$t.SEEN < %2026-11-10)), many: LH(|#I{t::Trades.TRADE}#->latest()->size())";
         ModelContext some = model(SERVER, "now: " + now.substring(0, now.length() - 2) + refused);
         assertThrows(RuntimeException.class, () -> AccessPointPlanner.deploy(some, "t::On"));
-        assertEquals(Map.of("now", known), offered(some));
+        // what the database's text of one is refused for is told to who opens it, the access point as its past
+        assertEquals(Map.of("now", known, "twice", known, "later", known, "many", known), offered(some));
+        for (String opened : List.of("twice", "later", "many")) {
+            for (String form : List.of("}#", "_as_of(%latest)}#")) {
+                assertThrows(RuntimeException.class, () -> Compiler.query(some, "|#P{t::Desk." + opened + form).plan("t::On"), opened);
+            }
+        }
     }
 
     /** The dates that a page may ask each access point as of on the deployment {@code t::On}, of those that have a past. */

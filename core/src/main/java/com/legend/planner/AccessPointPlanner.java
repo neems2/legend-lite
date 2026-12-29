@@ -181,72 +181,86 @@ public final class AccessPointPlanner {
         return columns;
     }
 
-    /** An access point's second form, its rows as they stood at a time: the {@code dates} it takes after the access point's own
-     *  parameters, and the function it is deployed as; or why there is none. */
-    private record SecondForm(List<String> dates, SqlDdl.@Nullable CreateFunction text, @Nullable String none) {
-        static SecondForm none(String why) {
-            return new SecondForm(List.of(), null, why);
+    /** The dates by which an access point is asked for its rows as they stood at a time, after its own parameters, or why it
+     *  is not asked so. */
+    private record Dates(List<String> names, @Nullable String none) {
+        static Dates none(String why) {
+            return new Dates(List.of(), why);
         }
     }
 
-    /** The second form of {@code point}, {@code onItsTables} its query once it stands on the tables it reads: the same query,
-     *  asked by its second form's name ({@link DataProductAccessor#AS_OF}). None where the query asks what no time answers, or
-     *  where its name or a parameter's is taken; that is said, and the first is deployed. What a deploy makes, and what a page
-     *  offers ({@link #dates}), are both as this answers. */
-    private static SecondForm secondForm(ModelContext ctx, String deployment, SqlDialect dialect, Names names, Point point,
-            String schema, List<TypedSpec> onItsTables) {
+    /** By which dates {@code point} may be asked for its past, {@code onItsTables} its query once it stands on the tables it
+     *  reads. By none where the query asks what no time answers, or where its second form's name ({@link
+     *  DataProductAccessor#AS_OF}) or a parameter's is taken. What a page offers ({@link #dates}), and what a deploy writes
+     *  ({@link #secondForm}), are both as this answers; it writes nothing itself, since a page asks it of every access point. */
+    private static Dates dates(ModelContext ctx, SqlDialect dialect, Names names, Point point, List<TypedSpec> onItsTables) {
         String asks = DatedReads.asksBeside(onItsTables);
         if (asks != null) {
-            return SecondForm.none(asks);
+            return Dates.none(asks);
         }
         if (!java.util.Objects.requireNonNull(dialect.batchLanding()).readsAtADate()) {
-            return SecondForm.none("a dataset is not read at a past time on " + names.database + " yet");
+            return Dates.none("a dataset is not read at a past time on " + names.database + " yet");
         }
-        List<String> asked = DatedReads.asksOneDay(onItsTables) ? List.of(DataProductAccessor.KNOWN_AT,
+        List<String> dates = DatedReads.asksOneDay(onItsTables) ? List.of(DataProductAccessor.KNOWN_AT,
                 DataProductAccessor.TRUE_ON) : List.of(DataProductAccessor.KNOWN_AT);
-        List<Variable> dates = asked.stream().map(DataProductAccessor::date).toList();
         for (Variable own : point.parameters()) {
-            if (dates.stream().anyMatch(d -> d.name().equalsIgnoreCase(own.name()))) {
-                return SecondForm.none("it has a parameter of its own named " + own.name());
+            if (dates.stream().anyMatch(own.name()::equalsIgnoreCase)) {
+                return Dates.none("it has a parameter of its own named " + own.name());
             }
         }
         String name = point.id() + DataProductAccessor.AS_OF;
         if (ctx.findDataProduct(point.product()).orElseThrow().dataProduct().accessPointGroups().stream().flatMap(g ->
                 g.accessPoints().stream()).anyMatch(ap -> ap.id().equalsIgnoreCase(name))) {
-            return SecondForm.none("the data product has an access point of its own named " + name);
+            return Dates.none("the data product has an access point of its own named " + name);
         }
         if (names.isLonger(name)) {
-            return SecondForm.none("its name, " + name + ", would be longer than " + names.database + " keeps ("
-                    + names.longest + " bytes)");
+            return Dates.none("its name, " + name + ", would be longer than " + names.database + " keeps (" + names.longest
+                    + " bytes)");
         }
+        return new Dates(dates, null);
+    }
+
+    /** An access point's second form, its rows as they stood at a time, as the function it is deployed as; or why there is
+     *  none. */
+    private record SecondForm(SqlDdl.@Nullable CreateFunction text, @Nullable String none) {
+    }
+
+    /** The second form of {@code point}, {@code onItsTables} its query once it stands on the tables it reads: the same query,
+     *  asked by its second form's name. None where it is asked by no {@link #dates}, or where the database's text of it is
+     *  refused; that is said, and the first is deployed. */
+    private static SecondForm secondForm(ModelContext ctx, String deployment, SqlDialect dialect, Names names, Point point,
+            String schema, List<TypedSpec> onItsTables) {
+        Dates asked = dates(ctx, dialect, names, point, onItsTables);
+        if (asked.none() != null) {
+            return new SecondForm(null, asked.none());
+        }
+        List<Variable> dates = asked.names().stream().map(DataProductAccessor::date).toList();
         List<Variable> parameters = new ArrayList<>(point.parameters());
         parameters.addAll(dates);
         String when = "As known at " + DataProductAccessor.KNOWN_AT + ", in UTC, a day alone being its first moment"
                 + (dates.size() == 1 ? "" : ", and as held on " + DataProductAccessor.TRUE_ON);
         String says = point.description() == null || point.description().strip().isEmpty() ? when + "." : when + ": "
                 + point.description().strip();
-        Point second = new Point(point.product(), name, parameters, says);
+        Point second = new Point(point.product(), point.id() + DataProductAccessor.AS_OF, parameters, says);
         try {
-            return new SecondForm(asked, (SqlDdl.CreateFunction) text(ctx, deployment, dialect, names, second, schema, body -> {
+            return new SecondForm((SqlDdl.CreateFunction) text(ctx, deployment, dialect, names, second, schema, body -> {
             }), null);
         } catch (DialectCapability | NotImplementedException | LegendCompileException | IllegalArgumentException refused) {
-            return SecondForm.none(String.valueOf(refused.getMessage()));
+            return new SecondForm(null, String.valueOf(refused.getMessage()));
         }
     }
 
-    /** The names of the dates that {@code point} of {@code product} may be asked as of on {@code deployment}: those its second
-     *  form takes there; none where it has none, nor where the access point itself is refused. */
-    static List<String> dates(ModelContext ctx, String deployment, String product, Protocol.PLakehouseAccessPoint point) {
+    /** The names of the dates that {@code point} of {@code product} may be asked as of where its history is on {@code database}:
+     *  none where it is asked by none, nor where the access point itself is refused. */
+    static List<String> dates(ModelContext ctx, ConnectionDefinition.DatabaseType database, String product,
+            Protocol.PLakehouseAccessPoint point) {
         List<TypedSpec> onItsTables = DataProducts.onItsTables(ctx, product, point);
         if (onItsTables.isEmpty()) {
             return List.of();
         }
-        ConnectionDefinition connection = DeploymentPlanner.history(ctx, deployment);
-        SqlDialect dialect = Databases.dialect(connection.databaseType());
-        Names names = new Names(java.util.Objects.requireNonNull(dialect.batchLanding()).longestName(),
-                connection.databaseType().name());
-        return secondForm(ctx.onHistoryOf(deployment), deployment, dialect, names, Point.of(product, point),
-                names.schema(product), onItsTables).dates();
+        SqlDialect dialect = Databases.dialect(database);
+        Names names = new Names(java.util.Objects.requireNonNull(dialect.batchLanding()).longestName(), database.name());
+        return dates(ctx, dialect, names, Point.of(product, point), onItsTables).names();
     }
 
     /** What is deployed of an access point: its name in its product, its parameters, and what it says of itself. */

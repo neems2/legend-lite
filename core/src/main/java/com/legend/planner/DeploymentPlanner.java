@@ -435,18 +435,18 @@ public final class DeploymentPlanner {
         model.deployments().toList().forEach(d -> deployments.put(d.qualifiedName(), landed(ctx, d.qualifiedName())));
         List<Table> tables = new ArrayList<>();
         model.ingests().toList().forEach(i -> i.ingest().datasets().forEach(d -> tables.add(table(ctx,
-                i.qualifiedName(), d.name(), false, i.keepsBusinessDates(d), deployment -> List.of(),
+                i.qualifiedName(), d.name(), false, i.keepsBusinessDates(d), history -> List.of(),
                 new DataProducts.Read(java.util.Set.of(new DataProducts.Dataset(i.qualifiedName(), d.name())), List.of(),
                         java.util.Set.of(), null), null, deployments))));
         model.dataProducts().toList().forEach(p -> p.dataProduct().accessPointGroups().forEach(g -> g.accessPoints()
                 .forEach(ap -> tables.add(table(ctx, p.qualifiedName(), ap.id(), true, false,
-                        deployment -> AccessPointPlanner.dates(ctx, deployment, p.qualifiedName(), ap),
+                        history -> AccessPointPlanner.dates(ctx, history.databaseType(), p.qualifiedName(), ap),
                         DataProducts.whole(ctx, p, ap), ap.targetEnvironment(), deployments)))));
         return tables;
     }
 
     private static Table table(ModelContext ctx, String of, String name, boolean accessPoint, boolean businessDates,
-            java.util.function.Function<String, List<String>> asOf, DataProducts.Read read,
+            java.util.function.Function<ConnectionDefinition, List<String>> asOf, DataProducts.Read read,
             @com.legend.base.Nullable String target, Map<String, Landed> deployments) {
         List<String> on = new ArrayList<>();
         List<String> why = new ArrayList<>(read.unlanded().stream().map(u -> "it reads " + u).toList());
@@ -496,8 +496,8 @@ public final class DeploymentPlanner {
                 .anyMatch(landed -> landed.views().contains(d)));
         Map<String, List<String>> dates = new LinkedHashMap<>();
         for (String deployment : on) {
-            List<String> its = openedHistory(ctx, deployment, Databases.OPENED_FROM_A_PAGE) == null ? List.of()
-                    : asOf.apply(deployment);
+            ConnectionDefinition history = openedHistory(ctx, deployment, Databases.OPENED_FROM_A_PAGE);
+            List<String> its = history == null ? List.of() : asOf.apply(history);
             if (!its.isEmpty()) {
                 dates.put(deployment, its);
             }
