@@ -989,6 +989,13 @@ final class Questions {
                 : new TypedNativeCall(callees.of(Pure.NOT__BOOLEAN_1), List.of(condition), condition.info());
     }
 
+    /** {@code answer}, the database's to {@code question}, which gives no value for a list of none where Pure does. */
+    TypedSpec ofNone(TypedSpec answer, TypedSpec question) {
+        TypedSpec none = question instanceof TypedNativeCall c && !CorrelatedSubselects.isCountFamily(c)
+                ? CorrelatedSubselects.emptyGroupValue(c) : null;
+        return none == null ? answer : new TypedNativeCall(callees.coalesce(), List.of(answer, none), question.info());
+    }
+
     private static TypedSpec bool(boolean value) {
         return new com.legend.compiler.spec.typed.TypedCBoolean(value, ExprType.one(Type.Primitive.BOOLEAN));
     }

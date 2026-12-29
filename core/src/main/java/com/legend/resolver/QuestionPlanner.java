@@ -101,6 +101,11 @@ final class QuestionPlanner {
         return questions.taken(chain, enclosing.keySet(), read -> isInTheRow(read, context));
     }
 
+    /** {@code answer}, the database's to {@code question} ({@link Questions#ofNone}). */
+    TypedSpec ofNone(TypedSpec answer, TypedSpec question) {
+        return questions.ofNone(answer, question);
+    }
+
     /** Whether the object {@code read} leads to is held in its owner's row. */
     boolean isInTheRow(TypedSpec read, StoreResolver.Context context) {
         return held(read, context) != null;
@@ -372,8 +377,8 @@ final class QuestionPlanner {
         if (answered instanceof TypedSerializeGraph graph && !q.info().multiplicity().isMany()) {
             answered = graph.ofOne();
         }
-        return places.question(q.of(), Questions.reduced(questions.closed(Questions.keptAbove(answered), row.keySet(),
-                places)), q.info());
+        return questions.ofNone(places.question(q.of(), Questions.reduced(questions.closed(Questions.keptAbove(answered),
+                row.keySet(), places)), q.info()), q.query());
     }
 
     /** {@code graph}, of what the row {@code of} holds itself: an object's nodes are the row's own, each read through

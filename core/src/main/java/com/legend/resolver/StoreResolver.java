@@ -768,9 +768,8 @@ public final class StoreResolver {
             // scalar/relation NATIVES over chains bottoming at a getAll:
             // args resolve structurally; CLASS-typed emptiness rewrites
             // FIRST (constant-project relation -> lowerer EXISTS; map §2).
-            case TypedNativeCall nc ->
-                    structural(Pipelines.classEmptinessRewrite(nc,
-                            this::objectSpace), context);
+            case TypedNativeCall nc -> questions.ofNone(
+                    structural(Pipelines.classEmptinessRewrite(nc, this::objectSpace), context), nc);
             // collection literal whose ELEMENTS carry class chains:
             // each element resolves independently, structurally
             case com.legend.compiler.spec.typed.TypedCollection col ->
