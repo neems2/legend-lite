@@ -704,6 +704,8 @@ own_corpus.matched:src/test/java/com/legend/planner/MappedPropertiesTest.java	10
 
 own_corpus.matched:src/test/java/com/legend/planner/PlanMakerTest.java	8
 
+own_corpus.matched:src/test/java/com/legend/planner/PlanningScaleTest.java	7
+
 own_corpus.matched:src/test/java/com/legend/planner/ProductStatementsEdgeTest.java	2
 
 own_corpus.matched:src/test/java/com/legend/planner/ProductStatementsTest.java	6

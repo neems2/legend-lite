@@ -550,7 +550,7 @@ final class SelectLayers extends SqlRewriter {
             default -> {
                 // a random draw or a uuid is a value of its own select, never written into its readers: two readers of
                 // one would read two draws (SqlFn.drawsAfresh; the A2' review's finding 1, 2026-11-06)
-                if (SqlAgg.aggregatesSelect(e) || e instanceof SqlExpr.Call c && (c.fn() == SqlFn.UNNEST
+                if (SqlAgg.aggregate(e) || e instanceof SqlExpr.Call c && (c.fn() == SqlFn.UNNEST
                         || c.fn().drawsAfresh())) {
                     return false;
                 }

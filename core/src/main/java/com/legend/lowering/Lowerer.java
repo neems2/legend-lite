@@ -3487,6 +3487,8 @@ public final class Lowerer {
         // whole list; explicit columns attach their contract slot —
         // outputs right at birth (stampJoinOrigins is deleted).
         List<OutputCol> contract = outputsOf(info);
+        // indexed once: a side of n columns is n lookups, not n scans of n
+        java.util.Map<String, OutputCol> slots = Fold.byName(contract);
         List<SqlSelect.Projection> ps = new ArrayList<>();
         if (leftCarry != null) {
             ps.addAll(leftCarry);   // the hosted chain's star + prior renames
@@ -3500,20 +3502,21 @@ public final class Lowerer {
                 ps.add(new SqlSelect.Projection(
                         Objects.requireNonNull(
                                 Fold.sourceColumn(leftTree, c.name()),
-                                c.name()), null, Fold.named(contract, c.name())));
+                                c.name()), null, Fold.named(slots, contract, c.name())));
             }
         } else {
             ps.add(new SqlSelect.Projection(
                     new SqlExpr.Star(source.left().alias()), null, null));
         }
+        java.util.function.Function<String, SqlExpr.Column> rightColumn =
+                SqlExpr.Column.lookup(source.right().alias(), source.right().outputs());
         for (Type.Column c : Type.requireRelationSchema(rightNode.info().type()).columns()) {
-            SqlExpr.Column rc = SqlExpr.Column.of(source.right().alias(),
-                    source.right().outputs(), c.name());
+            SqlExpr.Column rc = rightColumn.apply(c.name());
             boolean renamed = renameWhen.test(c.name());
             String outName = renamed ? prefix.get() + c.name() : c.name();
             ps.add(new SqlSelect.Projection(
                     source.kind().padsRight() ? rc.asNullable() : rc,
-                    renamed ? outName : null, Fold.named(contract, outName)));
+                    renamed ? outName : null, Fold.named(slots, contract, outName)));
         }
         return out.withProjections(ps);
     }

@@ -94,9 +94,10 @@ public sealed interface SqlExpr
             case Quantified q -> false;
             case Star st -> false;
             case StarExcept st -> false;
-            // an aggregate of any record (SqlAgg's, OrderedListAgg, JsonArrayAgg: SqlAgg.aggregatesSelect) keeps no row
-            // of its own: dropped unread, its select's rows would be its source's (the final review of PR #81)
-            default -> !(e instanceof SqlAgg) && !SqlAgg.aggregatesSelect(e) && allQuiet(e.children(), raising);
+            // an aggregate of any record (SqlAgg's, OrderedListAgg, JsonArrayAgg: SqlAgg.aggregate) keeps no row
+            // of its own: dropped unread, its select's rows would be its source's (the final review of PR #81).
+            // Asked of this node alone: the walk itself reaches an aggregate below it
+            default -> !(e instanceof SqlAgg) && !SqlAgg.aggregate(e) && allQuiet(e.children(), raising);
         };
     }
 
