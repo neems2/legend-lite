@@ -833,16 +833,16 @@ abstract class HistoryLoads {
         p.load(null, "T", "ID,P,N\na,x,1\nb,y,2\n");
         p.load(null, "T", "ID,P,N\nb,y,3\n");
         p.loadOf("t::Adds", "A", "ID\n1\n");
-        Project more = new Project(database, List.of(new Declared("t::Feed", MILESTONED, "[ T( 'A Note': Varchar(10), ID: Varchar(8)[1],"
+        Project more = new Project(database, List.of(new Declared("t::Feed", MILESTONED, "[ T( 'A-Note': Varchar(10), ID: Varchar(8)[1],"
                 + " DAY: StrictDate, P: Varchar(8)[1], PX: Decimal(10,2), N: BigInt, SEEN: Timestamp, OK: Boolean, D: Double, LONGER:"
                 + " String, SMALL: SmallInt ) pk=[ ID ]; ]"), new Declared("t::Adds", adds,
                         "datasetGroup=adds [ A( VENUE: Varchar(10), ID: BigInt[1] ); ]")), "").undeployed();
-        String header = "A Note,ID,DAY,P,PX,N,SEEN,OK,D,LONGER,SMALL\n";
+        String header = "A-Note,ID,DAY,P,PX,N,SEEN,OK,D,LONGER,SMALL\n";
         String file = header + "new,a,2026-12-29,x,1.50,1,2026-12-29 10:00:00,true,0.5,long,7\n";
         List<String> before = p.everything();
         List<String> lasting = lasting(p);
         String said = refused("a load before the deploy", () -> more.load(null, "T", file));
-        assertTrue(said.contains("the table T has no column A Note, which the model declares: deploy t::Deployed first"), said);
+        assertTrue(said.contains("the table T has no column A-Note, which the model declares: deploy t::Deployed first"), said);
         said = refused("a load before the deploy", () -> more.loadOf("t::Adds", "A", "VENUE,ID\nXLON,2\n"));
         assertTrue(said.contains("A has no column VENUE, which the model declares: deploy t::Deployed first"), said);
         assertEquals(before, p.everything());
@@ -869,8 +869,8 @@ abstract class HistoryLoads {
         assertEquals(List.of("4,1,1,1,1,1,1,1"), p.rows("SELECT count(*), " + java.util.Arrays.stream(others.split(", ")).map(c ->
                 "count(" + c + ")").collect(Collectors.joining(", ")) + " FROM t"));
         if (answersQueries()) {
-            assertEquals(List.of("ID,A Note,SMALL,PX", "a,new,7,1.50", "b,,,"), more.query("|#I{t::Feed.T}#->latest()"
-                    + "->select(~[ID, 'A Note', SMALL, PX])->sort(~ID->ascending())"));
+            assertEquals(List.of("ID,A-Note,SMALL,PX", "a,new,7,1.50", "b,,,"), more.query("|#I{t::Feed.T}#->latest()"
+                    + "->select(~[ID, 'A-Note', SMALL, PX])->sort(~ID->ascending())"));
             assertEquals(List.of("ID,VENUE", "1,", "2,XLON"), more.query("|#I{t::Adds.A}#->select(~[ID, VENUE])"
                     + "->sort(~ID->ascending())"));
         }
