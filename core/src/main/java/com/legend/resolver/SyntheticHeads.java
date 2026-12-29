@@ -1134,8 +1134,8 @@ final class SyntheticHeads {
 
     private final Map<String, Asked> asked = new LinkedHashMap<>();
 
-    /** The variable of the row that what is being lifted is of. */
-    private @com.legend.base.Nullable String row;
+    /** The parameters of the functions of a row that what is being lifted is within, the innermost first. */
+    private final java.util.ArrayDeque<List<String>> rows = new java.util.ArrayDeque<>();
 
     boolean isParentScoped(String head) {
         return isOfItsOwner(head) && !isElementScoped(head);
@@ -1157,19 +1157,21 @@ final class SyntheticHeads {
         reads.removeAll(f.predicate().parameters());
         TypedSpec owner = Questions.isRead(f.source()) ? Questions.readOf(f.source()) : null;
         return owner instanceof TypedVariable v && reads.equals(Set.of(v.name())) ? Asked.OF_ITS_OWNER
-                : row != null && reads.equals(Set.of(row)) ? Asked.OF_THE_ROW : null;
+                : !rows.isEmpty() && rows.peek().size() == 1 && reads.equals(Set.of(rows.peek().get(0))) ? Asked.OF_THE_ROW
+                : null;
     }
 
     /** {@code l}, a function of the objects that a row's steps lead to, or for {@code ofTheRow}, one of a row. */
     private TypedLambda lifted(TypedLambda l, boolean ofTheRow, java.util.function.Function<TypedSpec, TypedSpec> lift) {
-        String around = row;
+        if (ofTheRow) {
+            rows.push(l.parameters());
+        }
         try {
-            if (ofTheRow) {
-                row = l.parameters().size() == 1 ? l.parameters().get(0) : null;
-            }
             return new TypedLambda(l.parameters(), l.body().stream().map(lift).toList(), l.info());
         } finally {
-            row = around;
+            if (ofTheRow) {
+                rows.pop();
+            }
         }
     }
 
