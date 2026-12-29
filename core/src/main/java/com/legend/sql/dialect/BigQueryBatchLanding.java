@@ -335,9 +335,18 @@ final class BigQueryBatchLanding extends LandingInOneText {
      *  names. */
     @Override
     public List<RenderedStatement> enters(@Nullable Needed in, List<Sent> files) {
+        if (files.isEmpty()) {
+            return List.of(here());
+        }
         RenderedStatement first = plain(dialect.render(read(files.getFirst())));
         return files.size() == 1 ? List.of(first) : List.of(first, plain(files.stream().skip(1).map(f -> dialect.render(
                 read(f))).collect(Collectors.joining(" "))));
+    }
+
+    /** A statement whose one use is to say where the session runs. */
+    private RenderedStatement here() {
+        return plain(dialect.render(new SqlDdl.CreateTable(null, OWN + "here", NameQuoting.BARE, List.of(new SqlDdl.Column("c",
+                false, new SqlDdl.ColumnType.Plain(SqlDdl.ColumnType.Kind.BIGINT), false, false)), true)));
     }
 
     private static RenderedStatement plain(String text) {
@@ -349,9 +358,7 @@ final class BigQueryBatchLanding extends LandingInOneText {
      *  few changes it lets a table have in ten seconds. */
     @Override
     public List<RenderedStatement> making(List<SqlDdl.CreateSchema> schemas, List<Deployed> tables) {
-        List<RenderedStatement> all = new ArrayList<>(List.of(plain(dialect.render(new SqlDdl.CreateTable(null, OWN + "here",
-                NameQuoting.BARE, List.of(new SqlDdl.Column("c", false, new SqlDdl.ColumnType.Plain(SqlDdl.ColumnType.Kind.BIGINT),
-                        false, false)), true)))));
+        List<RenderedStatement> all = new ArrayList<>(List.of(here()));
         if (!schemas.isEmpty()) {
             all.add(plain(schemas.stream().map(s -> "CREATE SCHEMA IF NOT EXISTS " + dialect.storedName(s.schema(), s.quoted())
                     + ";").collect(Collectors.joining(" "))));
