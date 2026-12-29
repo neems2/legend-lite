@@ -32,6 +32,8 @@ class DeployedViewByEditionTest {
     private static final String HISTORY = "history: t::History;";
     private static final String LIVE = "live: t::Tab;";
 
+    private static final String CLOCK = "[ V( |t::seen() )" + KEPT + " ]";
+
     /** Why no database lands each of the views {@code V}, by how the ingest {@code t::Views} declares it. */
     private static final Map<String, String> WRONG = new LinkedHashMap<>();
 
@@ -173,6 +175,40 @@ class DeployedViewByEditionTest {
             assertEquals(List.of(), errors(model, Edition.LITE), asks);
             AccessPointPlanner.deploy(Compiler.compileModel(model), "t::On");
         }));
+    }
+
+    /** A view that keeps today's date, on a deployment that is {@code on}: an error at compile. The deploy says {@code fault}
+     *  of the deployment, and nothing of the view. */
+    private static void toldBeside(String on, String fault) {
+        String model = model("Ingest t::Views", CLOCK, on, ANY_NAME);
+        List<String> found = errors(model, Edition.LITE);
+        assertEquals(1, found.size(), found.toString());
+        assertTrue(found.getFirst().contains(WRONG.get(CLOCK)), found.toString());
+        String said = deployed(model);
+        assertTrue(said.contains(fault) && !said.contains("reads the clock"), said);
+    }
+
+    @Test
+    void aSourceThatIsNoConnectionHidesNoViewsError() {
+        toldBeside("sources: [ t::Nowhere: [ t::Feed ] ]; " + HISTORY, "source t::Nowhere is no connection the model declares");
+    }
+
+    @Test
+    void aLiveTargetThatIsNoConnectionHidesNoViewsError() {
+        toldBeside("live: t::Nowhere; " + HISTORY, "live target t::Nowhere is no connection the model declares");
+    }
+
+    @Test
+    void aRuleTheHistoryDoesNotKeepByHidesNoViewsError() {
+        toldBeside("history: t::History keep [ appended: versions ];", "history target keeps appended by a rule of its own");
+    }
+
+    /** What a view asks of its database is told where its history target keeps a history, and is the deploy's to say elsewhere. */
+    @Test
+    void whatAViewAsksIsTheDeploysToSayWhereItsTargetKeepsNoHistory() {
+        String model = model("Ingest t::Views", CLOCK, "history: t::Tab;", ANY_NAME);
+        assertEquals(List.of(), errors(model, Edition.LITE));
+        assertTrue(deployed(model).contains("history target t::Tab is a database in the memory of the program that opens it"));
     }
 
     /** None is an error where no deployment keeps its history: a query over it is what refuses it, if one is asked. */
