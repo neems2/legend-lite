@@ -147,6 +147,7 @@ the left, or of neither once a `select` had dropped the days.
 | periods, with the rank of each by its number | 25 November | AAA is 2nd, BBB 4th | AAA is 1st, BBB 2nd |
 | periods, the largest alone | 25 November | none | AAA 120 |
 | the periods joined to the prices', asked for a day that each trade gives | 12 November | AAA 100 at 10 and at 12 | refused |
+| what asks `asOf(%latest)`, joined to the holdings' periods, asked in the same way | 12 November | AAA 150 beside 100 | refused |
 
 Answered now, and refused before: a dataset that keeps no business dates, joined to one that does; and, where the days
 themselves are renamed or not among the columns kept, the number held before this one and the first rows of an order.

@@ -200,7 +200,7 @@ public final class AccessPointPlanner {
             return new SecondForm(asked, (SqlDdl.CreateFunction) text(ctx, deployment, dialect, names, second, schema, body -> {
             }), null);
         } catch (DialectCapability | NotImplementedException refused) {
-            return SecondForm.none(refused.getMessage());
+            return SecondForm.none(String.valueOf(refused.getMessage()));
         }
     }
 
