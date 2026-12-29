@@ -158,7 +158,7 @@ class OnSnowflake(test_deployment.OnAFile):
             )
 
     def test_a_parquet_file_is_sent_as_it_is(self):
-        on = StandIn([("MARK", 1, False, 2, 2, 0, 0)])
+        on = StandIn([("MARK", 1, False, 2, 2, 0, 0, None)])
         marks = {"MARK": self.delivered("marks.parquet", b"PAR1 and more")}
         ll.load(self.model(), "feed::OfParquet", "feed::Marks", marks, opens=lambda: on)
         self.assertEqual(on.files, {'@"__LANDED_1"/marks.parquet': b"PAR1 and more"})
