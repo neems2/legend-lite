@@ -4701,7 +4701,7 @@ public final class Lowerer {
             // slice/drop/take consume the LIST carrier — a to-one-stamped
             // source ([7], the c1 collapse) BOXES by stamp (DEEP_AUDIT §3:
             // six collection ops were hard Binder errors on singletons)
-            case TypedSlice s when !Type.relationValued(s.source().info()) ->
+            case TypedSlice s when isAList(s.source()) ->
                     ListEncodings.slice(
                             PureSql.asList(listOf(s.source(), columns),
                                     !CollectionLanes.c1Literal(s.source())),
@@ -4709,7 +4709,7 @@ public final class Lowerer {
                             scalar(s.stop(), columns),
                             !com.legend.builtin.Pure.AT_LEGEND_LITE_SLICE_AS_THE_DATABASE.contains(s.function()));
             // drop(n): the suffix from n+1; negative n drops nothing (PCT).
-            case TypedDrop d when !Type.relationValued(d.source().info()) -> {
+            case TypedDrop d when isAList(d.source()) -> {
                 SqlExpr src = PureSql.asList(listOf(d.source(), columns),
                         !CollectionLanes.c1Literal(d.source()));
                 yield SqlExpr.Call.of(SqlFn.LIST_SLICE, src,
@@ -4718,7 +4718,7 @@ public final class Lowerer {
             }
             // take(n): the prefix; negative n takes nothing (PCT) — the clamp
             // matters because DuckDB reads a negative bound FROM THE END.
-            case TypedLimit t when !Type.relationValued(t.source().info()) ->
+            case TypedLimit t when isAList(t.source()) ->
                     SqlExpr.Call.of(SqlFn.LIST_SLICE,
                             PureSql.asList(listOf(t.source(), columns),
                                     !CollectionLanes.c1Literal(t.source())),
@@ -4733,6 +4733,12 @@ public final class Lowerer {
             }
             default -> scalarValueTailArms(spec, columns);
         };
+    }
+
+    /** Whether {@code n} is a list of values: one written, or the values a query's rows list. */
+    private static boolean isAList(TypedSpec n) {
+        return !Type.relationValued(n.info())
+                || Type.relationSchema(n.info().type()) instanceof Type.RelationType rows && Fold.listsValues(rows);
     }
 
     /** A ROW'S CELLS JOINED ({@code $r.values->joinStrings(...)}): statically enumerated cells

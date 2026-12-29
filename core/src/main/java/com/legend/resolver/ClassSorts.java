@@ -3,6 +3,7 @@
 
 package com.legend.resolver;
 
+import com.legend.builtin.Pure;
 import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedCInteger;
@@ -93,6 +94,30 @@ final class ClassSorts {
         Boolean ascending = comparatorDirection(cmp);
         return ascending == null ? null
                 : new TypedSortBy(c.args().get(0), key, ascending, c.info());
+    }
+
+    /** Whether {@code n} is a sort of values by their own order, true, or the other way round, false; null for any other. */
+    static @com.legend.base.Nullable Boolean valuesAscend(TypedSpec n) {
+        if (!(n instanceof TypedNativeCall c) || !Pure.AT_COLLECTION_SORT.contains(c.callee().id())
+                || Type.asClassType(c.info().type()) instanceof Type.ClassType) {
+            return null;
+        }
+        return c.args().size() == 1 ? Boolean.TRUE
+                : c.args().size() == 2 && c.args().get(1) instanceof TypedLambda by ? comparatorDirection(by) : null;
+    }
+
+    /** {@code values} sorted by their own order, or the other way round. */
+    static TypedSpec valuesSorted(TypedSpec values, boolean ascending, Callees callees) {
+        if (ascending) {
+            return new TypedNativeCall(callees.of(Pure.SORT__T_m), List.of(values), values.info());
+        }
+        ExprType one = ExprType.one(values.info().type());
+        Type.Param each = new Type.Param(one.type(), one.multiplicity());
+        ExprType whole = ExprType.one(Type.Primitive.INTEGER);
+        return new TypedNativeCall(callees.of(Pure.SORT__T_m__FUNCTION_0_1), List.of(values, new TypedLambda(List.of("a", "b"),
+                List.of(new TypedNativeCall(callees.of(Pure.COMPARE__T_1__T_1), List.of(new TypedVariable("b", one),
+                        new TypedVariable("a", one)), whole)), ExprType.one(new Type.FunctionType(List.of(each, each),
+                                new Type.Param(whole.type(), whole.multiplicity()))))), values.info());
     }
 
     private static @com.legend.base.Nullable Boolean comparatorDirection(TypedLambda cmp) {

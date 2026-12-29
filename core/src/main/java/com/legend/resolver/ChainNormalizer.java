@@ -285,7 +285,7 @@ public final class ChainNormalizer {
 
     /** The objects of a sorted chain but the last: the first of the chain the other way round dropped, and the rest put
      *  back in order. */
-    private static TypedSpec withoutLast(TypedSpec chain, ExprType info) {
+    static TypedSpec withoutLast(TypedSpec chain, ExprType info) {
         TypedSpec reversed = reversed(chain);
         List<TypedSortBy> order = order(chain);
         if (reversed == null || order.isEmpty()) {
