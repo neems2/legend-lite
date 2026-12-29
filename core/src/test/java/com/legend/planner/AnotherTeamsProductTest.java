@@ -30,7 +30,11 @@ class AnotherTeamsProductTest {
 
     /** Two teams, each with a product that reads the other's, by its rows and by a class on them. */
     private static ModelContext model(String desks, String risks) {
-        return Compiler.compileModel("""
+        return Compiler.compileModel(text(desks, risks));
+    }
+
+    private static String text(String desks, String risks) {
+        return """
                 ###Lakehouse
                 Ingest desk::Trades Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned [ TRADE( ID: BigInt[1], QTY: BigInt ) pk=[ ID ]; ]
                 Ingest risk::Limits Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned [ LIMITED( ID: BigInt[1], MOST: BigInt ) pk=[ ID ]; ]
@@ -75,7 +79,7 @@ class AnotherTeamsProductTest {
                 RelationalDatabaseConnection risk::Db { store: any::DB; %s }
                 RelationalDatabaseConnection risk::Tab { store: any::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
                 RelationalDatabaseConnection risk::World { type: Simulated; specification: Simulated { world: 'desk'; }; auth: Test; }
-                """.formatted(desks, risks));
+                """.formatted(desks, risks);
     }
 
     private static String sql(ModelContext ctx, String query, String deployment) {
@@ -139,6 +143,12 @@ class AnotherTeamsProductTest {
                 Set.of())).getMessage();
         assertTrue(refresh.contains("the view risk::Views.KEPT reads desk::Book.trades, a data product that risk::Keeps does not deploy:"
                 + " a refresh does not read another team's product yet"), refresh);
+    }
+
+    /** What lite does not do yet over another team's product is a refresh's and a deploy's to refuse: the model compiles. */
+    @Test
+    void itFailsNoCompile() {
+        assertEquals(List.of(), Compiler.compileFailures(text(FILE, FILE), com.legend.compiler.spec.edition.Edition.LITE));
     }
 
     /** It is listed on each deployment that reads it, as a query is planned. */
