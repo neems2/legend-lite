@@ -58,6 +58,11 @@ class DeployedAccessPointsDuckDbIcebergTest extends DeployedAccessPointsDuckDbTe
         return named(p) + ".main.batch_metadata_t__" + table.toLowerCase(Locale.ROOT) + "s";
     }
 
+    @Override
+    String kept(Project p, String table) {
+        return named(p) + ".main." + table.toLowerCase(Locale.ROOT);
+    }
+
     /** What the statements of {@code p}'s deployment call its catalog. */
     private static String named(Project p) {
         return '"' + ((ExecutionPlan.Database.Declared) p.target.database()).connection().catalogs().getFirst().name() + '"';

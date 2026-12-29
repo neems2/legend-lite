@@ -143,9 +143,14 @@ class DeployedAccessPointsDuckDbTest extends DeployedAccessPoints {
         }
     }
 
+    /** What the text of a view or a macro of {@code p} calls {@code table}, an ingest's. */
+    String kept(Project p, String table) {
+        return "\"main\".\"" + table + '"';
+    }
+
     /** A macro as an earlier lite made it: its text calls its rows as the statement that asks calls its own. */
-    private static String made(String called, String where) {
-        return "CREATE OR REPLACE MACRO t__Desk." + called + " AS TABLE SELECT * FROM (SELECT t0.ID AS ID FROM \"main\".\"FILL\" AS t0 WHERE"
+    private String made(Project p, String called, String where) {
+        return "CREATE OR REPLACE MACRO t__Desk." + called + " AS TABLE SELECT * FROM (SELECT t0.ID AS ID FROM " + kept(p, "FILL") + " AS t0 WHERE"
                 + " t0.LAKE_OUT_ID = 999999999 AND " + where + ") AS \"of\" (ID)";
     }
 
@@ -170,22 +175,36 @@ class DeployedAccessPointsDuckDbTest extends DeployedAccessPoints {
         p.deploy();
         // desk A has 1 to 4, B 5 to 8 and C 9
         List<String> left = List.of("1,4", "2,3", "3,2", "4,1", "5,4", "6,3", "7,2", "8,1", "9,1");
-        Map<String, List<String>> asked = Map.of("t::upTo($x.ID->toOne())", java.util.stream.IntStream.rangeClosed(1, 9).mapToObj(n -> n
-                + "," + n).toList(), "t::of($x.DESK->toOne(), $x.ID->toOne())", left, "t::upTo(t::of($x.DESK->toOne(), $x.ID->toOne()))", left,
-                "t::of($x.DESK->toOne(), t::upTo($x.ID->toOne()))", left);
+        String each = "#P{t::Desk.rows}#";
+        List<String> same = java.util.stream.IntStream.rangeClosed(1, 9).mapToObj(n -> n + "," + n).toList();
+        List<String> ones = java.util.stream.IntStream.rangeClosed(1, 9).mapToObj(n -> n + ",1").toList();
+        List<String> all = java.util.stream.IntStream.rangeClosed(1, 9).mapToObj(n -> n + ",9").toList();
+        Map<String, List<String>> asked = new java.util.LinkedHashMap<>();
+        asked.put("t::upTo($x.ID->toOne())", same);
+        asked.put("t::of($x.DESK->toOne(), $x.ID->toOne())", left);
+        asked.put("t::upTo(t::of($x.DESK->toOne(), $x.ID->toOne()))", left);
+        asked.put("t::of($x.DESK->toOne(), t::upTo($x.ID->toOne()))", left);
+        // DuckDB writes no macro into its own argument
+        asked.put("t::upTo(t::upTo($x.ID->toOne()))", same);
+        asked.put("t::upTo(t::of($x.DESK->toOne(), t::upTo(t::upTo($x.ID->toOne()))))", left);
+        // a query whose own columns no name stands before
+        asked.put("t::upTo(" + each + "->select(~[ID])->sort()->size())", all);
+        asked.put("t::upTo(" + each + "->filter(y|$y.ID <= $x.ID)->pivot(~DESK, ['A', 'B'], ~c: y|$y.ID : z|$z->sum())->size())", ones);
         for (boolean earlier : new boolean[] {false, true}) {
             if (earlier) {
-                p.change(made("up_to(most)", "t0.ID <= " + given("most", "BIGINT")), made("of(desk, least)", "t0.DESK = " + given("desk",
+                p.change(made(p, "up_to(most)", "t0.ID <= " + given("most", "BIGINT")), made(p, "of(desk, least)", "t0.DESK = " + given("desk",
                         "VARCHAR") + " AND t0.ID >= " + given("least", "BIGINT")));
                 // by the names those texts hold, as a statement that did not set its own apart would ask
                 assertEquals(java.util.Collections.nCopies(9, "9"), p.read(UTC, "(SELECT COUNT(*) FROM t__Desk.up_to(t0.ID))", "t__Desk.rows AS t0"));
             }
-            for (Map.Entry<String, List<String>> each : asked.entrySet()) {
-                assertEquals(each.getValue(), inOrder(p.query("|#P{t::Desk.rows}#->extend(~[N: x|" + each.getKey()
-                        + "])->select(~[ID, N])")), each.getKey() + (earlier ? " of an earlier lite's" : ""));
-                assertEquals(each.getValue(), inOrder(p.query("|let rows = #P{t::Desk.rows}#->filter(x|$x.ID > 0)->limit(100);"
+            assertEquals(List.of("3"), p.query("|t::upTo(t::upTo(3))"));
+            assertEquals(List.of("8", "9"), inOrder(p.query("|#P{t::Desk.rows}#->filter(x|t::upTo(t::upTo($x.ID->toOne())) > 7)->select(~[ID])")));
+            for (Map.Entry<String, List<String>> one : asked.entrySet()) {
+                assertEquals(one.getValue(), inOrder(p.query("|#P{t::Desk.rows}#->extend(~[N: x|" + one.getKey()
+                        + "])->select(~[ID, N])")), one.getKey() + (earlier ? " of an earlier lite's" : ""));
+                assertEquals(one.getValue(), inOrder(p.query("|let rows = #P{t::Desk.rows}#->filter(x|$x.ID > 0)->limit(100);"
                         + " $rows->join($rows->select(~[ID])->rename(~ID, ~K), JoinKind.INNER, {x, k|$x.ID == $k.K})->extend(~[N: x|"
-                        + each.getKey() + "])->select(~[ID, N]);")), each.getKey() + " of a named query's rows");
+                        + one.getKey() + "])->select(~[ID, N]);")), one.getKey() + " of a named query's rows");
             }
         }
     }
