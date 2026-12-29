@@ -1680,7 +1680,8 @@ abstract class DeployedAccessPoints {
             String its = newer.point(point.replaceAll("[(}].*", " ")).strip();
             assertTrue(said.startsWith(readsWhatIsDeployed() ? its + " (" : its.replace("_as_of", "") + " is not there")
                     && said.contains(" is not there as this model has it: deploy " + newer.deployment()
-                            + " first. The database says: ") && said.toUpperCase(Locale.ROOT).contains("DESK"), said);
+                            + " first, and read what its answer says of it. The database says: ")
+                    && said.toUpperCase(Locale.ROOT).contains("DESK"), said);
             assertEquals(point.startsWith("trades_to") ? 2 : 3, newer.query(newer.deployment(), asked + "->select(~[ID])").size());
         }
         newer.deploy();

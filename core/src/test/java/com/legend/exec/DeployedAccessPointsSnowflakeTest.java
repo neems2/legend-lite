@@ -317,7 +317,8 @@ class DeployedAccessPointsSnowflakeTest extends DeployedAccessPointsPast {
             String said = String.valueOf(org.junit.jupiter.api.Assertions.assertThrows(com.legend.error.DataError.class, () ->
                     p.query("|#P{" + own + "::Desk." + one.getKey())).getMessage());
             assertTrue(said.startsWith(one.getValue() + " is not there as this model has it, or this account may not read it: deploy "
-                    + p.deployment() + " first, or ask for access to it. The database says: SQL compilation error:"), said);
+                    + p.deployment() + " first, and read what its answer says of it, or ask for access to it. The database says: SQL"
+                    + " compilation error:"), said);
         }
         p.deploy();
         ofTheProduct(own).forEach((query, rows) -> {
@@ -354,7 +355,7 @@ class DeployedAccessPointsSnowflakeTest extends DeployedAccessPointsPast {
                                     new Output.Csv(new java.io.StringWriter()))).getMessage());
                     assertTrue(said.startsWith(own + "::Desk." + read.replaceAll("\\(.*", "") + " (" + own.toUpperCase(Locale.ROOT)
                             + "__DESK.") && said.contains("or this account may not read it: deploy " + p.deployment()
-                            + " first, or ask for access to it. The database says: "), said);
+                            + " first, and read what its answer says of it, or ask for access to it. The database says: "), said);
                 }
             } finally {
                 theirs.executeAll("USE ROLE " + role, "USE SECONDARY ROLES ALL");

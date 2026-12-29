@@ -253,7 +253,7 @@ try {
   await one.told();
   const ofDesk = () => one.offer('tables', `${OWN}::OnCloud`, `${OWN}::Desk::of_desk`, ['Credit']);
   await ofDesk();
-  await one.until(() => one.page.evaluate((w) => document.body.innerText.includes(w), `${OWN}::Desk.of_desk (${OWN.toUpperCase()}__DESK.OF_DESK(VARCHAR)) is not there as this model has it, or this account may not read it: deploy ${OWN}::OnCloud first, or ask for access to it. The database says: `), 'saying that its data product is not deployed');
+  await one.until(() => one.page.evaluate((w) => document.body.innerText.includes(w), `${OWN}::Desk.of_desk (${OWN.toUpperCase()}__DESK.OF_DESK(VARCHAR)) is not there as this model has it, or this account may not read it: deploy ${OWN}::OnCloud first, and read what its answer says of it, or ask for access to it. The database says: `), 'saying that its data product is not deployed');
   await one.page.screenshot({ path: outPath('product-not-deployed.png') });
   await one.told();
   const by = `"${OWN.toUpperCase()}"."BY_DESK"`;

@@ -392,7 +392,7 @@ renamed or of another type: such a change is an access point of its own. A new c
 Postgres and Snowflake each deployed one keeps its place in the view and the new one goes last, and on DuckDB they stand as
 the model gives them. Where nobody uses it yet, its owner may choose to drop it instead, by the statement that the refusal
 gives, and deploy again; whoever read it has to be given the right again. A model that is newer than what is deployed is
-told so: "... is not there as this model has it: deploy trades::OnPostgres first".
+told so: "... is not there as this model has it: deploy trades::OnPostgres first, and read what its answer says of it".
 
 After the first deploy an administrator, or your entitlements service, says who may read, on Postgres and Snowflake; what
 they give stays when it is deployed again:

@@ -216,8 +216,9 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPointsPast {
         assertEquals(List.of("0"), read(p, UTC, "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE"
                 + " n.nspname = 't__desk'"));
         String asked = "|#P{t::Desk.one_as_of(%latest)}#";
-        refused("t::Desk.one_as_of (t__desk.one_as_of(TIMESTAMP)) is not there as this model has it: deploy t::On first. The database"
-                + " says: ERROR: function t__desk.one_as_of(timestamp without time zone) does not exist", () -> views.query(asked));
+        refused("t::Desk.one_as_of (t__desk.one_as_of(TIMESTAMP)) is not there as this model has it: deploy t::On first,"
+                + " and read what its answer says of it. The database says: ERROR: function t__desk.one_as_of(timestamp"
+                + " without time zone) does not exist", () -> views.query(asked));
         p.change("ALTER DEFAULT PRIVILEGES IN SCHEMA t__desk REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC");
         assertEquals(views.lines(dated("one", "view")), views.deploy());
         assertEquals(3, views.query(asked).size());
@@ -356,11 +357,13 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPointsPast {
         String function = "t::Desk.at (t__desk.at(VARCHAR, DATE))";
         String trades = "|#P{t::Desk.trades}#->size()";
         String at = "|#P{t::Desk.at('XLON', %2026-01-01)}#->size()";
-        String notThere = " is not there as this model has it: deploy " + p.deployment() + " first. The database says: ERROR: ";
+        String notThere = " is not there as this model has it: deploy " + p.deployment() + " first, and read what its answer says of it."
+                + " The database says: ERROR: ";
         refused(view + notThere + "relation \"t__desk.trades\" does not exist", () -> p.query(trades));
         refused(function + notThere + "schema \"t__desk\" does not exist", () -> p.query(at));
         refused("the database refused a statement that reads " + view + " and something else: one of them is not there as this model has it (deploy "
-                + p.deployment() + " first), or this account may not use it (ask for access to it). The database says: ERROR: ",
+                + p.deployment() + " first, and read what its answer says of it), or this account may not use it (ask for access to"
+                + " it). The database says: ERROR: ",
                 () -> p.query("|#P{t::Desk.trades}#->select(~[ID])->concatenate(#I{t::Trades.TRADE}#->latest()->select(~[ID]))"));
         p.deploy();
         assertEquals(List.of("3"), p.query(trades));
@@ -476,8 +479,9 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPointsPast {
         p.change("DROP FUNCTION " + p.deployed("last_as_of"));
         assertEquals(List.of("AAA,150", "BBB,11"), inOrder(through(theirs, asker, "|#P{t::Desk.last}#", Map.of())));
         String before = of(p, "Known_last.all(%2026-12-01)");
-        refused("t::Desk.last_as_of (t__desk.last_as_of(TIMESTAMP, TIMESTAMP)) is not there as this model has it: deploy t::On first."
-                + " The database says: ERROR: function t__desk.last_as_of(", () -> through(theirs, asker, before, Map.of()));
+        refused("t::Desk.last_as_of (t__desk.last_as_of(TIMESTAMP, TIMESTAMP)) is not there as this model has it: deploy t::On first,"
+                + " and read what its answer says of it. The database says: ERROR: function t__desk.last_as_of(",
+                () -> through(theirs, asker, before, Map.of()));
     }
 
     /** The project on {@code database} as whoever signs in reads it. */

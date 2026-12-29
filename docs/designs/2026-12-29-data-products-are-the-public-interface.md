@@ -116,8 +116,8 @@ function's comment in the database says it.
   that nobody has set up otherwise, until an administrator has run the one statement that a deploy with functions needs there
   anyway. The access points that are views are deployed as ever, and the deploy's answer says the statement on the line of each.
   **A class asked for a past day of a product that asks `asOf(%latest)` needs that past too,** and is refused there as well; for
-  the latest day it is answered. Either is told that the past is not there and to deploy first, and that deploy's answer has the
-  reason;
+  the latest day it is answered. Either is told that the past is not there, to deploy first and to read what the deploy's answer
+  says of it, which is the reason;
 - a business date over an access point that neither shows the two columns nor asks `asOf(%latest)`. Its owner can do either;
 - one over an access point that shows the two columns, and works its other columns out from rows of other days too: a rank or a
   total over every period, or a join to another dataset's periods that does not show them. Over the tables the same function is
@@ -132,10 +132,11 @@ function's comment in the database says it.
 
 ## The answers that move
 
-They are all of a class with a business date, over the tables of an ingest as well as over a product. In the example AAA is
-held 100 from 1 November, 120 from 15 November and 150 from 1 December; BBB 11 and CCC 7 all along. AAA costs 10 from
-1 November and 12 from 20 November, BBB 5 all along, and CCC has no price. "Before" is what `main` answers over the tables, the
-same on DuckDB and on Postgres; over a product it answers the same on DuckDB, and refuses on Postgres and Snowflake.
+Of what a query answers, they are all of a class with a business date, over the tables of an ingest as well as over a product.
+In the example AAA is held 100 from 1 November, 120 from 15 November and 150 from 1 December; BBB 11 and CCC 7 all along. AAA
+costs 10 from 1 November and 12 from 20 November, BBB 5 all along, and CCC has no price. "Before" is what `main` answers over
+the tables, the same on DuckDB and on Postgres; over a product it answers the same on DuckDB, and refuses on Postgres and
+Snowflake.
 
 **1. A past day, over what asks `asOf(%latest)`.** The day was looked for among the latest rows alone, so every row whose number
 had changed since was left out, without a word.
@@ -157,6 +158,7 @@ the left, or of neither once a `select` had dropped the days.
 | the same, a total for each symbol | 25 November | AAA 240, of two rows | AAA 120, of one |
 | what asks `asOf(%latest)`, left joined to the prices' periods | the latest | AAA, BBB: no CCC | AAA 150 at 12, BBB 11 at 5, CCC 7 at none |
 | a union of the periods and what asks `asOf(%latest)` | 25 November | AAA 120 once, BBB 11 twice | each twice |
+| periods, each beside the total of its symbol | 25 November | AAA 120 beside 370 | AAA 120 beside 120 |
 | periods, with the rank of each by its number | 25 November | AAA is 2nd, BBB 4th | AAA is 1st, BBB 2nd |
 | periods, the largest alone | 25 November | none | AAA 120 |
 | the periods joined to the prices', asked for a day that each trade gives | 12 November | AAA 100 at 10 and at 12 | refused |
@@ -167,7 +169,18 @@ themselves are renamed or not among the columns kept, the number held before thi
 
 **What does not move:** a class over one dataset, whatever is filtered from it or added to it; the row before, or a running
 total, by `LAKE_FROM` or `AS_OF`; the price as of the day a holding began; two datasets joined by the same `AS_OF`; the days
-that two have in common, worked out by the function; a function that asks for a day it writes itself, alone.
+that two have in common, worked out by the function; a function that asks for a day it writes itself, alone. Nor does any class
+with a processing date over the tables, or a plain query of a product.
+
+**What a deploy says and refuses moves too:**
+
+- its answer has a fourth column, `past`, for every deployment, one that lands tables alone too; and it names the past that an
+  earlier deploy left, as it names the access point;
+- it is refused where somebody else has something of the name `sectors_as_of`, and where `sectors` comes to ask for the latest
+  day, so that its past takes one more date. Both were deployed before, there being no past;
+- a query of what is not there as the model has it is told to deploy first, "and read what its answer says of it". On Snowflake a
+  function called with other types than it was made with is told so as well, where Snowflake's own words came back before;
+- DataCube lists the past of each access point as one more thing to open.
 
 ## Left for later, on purpose
 
@@ -231,6 +244,7 @@ on Snowflake when a pull request asks for its cloud databases. Every number was 
 | Classes over 25 joins, unions, ranks, groups and filters of products, and over the same of the tables: each way round, inner and left, their days kept and dropped, at a past day, at the latest, between two days, and as known on 1 December | tests | tests | tests |
 | Each refusal above, by its words | tests | tests | tests |
 | Products that show a dataset, a view or a join whole, and the past of each, as columns are added at the end, added in the middle and moved: read after each by the model before it and the one after, and by `SELECT *`; and as known before a column was there | tests | tests | tests |
+| 215 questions more, of classes with a processing date, a business date and both, over 15 ways to write an access point, and of the access points themselves: before this and after | those above move | those above move; 55 that were refused are answered | not run |
 | 453 questions of classes with a business date over the same shapes, by Python on its own native library, before products could grow and after | the same answers | the same answers; without the administrator's statement 19 are refused, each of which needs a product's past | not run |
 | A change that would break a reader, refused once for a product and its past; both taken away by what the refusal says, and deployed anew | tests | tests | tests |
 | A reader given a right on the past keeps it as it grows; no past where everybody may call each new function, and one at the next deploy after an administrator has run the statement | no accounts there | tests | not so there |
