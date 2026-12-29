@@ -699,26 +699,29 @@ public final class HistoryPlanner {
         return first[0];
     }
 
-    /** The statements that the deployments of {@code ctx} land views by, for its compile: each is planned as its deploy plans
-     *  it. */
-    public static LandedViews.Statements statements(ModelContext ctx) {
-        record On(ConnectionDefinition connection, ModelContext history) {
+    /** What {@code view} asks of its database afresh, as a deploy of {@code deployment} lands it ({@link LandedViews.Asked}):
+     *  told from the statement it is landed by, planned as a deploy plans it. Null too where nothing tells it, which is the
+     *  deploy's to say: the deployment's history target keeps no history, or the view has no such statement. */
+    public static LandedViews.@Nullable Afresh viewAsks(ModelContext ctx, String deployment, IngestDefinition.View view) {
+        try (var planning = com.legend.base.RunScope.plans("what a view asks of its database")) {
+            Lands on = ctx.derived(KnownLands.class, c -> new KnownLands()).of.computeIfAbsent(deployment, d -> {
+                ModelContext its = ctx.onHistoryOf(d);
+                return new Lands(DeploymentPlanner.history(its, d), its);
+            });
+            return asks(new Reads(on.model(), deployment, view.ingest().qualifiedName(), on.connection(),
+                    Databases.dialect(on.connection().databaseType())).answer(view, table -> { }).rows());
+        } catch (LegendCompileException | NotImplementedException | IllegalArgumentException | IllegalStateException refused) {
+            return null;
         }
-        Map<String, Optional<On>> known = new HashMap<>();
-        return (deployment, view) -> {
-            try (var planning = com.legend.base.RunScope.plans("a compile's check of a view")) {
-                Optional<On> on = known.get(deployment);
-                if (on == null) {
-                    known.put(deployment, Optional.empty());
-                    on = Optional.of(new On(DeploymentPlanner.history(ctx, deployment), ctx.onHistoryOf(deployment)));
-                    known.put(deployment, on);
-                }
-                return on.map(o -> asks(new Reads(o.history(), deployment, view.ingest().qualifiedName(), o.connection(),
-                        Databases.dialect(o.connection().databaseType())).answer(view, table -> { }).rows())).orElse(null);
-            } catch (LegendCompileException | NotImplementedException | IllegalArgumentException | IllegalStateException refused) {
-                return null;
-            }
-        };
+    }
+
+    /** Where a deployment keeps the history of what it lands, and the model as it is read there. */
+    private record Lands(ConnectionDefinition connection, ModelContext model) {
+    }
+
+    /** That of each deployment asked of so far. */
+    private static final class KnownLands {
+        private final Map<String, Lands> of = new java.util.concurrent.ConcurrentHashMap<>();
     }
 
     /** Why a query on {@code deployment} does not find the materialized view {@code view} where it runs, or null where
@@ -2106,8 +2109,9 @@ public final class HistoryPlanner {
             return asked.map(f -> new SqlExpr.Case.When(and(numbered(), not(hasRows(f))), isEmpty(f)));
         }
 
+        /** Asked of {@code l}'s rows as they came: cleaning may leave none of a file's. */
         private SqlExpr hasRows(Landing l) {
-            return new SqlExpr.Exists(select(staged(l), null, List.of(one())));
+            return new SqlExpr.Exists(select(arrived(l), null, List.of(one())));
         }
 
         /** Two of {@code l}'s files are one, which has rows: they would land twice, or be refused for a key they share. */
@@ -2127,7 +2131,7 @@ public final class HistoryPlanner {
                 return;
             }
             SqlExpr has = inner("c", "n");
-            ask(select(tally("c", l.cleaning().ofRows() ? arrived(l) : staged(l), null, List.of(counted("n"))), and(numbered(),
+            ask(select(tally("c", arrived(l), null, List.of(counted("n"))), and(numbered(),
                     not(EqSame.ofThePlansOwn(has, new SqlExpr.IntLit(l.sentWith())))), List.of(value("refused",
                             SqlType.Scalar.VARCHAR, SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(
                                     RaiseKind.FILES_ROWS_DIFFER, List.of(text(l.table().table()), text(String.valueOf(
@@ -2467,9 +2471,10 @@ public final class HistoryPlanner {
             return row;
         }
 
-        /** Every row of {@code l}'s file, as {@code s}, where its rows are cleaned on their way to be staged. */
-        static SqlSource arrived(Landing l) {
-            return read(temporary(l.arrived(), List.of()), "s");
+        /** Every row of {@code l} as it came, as {@code s}: where its rows are cleaned on their way to be staged, what they are
+         *  taken from; and else the staged ones, wherever its database has those. One file's of several are never cleaned by themselves. */
+        final SqlSource arrived(Landing l) {
+            return l.cleaning().ofRows() && l.place() == null ? read(temporary(l.arrived(), List.of()), "s") : staged(l);
         }
 
         /** {@code l}'s staged rows made of those that arrived: each once where rows the same in every column are one row; of
@@ -3463,7 +3468,7 @@ public final class HistoryPlanner {
                     });
                     asked = gathered();
                     landings.stream().filter(l -> earliest(l) != null).forEach(l -> held.add(new LandingInOneText.Act.Held(
-                            began(l), l.timeline(null).begins(l.cleaning().ofRows() ? arrived(l) : staged(l)))));
+                            began(l), l.timeline(null).begins(arrived(l)))));
                 }
                 case Asked.Refresh r -> {
                     enters(List.of(), entering);
