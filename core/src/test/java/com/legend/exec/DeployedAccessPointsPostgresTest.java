@@ -235,6 +235,21 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
         assertEquals(List.of("1", "2"), p.read(UTC, "ID", p.deployed("two") + "(2)"));
     }
 
+    /** One that an earlier lite made, where the model has a view of its name now, is taken away by what the refusal says, run as
+     *  the one text it is: that function returns no type of its name. */
+    @Test
+    void aFunctionOfAnEarlierFormThatIsAViewNowIsTakenAwayAsTheRefusalSays() throws Exception {
+        Project p = new Project(database(), "one: LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID]))");
+        p.load(TRADES);
+        p.change("CREATE SCHEMA t__desk", "CREATE FUNCTION t__desk.one(n BIGINT) RETURNS TABLE(id BIGINT) LANGUAGE sql BEGIN ATOMIC"
+                + " SELECT 7; END", "COMMENT ON FUNCTION t__desk.one IS '(access point t::Desk.one, deployed by legend-lite)'");
+        String said = String.valueOf(assertThrows(com.legend.error.DataError.class, p::deploy).getMessage());
+        assertEquals("DROP FUNCTION t__desk.one; DROP TYPE IF EXISTS t__desk.one", droppedBy(said));
+        p.change(droppedBy(said));
+        assertEquals(List.of("t::desk.one,t__desk.one,view"), p.deploy());
+        assertEquals(List.of("1", "2", "3"), p.read(UTC, "ID", p.deployed("one")));
+    }
+
     /** The type that a function's rows are of, which has its name: somebody else's of it, or a table, is refused; lite's own is
      *  listed once its function is dropped by hand and the model has none, and not before, since it goes with it; and no list of
      *  the database's tables and views shows it. */

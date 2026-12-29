@@ -1139,7 +1139,8 @@ public final class Compiler {
         // the boot layer's bodies are checked once at boot: skipped by ID (a
         // graph's other version at a boot name is the graph's, typed here;
         // Phase 3b item 1b — by name, every version at those names was skipped)
-        return new SpecCompiler(ctx, edition).checkEveryBody(boot().functionsById().keySet(), bootFqns());
+        return new SpecCompiler(ctx, edition).checkEveryBody(boot().functionsById().keySet(), bootFqns(),
+                com.legend.planner.HistoryPlanner.statements(ctx));
     }
 
     /**

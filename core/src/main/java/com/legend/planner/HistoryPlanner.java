@@ -17,6 +17,7 @@ import com.legend.compiler.spec.typed.TypedDeployedRead;
 import com.legend.compiler.spec.typed.TypedTableReference;
 import com.legend.database.Databases;
 import com.legend.error.LakehouseFeature;
+import com.legend.error.LegendCompileException;
 import com.legend.error.NotImplementedException;
 import com.legend.executionplan.Connection;
 import com.legend.executionplan.ConnectionSpecification;
@@ -280,11 +281,8 @@ public final class HistoryPlanner {
         for (String name : Stream.concat(landed.datasets().stream(), views ? landed.views().stream() : Stream.of()).map(
                 DataProducts.Dataset::ingest).collect(Collectors.toCollection(LinkedHashSet::new))) {
             IngestDefinition ingest = ctx.findIngest(name).orElseThrow();
-            Places places = switch (on) {
-                case LandingInSteps steps -> InSteps.places(on);
-                case LandingInOneText text -> new InNames();
-            };
-            Reads reads = new Reads(ctx.onHistoryOf(deployment), deployment, name, connection, dialect, places);
+            Reads reads = new Reads(ctx.onHistoryOf(deployment), deployment, name, connection, dialect);
+            Places places = reads.places;
             List<Kept> kept = new ArrayList<>();
             List<DeployedViews.Behind> behind = new ArrayList<>();
             boolean says = false;
@@ -566,22 +564,51 @@ public final class HistoryPlanner {
     /** {@code rows} asks the database for no clock, no reader and no value drawn afresh; refused as {@code refusal} words
      *  what it asks. */
     static void asksNothingElse(SqlQuery rows, java.util.function.Function<LandedViews.Afresh, String> refusal) {
+        LandedViews.Afresh asks = asks(rows);
+        if (asks != null) {
+            throw new IllegalArgumentException(refusal.apply(asks));
+        }
+    }
+
+    /** The first thing that {@code rows} asks the database for afresh, or null. */
+    private static LandedViews.@Nullable Afresh asks(SqlQuery rows) {
+        LandedViews.@Nullable Afresh[] first = new LandedViews.Afresh[1];
         new com.legend.sql.SqlRewriter() {
             @Override
             protected SqlExpr expr(SqlExpr e) {
-                if (e instanceof SqlExpr.Call call) {
+                if (first[0] == null && e instanceof SqlExpr.Call call) {
                     SqlFn fn = call.fn();
-                    LandedViews.Afresh asks = fn == SqlFn.TODAY ? LandedViews.Afresh.DATE
+                    first[0] = fn == SqlFn.TODAY ? LandedViews.Afresh.DATE
                             : fn == SqlFn.NOW || fn == SqlFn.CLOCK ? LandedViews.Afresh.TIME
                             : fn == SqlFn.CURRENT_USER_FN ? LandedViews.Afresh.READER
                             : fn.drawsAfresh() ? LandedViews.Afresh.DRAW : null;
-                    if (asks != null) {
-                        throw new IllegalArgumentException(refusal.apply(asks));
-                    }
                 }
                 return e;
             }
         }.rewrite(rows);
+        return first[0];
+    }
+
+    /** The statements that the deployments of {@code ctx} land views by, for its compile: each is planned as its deploy plans
+     *  it. */
+    public static LandedViews.Statements statements(ModelContext ctx) {
+        record On(ConnectionDefinition connection, ModelContext history) {
+        }
+        Map<String, Optional<On>> known = new HashMap<>();
+        return (deployment, view) -> {
+            try (var planning = com.legend.base.RunScope.plans("a compile's check of a view")) {
+                Optional<On> on = known.get(deployment);
+                if (on == null) {
+                    known.put(deployment, Optional.empty());
+                    on = Optional.of(new On(DeploymentPlanner.history(ctx, deployment), ctx.onHistoryOf(deployment)));
+                    known.put(deployment, on);
+                }
+                return on.map(o -> asks(new Reads(o.history(), deployment, view.ingest().qualifiedName(), o.connection(),
+                        Databases.dialect(o.connection().databaseType())).answer(view, table -> { }).rows())).orElse(null);
+            } catch (LegendCompileException | NotImplementedException | IllegalArgumentException | IllegalStateException refused) {
+                return null;
+            }
+        };
     }
 
     /** Why a query on {@code deployment} does not find the materialized view {@code view} where it runs, or null where
@@ -604,6 +631,14 @@ public final class HistoryPlanner {
         return switch (landingOn(type)) {
             case LandingInSteps steps -> null;
             case LandingInOneText text -> text.landsViews() ? null : "a refresh does not land on " + type + " yet";
+        };
+    }
+
+    /** Where the statements of a batch that {@code on} lands find what is held. */
+    private static Places places(BatchLanding on) {
+        return switch (on) {
+            case LandingInSteps steps -> InSteps.places(on);
+            case LandingInOneText text -> new InNames();
         };
     }
 
@@ -644,41 +679,39 @@ public final class HistoryPlanner {
             }
         }
 
-        /** {@code view} as a batch lands it, staged in {@code staged}: its function's statement, each dataset read as of
-         *  the batch held for its ingest, and its table, of the columns that statement answers. {@code after}: the views
-         *  of its own ingest it reads. */
-        Landing landing(IngestDefinition.View view, String staged, boolean mayBeEmpty, Set<String> after) {
-            String where = "the view " + view.name();
+        Reads(ModelContext ctx, String deployment, String ingest, ConnectionDefinition connection, SqlDialect dialect) {
+            this(ctx, deployment, ingest, connection, dialect, places(HistoryPlanner.landing(ctx, deployment)));
+        }
+
+        /** What a view's function answers where a batch lands it: its statement, the plan's answer, whether it reads the
+         *  batches it has not read yet (it then gives a delta, as a Delta file does), and the ingests it reads. */
+        private record Answer(SqlQuery rows, ExecutionPlan.TdsResult answered, boolean incremental, Set<String> ingests) {
+        }
+
+        /** {@code view}'s function on the tables it reads, each as of the batch held for its ingest and each told to {@code
+         *  reading}. */
+        Answer answer(IngestDefinition.View view, java.util.function.Consumer<TypedTableReference> reading) {
             Protocol.PIngestDataset d = view.dataset();
-            String mode = view.ingest().writeModeOf(d);
-            boolean milestoned = view.ingest().milestoned(d);
-            IngestDefinition.BusinessDates holds = view.ingest().keepsBusinessDates(d) ? view.ingest().businessDatesOfAView(d)
-                    : null;
             TypedQuery query = Compiler.queryResolved(ctx, view.function());
             refuse(LandedViews.besides(view, query.body()));
             Set<String> ingests = new LinkedHashSet<>();
-            // whether its function reads the batches it has not read yet: it then gives a delta, as a Delta file does
             boolean[] incremental = new boolean[1];
-            Own own = Own.of(on, view.ingest().qualifiedName());
             SqlDdl.CreateTable recorded = Batch.metadata(on.keeping(Ddl.createTable(IngestDefinition.table(d.name(), List.of(),
-                    d.primaryKey(), milestoned, false), view.ingest().ingest().datasetGroup()), Set.of()), own);
+                    d.primaryKey(), view.ingest().milestoned(d), false), view.ingest().ingest().datasetGroup()), Set.of()),
+                    Own.of(on, view.ingest().qualifiedName()));
             String name = tableOf(view.ingest(), d, on, connection);
-            // its function on the tables it reads, each as of the batch held
             PlanMaker.Read planned = PlanMaker.read(query, deployment, Set.of(), false, function -> {
                 incremental[0] = ViewReads.incremental(function.getFirst());
                 refuse(LandedViews.unlandedAs(view, incremental[0]));
-                if (incremental[0]) {
-                    changes.add(d.name());
-                }
                 TypedSpec asOf = ViewReads.landed(ctx, view, function.getFirst(), of -> {
                     ingests.add(of);
                     return places.batch(of.equals(view.ingest().qualifiedName()) ? null : of);
                 }, of -> places.lastRead(recorded, name, of));
                 asOf.eachNode(n -> {
                     if (n instanceof TypedTableReference table) {
-                        reading(view, table, after);
+                        reading.accept(table);
                     } else if (n instanceof TypedDeployedRead product) {
-                        throw new NotImplementedException(LakehouseFeature.MATERIALIZED_VIEWS, where + " reads "
+                        throw new NotImplementedException(LakehouseFeature.MATERIALIZED_VIEWS, "the view " + view.name() + " reads "
                                 + product.accessPoint() + ", a data product that " + deployment + " does not deploy: a refresh"
                                 + " does not read another team's product yet, and one of your own goes in its deploys");
                     }
@@ -687,22 +720,40 @@ public final class HistoryPlanner {
             });
             SqlQuery rows = planned.statement();
             if (rows == null || !(planned.plan().root() instanceof ExecutionPlan.TdsResult answered)) {
-                throw new NotImplementedException(LakehouseFeature.MATERIALIZED_VIEWS, where + "'s function is not read"
-                        + " by one statement on " + type + ", so a refresh does not land it so far");
+                throw new NotImplementedException(LakehouseFeature.MATERIALIZED_VIEWS, "the view " + view.name() + "'s function is"
+                        + " not read by one statement on " + type + ", so a refresh does not land it so far");
             }
-            keptAgain(where, rows, LandedViews.AGAIN);
-            SqlDdl.CreateTable table = table(view, answered.columns(), rows, milestoned);
+            return new Answer(rows, answered, incremental[0], ingests);
+        }
+
+        /** {@code view} as a batch lands it, staged in {@code staged}: its function's statement, each dataset read as of
+         *  the batch held for its ingest, and its table, of the columns that statement answers. {@code after}: the views
+         *  of its own ingest it reads. */
+        Landing landing(IngestDefinition.View view, String staged, boolean mayBeEmpty, Set<String> after) {
+            Protocol.PIngestDataset d = view.dataset();
+            String mode = view.ingest().writeModeOf(d);
+            boolean milestoned = view.ingest().milestoned(d);
+            IngestDefinition.BusinessDates holds = view.ingest().keepsBusinessDates(d) ? view.ingest().businessDatesOfAView(d)
+                    : null;
+            Answer answer = answer(view, table -> reading(view, table, after));
+            SqlQuery rows = answer.rows();
+            List<ExecutionPlan.Column> columns = answer.answered().columns();
+            if (answer.incremental()) {
+                changes.add(d.name());
+            }
+            keptAgain("the view " + view.name(), rows, LandedViews.AGAIN);
+            SqlDdl.CreateTable table = table(view, columns, rows, milestoned);
             Change change;
             // its key and its write mode, which its table was made with, then what a refresh alone reads
             List<Object> landed = new ArrayList<>(List.of(d.primaryKey(), mode, d.ingestPartitionColumns()));
-            if (!incremental[0]) {
+            if (!answer.incremental()) {
                 // its function gives every row it holds: of every day, where its rows say theirs
                 Change.Milestoned snapshot = Change.Milestoned.snapshot(view.ingest(), d, mayBeEmpty, holds == null ? null
                         : new Dated(holds, null, Timeline.Says.EVERYTHING));
                 landed.add(snapshot.overwrite());
                 change = snapshot;
             } else {
-                refuse(LandedViews.unmarked(view, answered.columns().stream().map(ExecutionPlan.Column::name).toList()));
+                refuse(LandedViews.unmarked(view, columns.stream().map(ExecutionPlan.Column::name).toList()));
                 Protocol.PIngestDeleteIndicator deletes = LandedViews.marks(view);
                 landed.add("incoming");
                 landed.add(deletes == null ? List.of() : List.of(deletes.deleteField(), deletes.deleteValues()));
@@ -712,8 +763,9 @@ public final class HistoryPlanner {
             if (holds != null) {
                 landed.add(Arrays.asList("dated", holds.from(), holds.thru(), holds.joined(), holds.never()));
             }
-            return new Landing(table, own, name, staged, new Source.View(rows, Hash.ofUtf8(dialect.renderStatement(rows).sql())
-                    .hex(), Json.toCompact(landed), List.copyOf(ingests)), change, d.storageLayoutClusterColumns(), true,
+            return new Landing(table, Own.of(on, view.ingest().qualifiedName()), tableOf(view.ingest(), d, on, connection), staged,
+                    new Source.View(rows, Hash.ofUtf8(dialect.renderStatement(rows).sql()).hex(), Json.toCompact(landed),
+                            List.copyOf(answer.ingests())), change, d.storageLayoutClusterColumns(), true,
                     Cleaning.NONE);
         }
 
