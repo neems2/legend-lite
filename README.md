@@ -404,6 +404,17 @@ GRANT SELECT ON trades__desk.positions TO reader;
 GRANT EXECUTE ON FUNCTION trades__desk.trades_at(varchar) TO reader;   -- on Snowflake: GRANT USAGE ON FUNCTION
 ```
 
+**A team that builds on another's product** keeps rows worked out over it as a materialized view, or shares a product of its
+own over it. It needs two more views of that product, which every deploy makes: `refreshed` says when each access point was
+last refreshed and from which state of its feeds, and `refreshed_from` what it stands on of other teams.
+
+```sql
+GRANT SELECT ON trades__desk.refreshed, trades__desk.refreshed_from TO reader;   -- on Snowflake: a GRANT for each
+```
+
+Its `refresh` lands nothing where the other team has landed nothing and changed no logic, and its record says which state it
+read. A deploy that would close a circle of teams is refused.
+
 `java -jar server_deploy.jar deploy --help` says the rest: what is refused, and who may read.
 
 **Check a data quality rule** over what has landed, or over any table the rule's query reads:

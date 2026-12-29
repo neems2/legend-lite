@@ -68,6 +68,28 @@ Each deploy records which products it reads, beside the team's own product, from
 - **"Who uses my product?"** needs an account that may read every team's record: RISK cannot write into the desk's area.
 - The drawn picture comes later.
 
+### As built (step 2, 2026-12-29)
+
+A deploy makes two views beside a product's access points. A team that gives its product to another gives these with it; a
+deploy gives no right by itself.
+
+| View | A row for | Columns |
+|---|---|---|
+| `<product>.refreshed` | each access point of the product, and no other | `access_point`; `number`: the sum of the last batch of each dataset it reads and of the number of each other team's access point it reads; `refreshed_at`; `digest`: of its logic, with that of theirs |
+| `<product>.refreshed_from` | each other team's access point behind one | `access_point`, `reads`, `direct`, `number`, `digest`, `read_at` (empty where it is read as it is asked) |
+
+- **Behind** is a number or a digest that differs, not one that is lower: a change of the desk's logic that loads nothing
+  counts too.
+- **A refresh reads the number in the statement that reads the rows**, and records both, so that what the desk lands meanwhile
+  is in it whole or not at all. Where two views of one refresh meet two states of one access point, nothing lands, and the
+  refresh runs again by itself, a few times.
+- **What a kept view stands on further back is named without a number**: only its state now is known, not the one RISK read.
+- **A circle** is refused by the deploy that would close it, by what the other products say they stand on: no model has to
+  have it whole.
+- **Refused of a kept view:** another team's access point that asks for the time, for its reader or for a random value.
+- `refreshed`, `refreshed_from` and `refreshes` are names no access point may have.
+- A deploy or a refresh without the right to `refreshed` is refused by that name before anything is worked out.
+
 ## What is refused, each naming the way through
 
 | Refused | The way it names |
