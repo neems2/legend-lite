@@ -481,6 +481,43 @@ class AccessPointPlannerTest {
         assertTrue(said.contains(words), words + " in: " + said);
     }
 
+    private static final java.util.regex.Pattern ACCESS = java.util.regex.Pattern.compile(
+            "(?i)\\b(GRANT|REVOKE|DEFAULT PRIVILEGES|OWNERSHIP|OWNER TO)\\b");
+
+    private static final java.util.regex.Pattern DROPS = java.util.regex.Pattern.compile(
+            "(?i)\\bDROP (?!VIEW \\S*\"LEGEND_LITE\\$|TABLE IF EXISTS \"?__)");
+
+    /** Who may read what is the entitlements service's alone to say, and what people read stays: on every database lite
+     *  deploys on, no statement gives, takes or restores access, and none drops anything but what its session alone sees. */
+    @Test
+    void noStatementOfADeployGivesOrTakesAccessNorDropsWhatPeopleRead() {
+        String rows = "#I{t::Trades.TRADE}#->latest()->select(~[ID, VENUE])";
+        String points = POINTS.strip() + ", mine: LH(|" + rows + "->filter(t|$t.VENUE == currentUserId())), mine_up_to: LH("
+                + "n: Integer[1]|" + rows + "->filter(t|($t.VENUE == currentUserId()) && ($t.ID <= $n)))";
+        String keeps = "deploys: [ t::Desk ]; history: t::History%s keep [ appended: all, milestoned: versions ];";
+        String lake = "RelationalDatabaseConnection t::Lake { store: t::DB; type: Iceberg; specification: Iceberg { uri:"
+                + " 'https://catalog.test:8181/api/catalog/'; warehouse: 'desk'; }; auth: UserNamePassword {"
+                + " userNameVaultReference: 'LAKE_ID'; passwordVaultReference: 'LAKE_SECRET'; }; }";
+        java.util.Set<String> deployed = new java.util.TreeSet<>();
+        for (List<String> on : List.of(List.of(FILE, ""), List.of(FILE, " as Iceberg(catalog=t::Lake, namespace='desk')"), List.of(
+                SERVER, ""), List.of(ACCOUNT, ""), List.of(ACCOUNT, " as Iceberg"), List.of(BILLED, ""))) {
+            deployed.add(on.getFirst().substring("type: ".length(), on.getFirst().indexOf(';')));
+            ExecutionPlan.Sequence plan = (ExecutionPlan.Sequence) AccessPointPlanner.deploy(model(on.getFirst(),
+                    points, keeps.formatted(on.getLast()), lake), "t::On").root();
+            List<String> sent = new java.util.ArrayList<>(plan.first().stream().map(e -> e.sql().statement()).toList());
+            sent.addAll(statements(ExecutionPlan.writing(List.of(), plan)));
+            for (String s : sent) {
+                assertFalse(ACCESS.matcher(s).find(), on + ": " + s);
+                assertFalse(DROPS.matcher(s).find(), on + ": " + s);
+            }
+        }
+        // Databricks lands no batch of a deployment's yet, so none is deployed on it
+        java.util.Set<String> lands = new java.util.TreeSet<>(java.util.Set.of("Databricks"));
+        lands.addAll(deployed);
+        assertEquals(lands, new java.util.TreeSet<>(com.legend.database.Databases.implemented().stream().filter(
+                HistoryPlanner::landsOn).map(Enum::name).toList()), "a database that takes a deploy is held here too");
+    }
+
     /** Its tables alone where none of its access points is its history's to serve, or lite deploys none there so far: each
      *  is said to be left out, and why. */
     @Test
