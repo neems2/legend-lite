@@ -268,6 +268,18 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
   FUNCTIONS_ARE_EVERYBODYS: [
     { arity: 1, emptySlot: -1, template: 'everybody may call each new function of the account that deploys here, so none is made (%1$s): an administrator runs ALTER DEFAULT PRIVILEGES FOR ROLE <that account> REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC in this database, once', slots: [], shape: 'TEMPLATE' },
   ],
+  PRODUCT_NOT_DEPLOYED: [
+    { arity: 3, emptySlot: -1, template: '%1$s is not there as this model has it: deploy %2$s first. The database says: %3$s', slots: [], shape: 'TEMPLATE' },
+  ],
+  PRODUCT_NOT_ALLOWED: [
+    { arity: 3, emptySlot: -1, template: 'this account may not read %1$s: ask for access to it. The database says: %3$s', slots: [], shape: 'TEMPLATE' },
+  ],
+  PRODUCT_NOT_FOUND: [
+    { arity: 3, emptySlot: -1, template: '%1$s is not there as this model has it, or this account may not read it: deploy %2$s first, or ask for access to it. The database says: %3$s', slots: [], shape: 'TEMPLATE' },
+  ],
+  PRODUCT_AMONG_OTHERS: [
+    { arity: 3, emptySlot: -1, template: 'the database refused a statement that reads %1$s and something else: one of them is not there (deploy %2$s first), or this account may not use it (ask for access to it). The database says: %3$s', slots: [], shape: 'TEMPLATE' },
+  ],
   READER_UNKNOWN: [
     { arity: 1, emptySlot: -1, template: 'the database tells a view no user here, so an access point that asks who reads it would answer nobody\'s rows (%1$s): none is deployed', slots: [], shape: 'TEMPLATE' },
   ],

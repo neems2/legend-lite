@@ -42,6 +42,18 @@ final class PostgresDeployedViews extends DeployedViews {
     }
 
     @Override
+    public boolean ownersRights() {
+        return true;
+    }
+
+    /** {@inheritDoc} A view that is not there, in a schema or without; a function, and its schema; then a right. */
+    @Override
+    List<Refusal> refusals(com.legend.sql.SqlSource.Deployed read) {
+        return List.of(new Refusal(RaiseKind.PRODUCT_NOT_DEPLOYED, read.arguments().isEmpty() ? List.of("42P01")
+                : List.of("42883", "3F000")), new Refusal(RaiseKind.PRODUCT_NOT_ALLOWED, List.of("42501")));
+    }
+
+    @Override
     public String held(String name) {
         return name.toLowerCase(Locale.ROOT);
     }

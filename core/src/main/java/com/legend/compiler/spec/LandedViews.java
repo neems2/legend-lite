@@ -124,7 +124,7 @@ public final class LandedViews {
     }
 
     private static List<TypedSpec> inlined(SpecCompiler specs, List<TypedSpec> body) {
-        return new UserCallInliner(specs, null, inner -> { }).inlineBody(body);
+        return new UserCallInliner(specs, null, inner -> null).inlineBody(body);
     }
 
     /** The views that {@code body} reads. */
