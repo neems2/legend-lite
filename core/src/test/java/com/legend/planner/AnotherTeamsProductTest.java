@@ -145,6 +145,30 @@ class AnotherTeamsProductTest {
                 + " a refresh does not read another team's product yet"), refresh);
     }
 
+    /** Two products that read each other through classes, each team's planned by itself, are refused by their names, asked and
+     *  deployed, wherever that is. */
+    @Test
+    void aCircleThroughClassesIsRefusedByName() {
+        for (String database : List.of(FILE, SERVER)) {
+            ModelContext round = Compiler.compileModel(text(database, database).replace("trades: LH(|#I{desk::Trades.TRADE}#->latest())",
+                    "trades: LH(|risk::Limit.all()->project(~[ID: l|$l.id, QTY: l|$l.id])->withMapping(risk::Map))").replace(
+                            "limits: LH(|#I{risk::Limits.LIMITED}#->latest())",
+                            "limits: LH(|desk::Trade.all()->project(~[ID: t|$t.id, MOST: t|$t.id])->withMapping(desk::Map))"));
+            for (String on : List.of("desk::On", "risk::On", "risk::Asks")) {
+                circle(() -> sql(round, "|#P{desk::Book.trades}#", on));
+                circle(() -> sql(round, "|#P{risk::Product.limits}#", on));
+            }
+            circle(() -> AccessPointPlanner.deploy(round, "desk::On"));
+            circle(() -> AccessPointPlanner.deploy(round, "risk::On"));
+        }
+    }
+
+    private static void circle(org.junit.jupiter.api.function.Executable asked) {
+        String said = String.valueOf(assertThrows(RuntimeException.class, asked).getMessage());
+        assertTrue(said.contains(" reads itself (") && said.contains("desk::Book.trades -> ") && said.contains("risk::Product.limits -> "),
+                said);
+    }
+
     /** What lite does not do yet over another team's product is a refresh's and a deploy's to refuse: the model compiles. */
     @Test
     void itFailsNoCompile() {

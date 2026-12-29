@@ -107,6 +107,7 @@ public final class AccessPointPlanner {
         Map<String, Deployed> known = ctx.derived(Known.class, c -> new Known()).deployed;
         Deployed deployed = known.get(by + " " + path);
         if (deployed == null) {
+            DataProducts.refuseACircle(ctx, by, path);
             deployed = deployed(ctx, by, dialect, read);
             known.put(by + " " + path, deployed);
         }
