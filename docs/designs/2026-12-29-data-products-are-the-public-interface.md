@@ -3,6 +3,9 @@
 **Signed off:** the user, 2026-12-29, on the design and the answers that move: "Okay merge 750 but why didn't we fix past date and
 business dates while we have been waiting?"
 
+**Waiting for the user's word:** what was added to rule 3 when it was built, later on 2026-12-29, which is the section "Asking a
+product for its past", with the one answer that moves.
+
 The user, 2026-12-29: "Teams should not be able to see/use other people's ingest specs, only data products that's an
 invariant - data product is the public API. Its a graph/DAG so data products need to know when their inputs are refreshed so
 others that depend on it can also be - that's part of availability/barriers I think right?" And the same day: "Didn't we
@@ -23,7 +26,8 @@ Its first step has a page of its own, `2026-12-29-lite-reads-a-product-as-it-is-
    (`sectors_as_of(time)`, a function; `held_as_of(symbol, time)` for one with parameters). The time becomes each ingest's last
    batch recorded by then, as for a class asked with a processing date (`2026-12-26-bitemporal-milestoning.md`, choice 5): so
    the caller gives one time, and names no ingest. Lite reads the second where a class with dates, or a query, asks a product
-   for a past time. The two are given to people separately, since the second also shows what was corrected since.
+   for a past time. The two are given to people separately, since the second also shows what was corrected since. *Built
+   2026-12-29:* it takes a business date as well, where the access point gives the rows of one day (the next section).
 4. **Each access point says when it was refreshed:** a number that only goes up, the time, and the business date where its
    feeds give one. It is worked out from the record of batches lite keeps already, in a view of the product's own schema which
    whoever may read the product may read. It names no ingest. Nothing new is written by a load.
@@ -31,6 +35,74 @@ Its first step has a page of its own, `2026-12-29-lite-reads-a-product-as-it-is-
    is refreshed by hand holds nothing up.
 6. **A dependent treats an access point as an ingest.** A refresh is behind when one it reads has a higher number; its record
    says the number it read; `latest` in a barrier has a row for each. So its own products move in turn, and the graph goes on.
+
+## Asking a product for its past
+
+*Added 2026-12-29, as built, on Postgres, Snowflake and DuckDB.* For an access point `sectors`, a deploy makes `sectors_as_of`
+beside it. It takes the access point's own parameters, and then:
+
+- **`known_at`,** the time the rows were known at, in UTC: always.
+- **`true_on`,** the day they were true on: only where the access point asks for the latest day itself, `asOf(%latest)`. One
+  that shows the columns `LAKE_FROM` and `LAKE_THRU` needs none, since any query can filter on those.
+
+`%latest` stands for "now" in either place. **Asked far ahead, it gives what the access point gives now.** There is one
+exception: an access point that itself shows every version of its rows shows the closed ones too, and its past, far ahead or
+at any other time, shows only those that stood then.
+
+What a person writes, with nothing new in the language (`desk::Book.sectors` asks `asOf(%latest)` in the last three lines):
+
+```
+#P{desk::Book.trades}#                                          as it is now
+#P{desk::Book.trades_as_of(%2026-12-01T18:00:00)}#              as it was known on 1 December at 18:00 UTC
+#P{desk::Book.sectors_as_of(%latest, %2026-11-30)}#             what held on 30 November, as known now
+#P{desk::Book.sectors_as_of(%2026-12-01T18:00:00, %2026-11-30)}#    ... as it was known on 1 December
+#P{desk::Book.sectors_as_of(%2026-12-01T18:00:00, %latest)}#    the latest day's, as it was known on 1 December
+```
+
+DataCube lists `sectors_as_of` under `sectors`, and asks for the two dates; one left empty is the latest. A deploy's answer
+names the past of each access point on its own line, or says why it has none.
+
+**A class with dates over a product** asks the same way, and lite picks what to read:
+
+| The class asks for | Over an access point that | Reads | Needs a right on |
+|---|---|---|---|
+| a processing date | is any | its past, at that time | its past |
+| a processing date of `%latest` | gives what is known now | the access point | the product |
+| the same | shows other versions too, as a join where one side lacks `latest()` | its past, as of now | its past |
+| a business date, the latest one, or the days between two | shows `LAKE_FROM` and `LAKE_THRU` | the access point, its rows of those days | the product |
+| a business date | asks `asOf(%latest)` | its past, on that day, as known now | its past |
+| a business date of `%latest` | asks `asOf(%latest)` | the access point | the product |
+| both | is one of the last two kinds | its past at that time, and the day as above | its past |
+| every version | is any | the access point, every row it shows | the product |
+
+**A day alone is easy to get wrong,** so a query refuses it: `known_at` at 2 December could be read as the end of that day, and
+lite would have to take its first moment, before anything that came in on it. The refusal says how to write each. Two places
+take a day alone, and both mean its first moment: a class with a processing date, since that is what a date with no time means
+in Pure, and a program that calls the function by SQL on Postgres or DuckDB. Snowflake refuses a day there by itself. The
+function's comment in the database says it.
+
+**What stays refused, each by name and with what to do:**
+
+- the past of an access point that asks for today's date or the time, asks who is reading, or draws a value afresh. None of
+  those is of a time before now;
+- the past of one for whose second function there is no room: the product has an access point of that name already, or the
+  database keeps no name that long (63 bytes on Postgres), or it has a parameter called `known_at` or `true_on`. The deploy says
+  so, and so does the refusal, since deploying again would not help;
+- a business date over an access point that neither shows the two columns nor asks `asOf(%latest)`. Its owner can do either;
+- the days between two business dates, or a date that each row gives, over one that asks `asOf(%latest)`: it gives one day;
+- versions known between two times, a processing date that each row gives, and an object's own `milestoning`;
+- a class with a processing date over a function that asks an access point for its past already;
+- any past where a query runs on a live target, which keeps the present alone.
+
+**One answer moves.** A class with a business date over data that is read through `asOf(%latest)`, asked for a past day, now gives
+what held on that day. *Before, it left out, without a word, every row whose number had changed since,* over the tables of an
+ingest as well as over a product: it looked for the day among the latest rows alone. In the example AAA holds 100 from
+1 November, 120 from 15 November and 150 from 1 December, and BBB holds 11 all along. The class asked for 25 November:
+
+| | DuckDB, tables or product | Postgres and Snowflake, tables | Postgres and Snowflake, product |
+|---|---|---|---|
+| before | BBB 11 | BBB 11 | refused, since the pull request before this one |
+| after | AAA 120, BBB 11 | AAA 120, BBB 11 | AAA 120, BBB 11 |
 
 ## Left for later, on purpose
 
@@ -45,17 +117,16 @@ Its first step has a page of its own, `2026-12-29-lite-reads-a-product-as-it-is-
   where no number is higher.
 - Two access points can be at different moments. Who joins them reads both at one time, or says so in a barrier.
 - Twice as many views and functions to give rights on.
-- One that asks for today's date, who is reading, or a live table has no second form: a deploy says which.
+- One that asks for today's date, who is reading, or a live table has no second form: a deploy says which. So has one whose
+  name or parameters leave no room for it (above).
+- The past is a function, so on Postgres it is slower than the view where the query filters its answer. A deploy makes two for
+  each access point, and a query that reads one works out what its past would be too; neither was measured.
 - A time that has only just passed can still change, since a load is seen a moment after the time it records. And the second
   form fixes the data, not the logic: a changed query answers for old times too.
 - A query of another deployment's ingest works today, and will not.
 - On Postgres and Snowflake lite reads a product as its last deploy made it, so:
   - it must be deployed first, and an edit is seen after the next deploy;
-  - until its second form is built, a class with a processing date that reads a product is answered for now alone, and only where
-    the product's function reads every dataset through `latest()`: a past date, answered before, is refused, and so is any
-    date over a product that keeps older rows;
-  - a class with a business date that reads a product is refused at every date, now too: rule 3 gives a time alone, so what the
-    second form takes for a business date is still to be said here;
+  - one deployed before its past could be asked for has to be deployed again first;
   - one that cannot be saved as a view or a function, that sorts by a column it does not show, or that sorts
     before its rows are made distinct or grouped, cannot be deployed or read;
   - on Postgres one with a parameter is slower where the query filters its answer;
@@ -68,11 +139,29 @@ Its first step has a page of its own, `2026-12-29-lite-reads-a-product-as-it-is-
 (1) A person with the product alone reads it by Python, the server and DataCube. (2) The two of each access point. (3) The
 wall, and views and products over another team's product. (4) When it was refreshed. Each on Postgres with every pull
 request, by teams with accounts of their own: the second builds on the first's product with nothing else, a third reads
-that, and every number is worked out apart from lite. On Snowflake with our one user, so rights are not proven there.
+that, and every number is worked out apart from lite. On Snowflake rights are tried by hand, with a second role of the test's
+own sign-in that has nothing but what it is granted: no test does it with the pull request.
 
 ## Tried, 2026-12-29
 
-On Postgres 16, with lite as it is on `main` today: an access point written by hand with a time as its parameter, over a class
-with dates, was deployed as a function. An account given the product alone called it: as of after the first day's loads, after
-the second day's, before any, and far ahead, all four as worked out apart from lite; far ahead equals the view; the tables and
-the record of batches stayed refused. Not tried: Snowflake, a second form that lite makes by itself, business dates.
+First, on Postgres 16, an access point written by hand with a time as its parameter: as of after the first day's loads, after
+the second day's, before any, and far ahead, each as worked out apart from lite.
+
+Then what lite makes by itself. "Tests" are the ones that run with every pull request, on DuckDB and Postgres; the same ones run
+on Snowflake when a pull request asks for its cloud databases. Every number was worked out apart from lite.
+
+| What | DuckDB | Postgres | Snowflake |
+|---|---|---|---|
+| A product at eight times (before the first load, a day with no load, at the last load, far ahead) and five days, by lite and by plain SQL; corrected, moved and deleted rows | tests | tests | tests, at three of the times and days; once at all of them |
+| Classes with one date or both over nine products; one with a parameter; one over two datasets of different kinds; one over a materialized view; links between classes (`exists`, `size`) at a past date | tests | tests | tests, at three of the times and days |
+| Each refusal above, by its words | tests | tests | tests |
+| The product alone, the product and its past, the tables alone: each reads what it was given and no more | no accounts there | tests, three accounts | by hand, with a second role |
+| Month end, as a finance team would do it with the product and its past alone (the report as it was known on the day, what changed since, one day against the day before, the report asked again later) | not played | by hand, in Python | by hand, in Python |
+| The answer that moves, before and after | by hand | by hand | by hand |
+
+On Postgres the month end was played with the Python package's own native library, on Snowflake with the same compiler run as
+Java.
+
+**Not tried:** a person in DataCube's page (what it offers and the queries it writes were checked, the page was not opened);
+Python's `sql()` or a notebook on the past; BigQuery and Databricks, where access points are not deployed at all; a product of
+many rows, so no time is given for reading the past; two deploys at once.

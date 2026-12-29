@@ -16,10 +16,13 @@ that speaks SQL reads them: a dashboard, a notebook, another team's job. (Novemb
 ```
 java -jar server_deploy.jar deploy --model trades/ --deployment trades::OnSnowflake
 
-access_point,name,kind
-trades::Desk.positions,TRADES__DESK.POSITIONS,view
-trades::Desk.trades_at,TRADES__DESK.TRADES_AT,function
+access_point,name,kind,past
+trades::Desk.positions,TRADES__DESK.POSITIONS,view,TRADES__DESK.POSITIONS_AS_OF
+trades::Desk.trades_at,TRADES__DESK.TRADES_AT,function,TRADES__DESK.TRADES_AT_AS_OF
 ```
+
+(`past`, amended 2026-12-29: the function that gives the rows as they were known at a time, or why there is none:
+`2026-12-29-data-products-are-the-public-interface.md`.)
 
 ```sql
 SELECT * FROM trades__desk.positions;                  -- no parameters: a view
