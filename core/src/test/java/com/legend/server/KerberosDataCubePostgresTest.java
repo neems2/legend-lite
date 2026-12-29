@@ -204,7 +204,8 @@ class KerberosDataCubePostgresTest {
                 "INSERT INTO trades VALUES (2001, 'bob', 'JP', 7), (2002, 'bob', 'JP', 8)",
                 "ALTER TABLE trades ENABLE ROW LEVEL SECURITY",
                 "CREATE POLICY own ON trades USING (owner = current_user)", "GRANT SELECT ON trades TO alice, bob",
-                "GRANT CREATE ON SCHEMA public TO alice", "GRANT CREATE ON DATABASE postgres TO alice");
+                "GRANT CREATE ON SCHEMA public TO alice", "GRANT CREATE ON DATABASE postgres TO alice",
+                "ALTER DEFAULT PRIVILEGES FOR ROLE alice REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC");
         lite = Served.on(LegendHttpServer.LITE, LegendHttpServer.NO_SOURCES, Transport.Listen.DEFAULT_STALL,
                 Transport.Listen.DEFAULT_KEEP_ALIVE,
                 new Transport.Limits(4, 4, 64L << 20, Duration.ofSeconds(5), Duration.ofMinutes(1)),
