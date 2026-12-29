@@ -68,14 +68,22 @@ the right to read and write, on every database, so it is alerted on too.
 2. **A load and a refresh make nothing lasting.** Where a table is missing they refuse and say what to do: "desk::Trades
    has no table TRADES yet: deploy desk::OnSnowflake first". Downside: trying lite on a DuckDB file takes a deploy before
    the first load.
-3. **A data product only grows.** Deploying one again may change its logic and add columns after the last. A column taken
-   away, renamed, moved or of another type is refused by name, on every database, before anything is changed, and so are
-   other parameters of a function, or a view where a function was. A breaking change is a new data product, with access of
-   its own. So no view or function that people read is ever dropped by a deploy. Downside: some changes that would break
-   nobody are refused too, a wider decimal among them, since Postgres takes none of a view in place.
+3. **A data product only grows.** Deploying one again may change its logic and add columns. A column taken away, renamed or
+   of another type is refused by name, on every database, before anything is changed, and so are other parameters of a
+   function, or a view where a function was. A breaking change is a new data product, with access of its own. So no view or
+   function that people read is ever dropped by a deploy. Downside: some changes that would break nobody are refused too, a
+   wider decimal among them, since Postgres takes none of a view in place.
+   - *Amended 2026-12-29:* **a new column may stand anywhere in the model, and one that moves is no change,** where this
+     page had new ones last and refused one that moved. A product that shows a dataset whole gets its columns before those
+     that lite adds, so with the old rule it could never grow. Lite reads a product by its columns' names. For whoever reads
+     it by their places, in SQL of their own, each deployed column keeps its place on Postgres and Snowflake, and a new one
+     goes last there. **On DuckDB the columns stand as the model gives them,** since a view there cannot be made from a list
+     of columns that only the file knows: a reader's own `SELECT *` may find them in other places after a deploy, and one
+     that names them does not.
    - *Amended 2026-12-29:* **a mistake in a first deploy** is held to the same rule, since lite cannot know who reads a
      product. The refusal says both ways out: a new access point beside it, or, if nobody uses it yet, the statement that
-     drops the view or the function (`DROP VIEW desk__book.positions`), and a deploy after it. Which one is the owner's
+     drops the view or the function (`DROP VIEW desk__book.positions`, and on Postgres the type of a function after it), and a
+     deploy after it. Which one is the owner's
      choice, and so is the cost: no deploy runs that statement, and whoever read it loses it until the entitlements
      service gives the right again. Downside: on Snowflake whoever drops a function that has other parameters looks up
      their types there first, since a plan knows the model's alone.
@@ -94,9 +102,11 @@ the right to read and write, on every database, so it is alerted on too.
    ... REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`), and a deploy that has a function to make is refused where that is not set,
    so none ever stands open. On Snowflake a view or a function replaced keeps what it was given (`COPY GRANTS`), and a
    deploy adds nothing.
-5. **A Postgres function's columns** are those of an empty view beside it, since Postgres takes a new last column of a view
-   in place and none of a function's own. A function that lite deployed before this has the other form, which Postgres does
-   not turn into this one: a deploy refuses it by name, and it is dropped by hand once. None is known outside lite's tests.
+5. **A Postgres function's columns** are those of a type of the function's own name, since Postgres gives a type a new last
+   column in place and a function's own columns none. (*Amended 2026-12-29:* a type, where this page had an empty view
+   beside the function, which people saw in their lists of tables.) A function that lite deployed before this has another
+   form, which Postgres does not turn into this one: a deploy refuses it by name, and it is dropped by hand once. None is
+   known outside lite's tests.
 6. **Lite prints the rights each account needs,** one list per ingest and data product, for the entitlements service to give.
 
 ## A table only grows, as a data product does
@@ -231,8 +241,9 @@ And on Postgres 16, a view and a function that a reader may use, deployed again:
 | A view: a column in the middle, moved, renamed, taken away; a whole number made bigger, a decimal wider, a text longer | all refused |
 | A function: its logic; a new last column | in place; refused |
 | A function whose columns are an empty view's: a new last column | in place, and the reader may still call it |
+| *2026-12-29:* a function whose rows are of a type: a new last column of the type, then the function again | in place; the reader's own views over it and prepared statements read on |
 | A new function, before and after the setting of point 4 | everybody may call it; nobody but its owner |
-| A function of today's form (`RETURNS TABLE`), made again in point 5's | refused |
+| A function of an earlier form (`RETURNS TABLE`), made again in point 5's | refused |
 | The entitlements service, no member of deploy's role: to make the setting of point 4; to give a reader deploy's view | both refused |
 | The same, named in deploy's defaults with the right to give: to give a reader the view and the function; to insert | given; refused, having been given only the right to read |
 | Prices loaded while Trades holds its lock for 3 s, in one lock table | 32 ms; a second load of Trades waited |
@@ -251,6 +262,9 @@ And on Postgres 16, a view and a function that a reader may use, deployed again:
   an assert that is called, a class, a long name and what lite does not plan yet.
 - On every database: each change of point 3 that is refused, refused with nothing changed; each that is taken, taken with
   the reader's access as it was.
+- *Added 2026-12-29:* a product that shows a dataset whole, a materialized view whole, more than the whole of one, and two
+  joined, each as a view and as a function, grown by a column at the end, by one in the middle, and with one moved: read
+  after each by the model before it and the one after, and by `SELECT *` in the old places where the database keeps them.
 - No statement of any plan of lite's gives or takes access (a guard over every dialect's deploy).
 
 ## Tier and landing
