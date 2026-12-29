@@ -876,7 +876,7 @@ public final class Lowerer {
             // under it (LetBinding); the query as it was where nothing repeats
             q = LetBinding.bindRepeats(q);
         }
-        return LeanRules.of(QuestionJoins.of(JoinedTables.of(q, tied), tied, this::nextAlias), tied, tableKeys,
+        return LeanRules.of(QuestionJoins.of(JoinedTables.of(q, tied), tied, tableKeys, this::nextAlias), tied, tableKeys,
                 this::nextAlias);
     }
 

@@ -908,13 +908,16 @@ final class Fold {
      * partitions, LIMIT). */
     static SqlSelect cellPresentFiltered(SqlSelect proj, String col,
             String sub) {
+        SqlExpr cell = proj.projections().isEmpty() ? sourceColumn(proj.from(), col)
+                : proj.projections().size() == 1 ? proj.projections().get(0).expr() : null;
         if (proj.groupBy().isEmpty() && proj.having() == null
                 && proj.qualify() == null && proj.limit() == null
                 && proj.offset() == null && !proj.distinct()
-                && proj.projections().size() == 1
-                && whereSafe(proj.projections().get(0).expr())) {
-            SqlExpr cond = SqlExpr.Call.of(SqlFn.IS_NOT_NULL,
-                    proj.projections().get(0).expr());
+                && cell != null && whereSafe(cell)) {
+            if (cell instanceof SqlExpr.IntLit || KnownConditions.compares(proj.where(), cell)) {
+                return proj;   // none is missing
+            }
+            SqlExpr cond = SqlExpr.Call.of(SqlFn.IS_NOT_NULL, cell);
             return proj.withWhere(proj.where() == null ? cond
                     : SqlExpr.Call.of(SqlFn.AND, proj.where(), cond));
         }

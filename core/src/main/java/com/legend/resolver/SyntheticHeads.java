@@ -397,7 +397,7 @@ final class SyntheticHeads {
                 cur = pa.source();
             }
         }
-        if (inTheRow.test(first)) {
+        if (inTheRow.getFirst().test(first)) {
             return null;   // no element of its own: what is read of it is the row's
         }
         String bottom = ((TypedVariable) first.source()).name();
@@ -551,17 +551,16 @@ final class SyntheticHeads {
      * never silent SQL.
      */
     TypedSpec liftFilteredHeads(TypedSpec n, java.util.function.Predicate<TypedSpec> inTheRow) {
-        java.util.function.Predicate<TypedSpec> around = this.inTheRow;
-        this.inTheRow = inTheRow;
+        this.inTheRow.push(inTheRow);
         try {
             return liftFilteredHeads(n, true);
         } finally {
-            this.inTheRow = around;
+            this.inTheRow.pop();
         }
     }
 
-    /** Whether the object a read leads to is held in its owner's row, in the lift under way. */
-    private java.util.function.Predicate<TypedSpec> inTheRow = read -> false;
+    /** Whether the object a read leads to is held in its owner's row, in each lift under way. */
+    private final java.util.Deque<java.util.function.Predicate<TypedSpec>> inTheRow = new java.util.ArrayDeque<>();
 
 
     /** §4AD P2: filter-position conjoin channel. Inside a TypedFilter

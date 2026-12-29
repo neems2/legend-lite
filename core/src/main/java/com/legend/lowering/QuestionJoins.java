@@ -44,6 +44,10 @@ import java.util.function.Supplier;
  *
  * Asked ten questions of one list, DuckDB reads the list ten times for the first and once for the second. A question
  * whose rows are found otherwise stays the subquery it is.
+ *
+ * <p>A value of the FIRST of the rows is read from a join too, of the row numbered 1 among those with its keys: each value
+ * read of it is one row's. Where the rows' order leaves two of them first, or there is none, the first is the one whose
+ * table's key is least.
  */
 final class QuestionJoins extends SqlRewriter {
 
@@ -51,8 +55,12 @@ final class QuestionJoins extends SqlRewriter {
     private final Set<String> tied;
     private final Supplier<String> alias;
 
-    private QuestionJoins(Set<String> tied, Supplier<String> alias) {
+    /** Each table's key, by the alias it is read under. */
+    private final Map<String, List<String>> tableKeys;
+
+    private QuestionJoins(Set<String> tied, Map<String, List<String>> tableKeys, Supplier<String> alias) {
         this.tied = tied;
+        this.tableKeys = tableKeys;
         this.alias = alias;
     }
 
@@ -61,8 +69,8 @@ final class QuestionJoins extends SqlRewriter {
         return q instanceof SqlSelect s && !Collections.disjoint(OuterReads.aliases(s.from()), tied);
     }
 
-    static SqlQuery of(SqlQuery q, Set<String> tied, Supplier<String> alias) {
-        return tied.isEmpty() ? q : new QuestionJoins(tied, alias).rewrite(q);
+    static SqlQuery of(SqlQuery q, Set<String> tied, Map<String, List<String>> tableKeys, Supplier<String> alias) {
+        return tied.isEmpty() ? q : new QuestionJoins(tied, tableKeys, alias).rewrite(q);
     }
 
     @Override
@@ -76,6 +84,9 @@ final class QuestionJoins extends SqlRewriter {
         private final SqlSelect s;
         private final Set<String> sources;
         private final Map<Rows, Joined> joins = new LinkedHashMap<>();
+
+        /** The questions of a first row that stay subqueries, in the order that says which it is. */
+        private final List<SqlSelect> ofAFirst = new ArrayList<>();
 
         /** Each group's key as it is written, by the same key read from the joins. */
         private final Map<SqlExpr, SqlExpr> keys = new HashMap<>();
@@ -98,14 +109,14 @@ final class QuestionJoins extends SqlRewriter {
             SqlExpr qualify = s.qualify() == null ? null : read(s.qualify(), !groups);
             List<SqlSelect.SortKey> orderBy = s.orderBy().stream().map(k -> new SqlSelect.SortKey(
                     read(k.expr(), !groups), k.ascending(), k.nullOrder(), k.outputName())).toList();
-            if (joins.isEmpty()) {
+            if (joins.isEmpty() && ofAFirst.isEmpty()) {
                 return s;
             }
             SqlSource from = s.from();
             for (Joined j : joins.values()) {
                 from = new SqlSource.Join(from, j.source(), SqlSource.Join.Kind.LEFT, j.on());
             }
-            return new SqlSelect(starred(projections), s.distinct(), from, where, groupBy, having, qualify, orderBy,
+            return new SqlSelect(joins.isEmpty() ? projections : starred(projections), s.distinct(), from, where, groupBy, having, qualify, orderBy,
                     s.limit(), s.offset(), s.outputs());
         }
 
@@ -220,6 +231,17 @@ final class QuestionJoins extends SqlRewriter {
 
         /** The value {@code question} gives, of the join that holds its rows' answers; null where no key finds its rows. */
         private @Nullable SqlExpr answered(SqlSelect question) {
+            if (firstRows(question) instanceof SqlSelect rows) {
+                if (!asks(rows, tied)) {
+                    return null;
+                }
+                if (ofTheFirst(question, rows) instanceof SqlSelect first) {
+                    return answeredByOne(first);
+                }
+                SqlSource.Subselect in = (SqlSource.Subselect) question.from();
+                return stays(question, question.withFrom(new SqlSource.Subselect(rows.withOrderBy(ordered(rows)),
+                        in.alias(), in.frameName())));
+            }
             SqlSelect asked = withKeysOutside(question);
             if (asked == question && !asks(asked, tied) || !OuterReads.of(asked.from()).isEmpty()
                     || asked.distinct() || !asked.groupBy().isEmpty() || asked.having() != null || asked.qualify() != null
@@ -237,8 +259,51 @@ final class QuestionJoins extends SqlRewriter {
             if (by == null || by.keys().isEmpty() || !ofAggregates(value, inside)) {
                 return null;
             }
-            return joins.computeIfAbsent(new Rows(q.from(), by.kept(), by.keys()), r -> new Joined(alias.get(), r, places))
-                    .read(value);
+            return joins.computeIfAbsent(new Rows(q.from(), by.kept(), by.keys(), null),
+                    r -> new Joined(alias.get(), r, places)).read(value);
+        }
+
+        /** The value {@code question} gives of the first of its rows: a subquery's where no key finds them. */
+        private @Nullable SqlExpr answeredByOne(SqlSelect question) {
+            SqlSelect first = question.withOrderBy(ordered(question));
+            Map<String, String> places = new LinkedHashMap<>();
+            SqlSelect q = (SqlSelect) AliasPrefix.renamed(first, a -> sources.contains(a) ? a
+                    : places.computeIfAbsent(a, x -> "?" + places.size()));
+            Set<String> inside = OuterReads.aliases(q.from());
+            SqlExpr value = q.projections().getFirst().expr();
+            Found by = found(q.where(), inside);
+            if (by == null || by.keys().isEmpty() || !OuterReads.of(first.from()).isEmpty() || !ofOneRow(value, inside)
+                    || !q.orderBy().stream().allMatch(k -> ofOneRow(k.expr(), inside))) {
+                return stays(question, first);
+            }
+            return joins.computeIfAbsent(new Rows(q.from(), by.kept(), by.keys(), q.orderBy()),
+                    r -> new Joined(alias.get(), r, places)).read(value);
+        }
+
+        /** The answer of a subquery still: {@code first}, which is {@code question} in the order that says which row is
+         *  the first. */
+        private @Nullable SqlExpr stays(SqlSelect question, SqlSelect first) {
+            if (first.equals(question)) {
+                return null;
+            }
+            ofAFirst.add(first);
+            return new SqlExpr.ScalarSubquery(first);
+        }
+
+        /** The order of {@code first}'s rows, and of those it leaves level their table's key. */
+        private List<SqlSelect.SortKey> ordered(SqlSelect first) {
+            List<SqlSelect.SortKey> by = new ArrayList<>(first.orderBy());
+            SqlSource rows = first.from();
+            while (rows instanceof SqlSource.Join j) {
+                rows = j.left();
+            }
+            for (String key : tableKeys.getOrDefault(rows.alias(), List.of())) {
+                if (Fold.sourceColumn(rows, key) instanceof SqlExpr.Column c
+                        && by.stream().noneMatch(k -> k.expr().equals(c))) {
+                    by.add(SqlSelect.SortKey.asc(c));
+                }
+            }
+            return by;
         }
 
         /** {@code c} as a key. The two sides are of one type: of two, several values of the rows may equal one of the row's,
@@ -256,6 +321,79 @@ final class QuestionJoins extends SqlRewriter {
             }
             return new Key(of, eq.fn(), of == a ? b : a);
         }
+    }
+
+    /** The rows that {@code q} gives one value of the first of: {@code q} itself, or those it reads; null for any other. */
+    private static @Nullable SqlSelect firstRows(SqlSelect q) {
+        if (q.projections().size() != 1 || q.distinct() || !groupsNothing(q)) {
+            return null;
+        }
+        SqlSelect rows = q.limit() == null && q.where() == null && q.orderBy().isEmpty() && q.offset() == null
+                && q.from() instanceof SqlSource.Subselect in && in.inner() instanceof SqlSelect inner ? inner : q;
+        return isOne(rows) && !rows.distinct() && groupsNothing(rows) ? rows : null;
+    }
+
+    /** {@code q}, one value of the first of {@code rows}, as a select of those rows themselves; null where what it gives
+     *  is not worked out of their columns alone. */
+    private static @Nullable SqlSelect ofTheFirst(SqlSelect q, SqlSelect rows) {
+        SqlSelect.Projection value = q.projections().getFirst();
+        SqlExpr inside = rows == q ? value.expr() : ofTheRows(value.expr(), q.from().alias(), rows);
+        return rows == q ? q : inside == null ? null
+                : rows.withProjections(List.of(new SqlSelect.Projection(inside, value.alias(), value.out())));
+    }
+
+    private static boolean isOne(SqlSelect s) {
+        return s.limit() != null && s.limit() == 1 && s.offset() == null;
+    }
+
+    private static boolean groupsNothing(SqlSelect s) {
+        return s.groupBy().isEmpty() && s.having() == null && s.qualify() == null && !Fold.aggregatesWithoutKeys(s);
+    }
+
+    /** {@code e}, read of the columns {@code rows} are called {@code alias} for, read of the rows' sources; null where one
+     *  is not to be found there. */
+    private static @Nullable SqlExpr ofTheRows(SqlExpr e, String alias, SqlSelect rows) {
+        boolean[] lost = {false};
+        SqlExpr out = ofTheRows(e, alias, rows, lost);
+        return lost[0] ? null : out;
+    }
+
+    private static SqlExpr ofTheRows(SqlExpr e, String alias, SqlSelect rows, boolean[] lost) {
+        if (e instanceof SqlExpr.Column c && alias.equals(c.table())) {
+            SqlExpr own = rows.projections().isEmpty() ? Fold.sourceColumn(rows.from(), c.name())
+                    : rows.projections().stream().filter(p -> c.name().equals(p.outputName())).findFirst()
+                            .map(SqlSelect.Projection::expr).orElseGet(() -> starred(rows, c.name()));
+            lost[0] |= own == null;
+            return own == null ? e : own;
+        }
+        lost[0] |= asks(e);   // a question of its own names the rows by their alias
+        return e.mapChildren(c -> ofTheRows(c, alias, rows, lost));
+    }
+
+    /** The column {@code name} that a star of one of {@code rows}' sources holds; null where none does. */
+    private static @Nullable SqlExpr starred(SqlSelect rows, String name) {
+        for (SqlSelect.Projection p : rows.projections()) {
+            if (p.expr() instanceof SqlExpr.Star star && star.table() != null
+                    && Fold.sourceColumn(called(star.table(), rows.from()), name) instanceof SqlExpr.Column c) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    private static SqlSource called(String alias, SqlSource from) {
+        return from instanceof SqlSource.Join j ? called(alias, inOrder(j.left()).contains(alias) ? j.left() : j.right()) : from;
+    }
+
+    /** Whether {@code e} is worked out from one row of {@code inside}, and from nothing else. */
+    private static boolean ofOneRow(SqlExpr e, Set<String> inside) {
+        return e.type() instanceof TypeFact.Typed && inside.containsAll(OuterReads.of(e)) && !asks(e) && readsItsRow(e);
+    }
+
+    private static boolean readsItsRow(SqlExpr e) {
+        return !(e instanceof SqlAgg.Reducer || e instanceof SqlExpr.WindowCall || e instanceof SqlExpr.Star
+                || e instanceof SqlExpr.StarExcept || e instanceof SqlExpr.OrderedListAgg || e instanceof SqlExpr.JsonArrayAgg)
+                && e.children().stream().allMatch(QuestionJoins::readsItsRow);
     }
 
     private static boolean ofOneType(SqlExpr a, SqlExpr b) {
@@ -327,11 +465,12 @@ final class QuestionJoins extends SqlRewriter {
     private record Key(SqlExpr inside, SqlFn equality, SqlExpr around) {
     }
 
-    /** The rows some questions are asked of: {@code kept} of {@code from}, found by {@code keys}. */
-    private record Rows(SqlSource from, List<SqlExpr> kept, List<Key> keys) {
+    /** The rows some questions are asked of: {@code kept} of {@code from}, found by {@code keys}; {@code first} the order
+     *  whose first row alone they are asked of, null where they are asked of them all. */
+    private record Rows(SqlSource from, List<SqlExpr> kept, List<Key> keys, @Nullable List<SqlSelect.SortKey> first) {
     }
 
-    /** The answers to the questions asked of some rows, a row for each key. */
+    /** The answers to the questions asked of some rows, a row for each key: of the first of them, that row. */
     private static final class Joined {
 
         private final String alias;
@@ -346,6 +485,15 @@ final class QuestionJoins extends SqlRewriter {
             this.rows = rows;
             places.forEach((name, place) -> names.put(place, name));
             rows.keys().forEach(this::key);
+            if (rows.first() != null) {
+                nth(rows.first());
+            }
+        }
+
+        /** The place of a row among those with its keys. */
+        private SqlExpr nth(List<SqlSelect.SortKey> order) {
+            return column("nth", new SqlExpr.WindowCall(new SqlAgg.RankingFn(SqlAgg.Fn.ROW_NUMBER, List.of()),
+                    rows.keys().stream().map(Key::inside).toList(), order, null));
         }
 
         private SqlExpr key(Key k) {
@@ -353,12 +501,19 @@ final class QuestionJoins extends SqlRewriter {
         }
 
         SqlExpr on() {
-            return Conditions.allOf(rows.keys().stream().map(k -> SqlExpr.Call.of(k.equality(), key(k), k.around()))
-                    .toArray(SqlExpr[]::new));
+            List<SqlExpr> on = new ArrayList<>();
+            rows.keys().forEach(k -> on.add(SqlExpr.Call.of(k.equality(), key(k), k.around())));
+            if (rows.first() != null) {
+                on.add(EqSame.ofThePlansOwn(nth(rows.first()), new SqlExpr.IntLit(1)));
+            }
+            return Conditions.allOf(on.toArray(SqlExpr[]::new));
         }
 
         /** {@code value} by the join's columns: over no rows a count is none, any other aggregate nothing. */
         SqlExpr read(SqlExpr value) {
+            if (rows.first() != null) {
+                return column(value instanceof SqlExpr.Column c ? c.name() : "v", value);
+            }
             if (value instanceof SqlAgg.Reducer r) {
                 SqlExpr read = column("agg", r);
                 return r.fn() == SqlAgg.Fn.COUNT ? SqlExpr.Call.of(SqlFn.COALESCE, read, new SqlExpr.IntLit(0)) : read;
@@ -383,10 +538,11 @@ final class QuestionJoins extends SqlRewriter {
         }
 
         SqlSource source() {
-            SqlSelect grouped = SqlSelect.starOf(rows.from())
+            SqlSelect answers = SqlSelect.starOf(rows.from())
                     .withWhere(rows.kept().isEmpty() ? null : Conditions.allOf(rows.kept().toArray(SqlExpr[]::new)))
-                    .withGroupBy(rows.keys().stream().map(Key::inside).toList()).withProjections(columns);
-            return new SqlSource.Subselect(AliasPrefix.renamed(grouped, place -> names.getOrDefault(place, place)),
+                    .withGroupBy(rows.first() != null ? List.of() : rows.keys().stream().map(Key::inside).toList())
+                    .withProjections(columns);
+            return new SqlSource.Subselect(AliasPrefix.renamed(answers, place -> names.getOrDefault(place, place)),
                     alias, null);
         }
     }

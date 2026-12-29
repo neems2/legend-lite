@@ -123,15 +123,21 @@ class RefusalFeatureTest {
         return "|" + classFqn + ".all()->graphFetch" + tree + "->serialize" + tree;
     }
 
+    @Test
+    void aPropertyRefusedAtUseNamesIt() {
+        assertEquals(CatalogFeature.M2M_TARGET_INSTANTIATION, of(fetch("f::Calls", "made{name}"), "f::Over"));
+    }
+
     @ParameterizedTest
-    @CsvSource({"f::View, each, f::R, FUNCTION_OVER_A_LIST", "f::Calls, made{name}, f::Over, M2M_TARGET_INSTANTIATION"})
-    void aPropertyRefusedAtUseNamesIt(String classFqn, String read, String runtime, CatalogFeature feature) {
-        assertEquals(feature, of(fetch(classFqn, read), runtime));
+    @ValueSource(strings = {"distinct()", "sort()->take(2)", "sort()->tail()", "concatenate('z')"})
+    void someOfAListShownARowEachNamesIt(String step) {
+        assertEquals(CatalogFeature.FUNCTION_OVER_A_LIST,
+                of("|f::Src.all()->project(~[v: x|$x.parts.name->" + step + "])", "f::R"));
     }
 
     /** A graph's value is the line's question of the source; their answers are in worked-answers/mapped-fetched.txt. */
     @ParameterizedTest
-    @CsvSource({"f::View, loud, f::R", "f::View, any, f::R", "f::View, alone, f::R", "f::Calls, kept, f::Over",
+    @CsvSource({"f::View, loud, f::R", "f::View, each, f::R", "f::View, any, f::R", "f::View, alone, f::R", "f::Calls, kept, f::Over",
             "f::Calls, loud, f::Over"})
     void aFetchedValueWorkedOutOfTheSourceIsPlanned(String classFqn, String read, String runtime) {
         assertDoesNotThrow(() -> Compiler.query(Compiler.compileModel(MODEL), fetch(classFqn, read))

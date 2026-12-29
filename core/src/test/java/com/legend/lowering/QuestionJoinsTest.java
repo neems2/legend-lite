@@ -66,7 +66,7 @@ class QuestionJoinsTest {
 
     private static SqlQuery joined(SqlQuery q) {
         int[] n = {0};
-        return QuestionJoins.of(q, Set.of("p", "p2"), () -> "j" + n[0]++);
+        return QuestionJoins.of(q, Set.of("p", "p2"), java.util.Map.of("p", List.of("town")), () -> "j" + n[0]++);
     }
 
     private static String sql(SqlQuery q) {
@@ -128,6 +128,28 @@ class QuestionJoinsTest {
         }
         // no mapping ties these rows to the row around them
         stays(firms(ofPeople("written", sum("written"))));
+    }
+
+    /** {@code value} of the first by age of the people of a firm, those {@code kept}. */
+    private static SqlExpr ofTheYoungest(String people, SqlExpr value, SqlExpr... kept) {
+        SqlSelect q = (SqlSelect) ((SqlExpr.ScalarSubquery) ofPeople(people, value, kept)).subquery();
+        return new SqlExpr.ScalarSubquery(q.withOrderBy(List.of(SqlSelect.SortKey.asc(col(people, AGE)))).withLimit(1L));
+    }
+
+    @Test
+    void theValuesOfTheFirstOfTheRowsAreOneNumberedRows() {
+        assertEquals("SELECT j0.age AS c0, j0.town AS c1 FROM firm AS f LEFT OUTER JOIN (SELECT p.firm,"
+                + " ROW_NUMBER() OVER (PARTITION BY p.firm ORDER BY p.age NULLS LAST, p.town NULLS LAST) AS nth, p.age, p.town"
+                + " FROM person AS p) AS j0 ON j0.firm = f.id AND j0.nth = 1",
+                sql(firms(ofTheYoungest("p", col("p", AGE)), ofTheYoungest("p", col("p", TOWN)))));
+    }
+
+    @Test
+    void theFirstOfRowsNoKeyFindsIsASubqueryInTheSameOrder() {
+        SqlExpr older = SqlExpr.Call.of(SqlFn.GREATER, col("p", AGE), col("f", ID));
+        assertEquals("SELECT (SELECT p.age AS agg FROM person AS p WHERE p.firm = f.id AND p.age > f.id"
+                + " ORDER BY p.age NULLS LAST, p.town NULLS LAST LIMIT 1) AS c0 FROM firm AS f",
+                sql(firms(ofTheYoungest("p", col("p", AGE), older))));
     }
 
     /** The ages of the people of a firm, each once ({@code apart}) or as they are, found by {@code key}. */

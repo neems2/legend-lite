@@ -44,6 +44,7 @@ class ListQuestionsTest {
                 Table TAGS (ID INTEGER PRIMARY KEY, PID INTEGER, T VARCHAR(20), NOTE VARCHAR(20))
                 Table ROOM (ID INTEGER PRIMARY KEY, HID INTEGER, NM VARCHAR(20))
                 Join Boss (PERSON.BOSS = {target}.ID)
+                Join Staff (PERSON.ID = {target}.BOSS)
                 Join Pets (PERSON.ID = PET.PID)
                 Join Tags (PERSON.ID = TAGS.PID)
                 Join Rooms (PERSON.HID = ROOM.HID)
@@ -56,7 +57,7 @@ class ListQuestionsTest {
                     ~mainTable [m::DB] PERSON
                     id: [m::DB] PERSON.ID, n: [m::DB] PERSON.NAME, nick: [m::DB] PERSON.NICK, age: [m::DB] PERSON.AGE,
                     home ( city: [m::DB] PERSON.CITY, rooms: [m::DB] @Rooms ),
-                    boss: [m::DB] @Boss, pets: [m::DB] @Pets, tags: [m::DB] @Tags
+                    boss: [m::DB] @Boss, staff: [m::DB] @Staff, pets: [m::DB] @Pets, tags: [m::DB] @Tags
                 }
                 *m::Pet: Relational { ~mainTable [m::DB] PET pn: [m::DB] PET.PN, w: [m::DB] PET.W }
                 *m::T: Relational { ~mainTable [m::DB] TAGS t: [m::DB] TAGS.T, note: [m::DB] TAGS.NOTE }
@@ -136,6 +137,30 @@ class ListQuestionsTest {
                 each("$x.tags->sortBy(t|$t.t)->first().note"));
         assertEquals(List.of("Ann l", "Bob k", "Cid null", "Dan null"),
                 each("$x.tags->sortByReversed(t|$t.t)->take(1).note"));
+        assertEquals(List.of("Ann true", "Bob false", "Cid true", "Dan true"),
+                each("$x.tags->sortBy(t|$t.t)->first().note->isEmpty()"));
+        assertEquals(List.of("Ann false", "Bob false", "Cid true", "Dan true"),
+                each("$x.tags->sortBy(t|$t.t)->first()->isEmpty()"));
+    }
+
+    @Test
+    void theValuesOfTheFirstObjectAreOneObjects() {
+        for (String first : List.of("$x.pets->first()", "$x.pets->filter(p|$p.pn != 'rex')->first()",
+                "$x.pets->sortBy(p|$p.w)->first()", "$x.pets->filter(p|$p.w + $x.age > 0)->first()")) {
+            List<String> pets = each(first + ".pn->toOne() + '/' + " + first + ".w->toOne()->toString()");
+            assertEquals(4, pets.size(), () -> first + ": " + pets);
+            assertTrue(List.of("Ann rex/5", "Ann tom/2", "Ann zed/9").contains(pets.get(0)), pets::toString);
+            assertEquals(List.of("Bob kit/4", "Dan kit/4"), List.of(pets.get(1), pets.get(3)));
+        }
+        assertEquals(List.of(), kept("$x.pets->first().pn == 'rex' && $x.pets->first().w == 2"));
+    }
+
+    @Test
+    void theFirstOfWhatAnotherTableSaysToKeep() {
+        assertEquals(List.of("Ann null", "Bob Cid", "Cid null", "Dan null"),
+                each("$x.staff->filter(s|$s.boss.boss.n == 'Ann')->sortBy(s|$s.n)->first().n"));
+        assertEquals(List.of("Ann null", "Bob Ann", "Cid null", "Dan null"),
+                each("$x.staff->filter(s|$s.boss.boss.n == 'Ann')->first().boss.boss.n"));
     }
 
     @Test
@@ -198,6 +223,20 @@ class ListQuestionsTest {
         assertEquals(List.of("Ann 2", "Bob 1", "Cid 0", "Dan 2"),
                 each("if($x.id > 1, |$x.pets.pn, |$x.tags.t)->size()"));
         assertEquals(List.of("Ann"), kept("if($x.id > 1, |$x.pets.pn, |$x.tags.t) == 'x'"));
+        assertEquals(List.of("Ann rex", "Ann tom", "Ann zed", "Bob kit", "Cid null", "Dan kit", "Dan kit"),
+                each("if(true, |$x.pets.pn, |$x.tags.t)"));
+        assertEquals(List.of("Ann 5", "Ann 9", "Ann 2", "Bob kit", "Cid null", "Dan kit", "Dan kit").stream().sorted().toList(),
+                each("if($x.id == 1, |$x.pets.w->map(w|$w->toString()), |$x.pets.pn)"));
+    }
+
+    @Test
+    void oneValueOrAList() {
+        assertEquals(List.of("Ann none", "Bob kit", "Cid null", "Dan kit", "Dan kit"),
+                each("if($x.id == 1, |'none', |$x.pets.pn)"));
+        assertEquals(List.of("Ann rex", "Ann tom", "Ann zed", "Bob kit", "Cid none", "Dan kit", "Dan kit"),
+                each("if($x.pets->isEmpty(), |'none', |$x.pets.pn)"));
+        assertEquals(List.of("Ann rex", "Ann tom", "Ann zed", "Bob kit", "Cid none", "Dan kit", "Dan kit"),
+                each("if($x.pets->isNotEmpty(), |$x.pets.pn, |'none')"));
     }
 
     @Test

@@ -170,7 +170,7 @@ final class Questions {
     /** Which lists a condition of the row may keep: those of rows of their own, not held in their owner's row
      *  ({@code inTheRow}); nor, of the lists shown a row each, one that is joined whole for what else is shown
      *  ({@code joined}), whose rows the two share. */
-    private record Lists(Predicate<TypedSpec> inTheRow, Predicate<TypedSpec> ofTables,
+    record Lists(Predicate<TypedSpec> inTheRow, Predicate<TypedSpec> ofTables,
             Predicate<TypedSpec> joined) {
         private static final Predicate<TypedSpec> NONE = list -> false;
 
@@ -252,8 +252,10 @@ final class Questions {
         TypedSpec kept = null;
         if (n instanceof TypedIf either && n.info().multiplicity().isMany()) {
             TypedSpec other = either.elseBranch().orElse(null);
-            kept = other == null || isNone(other) ? keptWhere(either.thenBranch(), either.condition(), lists)
-                    : isNone(either.thenBranch()) ? keptWhere(other, otherwise(either.condition()), lists) : null;
+            boolean first = other == null || isNone(other);
+            TypedSpec only = first ? either.thenBranch() : isNone(either.thenBranch()) ? other : null;
+            kept = only == null || isNoneUnless(only, either.condition(), first) ? only
+                    : keptWhere(only, first ? either.condition() : otherwise(either.condition()), lists);
         } else if (n instanceof TypedMap m && !m.source().info().multiplicity().isMany()
                 && m.mapper().body().size() == 1 && m.mapper().parameters().size() == 1
                 && m.mapper().body().get(0).info().multiplicity().isMany()
@@ -315,10 +317,44 @@ final class Questions {
         if (either == null) {
             return n instanceof TypedLambda l && !l.parameters().isEmpty() ? n : n.mapChildren(c -> eitherRows(c, lists));
         }
-        return new TypedIf(either.condition(),
-                eitherRows(replaced(n, either, armWhere(either.thenBranch(), either.condition(), lists)), lists),
-                Optional.of(eitherRows(replaced(n, either, armWhere(either.elseBranch().orElseThrow(),
-                        otherwise(either.condition()), lists)), lists)), n.info());
+        TypedSpec then = either.thenBranch();
+        TypedSpec other = either.elseBranch().orElseThrow();
+        if (either.condition() instanceof com.legend.compiler.spec.typed.TypedCBoolean known) {
+            return eitherRows(replaced(n, either, known.value() ? then : other), lists);
+        }
+        if (rowsShown(then, Multiplicity.Bounded.ZERO_ONE).equals(rowsShown(other, Multiplicity.Bounded.ZERO_ONE))) {
+            return n;   // as many either way
+        }
+        return new TypedIf(either.condition(), eitherRows(replaced(n, either, isNoneUnless(then, either.condition(), true)
+                ? then : armWhere(then, either.condition(), lists)), lists),
+                Optional.of(eitherRows(replaced(n, either, isNoneUnless(other, either.condition(), false) ? other
+                        : armWhere(other, otherwise(either.condition()), lists)), lists)), n.info());
+    }
+
+    /** {@code list}, without the reads at its end of a value or object that each has one of, or, for {@code ZERO_ONE},
+     *  may have one of: it is shown in as many rows. */
+    private TypedSpec rowsShown(TypedSpec list, Multiplicity.Bounded each) {
+        TypedSpec cur = list;
+        while (isRead(cur) && (Multiplicity.Bounded.ONE.equals(declared(cur)) || each.equals(declared(cur)))) {
+            cur = readOf(cur);
+        }
+        return cur;
+    }
+
+    /** Whether {@code condition} is that a list {@code arm} leads through has any, or has none where it is not to hold
+     *  ({@code holds}): the row leads to nothing there without it. */
+    private boolean isNoneUnless(TypedSpec arm, TypedSpec condition, boolean holds) {
+        if (!(condition instanceof TypedNativeCall c) || !(holds ? Pure.AT_COLLECTION_IS_NOT_EMPTY
+                : Pure.AT_COLLECTION_IS_EMPTY).contains(c.callee().id())) {
+            return false;
+        }
+        TypedSpec asked = rowsShown(c.args().get(0), Multiplicity.Bounded.ONE);
+        for (TypedSpec cur = arm; cur != null; cur = stepFrom(cur)) {
+            if (cur.equals(asked)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** {@code arm} of an {@code if}, each list it leads to kept where {@code condition} says. */
@@ -566,8 +602,10 @@ final class Questions {
         if (cutToOne(n) instanceof TypedSpec one) {
             return of(one, row, enclosing);
         }
-        if (isOfTheFirst(n) && firstOfEach(n) instanceof TypedNativeCall ofEach && ofEach != n) {
-            return of(ofEach, row, enclosing);
+        if (n instanceof TypedNativeCall c && c.args().size() == 1 && isHowMany(c) && isFirst(c.args().get(0))
+                && !CorrelatedSubselects.isCountFamily(c)) {
+            // a list has a first where it has any
+            return of(c.withChildren(List.of(((TypedNativeCall) c.args().get(0)).args().get(0))), row, enclosing);
         }
         if (asks(n)) {
             Set<String> hops = rowsOf(listOf(n), union(row, enclosing));
@@ -672,7 +710,8 @@ final class Questions {
 
     /** Whether {@code n} is one value of the first object of a list: that object's, also where it is none. */
     private static boolean isOfTheFirst(TypedSpec n) {
-        if (n.info().multiplicity().isMany() || Type.asClassType(n.info().type()) instanceof Type.ClassType) {
+        if (n.info().multiplicity().isMany() || Type.asClassType(n.info().type()) instanceof Type.ClassType
+                || n instanceof TypedNativeCall) {
             return false;
         }
         TypedSpec cur = n;
@@ -681,32 +720,6 @@ final class Questions {
             cur = Objects.requireNonNull(stepFrom(cur));
         }
         return cur != n && isFirst(cur);
-    }
-
-    /** {@code n}, a value of the first object of a list, as the first of the values the list's objects have: the same
-     *  where each has one. {@code n} itself where one may have none. */
-    private TypedSpec firstOfEach(TypedSpec n) {
-        TypedSpec first = n;
-        while (!isFirst(first)) {
-            if (isRead(first) && !Multiplicity.Bounded.ONE.equals(declared(first)) || first instanceof TypedMap m
-                    && !Multiplicity.Bounded.ONE.equals(m.mapper().body().get(0).info().multiplicity())) {
-                return n;
-            }
-            first = Objects.requireNonNull(stepFrom(first));
-        }
-        TypedNativeCall of = (TypedNativeCall) first;
-        return new TypedNativeCall(of.callee(), List.of(ofEach(n, of)), n.info());
-    }
-
-    /** {@code n}, read of the object {@code first} is, read of each of its list. */
-    private static TypedSpec ofEach(TypedSpec n, TypedNativeCall first) {
-        if (n == first) {
-            return first.args().get(0);
-        }
-        TypedSpec from = Objects.requireNonNull(stepFrom(n));
-        TypedSpec each = ofEach(from, first);
-        return n instanceof TypedNativeCall ? each : replaced(n, from, each).withInfo(
-                new ExprType(n.info().type(), Multiplicity.Bounded.ZERO_MANY));
     }
 
     /** {@code n}, a list cut to its first value or the values of a list cut to its first object, as the one value it is,
@@ -755,7 +768,7 @@ final class Questions {
     private static int listAt(TypedNativeCall c) {
         var id = c.callee().id();
         if (Pure.AT_COLLECTION_IS_EMPTY.contains(id) || Pure.AT_COLLECTION_IS_NOT_EMPTY.contains(id)) {
-            return 0;
+            return isOfTheFirst(c.args().get(0)) ? -1 : 0;   // of a value of one object, not of the list
         }
         if (c.info().multiplicity().isMany() || Type.asClassType(c.info().type()) instanceof Type.ClassType
                 || PlatformTypes.isValueCarrier(c.info().type())

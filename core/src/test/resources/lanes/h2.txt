@@ -37,7 +37,6 @@ ListOfOneValueTest#withoutEmptySetsAnEmptyListIsLeftOut	measured 2026-12-25 (no 
 ListQuestionsTest#allButTheFirstIsNoneOfOne	measured 2026-12-29 (a new test): LIST_SLICE reached a dialect without a list encoding
 ListQuestionsTest#someOfAPersonsPets	measured 2026-12-29 (a new test): collection reduction 'STRING_AGG' reached a dialect without a list encoding
 ListQuestionsTest#takingOneTakesOneOfEachPersons	measured 2026-12-29 (a new test): LIST_GET reached a dialect without a list encoding
-ListQuestionsTest#theValueOfTheFirstObjectAlsoWhereItHasNone	measured 2026-12-29 (a new test): rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
 ListQuestionsTest#valuesPutBesideAList	measured 2026-12-29 (a new test): collection reduction 'STRING_AGG' reached a dialect without a list encoding
 ListWithoutEmptyIntegrationTest#emptiness	measured 2026-12-24: LIST_FILTER reached a dialect without a list encoding
 ListWithoutEmptyIntegrationTest#ends	measured 2026-12-24: LIST_GET reached a dialect without a list encoding
@@ -376,12 +375,10 @@ WorkedAnswersTest#answers[#944]	measured 2026-12-25 (a new test): one-at-most: O
 WorkedAnswersTest#answers[#945]	measured 2026-12-25 (a new test): one-at-most: O/o.first answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, wher
 WorkedAnswersTest#answers[#946]	measured 2026-12-25 (a new test): one-at-most: O/o.take answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where
 WorkedAnswersTest#answers[#947]	measured 2026-12-25 (a new test): one-at-most: O/o.lim answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where 
-WorkedAnswersTest#answers[#952]	measured 2026-12-25 (a new test): one-at-most: O/s.di answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
 WorkedAnswersTest#answers[#953]	measured 2026-12-25 (a new test): one-at-most: O/s.sbf answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where 
 WorkedAnswersTest#answers[#954]	measured 2026-12-25 (a new test): one-at-most: O/s.sbt answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where 
 WorkedAnswersTest#answers[#955]	measured 2026-12-25 (a new test): one-at-most: O/s.sbd answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where 
 WorkedAnswersTest#answers[#956]	measured 2026-12-25 (a new test): one-at-most: O/s.sbl answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where 
-WorkedAnswersTest#answers[#960]	measured 2026-12-25 (a new test): one-at-most: O/s.fidi answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where
 WorkedAnswersTest#answers[#1007]	measured 2026-12-25 (a new test): cuts: Z/cut.fq01457 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
 WorkedAnswersTest#answers[#1008]	measured 2026-12-25 (a new test): cuts: Z/cut.fq01435 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
 WorkedAnswersTest#answers[#1010]	measured 2026-12-25 (a new test): cuts: Z/cut.fq01319 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
@@ -399,9 +396,7 @@ WorkedAnswersTest#answers[#1177]	measured 2026-12-26 (a new test): mapped-more: 
 WorkedAnswersTest#answers[#1239]	measured 2026-12-26 (a new test): mapped-computed: A/ts_each answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a l
 WorkedAnswersTest#answers[#1338]	measured 2026-12-26 (a new test): mapped-computed-lists: T/p_c7 answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without 
 WorkedAnswersTest#answers[#1344]	measured 2026-12-26 (a new test): mapped-computed-lists: T/p_d8 answers [1, r~] [1, r~] [1, z] [1, z] [2, z] [2, z] [2, z] [3, r~] [3, r~] [3, z] [3, z] [
-WorkedAnswersTest#answers[#1529]	measured 2026-12-26 (a new test): mapped-fetched: H/g_nav1 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where to t::T.all()->graphFetch(
 WorkedAnswersTest#answers[#1549]	measured 2026-12-26 (a new test): mapped-fetched: V/firstp answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where to t::T.all()->graphFetch(
-WorkedAnswersTest#answers[#1551]	measured 2026-12-26 (a new test): mapped-fetched: V/filt1 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where to t::T.all()->graphFetch(#
 WorkedAnswersTest#answers[#1578]	measured 2026-12-26 (a new test): mapped-fetched: K/l1 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::L1.all()->graphFetchChecked(#{t::L1{id}
 WorkedAnswersTest#answers[#1579]	measured 2026-12-26 (a new test): mapped-fetched: K/l2 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::L2.all()->graphFetchChecked(#{t::L2{id}
 WorkedAnswersTest#answers[#1580]	measured 2026-12-26 (a new test): mapped-fetched: K/l3 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::L3.all()->graphFetchChecked(#{t::L3{id}
@@ -415,7 +410,6 @@ WorkedAnswersTest#answers[#1651]	measured 2026-12-26 (a new test): mapped-unions
 WorkedAnswersTest#answers[#1800]	measured 2026-12-26 (a new test): mapped-unions: TWO/whole_objects answers [{"n":1,"label":"x","key":5,"f":1.5,"opt":"ox","req":"x","amt":1.50,"day":"2024
 WorkedAnswersTest#answers[#1847]	measured 2026-12-26 (a new test): mapped-unions: MIX/whole_objects answers [{"n":1,"label":"x","key":5,"f":1.5,"opt":"ox","req":"x","amt":1.50,"day":"2024
 WorkedAnswersTest#answers[#1977]	measured 2026-12-26 (a new test): mapped-links: EV/checked_at_a_date answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding t
-WorkedAnswersTest#answers[#2242]	measured 2026-12-27 (a new test): mapped-features: T/first_fetch answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
 WorkedAnswersTest#answers[#2275]	measured 2026-12-27 (a new test): mapped-features: T/checked_fetch answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to
 WorkedAnswersTest#answers[#2276]	measured 2026-12-27 (a new test): mapped-features: T/checkedchild_fetch answers !! DialectCapability: nested checked defects reached a dialect without lis
 WorkedAnswersTest#answers[#2307]	measured 2026-12-27 (a new test): mapped-features: J/enum_columns answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to enum
