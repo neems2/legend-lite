@@ -433,7 +433,7 @@ class DeployedAccessPointsSnowflakeTest extends DeployedAccessPointsPast {
     }
 
     /** A view and a function that ask who reads them are secure ones, which show a reader nothing of what is behind
-     *  them, and no other is. */
+     *  them, and no other is: an access point's past neither, which one that asks who reads it has none of. */
     @org.junit.jupiter.api.Test
     void whatAsksWhoReadsItIsSecure() throws Exception {
         Project p = new Project(database(), ASKING + ", every: LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID]))");
@@ -442,7 +442,7 @@ class DeployedAccessPointsSnowflakeTest extends DeployedAccessPointsPast {
         String schema = p.database.own().toUpperCase(Locale.ROOT) + "__DESK";
         assertEquals(List.of(List.of("EVERY", "NO"), List.of("MINE", "YES"), List.of("WHO", "YES")), account().texts(
                 "SELECT TABLE_NAME, IS_SECURE FROM INFORMATION_SCHEMA.VIEWS WHERE TABLE_SCHEMA = '" + schema + "' ORDER BY 1"));
-        assertEquals(List.of(List.of("MINE_UP_TO", "YES"), List.of("WHO_UP_TO", "YES")), account().texts(
+        assertEquals(List.of(List.of("EVERY_AS_OF", "NO"), List.of("MINE_UP_TO", "YES"), List.of("WHO_UP_TO", "YES")), account().texts(
                 "SELECT FUNCTION_NAME, IS_SECURE FROM INFORMATION_SCHEMA.FUNCTIONS WHERE FUNCTION_SCHEMA = '" + schema
                         + "' ORDER BY 1"));
     }
