@@ -320,8 +320,50 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
 
     /** The project on {@code database} as whoever signs in reads it. */
     private Project signedIn(Db database) {
-        return new Project(new Db(database.body().replace("auth: Test;", "auth: UserNamePassword { baseVaultReference:"
-                + " 'ITS_'; userNameVaultReference: 'READER'; passwordVaultReference: 'PASSWORD'; };"), "t", null), FIRST);
+        return new Project(theirs(database), FIRST);
+    }
+
+    /** {@code database} as whoever signs in reads it. */
+    private static Db theirs(Db database) {
+        return new Db(database.body().replace("auth: Test;", "auth: UserNamePassword { baseVaultReference:"
+                + " 'ITS_'; userNameVaultReference: 'READER'; passwordVaultReference: 'PASSWORD'; };"), "t", null);
+    /** A person given what a product shows whole reads on as it grows, with no right given again: by lite, with the model before
+     *  and the one after, and by SQL of their own, each column they had in its place. The type that a function's rows are of is
+     *  nothing they need a right on. */
+    @Test
+    void aReaderReadsOnAsAProductGrows_givenNothingAgain() throws Exception {
+        Db database = database();
+        List<Project> models = grown(database);
+        List<Project> theirs = grown(theirs(database));
+        Project first = models.getFirst();
+        first.load(TRADES);
+        first.deploy();
+        first.refresh();
+        String reader = "ap_reader_" + Long.toHexString(System.nanoTime());
+        roles.add(reader);
+        first.change("CREATE ROLE " + reader + " LOGIN", "GRANT USAGE ON SCHEMA t__desk TO " + reader);
+        for (String point : List.of("trades", "sums", "more", "both")) {
+            first.change("GRANT SELECT ON t__desk." + point + " TO " + reader, "GRANT EXECUTE ON FUNCTION t__desk." + point
+                    + "_to TO " + reader, "REVOKE USAGE ON TYPE t__desk." + point + "_to FROM PUBLIC");
+        }
+        for (int i = 1; i < models.size(); i++) {
+            Map<String, List<String>> had = new java.util.LinkedHashMap<>();
+            for (String from : whole(first).keySet()) {
+                had.put(from, read(first, reader, UTC, "SELECT * FROM " + from + " ORDER BY 1"));
+            }
+            models.get(i).deploy();
+            for (Map.Entry<String, String> point : whole(first).entrySet()) {
+                List<String> before = had.get(point.getKey());
+                int columns = before.getFirst().split(",", -1).length;
+                assertEquals(before, read(first, reader, UTC, "SELECT * FROM " + point.getKey() + " ORDER BY 1").stream().map(r ->
+                        String.join(",", List.of(r.split(",", -1)).subList(0, columns))).toList(), i + " " + point);
+                for (Project model : theirs.subList(i - 1, i + 1)) {
+                    assertEquals(before.size(), through(model, reader, "|" + point.getValue(), Map.of()).size(), i + " " + point);
+                }
+            }
+        }
+    }
+
     }
 
     /** {@code query} answered by lite as a server answers it for {@code user}, given {@code values}. */

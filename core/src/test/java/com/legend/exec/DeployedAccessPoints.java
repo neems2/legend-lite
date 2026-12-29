@@ -86,6 +86,11 @@ abstract class DeployedAccessPoints {
         Execution.runOnProjectDatabases(Compiler.query(p.ctx, query), deployment, output);
     }
 
+    /** Whether a view and a function deployed again keep each column where it was, whatever order the model gives. */
+    boolean keepsPlaces() {
+        return true;
+    }
+
     /** Whether lite reads a deployed product here as it is deployed, and not on its tables. */
     boolean readsWhatIsDeployed() {
         return true;
@@ -273,18 +278,18 @@ abstract class DeployedAccessPoints {
 
         /** {@code side}: the access points of a second data product the deployment deploys, or null for none. */
         Project(Db database, String points, @com.legend.base.Nullable String side) {
-            this(database, points, side, "");
+            this(database, points, side, model -> model);
         }
 
-        /** {@code more}: what the trades' table has after its other columns. */
-        Project(Db database, String points, @com.legend.base.Nullable String side, String more) {
-            ingests = List.of("Trades", "Ticks", "Positions", "Every", "Fills", "Marks").stream().filter(i -> i.equals("Fills")
+        /** {@code edits}: what is changed in the model's text. */
+        Project(Db database, String points, @com.legend.base.Nullable String side, java.util.function.UnaryOperator<String> edits) {
+            ingests = List.of("Trades", "Ticks", "Positions", "Every", "Sums", "Fills", "Marks").stream().filter(i -> i.equals("Fills")
                     || i.equals("Marks") || (points + side).contains("::" + i + ".")).toList();
-            ctx = Compiler.compileModel("""
+            ctx = Compiler.compileModel(edits.apply("""
                     ###Lakehouse
                     Ingest %1$s::Trades Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned %2$s
                     [ TRADE( ID: BigInt[1], VENUE: Varchar(8), QTY: Double, DAY: StrictDate, PX: Decimal(18,4), SEEN: Timestamp,
-                        OK: Boolean%11$s ) pk=[ ID ]; ]
+                        OK: Boolean ) pk=[ ID ]; ]
                     Ingest %1$s::Ticks Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned %2$s
                     [ TICK( TS: Timestamp[1], SYMBOL: Varchar(8)[1], DATA: Variant ) pk=[ TS, SYMBOL ]; ]
                     Ingest %1$s::Positions Delta<CSV(parseHeader=true, quoteCharacter='"')> businessTemporalField=AS_OF
@@ -294,6 +299,9 @@ abstract class DeployedAccessPoints {
                     [ EVERY( ID: Varchar(20)[1], 'Free Text': String, N: BigInt, I: Int, S: SmallInt, T: TinyInt, F: Float4,
                         D: Double, P: Decimal(10,2), Q: Numeric(12,3), AT: Timestamp, DAY: StrictDate, OK: Boolean, DOC: Variant )
                       pk=[ ID ]; ]
+                    Ingest %1$s::Sums writeMode=BatchMilestoned %2$s
+                    [ SUM( |#I{%1$s::Trades.TRADE}#->latest()
+                        ->groupBy(~[ID], ~[MOST: t|$t.QTY : y|$y->max(), DAYS: t|$t.DAY : y|$y->count()]) ) pk=[ ID ]; ]
                     Ingest %1$s::Fills Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned %2$s
                     [ FILL( ID: BigInt[1], DESK: Varchar(8)[1], SYMBOL: Varchar(8), DAY: StrictDate, QTY: BigInt,
                         PX: Decimal(12,4), FEE: Double, LOT: Varchar(12), RATE: Varchar(12) ) pk=[ ID ]; ]
@@ -394,7 +402,7 @@ abstract class DeployedAccessPoints {
                             + "::Side", side == null ? "" : "DataProduct " + database.own() + "::Side { title: 'Side'"
                             + " accessPoints: [ tables ('Its tables') [ " + side.formatted(database.own()).strip()
                             + " ] ] }", database.group() == null ? "" : database.group() + ".", tables(), beside(database), ingests.stream()
-                            .map(i -> database.own() + "::" + i).collect(java.util.stream.Collectors.joining(", ")), more));
+                            .map(i -> database.own() + "::" + i).collect(java.util.stream.Collectors.joining(", ")))));
             this.database = database;
             target = ((ExecutionPlan.TdsResult) Compiler.query(ctx, "|1 + 1").executionPlan(deployment()).root()).sql()
                     .target();
@@ -429,6 +437,12 @@ abstract class DeployedAccessPoints {
             DataRef ref = DataStores.reference(file, DataRef.Csv.DEFAULT);
             ProductRun.run(HistoryPlanner.load(ctx, deployment(), database.own() + "::" + ingest, Map.of(dataset,
                     new DeploymentCommand.DatasetFile.Handed(ref)), Set.of(), null), DataStores.files(Map.of(ref.digest(), file)),
+                    new SignIn.Environment(environment()), new Output.Csv(new StringWriter()), UUID.randomUUID(), new RunControl());
+        }
+
+        /** The sums worked out again of the trades landed. */
+        void refresh() throws IOException {
+            ProductRun.run(HistoryPlanner.refresh(ctx, deployment(), database.own() + "::Sums", Set.of()), DataStores.none(),
                     new SignIn.Environment(environment()), new Output.Csv(new StringWriter()), UUID.randomUUID(), new RunControl());
         }
 
@@ -490,6 +504,13 @@ abstract class DeployedAccessPoints {
         List<String> read(String zone, String columns, String from) {
             return DeployedAccessPoints.this.read(this, zone, "SELECT " + String.join(", ", List.of(columns.split(", "))
                     .stream().map(c -> "COALESCE(CAST(" + c + " AS VARCHAR), '')").toList()) + " FROM " + from + " ORDER BY 1");
+        }
+
+        /** The rows of {@code from} with every column in its place, in the order of the first. */
+        List<List<String>> byPlace(String from) {
+            try (Sessions.Session session = session(this)) {
+                return Fixture.on(session, type()).texts("SELECT * FROM " + from + " ORDER BY 1");
+            }
         }
 
         /** {@code columns} of {@code from}, each a text, on a session set as lite sets its own. */
@@ -1368,8 +1389,8 @@ abstract class DeployedAccessPoints {
     private static final String CALLED = "f: LH({n: Integer[1], since: StrictDate[1]|" + TRADE
             + "->filter(t|($t.ID <= $n) && ($t.DAY >= $since))->select(~[ID, VENUE, PX])})";
 
-    /** A change that takes away, renames, moves or makes another of what a reader of a view or a function has is refused by
-     *  name, and leaves each as it was and nothing new. */
+    /** A change that takes away, renames or makes another of what a reader of a view or a function has is refused by name, and
+     *  leaves each as it was and nothing new. */
     @Test
     void aChangeThatWouldBreakAReaderIsRefused_andAllIsAsItWas() throws Exception {
         Db database = database();
@@ -1378,7 +1399,8 @@ abstract class DeployedAccessPoints {
         p.deploy();
         String wide = "#I{%1$s::Fills.FILL}#->latest()";
         String filtered = "f: LH({n: Integer[1], since: StrictDate[1]|" + TRADE + "->filter(t|($t.ID <= $n) && ($t.DAY >= $since))";
-        String other = " with a column of another name or type where %s is now";
+        String lost = " with a column that the model does not give any more (it gives %s)";
+        String other = ", where PX has another type";
         Map<String, String> changes = ordered(
                 "v: LH(|" + TRADE + "->select(~[ID, VENUE]))", " with more columns",
                 "v: LH(|" + TRADE + "->select(~[ID, PX]))", other.formatted("PX"),
@@ -1462,7 +1484,7 @@ abstract class DeployedAccessPoints {
         Project p = new Project(database, KEPT + ", " + CALLED);
         p.load(TRADES);
         p.deploy();
-        String more = ", DESK: Varchar(4), RATE: Double";
+        java.util.function.UnaryOperator<String> more = model -> model.replace("OK: Boolean )", "OK: Boolean, DESK: Varchar(4), RATE: Double )");
         for (String broken : List.of("->select(~[ID, DESK, PX]))", "->select(~[ID, VENUE, RATE])->rename(~RATE, ~PX))")) {
             Project refused = new Project(database, "v: LH(|" + TRADE + broken + ", " + CALLED, null, more);
             assertTrue(String.valueOf(assertThrows(DataError.class, refused::deploy, broken).getMessage()).contains(
@@ -1483,6 +1505,132 @@ abstract class DeployedAccessPoints {
     /** What an earlier deploy made for a product whose access points are all left out now is listed too, and a product
      *  that never had one made here has no schema to look in. */
     @Test
+    /** Access points that show all of a dataset and of a materialized view: alone, with a column more, two of them joined, and
+     *  a function over each. */
+    static final String WHOLE = String.join(", ", List.of("trades: LH(|" + TRADE + ")", "sums: LH(|#I{%1$s::Sums.SUM}#->latest())",
+            "more: LH(|" + TRADE + "->extend(~[TWICE: t|$t.QTY->toOne() * 2]))", "both: LH(|" + both() + ")",
+            "trades_to: LH(n: Integer[1]|" + TRADE + "->filter(t|$t.ID <= $n))",
+            "sums_to: LH(n: Integer[1]|#I{%1$s::Sums.SUM}#->latest()->filter(t|$t.ID <= $n))",
+            "more_to: LH(n: Integer[1]|" + TRADE + "->extend(~[TWICE: t|$t.QTY->toOne() * 2])->filter(t|$t.ID <= $n))",
+            "both_to: LH(n: Integer[1]|" + both() + "->filter(t|$t.ID <= $n))"));
+
+    private static String both() {
+        return TRADE + "->join(#I{%1$s::Sums.SUM}#->latest()->rename(~ID, ~OF)->rename(~LAKE_IN_ID, ~ITS_IN)->rename(~LAKE_OUT_ID, ~ITS_OUT)"
+                + "->rename(~LAKE_DIGEST, ~ITS_DIGEST), JoinKind.INNER, {t, s|$t.ID == $s.OF})";
+    }
+
+    /** What changes in turn in the model of {@link #WHOLE}, and its product's text never: a column at the end of a dataset and
+     *  of a view, one in the middle of each, and one of each moved. */
+    static final List<Map<String, String>> GROWN = List.of(
+            Map.of("OK: Boolean )", "OK: Boolean, DESK: Varchar(4) )", "y|$y->count()])", "y|$y->count(), LEAST: t|$t.QTY : y|$y->min()])"),
+            Map.of("ID: BigInt[1], VENUE: Varchar(8), QTY", "ID: BigInt[1], BOOK: Varchar(4), VENUE: Varchar(8), QTY",
+                    "~[MOST: t", "~[FIRST: t|$t.DAY : y|$y->min(), MOST: t"),
+            Map.of("BOOK: Varchar(4), VENUE: Varchar(8), QTY: Double", "BOOK: Varchar(4), QTY: Double, VENUE: Varchar(8)",
+                    "MOST: t|$t.QTY : y|$y->max(), DAYS: t|$t.DAY : y|$y->count()",
+                    "DAYS: t|$t.DAY : y|$y->count(), MOST: t|$t.QTY : y|$y->max()"));
+
+    /** The models of {@link #WHOLE}, each with one more of {@link #GROWN}. */
+    List<Project> grown(Db database) {
+        List<Project> all = new ArrayList<>(List.of(new Project(database, WHOLE)));
+        for (int i = 1; i <= GROWN.size(); i++) {
+            List<Map<String, String>> changes = GROWN.subList(0, i);
+            all.add(new Project(database, WHOLE, null, model -> {
+                String its = model;
+                for (Map<String, String> change : changes) {
+                    for (Map.Entry<String, String> one : change.entrySet()) {
+                        assertTrue(its.contains(one.getKey()), one.getKey() + " in: " + its);
+                        its = its.replace(one.getKey(), one.getValue());
+                    }
+                }
+                return its;
+            }));
+        }
+        return all;
+    }
+
+    /** Each access point of {@link #WHOLE}, as {@code p}'s query names it, by what a reader's own SQL calls what is deployed. */
+    Map<String, String> whole(Project p) {
+        Map<String, String> asked = new java.util.LinkedHashMap<>();
+        for (String id : List.of("trades", "sums", "more", "both")) {
+            asked.put(p.deployed(id), "#P{" + p.point(id) + "}#");
+            asked.put(called(p.deployed(id + "_to"), "2"), "#P{" + p.point(id) + "_to(2)}#");
+        }
+        return asked;
+    }
+
+    /** A product that shows a dataset or a materialized view whole grows with it, whatever its text: each column its readers have
+     *  keeps its name and its type, and its place where the database can keep it, one it gains comes after them, and one that
+     *  is moved in the model is moved nowhere. Lite reads it by the names, with the model before and the one after. */
+    @Test
+    void whatAProductShowsWholeGrowsWithIt() throws Exception {
+        Db database = database();
+        List<Project> models = grown(database);
+        Project first = models.getFirst();
+        first.load(TRADES);
+        first.deploy();
+        first.refresh();
+        List<String> loaded = List.of("ID,VENUE,QTY,DAY,PX,SEEN,OK,DESK\n1,XLON,2.5,2026-12-24,1.5,2026-12-24 10:00:00,true,FX\n"
+                + "2,XNYS,3.5,2026-12-23,2.25,2026-12-23 11:30:00,false,FX\n3,,4.5,2026-12-20,3,2026-12-20 09:00:00,true,\n",
+                "ID,BOOK,VENUE,QTY,DAY,PX,SEEN,OK,DESK\n1,B,XLON,2.5,2026-12-24,1.5,2026-12-24 10:00:00,true,FX\n"
+                + "2,,XNYS,3.5,2026-12-23,2.25,2026-12-23 11:30:00,false,FX\n3,,,4.5,2026-12-20,3,2026-12-20 09:00:00,true,\n",
+                "ID,BOOK,QTY,VENUE,DAY,PX,SEEN,OK,DESK\n1,B,2.5,XLON,2026-12-24,1.5,2026-12-24 10:00:00,true,FX\n"
+                + "2,C,3.5,XNYS,2026-12-23,2.25,2026-12-23 11:30:00,false,FX\n3,,4.5,,2026-12-20,3,2026-12-20 09:00:00,true,\n");
+        for (int i = 1; i < models.size(); i++) {
+            Project before = models.get(i - 1);
+            Project after = models.get(i);
+            Map<String, List<List<String>>> had = new java.util.LinkedHashMap<>();
+            Map<String, List<String>> named = new java.util.LinkedHashMap<>();
+            for (Map.Entry<String, String> point : whole(before).entrySet()) {
+                had.put(point.getKey(), before.byPlace(point.getKey()));
+                named.put(point.getValue(), inOrder(before.query("|" + point.getValue())));
+            }
+            assertEquals(before.deploy(), after.deploy().stream().filter(l -> !l.contains(",to refresh")).toList());
+            boolean moved = i == models.size() - 1;
+            for (Map.Entry<String, String> point : whole(after).entrySet()) {
+                List<List<String>> has = after.byPlace(point.getKey());
+                List<List<String>> theirs = had.get(point.getKey());
+                if (keepsPlaces()) {
+                    int places = theirs.getFirst().size();
+                    assertEquals(theirs, has.stream().map(r -> r.subList(0, places)).toList(), i + " " + point);
+                    assertTrue(moved ? has.getFirst().size() == places : has.getFirst().size() > places, i + " " + point);
+                }
+                assertEquals(named.get(point.getValue()), inOrder(before.query("|" + point.getValue())), i + " " + point);
+            }
+            assertEquals(after.deploy(), after.deploy());
+            after.load(loaded.get(i - 1));
+            after.refresh();
+            for (String point : whole(after).values()) {
+                assertEquals(named.get(point).size(), after.query("|" + point).size(), i + " " + point);
+                assertEquals(named.get(point).size(), before.query("|" + point).size(), i + " " + point);
+            }
+            assertEquals(List.of("1,XLON,2.5,FX", "2,XNYS,3.5,FX"), after.query("|#P{" + after.point("trades_to(2)}#")
+                    + "->select(~[ID, VENUE, QTY, DESK])->sort(ascending(~ID))"));
+            assertEquals(List.of("1,XLON,2.5,2.5,1", "2,XNYS,3.5,3.5,1", "3,,4.5,4.5,1"), after.query("|#P{" + after.point("both}#")
+                    + "->select(~[ID, VENUE, QTY, MOST, DAYS])->sort(ascending(~ID))"));
+        }
+    }
+
+    /** A model newer than the deploy, whose product reads a column that is not there yet, is told which access point that is of
+     *  and what to deploy, with the database's own words; and nothing of it where the column is not asked for. */
+    @Test
+    void aModelNewerThanTheDeployIsToldToDeploy() throws Exception {
+        List<Project> models = grown(database());
+        models.getFirst().load(TRADES);
+        models.getFirst().deploy();
+        Project newer = models.get(1);
+        for (String point : List.of("trades}#", "trades_to(2)}#")) {
+            String asked = "|#P{" + newer.point(point);
+            String said = String.valueOf(assertThrows(com.legend.error.DataError.class, () -> newer.query(newer.deployment(), asked
+                    + "->select(~[ID, DESK])")).getMessage());
+            assertTrue(said.startsWith(newer.point(point.replaceAll("[(}].*", " "))
+                    .strip() + (readsWhatIsDeployed() ? " (" : " is not there")) && said.contains(" is not there as this model has it: deploy "
+                            + newer.deployment() + " first. The database says: ") && said.toUpperCase(Locale.ROOT).contains("DESK"), said);
+            assertEquals(point.startsWith("trades}") ? 3 : 2, newer.query(newer.deployment(), asked + "->select(~[ID])").size());
+        }
+        newer.deploy();
+        assertEquals(List.of("1,", "2,"), newer.query("|#P{" + newer.point("trades_to(2)}#") + "->select(~[ID, DESK])->sort(ascending(~ID))"));
+    }
+
     void whatAProductNoLongerMakesHereIsListed() throws Exception {
         String one = "one: LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID]))";
         Db database = database();
