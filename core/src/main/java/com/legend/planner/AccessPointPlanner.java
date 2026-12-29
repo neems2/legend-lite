@@ -286,7 +286,8 @@ public final class AccessPointPlanner {
                     g.accessPoints().stream()).forEach(ap -> {
                         DataProducts.Read read = DataProducts.whole(ctx, deployment, product, ap);
                         Stream.concat(read.products().stream(), RefreshedView.views(ctx, deployment, read).stream().flatMap(v ->
-                                DataProducts.whole(ctx, deployment, v).products().stream())).distinct().forEach(other ->
+                                DataProducts.whole(ctx, deployment, v).products().stream())).collect(Collectors.toCollection(
+                                        LinkedHashSet::new)).forEach(other ->
                                         readers.computeIfAbsent(other, o -> new ArrayList<>()).add(name + "." + ap.id()));
                     }));
         }

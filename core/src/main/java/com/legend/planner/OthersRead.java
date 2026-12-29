@@ -22,7 +22,6 @@ import com.legend.sql.NameQuoting;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -83,9 +82,9 @@ record OthersRead(String accessPoint, String deployment, String schema) {
                         null, SqlExpr.Reason.RAISE))));
     }
 
-    private SqlSource theirs(String view, Map<String, SqlType> columns) {
+    private SqlSource theirs(String view, List<RefreshedView.Column> columns) {
         return new SqlSource.Deployed(accessPoint.substring(0, accessPoint.lastIndexOf('.')) + "." + view, deployment, schema,
-                view, false, List.of(), "o", columns.entrySet().stream().map(c -> new OutputCol(c.getKey(), c.getValue(), true,
+                view, false, List.of(), "o", columns.stream().map(c -> new OutputCol(c.name(), c.type(), true,
                         OutputCol.Origin.PHYSICAL)).toList());
     }
 
@@ -182,7 +181,7 @@ record OthersRead(String accessPoint, String deployment, String schema) {
     }
 
     private static SqlType typeOf(String column) {
-        return Objects.requireNonNull(RefreshedView.OF_ITSELF.get(column));
+        return RefreshedView.OF_ITSELF.stream().filter(c -> c.name().equals(column)).findFirst().orElseThrow().type();
     }
 
     private static String number(int i) {

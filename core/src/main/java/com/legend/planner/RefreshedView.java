@@ -42,23 +42,17 @@ final class RefreshedView {
     static final String REFRESHED = "refreshed";
     static final String BEHIND = "refreshed_from";
 
-    static final Map<String, SqlType> OF_ITSELF = columns("access_point", "number", "refreshed_at", "digest");
-    static final Map<String, SqlType> OF_OTHERS = columns("access_point", "reads", "direct", "number", "digest", "read_at");
+    static final List<Column> OF_ITSELF = List.of(new Column("access_point", SqlType.Scalar.VARCHAR), new Column("number",
+            SqlType.Scalar.BIGINT), new Column("refreshed_at", SqlType.Scalar.TIMESTAMP), new Column("digest",
+                    SqlType.Scalar.VARCHAR));
+    static final List<Column> OF_OTHERS = List.of(new Column("access_point", SqlType.Scalar.VARCHAR), new Column("reads",
+            SqlType.Scalar.VARCHAR), new Column("direct", SqlType.Scalar.BOOLEAN), new Column("number", SqlType.Scalar.BIGINT),
+            new Column("digest", SqlType.Scalar.VARCHAR), new Column("read_at", SqlType.Scalar.TIMESTAMP));
 
-    private RefreshedView() {
+    record Column(String name, SqlType type) {
     }
 
-    private static Map<String, SqlType> columns(String... names) {
-        Map<String, SqlType> all = new LinkedHashMap<>();
-        for (String name : names) {
-            all.put(name, switch (name) {
-                case "direct" -> SqlType.Scalar.BOOLEAN;
-                case "number" -> SqlType.Scalar.BIGINT;
-                case "refreshed_at", "read_at" -> SqlType.Scalar.TIMESTAMP;
-                default -> SqlType.Scalar.VARCHAR;
-            });
-        }
-        return all;
+    private RefreshedView() {
     }
 
     /** Those of {@code product}, whose access points are deployed as {@code made} in {@code schema}; {@code elsewhere}: the
@@ -86,7 +80,7 @@ final class RefreshedView {
             }
         }
         if (others.isEmpty()) {
-            others.add(row(OF_OTHERS, new SqlSource.Dual(), new SqlExpr.BoolLit(false), OF_OTHERS.keySet().stream().<SqlExpr>map(
+            others.add(row(OF_OTHERS, new SqlSource.Dual(), new SqlExpr.BoolLit(false), OF_OTHERS.stream().<SqlExpr>map(
                     c -> new SqlExpr.NullLit()).toList()));
         }
         return List.of(view(product, schema, REFRESHED, "When each access point was refreshed last", OF_ITSELF, own), view(product,
@@ -126,9 +120,9 @@ final class RefreshedView {
     }
 
     private static DeployedViews.Made view(DataProductDefinition product, String schema, String name, String says,
-            Map<String, SqlType> columns, List<SqlQuery> rows) {
+            List<Column> columns, List<SqlQuery> rows) {
         String path = product.qualifiedName() + "." + name;
-        return new DeployedViews.Made(path, new SqlDdl.CreateView(schema, name, List.copyOf(columns.keySet()), DeployedViews
+        return new DeployedViews.Made(path, new SqlDdl.CreateView(schema, name, columns.stream().map(Column::name).toList(), DeployedViews
                 .comment(says, path), rows.size() == 1 ? rows.getFirst() : SqlUnion.ofBranches(rows, true), List.of()));
     }
 
@@ -183,11 +177,11 @@ final class RefreshedView {
         return EqSame.ofThePlansOwn(InSteps.column("o", "access_point"), InSteps.text(accessPoint));
     }
 
-    private static SqlSelect row(Map<String, SqlType> columns, SqlSource from, @com.legend.base.Nullable SqlExpr where, List<SqlExpr> values) {
+    private static SqlSelect row(List<Column> columns, SqlSource from, @com.legend.base.Nullable SqlExpr where, List<SqlExpr> values) {
         List<SqlSelect.Projection> row = new ArrayList<>();
         int i = 0;
-        for (Map.Entry<String, SqlType> column : columns.entrySet()) {
-            row.add(InSteps.value(column.getKey(), column.getValue(), new SqlExpr.Cast(values.get(i++), column.getValue(),
+        for (Column column : columns) {
+            row.add(InSteps.value(column.name(), column.type(), new SqlExpr.Cast(values.get(i++), column.type(),
                     SqlExpr.Reason.CARRIER)));
         }
         return InSteps.select(from, where, row);

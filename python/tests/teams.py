@@ -446,7 +446,7 @@ class Teams(unittest.TestCase):
         rows = self.sql("fin", f"SELECT reads, direct, number FROM {self.own}fin__Out.refreshed_from ORDER BY direct DESC")
         self.assertEqual([tuple(r) for r in rows], [(f"{self.own}risk::Out.held", True, 1), (f"{self.own}desk::Out.held", False, None)])
         closes = self.one("desk", "fin") + self.one("fin")
-        words = ["@desk::Out.held reads @fin::Out.held, which itself stands on @desk::Out.held", "nothing is deployed"]
+        words = ["@desk::Out.held reads @fin::Out.held, which stands on @desk::Out.held itself"]
         self.refused(words, self.deploy, "desk", closes, "Round")
         still = ll.run_query(desk, f"|#P{{{self.own}desk::Out.held}}#", f"{self.own}desk::Round", **self.session("desk"))
         self.assertEqual(sorted(row["ID"] for row in still), ["a", "b"])

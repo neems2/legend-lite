@@ -1737,8 +1737,9 @@ public final class HistoryPlanner {
 
         /** Its plan. */
         final ExecutionPlan.Sequence sequence() {
-            List<ExecutionPlan.Node> steps = new ArrayList<>(landings.stream().flatMap(l -> l.others().stream()).distinct().map(
-                    o -> (ExecutionPlan.Node) new ExecutionPlan.Check(PlanMaker.sql(o.asked(), dialect, target))).toList());
+            List<ExecutionPlan.Node> steps = new ArrayList<>();
+            landings.stream().flatMap(l -> l.others().stream()).collect(Collectors.toCollection(LinkedHashSet::new)).forEach(o ->
+                    steps.add(new ExecutionPlan.Check(PlanMaker.sql(o.asked(), dialect, target))));
             steps.addAll(steps());
             return new ExecutionPlan.Sequence(List.of(), steps, after);
         }

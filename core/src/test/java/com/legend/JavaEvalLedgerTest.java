@@ -886,6 +886,10 @@ class JavaEvalLedgerTest {
                     // the day before): the tables a deploy makes, HistoryPlanner's own making of them moved -- the model's
                     // columns, types and keys in, no row and no value: the database makes, compares and refuses each
                     "DeployedTables.java",
+                    // 2026-12-29 (docs/designs/2026-12-29-teams-use-each-others-models.md, step 2): the two views that say when a
+                    // product's access points were refreshed and from what, and what a kept view reads of another team's -- the
+                    // model's names in, statements' trees out, no row and no value: the database adds, compares and records
+                    "RefreshedView.java", "OthersRead.java",
                     // 2026-12-24 (the same step; the lead's word that day, "build option B, one door for commands"): a
                     // command on a deployment, a load or a deploy, as data, and the one switch that hands each to its
                     // planner -- names and file digests in, no row and no value
