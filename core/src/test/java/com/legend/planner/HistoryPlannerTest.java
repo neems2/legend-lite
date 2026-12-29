@@ -996,6 +996,8 @@ class HistoryPlannerTest {
                 assertEquals(compares ? 0 : 1, text.split("COPY INTO \"" + table + "\" ", -1).length - 1, ingest);
             }
             assertEquals(2, text.split("COPY INTO ", -1).length - 1, "each file is read once: " + ingest);
+            // rows that are read straight into their table are asked of there: nothing else holds them
+            assertEquals(compares, text.contains("FROM \"__LANDED_1\" AS "), ingest);
         }
     }
 

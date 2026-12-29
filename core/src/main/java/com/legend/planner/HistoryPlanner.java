@@ -1871,13 +1871,16 @@ public final class HistoryPlanner {
         final Stream<SqlExpr.Case.When> empty(Landing l) {
             Dated dated = l.dated();
             if (dated != null && dated.says() == Timeline.Says.DAYS && dated.day() == null && l.timeline(null).scope().isEmpty()) {
-                return Stream.of(new SqlExpr.Case.When(and(numbered(), not(new SqlExpr.Exists(select(arrived(l), null, List.of(
-                        one()))))), SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.SNAPSHOT_EMPTY, List.of(text(
+                return Stream.of(new SqlExpr.Case.When(and(numbered(), not(hasRows(l))), SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.SNAPSHOT_EMPTY, List.of(text(
                                 l.table().table()), text(dated.holds().from()))))));
             }
             return l.change().mayBeEmpty() || keepsAShare(l) && l.from() instanceof Source.View ? Stream.of()
-                    : Stream.of(new SqlExpr.Case.When(and(numbered(), not(new SqlExpr.Exists(select(arrived(l), null, List.of(
-                            one()))))), isEmpty(l)));
+                    : Stream.of(new SqlExpr.Case.When(and(numbered(), not(hasRows(l))), isEmpty(l)));
+        }
+
+        /** Asked of {@code l}'s rows as they came: cleaning may leave none of a file's. */
+        private SqlExpr hasRows(Landing l) {
+            return new SqlExpr.Exists(select(arrived(l), null, List.of(one())));
         }
 
         private static boolean keepsAShare(Landing l) {
@@ -2124,9 +2127,10 @@ public final class HistoryPlanner {
             return row;
         }
 
-        /** Every row of {@code l}'s file, as {@code s}, where its rows are cleaned on their way to be staged. */
-        static SqlSource arrived(Landing l) {
-            return read(temporary(l.arrived(), List.of()), "s");
+        /** Every row of {@code l} as it came, as {@code s}: where its rows are cleaned on their way to be staged, what they are
+         *  taken from; and else the staged ones, wherever its database has those. */
+        final SqlSource arrived(Landing l) {
+            return l.cleaning().ofRows() ? read(temporary(l.arrived(), List.of()), "s") : staged(l);
         }
 
         /** {@code l}'s staged rows made of those that arrived: each once where rows the same in every column are one row; of
@@ -3076,7 +3080,7 @@ public final class HistoryPlanner {
                     });
                     asked = gathered();
                     landings.stream().filter(l -> earliest(l) != null).forEach(l -> held.add(new LandingInOneText.Act.Held(
-                            began(l), l.timeline(null).begins(l.cleaning().ofRows() ? arrived(l) : staged(l)))));
+                            began(l), l.timeline(null).begins(arrived(l)))));
                 }
                 case Asked.Refresh r -> {
                     enters(List.of(), entering);
