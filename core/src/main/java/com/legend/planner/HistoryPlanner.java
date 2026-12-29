@@ -3001,9 +3001,9 @@ public final class HistoryPlanner {
         }
 
         /** The columns {@code l}'s rows are staged in: its key's sure to hold a value, and an index of it where the
-         *  database keeps one. */
+         *  database keeps one, but of one file among several, whose keys are asked of all of them together. */
         private List<SqlDdl.Column> staging(Landing l) {
-            return landing.indexesAKey() ? l.brought() : l.brought().stream().map(c -> new SqlDdl.Column(c.name(),
+            return landing.indexesAKey() && l.place() == null ? l.brought() : l.brought().stream().map(c -> new SqlDdl.Column(c.name(),
                     c.declaredQuoted(), c.type(), c.notNull() || c.primaryKey(), false)).toList();
         }
 
