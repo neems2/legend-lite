@@ -3445,7 +3445,7 @@ final class Substitution {
 
     /** What the embedded objects {@code value} builds bind from hop {@code at} of {@code path} on; null where one binds
      *  none. A path through a property its mapping's typing refused is refused, in its own words. */
-    private static @com.legend.base.Nullable TypedSpec embeddedAt(
+    static @com.legend.base.Nullable TypedSpec embeddedAt(
             @com.legend.base.Nullable TypedSpec value, List<String> path, int at) {
         TypedSpec cur = value;
         for (int hop = at; cur != null && hop < path.size(); hop++) {

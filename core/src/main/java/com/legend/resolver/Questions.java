@@ -46,6 +46,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
 /**
@@ -130,9 +131,10 @@ final class Questions {
 
     /**
      * {@code chain} with each question its lambdas ask taken out. {@code enclosing}: the variables the enclosing
-     * queries' rows are read through.
+     * queries' rows are read through; {@code inTheRow}: whether the object a read leads to is held in its owner's row,
+     * which is then no row of its own to filter.
      */
-    TypedSpec taken(TypedSpec chain, Set<String> enclosing) {
+    TypedSpec taken(TypedSpec chain, Set<String> enclosing, Predicate<TypedSpec> inTheRow) {
         if (chain instanceof TypedLambda || chain.children().isEmpty()) {
             // a function a program holds as data
             return chain;
@@ -140,26 +142,30 @@ final class Questions {
         TypedSpec source = chain.children().get(0);
         return chain.mapChildren(c -> {
             if (c == source) {
-                return taken(c, enclosing);
+                return taken(c, enclosing, inTheRow);
             }
-            return c instanceof TypedLambda f && f.parameters().size() == 1 && ofOneObject(f) ? ofEach(f, enclosing) : c;
+            return c instanceof TypedLambda f && f.parameters().size() == 1 && ofOneObject(f)
+                    ? ofEach(f, enclosing, inTheRow) : c;
         });
     }
 
     /** {@code written}, a function of one object, with each question it asks taken out. */
-    TypedLambda ofEach(TypedLambda written, Set<String> enclosing) {
+    TypedLambda ofEach(TypedLambda written, Set<String> enclosing, Predicate<TypedSpec> inTheRow) {
         TypedLambda l = apart(written, enclosing);
-        return (TypedLambda) l.mapChildren(b -> of(ofTheOne(b), Set.of(l.parameters().get(0)), enclosing));
+        return (TypedLambda) l.mapChildren(b -> of(ofTheOne(b, inTheRow), Set.of(l.parameters().get(0)), enclosing));
     }
 
     /** {@code n}, each function it maps over one object that is there applied to it: a list it leads to is then read as
      *  any other of that object's. One value of such an object, where filters keep it, is its value where they do. */
-    private TypedSpec ofTheOne(TypedSpec n) {
-        return n.rewriteNodes(c -> true, c -> c instanceof TypedMap m && isThere(m.source()) && ofEachObject(m)
-                ? applied(m.mapper(), m.source()) : whereKept(c));
+    private TypedSpec ofTheOne(TypedSpec n, Predicate<TypedSpec> inTheRow) {
+        return n.rewriteNodes(c -> true, c -> {
+            TypedSpec one = c instanceof TypedMap m && isThere(m.source()) && ofEachObject(m)
+                    ? applied(m.mapper(), m.source()) : whereKept(c, inTheRow);
+            return one == c ? listWhere(c, inTheRow) : one;
+        });
     }
 
-    private TypedSpec whereKept(TypedSpec value) {
+    private TypedSpec whereKept(TypedSpec value, Predicate<TypedSpec> inTheRow) {
         if (Type.asClassType(value.info().type()) instanceof Type.ClassType || !isOne(value)) {
             return value;
         }
@@ -167,12 +173,101 @@ final class Questions {
         while (!isThere(cur)) {
             TypedSpec from = cur.children().get(0);
             if (cur instanceof TypedFilter kept && isThere(from)) {
-                return new TypedIf(applied(kept.predicate(), from), ofTheOne(unfiltered(value, kept)), Optional.empty(),
+                return new TypedIf(applied(kept.predicate(), from), ofTheOne(unfiltered(value, kept), inTheRow), Optional.empty(),
                         new ExprType(value.info().type(), Multiplicity.Bounded.ZERO_ONE));
             }
             cur = from;
         }
         return value;
+    }
+
+    /** {@code n}, a list there is only where something of the row holds, as the list that a filter keeps there: a branch
+     *  of an {@code if}, the list for a value there may be, one of an object that a filter keeps. The row is then as many
+     *  as what is kept, and not as the list. */
+    private TypedSpec listWhere(TypedSpec n, Predicate<TypedSpec> inTheRow) {
+        TypedSpec kept = null;
+        if (n instanceof TypedIf either && n.info().multiplicity().isMany()) {
+            TypedSpec other = either.elseBranch().orElse(null);
+            boolean then = other == null || isNone(other);
+            kept = then ? keptWhere(either.thenBranch(), either.condition(), inTheRow)
+                    : isNone(either.thenBranch()) ? keptWhere(other, otherwise(either.condition()), inTheRow) : null;
+        } else if (n instanceof TypedMap m && !m.source().info().multiplicity().isMany()
+                && m.mapper().body().size() == 1 && m.mapper().parameters().size() == 1
+                && m.mapper().body().get(0).info().multiplicity().isMany()
+                && !(Type.asClassType(m.source().info().type()) instanceof Type.ClassType)) {
+            kept = keptWhere(applied(m.mapper(), m.source()), held(m.source()), inTheRow);
+        } else if (isRead(n) && declared(n).isMany()) {
+            kept = ofTheOwner(n, inTheRow);
+        }
+        return kept == null ? n : kept;
+    }
+
+    /** {@code list}, a filter of an object that its owner's row holds, on the way to it, made one of the owner, whose
+     *  row it is; null where there is none. */
+    private @Nullable TypedSpec ofTheOwner(TypedSpec list, Predicate<TypedSpec> inTheRow) {
+        for (TypedSpec cur = readOf(list); isRead(cur) || cur instanceof TypedFilter;
+                cur = Objects.requireNonNull(stepFrom(cur))) {
+            if (!(cur instanceof TypedFilter f) || f.predicate().body().size() != 1) {
+                continue;
+            }
+            TypedSpec object = f.source();
+            if (isThere(object)) {
+                return keptWhere(replaced(list, f, object), applied(f.predicate(), object), inTheRow);
+            }
+            if (isRead(object) && inTheRow.test(object)) {
+                TypedSpec owner = readOf(object);
+                TypedVariable each = new TypedVariable(f.predicate().parameters().get(0),
+                        ExprType.one(owner.info().type()));
+                TypedSpec kept = new TypedFilter(owner, new TypedLambda(List.of(each.name()), List.of(applied(f.predicate(),
+                        replaced(object, owner, each))), ofACondition(each.info().type())), owner.info(), f.stamp());
+                TypedSpec read = replaced(list, f, replaced(object, owner, kept));
+                TypedSpec ofIt = ofTheOwner(read, inTheRow);
+                return ofIt == null ? read : ofIt;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isNone(TypedSpec n) {
+        return n instanceof TypedCollection c && c.elements().isEmpty();
+    }
+
+    /** Whether {@code condition}, of which nothing is as good as false, does not hold. */
+    private static TypedSpec otherwise(TypedSpec condition) {
+        return new TypedIf(condition, bool(false), Optional.of(bool(true)), ExprType.one(Type.Primitive.BOOLEAN));
+    }
+
+    private static ExprType ofACondition(Type each) {
+        return ExprType.one(new Type.FunctionType(List.of(new Type.Param(each, Multiplicity.Bounded.ONE)),
+                new Type.Param(Type.Primitive.BOOLEAN, Multiplicity.Bounded.ONE)));
+    }
+
+    /** {@code list}, the first of its steps to rows of their own filtered by {@code condition}, which is of the row and
+     *  not of them; null where it is no list a row leads to. */
+    private static @Nullable TypedSpec keptWhere(TypedSpec list, TypedSpec condition, Predicate<TypedSpec> inTheRow) {
+        if (joinsLists(list) instanceof TypedNativeCall c) {
+            List<TypedSpec> each = new ArrayList<>();
+            for (TypedSpec a : c.args()) {
+                TypedSpec kept = keptWhere(a, condition, inTheRow);
+                if (kept == null) {
+                    return null;
+                }
+                each.add(kept);
+            }
+            return c.withChildren(each);
+        }
+        TypedSpec from = stepFrom(list);
+        if (from == null) {
+            return null;
+        }
+        TypedSpec kept = keptWhere(from, condition, inTheRow);
+        if (kept != null) {
+            return replaced(list, from, kept);
+        }
+        boolean toRows = isRead(list) && (Type.asClassType(list.info().type()) instanceof Type.ClassType
+                ? !inTheRow.test(list) : list.info().multiplicity().isMany());
+        return !toRows ? null : new TypedFilter(list, new TypedLambda(List.of("_k"), List.of(condition),
+                ofACondition(list.info().type())), list.info(), TypedFilter.Stamp.NONE);
     }
 
     /** Whether {@code n} is read of an object there by steps to one value or object each, whatever its type says of what
@@ -811,7 +906,7 @@ final class Questions {
     }
 
     /** Whether {@code rows}, or rows they are read from, are {@code such}. */
-    private static boolean holds(TypedSpec rows, java.util.function.Predicate<TypedSpec> such) {
+    private static boolean holds(TypedSpec rows, Predicate<TypedSpec> such) {
         return such.test(rows) || rows.children().stream().anyMatch(c -> c.info().type() instanceof Type of
                 && Type.relationSchema(of) != null && holds(c, such));
     }

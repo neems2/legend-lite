@@ -193,7 +193,7 @@ public final class StoreResolver {
         this.assocMaterial = new AssociationJoins(ctx, sources, specs,
                 synthetics);
         this.questions = new QuestionPlanner(ctx, sources, assocMaterial, callees, () -> freshVarCounter++,
-                this::resolveNested, this::onTheRow);
+                this::resolveNested, this::onTheRow, this::dispatch);
         this.corrSubs = new CorrelatedSubselects(sources, assocMaterial);
         this.dottedExists = new DottedExists(sources, assocMaterial, ctx, synthetics);
         this.navProvenance = new NavProvenance(sources, assocMaterial,
@@ -220,7 +220,7 @@ public final class StoreResolver {
         // The identity reads (lite's elementId, docs/CYPHER_TCK_TO_ZERO_PLAN_2026_10_17.md W2, 2026-10-17): an
         // elementId($x) anywhere in the chain's lambdas becomes the text of $x's primary-key pseudo-binding, a
         // property read the one funnel (demand scan + substitution) then carries like any other
-        return identityReads(synthetics.liftFilteredHeads(n), context);
+        return identityReads(synthetics.liftFilteredHeads(n, read -> questions.isInTheRow(read, context)), context);
     }
 
     /** A resolver for a resolution nested in this one: made as this one was, its per-chain state its own. */
@@ -654,7 +654,7 @@ public final class StoreResolver {
                     && Type.asClassType(pa.source().info().type()) instanceof Type.ClassType ec && m.mapper().parameters().size() == 1 ->
                     resolveNode(Pipelines.composeScalarReadMap(specs, m, pa, ec), context);
             case TypedMap m when objectSpace(m.source()) -> {
-                TypedMap m2 = synthetics.liftValueMapFilter((TypedMap) questions.taken(m));
+                TypedMap m2 = synthetics.liftValueMapFilter((TypedMap) questions.taken(m, context));
                 yield resolvedScalarMapProject(m2.source(), m2.mapper(),
                         m2.info().multiplicity(), context);
             }
@@ -863,7 +863,7 @@ public final class StoreResolver {
                     navMats);
             String head = navHeadByAlias.getOrDefault(nav.alias().get(),
                     nav.alias().get());
-            TypedLambda corr = synthetics.correlatedPred(head);
+            TypedLambda corr = synthetics.correlatedPred(lastStep(head));
             if (corr != null && demandedNavs.contains(nav.alias().get())
                     && nav.target() instanceof TypedGetAll ga) {
                 ClassSource target = sources.navTarget(cs, ga.classFqn(), nav, head);
@@ -2006,18 +2006,15 @@ public final class StoreResolver {
             // navigate step's ON — the head leaves the slot spine (the
             // slot stays unmaterialized) and joins as an AssocJoin whose
             // target is the parent-copy subselect (fold 2b).
-            if (assocMaterial.explodingReroutePred(path, mid) != null
+            if (assocMaterial.explodingReroutePred(path, mid, cs) != null
                     && !demandedNavs.contains(alias)) {
                 // (69b) the tail loop reaches the first tail hop only
                 synthetics.unappliedCorrelatedWall(path, mid + 1);
                 corrNavHeads.putIfAbsent(headKey, alias);
                 continue;
             }
-            if (mid > 1 && path.subList(0, mid).stream()
-                    .anyMatch(c -> synthetics.correlatedPred(c) != null)) {
-                // a CORRELATED pred on an embedded-drilled chain component
-                // has no composition route yet — leave the step undemanded
-                // (loud read), never an unfiltered join
+            if (mid > 1 && !joinsOnTheRow(path.subList(0, mid), cs)) {
+                // no composition route yet — leave the step undemanded (loud read), never an unfiltered join
                 continue;
             }
             // (69b) unapplied tail-hop pred walls; PARENT-SCOPED composes (conditionFor)
@@ -2137,6 +2134,20 @@ public final class StoreResolver {
      * the body comments. Mutates {@code existsSubs}. */
 
 
+    /** The step {@code chain} ends with, by the name its conditions are parked under. */
+    private static String lastStep(String chain) {
+        return chain.substring(chain.lastIndexOf('.') + 1);
+    }
+
+    /** Whether what is asked of the objects {@code steps} lead to, from a row through objects it holds, is told where
+     *  the last step joins them to it. */
+    private boolean joinsOnTheRow(List<String> steps, ClassSource cs) {
+        TypedLambda last = synthetics.correlatedPred(steps.get(steps.size() - 1));
+        return steps.subList(0, steps.size() - 1).stream().allMatch(s -> synthetics.correlatedPred(s) == null)
+                && (last == null || !synthetics.isElementScoped(steps.get(steps.size() - 1))
+                        && !assocMaterial.corrPredDemandsParentNav(last, cs));
+    }
+
     /** PHASE 2b-i output: the root pipeline materialized (demanded
      * slots -> prefixed LEFT joins, un-demanded slots CANCELLED), every
      * milestoned join alias stamped by the ambient context, and the root
@@ -2172,7 +2183,7 @@ public final class StoreResolver {
         // proceeding would silently drop the correlation (wrong rows).
         for (String alias : demandedNavs) {
             String head = navHeadByAlias.getOrDefault(alias, alias);
-            if (synthetics.correlatedPred(head) != null
+            if (synthetics.correlatedPred(lastStep(head)) != null
                     && !corrComposed.contains(alias)) {
                 throw new IllegalStateException("resolver bug: correlated"
                         + " predicate on navigate step '" + alias + "' (head '"
@@ -2521,8 +2532,7 @@ public final class StoreResolver {
         // the slot route's root stamp comes from the outer join-walk;
         // an extra join never passes it — stamp here (assoc emission)
         TypedSpec tPipe = temporal.temporalTargetPipe(cs, target, headKey, mat.pipeline());
-        String exPredKey = headKey.substring(headKey.lastIndexOf('.') + 1);
-        requireNoCorrelatedPred(exPredKey, "navigate-step chain");
+        String exPredKey = lastStep(headKey);
         tPipe = synthetics.applyToPipe(exPredKey, tPipe, target, temporal.nestedFrame(targetClass, headKey), (p, pred) ->
                 CorrelatedSubselects.predFilteredPipe(p, target,
                         mat.slotPrefixes(), mat.subNavs(), pred));
@@ -2530,13 +2540,17 @@ public final class StoreResolver {
                 JoinDates.between(temporal, cs, null, temporal.root(), headKey, targetClass),
                 compositedNavs.contains(alias), nav, tPipe, headKey, alias);
         tPipe = exc.pipe();
+        TypedLambda ofTheRow = synthetics.correlatedPred(exPredKey);
+        boolean behindAStep = ofTheRow != null && assocMaterial.corrPredDemandsParentNav(ofTheRow, cs);
+        TypedLambda on = ofTheRow == null || behindAStep ? exc.cond() : assocMaterial.andCorrelatedIntoCondition(temporal,
+                headKey, exc.cond(), ofTheRow, cs, target, mat.slotPrefixes(), assocs, mat.subNavs());
         AssociationJoins.AssocJoin aj = new AssociationJoins.AssocJoin(
                 OccurrenceBundling.extraPrefix(headKey, alias, cs),
                 target, tPipe,
                 Type.requireRelationSchema(tPipe.info().type()),
                 AssociationJoins.withOuterDatedWindow(temporal, cs, target,
-                        headKey, exc.cond(), tPipe),
-                mat.slotPrefixes(), Map.of(), null, null,
+                        headKey, on, tPipe),
+                mat.slotPrefixes(), Map.of(), behindAStep ? ofTheRow : null, null,
                 // the placement bit keys the BARE synthetic component
                 synthetics.isInnerValueHead(exPredKey));
         assocJoins.add(aj);
@@ -2647,7 +2661,7 @@ public final class StoreResolver {
                         && synthetics.correlatedPred(path.get(hop)) != null
                         && assocMaterial.corrPredDemandsParentNav(
                                 java.util.Objects.requireNonNull(
-                                        synthetics.correlatedPred(path.get(hop))))) {
+                                        synthetics.correlatedPred(path.get(hop))), parent)) {
                     // CORRELATED pred on a chained MID hop demanding a
                     // parent NAV: parent-copy reroute serves hop-0 only —
                     // loud until the chained variant. Plain-property outer
@@ -2761,17 +2775,17 @@ public final class StoreResolver {
                     navTailsByAlias.getOrDefault(alias, List.of()),
                     headKey, TemporalContext.NONE);
             TypedSpec tPipe = temporal.temporalTargetPipe(cs, target, headKey, mat.pipeline());
-            tPipe = synthetics.applyToPipe(headKey, tPipe, target, temporal.nestedFrame(targetClass, headKey), (p, pred) ->
+            tPipe = synthetics.applyToPipe(lastStep(headKey), tPipe, target, temporal.nestedFrame(targetClass, headKey), (p, pred) ->
                     CorrelatedSubselects.predFilteredPipe(p, target, mat.slotPrefixes(),
                             mat.subNavs(), pred));
             AssociationJoins.AssocJoin aj = new AssociationJoins.AssocJoin(
-                    AssociationJoins.prefixFor(headKey, cs), target, tPipe,
+                    AssociationJoins.prefixFor(headKey.replace('.', '_'), cs), target, tPipe,
                     Type.requireRelationSchema(tPipe.info().type()),
                     AssociationJoins.withOuterDatedWindow(temporal, cs, target,
                             headKey, nav.predicate(), tPipe),
                     mat.slotPrefixes(), mat.subNavs(),
-                    synthetics.correlatedPred(headKey), null,
-                    synthetics.isInnerValueHead(headKey));
+                    synthetics.correlatedPred(lastStep(headKey)), null,
+                    synthetics.isInnerValueHead(lastStep(headKey)));
             assocJoins.add(aj);
             joinsByChain.put(headKey, aj);
             assocs.put(headKey, new Substitution.AssocSub(aj.prefix(),
@@ -2805,7 +2819,7 @@ public final class StoreResolver {
         final Context canonCtx = RoutingContext
                 .spineContext(top, context, this::fromContext);
         top = onTheRow(questions.taken(corrSubs.castsAsFilters(top, canonCtx, fqn -> dispatch(canonCtx, fqn),
-                java.util.Objects.requireNonNull(callees.isNotEmpty(), "callees.isNotEmpty()"))), canonCtx);
+                java.util.Objects.requireNonNull(callees.isNotEmpty(), "callees.isNotEmpty()")), canonCtx), canonCtx);
         // The relation-shaping TERMINAL: project or class-source groupBy
         // (lambdas through the one funnel), or the GRAPH terminals —
         // explicit serialize, and every other class-shaped root = the

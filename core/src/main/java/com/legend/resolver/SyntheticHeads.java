@@ -403,6 +403,9 @@ final class SyntheticHeads {
                 cur = pa.source();
             }
         }
+        if (inTheRow.test(first)) {
+            return null;   // no element of its own: what is read of it is the row's
+        }
         String bottom = ((TypedVariable) first.source()).name();
         TypedSpec body = pred.body().get(0);
         Set<String> free = new LinkedHashSet<>();
@@ -553,9 +556,18 @@ final class SyntheticHeads {
      * so an unlifted shape keeps today's loud not-substitutable error —
      * never silent SQL.
      */
-    TypedSpec liftFilteredHeads(TypedSpec n) {
-        return liftFilteredHeads(n, true);
+    TypedSpec liftFilteredHeads(TypedSpec n, java.util.function.Predicate<TypedSpec> inTheRow) {
+        java.util.function.Predicate<TypedSpec> around = this.inTheRow;
+        this.inTheRow = inTheRow;
+        try {
+            return liftFilteredHeads(n, true);
+        } finally {
+            this.inTheRow = around;
+        }
     }
+
+    /** Whether the object a read leads to is held in its owner's row, in the lift under way. */
+    private java.util.function.Predicate<TypedSpec> inTheRow = read -> false;
 
 
     /** §4AD P2: filter-position conjoin channel. Inside a TypedFilter

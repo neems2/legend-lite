@@ -1412,9 +1412,20 @@ public final class ClassSources {
         if (unionWithPure(mappingFqn, classFqn)) {
             return false;
         }
+        return findSet(ctx.findMapping(mappingFqn).orElseThrow(), classFqn, null) == null
+                || held(mappingFqn, classFqn, property, context) != null;
+    }
+
+    /** The object {@code property} of {@code classFqn} leads to as its owner's row holds it; null where it has a row of
+     *  its own, or the owner has no set of its own or one that maps from a class. */
+    @com.legend.base.Nullable TypedNewInstance held(String mappingFqn, String classFqn, String property,
+            StoreResolver.Context context) {
+        if (unionWithPure(mappingFqn, classFqn)) {
+            return null;
+        }
         MappingDefinition.ClassBinding set = findSet(ctx.findMapping(mappingFqn).orElseThrow(), classFqn, null);
-        return set == null || !mapsFromAClass(set) && Substitution.embeddedPartialOf(
-                get(mappingFqn, classFqn, context).bindings().get(property)) != null;
+        return set == null || mapsFromAClass(set) ? null : Substitution.embeddedPartialOf(
+                get(mappingFqn, classFqn, context).bindings().get(property));
     }
 
     /** Whether {@code set} is a model-to-model one, which maps from a class. */

@@ -65,6 +65,7 @@ final class QuestionPlanner {
     private final IntSupplier fresh;
     private final BiFunction<TypedSpec, StoreResolver.Context, TypedSpec> resolved;
     private final BiFunction<TypedSpec, StoreResolver.Context, TypedSpec> onTheRow;
+    private final BiFunction<StoreResolver.Context, String, String> dispatch;
     private final Questions questions;
     /** The rows each question is over, by the name its extent carries. */
     private final Map<String, Rows> extents = new HashMap<>();
@@ -76,10 +77,11 @@ final class QuestionPlanner {
     private final Set<String> placesAround = new LinkedHashSet<>();
 
     /** {@code resolved}: a query, resolved in a context; {@code onTheRow}: an expression as the row that holds every
-     *  object it reads works it out. */
+     *  object it reads works it out; {@code dispatch}: the mapping a class is read by. */
     QuestionPlanner(ModelContext ctx, ClassSources sources, AssociationJoins joins, Callees callees, IntSupplier fresh,
             BiFunction<TypedSpec, StoreResolver.Context, TypedSpec> resolved,
-            BiFunction<TypedSpec, StoreResolver.Context, TypedSpec> onTheRow) {
+            BiFunction<TypedSpec, StoreResolver.Context, TypedSpec> onTheRow,
+            BiFunction<StoreResolver.Context, String, String> dispatch) {
         this.ctx = ctx;
         this.sources = sources;
         this.joins = joins;
@@ -87,6 +89,7 @@ final class QuestionPlanner {
         this.fresh = fresh;
         this.resolved = resolved;
         this.onTheRow = onTheRow;
+        this.dispatch = dispatch;
         this.questions = new Questions(ctx, callees, placesAround);
     }
 
@@ -94,8 +97,27 @@ final class QuestionPlanner {
     record Rows(ClassSource of, TemporalFrame dates) {}
 
     /** {@code chain} with the questions its lambdas ask taken out of them. */
-    TypedSpec taken(TypedSpec chain) {
-        return questions.taken(chain, enclosing.keySet());
+    TypedSpec taken(TypedSpec chain, StoreResolver.Context context) {
+        return questions.taken(chain, enclosing.keySet(), read -> isInTheRow(read, context));
+    }
+
+    /** Whether the object {@code read} leads to is held in its owner's row. */
+    boolean isInTheRow(TypedSpec read, StoreResolver.Context context) {
+        return held(read, context) != null;
+    }
+
+    /** The object {@code read} leads to as its owner's row holds it; null where it has a row of its own, or its owner's
+     *  mapping is not told by its class. */
+    private @Nullable TypedNewInstance held(TypedSpec read, StoreResolver.Context context) {
+        TypedSpec owner = Pipelines.unwrapToOne(Questions.readOf(read));
+        String property = SyntheticHeads.realHead(Questions.propertyOf(read));
+        TypedNewInstance inPlace = Questions.isRead(owner) ? held(owner, context) : null;
+        if (inPlace != null && inPlace.properties().containsKey(property)) {
+            return Substitution.embeddedPartialOf(inPlace.properties().get(property));
+        }
+        String of = Type.asClassType(owner.info().type()) instanceof Type.ClassType c ? c.fqn() : null;
+        String mapping = of == null ? null : SourceQueries.mappingOf(of, dispatch, context);
+        return mapping == null ? null : sources.held(mapping, of, property, context);
     }
 
     /** The rows of the question whose objects {@code all} are; null where they are a class's own. */
@@ -368,7 +390,7 @@ final class QuestionPlanner {
         }
         TypedVariable v = (TypedVariable) own.row();
         UnaryOperator<TypedLambda> planned = f -> planned((TypedLambda) onTheRow.apply(
-                questions.ofEach(f, enclosing.keySet()), context), own.of(), context);
+                questions.ofEach(f, enclosing.keySet(), read -> isInTheRow(read, context)), context), own.of(), context);
         GraphValues values = new GraphValues(fetch.tree().stream().map(t -> through(t, fetch.source(), v)).toList(),
                 fetch.rules() == null ? null : fetch.rules().stream().map(r -> through(r, fetch.source(), v)).toList())
                 .with(planned);
