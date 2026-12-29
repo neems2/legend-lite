@@ -27,6 +27,8 @@ class AccessPointPlannerTest {
             + " auth: Test;";
     private static final String ACCOUNT = "type: Snowflake; specification: Snowflake { name: 'LAKE'; account: 'acme';"
             + " warehouse: 'WH'; region: 'us-east-2'; }; auth: Test;";
+    private static final String BILLED = "type: BigQuery; specification: BigQuery { projectId: 'p'; defaultDataset: 'lake'; };"
+            + " auth: GCPApplicationDefaultCredentials;";
 
     private static final String POINTS = """
             trades ('Every trade\\'s row'): LH(|#I{t::Trades.TRADE}#->latest()->select(~[ID, VENUE, DAY])
@@ -44,6 +46,10 @@ class AccessPointPlannerTest {
     }
 
     private static ModelContext model(String history, String points, String deployment) {
+        return model(history, points, deployment, "");
+    }
+
+    private static ModelContext model(String history, String points, String deployment, String more) {
         return Compiler.compileModel("""
                 ###Lakehouse
                 Ingest t::Trades Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned
@@ -71,7 +77,8 @@ class AccessPointPlannerTest {
                 RelationalDatabaseConnection t::History { store: t::DB; %s }
                 RelationalDatabaseConnection t::Tab { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
                 RelationalDatabaseConnection t::World { type: Simulated; specification: Simulated { world: 'desk'; }; auth: Test; }
-                """.formatted(deployment, points.strip(), history));
+                %s
+                """.formatted(deployment, points.strip(), history, more));
     }
 
     /** Each statement the plan sends, in order. */
@@ -128,21 +135,22 @@ class AccessPointPlannerTest {
 
     @Test
     void aTextSaysWhatASessionOfLitesSets_onAServer() {
-        String view = made(SERVER, "COMMENT ON VIEW");
+        String view = made(SERVER, "COMMENT ON VIEW t__desk.trades");
         says(view, "t__desk.trades IS 'Every trade''s row (access point t::Desk.trades, deployed by legend-lite)'");
-        String made = made(SERVER, "CREATE OR REPLACE VIEW");
+        String made = made(SERVER, "CREATE OR REPLACE VIEW t__desk.trades");
         says(made, "VIEW t__desk.trades (id, venue, day, today, now, monday) AS SELECT", "FROM trade AS",
-                "CAST((now() AT TIME ZONE 'UTC') AS DATE) AS \"TODAY\"", "EXCEPTION WHEN invalid_table_definition THEN DROP VIEW"
-                        + " t__desk.trades;");
+                "CAST((now() AT TIME ZONE 'UTC') AS DATE) AS \"TODAY\"", "EXCEPTION WHEN invalid_table_definition THEN CREATE OR"
+                        + " REPLACE VIEW t__desk.\"legend_lite as it would be\" (id, venue, day, today, now, monday) AS SELECT", "RAISE; END");
         saysNo(made, "current_date");
         String function = made(SERVER, "CREATE OR REPLACE FUNCTION");
-        says(function, "FUNCTION t__desk.at(venue VARCHAR, since DATE, n BIGINT, \"from\" TIMESTAMP) RETURNS TABLE(id BIGINT,"
-                + " share DOUBLE PRECISION) LANGUAGE sql STABLE SECURITY DEFINER BEGIN ATOMIC SELECT", "IS NOT DISTINCT FROM $1",
+        says(function, "FUNCTION t__desk.at(venue VARCHAR, since DATE, n BIGINT, \"from\" TIMESTAMP) RETURNS SETOF"
+                + " t__desk.\"at columns\" LANGUAGE sql STABLE SECURITY DEFINER BEGIN ATOMIC SELECT", "IS NOT DISTINCT FROM $1",
                 ">= CASE WHEN $2 IS NULL THEN CAST(",
-                "ELSE $2 END", "ELSE $3 END = 0 THEN", "('Division by zero')", "ELSE $4 END; END;",
-                "REVOKE ALL ON FUNCTION t__desk.at(VARCHAR, DATE, BIGINT, TIMESTAMP) FROM PUBLIC;",
-                "EXCEPTION WHEN invalid_function_definition THEN DROP FUNCTION t__desk.at(VARCHAR, DATE, BIGINT, TIMESTAMP);");
+                "ELSE $2 END", "ELSE $3 END = 0 THEN", "('Division by zero')", "ELSE $4 END; END");
         saysNo(function, "?", "LG#");
+        // its columns are an empty view's, which takes a new last one in place
+        says(made(SERVER, "CREATE OR REPLACE VIEW t__desk.\"at columns\""), "(id, share) AS SELECT CAST(NULL AS BIGINT), CAST(NULL AS"
+                + " DOUBLE PRECISION) WHERE false");
     }
 
     @Test
@@ -160,9 +168,6 @@ class AccessPointPlannerTest {
                 "ELSE \"SINCE\" END", "ELSE \"N\" END = 0 THEN",
                 "('Division by zero')", "ELSE \"FROM\" END $$");
         saysNo(function, "?", "LG#");
-        // the functions of other parameters go once the new one is made, and a view where a function is now
-        says(made(ACCOUNT, "DROP FUNCTION"), "WHERE (\"name\" = 'TRADES') OR (\"name\" = 'AT' AND SPLIT_PART(\"arguments\","
-                + " ' RETURN ', 1) <> 'AT(VARCHAR, DATE, NUMBER, TIMESTAMP_NTZ)')", "WHERE \"name\" IN ('AT')");
     }
 
     /** A deploy changes nothing of lite's own read: its statement binds its values and leaves the day to its session. */
@@ -391,34 +396,30 @@ class AccessPointPlannerTest {
         String sorted = "p: LH(|#I{t::Trades.TRADE}#->latest()->sort(ascending(~DAY))->limit(1)->select(~[ID]))";
         for (String history : List.of(FILE, SERVER, ACCOUNT)) {
             String view = statements(AccessPointPlanner.deploy(model(history, sorted), "t::On")).stream().filter(s ->
-                    s.contains("VIEW") && s.contains("ORDER BY")).findFirst().orElseThrow();
+                    s.contains("CREATE OR REPLACE VIEW") && s.contains("ORDER BY")).findFirst().orElseThrow();
             says(view, " ASC NULLS LAST");
             saysNo(Compiler.query(model(history, sorted), "|#P{t::Desk.p}#").plan("t::On").sql(), " ASC");
         }
-    }
-
-    /** The statements of the access points' own, after the tables'. */
-    private static List<String> ofTheAccessPoints(List<String> sent, String schemasMaking) {
-        return sent.subList(sent.indexOf(schemasMaking), sent.size());
     }
 
     /** The plan makes each table where it is missing before it makes any view, and asks each that is there for its columns
      *  alone: no statement of it reads a row of an ingest's table, but for the view's own text, which its readers send. */
     @Test
     void aDeployMakesEachTableFirstAndReadsNoRow() {
-        String billed = "type: BigQuery; specification: BigQuery { projectId: 'p'; defaultDataset: 'lake'; };"
-                + " auth: GCPApplicationDefaultCredentials;";
-        for (String history : List.of(FILE, SERVER, ACCOUNT, billed)) {
+        for (String history : List.of(FILE, SERVER, ACCOUNT, BILLED)) {
             String deploys = "deploys: [ %s ]; history: t::History keep [ appended: all, milestoned: versions ];";
             List<String> sent = statements(AccessPointPlanner.deploy(model(history, POINTS, deploys.formatted("t::Trades")), "t::On"));
             assertTrue(sent.stream().anyMatch(s -> TRADES_MAKING.matcher(s).find()), history + ": " + sent);
             for (String s : sent) {
                 assertFalse(READS_TRADES.matcher(s).find(), history + ": " + s);
             }
-            if (!history.equals(billed)) {
+            if (!history.equals(BILLED)) {
                 List<String> whole = statements(AccessPointPlanner.deploy(model(history, POINTS), "t::On"));
-                assertEquals(sent.subList(0, sent.size() - 1), whole.subList(0, sent.size() - 1), history);
-                assertTrue(whole.stream().skip(sent.size() - 1).noneMatch(s -> TRADES_MAKING.matcher(s).find()), history);
+                // a refused access point leaves no table made: Snowflake undoes none, and so is asked before them
+                int first = whole.indexOf(sent.getFirst());
+                assertEquals(history.equals(ACCOUNT) ? 1 : 0, first, history);
+                assertEquals(sent.subList(0, sent.size() - 1), whole.subList(first, first + sent.size() - 1), history);
+                assertTrue(whole.stream().skip(first + sent.size() - 1).noneMatch(s -> TRADES_MAKING.matcher(s).find()), history);
             }
         }
     }
@@ -430,16 +431,29 @@ class AccessPointPlannerTest {
     private static final java.util.regex.Pattern READS_TRADES = java.util.regex.Pattern.compile(
             "(?i)\\b(FROM|JOIN|INTO|UPDATE|USING) (\\S+\\.)?[\"`]?TRADE\\b");
 
-    /** The plan checks each name before it makes any, and answers last: what is made, what is left out, and what an
-     *  earlier deploy left that the model no longer has. */
+    /** The plan holds what is deployed to the model before it makes any schema, view or function, holds each again once all
+     *  are made, and answers last: what is made, what is left out, and what an earlier deploy left that the model no longer
+     *  has. */
     @Test
     void theOrderOfADeploy() {
-        List<String> sent = ofTheAccessPoints(statements(AccessPointPlanner.deploy(model(FILE, POINTS + ", gone: LH(Deephaven, |"
-                + "#I{t::Trades.TRADE}#->latest())"), "t::On")), "Create Schema if not exists t__Desk;");
-        assertEquals("Create Schema if not exists t__Desk;", sent.getFirst());
-        says(sent.get(1), "lower(o.s) = 't__desk' AND lower(o.n) = 'trades' AND NOT ends_with(coalesce(o.c, ''), '(access point"
-                + " t::Desk.trades, deployed by legend-lite)')) > 0 THEN error(", "lower(o.n) = 'at'");
-        saysNo(sent.get(1), "gone");
+        List<String> sent = statements(AccessPointPlanner.deploy(model(FILE, POINTS + ", gone: LH(Deephaven, |"
+                + "#I{t::Trades.TRADE}#->latest())"), "t::On"));
+        int schema = sent.indexOf("Create Schema if not exists t__Desk;");
+        assertTrue(sent.subList(0, schema).stream().noneMatch(s -> s.contains("CREATE OR REPLACE")), sent.toString());
+        says(sent.get(schema - 3), "SET VARIABLE legend_lite_asking");
+        says(sent.get(schema - 2), "SET VARIABLE legend_lite_before");
+        says(sent.get(schema - 1), "THEN error(", "'t__Desk.trades', 'view', '(access point t::Desk.trades, deployed by"
+                + " legend-lite)', CAST(NULL AS VARCHAR[]), ['ID', 'VENUE', 'DAY', 'TODAY', 'NOW', 'MONDAY']",
+                "'t__Desk.at', 'function', '(access point t::Desk.at, deployed by legend-lite)', ['VENUE', 'since', 'n', 'from'],"
+                        + " ['ID', 'SHARE']");
+        saysNo(sent.get(schema - 1), "gone");
+        List<String> begins = List.of("CREATE OR REPLACE VIEW t__Desk.trades ", "COMMENT ON VIEW t__Desk.trades IS",
+                "CREATE OR REPLACE MACRO t__Desk.\"at\"", "COMMENT ON MACRO TABLE t__Desk.\"at\" IS",
+                "SET VARIABLE legend_lite_asking", "SELECT CASE f.which ");
+        assertEquals(schema + 2 + begins.size(), sent.size(), sent.toString());
+        for (int i = 0; i < begins.size(); i++) {
+            assertTrue(sent.get(schema + 1 + i).startsWith(begins.get(i)), begins.get(i) + " in: " + sent.get(schema + 1 + i));
+        }
         says(sent.getLast(), "SELECT 0 AS ord, 't::Desk.trades' AS access_point, 't__Desk.trades' AS name, 'view' AS kind",
                 "SELECT 1 AS ord, 't::Desk.at' AS access_point, 't__Desk.at' AS name, 'function' AS kind",
                 "SELECT 2 AS ord, 't::Desk.gone' AS access_point, NULL AS name, 'left out: its target is Deephaven' AS kind",
@@ -456,7 +470,7 @@ class AccessPointPlannerTest {
         assertEquals("SELECT pg_advisory_xact_lock(7417001)", sent.getFirst());
         int schema = IntStream.range(0, sent.size()).filter(i -> sent.get(i).contains("Create Schema if not exists t__desk;"))
                 .findFirst().orElseThrow();
-        says(sent.get(schema + 2), "CREATE OR REPLACE VIEW t__desk.trades (id, venue, day, today, now, monday) AS SELECT",
+        says(sent.get(schema + 1), "CREATE OR REPLACE VIEW t__desk.trades (id, venue, day, today, now, monday) AS SELECT",
                 "FROM trade AS \"t0\"");
         says(Compiler.query(ctx, "|#P{t::Desk.trades}#").plan("t::On").sql(), "FROM TRADE AS t0");
     }
@@ -477,8 +491,7 @@ class AccessPointPlannerTest {
         says(live.getLast(), "'t::Desk.p'", "'left out: its target is Deephaven'");
         saysNo(String.join("\n", live), "CREATE OR REPLACE", "t__Desk");
 
-        List<String> elsewhere = statements(AccessPointPlanner.deploy(model("type: BigQuery; specification: BigQuery {"
-                + " projectId: 'p'; defaultDataset: 'lake'; }; auth: GCPApplicationDefaultCredentials;", POINTS), "t::On"));
+        List<String> elsewhere = statements(AccessPointPlanner.deploy(model(BILLED, POINTS), "t::On"));
         says(String.join("\n", elsewhere), "CREATE TABLE IF NOT EXISTS `TRADE`");
         says(elsewhere.getLast(), "'t::Desk.trades'", "'t::Desk.at'",
                 "'left out: access points are not deployed as views on BigQuery so far'");
@@ -494,7 +507,7 @@ class AccessPointPlannerTest {
                 "p: LH(xs: Boolean[*]|" + rows + "->filter(t|($t.ID > 1)->in($xs)))");
         refused(TypeInferenceException.class, "in the access point 't::Desk.p': its function returns Integer, not a relation",
                 "p: LH(|1 + 1)");
-        refused(IllegalArgumentException.class, "the access point t::Desk.p has two columns that are one name to a database, ID"
+        refused(TypeInferenceException.class, "the access point t::Desk.p has two columns that are one name to a database, ID"
                 + " and id", "p: LH(|" + rows + "->select(~[ID])->extend(~[id: t|$t.ID]))");
         refused(IllegalArgumentException.class, "the access points t::Desk.p and t::Desk.P would be deployed under one name,"
                 + " t__Desk.P", "p: LH(|" + rows + "), P: LH(|" + rows + ")");
