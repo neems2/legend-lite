@@ -296,7 +296,8 @@ Small pull requests, tier 2, each useful alone. The average on Snowflake is one 
 5. DataCube over the lakehouse on Postgres through lite's warehouse, reading only.
 6. Snowflake through lite's server, as the person whose token each request carries.
 7. A load, a refresh and a deploy on a DuckDB file through lite's server. Such a file has no users of its own, so who
-   may is put to the user first.
+   may is put to the user first. (2026-12-26: `2026-12-26-one-duckdb-many-people.md` is that page, and takes this step's
+   place.)
 
 The sign-in facts are from Snowflake's documents, read 2026-12-26: programmatic access tokens, Snowflake OAuth for
 custom clients, External OAuth, the SQL API's responses and its several statements in a request, and what a warehouse
