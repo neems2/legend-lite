@@ -64,6 +64,9 @@ describe("a deployment's commands through lite's server", () => {
     const empty = 'the snapshot of STOCK is empty: say that it may be (--may-be-empty STOCK)';
     const raised = await refusal(run(inTurn([200, {}], [422, { kind: 'data', message: empty, raise: 'snapshotEmpty' }]).server));
     assert.deepEqual([raised.message, raised.kind, raised.operands], [empty, 'SNAPSHOT_EMPTY', [{ string: 'STOCK' }]]);
+    const file = "the file 'stock.csv' is empty: say that it may be (--may-be-empty STOCK)";
+    const told = await refusal(run(inTurn([200, {}], [422, { kind: 'data', message: file, raise: 'fileEmpty' }]).server));
+    assert.deepEqual([told.message, told.kind, told.operands], [file, 'FILE_EMPTY', [{ string: 'stock.csv' }, { string: 'STOCK' }]]);
     assert.equal((await refusal(run(inTurn([200, {}], [422, { kind: 'data', message: 'ERROR: permission denied for table stock' }]).server))).message,
       'ERROR: permission denied for table stock');
     // no answer, something between them that gave up, and a server whose database was lost: the command may have landed
