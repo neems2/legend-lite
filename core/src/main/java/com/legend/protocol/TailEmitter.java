@@ -1029,10 +1029,10 @@ final class TailEmitter {
             }
             b.append(",\"id\":");
             ProtocolEmitter.str(b, v.id());
-            b.append(",\"position\":{\"x\":").append(Double.toString(v.x()))
-                    .append(",\"y\":").append(Double.toString(v.y()))
-                    .append("},\"rectangle\":{\"height\":").append(Double.toString(v.height()))
-                    .append(",\"width\":").append(Double.toString(v.width()))
+            b.append(",\"position\":{\"x\":").append(ProtocolEmitter.floatText(v.x()))
+                    .append(",\"y\":").append(ProtocolEmitter.floatText(v.y()))
+                    .append("},\"rectangle\":{\"height\":").append(ProtocolEmitter.floatText(v.height()))
+                    .append(",\"width\":").append(ProtocolEmitter.floatText(v.width()))
                     .append("},\"sourceInformation\":");
             ProtocolEmitter.srcInfo(b, v.sourceInformation());
             b.append('}');
@@ -1087,8 +1087,8 @@ final class TailEmitter {
             if (i > 0) {
                 b.append(',');
             }
-            b.append("{\"x\":").append(Double.toString(points.get(i).x()))
-                    .append(",\"y\":").append(Double.toString(points.get(i).y()))
+            b.append("{\"x\":").append(ProtocolEmitter.floatText(points.get(i).x()))
+                    .append(",\"y\":").append(ProtocolEmitter.floatText(points.get(i).y()))
                     .append('}');
         }
         b.append("]}");

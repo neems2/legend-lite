@@ -389,7 +389,7 @@ floatNumberProperty	org.finos.legend.engine.protocol.store.elasticsearch.v7.spec
 floatRangeProperty	org.finos.legend.engine.protocol.store.elasticsearch.v7.specification.types.mapping.FloatRangeProperty	UNCOVERED
 floatType	org.finos.legend.engine.protocol.deephaven.metamodel.type.FloatType	COVERED
 floatTypeValue	org.finos.legend.engine.protocol.mongodb.schema.metamodel.aggregation.FloatTypeValue	UNCOVERED
-floatValue	org.finos.legend.engine.protocol.graphQL.metamodel.value.FloatValue	UNCOVERED
+floatValue	org.finos.legend.engine.protocol.graphQL.metamodel.value.FloatValue	COVERED
 formatMetricAggregationBase	org.finos.legend.engine.protocol.store.elasticsearch.v7.specification.types.aggregations.FormatMetricAggregationBase	UNCOVERED
 formattableMetricAggregation	org.finos.legend.engine.protocol.store.elasticsearch.v7.specification.types.aggregations.FormattableMetricAggregation	UNCOVERED
 fragmentDefinition	org.finos.legend.engine.protocol.graphQL.metamodel.executable.FragmentDefinition	UNCOVERED

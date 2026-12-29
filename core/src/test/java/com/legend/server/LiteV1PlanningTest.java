@@ -100,11 +100,24 @@ class LiteV1PlanningTest {
     }
 
     @Test
-    @DisplayName("model/elements: a number JSON cannot carry is refused, never answered as text that is no JSON")
-    void modelElementsOfANumberJsonCannotCarry() {
-        for (String model : List.of("function demo::huge(): Float[1]\n{\n  1.0e400\n}\n",
-                "###Relational\nDatabase demo::D ( Table T (id INT PRIMARY KEY) Filter huge(T.id = 1.0e400) )\n")) {
-            refused(call("model/elements", request("model", model)), "internal", 500, "Infinity where a JSON value belongs");
+    @DisplayName("model/elements: a number JSON has no form for is answered as legend-engine writes it, in JSON")
+    void modelElementsOfANumberJsonHasNoFormFor() {
+        String[][] cases = {
+                {"function demo::huge(): Float[1]\n{\n  1.0e400\n}\n", "\"value\":\"Infinity\""},
+                {"###Relational\nDatabase demo::D ( Table T (id INT PRIMARY KEY) Filter huge(T.id = -1.0e400) )\n",
+                        "\"value\":\"-Infinity\""},
+                {"function demo::asked(): Any[*]\n{\n  #GQL{ query { hero(f: 1.0e400) { name } } }#\n}\n",
+                        "\"value\":\"Infinity\""},
+                {"###Persistence\nPersistenceContext demo::C\n{\n  persistence: demo::P;\n  platform: AwsGlue\n  #{\n"
+                        + "    dataProcessingUnits: 007;\n  }#;\n}\n", "\"dataProcessingUnits\":7"},
+        };
+        for (String[] c : cases) {
+            LiteV1Api.Answer a = call("model/elements", request("model", c[0]));
+            assertEquals(200, a.status(), a.json());
+            assertTrue(Json.toCompact(Json.parseObject(a.json())).contains(c[1]), a.json());
+            // with its positions, as a model's JSON is asked for by an editor: the same value, in JSON
+            String positioned = com.legend.door.Parse.documentJson(c[0], true);
+            assertTrue(Json.toCompact(Json.parseObject(positioned)).contains(c[1]), positioned);
         }
     }
 
