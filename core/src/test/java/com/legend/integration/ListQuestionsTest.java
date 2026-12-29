@@ -1,0 +1,227 @@
+// Copyright 2026 Legend Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+package com.legend.integration;
+
+import static com.legend.testbackend.Fixture.cells;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.legend.Compiler;
+import com.legend.exec.Sessions;
+import com.legend.testbackend.Fixture;
+import com.legend.testing.LaneFloor;
+import com.legend.testing.Lean;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+/** What a query asks of the things a person has several of, or may have none of, is asked of all of that person's
+ *  together: one answer for each person, whatever steps the list is made by (the register's {@code question-of-a-list}).
+ *  Every expected answer is Pure's, worked out by hand from {@link #ROWS}. */
+@org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
+class ListQuestionsTest {
+
+    private static final String MODEL = """
+            Class m::P { id: Integer[1]; n: String[1]; nick: String[0..1]; age: Integer[1]; home: m::H[0..1]; }
+            Class m::H { city: String[1]; }
+            Class m::R { nm: String[1]; }
+            Class m::Pet { pn: String[1]; w: Integer[1]; }
+            Class m::T { t: String[1]; }
+            Association m::Boss { boss: m::P[0..1]; staff: m::P[*]; }
+            Association m::Pets { pets: m::Pet[*]; owner: m::P[0..1]; }
+            Association m::Tags { tags: m::T[*]; of: m::P[0..1]; }
+            Association m::Rooms { rooms: m::R[*]; in: m::H[0..1]; }
+            ###Relational
+            Database m::DB
+            (
+                Table PERSON (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), NICK VARCHAR(20), AGE INTEGER, BOSS INTEGER, CITY VARCHAR(20), HID INTEGER)
+                Table PET (ID INTEGER PRIMARY KEY, PID INTEGER, PN VARCHAR(20), W INTEGER)
+                Table TAGS (ID INTEGER PRIMARY KEY, PID INTEGER, T VARCHAR(20))
+                Table ROOM (ID INTEGER PRIMARY KEY, HID INTEGER, NM VARCHAR(20))
+                Join Boss (PERSON.BOSS = {target}.ID)
+                Join Pets (PERSON.ID = PET.PID)
+                Join Tags (PERSON.ID = TAGS.PID)
+                Join Rooms (PERSON.HID = ROOM.HID)
+            )
+            ###Mapping
+            Mapping m::M
+            (
+                *m::P: Relational
+                {
+                    ~mainTable [m::DB] PERSON
+                    id: [m::DB] PERSON.ID, n: [m::DB] PERSON.NAME, nick: [m::DB] PERSON.NICK, age: [m::DB] PERSON.AGE,
+                    home ( city: [m::DB] PERSON.CITY, rooms: [m::DB] @Rooms ),
+                    boss: [m::DB] @Boss, pets: [m::DB] @Pets, tags: [m::DB] @Tags
+                }
+                *m::Pet: Relational { ~mainTable [m::DB] PET pn: [m::DB] PET.PN, w: [m::DB] PET.W }
+                *m::T: Relational { ~mainTable [m::DB] TAGS t: [m::DB] TAGS.T }
+                *m::R: Relational { ~mainTable [m::DB] ROOM nm: [m::DB] ROOM.NM }
+            )
+            ###Connection
+            RelationalDatabaseConnection m::Conn { store: m::DB; type: DuckDB; specification: DuckDB { path: ''; }; auth: Test; }
+            ###Runtime
+            Runtime m::RT { mappings: [m::M]; connections: [m::DB: [c: m::Conn]]; }
+            """;
+
+    /** Ann has no nick and no boss, Cid no pets, and Dan two pets of one name; Bob's boss is Ann, Cid's and Dan's Bob. */
+    private static final Map<String, List<List<String>>> ROWS = Map.of(
+            "PERSON", List.of(cells(1, "Ann", null, 30, null, "a", 10), cells(2, "Bob", "bo", 40, 1, "b", 20),
+                    cells(3, "Cid", "ci", 50, 2, "a", 30), cells(4, "Dan", "da", 20, 2, "b", null)),
+            "PET", List.of(cells(1, 1, "rex", 5), cells(2, 1, "tom", 2), cells(3, 1, "zed", 9), cells(4, 2, "kit", 4),
+                    cells(5, 4, "kit", 4), cells(6, 4, "kit", 4)),
+            "TAGS", List.of(cells(1, 1, "x"), cells(2, 1, "y"), cells(3, 2, "z")),
+            "ROOM", List.of(cells(1, 10, "hall"), cells(2, 10, "loft"), cells(3, 20, "den")));
+
+    private static Sessions.Session connection;
+
+    @BeforeAll
+    static void rows() {
+        connection = LaneFloor.backend().openSession();
+        try (Fixture st = Fixture.on(connection)) {
+            st.seed(Compiler.parseModel(MODEL).elements(), ROWS);
+        }
+    }
+
+    @AfterAll
+    static void close() {
+        connection.close();
+    }
+
+    // ---- a step that picks some of a list picks them for each person ----
+
+    @Test
+    void theFirstOfWhatAFilterLeaves() {
+        List<String> pets = each("$x.pets->filter(t|$t.pn != 'rex')->first().pn");
+        assertEquals(4, pets.size(), () -> "one answer a person: " + pets);
+        assertTrue(List.of("Ann tom", "Ann zed").contains(pets.get(0)), pets::toString);
+        assertEquals(List.of("Bob kit", "Cid null", "Dan kit"), pets.subList(1, 4));
+    }
+
+    @Test
+    void theFirstOfAPersonsPets() {
+        List<String> pets = each("$x.pets->first().pn");
+        assertEquals(4, pets.size(), () -> "one answer a person: " + pets);
+        assertEquals(List.of("Bob kit", "Cid null", "Dan kit"), pets.subList(1, 4));
+    }
+
+    @Test
+    void theFirstOfTheirNames() {
+        List<String> pets = each("$x.pets.pn->first()");
+        assertEquals(4, pets.size(), () -> "one answer a person: " + pets);
+        assertEquals(List.of("Bob kit", "Cid null", "Dan kit"), pets.subList(1, 4));
+    }
+
+    @Test
+    void takingOneTakesOneOfEachPersons() {
+        assertEquals(List.of("Ann x", "Bob z", "Cid null", "Dan null"), each("$x.tags.t->sort()->take(1)"));
+    }
+
+    @Test
+    void allButTheFirstIsNoneOfOne() {
+        assertEquals(List.of("Ann false", "Bob true", "Cid true", "Dan false"),
+                each("$x.pets.pn->sort()->tail()->isEmpty()"));
+        assertEquals(List.of("Ann false", "Bob true", "Cid true", "Dan false"),
+                each("$x.pets.pn->sort()->init()->isEmpty()"));
+    }
+
+    @Test
+    void theSameNameTwiceIsOneName() {
+        assertEquals(List.of("Ann rex", "Ann tom", "Ann zed", "Bob kit", "Cid null", "Dan kit"),
+                each("$x.pets.pn->distinct()"));
+    }
+
+    @Test
+    void petsOfOneNameAreStillTwoPets() {
+        assertEquals(List.of("Ann 1", "Ann 1", "Ann 1", "Bob 1", "Cid null", "Dan 1", "Dan 1"),
+                each("$x.pets->distinct()->map(t|1)"));
+    }
+
+    // ---- a list that is there only for some ----
+
+    @Test
+    void aListReadBehindAFilteredObject() {
+        assertEquals(List.of("Ann null", "Bob null", "Cid den", "Dan den"),
+                each("$x.boss.home->filter(h|$h.city != 'a').rooms.nm"));
+    }
+
+    @Test
+    void aListOfThePersonWhereAFilterKeepsThem() {
+        assertEquals(List.of("Ann null", "Bob z", "Cid null", "Dan null"),
+                each("$x->filter(y|$y.age > 35).tags.t"));
+        assertEquals(List.of("Ann 0", "Bob 1", "Cid 0", "Dan 0"),
+                each("$x->filter(y|$y.age > 35).tags.t->size()"));
+    }
+
+    @Test
+    void aListOneBranchOfAnIfGives() {
+        assertEquals(List.of("Ann true", "Bob false", "Cid true", "Dan false"),
+                each("if($x.id > 1, |$x.pets.pn, |[])->isEmpty()"));
+    }
+
+    @Test
+    void aListForEachNickThereIs() {
+        assertEquals(List.of("Ann false", "Bob true", "Cid false", "Dan false"),
+                each("$x.nick->map(n|$x.tags.t)->isNotEmpty()"));
+    }
+
+    @Test
+    void valuesPutBesideAList() {
+        assertEquals(List.of("Ann x,y,z", "Bob z,z", "Cid z", "Dan z"),
+                each("$x.tags.t->concatenate('z')->joinStrings(',')"));
+        assertEquals(List.of("Ann x,y", "Bob bo,z", "Cid ci", "Dan da"),
+                each("$x.nick->concatenate($x.tags.t)->joinStrings(',')"));
+    }
+
+    // ---- nobody's list is a list with nothing in it, not an unknown ----
+
+    @Test
+    void whetherAnyOfNoTagsIsX() {
+        assertEquals(List.of("Ann true", "Bob false", "Cid false", "Dan false"),
+                each("$x.tags.t->map(t|$t == 'x')->or()"));
+    }
+
+    @Test
+    void nobodysPetIsNotRex() {
+        List<String> everyone = List.of("Ann", "Bob", "Cid", "Dan");
+        assertEquals(everyone, kept("!($x.pets->filter(t|$t.w > 100).pn == 'rex')"));
+        assertEquals(everyone, kept("$x.pets->filter(t|$t.w > 100).pn != 'rex'"));
+        assertEquals(kept("!($x.pets.pn == 'rex')"), kept("($x.pets.pn == 'rex') == false"));
+        assertTrue(kept("($x.pets.pn == 'rex') == false").contains("Cid"));
+    }
+
+    @Test
+    void theNicksOfPeopleWithoutOneAreNone() {
+        assertEquals("[[true]]", answer("m::P.all()->filter(x|$x.nick->isEmpty()).nick->isEmpty()"));
+    }
+
+    // (what a sum of nothing is over tables is legend-engine's null, not Pure's 0)
+    @Test
+    void theirWeightsTogether() {
+        assertEquals(List.of("Ann 16", "Bob 4", "Cid null", "Dan 8"), each("$x.pets.w->sum()"));
+    }
+
+    @Test
+    void twoTagsAreNotOne() {
+        assertThrows(RuntimeException.class, () -> each("$x.tags.t->toOne()"));
+    }
+
+    /** What {@code value} is of each person, a row a line, by name. */
+    private static List<String> each(String value) {
+        return Lean.run(MODEL, "|m::P.all()->project(~[n: x|$x.n, r: x|" + value + "])", "m::RT", connection).rows()
+                .stream().map(r -> r.get(0) + " " + r.get(1)).sorted().toList();
+    }
+
+    /** The people {@code condition} holds of, by name. */
+    private static List<String> kept(String condition) {
+        return Lean.run(MODEL, "|m::P.all()->filter(x|" + condition + ")->project(~[n: x|$x.n])", "m::RT", connection)
+                .rows().stream().map(r -> String.valueOf(r.get(0))).sorted().toList();
+    }
+
+    private static String answer(String query) {
+        return Lean.run(MODEL, "|" + query, "m::RT", connection).rows().toString();
+    }
+}
