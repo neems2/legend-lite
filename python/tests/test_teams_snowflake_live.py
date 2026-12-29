@@ -78,3 +78,8 @@ class OnAnAccount(teams.Teams):
                 asked(c, f"GRANT SELECT ON VIEW {schema}.{view} TO {role}")
             for function in functions:
                 asked(c, f"GRANT USAGE ON FUNCTION {schema}.{function}(VARCHAR) TO {role}")
+
+    def give_past(self, team, product, function, to):
+        with contextlib.closing(opens()) as c:
+            its = f"{self.own}{product.replace('::', '__')}.{function}(TIMESTAMP_NTZ)"
+            asked(c, f'GRANT USAGE ON FUNCTION {its} TO ROLE "{self.theirs[0]}"')

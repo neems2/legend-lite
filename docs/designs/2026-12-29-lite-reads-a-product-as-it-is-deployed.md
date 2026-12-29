@@ -44,6 +44,8 @@ So whoever uses a product in DataCube or Python must be given the raw tables too
     reads every dataset through `latest()`; over any other product it is refused at every date. A past date, a range and every
     version are refused: no date can be asked inside a view.
   - A class with a business date, read from a product, is refused at every date, `%latest` too, for the same reason.
+  - *Amended 2026-12-29:* both are answered again, a range of processing dates apart: a deploy makes a second function of each
+    access point, which gives its past (`2026-12-29-data-products-are-the-public-interface.md`, "Asking a product for its past").
   - An error raised inside a product keeps its words and loses its kind (`DIVIDE_BY_ZERO`).
   - A Decimal from a function that takes one is longer: 18 digits after the point on Snowflake (`5000000000.000000000000000000`),
     and on Postgres what the calculation gives. The value is the same.
@@ -53,8 +55,8 @@ So whoever uses a product in DataCube or Python must be given the raw tables too
 - Postgres, with every pull request: a person given the product alone reads each kind of access point through lite, by the
   command line's server and by Python, with the answers of one who has the tables; is refused an ingest's table; and is
   refused by name before the deploy.
-- Snowflake: that the SQL sent names the view alone, and gives the same rows. We have one user there, so no person with the
-  product alone can be tried.
+- Snowflake: that the SQL sent names the view alone, and gives the same rows. *Amended 2026-12-29:* a person with the product
+  alone was tried there by hand, with a second role of the test's own sign-in; no test does it yet.
 - The trial's scripts again, whose "consumer" is refused today.
 
 ## What it rests on

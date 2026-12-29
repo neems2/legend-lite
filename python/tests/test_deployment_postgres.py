@@ -117,7 +117,7 @@ class ALoadOnPostgres(OnPostgres):
         with self.assertRaisesRegex(
             Exception,
             r"feed::desk.trades \(feed__desk.trades\) is not there as this model has it: deploy "
-            rf'{DEPLOYMENT} first. The database says: relation "feed__desk.trades" does not exist',
+            rf'{DEPLOYMENT} first, and read what its answer says of it. The database says: relation "feed__desk.trades" does not exist',
         ):
             theirs(trades)
 

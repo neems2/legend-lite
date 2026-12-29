@@ -278,7 +278,7 @@ abstract class DeployedAccessPoints {
 
         /** {@code edits}: what is changed in the model's text. */
         Project(Db database, String points, @com.legend.base.Nullable String side, java.util.function.UnaryOperator<String> edits) {
-            ingests = List.of("Trades", "Ticks", "Positions", "Every", "Sums", "Fills", "Marks").stream().filter(i -> i.equals("Fills")
+            ingests = List.of("Trades", "Ticks", "Positions", "Holdings", "Totals", "Every", "Sums", "Fills", "Marks").stream().filter(i -> i.equals("Fills")
                     || i.equals("Marks") || (points + side).contains("::" + i + ".")).toList();
             ctx = Compiler.compileModel(edits.apply("""
                     ###Lakehouse
@@ -290,6 +290,12 @@ abstract class DeployedAccessPoints {
                     Ingest %1$s::Positions Delta<CSV(parseHeader=true, quoteCharacter='"')> businessTemporalField=AS_OF
                       writeMode=BatchMilestonedBusinessTemporal %2$s
                     [ POSITION( ID: Varchar(12)[1], AS_OF: StrictDate[1], QTY: Int ) pk=[ ID ]; ]
+                    Ingest %1$s::Holdings Delta<CSV(parseHeader=true, quoteCharacter='"')> businessTemporalField=AS_OF
+                      deleteIndicator=DeleteIndicator(deleteField='GONE', deleteValues=['Y'])
+                      writeMode=BatchMilestonedBusinessTemporal %2$s
+                    [ HOLDING( ID: Varchar(12)[1], AS_OF: StrictDate[1], QTY: Int ) pk=[ ID ]; ]
+                    Ingest %1$s::Totals writeMode=BatchMilestoned %2$s
+                    [ TOTAL( |#I{%1$s::Holdings.HOLDING}#->latest()->groupBy(~[ID], ~[N: x|$x.QTY : y|$y->count()]) ) pk=[ ID ]; ]
                     Ingest %1$s::Every Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned %2$s
                     [ EVERY( ID: Varchar(20)[1], 'Free Text': String, N: BigInt, I: Int, S: SmallInt, T: TinyInt, F: Float4,
                         D: Double, P: Decimal(10,2), Q: Numeric(12,3), AT: Timestamp, DAY: StrictDate, OK: Boolean, DOC: Variant )
@@ -424,15 +430,24 @@ abstract class DeployedAccessPoints {
 
         /** {@code rows} landed as the next batch of {@code ingest}, whose one dataset is {@code dataset}. */
         void load(String ingest, String dataset, String rows) throws IOException {
+            Path file = Files.writeString(dir.resolve(dataset + "-" + ++files + ".csv"), rows);
+            DataRef ref = DataStores.reference(file, DataRef.Csv.DEFAULT);
+            land(HistoryPlanner.load(ctx, deployment(), database.own() + "::" + ingest, Map.of(dataset,
+                    new DeploymentCommand.DatasetFile.Handed(ref)), Set.of(), null), Map.of(ref.digest(), file));
+        }
+
+        /** The views of {@code ingest} refreshed. */
+        void refresh(String ingest) throws IOException {
+            land(HistoryPlanner.refresh(ctx, deployment(), database.own() + "::" + ingest, Set.of()), Map.of());
+        }
+
+        private void land(ExecutionPlan plan, Map<String, Path> of) throws IOException {
             if (!tables) {
                 deploy(database.own() + "::Tables");
                 tables = true;
             }
-            Path file = Files.writeString(dir.resolve(dataset + "-" + ++files + ".csv"), rows);
-            DataRef ref = DataStores.reference(file, DataRef.Csv.DEFAULT);
-            ProductRun.run(HistoryPlanner.load(ctx, deployment(), database.own() + "::" + ingest, Map.of(dataset,
-                    new DeploymentCommand.DatasetFile.Handed(ref)), Set.of(), null), DataStores.files(Map.of(ref.digest(), file)),
-                    new SignIn.Environment(environment()), new Output.Csv(new StringWriter()), UUID.randomUUID(), new RunControl());
+            ProductRun.run(plan, DataStores.files(of), new SignIn.Environment(environment()), new Output.Csv(new StringWriter()),
+                    UUID.randomUUID(), new RunControl());
         }
 
         /** The sums worked out again of the trades landed. */
@@ -484,7 +499,7 @@ abstract class DeployedAccessPoints {
             return inOrder(rows.stream().map(r -> r.replaceAll("(\\.\\d*?)0+(?=,|$)", "$1").replaceAll("\\.(?=,|$)", "")).toList());
         }
 
-        private List<String> query(String deployment, String query) throws IOException {
+        List<String> query(String deployment, String query) throws IOException {
             return query(ctx, deployment, query);
         }
 
@@ -529,9 +544,16 @@ abstract class DeployedAccessPoints {
         }
     }
 
-    static final String[] FIRST_SAID = {"%1$s::desk.trades,%1$s__desk.trades,view", "%1$s::desk.at,%1$s__desk.at,function",
-        "%1$s::desk.every,%1$s__desk.every,function", "%1$s::desk.old,%1$s__desk.old,view",
-        "%1$s::desk.plain,%1$s__desk.plain,view", "%1$s::desk.ticking,,left out: its target is deephaven"};
+    /** Each with the function that reads its past, or why there is none. */
+    static final String[] FIRST_SAID = {"%1$s::desk.trades,%1$s__desk.trades,view,\"none: its query asks for today's date or the"
+                + " time, and those are of the reading, not of a time before it\"", dated("at", "function"),
+        dated("every", "function"), dated("old", "view"), dated("plain", "view"),
+        "%1$s::desk.ticking,,left out: its target is deephaven,"};
+
+    /** What a deploy says of the access point {@code id}, a {@code kind}, that is read as of a time too. */
+    static String dated(String id, String kind) {
+        return "%1$s::desk." + id + ",%1$s__desk." + id + "," + kind + ",%1$s__desk." + id + "_as_of";
+    }
 
     // ---- the cases
 
@@ -592,7 +614,7 @@ abstract class DeployedAccessPoints {
         for (String told : List.of("2026-11-01,100", "2026-12-01,150", "2026-11-15,120")) {
             p.load("Positions", "POSITION", "ID,AS_OF,QTY\nP1," + told + "\n");
         }
-        assertEquals(p.lines("%1$s::desk.positionson,%1$s__desk.positionson,function"), p.deploy());
+        assertEquals(p.lines(dated("positionson", "function")), p.deploy());
         Map<String, List<String>> held = Map.of("2026-10-31", List.of(), "2026-11-10", List.of("P1,100"), "2026-11-15",
                 List.of("P1,120"), "2026-11-25", List.of("P1,120"), "2026-12-01", List.of("P1,150"));
         held.forEach((day, rows) -> {
@@ -867,31 +889,26 @@ abstract class DeployedAccessPoints {
         };
     }
 
-    /** A class with a date over a data product is answered at {@code %latest} where the product gives what is known now, a
-     *  row that a later batch closed or changed among those it leaves out; and refused over one that gives every version. */
+    /** A class with a date over a data product is answered at {@code %latest} by what is known now, a row that a later batch
+     *  closed or changed among those it leaves out: where the product gives what is known now, and where it gives every
+     *  version. */
     @Test
-    void aClassAskedAtTheLatestDateReadsAProductThatGivesWhatIsKnownNow() throws Exception {
+    void aClassAskedAtTheLatestDateReadsWhatIsKnownNow() throws Exception {
         Project p = new Project(database(), FIRST + ", versions: LH(|#I{%1$s::Trades.TRADE}#->select(~[ID, VENUE]))");
         p.load(TRADES);
         p.load(TRADES.replace("1,XLON", "1,XPAR").replaceAll("(?m)^3,.*\n", ""));
         p.deploy();
         String own = p.database.own();
-        String asked = ")->project(~[id: x|$x.id, venue: x|$x.venue])->withMapping(" + own + "::OfProduct)";
-        String now = "|" + own + "::ShownOn.all(%latest" + asked;
-        assertEquals(List.of("1,XPAR", "2,XNYS"), inOrder(p.query(now)));
-        assertEquals(List.of("1,XPAR", "2,XNYS"), inOrder(p.onItsTables(now)));
-        String versions = "|" + own + "::VersionOn.all(%latest" + asked;
-        assertEquals(List.of("1,XPAR", "2,XNYS"), inOrder(p.onItsTables(versions)));
-        for (String refused : List.of(versions, now.replace("%latest", "%2026-12-24"), now.replace("%latest", "%2026-12-01, %2026-12-24"))) {
-            String said = String.valueOf(assertThrows(com.legend.error.NotImplementedException.class, () -> p.query(refused), refused)
-                    .getMessage());
-            assertTrue(said.startsWith("a class with a date is not read yet from " + own + "::Desk."), said);
+        for (String asked : List.of("ShownOn", "VersionOn")) {
+            assertEquals(List.of("1,XPAR", "2,XNYS"), inOrder(p.query("|" + own + "::" + asked + ".all(%latest)->project(~[id: x|$x.id,"
+                    + " venue: x|$x.venue])->withMapping(" + own + "::OfProduct)")), asked);
         }
+        assertEquals(List.of("1,XLON", "1,XPAR", "2,XNYS", "3,"), inOrder(p.query("|#P{" + p.point("versions") + "}#->distinct()")));
     }
 
     /** What a dated class's row asks of the dated rows it leads to is asked of those of the date it is read at, a row that a
-     *  later batch corrected, moved or deleted not among them: of datasets, and of data products that give what is known now,
-     *  where a view is asked. Every version of a product's rows is still refused. */
+     *  later batch corrected, moved or deleted not among them, and at a past date as it was then: of datasets, and of data
+     *  products. */
     @Test
     void whatADatedRowAsksOfOthersIsAskedOfThoseOfItsDate() throws Exception {
         Project p = new Project(database(), "held: LH(|#I{%1$s::Marks.MARK}#->latest()->select(~[KEY])),"
@@ -905,6 +922,8 @@ abstract class DeployedAccessPoints {
         // the first corrected, the third deleted, the fourth another's
         p.load("Fills", "FILL", fills.formatted("1" + row.formatted("AAA", "11") + "2" + row.formatted("AAA", "20") + "4"
                 + row.formatted("AAA", "7")));
+        p.ended("MARK", "2026-11-02 09:00:00");
+        p.ended("FILL", "2026-11-02 09:00:00", "2026-12-05 09:00:00");
         p.deploy();
         String own = p.database.own();
         Map<String, List<String>> asked = new java.util.LinkedHashMap<>();
@@ -924,32 +943,41 @@ abstract class DeployedAccessPoints {
         asked.put("->map(x|$x.parts)->project(~[id: x|$x.id, qty: x|$x.qty])", List.of(",", ",", "1,11", "2,20", "4,7"));
         asked.put("->limit(3)->map(x|$x.parts)->project(~[id: x|$x.id, qty: x|$x.qty])", List.of(",", ",", "1,11", "2,20", "4,7"));
         asked.put("->project(~[key: x|$x.key, qty: x|$x.parts.qty])", List.of("AAA,11", "AAA,20", "AAA,7", "BBB,", "CCC,"));
+        Map<String, List<String>> dated = new java.util.LinkedHashMap<>();
+        asked.forEach((query, rows) -> dated.put("all(%latest)" + query, rows));
+        String then = "all(%2026-12-01)";
+        dated.put(then + "->filter(x|$x.parts->exists(y|$y.qty == 10))->project(~[key: x|$x.key])", List.of("AAA"));
+        dated.put(then + "->filter(x|$x.parts->exists(y|$y.qty == 11))->project(~[key: x|$x.key])", List.of());
+        dated.put(then + "->filter(x|$x.parts->isEmpty())->project(~[key: x|$x.key])", List.of());
+        dated.put(then + "->project(~[key: x|$x.key, n: x|$x.parts->size()])", List.of("AAA,2", "BBB,1", "CCC,1"));
+        dated.put(then + "->filter(x|$x.parts->exists(y|$y.held->exists(z|$z.parts->exists(w|$w.qty == 5))))->project(~[key: x|$x.key])",
+                List.of("BBB"));
+        dated.put(then + "->project(~[key: x|$x.key, qty: x|$x.parts.qty])", List.of("AAA,10", "AAA,20", "BBB,5", "CCC,7"));
+        dated.put(then + "->project(~[key: x|$x.key, n: x|$x.parts(%latest)->size()])", List.of("AAA,3", "BBB,0", "CCC,0"));
+        dated.put(then + "->filter(x|$x.parts(%2026-12-05T09:00:00)->isEmpty())->project(~[key: x|$x.key])", List.of("BBB", "CCC"));
+        dated.put("all(%latest)->project(~[key: x|$x.key, n: x|$x.parts(%2026-12-01)->size()])", List.of("AAA,2", "BBB,1", "CCC,1"));
+        dated.put("all(%2026-11-01)->project(~[key: x|$x.key, n: x|$x.parts(%latest)->size()])", List.of());
+        dated.put("allVersions()->project(~[key: x|$x.key])", List.of("AAA", "BBB", "CCC"));
         List<String> wrong = new java.util.ArrayList<>();
-        asked.forEach((query, rows) -> {
-            for (String[] over : new String[][] {{"PartsOfRows", "On"}, {"PartsOfProducts", "Tables"}, {"PartsOfProducts", "On"}}) {
-                String read = "|" + own + "::Held.all(%latest)" + query + "->withMapping(" + own + "::" + over[0] + ")";
+        dated.forEach((query, rows) -> {
+            for (String over : List.of("PartsOfRows on On", "PartsOfProducts on Tables", "PartsOfProducts on On")) {
+                String[] of = over.split(" on ");
                 String got;
                 try {
-                    got = inOrder(p.query(own + "::" + over[1], read)).toString();
+                    got = inOrder(p.query(own + "::" + of[1], "|" + own + "::Held." + query + "->withMapping(" + own + "::" + of[0] + ")")).toString();
                 } catch (Exception e) {
                     got = String.valueOf(e.getMessage());
                 }
                 if (!got.equals(rows.toString())) {
-                    wrong.add(over[0] + " on " + over[1] + " " + query + "\n  is " + got + "\n  not " + rows);
+                    wrong.add(over + " " + query + "\n  is " + got + "\n  not " + rows);
                 }
             }
         });
         assertEquals("", String.join("\n", wrong));
-        for (String every : List.of("allVersions()->project(~[key: x|$x.key])",
-                "all(%latest)->project(~[key: x|$x.key, qty: x|$x.partsAllVersions.qty])",
-                "all(%latest)->filter(x|$x.partsAllVersions->exists(y|$y.qty == 10))->project(~[key: x|$x.key])",
-                "all(%latest)->filter(x|$x.partsAllVersions->isEmpty())->project(~[key: x|$x.key])",
-                "all(%latest)->project(~[key: x|$x.key, n: x|$x.partsAllVersions->size()])",
-                "all(%latest)->limit(3)->map(x|$x.partsAllVersions)->project(~[qty: x|$x.qty])",
-                "all(%latest)->filter(x|$x.parts(%2026-12-24)->isEmpty())->project(~[key: x|$x.key])")) {
-            String said = String.valueOf(assertThrows(com.legend.error.NotImplementedException.class, () -> p.query("|" + own
-                    + "::Held." + every + "->withMapping(" + own + "::PartsOfProducts)"), every).getMessage());
-            assertTrue(said.startsWith("a class with a date is not read yet from " + own + "::Desk."), said);
+        // every version that a product gives is every row of its own, and what it gives is what is known now
+        for (String where : List.of("Tables", "On")) {
+            assertEquals(List.of("AAA,11", "AAA,20", "AAA,7", "BBB,", "CCC,"), inOrder(p.query(own + "::" + where, "|" + own + "::Held.all(%latest)"
+                    + "->project(~[key: x|$x.key, qty: x|$x.partsAllVersions.qty])->withMapping(" + own + "::PartsOfProducts)")), where);
         }
     }
 
@@ -1339,10 +1367,9 @@ abstract class DeployedAccessPoints {
         assertEquals(List.of("1,XLON"), first.read(UTC, "ID, VENUE", called(at, "'XLON'", "DATE '2026-12-24'")));
 
         Project p = new Project(database, SECOND);
-        assertEquals(p.lines("%1$s::desk.trades,%1$s__desk.trades,view", "%1$s::desk.at,%1$s__desk.at,function",
-                "%1$s::desk.every,%1$s__desk.every,function", "%1$s::desk.plain,%1$s__desk.plain,view",
-                "%1$s::desk.ticking,,left out: its target is deephaven", "%1$s::desk.old,%1$s__desk.old,left over view"),
-                p.deploy());
+        assertEquals(p.lines(FIRST_SAID[0], dated("at", "function"), dated("every", "function"), dated("plain", "view"),
+                "%1$s::desk.ticking,,left out: its target is deephaven,", "%1$s::desk.old,%1$s__desk.old,left over view,",
+                "%1$s::desk.old_as_of,%1$s__desk.old_as_of,left over function,"), p.deploy());
         // a view of one more column
         assertEquals(List.of("1,XLON,1"), p.read(UTC, "ID, VENUE, CASE WHEN TWICE = 5 THEN 1 END", p.deployed("trades")
                 + " WHERE ID = 1"));
@@ -1413,13 +1440,19 @@ abstract class DeployedAccessPoints {
             Project changed = new Project(database, "before: LH(|" + TRADE + "->select(~[ID])), " + (its.equals("v")
                     ? change.getKey() + ", " + CALLED : KEPT + ", " + change.getKey()));
             String said = String.valueOf(assertThrows(DataError.class, changed::deploy, change.getKey()).getMessage());
-            assertEquals(("the access point " + p.point(its) + " is deployed as " + p.deployed(its) + change.getValue()
+            // a view's own types are told as it is made, and those of the function that gives its past before that
+            String form = p.deployed(its) + (said.toLowerCase(Locale.ROOT).contains(its + "_as_of, where ") ? "_as_of" : "");
+            assertEquals(("the access point " + p.point(its) + " is deployed as " + form + change.getValue()
                     + ": a deployed data product only gains columns, so leave this one as it is and make the change in a new"
                     + " access point beside it, or, if nobody uses it yet, have " + droppedBy(said) + " run and deploy again:"
                     + " whoever reads it loses it").toLowerCase(Locale.ROOT), said.toLowerCase(Locale.ROOT), change.getKey());
-            assertEquals(List.of("1,XLON,1.5000", "2,XNYS,2.2500", "3,,3.0000"), p.read(UTC, "ID, VENUE, PX", p.deployed("v")));
-            assertEquals(List.of("1,XLON,1.5000"), p.read(UTC, "ID, VENUE, PX", called(p.deployed("f"), "1",
-                    "DATE '2026-01-01'")));
+            for (String view : List.of(p.deployed("v"), called(p.deployed("v_as_of"), NOW))) {
+                assertEquals(List.of("1,XLON,1.5000", "2,XNYS,2.2500", "3,,3.0000"), p.read(UTC, "ID, VENUE, PX", view));
+            }
+            for (String function : List.of(called(p.deployed("f"), "1", "DATE '2026-01-01'"), called(p.deployed("f_as_of"), "1",
+                    "DATE '2026-01-01'", NOW))) {
+                assertEquals(List.of("1,XLON,1.5000"), p.read(UTC, "ID, VENUE, PX", function));
+            }
             assertThrows(DataError.class, () -> p.read(UTC, "ID", p.deployed("before")), change.getKey());
         }
     }
@@ -1447,24 +1480,32 @@ abstract class DeployedAccessPoints {
                 + filtered + "->select(~[PX, VENUE, ID])}), to_function: " + function + ", fewer_called: " + filtered + "->select(~[ID, VENUE])}), other_called: LH(n: Integer[1]|" + TRADE
                 + "->filter(t|$t.ID <= $n)->select(~[ID, VENUE, PX])), to_view: " + less);
         List<String> refused = new ArrayList<>();
+        // each says once what takes away both the access point and its past
         for (String point : List.of("fewer", "to_function", "fewer_called", "other_called", "to_view")) {
             String said = String.valueOf(assertThrows(DataError.class, changed::deploy, point).getMessage());
             assertTrue(said.contains(p.point(point) + " is deployed as "), point + " in: " + said);
             refused.add(droppedBy(said));
-            changed.change(droppedBy(said).replaceAll("<.*>", "NUMBER, DATE").split("; "));
+            assertTrue(droppedBy(said).replace("\"", "").toLowerCase(Locale.ROOT).contains(p.deployed(point + "_as_of")
+                    .replace("\"", "").toLowerCase(Locale.ROOT)), said);
+            String own = point.equals("to_function") ? "" : "NUMBER, DATE";
+            changed.change(droppedBy(said).replaceAll("(?i)(_as_of\"?\\()<[^>]*>", "$1" + own + (own.isEmpty() ? "" : ", ")
+                    + "TIMESTAMP_NTZ").replaceAll("<[^>]*>", own).split("; "));
         }
         assertEquals(7, changed.deploy().size(), refused.toString());
         assertEquals(List.of("1,XLON", "2,XNYS", "3,"), p.read(UTC, "ID, VENUE", p.deployed("fewer")));
         // a column that the model has moved is no change: nobody is asked to take anything away
-        for (String moved : List.of(p.deployed("moved"), called(p.deployed("moved_called"), "3", "DATE '2026-01-01'"))) {
+        for (String moved : List.of(p.deployed("moved"), called(p.deployed("moved_called"), "3", "DATE '2026-01-01'"), called(
+                p.deployed("moved_as_of"), NOW), called(p.deployed("moved_called_as_of"), "3", "DATE '2026-01-01'", NOW))) {
             assertEquals(List.of("1,XLON,1.5000", "2,XNYS,2.2500", "3,,3.0000"), p.read(UTC, "ID, VENUE, PX", moved));
-            assertEquals(keepsPlaces() ? "1" : moved.equals(p.deployed("moved")) ? "XLON" : "1.5000", p.byPlace(moved).stream()
+            assertEquals(keepsPlaces() ? "1" : moved.contains("called") ? "1.5000" : "XLON", p.byPlace(moved).stream()
                     .filter(r -> r.contains("XLON")).findFirst().orElseThrow().getFirst());
         }
         assertEquals(List.of("1,XLON"), p.read(UTC, "ID, VENUE", called(p.deployed("to_function"), "1", "DATE '2026-01-01'")));
         assertEquals(List.of("1,XLON"), p.read(UTC, "ID, VENUE", called(p.deployed("fewer_called"), "1", "DATE '2026-01-01'")));
         assertEquals(List.of("1,XLON"), p.read(UTC, "ID, VENUE", called(p.deployed("other_called"), "1")));
         assertEquals(List.of("1,XLON", "2,XNYS", "3,"), p.read(UTC, "ID, VENUE", p.deployed("to_view")));
+        assertEquals(List.of("1,XLON"), p.read(UTC, "ID, VENUE", called(p.deployed("to_function_as_of"), "1", "DATE '2026-01-01'", NOW)));
+        assertEquals(List.of("1,XLON", "2,XNYS", "3,"), p.read(UTC, "ID, VENUE", called(p.deployed("to_view_as_of"), NOW)));
     }
 
     /** A table that holds rows is given a new column with the view and the function that read it, whoever reads them still
@@ -1537,19 +1578,26 @@ abstract class DeployedAccessPoints {
         return all;
     }
 
-    /** Each access point of {@link #WHOLE}, as {@code p}'s query names it, by what a reader's own SQL calls what is deployed. */
+    /** When a second form is asked for what is known now, in a reader's own SQL. */
+    static final String NOW = "TIMESTAMP '9999-12-31 00:00:00'";
+
+    /** Each access point of {@link #WHOLE} and the past of each, as {@code p}'s query names it, by what a reader's own SQL calls
+     *  what is deployed. */
     Map<String, String> whole(Project p) {
         Map<String, String> asked = new java.util.LinkedHashMap<>();
         for (String id : List.of("trades", "sums", "more", "both")) {
             asked.put(p.deployed(id), "#P{" + p.point(id) + "}#");
             asked.put(called(p.deployed(id + "_to"), "2"), "#P{" + p.point(id) + "_to(2)}#");
+            asked.put(called(p.deployed(id + "_as_of"), NOW), "#P{" + p.point(id) + "_as_of(%latest)}#");
+            asked.put(called(p.deployed(id + "_to_as_of"), "2", NOW), "#P{" + p.point(id) + "_to_as_of(2, %latest)}#");
         }
         return asked;
     }
 
     /** A product that shows a dataset or a materialized view whole grows with it, whatever its text: each column its readers have
      *  keeps its name and its type, and its place where the database can keep it, one it gains comes after them, and one that
-     *  is moved in the model is moved nowhere. Lite reads it by the names, with the model before and the one after. */
+     *  is moved in the model is moved nowhere. Lite reads it by the names, with the model before and the one after. So does what
+     *  gives its past, whose rows of before a column have nothing in it. */
     @Test
     void whatAProductShowsWholeGrowsWithIt() throws Exception {
         Db database = database();
@@ -1597,6 +1645,19 @@ abstract class DeployedAccessPoints {
             assertEquals(List.of("1,XLON,2.5,2.5,1", "2,XNYS,3.5,3.5,1", "3,,4.5,4.5,1"), after.query("|#P{" + after.point("both}#")
                     + "->select(~[ID, VENUE, QTY, MOST, DAYS])->sort(ascending(~ID))"));
         }
+        Project last = models.getLast();
+        last.ended("TRADE", "2026-12-01 00:00:00", "2026-12-02 00:00:00", "2026-12-03 00:00:00", "2026-12-04 00:00:00");
+        Map<String, List<String>> known = Map.of("2026-12-01", List.of("1,XLON,,", "2,XNYS,,"), "2026-12-02", List.of("1,XLON,,FX",
+                "2,XNYS,,FX"), "2026-12-03", List.of("1,XLON,B,FX", "2,XNYS,,FX"), "2026-12-04", List.of("1,XLON,B,FX", "2,XNYS,C,FX"));
+        for (Map.Entry<String, List<String>> then : known.entrySet()) {
+            String at = "(2, %" + then.getKey() + "T12:00:00)}#";
+            assertEquals(then.getValue(), last.query("|#P{" + last.point("trades_to_as_of") + at
+                    + "->select(~[ID, VENUE, BOOK, DESK])->sort(ascending(~ID))"), at);
+            assertEquals(then.getValue(), last.read(UTC, "ID, VENUE, BOOK, DESK", called(last.deployed("trades_to_as_of"), "2",
+                    "TIMESTAMP '" + then.getKey() + " 12:00:00'")), at);
+            assertEquals(List.of("1,XLON", "2,XNYS"), first.query("|#P{" + first.point("trades_to_as_of") + at
+                    + "->select(~[ID, VENUE])->sort(ascending(~ID))"), at);
+        }
     }
 
     /** A model newer than the deploy, whose product reads a column that is not there yet, is told which access point that is of
@@ -1607,14 +1668,16 @@ abstract class DeployedAccessPoints {
         models.getFirst().load(TRADES);
         models.getFirst().deploy();
         Project newer = models.get(1);
-        for (String point : List.of("trades}#", "trades_to(2)}#")) {
+        for (String point : List.of("trades}#", "trades_to(2)}#", "trades_as_of(%latest)}#", "trades_to_as_of(2, %latest)}#")) {
             String asked = "|#P{" + newer.point(point);
             String said = String.valueOf(assertThrows(com.legend.error.DataError.class, () -> newer.query(newer.deployment(), asked
                     + "->select(~[ID, DESK])")).getMessage());
-            assertTrue(said.startsWith(newer.point(point.replaceAll("[(}].*", " "))
-                    .strip() + " (") && said.contains(" is not there as this model has it: deploy "
-                            + newer.deployment() + " first. The database says: ") && said.toUpperCase(Locale.ROOT).contains("DESK"), said);
-            assertEquals(point.startsWith("trades}") ? 3 : 2, newer.query(newer.deployment(), asked + "->select(~[ID])").size());
+            String its = newer.point(point.replaceAll("[(}].*", " ")).strip();
+            assertTrue(said.startsWith(its + " (")
+                    && said.contains(" is not there as this model has it: deploy " + newer.deployment()
+                            + " first, and read what its answer says of it. The database says: ")
+                    && said.toUpperCase(Locale.ROOT).contains("DESK"), said);
+            assertEquals(point.startsWith("trades_to") ? 2 : 3, newer.query(newer.deployment(), asked + "->select(~[ID])").size());
         }
         newer.deploy();
         assertEquals(List.of("1,", "2,"), newer.query("|#P{" + newer.point("trades_to(2)}#") + "->select(~[ID, DESK])->sort(ascending(~ID))"));
@@ -1628,18 +1691,17 @@ abstract class DeployedAccessPoints {
         Db database = database();
         Project first = new Project(database, one, "only: LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID, VENUE]))");
         first.load(TRADES);
-        assertEquals(first.lines("%1$s::desk.one,%1$s__desk.one,view", "%1$s::side.only,%1$s__side.only,view"),
-                first.deploy());
+        assertEquals(first.lines(dated("one", "view"), dated("only", "view").replace("desk", "side")), first.deploy());
         String elsewhere = "only: LH(Deephaven, |#I{%1$s::Trades.TRADE}#->latest()->select(~[ID, VENUE]))";
         Project p = new Project(database, one, elsewhere);
-        assertEquals(p.lines("%1$s::desk.one,%1$s__desk.one,view", "%1$s::side.only,,left out: its target is deephaven",
-                "%1$s::side.only,%1$s__side.only,left over view"), p.deploy());
+        assertEquals(p.lines(dated("one", "view"), "%1$s::side.only,,left out: its target is deephaven,",
+                "%1$s::side.only,%1$s__side.only,left over view,",
+                "%1$s::side.only_as_of,%1$s__side.only_as_of,left over function,"), p.deploy());
         assertEquals(List.of("1,XLON"), p.read(UTC, "ID, VENUE", database.own() + "__side.only WHERE ID = 1"));
 
         Project never = new Project(database(), one, elsewhere);
         never.load(TRADES);
-        assertEquals(never.lines("%1$s::desk.one,%1$s__desk.one,view", "%1$s::side.only,,left out: its target is deephaven"),
-                never.deploy());
+        assertEquals(never.lines(dated("one", "view"), "%1$s::side.only,,left out: its target is deephaven,"), never.deploy());
     }
 
     /** A document and a time of every digit its database keeps are read through a view and a function as lite answers

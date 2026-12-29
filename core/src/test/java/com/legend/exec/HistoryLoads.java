@@ -1017,7 +1017,7 @@ abstract class HistoryLoads {
         List<String> said = new Project(database, List.of(feed), "").deploy().stream().map(l -> l.toLowerCase(
                 java.util.Locale.ROOT)).filter(l -> !l.contains(".batch_")).toList();
         assertEquals(namesOthersTables() ? 1 : 0, said.size(), said.toString());
-        assertTrue(said.stream().allMatch(l -> l.startsWith(",") && l.endsWith(".gone,table of no ingest it deploys")),
+        assertTrue(said.stream().allMatch(l -> l.startsWith(",") && l.endsWith(".gone,table of no ingest it deploys,")),
                 said.toString());
         assertEquals(rows, all.everything());
         assertEquals(lasting, lasting(all));

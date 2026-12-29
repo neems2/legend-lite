@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** {@link DeployedAccessPoints} on the Snowflake account whose properties file the run names ({@code SnowflakeBackend}):
  *  one database for every test, each in schemas of its own. A deploy signs in by itself; a reader is the suite's one
  *  session, its settings put back after each read. */
-class DeployedAccessPointsSnowflakeTest extends DeployedAccessPoints {
+class DeployedAccessPointsSnowflakeTest extends DeployedAccessPointsPast {
 
     private final List<String> made = new ArrayList<>();
 
@@ -67,6 +67,12 @@ class DeployedAccessPointsSnowflakeTest extends DeployedAccessPoints {
     @Override
     boolean offsetsAreConstants() {
         return true;
+    }
+
+    /** {@inheritDoc} Each question takes a second here. */
+    @Override
+    <T> List<T> some(List<T> all) {
+        return List.of(all.get(0), all.get(1), all.getLast());
     }
 
     @Override
@@ -317,7 +323,8 @@ class DeployedAccessPointsSnowflakeTest extends DeployedAccessPoints {
             String said = String.valueOf(org.junit.jupiter.api.Assertions.assertThrows(com.legend.error.DataError.class, () ->
                     p.query("|#P{" + own + "::Desk." + one.getKey())).getMessage());
             assertTrue(said.startsWith(one.getValue() + " is not there as this model has it, or this account may not read it: deploy "
-                    + p.deployment() + " first, or ask for access to it. The database says: SQL compilation error:"), said);
+                    + p.deployment() + " first, and read what its answer says of it, or ask for access to it. The database says: SQL"
+                    + " compilation error:"), said);
         }
         p.deploy();
         ofTheProduct(own).forEach((query, rows) -> {
@@ -354,7 +361,7 @@ class DeployedAccessPointsSnowflakeTest extends DeployedAccessPoints {
                                     new Output.Csv(new java.io.StringWriter()))).getMessage());
                     assertTrue(said.startsWith(own + "::Desk." + read.replaceAll("\\(.*", "") + " (" + own.toUpperCase(Locale.ROOT)
                             + "__DESK.") && said.contains("or this account may not read it: deploy " + p.deployment()
-                            + " first, or ask for access to it. The database says: "), said);
+                            + " first, and read what its answer says of it, or ask for access to it. The database says: "), said);
                 }
             } finally {
                 theirs.executeAll("USE ROLE " + role, "USE SECONDARY ROLES ALL");
@@ -433,7 +440,7 @@ class DeployedAccessPointsSnowflakeTest extends DeployedAccessPoints {
     }
 
     /** A view and a function that ask who reads them are secure ones, which show a reader nothing of what is behind
-     *  them, and no other is. */
+     *  them, and no other is: an access point's past neither, which one that asks who reads it has none of. */
     @org.junit.jupiter.api.Test
     void whatAsksWhoReadsItIsSecure() throws Exception {
         Project p = new Project(database(), ASKING + ", every: LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID]))");
@@ -442,7 +449,7 @@ class DeployedAccessPointsSnowflakeTest extends DeployedAccessPoints {
         String schema = p.database.own().toUpperCase(Locale.ROOT) + "__DESK";
         assertEquals(List.of(List.of("EVERY", "NO"), List.of("MINE", "YES"), List.of("WHO", "YES")), account().texts(
                 "SELECT TABLE_NAME, IS_SECURE FROM INFORMATION_SCHEMA.VIEWS WHERE TABLE_SCHEMA = '" + schema + "' ORDER BY 1"));
-        assertEquals(List.of(List.of("MINE_UP_TO", "YES"), List.of("WHO_UP_TO", "YES")), account().texts(
+        assertEquals(List.of(List.of("EVERY_AS_OF", "NO"), List.of("MINE_UP_TO", "YES"), List.of("WHO_UP_TO", "YES")), account().texts(
                 "SELECT FUNCTION_NAME, IS_SECURE FROM INFORMATION_SCHEMA.FUNCTIONS WHERE FUNCTION_SCHEMA = '" + schema
                         + "' ORDER BY 1"));
     }

@@ -7,6 +7,8 @@ import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedAccessPointRead;
+import com.legend.compiler.spec.typed.TypedAsItStood;
+import com.legend.compiler.spec.typed.TypedCDate;
 import com.legend.compiler.spec.typed.TypedDeployedRead;
 import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedSort;
@@ -47,27 +49,44 @@ public final class AccessPointReads {
      *
      * @param asksItsReader {@link TypedDeployedRead#asksItsReader}
      * @param asKnownNow    {@link TypedDeployedRead#asKnownNow}
+     * @param periods       {@link TypedDeployedRead#periods}
+     * @param days          {@link TypedDeployedRead#days}
+     * @param asksOneDay    {@link TypedDeployedRead#asksOneDay}
      * @param taken         {@link TypedDeployedRead#taken}
+     * @param asOf          {@link TypedDeployedRead#asOf}
      * @param order         the columns it shows that its function sorts by; none where it sorts by none of them
      */
-    public record Deployed(String schema, String name, boolean asksItsReader, boolean asKnownNow, List<SqlType> taken,
-            List<OutputCol> columns, List<TypedSort.TypedSortKey> order) {
+    public record Deployed(String schema, String name, boolean asksItsReader, boolean asKnownNow,
+            TypedDeployedRead.Periods periods, List<String> days, boolean asksOneDay, List<SqlType> taken, List<OutputCol> columns,
+            TypedDeployedRead.AsOf asOf, List<TypedSort.TypedSortKey> order) {
     }
 
     private AccessPointReads() {
     }
 
+    /** The function a deploy makes beside an access point, named {@code name}, which gives its past. */
+    public static TypedDeployedRead.AsOf secondForm(String name, List<SqlType> taken, List<OutputCol> columns) {
+        return new TypedDeployedRead.AsOf(name, null, taken, columns);
+    }
+
+    /** An access point that has no such function, and why. */
+    public static TypedDeployedRead.AsOf noSecondForm(String why) {
+        return new TypedDeployedRead.AsOf(null, why, List.of(), List.of());
+    }
+
     /** {@code read} answered by what {@code deployment} makes for its access point. */
     public static TypedSpec asDeployed(TypedAccessPointRead read, String deployment, Deployed made) {
         TypedSpec its = new TypedDeployedRead(read.product() + "." + read.accessPoint(), deployment, made.schema(), made.name(),
-                made.asksItsReader(), made.asKnownNow(), made.taken(), read.values(), made.columns(), read.info());
+                made.asksItsReader(), made.asKnownNow(), made.periods(), made.days(), made.asksOneDay(), made.taken(), read.values(),
+                made.columns(), made.asOf(), TypedDeployedRead.Asked.NOTHING, read.info());
         return made.order().isEmpty() ? its : new TypedSort(its, made.order(), read.info());
     }
 
     /** {@code read} as one that what lies behind it is not asked of: nothing plans a statement over it. */
     public static TypedSpec elsewhere(TypedAccessPointRead read) {
-        return asDeployed(read, "", new Deployed("", "", false, true, read.values().stream().<SqlType>map(v ->
-                SqlType.Scalar.VARCHAR).toList(), List.of(), List.of()));
+        return asDeployed(read, "", new Deployed("", "", false, true, TypedDeployedRead.Periods.NONE, List.of(), false,
+                read.values().stream().<SqlType>map(v -> SqlType.Scalar.VARCHAR).toList(), List.of(), noSecondForm(
+                        "no deployment deploys it there"), List.of()));
     }
 
     /** The access point's name as a refusal says it: {@code product.accessPoint}. */
@@ -76,13 +95,12 @@ public final class AccessPointReads {
     }
 
     /** The access point {@code read} names, refused by name where {@link #lookup} names a problem. */
-    static Protocol.PLakehouseAccessPoint find(ModelContext ctx, DataProductAccessor read) {
+    static Found find(ModelContext ctx, DataProductAccessor read) {
         Found found = lookup(ctx, read);
-        Protocol.PLakehouseAccessPoint point = found.point();
-        if (point == null) {
+        if (found.point() == null) {
             throw new TypeInferenceException(java.util.Objects.requireNonNull(found.problem()));
         }
-        return point;
+        return found;
     }
 
     /** What is said of {@code name}, {@code what} it is (an access point, a view), that reads itself by {@code path}. */
@@ -91,50 +109,83 @@ public final class AccessPointReads {
                 ? "an " : "a ") + what + "'s function cannot read its own " + what;
     }
 
-    /** What {@link #lookup} found: the access point, or the problem that names why there is none. */
-    public record Found(Protocol.@com.legend.base.Nullable PLakehouseAccessPoint point,
+    /** What {@link #lookup} found: the access point, or the problem that names why there is none; {@code asOf}: whether its
+     *  second form is what was named ({@link DataProductAccessor#AS_OF}). */
+    public record Found(Protocol.@com.legend.base.Nullable PLakehouseAccessPoint point, boolean asOf,
             @com.legend.base.Nullable String problem) {
+        private Found(String problem) {
+            this(null, false, problem);
+        }
     }
 
     /** The access point {@code read} names, looked up the one way a query's read and a deployment's scan
      *  ({@code planner.DataProducts}) both take: an unknown product, an unknown access point (naming the product's), an
      *  id two groups hold (naming both) and another number of values than its function takes (naming its parameters)
-     *  each a problem named. */
+     *  each a problem named. An id the product does not declare, of one it does and {@link DataProductAccessor#AS_OF}, is
+     *  that one's second form. */
     public static Found lookup(ModelContext ctx, DataProductAccessor read) {
         java.util.Optional<DataProductDefinition> product = ctx.findDataProduct(read.product());
         if (product.isEmpty()) {
-            return new Found(null, "#P{" + name(read) + "}# reads the data product " + read.product()
+            return new Found("#P{" + name(read) + "}# reads the data product " + read.product()
                     + ", which the model does not declare");
         }
+        Found itself = named(product.get(), read, read.accessPoint());
+        boolean asOf = itself.point() == null && itself.problem() == null && read.accessPoint().endsWith(
+                DataProductAccessor.AS_OF);
+        Found found = !asOf ? itself : named(product.get(), read, read.accessPoint().substring(0, read.accessPoint().length()
+                - DataProductAccessor.AS_OF.length()));
+        if (found.problem() != null) {
+            return found;
+        }
+        Protocol.PLakehouseAccessPoint point = found.point();
+        if (point == null) {
+            return new Found("the data product " + read.product() + " has no access point '"
+                    + read.accessPoint() + "': its access points are " + ids(product.get()));
+        }
+        List<String> parameters = new ArrayList<>(point.func().parameters().stream().map(Variable::name).toList());
+        int own = parameters.size();
+        int given = read.values().size();
+        if (asOf) {
+            parameters.add(DataProductAccessor.KNOWN_AT);
+            // whether it takes the day its query says, which is not read yet here
+            if (given != own + 1 && given != own + 2) {
+                return new Found("the access point " + name(read) + " takes " + counted(own + 1) + " (" + String.join(", ",
+                        parameters) + "), and " + DataProductAccessor.TRUE_ON + " after them where " + point.id()
+                        + " asks asOf(%latest), and it is read with " + counted(given) + ": it is " + point.id()
+                        + " as it was known at a time, so write a value for each, in brackets after its name");
+            }
+        } else if (own != given) {
+            return new Found("the access point " + name(read) + " takes " + counted(own)
+                    + (parameters.isEmpty() ? "" : " (" + String.join(", ", parameters) + ")") + ", and it is read with "
+                    + counted(given) + ": write a value for each parameter, in brackets after its name");
+        }
+        return new Found(point, asOf, null);
+    }
+
+    private static List<String> ids(DataProductDefinition product) {
+        return product.dataProduct().accessPointGroups().stream().flatMap(g -> g.accessPoints().stream()).map(
+                Protocol.PLakehouseAccessPoint::id).toList();
+    }
+
+    /** {@code product}'s access point {@code id}, which {@code read} names; neither it nor a problem where it has none. */
+    private static Found named(DataProductDefinition product, DataProductAccessor read, String id) {
         Protocol.PLakehouseAccessPoint point = null;
         String group = null;
-        List<String> ids = new ArrayList<>();
-        for (Protocol.PAccessPointGroup g : product.get().dataProduct().accessPointGroups()) {
+        for (Protocol.PAccessPointGroup g : product.dataProduct().accessPointGroups()) {
             for (Protocol.PLakehouseAccessPoint ap : g.accessPoints()) {
-                ids.add(ap.id());
-                if (!ap.id().equals(read.accessPoint())) {
+                if (!ap.id().equals(id)) {
                     continue;
                 }
                 if (point != null) {
-                    return new Found(null, "the data product " + read.product() + " holds two access points '"
-                            + read.accessPoint() + "', in its groups '" + group + "' and '" + g.id() + "': #P{"
+                    return new Found("the data product " + read.product() + " holds two access points '"
+                            + id + "', in its groups '" + group + "' and '" + g.id() + "': #P{"
                             + name(read) + "}# names no one access point");
                 }
                 point = ap;
                 group = g.id();
             }
         }
-        if (point == null) {
-            return new Found(null, "the data product " + read.product() + " has no access point '"
-                    + read.accessPoint() + "': its access points are " + ids);
-        }
-        List<String> parameters = point.func().parameters().stream().map(Variable::name).toList();
-        if (parameters.size() != read.values().size()) {
-            return new Found(null, "the access point " + name(read) + " takes " + counted(parameters.size())
-                    + (parameters.isEmpty() ? "" : " (" + String.join(", ", parameters) + ")") + ", and it is read with "
-                    + counted(read.values().size()) + ": write a value for each parameter, in brackets after its name");
-        }
-        return new Found(point, null);
+        return new Found(point, false, null);
     }
 
     private static String counted(int values) {
@@ -192,10 +243,32 @@ public final class AccessPointReads {
         return new UserCallInliner(specs, null, inner -> null).inlineBody(body);
     }
 
-    /** The read of {@code point}: its {@code function} applied to {@code values}. */
+    /** The read of {@code point}: its {@code function} applied to the first of {@code values}, one for each of its
+     *  parameters; any others are the dates its second form is asked with. */
     static TypedSpec read(DataProductAccessor read, Protocol.PLakehouseAccessPoint point, TypedLambda function,
             List<TypedSpec> values) {
-        return new TypedAccessPointRead(read.product(), read.accessPoint(), point.targetEnvironment(), function,
-                values, function.body().get(0).info());
+        int own = function.parameters().size();
+        TypedSpec its = new TypedAccessPointRead(read.product(), point.id(), point.targetEnvironment(), function,
+                values.subList(0, own), function.body().get(0).info());
+        if (own == values.size()) {
+            return its;
+        }
+        requireAMoment(name(read), values.get(own));
+        return new TypedAsItStood(name(read), its, values.subList(own, values.size()), its.info());
+    }
+
+    /** Refuses {@code known}, when the rows of the second form {@code accessPoint} are to have been known, where it is a day:
+     *  whoever writes one means its end as often as its start, and what came in on it is in the one and not in the other. */
+    private static void requireAMoment(String accessPoint, TypedSpec known) {
+        Type type = known.info().type();
+        if (type == Type.Primitive.DATE_TIME || type == Type.Primitive.LATEST_DATE) {
+            return;
+        }
+        String written = known instanceof TypedCDate date ? "%" + date.value().canonicalText() : null;
+        throw new TypeInferenceException(accessPoint + " takes the moment its rows were known at (" + DataProductAccessor.KNOWN_AT
+                + "), and " + (known instanceof TypedCDate date && date.value().strictDatePart() != null ? written + " is a day: write "
+                + written + "T00:00:00 for its start, or the next day's T00:00:00 for its end, with all that came in on it (UTC)"
+                : (written != null ? written : "a " + type.typeName()) + " is none: give a day and a time, as"
+                        + " %2026-11-25T18:00:00 (UTC), or %latest"));
     }
 }

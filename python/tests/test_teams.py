@@ -15,3 +15,6 @@ class OnAFile(teams.Teams):
 
     def give(self, team, product, views, functions, to):
         pass
+
+    def give_past(self, team, product, function, to):
+        pass

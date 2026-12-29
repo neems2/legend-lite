@@ -16,6 +16,7 @@ import com.legend.sql.SqlWith;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
@@ -132,8 +133,8 @@ final class DuckDbDeployedViews extends DeployedViews {
     }
 
     @Override
-    String dropped(Made made, @Nullable String called) {
-        return "DROP MACRO TABLE " + named(made);
+    String functionDropped(Made made, @Nullable String called, String ifThere) {
+        return "DROP MACRO TABLE " + ifThere + named(made);
     }
 
     /** {@inheritDoc} One made again keeps no comment. A database file made before DuckDB 1.4 takes no type on a macro's
@@ -231,9 +232,9 @@ final class DuckDbDeployedViews extends DeployedViews {
     }
 
     @Override
-    public String answer(List<Made> made, List<Unmade> unmade, List<Behind> behind, List<String> schemas,
-            List<SqlDdl.CreateTable> tables) {
-        List<String> rows = known(made, unmade, behind, c -> c);
+    public String answer(List<Made> made, Map<String, String> noPast, List<Unmade> unmade, List<Behind> behind,
+            List<String> schemas, List<SqlDdl.CreateTable> tables) {
+        List<String> rows = known(made, noPast, unmade, behind, c -> c);
         String path = "regexp_extract(o.c, " + MARKED + ", 1)";
         rows.add(row(rows.size(), path, "o.s || '.' || o.n", "'left over ' || o.k", c -> c) + " FROM " + HELD
                 + " AS o WHERE lower(o.s) IN (" + lowered(schemas.stream()) + ") AND regexp_matches(o.c, " + MARKED + ") AND "
@@ -244,8 +245,7 @@ final class DuckDbDeployedViews extends DeployedViews {
                                 + isIn(tables.stream().filter(t -> in.equals(t.quoting().in())), Stream.of()) + " OR ")
                         .collect(Collectors.joining()) + "t.database_name = current_database() AND " + isIn(tables.stream()
                                 .filter(t -> t.quoting().in() == null), schemas.stream()) + ")");
-        return "SELECT a." + ANSWER.get(0) + ", a." + ANSWER.get(1) + ", a." + ANSWER.get(2) + " FROM ("
-                + String.join(" UNION ALL ", rows) + ") AS a ORDER BY a.ord, a." + ANSWER.get(1);
+        return answered(rows, c -> c);
     }
 
     /** Whether the table {@code t} is in a schema of {@code tables} or of {@code schemas} and is none of {@code tables}. */

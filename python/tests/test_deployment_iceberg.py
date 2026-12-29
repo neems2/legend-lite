@@ -113,7 +113,7 @@ class InACatalog(test_deployment.OnAFile):
 
 # where a case gives an ingest's tables to another of another name, the first one's records stay: each ingest has its own here
 LEFT = [
-    [None, f"main.{kind}_feed__{ingest}", "table of no ingest it deploys"]
+    [None, f"main.{kind}_feed__{ingest}", "table of no ingest it deploys", None]
     for kind in ("batch_lock", "batch_metadata")
     for ingest in ("slips", "slipviews")
 ]

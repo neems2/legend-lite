@@ -55,3 +55,8 @@ class OnPostgres(teams.Teams):
             for function in functions:
                 call = SQL("GRANT EXECUTE ON FUNCTION {}(VARCHAR) TO {}")
                 c.execute(call.format(Identifier(schema, function), reader))
+
+    def give_past(self, team, product, function, to):
+        call = SQL("GRANT EXECUTE ON FUNCTION {}(TIMESTAMP) TO {}")
+        with self.opens(team) as c:
+            c.execute(call.format(Identifier(product.replace("::", "__").lower(), function), Identifier(to)))

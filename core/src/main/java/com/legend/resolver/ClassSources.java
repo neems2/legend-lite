@@ -1712,6 +1712,7 @@ public final class ClassSources {
                     .resolve(java.util.List.of(pipeline), null, mappingFqn);
             pipeline = nested.get(0);
         }
+        pipeline = com.legend.compiler.spec.DatedReads.asTheyStood(ctx, pipeline);
 
         return new ClassSource(mappingFqn, classFqn, setIdOf(binding),
                 pipeline, mapper.parameters().get(0), bindings, rowType, false, context);

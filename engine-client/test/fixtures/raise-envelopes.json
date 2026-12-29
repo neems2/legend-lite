@@ -395,20 +395,20 @@
       "name": "a refusal told by the database's SQLSTATE: what is deployed is not there",
       "message": "relation \"t__desk.trades\" does not exist",
       "sqlstate": "42P01",
-      "words": "t::Desk.trades (t__desk.trades) is not there as this model has it: deploy t::Prod first. The database says: relation \"t__desk.trades\" does not exist",
+      "words": "t::Desk.trades (t__desk.trades) is not there as this model has it: deploy t::Prod first, and read what its answer says of it. The database says: relation \"t__desk.trades\" does not exist",
       "kind": "PRODUCT_NOT_DEPLOYED"
     },
     {
       "name": "what is deployed lacks a column that the model reads",
       "message": "column t0.venue does not exist",
       "sqlstate": "42703",
-      "words": "t::Desk.trades (t__desk.trades) is not there as this model has it: deploy t::Prod first. The database says: column t0.venue does not exist",
+      "words": "t::Desk.trades (t__desk.trades) is not there as this model has it: deploy t::Prod first, and read what its answer says of it. The database says: column t0.venue does not exist",
       "kind": "PRODUCT_NOT_DEPLOYED"
     },
     {
       "name": "a refusal told by how the database's words begin, where it gives no code",
       "message": "Binder Error: Table \"t0\" does not have a column named \"VENUE\"",
-      "words": "t::Desk.trades is not there as this model has it: deploy t::Prod first. The database says: Binder Error: Table \"t0\" does not have a column named \"VENUE\"",
+      "words": "t::Desk.trades is not there as this model has it: deploy t::Prod first, and read what its answer says of it. The database says: Binder Error: Table \"t0\" does not have a column named \"VENUE\"",
       "kind": "PRODUCT_NOT_DEPLOYED"
     },
     {
@@ -423,14 +423,14 @@
       "message": "SQL compilation error:\nUnknown user-defined table function T__DESK.AT",
       "sqlstate": "42601",
       "number": 2143,
-      "words": "t::Desk.at (T__DESK.AT(VARCHAR, DATE)) is not there as this model has it, or this account may not read it: deploy t::Prod first, or ask for access to it. The database says: SQL compilation error:\nUnknown user-defined table function T__DESK.AT",
+      "words": "t::Desk.at (T__DESK.AT(VARCHAR, DATE)) is not there as this model has it, or this account may not read it: deploy t::Prod first, and read what its answer says of it, or ask for access to it. The database says: SQL compilation error:\nUnknown user-defined table function T__DESK.AT",
       "kind": "PRODUCT_NOT_FOUND"
     },
     {
       "name": "a refusal of a statement that reads something else too",
       "message": "function t__desk.trades() does not exist",
       "sqlstate": "42883",
-      "words": "the database refused a statement that reads t::Desk.trades (t__desk.trades) and something else: one of them is not there as this model has it (deploy t::Prod first), or this account may not use it (ask for access to it). The database says: function t__desk.trades() does not exist",
+      "words": "the database refused a statement that reads t::Desk.trades (t__desk.trades) and something else: one of them is not there as this model has it (deploy t::Prod first, and read what its answer says of it), or this account may not use it (ask for access to it). The database says: function t__desk.trades() does not exist",
       "kind": "PRODUCT_AMONG_OTHERS"
     },
     {
