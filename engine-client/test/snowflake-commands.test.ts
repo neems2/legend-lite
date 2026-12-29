@@ -675,12 +675,20 @@ describe("a file chosen on the person's computer, for Snowflake, by a page that 
     assert.equal(new Set(sent.slice(0, 2).map(({ statement }) => statement)).size, 2);
   });
 
+  it('is not sent where it has no bytes: its load alone is, which says whether that may be', async () => {
+    for (const link of [undefined, () => assert.fail('no link is asked for')]) {
+      const { on, asked } = storing();
+      await run({ ...on, ...(link && { link }) }, load('feed::Trades', 'TRADE', 'none.csv', new Uint8Array(0)));
+      assert.deepEqual(asked(), ['the load']);
+    }
+  });
+
   it('is refused by name, before anybody is signed in, where it is no text that Snowflake writes', async () => {
     const nobody: PageSnowflake = { signIn: () => assert.fail('no token is asked for'), fetch: () => assert.fail('nothing is sent') };
     const otherwise = '. Load it by the address Snowflake reads it at, from the command line or Python, or give the page a link to send it by';
     await assert.rejects(run(nobody, load('feed::Trades', 'TRADE', 'old.csv', Uint8Array.of(0x49, 0x44, 0x0a, 0xe9, 0x0a))),
       { message: "the file 'old.csv' was not loaded: it is not written in UTF-8, as a file is that this page sends to Snowflake. Save it so, or load it by the address Snowflake reads it at, from the command line or Python" });
-    await assert.rejects(run(nobody, load('feed::Trades', 'TRADE', 'none.csv', new Uint8Array(0))), { message: `the file none.csv has 0 bytes, and Snowflake writes no file of a text of fewer than 2${otherwise}` });
+    await assert.rejects(run(nobody, load('feed::Trades', 'TRADE', 'none.csv', new Uint8Array(1))), { message: `the file none.csv has 1 byte, and Snowflake writes no file of a text of fewer than 2${otherwise}` });
     await assert.rejects(run(nobody, load('feed::Trades', 'TRADE', 'large.csv', new Uint8Array(134_217_729))), { message: `the file large.csv has 134217729 bytes, and Snowflake takes 134217728 (128 MB) at most as a text${otherwise}` });
     const parquet = MODEL.replace('Ingest feed::Trades Delta<CSV(parseHeader=true, quoteCharacter=\'"\')>', 'Ingest feed::Trades Delta<Parquet>');
     assert.notEqual(parquet, MODEL);

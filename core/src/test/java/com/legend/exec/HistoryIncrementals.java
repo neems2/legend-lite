@@ -328,6 +328,20 @@ abstract class HistoryIncrementals {
         aFileOfNoRowsIsRefusedUnlessItMayBe("AppendOnly", " storageLayoutClusterColumns=[ ID ]");
     }
 
+    /** So is one of JSON lines, of no bytes or of an empty line. */
+    @Test
+    void anEmptyJsonFileIsRefusedUnlessItMayBe() throws Exception {
+        HistoryLoads.Project p = on.new Project(on.database(), "t::Delta", "Delta<JSON> writeMode=BatchMilestoned",
+                "[ T( ID: BigInt[1] ) pk=[ ID ]; ]", "");
+        p.load(null, "T", "{\"ID\":1}\n");
+        for (String none : List.of("", "\n")) {
+            assertTrue(HistoryLoads.refused("json", () -> p.load(null, "T", none)).contains(
+                    "is empty: say that it may be (--may-be-empty T)"));
+        }
+        assertEquals(List.of("T,2,false,0,0,0,0"), p.loadMaybeEmpty(null, "T", ""));
+        assertEquals(List.of("1,1,999999999"), p.rows("SELECT id, lake_in_id, lake_out_id FROM t"));
+    }
+
     /** A file of no rows is refused by its name, whatever its rows do to their table and whichever way they reach it, and
      *  the other dataset's do not land; one that may be empty changes nothing, and an ingest may say so for good. */
     private void aFileOfNoRowsIsRefusedUnlessItMayBe(String mode, String order) throws Exception {

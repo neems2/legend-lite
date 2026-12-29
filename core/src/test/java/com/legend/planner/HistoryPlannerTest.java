@@ -880,6 +880,10 @@ class HistoryPlannerTest {
         refusedLoad(ctx, "t::Trades", both, "x".repeat(65), "a load's request id is 1 to 64 characters");
         refusedLoad(ctx, "t::Trades", Map.of("TRADES", a, "NOTES", handed("b.parquet", "b", DataRef.Parquet.PARQUET)), null,
                 "the file b.parquet is Parquet");
+        ModelContext parquet = model(appended(TRADES).replace("<CSV>", "<Parquet>"), "t::Trades", "t::File");
+        refusedLoad(parquet, "t::Trades", Map.of("TRADES", new DatasetFile.Handed(new DataRef(DataRef.Namespace.HOST, "p.parquet",
+                "a".repeat(64), 0, DataRef.Csv.DEFAULT))), Set.of("TRADES"), null, "the file 'p.parquet' is not a whole Parquet"
+                        + " file: it has no bytes");
         ModelContext live = Compiler.compileModel(CONNECTIONS + "###Lakehouse\nIngest t::Trades Snapshot<CSV>"
                 + " writeMode=BatchMilestoned [ " + TRADES + " ]\nDeployment t::D { deploys: [ t::Trades ];"
                 + " live: t::InMemory keep [ milestoned: current ]; }");
@@ -904,6 +908,23 @@ class HistoryPlannerTest {
                 assertNotEquals(plan, load(ctx, "a", Set.of("TRADES")), ingest);
                 assertEquals(load(ctx, "a", Set.of("TRADES")), load(model(keeping("TRADES 0%", ingest), "t::Trades", on), "a",
                         Set.of()), ingest);
+            }
+        }
+    }
+
+    /** A file of no bytes is neither sent nor read, whatever its layout. */
+    @Test
+    void aFileOfNoBytesIsNotSent() {
+        DataRef nothing = new DataRef(DataRef.Namespace.HOST, "a.csv", "a".repeat(64), 0, DataRef.Csv.DEFAULT);
+        String headed = TRADES + " NOTES( ID: Varchar(20)[1] ) pk=[ ID ];";
+        for (String on : KEEPING) {
+            for (String ingest : List.of(appended(headed), snapshots(headed), deltas(headed).replace("<CSV>",
+                    "<CSV(parseHeader=true)>"))) {
+                String plan = PlanJson.write(HistoryPlanner.load(model(ingest, "t::Trades", on), "t::D", "t::Trades", Map.of(
+                        "TRADES", new DatasetFile.Handed(nothing), "NOTES", file("b.csv", "b")), Set.of(), null));
+                assertTrue(plan.contains("FILE_EMPTY"), plan);
+                assertFalse(plan.contains("\"name\":\"a.csv\""), plan);
+                assertTrue(plan.contains("\"name\":\"b.csv\""), plan);
             }
         }
     }
