@@ -198,7 +198,7 @@ describe("a page's commands on a Snowflake account", () => {
     const deploy = () => runsOnSnowflake(on, planner).deploymentRun(MODEL, `${OWN}::OnSnowflake`, { deploy: {} });
     // a name the second product needs is somebody else's: its own check says so, of the two that a deploy of two makes
     await asked(`CREATE OR REPLACE VIEW ${OWN}__RISK.TRADES AS SELECT 1 AS X`);
-    await assert.rejects(deploy(), (e: Error) => e.message.startsWith(`the access point ${OWN}::Risk.trades is deployed as ${OWN.toUpperCase()}__RISK.TRADES, and a view or a function of that name is`));
+    await assert.rejects(deploy(), (e: Error) => e.message.startsWith(`the access point ${OWN}::Risk.trades is deployed as ${OWN.toUpperCase()}__RISK.TRADES, and something of that name is there`));
     await asked(`DROP VIEW ${OWN}__RISK.TRADES`);
     const [desk, risk] = [`${OWN.toUpperCase()}__DESK`, `${OWN.toUpperCase()}__RISK`];
     assert.deepEqual((await deploy()).rows, [[`${OWN}::Desk.symbols`, `${desk}.SYMBOLS`, 'view', `${desk}.SYMBOLS_AS_OF`],

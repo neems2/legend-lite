@@ -4,6 +4,7 @@
 package com.legend.exec;
 
 import com.legend.base.Nullable;
+import com.legend.error.DataError;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -13,8 +14,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A DEPLOYED DATA PRODUCT ASKED FOR ITS PAST, in a plain query and through classes with dates
  *  (docs/designs/2026-12-29-data-products-are-the-public-interface.md, rule 3): what its rows were known to be at a time, and
@@ -137,9 +142,14 @@ abstract class DeployedAccessPointsPast extends DeployedAccessPoints {
         return classes + "\n###Mapping\nMapping %1$s::OfThePast\n(\n" + mapped + ")\n";
     }
 
+    /** A model that says {@code more} too. */
+    private static UnaryOperator<String> with(Db database, String more) {
+        return model -> model + more.formatted(database.own());
+    }
+
     /** The project of these cases on {@code database}, its data product with {@code more} beside {@link #POINTS}. */
     Project ofThePast(Db database, String more) {
-        return new Project(database, POINTS + more, null, classes(READ));
+        return new Project(database, POINTS + more, null, with(database, classes(READ)));
     }
 
     /** {@link #ofThePast}, its rows landed. */
@@ -378,6 +388,48 @@ abstract class DeployedAccessPointsPast extends DeployedAccessPoints {
         assertEquals("", String.join("\n", wrong.entrySet().stream().map(e -> e.getKey() + "\n  not " + e.getValue()).toList()));
     }
 
+    /** What gives an access point's past is held to what its readers have as the access point is. Where only that one would
+     *  change, as when the access point comes to ask for the latest business day, only that one is said to be taken away; and
+     *  one of its name that is somebody else's is told before all else. */
+    @Test
+    void whatGivesThePastIsHeldToWhatItsReadersHave() throws Exception {
+        Db database = database();
+        String held = "#I{%1$s::Holdings.HOLDING}#";
+        String kept = "last: LH(|" + held + "->latest()->select(~[ID, QTY]))";
+        Project p = new Project(database, kept);
+        p.load("Holdings", "HOLDING", "ID,AS_OF,QTY,GONE\nAAA,2026-11-01,100,N\nAAA,2026-12-01,150,N\n");
+        p.deploy();
+        Project ofADay = new Project(database, "last: LH(|" + held + "->asOf(%%latest)->select(~[ID, QTY]))");
+        String said = refusedToDeploy(ofADay);
+        String form = p.deployed("last_as_of");
+        assertTrue(said.toLowerCase(Locale.ROOT).startsWith(("the access point " + p.point("last") + " is deployed as " + form
+                + " with other parameters: ").toLowerCase(Locale.ROOT)), said);
+        assertFalse(droppedBy(said).toUpperCase(Locale.ROOT).contains("DROP VIEW"), said);
+        assertEquals(List.of("AAA,100", "AAA,150"), p.read(UTC, "ID, QTY", p.deployed("last")));
+        if (readsWhatIsDeployed()) {
+            String newer = refusal(ofADay, "|#P{" + ofADay.point("last_as_of") + "(%latest, %latest)}#");
+            assertTrue(newer.startsWith(ofADay.point("last_as_of") + " (") && newer.contains(" is not there as this model has it")
+                    && newer.split("deploy ", -1).length == 2 && newer.contains(ofADay.deployment() + " first"), newer);
+        }
+        p.change(droppedBy(said).replaceAll("<[^>]*>", "TIMESTAMP_NTZ").split("; "));
+        ofADay.deploy();
+        assertEquals(List.of("AAA,150"), p.read(UTC, "ID, QTY", p.deployed("last")));
+        assertEquals(List.of("AAA,100"), p.read(UTC, "ID, QTY", called(form, NOW, "TIMESTAMP '2026-11-20 00:00:00'")));
+
+        Project fewer = new Project(database, "last: LH(|" + held + "->latest()->select(~[ID]))");
+        String both = droppedBy(refusedToDeploy(fewer));
+        assertTrue(both.toUpperCase(Locale.ROOT).contains("DROP VIEW"), both);
+        p.change(List.of(both.split("; ")).stream().filter(d -> d.toUpperCase(Locale.ROOT).contains("LAST_AS_OF")).toArray(String[]::new));
+        p.change("CREATE VIEW " + form + " AS SELECT 7 AS x");
+        assertEquals(("the access point " + p.point("last") + " is deployed as " + form + ", and something of that name is there that"
+                + " legend-lite did not deploy for it: it is left as it was").toLowerCase(Locale.ROOT), refusedToDeploy(fewer)
+                        .toLowerCase(Locale.ROOT));
+    }
+
+    private static String refusedToDeploy(Project p) {
+        return String.valueOf(assertThrows(DataError.class, p::deploy).getMessage());
+    }
+
     private static String refusal(Project p, String query) {
         try {
             return "the answer " + String.join(" ", inOrder(p.query(query)));
@@ -529,8 +581,9 @@ abstract class DeployedAccessPointsPast extends DeployedAccessPoints {
                 }
             });
         }
-        Project p = new Project(database(), String.join(", ", OF_THE_JOINED.entrySet().stream().map(e -> e.getKey() + ": LH(|" + e.getValue()
-                + ")").toList()), null, classes + "\n###Mapping\nMapping %1$s::OfTheJoined\n(\n" + mapped + ")\n");
+        Db database = database();
+        Project p = new Project(database, String.join(", ", OF_THE_JOINED.entrySet().stream().map(e -> e.getKey() + ": LH(|" + e.getValue()
+                + ")").toList()), null, with(database, classes + "\n###Mapping\nMapping %1$s::OfTheJoined\n(\n" + mapped + ")\n"));
         String file = "ID,AS_OF,QTY,GONE\n";
         p.load("Holdings", "HOLDING", file + "AAA,2026-11-01,100,N\nBBB,2026-11-01,11,N\nCCC,2026-11-01,7,N\n");
         p.load("Holdings", "HOLDING", file + "AAA,2026-11-15,120,N\nCCC,2026-11-10,,Y\n");

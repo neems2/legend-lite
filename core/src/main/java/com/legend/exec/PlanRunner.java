@@ -560,6 +560,9 @@ public final class PlanRunner {
                 // what undoes the script's own work: sent whether or not the run was stopped
                 try (var undoing = com.legend.base.RunScope.control().undoing()) {
                     sendStatement(abort, st);
+                } catch (DataError ended) {
+                    // the script's last statement, its commit, has ended its transaction itself: what failed is still told
+                    failed.addSuppressed(ended);
                 }
             }
             throw failed;

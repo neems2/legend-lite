@@ -196,6 +196,34 @@ public final class AccessPointReads {
                 new Type.Param(body.info().type(), body.info().multiplicity()))));
     }
 
+    /** Holds {@code read}, the access point {@code path}'s as typed, to what {@code deployment} can deploy: people read its
+     *  columns by name, so each is known before its rows are, and no two are one name to a database, which reads a name in
+     *  any case. What it reads through a function that says of its rows only {@code Relation<Any>} is that function's own. */
+    public static void deployed(SpecCompiler specs, String path, String deployment, TypedSpec read) {
+        String deploys = ", and the deployment " + deployment + " deploys it: ";
+        Type.RelationType rows = Type.relationSchema(read.info().type());
+        if (rows == null) {
+            rows = Type.relationSchema(inlined(specs, List.of(read)).getLast().info().type());
+        }
+        if (rows == null || !rows.dynamicColumns().isEmpty()) {
+            throw new TypeInferenceException("the access point " + path + " has columns that only its rows can name" + deploys
+                    + "write the values of its pivot, as in pivot(~A, ['x', 'y'], ...), so that its columns are fixed");
+        }
+        java.util.Map<String, String> seen = new java.util.HashMap<>();
+        for (Type.Column c : rows.columns()) {
+            String other = seen.putIfAbsent(c.name().toLowerCase(java.util.Locale.ROOT), c.name());
+            if (other != null) {
+                throw new TypeInferenceException("the access point " + path + " has two columns that are one name to a database, "
+                        + other + " and " + c.name() + deploys + "give one of them another name");
+            }
+        }
+    }
+
+    /** {@code body} with each call in it inlined, and in the place of each access point it reads that one's function. */
+    static List<TypedSpec> inlined(SpecCompiler specs, List<TypedSpec> body) {
+        return new UserCallInliner(specs, null, inner -> null).inlineBody(body);
+    }
+
     /** The read of {@code point}: its {@code function} applied to the first of {@code values}, one for each of its
      *  parameters; any others are the dates its second form is asked with. */
     static TypedSpec read(DataProductAccessor read, Protocol.PLakehouseAccessPoint point, TypedLambda function,

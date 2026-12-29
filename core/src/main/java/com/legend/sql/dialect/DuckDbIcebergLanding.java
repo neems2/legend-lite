@@ -25,7 +25,7 @@ final class DuckDbIcebergLanding extends DuckDbBatchLanding {
 
     /** The type a table keeps a column of {@code t} in. An Iceberg table has whole numbers of 32 and of 64 bits, and a
      *  document as its text: DuckDB writes no column of the third version of the format, which has one. */
-    private static SqlDdl.ColumnType kept(SqlDdl.ColumnType t) {
+    private static SqlDdl.ColumnType asKept(SqlDdl.ColumnType t) {
         return t instanceof SqlDdl.ColumnType.Plain p ? switch (p.kind()) {
             case SMALLINT, TINYINT -> new SqlDdl.ColumnType.Plain(SqlDdl.ColumnType.Kind.INTEGER);
             case JSON -> new SqlDdl.ColumnType.Plain(SqlDdl.ColumnType.Kind.VARCHAR);
@@ -83,13 +83,32 @@ final class DuckDbIcebergLanding extends DuckDbBatchLanding {
 
     @Override
     public String modelled(SqlDdl.CreateTable model) {
-        return "CREATE TEMPORARY TABLE " + named(model) + "(" + columns(model) + ");";
+        return "CREATE OR REPLACE TEMPORARY TABLE " + named(model) + "(" + columns(model) + ");";
     }
 
     private String columns(SqlDdl.CreateTable table) {
-        return table.columns().stream().map(c -> dialect.ddlIdentifier(c.name(), c.declaredQuoted()) + " "
-                + dialect.ddlType(kept(c.type())) + (c.primaryKey() || c.notNull() ? " NOT NULL" : "")).collect(
-                        Collectors.joining(", "));
+        return table.columns().stream().map(c -> typed(c) + (c.primaryKey() || c.notNull() ? " NOT NULL" : "")).collect(
+                Collectors.joining(", "));
+    }
+
+    @Override
+    String typed(SqlDdl.Column c) {
+        return super.typed(new SqlDdl.Column(c.name(), c.declaredQuoted(), asKept(c.type()), c.notNull(), c.primaryKey()));
+    }
+
+    @Override
+    String kept(SqlDdl.ColumnType type) {
+        return dialect.ddlType(asKept(type));
+    }
+
+    /** What a question that is asked of a table only where that is there is held in, for the statement after to ask. */
+    private static final String ASKS = "legend_lite_asks";
+
+    @Override
+    public List<RenderedStatement> whereThere(SqlDdl.CreateTable table, RenderedStatement asks) {
+        return List.of(plain("SET VARIABLE " + ASKS + " = CASE WHEN " + isThere(table) + " THEN " + literal(asks.sql())
+                + " ELSE 'SELECT NULL' END"), new RenderedStatement("FROM query(getvariable('" + ASKS + "'))", List.of(),
+                        List.of(), asks.sites(), null, null));
     }
 
     @Override
@@ -97,10 +116,11 @@ final class DuckDbIcebergLanding extends DuckDbBatchLanding {
         return isListed(literal(catalog.name()), literal(table.schema() == null ? catalog.schema() : table.schema()), table);
     }
 
-    /** {@inheritDoc} Its list of every database's columns has none of a catalog's table that no statement has read yet. */
+    /** {@inheritDoc} Its list of every database's columns has none of a catalog's table that no statement has read yet. The
+     *  key is the ingest's record's to say. */
     @Override
     String columnsOf(SqlDdl.CreateTable table) {
-        return "SELECT lower(column_name) AS name, column_type AS type, row_number() OVER () AS place FROM (DESCRIBE "
+        return "SELECT lower(column_name) AS name, column_type AS type, '' AS keyed, row_number() OVER () AS place FROM (DESCRIBE "
                 + named(table) + ")";
     }
 }

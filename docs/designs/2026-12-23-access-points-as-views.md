@@ -46,6 +46,9 @@ never depends on what is deployed. (Amended 2026-12-29: on Postgres and Snowflak
 4. **Deploying again** replaces each one. Each carries, as its comment, the access point's description and its path, and
    a view or a function of that name without them is somebody else's: it is refused by name, never replaced. A function
    whose parameters have changed is replaced too, not left beside the new one.
+   *Amended 2026-12-29:* a deployed data product only grows: a deploy may change its logic and add columns, and is refused by
+   name where a column is taken away, renamed or of another type, where a function's parameters changed, and where one kind
+   became the other (`2026-12-28-who-makes-and-who-loads.md`, point 3).
 5. **An access point taken out of the model** stays in the database, and the answer lists it as left over.
 6. **All or nothing** on DuckDB and Postgres. On Snowflake each such statement stands by itself: a deploy that breaks
    there leaves the ones before it done, each whole, and running it again finishes it.
@@ -54,6 +57,9 @@ never depends on what is deployed. (Amended 2026-12-29: on Postgres and Snowflak
    call it that Postgres gives everybody. Rights already given stay when it is deployed again (on Postgres, unless its
    columns or its parameters changed). Downside there: a filter written round the function is applied to all of its
    rows, not inside it (40 ms against 0.04 ms, of 100,000 rows).
+   *Amended 2026-12-29:* lite takes back no right either, and none is lost: a deploy that has a function to make on
+   Postgres is refused where everybody may call a new one, which an administrator turns off once for deploy's account
+   (the same page, points 4 and 5).
 8. **The same answer whoever reads.** `today()`, `now()` and the start of a week are lite's in every session (UTC,
    Monday). Lite's own queries set that for their session; a view's reader has not, so its text says it itself. Lite's
    own queries stay as they are. *Amended 2026-12-24:* `currentUserId()` alone is its reader's (the last section).

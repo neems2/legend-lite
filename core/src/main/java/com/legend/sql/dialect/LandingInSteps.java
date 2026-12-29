@@ -33,6 +33,12 @@ public abstract non-sealed class LandingInSteps extends BatchLanding {
                 List.of()));
     }
 
+    /** The statements that ask what {@code asks} does of {@code table}, and raise as it does, but only where that is there: a
+     *  statement that names a table which is not is refused before it is run. */
+    public List<RenderedStatement> whereThere(SqlDdl.CreateTable table, RenderedStatement asks) {
+        throw new IllegalStateException("a deploy makes every table before it asks for one");
+    }
+
     /** Whether {@code table} is there. */
     abstract String isThere(SqlDdl.CreateTable table);
 
@@ -55,6 +61,16 @@ public abstract non-sealed class LandingInSteps extends BatchLanding {
      *  {@code open}: how a table that keeps a key's every version tells the current ones, or null. */
     public List<String> making(SqlDdl.CreateTable table, SqlDdl.CreateTable model, @Nullable OpenRows open) {
         return List.of(whereMissing(table), modelled(model));
+    }
+
+    /** The statements by which a deploy adds to each of {@code tables}, all there by then and as the model declares them, the
+     *  columns of {@link Deployed.Rows#grows} that it lacks. A batch of {@code ingests} that is under way lands first, or the
+     *  database refuses it whole. */
+    public abstract List<String> growing(List<String> ingests, List<Deployed.Rows> tables);
+
+    /** {@code c} as its table's making and its adding write it, but for whether it may be missing. */
+    String typed(SqlDdl.Column c) {
+        return dialect.ddlIdentifier(c.name(), c.declaredQuoted()) + " " + dialect.ddlType(c.type());
     }
 
     /** Whether a table made with a key keeps an index of it, by which the database itself refuses one key twice; else a

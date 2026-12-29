@@ -119,4 +119,10 @@ class HistoryLoadsSnowflakeIcebergTest extends HistoryLoadsSnowflakeTest {
         assertEquals(List.of("T,1,false,1,1,0,0"), p.load(null, "T", "1,2026-12-22 09:00:00.123456,1\n"));
         assertEquals(List.of("1,2026-12-22 09:00:00.123456"), p.rows("SELECT id, CAST(lake_from AS VARCHAR) FROM t"));
     }
+
+    /** {@inheritDoc} A text's column has no length here. */
+    @Override
+    boolean tellsALongerTextApart() {
+        return false;
+    }
 }

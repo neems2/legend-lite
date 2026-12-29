@@ -31,7 +31,7 @@ class DeploymentCasesPostgresTest extends DeploymentCases {
      *  says. */
     @Override
     String database() {
-        databases.add(TestBackends.of(DatabaseType.Postgres).openWorkspaceSession());
+        databases.add(TestBackends.postgresToDeployOn());
         String name = Fixture.on(databases.getLast()).texts("SELECT current_database()").getFirst().getFirst();
         return "type: Postgres; specification: Static { name: '" + name + "'; host: '127.0.0.1'; port: "
                 + EmbeddedPostgres.shared().port() + "; }; auth: Test;";

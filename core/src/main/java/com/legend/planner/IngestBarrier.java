@@ -107,7 +107,7 @@ record IngestBarrier(String ingest, DeploymentCommand.AtItsBarrier atItsBarrier,
             throw new NotImplementedException(LakehouseFeature.MATERIALIZED_VIEWS, "the barrier of " + ingest + " is not"
                     + " asked by one statement of the batches it is given, so a refresh does not ask it so far");
         }
-        HistoryPlanner.asksNothingElse(condition, asks -> "the barrier of " + ingest + " " + asks + ": it is asked of the"
+        HistoryPlanner.asksNothingElse(condition, asks -> "the barrier of " + ingest + " " + asks.asks + ": it is asked of the"
                 + " batches alone, and answers the same whenever it is asked of the same ones. A day it waits for is one"
                 + " they say (--attributes)");
         return condition;

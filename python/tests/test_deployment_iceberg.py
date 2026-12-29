@@ -111,6 +111,14 @@ class InACatalog(test_deployment.OnAFile):
             return [list(row) for row in c.execute(sql).fetchall()]
 
 
+# where a case gives an ingest's tables to another of another name, the first one's records stay: each ingest has its own here
+LEFT = [
+    [None, f"main.{kind}_feed__{ingest}", "table of no ingest it deploys", None]
+    for kind in ("batch_lock", "batch_metadata")
+    for ingest in ("slips", "slipviews")
+]
+
+
 class TheSharedCasesInACatalog(InACatalog, test_deployment.TheSharedCases):
     def road(self):
         """On the file the model names, which lite opens and signs in."""
@@ -118,6 +126,9 @@ class TheSharedCasesInACatalog(InACatalog, test_deployment.TheSharedCases):
 
     def session(self):
         return _planned.Database(self.opens())
+
+    def landed(self, deployment, step, says):
+        return [row for row in super().landed(deployment, step, says) if row not in LEFT]
 
 
 class ALoadInACatalog(InACatalog):

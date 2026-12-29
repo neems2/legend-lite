@@ -26,7 +26,8 @@ def setUpModule():
 
 
 class OnPostgres(test_deployment.OnAFile):
-    """A database of the server's for each case, and the files delivered to it."""
+    """A database of the server's for each case, where an administrator has turned off that everybody may call a new
+    function, and the files delivered to it."""
 
     database_type = "Postgres"
     databases = 0
@@ -36,6 +37,8 @@ class OnPostgres(test_deployment.OnAFile):
         self.database = f"history{OnPostgres.databases}"
         with psycopg.connect(host="127.0.0.1", port=PORT, user=USER, dbname="postgres", autocommit=True) as admin:
             admin.execute(SQL("CREATE DATABASE {}").format(Identifier(self.database)))
+        with self.opens(autocommit=True) as admin:
+            admin.execute("ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC")
 
     def connection(self):
         at = f"name: '{self.database}'; host: '127.0.0.1'; port: {PORT};"
