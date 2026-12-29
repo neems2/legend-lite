@@ -1311,10 +1311,10 @@ abstract class HistoryLoads {
     @Test
     void aBatchThatBreaksLeavesNothing() throws Exception {
         Project p = new Project(database(), "t::Two", TWO);
-        p.load(null, "FIRST", "ID\n1\n", "SECOND", "ID,N,AT\na,1,2026-12-22 09:00:00\n");
+        p.load(null, "FIRST", "ID\n7\n", "SECOND", "ID,N,AT\na,1,2026-12-22 09:00:00\n");
         whatBreaksLeaves(p.everything(), p);
         // and none of them took a number
-        assertEquals(List.of("FIRST,2,false,1,1,0,0", "SECOND,2,false,0,0,0,0"), p.loadMaybeEmpty(null, "FIRST", "ID\n1\n", "SECOND",
+        assertEquals(List.of("FIRST,2,false,1,1,0,0", "SECOND,2,false,0,0,0,0"), p.loadMaybeEmpty(null, "FIRST", "ID\n2\n", "SECOND",
                 "ID,N,AT\n"));
     }
 

@@ -385,32 +385,39 @@ abstract class HistoryIncrementals {
 
     /** Nothing of a delivery lands where one of its files is not what it should be, and it is told which. */
     @Test
-    void aFileAmongSeveralIsToldFromTheOthers() throws Exception {
+    void aFileAmongSeveralChangesIsToldFromTheOthers() throws Exception {
+        toldFromTheOthers("BatchMilestoned");
+    }
+
+    @Test
+    void aFileAmongSeveralAppendedIsToldFromTheOthers() throws Exception {
+        toldFromTheOthers("AppendOnly");
+    }
+
+    private void toldFromTheOthers(String mode) throws Exception {
         String emea = REGIONS + "e1,x,1\ne2,x,2\n";
         String amer = REGIONS + "a1,y,3\n";
-        for (String mode : List.of("BatchMilestoned", "AppendOnly")) {
-            HistoryLoads.Project p = on.new Project(on.database(), "t::Delta", "Delta<" + HistoryLoads.HEADED + "> writeMode="
-                    + mode, TRADES.formatted(""), "");
-            p.deploy();
-            List<String> none = p.everything();
-            String empty = HistoryLoads.refused(mode, () -> p.load(null, "T", emea, "T", REGIONS, "T", amer));
-            assertTrue(empty.contains("the file 'T-2.csv' is empty: say that it may be (--may-be-empty T)"), empty);
-            String shared = HistoryLoads.refused(mode, () -> p.load(null, "T", amer, "T", emea, "T", REGIONS + "e2,z,8\n"));
-            assertTrue(shared.contains("the files 'T-5.csv' and 'T-6.csv' have rows with the same ID"), shared);
-            String own = HistoryLoads.refused(mode, () -> p.load(null, "T", amer, "T", REGIONS + "e1,x,1\ne1,x,2\n"));
-            assertTrue(own.contains("the file 'T-8.csv': two of its rows have the same ID"), own);
-            String given = HistoryLoads.refused(mode, () -> p.load(null, "T", amer, "T", emea, "T", amer));
-            assertTrue(given.contains("the files 'T-9.csv' and 'T-11.csv' of T are the same file: give it once"), given);
-            String few = HistoryLoads.refused(mode, () -> p.loadSent(Map.of("T", 240L), null, "T", amer, "T", emea));
-            assertTrue(few.contains("the files of T have 3 rows, and 240 were sent"), few);
-            String one = HistoryLoads.refused(mode, () -> p.loadSent(Map.of("T", 3L), null, "T", emea));
-            assertTrue(one.contains("the files of T have 2 rows, and 3 were sent"), one);
-            String bad = HistoryLoads.refused(mode, () -> p.load(null, "T", amer, "T", REGIONS + "e1,x,many\n"));
-            assertTrue(bad.contains("T-16.csv"), bad);
-            assertEquals(none, p.everything(), mode);
-            // two that are rightly empty are the same file, and land
-            assertEquals(List.of("T,1,false,1,1,0,0"), p.loadMaybeEmpty(null, "T", REGIONS, "T", amer, "T", REGIONS));
-        }
+        HistoryLoads.Project p = on.new Project(on.database(), "t::Delta", "Delta<" + HistoryLoads.HEADED + "> writeMode="
+                + mode, TRADES.formatted(""), "");
+        p.deploy();
+        List<String> none = p.everything();
+        String empty = HistoryLoads.refused(mode, () -> p.load(null, "T", emea, "T", REGIONS, "T", amer));
+        assertTrue(empty.contains("the file 'T-2.csv' is empty: say that it may be (--may-be-empty T)"), empty);
+        String shared = HistoryLoads.refused(mode, () -> p.load(null, "T", amer, "T", emea, "T", REGIONS + "e2,z,8\n"));
+        assertTrue(shared.contains("the files 'T-5.csv' and 'T-6.csv' have rows with the same ID"), shared);
+        String own = HistoryLoads.refused(mode, () -> p.load(null, "T", amer, "T", REGIONS + "e1,x,1\ne1,x,2\n"));
+        assertTrue(own.contains("the file 'T-8.csv': two of its rows have the same ID"), own);
+        String given = HistoryLoads.refused(mode, () -> p.load(null, "T", amer, "T", emea, "T", amer));
+        assertTrue(given.contains("the files 'T-9.csv' and 'T-11.csv' of T are the same file: give it once"), given);
+        String few = HistoryLoads.refused(mode, () -> p.loadSent(Map.of("T", 240L), null, "T", amer, "T", emea));
+        assertTrue(few.contains("the files of T have 3 rows, and 240 were sent"), few);
+        String one = HistoryLoads.refused(mode, () -> p.loadSent(Map.of("T", 3L), null, "T", emea));
+        assertTrue(one.contains("the files of T have 2 rows, and 3 were sent"), one);
+        String bad = HistoryLoads.refused(mode, () -> p.load(null, "T", amer, "T", REGIONS + "e1,x,many\n"));
+        assertTrue(bad.contains("T-16.csv"), bad);
+        assertEquals(none, p.everything(), mode);
+        // two that are rightly empty are the same file, and land
+        assertEquals(List.of("T,1,false,1,1,0,0"), p.loadMaybeEmpty(null, "T", REGIONS, "T", amer, "T", REGIONS));
     }
 
     /** The cleaning settings are of all a delivery's rows: one that is in two of its files is one, and of a key's versions the

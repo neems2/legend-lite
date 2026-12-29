@@ -52,11 +52,14 @@ class RaisedKindTest {
                 + RaisedErrors.SENTINEL, new RuntimeException(), SITES).kind());
     }
 
-    /** A raise sends no value the database computed (register S389), but the two counts of one kind. */
+    /** A raise sends no value the database computed (register S389), but the rows that two kinds count, and which of
+     *  a delivery's files another means. */
     @Test
-    void oneKindAloneSendsCounts() {
-        assertEquals(List.of(RaiseKind.SNAPSHOT_TOO_SMALL), java.util.Arrays.stream(RaiseKind.values()).filter(k ->
-                k.counts() > 0).toList());
+    void threeKindsAloneSendNumbers() {
+        assertEquals(List.of(RaiseKind.FILES_KEY_TWICE, RaiseKind.FILES_ROWS_DIFFER, RaiseKind.SNAPSHOT_TOO_SMALL),
+                java.util.Arrays.stream(RaiseKind.values()).filter(k -> k.counts() > 0).toList());
+        assertEquals(List.of(RaiseKind.FILES_KEY_TWICE), java.util.Arrays.stream(RaiseKind.values()).filter(RaiseKind::picks)
+                .toList());
     }
 
     /** A raise's position in the query, its envelope's [line:col], reaches its DataError (the API's where) beside its

@@ -125,13 +125,15 @@ class TheSharedCases(OnAFile):
                 ignore_barrier=asked.get("barrier") == "ignore",
             )
         else:
-            files = {
-                f["dataset"]: self.delivered(f["name"], f.get("text") or base64.b64decode(f["base64"]))
-                for f in asked["files"]
-            }
+            files = {}
+            for f in asked["files"]:
+                path = self.delivered(f["name"], f["text"] if "text" in f else base64.b64decode(f["base64"]))
+                files.setdefault(f["dataset"], []).append(path)
             handed = {f["dataset"]: f["handed"] for f in asked["files"] if "handed" in f}
             more = {"request": asked.get("request"), "may_be_empty": asked.get("mayBeEmpty", [])}
-            more["attributes"] = asked.get("attributes")
+            more |= {"attributes": asked.get("attributes"), "rows": asked.get("rows")}
+            # a dataset's one file is given as itself
+            files = {dataset: its if len(its) > 1 else its[0] for dataset, its in files.items()}
             rows = (
                 self.handed(model, deployment, asked, files, handed)
                 if handed

@@ -244,11 +244,7 @@ public enum RaiseKind {
      *  whole numbers, no row's data. A raise sends no other value the database computed (register S389), and no other
      *  kind sends any. */
     public int counts() {
-        return switch (this) {
-            case SNAPSHOT_TOO_SMALL, FILES_KEY_TWICE -> 2;
-            case FILES_ROWS_DIFFER -> 1;
-            default -> 0;
-        };
+        return this == FILES_ROWS_DIFFER ? 1 : this == SNAPSHOT_TOO_SMALL || this == FILES_KEY_TWICE ? 2 : 0;
     }
 
     /** Whether the counts it sends are places, from 1, in the list that its site has after its first operand: what is there

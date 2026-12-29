@@ -941,12 +941,13 @@ public final class HistoryPlanner {
          *  is in it wherever it was one of several. */
         Map<String, SqlExpr> told() {
             Map<String, SqlExpr> told = new LinkedHashMap<>();
-            List<String> known = files().stream().map(Landing::sha256).filter(Objects::nonNull).sorted().toList();
+            List<Landing> each = files().stream().sorted(java.util.Comparator.comparing(f -> Objects.requireNonNullElse(
+                    f.sha256(), HistoryPlanner.name(f.file())))).toList();
+            List<String> known = each.stream().map(Landing::sha256).filter(Objects::nonNull).toList();
             if (!known.isEmpty()) {
                 told.put(FILE_DIGEST, Batch.text(String.join(" ", known)));
             }
-            files().stream().filter(f -> f.sha256() == null).sorted(java.util.Comparator.comparing(f -> HistoryPlanner.name(f.file()))).map(f ->
-                    (SqlExpr) f.sent().checksum()).reduce((a, b) -> SqlExpr.Call.of(SqlFn.CONCAT, a, Batch.text(" "), b))
+            each.stream().filter(f -> f.sha256() == null).map(f -> (SqlExpr) f.sent().checksum()).reduce((a, b) -> SqlExpr.Call.of(SqlFn.CONCAT, a, Batch.text(" "), b))
                     .ifPresent(all -> told.put(FILE_CHECKSUM, all));
             return told;
         }
@@ -1947,8 +1948,8 @@ public final class HistoryPlanner {
             }
         }
 
-        /** Nothing lands where two of {@code l}'s files have rows of one key. Two of one file's are told as those of a
-         *  file alone are: they meet here only where its rows were cleaned on their way. */
+        /** Nothing lands where two rows of {@code l}'s files have one key: in two of them, or in one, told as where it is
+         *  alone. */
         final void twiceAmong(Landing l) {
             if (!(l.from() instanceof Source.Files all) || l.key().isEmpty()) {
                 return;
@@ -1963,13 +1964,11 @@ public final class HistoryPlanner {
                     null);
             SqlExpr key = text(keyed(l));
             List<SqlExpr.Case.When> why = new ArrayList<>();
-            if (l.cleaning().ofRows()) {
-                for (Landing f : all.each()) {
-                    why.add(new SqlExpr.Case.When(and(EqSame.ofThePlansOwn(inner("k", "a"), inner("k", "b")),
-                            EqSame.ofThePlansOwn(inner("k", "a"), new SqlExpr.IntLit(Objects.requireNonNull(f.place())))),
-                            SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.FILE_KEY_TWICE, List.of(text(
-                                    f.delivered().name()), key)))));
-                }
+            for (Landing f : all.each()) {
+                why.add(new SqlExpr.Case.When(and(EqSame.ofThePlansOwn(inner("k", "a"), inner("k", "b")),
+                        EqSame.ofThePlansOwn(inner("k", "a"), new SqlExpr.IntLit(Objects.requireNonNull(f.place())))),
+                        SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.FILE_KEY_TWICE, List.of(text(
+                                f.delivered().name()), key)))));
             }
             why.add(new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.LESS, inner("k", "a"), inner("k", "b")), SqlExpr.Call.of(
                     SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.FILES_KEY_TWICE, Stream.concat(Stream.concat(Stream.of(key),

@@ -3938,6 +3938,588 @@
       ]
     },
     {
+      "name": "an evening's deals from three regions are one delivery: they land together or not at all, each file told by its name",
+      "deployment": "feed::OfEvenings",
+      "steps": [
+        {
+          "says": "one region's file has nothing in it",
+          "command": {
+            "load": {
+              "ingest": "feed::Evening",
+              "files": [
+                {
+                  "dataset": "DEAL",
+                  "name": "emea.csv",
+                  "text": "ID,N\ne1,1\ne2,2\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "amer.csv",
+                  "text": "ID,N\na1,3\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "apac.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "PRICE",
+                  "name": "price.csv",
+                  "text": "SKU,PX\nX,1\n"
+                },
+                {
+                  "dataset": "FEE",
+                  "name": "fee.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "FIXING",
+                  "name": "fixing-1.csv",
+                  "text": "ID,N\nf1,1\n"
+                }
+              ],
+              "rows": {
+                "DEAL": 4
+              }
+            }
+          },
+          "refused": "the file 'apac.csv' is empty: say that it may be (--may-be-empty DEAL)",
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM deal WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": []
+            }
+          ]
+        },
+        {
+          "says": "fewer rows than their sender says",
+          "command": {
+            "load": {
+              "ingest": "feed::Evening",
+              "files": [
+                {
+                  "dataset": "DEAL",
+                  "name": "emea.csv",
+                  "text": "ID,N\ne1,1\ne2,2\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "amer.csv",
+                  "text": "ID,N\na1,3\n"
+                },
+                {
+                  "dataset": "PRICE",
+                  "name": "price.csv",
+                  "text": "SKU,PX\nX,1\n"
+                },
+                {
+                  "dataset": "FEE",
+                  "name": "fee.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "FIXING",
+                  "name": "fixing-1.csv",
+                  "text": "ID,N\nf1,1\n"
+                }
+              ],
+              "rows": {
+                "DEAL": 4
+              }
+            }
+          },
+          "refused": "the files of DEAL have 3 rows, and 4 were sent",
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM deal WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": []
+            }
+          ]
+        },
+        {
+          "says": "a deal in two of them",
+          "command": {
+            "load": {
+              "ingest": "feed::Evening",
+              "files": [
+                {
+                  "dataset": "DEAL",
+                  "name": "emea.csv",
+                  "text": "ID,N\ne1,1\ne2,2\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "amer.csv",
+                  "text": "ID,N\na1,3\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "apac.csv",
+                  "text": "ID,N\np1,4\na1,9\n"
+                },
+                {
+                  "dataset": "PRICE",
+                  "name": "price.csv",
+                  "text": "SKU,PX\nX,1\n"
+                },
+                {
+                  "dataset": "FEE",
+                  "name": "fee.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "FIXING",
+                  "name": "fixing-1.csv",
+                  "text": "ID,N\nf1,1\n"
+                }
+              ]
+            }
+          },
+          "refused": "the files 'amer.csv' and 'apac.csv' have rows with the same ID",
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM deal WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": []
+            }
+          ]
+        },
+        {
+          "says": "one of them twice",
+          "command": {
+            "load": {
+              "ingest": "feed::Evening",
+              "files": [
+                {
+                  "dataset": "DEAL",
+                  "name": "emea.csv",
+                  "text": "ID,N\ne1,1\ne2,2\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "amer.csv",
+                  "text": "ID,N\na1,3\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "emea.csv",
+                  "text": "ID,N\ne1,1\ne2,2\n"
+                },
+                {
+                  "dataset": "PRICE",
+                  "name": "price.csv",
+                  "text": "SKU,PX\nX,1\n"
+                },
+                {
+                  "dataset": "FEE",
+                  "name": "fee.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "FIXING",
+                  "name": "fixing-1.csv",
+                  "text": "ID,N\nf1,1\n"
+                }
+              ]
+            }
+          },
+          "refused": "the files 'emea.csv (1)' and 'emea.csv (3)' of DEAL are the same file: give it once",
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM deal WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": []
+            }
+          ]
+        },
+        {
+          "says": "all three, as many rows as were sent",
+          "command": {
+            "load": {
+              "ingest": "feed::Evening",
+              "files": [
+                {
+                  "dataset": "DEAL",
+                  "name": "emea.csv",
+                  "text": "ID,N\ne1,1\ne2,2\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "amer.csv",
+                  "text": "ID,N\na1,3\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "apac.csv",
+                  "text": "ID,N\np1,4\n"
+                },
+                {
+                  "dataset": "PRICE",
+                  "name": "price.csv",
+                  "text": "SKU,PX\nX,1\n"
+                },
+                {
+                  "dataset": "FEE",
+                  "name": "fee.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "FIXING",
+                  "name": "fixing-1.csv",
+                  "text": "ID,N\nf1,1\n"
+                }
+              ],
+              "rows": {
+                "DEAL": 4,
+                "FIXING": 1
+              }
+            }
+          },
+          "answer": [
+            [
+              "DEAL",
+              1,
+              false,
+              4,
+              4,
+              0,
+              0
+            ],
+            [
+              "FEE",
+              1,
+              false,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              "FIXING",
+              1,
+              false,
+              1,
+              1,
+              0,
+              0
+            ],
+            [
+              "PRICE",
+              1,
+              false,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM deal WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": [
+                [
+                  "a1",
+                  "3",
+                  "1"
+                ],
+                [
+                  "e1",
+                  "1",
+                  "1"
+                ],
+                [
+                  "e2",
+                  "2",
+                  "1"
+                ],
+                [
+                  "p1",
+                  "4",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "the same in another order: nothing lands",
+          "command": {
+            "load": {
+              "ingest": "feed::Evening",
+              "files": [
+                {
+                  "dataset": "DEAL",
+                  "name": "apac.csv",
+                  "text": "ID,N\np1,4\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "emea.csv",
+                  "text": "ID,N\ne1,1\ne2,2\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "amer.csv",
+                  "text": "ID,N\na1,3\n"
+                },
+                {
+                  "dataset": "PRICE",
+                  "name": "price.csv",
+                  "text": "SKU,PX\nX,1\n"
+                },
+                {
+                  "dataset": "FEE",
+                  "name": "fee.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "FIXING",
+                  "name": "fixing-1.csv",
+                  "text": "ID,N\nf1,1\n"
+                }
+              ]
+            }
+          },
+          "answer": [
+            [
+              "DEAL",
+              1,
+              true,
+              4,
+              4,
+              0,
+              0
+            ],
+            [
+              "FEE",
+              1,
+              true,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              "FIXING",
+              1,
+              true,
+              1,
+              1,
+              0,
+              0
+            ],
+            [
+              "PRICE",
+              1,
+              true,
+              1,
+              1,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM deal WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": [
+                [
+                  "a1",
+                  "3",
+                  "1"
+                ],
+                [
+                  "e1",
+                  "1",
+                  "1"
+                ],
+                [
+                  "e2",
+                  "2",
+                  "1"
+                ],
+                [
+                  "p1",
+                  "4",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "two of one name, the second with a deal that is changed",
+          "command": {
+            "load": {
+              "ingest": "feed::Evening",
+              "files": [
+                {
+                  "dataset": "DEAL",
+                  "name": "deals.csv",
+                  "text": "ID,N\ne1,5\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "deals.csv",
+                  "text": "ID,N\nn1,6\n"
+                },
+                {
+                  "dataset": "PRICE",
+                  "name": "price.csv",
+                  "text": "SKU,PX\nX,1\n"
+                },
+                {
+                  "dataset": "FEE",
+                  "name": "fee.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "FIXING",
+                  "name": "fixing-2.csv",
+                  "text": "ID,N\nf2,1\n"
+                }
+              ]
+            }
+          },
+          "answer": [
+            [
+              "DEAL",
+              2,
+              false,
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              "FEE",
+              2,
+              false,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              "FIXING",
+              2,
+              false,
+              1,
+              1,
+              0,
+              0
+            ],
+            [
+              "PRICE",
+              2,
+              false,
+              1,
+              0,
+              0,
+              0
+            ]
+          ],
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM deal WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": [
+                [
+                  "a1",
+                  "3",
+                  "1"
+                ],
+                [
+                  "e1",
+                  "5",
+                  "2"
+                ],
+                [
+                  "e2",
+                  "2",
+                  "1"
+                ],
+                [
+                  "n1",
+                  "6",
+                  "2"
+                ],
+                [
+                  "p1",
+                  "4",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "says": "a file of the first evening among another: its rows have changed since",
+          "command": {
+            "load": {
+              "ingest": "feed::Evening",
+              "files": [
+                {
+                  "dataset": "DEAL",
+                  "name": "emea.csv",
+                  "text": "ID,N\ne1,1\ne2,2\n"
+                },
+                {
+                  "dataset": "DEAL",
+                  "name": "late.csv",
+                  "text": "ID,N\nz1,1\n"
+                },
+                {
+                  "dataset": "PRICE",
+                  "name": "price.csv",
+                  "text": "SKU,PX\nX,1\n"
+                },
+                {
+                  "dataset": "FEE",
+                  "name": "fee.csv",
+                  "text": "ID,N\n"
+                },
+                {
+                  "dataset": "FIXING",
+                  "name": "fixing-3.csv",
+                  "text": "ID,N\nf3,1\n"
+                }
+              ]
+            }
+          },
+          "refused": "landed before, and its rows or how it is read have changed since",
+          "tables": [
+            {
+              "sql": "SELECT id, CAST(n AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM deal WHERE lake_out_id = 999999999 ORDER BY 1",
+              "rows": [
+                [
+                  "a1",
+                  "3",
+                  "1"
+                ],
+                [
+                  "e1",
+                  "5",
+                  "2"
+                ],
+                [
+                  "e2",
+                  "2",
+                  "1"
+                ],
+                [
+                  "n1",
+                  "6",
+                  "2"
+                ],
+                [
+                  "p1",
+                  "4",
+                  "1"
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "changes that keep business dates: each is true from its day until the next one known, a correction of a day gone by splits what it falls in, and nothing is forgotten",
       "deployment": "feed::OfLots",
       "steps": [

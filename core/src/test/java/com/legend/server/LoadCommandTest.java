@@ -173,6 +173,21 @@ class LoadCommandTest {
                 load(Map.of(), and(empty, "--may-be-empty", "LONG", "--may-be-empty", "SHORT")));
     }
 
+    /** A dataset's files are named one by one, and are one delivery, which has as many rows as the command says. */
+    @Test
+    void severalFilesAreOneDelivery() throws Exception {
+        DeployCommandTest.deployed(model, "desk::OnFile");
+        List<String> three = args("desk::OnFile", "ID,QTY\na,1\nb,2\n", "ID\nn\n", "--file", "TRADES=" + file("amer.csv",
+                "ID,QTY\nc,3\n"), "--file", "TRADES=" + file("apac.csv", "ID,QTY\nd,4\n"));
+        refused(LoadCommand.REFUSED, "the files of TRADES have 4 rows, and 5 were sent", Map.of(), and(three, "--rows",
+                "TRADES=5"));
+        refused(LoadCommand.NOT_UNDERSTOOD, "--rows says twice how many rows TRADES has", Map.of(), and(three, "--rows",
+                "TRADES=4", "--rows", "TRADES=5"));
+        assertEquals(new Answer(LoadCommand.LANDED, "dataset,batch,already_landed,incoming,inserted,updated,terminated\r\n"
+                + "Late notes,1,false,1,1,0,0\r\nTRADES,1,false,4,4,0,0\r\n", ""), load(Map.of(), and(three, "--rows",
+                        "TRADES=4", "--rows", "Late notes=1")));
+    }
+
     private static List<String> and(List<String> args, String... more) {
         List<String> all = new ArrayList<>(args);
         all.addAll(List.of(more));
@@ -186,7 +201,7 @@ class LoadCommandTest {
                 "desk::Trades", "--file", "TRADES=" + dir.resolve("gone.csv"));
         refused(LoadCommand.REFUSED, "gone.csv: no such file", Map.of(), two);
         file("gone.csv", "ID,QTY\n");
-        refused(LoadCommand.REFUSED, "one file for each dataset the deployment desk::OnFile lands of it", Map.of(), two);
+        refused(LoadCommand.REFUSED, "takes a file, or more, for each dataset the deployment desk::OnFile lands of it", Map.of(), two);
         assertFalse(Files.exists(dir.resolve("history.duckdb")), "no session was opened");
         refused(LoadCommand.REFUSED, "desk::Trades has no table TRADES yet: deploy desk::OnFile first", Map.of(),
                 args("desk::OnFile", "ID,QTY\na,1\n", "ID\n"));
@@ -262,9 +277,8 @@ class LoadCommandTest {
             refused(LoadCommand.NOT_UNDERSTOOD, wrong[1], Map.of(), args);
         }
         for (String[] wrong : new String[][] {{"--file", "TRADES", "--file TRADES is no DATASET=PATH"},
-                {"--file", "TRADES=again.csv", "--file names two files for TRADES"},
+                {"--rows", "TRADES=many", "--rows TRADES=many is no DATASET=NUMBER"},
                 {"--address", "@LANDING/more.csv", "--address @LANDING/more.csv is no DATASET=ADDRESS"},
-                {"--address", "TRADES=@LANDING/again.csv", "--address names two files for TRADES"},
                 {"--address", "MORE=s3://bucket/more.csv?X-Amz-Signature=x", "a URL with a query string carries its token"},
                 {"--deployment", "desk::OnServer", "load takes one --deployment"},
                 {"--duckdb-library", "nowhere.so", "--duckdb-library nowhere.so: no such file"}}) {

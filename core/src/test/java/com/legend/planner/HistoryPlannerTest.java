@@ -1386,7 +1386,7 @@ class HistoryPlannerTest {
             assertEquals(List.of(), DeploymentPlanner.validate(ctx, "t::D"), on);
             planned(ctx, "t::D", "t::Trades", Map.of("TRADES", file("a.csv", "a")), Set.of(), null);
             refusedLoad(ctx, "t::Trades", Map.of("TRADES", file("a.csv", "a"), "TOTAL", file("b.csv", "b")), null,
-                    "takes one file for each dataset the deployment t::D lands of it, [TRADES]");
+                    "takes a file, or more, for each dataset the deployment t::D lands of it, [TRADES]");
             refusedLoad(ctx, "t::Views", Map.of("BIG", file("a.csv", "a")), null,
                     "the deployment t::D lands no dataset of t::Views");
             Compiler.query(ctx, "|#I{t::Trades.TRADES}#").executionPlan("t::D");
