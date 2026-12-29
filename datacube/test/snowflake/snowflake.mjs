@@ -260,11 +260,11 @@ try {
   if (stand) {
     stand.run(`CREATE SCHEMA "${OWN.toUpperCase()}__DESK"`);
     stand.run(`CREATE MACRO "${OWN.toUpperCase()}__DESK"."OF_DESK"(its) AS TABLE SELECT "ID", "QTY" FROM "${OWN.toUpperCase()}"."TRADE" WHERE "LAKE_OUT_ID" = ${OPEN} AND "DESK" = its`);
-    stand.command = { types: ['text', 'text', 'text'], rows: [[`${OWN}::Desk.of_desk`, `${OWN.toUpperCase()}__DESK.OF_DESK`, 'function']] };
+    stand.command = { types: ['text', 'text', 'text', 'text'], rows: [[`${OWN}::Desk.of_desk`, `${OWN.toUpperCase()}__DESK.OF_DESK`, 'function', `${OWN.toUpperCase()}__DESK.OF_DESK_AS_OF`]] };
     stand.run(`CREATE TABLE ${by} ("DESK" VARCHAR(20), "QTY" BIGINT, "LAKE_DIGEST" VARCHAR(64), "LAKE_IN_ID" BIGINT, "LAKE_OUT_ID" BIGINT)`);
   }
   // on the account it names a table of the test's own beside them
-  same('a deploy makes the tables that are missing, and its data product', (await one.asked('Deploy')).slice(0, 1), [`${OWN}::Desk.of_desk is deployed as the function ${OWN.toUpperCase()}__DESK.OF_DESK.`]);
+  same('a deploy makes the tables that are missing, and its data product', (await one.asked('Deploy')).slice(0, 1), [`${OWN}::Desk.of_desk is deployed as the function ${OWN.toUpperCase()}__DESK.OF_DESK; its past: ${OWN.toUpperCase()}__DESK.OF_DESK_AS_OF.`]);
   same('an access point, for the value it asks for, is read as it is deployed', (await one.filled(await ofDesk(), ['ID', 'QTY'])).slice(0, 2), ['T1001 10', 'T1006 60']);
   if (stand) {
     stand.command = { types: ['text', 'fixed', 'boolean', 'fixed', 'fixed', 'fixed', 'fixed', 'text'], rows: [['BY_DESK', '1', '0', '4', '4', '0', '0', `${OWN}::Trades 1`]] };
@@ -288,8 +288,8 @@ try {
   // it is grouped: what its desk holds is seven more
   said.check('the grid open on the table shows what landed', await one.until(async () => (await one.rowsOf(trades, ['QTY']))?.includes('2242507'), 'showing what landed'));
   same("nothing of it is left in the person's storage", stand ? [...stand.stored.keys()] : (await run("LIST '@~/'")).map(([path]) => path).filter((path) => path.includes(OWN)), []);
-  if (stand) stand.command = { types: ['text', 'text', 'text'], rows: [[`${OWN}::Desk.of_desk`, `${OWN.toUpperCase()}__DESK.OF_DESK`, 'function']] };
-  same('its data product is deployed again', (await one.asked('Deploy')).slice(0, 1), [`${OWN}::Desk.of_desk is deployed as the function ${OWN.toUpperCase()}__DESK.OF_DESK.`]);
+  if (stand) stand.command = { types: ['text', 'text', 'text', 'text'], rows: [[`${OWN}::Desk.of_desk`, `${OWN.toUpperCase()}__DESK.OF_DESK`, 'function', `${OWN.toUpperCase()}__DESK.OF_DESK_AS_OF`]] };
+  same('its data product is deployed again', (await one.asked('Deploy')).slice(0, 1), [`${OWN}::Desk.of_desk is deployed as the function ${OWN.toUpperCase()}__DESK.OF_DESK; its past: ${OWN.toUpperCase()}__DESK.OF_DESK_AS_OF.`]);
   await one.page.screenshot({ path: outPath('page.png') });
 
   if (through) {
