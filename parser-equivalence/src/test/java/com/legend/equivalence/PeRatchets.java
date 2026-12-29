@@ -381,7 +381,11 @@ public final class PeRatchets {
                     + " docs/designs/2026-12-29-lite-reads-a-product-as-it-is-deployed.md): its model of classes over"
                     + " a data product, whose ###Lakehouse ingests, Deployment and ###DataProduct are lite's own"
                     + " declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16"
-                    + " LITE-DESIGN-lakehouse), and whose access point's function is a %s the test fills");
+                    + " LITE-DESIGN-lakehouse), and whose access point's function is a %s the test fills",
+            "own_corpus.rejected:src/test/java/com/legend/exec/DeployedAccessPointsPast.java 0 -> 1, a new test file"
+                    + " (2026-12-29, docs/designs/2026-12-29-data-products-are-the-public-interface.md, rule 3): the classes"
+                    + " with dates over a data product, written in pieces whose package is a %s the test fills, so none is"
+                    + " a program alone; the parser reads the whole when it runs");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {

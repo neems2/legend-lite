@@ -28,7 +28,7 @@ import java.util.stream.Collectors;
 public abstract class DeployedViews {
 
     /** The answer's columns. */
-    public static final List<String> ANSWER = List.of("access_point", "name", "kind");
+    public static final List<String> ANSWER = List.of("access_point", "name", "kind", "past");
 
     final AnsiSqlRenderer dialect;
 
@@ -54,6 +54,10 @@ public abstract class DeployedViews {
         public String kind() {
             return "left out: " + why;
         }
+    }
+
+    /** What reads the past of the access point {@code of}: one of those made, or why there is none. */
+    public record Past(String of, @Nullable Made made, @Nullable String none) {
     }
 
     /** How the comment of what lite deployed for the access point {@code path} ends. */
@@ -120,12 +124,13 @@ public abstract class DeployedViews {
     }
 
     /** The statement that answers {@link #ANSWER}: a row for each of {@code made} and of {@code unmade}, in their
-     *  order, then one for each view and function {@code schemas} hold whose comment ends in the mark of an access
+     *  order, one of {@code past} said beside its access point, then one for each view and function {@code schemas} hold whose comment ends in the mark of an access
      *  point that is none of {@code made}'s, which no deploy makes any more, and one for each table there, or in a schema
      *  that one of {@code tables} is in, that none of those is. {@code schemas}: every deployed product's, one that holds
      *  nothing made here too, which the database may not have. {@code tables}: every one a load or a refresh lands in, its
      *  schema said. */
-    public abstract String answer(List<Made> made, List<Unmade> unmade, List<String> schemas, List<SqlDdl.CreateTable> tables);
+    public abstract String answer(List<Made> made, List<Past> past, List<Unmade> unmade, List<String> schemas,
+            List<SqlDdl.CreateTable> tables);
 
     // ---- what the three share
 
@@ -175,12 +180,19 @@ public abstract class DeployedViews {
         return new ArrayList<>(made.stream().map(Made::schema).collect(Collectors.toCollection(LinkedHashSet::new)));
     }
 
-    /** The rows the model itself gives, each a SELECT of an order and {@link #ANSWER}'s three, their columns named by
+    /** The rows the model itself gives, each a SELECT of an order and {@link #ANSWER}'s four, their columns named by
      *  {@code column}. */
-    final List<String> known(List<Made> made, List<Unmade> unmade, java.util.function.UnaryOperator<String> column) {
+    final List<String> known(List<Made> made, List<Past> past, List<Unmade> unmade,
+            java.util.function.UnaryOperator<String> column) {
+        java.util.Map<String, String> beside = past.stream().collect(Collectors.toMap(Past::of, p -> p.made() == null ? "none: "
+                + p.none() : heldName(p.made())));
+        List<Made> seconds = past.stream().map(Past::made).toList();
         List<String> rows = new ArrayList<>();
         for (Made m : made) {
-            rows.add(row(rows.size(), literal(m.path()), literal(heldName(m)), literal(m.kind()), column));
+            if (!seconds.contains(m)) {
+                rows.add(row(rows.size(), literal(m.path()), literal(heldName(m)), literal(m.kind()), orNull(beside.get(m.path())),
+                        column));
+            }
         }
         for (Unmade u : unmade) {
             rows.add(row(rows.size(), orNull(u.path()), orNull(u.name()), literal(u.kind()), column));
@@ -198,8 +210,21 @@ public abstract class DeployedViews {
     /** What a row of the answer selects; {@code column}: how its columns are named. */
     static String row(int order, String path, String name, String kind,
             java.util.function.UnaryOperator<String> column) {
-        return "SELECT " + order + " AS " + column.apply("ord") + ", " + path + " AS " + column.apply(ANSWER.get(0)) + ", "
-                + name + " AS " + column.apply(ANSWER.get(1)) + ", " + kind + " AS " + column.apply(ANSWER.get(2));
+        return row(order, path, name, kind, "NULL", column);
+    }
+
+    private static String row(int order, String path, String name, String kind, String past,
+            java.util.function.UnaryOperator<String> column) {
+        List<String> values = List.of(path, name, kind, past);
+        return "SELECT " + order + " AS " + column.apply("ord") + java.util.stream.IntStream.range(0, values.size()).mapToObj(i -> ", "
+                + values.get(i) + " AS " + column.apply(ANSWER.get(i))).collect(Collectors.joining());
+    }
+
+    /** The answer of {@code rows}, in their order. */
+    static String answered(List<String> rows, java.util.function.UnaryOperator<String> column) {
+        return "SELECT " + ANSWER.stream().map(c -> "a." + column.apply(c)).collect(Collectors.joining(", ")) + " FROM ("
+                + String.join(" UNION ALL ", rows) + ") AS a ORDER BY a." + column.apply("ord") + ", a."
+                + column.apply(ANSWER.get(1));
     }
 
     /** {@code made}'s paths, as a list of literals. */

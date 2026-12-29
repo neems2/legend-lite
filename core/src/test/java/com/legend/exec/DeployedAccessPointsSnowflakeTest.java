@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** {@link DeployedAccessPoints} on the Snowflake account whose properties file the run names ({@code SnowflakeBackend}):
  *  one database for every test, each in schemas of its own. A deploy signs in by itself; a reader is the suite's one
  *  session, its settings put back after each read. */
-class DeployedAccessPointsSnowflakeTest extends DeployedAccessPoints {
+class DeployedAccessPointsSnowflakeTest extends DeployedAccessPointsPast {
 
     private final List<String> made = new ArrayList<>();
 
@@ -67,6 +67,12 @@ class DeployedAccessPointsSnowflakeTest extends DeployedAccessPoints {
     @Override
     boolean offsetsAreConstants() {
         return true;
+    }
+
+    /** {@inheritDoc} Each question takes a second here. */
+    @Override
+    <T> List<T> some(List<T> all) {
+        return List.of(all.get(0), all.get(1), all.getLast());
     }
 
     @Override

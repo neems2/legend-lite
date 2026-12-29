@@ -307,7 +307,8 @@ public final class StoreResolver {
             corrSubs.refuseTypeTestsOfUnsaidRows(stmt);
         }
         for (int i = 0; i < out.size(); i++) {
-            out.set(i, onFormPass(Questions.placed(out.get(i)), callees.and()));
+            out.set(i, com.legend.compiler.spec.DatedReads.asTheyStood(ctx, onFormPass(Questions.placed(out.get(i)),
+                    callees.and())));
         }
         for (TypedSpec stmt : out) {
             if (stmt instanceof TypedNativeCall dg

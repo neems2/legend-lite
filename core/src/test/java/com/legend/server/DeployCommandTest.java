@@ -117,9 +117,9 @@ class DeployCommandTest {
      *  and again after one. */
     @Test
     void aDeploySaysWhatItMade() throws Exception {
-        String said = "access_point,name,kind\r\ndesk::Desk.trades,desk__Desk.trades,view\r\n"
-                + "desk::Desk.trades_at,desk__Desk.trades_at,function\r\n"
-                + "desk::Desk.ticking,,left out: its target is Deephaven\r\n";
+        String said = "access_point,name,kind,past\r\ndesk::Desk.trades,desk__Desk.trades,view,desk__Desk.trades_as_of\r\n"
+                + "desk::Desk.trades_at,desk__Desk.trades_at,function,desk__Desk.trades_at_as_of\r\n"
+                + "desk::Desk.ticking,,left out: its target is Deephaven,\r\n";
         assertEquals(new Answer(DeployCommand.DEPLOYED, said, ""), deploy(Map.of(), args("desk::OnFile")));
         Path trades = file("trades.csv", "ID,VENUE,QTY\na,XLON,1\nb,XNYS,2\n");
         ByteArrayOutputStream nowhere = new ByteArrayOutputStream();

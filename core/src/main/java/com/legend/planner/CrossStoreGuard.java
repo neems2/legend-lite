@@ -292,7 +292,7 @@ public final class CrossStoreGuard {
     /** What {@code t}, a read of a dataset's history, reads, as a refusal names it. */
     private static String history(TypedTableReference t) {
         if (t.dated()) {
-            return "the table " + t.historyOf() + " of " + t.store() + " as it was known at a date a class is asked with";
+            return "the table " + t.historyOf() + " of " + t.store() + " as it was known at a time before now";
         }
         return java.util.Objects.requireNonNull(t.historyOf()).equals(t.table())
                 ? "the table " + t.table() + " of " + t.store() + " as it was at a batch"

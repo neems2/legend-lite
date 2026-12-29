@@ -484,6 +484,10 @@ class TypedSpecChildrenTest {
             return new com.legend.sql.OutputCol("ID", com.legend.sql.SqlType.Scalar.BIGINT, false,
                     com.legend.sql.OutputCol.Origin.PHYSICAL);
         }
+        if (type == com.legend.compiler.spec.typed.TypedDeployedRead.AsOf.class) {
+            // TypedDeployedRead.asOf: what the deploy says of the access point's second form, not a typed child
+            return new com.legend.compiler.spec.typed.TypedDeployedRead.AsOf(null, "none", List.of(), List.of());
+        }
         throw new IllegalStateException("TypedSpecChildrenTest needs a dummy rule for "
                 + type.getName() + " — add one when introducing new node component types");
     }

@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** {@link DeployedAccessPoints} on a Postgres server. A reader signs in as the server's own account, or as a role the
  *  test makes. */
-class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
+class DeployedAccessPointsPostgresTest extends DeployedAccessPointsPast {
 
     private final List<Sessions.Session> databases = new ArrayList<>();
     private final Map<String, String> names = new HashMap<>();
@@ -31,6 +31,11 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
     @Override
     DatabaseType type() {
         return DatabaseType.Postgres;
+    }
+
+    @Override
+    String noRoomForThePastOf(String id) {
+        return "its name, " + id + "_as_of, would be longer than Postgres keeps (63 bytes)";
     }
 
     /** The connection names no user, so its driver signs in as the account this test runs as: the server's own, which
@@ -234,10 +239,75 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
                 + " for function at", () -> through(theirs, reader, at, Map.of()));
     }
 
+    /** What a product gives now, what it gave at a time, and the tables it reads are three things to be given: each account
+     *  reads what it was given and no more, and a refusal names what to ask for. A day is asked of a product that shows its
+     *  rows' periods by whoever may read it. */
+    @Test
+    void aProductItsPastAndItsTablesAreEachGivenByThemselves() throws Exception {
+        Project p = past("");
+        p.deploy();
+        String own = "_" + Long.toHexString(System.nanoTime());
+        String reader = "ap_reader" + own;
+        String asker = "ap_asker" + own;
+        String loader = "ap_loader" + own;
+        roles.addAll(List.of(reader, asker, loader));
+        String forms = p.deployed("last_as_of") + "(TIMESTAMP, TIMESTAMP), " + p.deployed("periods_as_of") + "(TIMESTAMP)";
+        p.change("CREATE ROLE " + reader + " LOGIN", "CREATE ROLE " + asker + " LOGIN", "CREATE ROLE " + loader + " LOGIN",
+                "GRANT USAGE ON SCHEMA t__desk TO " + reader + ", " + asker, "GRANT SELECT ON " + p.deployed("last") + ", "
+                        + p.deployed("periods") + " TO " + reader + ", " + asker, "GRANT EXECUTE ON FUNCTION " + forms + " TO "
+                                + asker, "GRANT SELECT ON ALL TABLES IN SCHEMA public TO " + loader);
+        Map<String, List<String>> now = Map.of("|#P{t::Desk.last}#", List.of("AAA,150", "BBB,11"),
+                of(p, "Known_last.all(%latest)"), List.of("AAA,150", "BBB,11"), of(p, "Held_last.all(%latest)"), List.of("AAA,150",
+                        "BBB,11"), of(p, "Held_periods.all(%2026-11-25)"), List.of("AAA,120", "BBB,11"));
+        Map<String, List<String>> past = Map.of("|#P{t::Desk.last_as_of(%2026-12-01T00:00:00, %2026-11-25)}#", List.of("AAA,100", "BBB,10"),
+                of(p, "Known_last.all(%2026-12-01)"), List.of("AAA,150", "BBB,10"), of(p, "Held_last.all(%2026-11-25)"), List.of(
+                        "AAA,120", "BBB,11"), of(p, "Both_last.all(%2026-12-01, %2026-11-25)"), List.of("AAA,100", "BBB,10"), of(p,
+                                "Both_periods.all(%2026-12-01, %2026-11-25)"), List.of("AAA,100", "BBB,10"));
+        Map<String, List<String>> tables = Map.of("|#I{t::Holdings.HOLDING}#->asOf(%2026-11-25)->select(~[ID, QTY])", List.of(
+                "AAA,120", "BBB,11"));
+        Project theirs = ofThePast(signingIn(p.database), "");
+        for (String deployed : List.of("once", "and again")) {
+            for (String account : List.of(reader, asker, loader)) {
+                boolean itsPast = account.equals(asker);
+                for (Map<String, List<String>> asked : List.of(now, past, tables)) {
+                    boolean given = asked == tables ? account.equals(loader) : asked == past ? itsPast : !account.equals(loader);
+                    for (Map.Entry<String, List<String>> one : asked.entrySet()) {
+                        String what = account + " " + deployed + ": " + one.getKey();
+                        if (given) {
+                            assertEquals(one.getValue(), inOrder(through(theirs, account, one.getKey(), Map.of())), what);
+                            continue;
+                        }
+                        String said = String.valueOf(assertThrows(DataError.class, () -> through(theirs, account, one.getKey(),
+                                Map.of()), what).getMessage());
+                        String form = one.getKey().contains("periods") ? "periods" : "last";
+                        assertTrue(asked == tables ? said.contains("permission denied for table holding")
+                                : account.equals(loader) ? said.startsWith("this account may not read t::Desk." + form)
+                                        && said.contains("ask for access to it. The database says: ERROR: permission denied for schema t__desk")
+                                        : said.startsWith("this account may not read t::Desk." + form + "_as_of (t__desk." + form
+                                                + "_as_of(TIMESTAMP") && said.contains("): ask for access to it. The database says: ERROR:"
+                                                        + " permission denied for function " + form + "_as_of"), what + "\n" + said);
+                    }
+                }
+            }
+            p.deploy();
+        }
+        // one that was deployed before its past could be asked is as it was, and its past is refused until it is deployed again
+        p.change("DROP FUNCTION " + p.deployed("last_as_of"));
+        assertEquals(List.of("AAA,150", "BBB,11"), inOrder(through(theirs, asker, "|#P{t::Desk.last}#", Map.of())));
+        String before = of(p, "Known_last.all(%2026-12-01)");
+        refused("t::Desk.last_as_of (t__desk.last_as_of(TIMESTAMP, TIMESTAMP)) is not there as this model has it: deploy t::On first."
+                + " The database says: ERROR: function t__desk.last_as_of(", () -> through(theirs, asker, before, Map.of()));
+    }
+
     /** The project on {@code database} as whoever signs in reads it. */
     private Project signedIn(Db database) {
-        return new Project(new Db(database.body().replace("auth: Test;", "auth: UserNamePassword { baseVaultReference:"
-                + " 'ITS_'; userNameVaultReference: 'READER'; passwordVaultReference: 'PASSWORD'; };"), "t", null), FIRST);
+        return new Project(signingIn(database), FIRST);
+    }
+
+    /** {@code database}, whose reader signs in with a name of their own. */
+    private static Db signingIn(Db database) {
+        return new Db(database.body().replace("auth: Test;", "auth: UserNamePassword { baseVaultReference:"
+                + " 'ITS_'; userNameVaultReference: 'READER'; passwordVaultReference: 'PASSWORD'; };"), "t", null);
     }
 
     /** {@code query} answered by lite as a server answers it for {@code user}, given {@code values}. */

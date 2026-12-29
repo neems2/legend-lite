@@ -117,15 +117,19 @@ final class Typer {
      * to the values, each typed where the read stands and held to its parameter's declared type.
      */
     private TypedSpec accessPointRead(com.legend.protocol.spec.DataProductAccessor read, Env env) {
-        com.legend.protocol.Protocol.PLakehouseAccessPoint point = AccessPointReads.find(ctx, read);
+        com.legend.protocol.Protocol.PLakehouseAccessPoint point = java.util.Objects.requireNonNull(AccessPointReads.find(ctx,
+                read).point());
         com.legend.compiler.spec.typed.TypedLambda fn = readFunction(read.product(), read.product() + "." + point.id(),
                 "access point", com.legend.error.FrameKind.IN_ACCESS_POINT, point.func());
         List<TypedSpec> values = new ArrayList<>();
+        List<Variable> own = point.func().parameters();
         for (int i = 0; i < read.values().size(); i++) {
-            Variable p = point.func().parameters().get(i);
             TypedSpec value = synth(read.values().get(i), env);
-            fits("the access point " + AccessPointReads.name(read) + "'s '" + p.name() + "'", declaredType(p),
-                    value.info());
+            // after its own parameters, the dates of its second form
+            fits("the access point " + AccessPointReads.name(read) + "'s '" + (i < own.size() ? own.get(i).name()
+                    : i == own.size() ? com.legend.protocol.spec.DataProductAccessor.KNOWN_AT
+                    : com.legend.protocol.spec.DataProductAccessor.TRUE_ON) + "'", i < own.size() ? declaredType(own.get(i))
+                    : ExprType.one(Type.Primitive.DATE), value.info());
             values.add(value);
         }
         return AccessPointReads.read(read, point, fn, values);
