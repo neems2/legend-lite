@@ -39,7 +39,6 @@ import com.legend.values.PureDateLiteral;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
@@ -244,13 +243,13 @@ public final class DatedReads {
                 : calls(body, UserCallInliner::isADraw) ? "its query draws a value afresh at each reading" : null;
     }
 
-    private static final Set<FunctionId> CLOCK = Set.copyOf(FunctionId.all(Pure.AT_DATE_TODAY, Pure.AT_DATE_NOW,
-            Pure.AT_DATE_FIRST_DAY_OF_THIS_MONTH, Pure.AT_DATE_FIRST_DAY_OF_THIS_QUARTER, Pure.AT_DATE_FIRST_DAY_OF_THIS_YEAR));
+    private static final List<FunctionId> CLOCK = FunctionId.all(Pure.AT_DATE_TODAY, Pure.AT_DATE_NOW,
+            Pure.AT_DATE_FIRST_DAY_OF_THIS_MONTH, Pure.AT_DATE_FIRST_DAY_OF_THIS_QUARTER, Pure.AT_DATE_FIRST_DAY_OF_THIS_YEAR);
     /** Those that count from today where no date is given to them. */
-    private static final Set<FunctionId> TODAY_UNLESS_GIVEN = Set.copyOf(FunctionId.all(Pure.AT_DATE_MOST_RECENT_DAY_OF_WEEK,
-            Pure.AT_DATE_PREVIOUS_DAY_OF_WEEK));
-    private static final Set<FunctionId> READER = Set.copyOf(FunctionId.all(Pure.AT_RUNTIME_CURRENT_USER_ID,
-            Pure.AT_CORE_RUNTIME_CURRENT_USER_ID));
+    private static final List<FunctionId> TODAY_UNLESS_GIVEN = FunctionId.all(Pure.AT_DATE_MOST_RECENT_DAY_OF_WEEK,
+            Pure.AT_DATE_PREVIOUS_DAY_OF_WEEK);
+    private static final List<FunctionId> READER = FunctionId.all(Pure.AT_RUNTIME_CURRENT_USER_ID,
+            Pure.AT_CORE_RUNTIME_CURRENT_USER_ID);
 
     private static boolean calls(List<TypedSpec> body, Predicate<TypedNativeCall> any) {
         return body.stream().anyMatch(of -> of.anyNode(n -> n instanceof TypedNativeCall call && any.test(call)));
