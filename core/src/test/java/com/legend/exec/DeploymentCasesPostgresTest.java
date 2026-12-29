@@ -28,10 +28,11 @@ class DeploymentCasesPostgresTest extends DeploymentCases {
     }
 
     /** {@inheritDoc} It names no user, so its driver signs in as the server's own, which the target's {@code user.name}
-     *  says. */
+     *  says; an administrator has turned off that everybody may call a new function. */
     @Override
     String database() {
         databases.add(TestBackends.of(DatabaseType.Postgres).openWorkspaceSession());
+        Fixture.on(databases.getLast()).execute("ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC");
         String name = Fixture.on(databases.getLast()).texts("SELECT current_database()").getFirst().getFirst();
         return "type: Postgres; specification: Static { name: '" + name + "'; host: '127.0.0.1'; port: "
                 + EmbeddedPostgres.shared().port() + "; }; auth: Test;";
