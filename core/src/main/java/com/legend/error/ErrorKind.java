@@ -409,8 +409,8 @@ public enum ErrorKind implements ErrorCode {
     private static final String OR_ANOTHER_TABLE = ", or give the dataset another name, which makes a new table";
 
     /** How the refusal of a deployed view's or function's change ends. */
-    private static final String ONLY_GROWS = ": a deployed data product only gains columns, after its last, so a change like"
-            + " this needs a new one";
+    private static final String ONLY_GROWS = ": a deployed data product only gains columns, after its last, so leave this"
+            + " one as it is and make the change in a new access point beside it";
 
     /** A value the database computed and no plan holds, as every audience prints it (D1, register S389). */
     public static final String COMPUTED = "<computed>";

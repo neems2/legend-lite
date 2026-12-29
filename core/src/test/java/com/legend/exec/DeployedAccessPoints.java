@@ -1403,9 +1403,9 @@ abstract class DeployedAccessPoints {
             Project changed = new Project(database, "before: LH(|" + TRADE + "->select(~[ID])), " + (its.equals("v")
                     ? change.getKey() + ", " + CALLED : KEPT + ", " + change.getKey()));
             assertEquals(("the access point " + p.point(its) + " is deployed as " + p.deployed(its) + change.getValue()
-                    + ": a deployed data product only gains columns, after its last, so a change like this needs a new one")
-                    .toLowerCase(Locale.ROOT), String.valueOf(assertThrows(DataError.class, changed::deploy, change.getKey())
-                            .getMessage()).toLowerCase(Locale.ROOT), change.getKey());
+                    + ": a deployed data product only gains columns, after its last, so leave this one as it is and make the change"
+                    + " in a new access point beside it").toLowerCase(Locale.ROOT), String.valueOf(assertThrows(DataError.class,
+                            changed::deploy, change.getKey()).getMessage()).toLowerCase(Locale.ROOT), change.getKey());
             assertEquals(List.of("1,XLON,1.5000", "2,XNYS,2.2500", "3,,3.0000"), p.read(UTC, "ID, VENUE, PX", p.deployed("v")));
             assertEquals(List.of("1,XLON,1.5000"), p.read(UTC, "ID, VENUE, PX", called(p.deployed("f"), "1",
                     "DATE '2026-01-01'")));
