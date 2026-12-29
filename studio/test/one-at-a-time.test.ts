@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { oneAtATime } from '../src/ui/one-at-a-time.ts';
+import { oneAtATime, oneAtATimeStopping } from '../src/ui/one-at-a-time.ts';
 
 /** Work that records each run's start and ends only when the test lets it. */
 const held = (): { work: () => Promise<void>; starts: number[]; atOnce: () => number; finish: () => Promise<void> } => {
@@ -77,5 +77,53 @@ describe('work asked for faster than it finishes', () => {
     await assert.rejects(ask(), /the first run fails/);
     await ask();
     assert.equal(runs, 2);
+  });
+});
+
+describe('work that may be able to stop, asked for while it runs', () => {
+  const settle = (): Promise<void> => new Promise((r) => setImmediate(r));
+
+  it('one that never answers is told to stop, and the next run is of its own stop', async () => {
+    const stops: AbortSignal[] = [];
+    let now = 0;
+    let most = 0;
+    // a request that hangs: it ends only when told to stop
+    const ask = oneAtATimeStopping((stop) => new Promise<void>((resolve) => {
+      stops.push(stop);
+      most = Math.max(most, ++now);
+      stop.addEventListener('abort', () => { now--; resolve(); });
+    }));
+    void ask();
+    assert.deepEqual(stops.map((s) => s.aborted), [false]);
+    void ask();
+    assert.equal(stops[0]!.aborted, true, 'the run under way is told to stop');
+    await settle();
+    assert.deepEqual(stops.map((s) => s.aborted), [true, false], 'the next run starts, with a stop of its own');
+    void ask();
+    await settle();
+    assert.deepEqual(stops.map((s) => s.aborted), [true, true, false]);
+    assert.equal(most, 1, 'never two at once');
+  });
+
+  it('one that cannot stop runs to its end, then once more', async () => {
+    const h = held();
+    const ask = oneAtATimeStopping(() => h.work());
+    const first = ask();
+    const second = ask();
+    await settle();
+    assert.deepEqual(h.starts, [0], 'nothing starts beside the run under way');
+    await h.finish();
+    assert.deepEqual(h.starts, [0, 1]);
+    await h.finish();
+    await Promise.all([first, second]);
+    assert.equal(h.atOnce(), 1);
+  });
+
+  it('an ask with nothing under way stops nothing', async () => {
+    const stops: AbortSignal[] = [];
+    const ask = oneAtATimeStopping(async (stop) => { stops.push(stop); });
+    await ask();
+    await ask();
+    assert.deepEqual(stops.map((s) => s.aborted), [false, false]);
   });
 });

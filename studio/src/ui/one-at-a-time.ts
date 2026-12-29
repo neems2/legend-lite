@@ -26,3 +26,25 @@ export function oneAtATime(work: () => Promise<void>): () => Promise<void> {
     return running;
   };
 }
+
+/**
+ * `oneAtATime` for work that may be able to stop. Asked while a run is under way, that run is told to stop, so a
+ * request gives way to the next at once and one that never answers holds nothing up; work that cannot stop runs to
+ * its end. The work answers a stop by ending, never by failing.
+ */
+export function oneAtATimeStopping(work: (stop: AbortSignal) => Promise<void>): () => Promise<void> {
+  let underWay: AbortController | undefined;
+  const run = oneAtATime(async () => {
+    const stop = new AbortController();
+    underWay = stop;
+    try {
+      await work(stop.signal);
+    } finally {
+      underWay = undefined;
+    }
+  });
+  return () => {
+    underWay?.abort();
+    return run();
+  };
+}
