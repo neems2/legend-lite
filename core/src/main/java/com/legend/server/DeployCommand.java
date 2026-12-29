@@ -51,8 +51,10 @@ final class DeployCommand {
             longer text too, where the database keeps its length), or another key is refused by name: such a dataset takes a
             new name. A table is never dropped.
             Then each access point becomes a view, or a function where it takes parameters, in a schema named for its data
-            product (trades::Desk.positions is trades__desk.positions). It answers what legend-lite answers for
-            #P{trades::Desk.positions}# on that deployment, and legend-lite's own reads do not use it.
+            product (trades::Desk.positions is trades__desk.positions). On Postgres and Snowflake
+            #P{trades::Desk.positions}# on that deployment reads it, so whoever may read it needs no right on the tables
+            behind it, and a change to the product is seen once it is deployed; on DuckDB legend-lite reads the tables
+            themselves.
               SELECT * FROM trades__desk.positions
               SELECT * FROM trades__desk.trades_at('XLON')          on Snowflake: FROM TABLE(trades__desk.trades_at('XLON'))
             A function's parameter takes a String, an Integer, a Float, a Decimal, a Boolean, a StrictDate, a DateTime or
