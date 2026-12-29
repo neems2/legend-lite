@@ -182,8 +182,9 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
         }
     }
 
-    /** What marks a file's row deleted: one of {@code values} in its {@code field}. */
-    public record Deleted(String field, List<String> values) {
+    /** What marks a file's row deleted: one of {@code values} in its {@code field}. {@code unnamed}: where a JSON file that names
+     *  the field on no line is told, which deletes nothing and is no fault of the file; null where the field is a column too. */
+    public record Deleted(String field, List<String> values, @Nullable Unread unnamed) {
         public Deleted {
             values = List.copyOf(values);
         }

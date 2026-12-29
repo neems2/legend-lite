@@ -565,7 +565,7 @@ class SnowflakeBatchLanding extends LandingInOneText {
     private String header(Sent sent) {
         HostOperation.Location.Url at = sent.at();
         if (sent.file() instanceof Delivered.Json json) {
-            return members(json, sent.columns(), "0", at == null ? place(sent) : located(sent));
+            return members(json, sent.columns(), "1", at == null ? place(sent) : located(sent));
         }
         if (sent.file() instanceof Delivered.Parquet parquet) {
             StringBuilder check = new StringBuilder("SELECT CASE");
@@ -603,7 +603,8 @@ class SnowflakeBatchLanding extends LandingInOneText {
         return literal(place(sent) + name(Objects.requireNonNull(sent.at()))) + " (FILE_FORMAT => " + literal(stage(sent)) + ")";
     }
 
-    /** What refuses a JSON {@code file}, or the first of several, {@code which} says of each line which it is of, of which no
+    /** What tells which JSON files name the field that marks a row deleted on no line, and refuses {@code file}, or the first of
+     *  several, {@code which} says of each line which it is of, of which no
      *  line has a member of one of {@code columns}' names. */
     private String members(Delivered.Json file, List<SqlDdl.Column> columns, String which, String from) {
         List<String> named = new ArrayList<>();
@@ -617,11 +618,14 @@ class SnowflakeBatchLanding extends LandingInOneText {
                 lacking.append(" WHEN ").append(row).append(".C").append(named.size() - 1).append(" = 0 THEN ").append(lacks);
             }
         }
-        if (named.isEmpty()) {
-            return "";
-        }
         Deleted deleted = file.deleted();
-        return "SELECT CASE" + lacking + " END FROM (SELECT " + which + " AS \"__file\", " + String.join(", ", named) + " FROM "
+        String unnamed = deleted == null || deleted.unnamed() == null ? "" : "INSERT INTO " + named(deleted.unnamed().table())
+                + " SELECT " + literal(deleted.field()) + ", " + which + ", 0 FROM " + from + " WHERE TYPEOF($1) = 'OBJECT' GROUP BY"
+                + " 2 HAVING COUNT(CASE WHEN $1:" + dialect.delimited(deleted.field()) + " IS NOT NULL THEN 1 END) = 0; ";
+        if (named.isEmpty()) {
+            return unnamed;
+        }
+        return unnamed + "SELECT CASE" + lacking + " END FROM (SELECT " + which + " AS \"__file\", " + String.join(", ", named) + " FROM "
                 + from + " WHERE TYPEOF($1) = 'OBJECT'" + (deleted == null ? "" : " AND COALESCE(CAST($1:" + dialect.delimited(deleted.field()) + " AS VARCHAR)"
                         + " NOT IN (" + deleted.values().stream().map(this::literal).collect(Collectors.joining(", ")) + "), TRUE)")
                 + " GROUP BY 1) " + row + " ORDER BY " + row + ".\"__file\"; ";

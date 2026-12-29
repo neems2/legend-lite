@@ -114,6 +114,6 @@ function rowsSaid({ columns, rows }: Rows): SaidLine[] {
     }
     if (of['already_landed'] === true) return { text: `${of['dataset']} ${'read' in of ? 'was up to date' : 'had landed already'}, as batch ${of['batch']}: nothing changed.` };
     const counts = `${of['incoming']} read, ${of['inserted']} added, ${of['updated']} changed, ${of['terminated']} ended`;
-    return { text: `${of['dataset']}: batch ${of['batch']} landed. Rows: ${counts}.${of['not_read'] ? ` Not read: ${of['not_read']}.` : ''}` };
+    return { text: `${of['dataset']}: batch ${of['batch']} landed. Rows: ${counts}.${of['not_read'] ? ` Not read: ${of['not_read']}.` : ''}${of['no_deletes'] ? ` No row is deleted: ${of['no_deletes']}.` : ''}` };
   });
 }

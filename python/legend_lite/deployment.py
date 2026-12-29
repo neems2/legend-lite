@@ -242,7 +242,7 @@ def _measured(path: Path) -> dict[str, Any]:
         top = given.read(_FIRST_LINE)
         given.seek(0)
         digest = hashlib.file_digest(given, "sha256").hexdigest()
-        measured = {"size": given.tell(), "digest": digest}
+        measured: dict[str, Any] = {"size": given.tell(), "digest": digest}
     line = re.split(b"[\r\n]", top, maxsplit=1)[0]
     if len(line) < _FIRST_LINE:
         with contextlib.suppress(UnicodeDecodeError):

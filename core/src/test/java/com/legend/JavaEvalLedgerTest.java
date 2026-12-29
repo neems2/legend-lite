@@ -924,6 +924,10 @@ class JavaEvalLedgerTest {
                     // own settings into the characters and the count a dialect writes into its reader's options; model
                     // text alone, no row and no value: the database parts every value
                     "WrittenLayout.java",
+                    // 2026-12-29 (docs/designs/2026-12-29-getting-data-in.md, step 3, signed by the user that day): a CSV
+                    // file's first line, which its sender gives with its digest, as its columns' names -- names in and names
+                    // out, no row and no value: the database reads the file
+                    "CsvHeader.java",
                     // 2026-11-15 (docs/DEPLOYMENT_DESIGN_2026_11_14.md step 2): what a deployed data product reads --
                     // its model groups' mappings' main tables as the compiled bindings stamp them, and its access
                     // points' table reads -- each found among the ingests its store includes; model text alone, no row

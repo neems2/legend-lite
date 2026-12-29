@@ -400,7 +400,14 @@ class DuckDbBatchLanding extends LandingInSteps {
                 " WHERE json_valid(line) AND json_type(line) = 'OBJECT'").append(deleted == null ? "" : " AND coalesce(json_extract_string(line, " + literal(
                         "$." + quoted(deleted.field())) + ") NOT IN (" + deleted.values().stream().map(this::literal).collect(
                                 Collectors.joining(", ")) + "), true)").append(")");
-        return new ArrayList<>(List.of(named.toString(), "SELECT " + String.join(", ", values) + " FROM (SELECT __line, json_type(__line) AS"
+        List<String> statements = new ArrayList<>(List.of(named.toString()));
+        if (deleted != null && deleted.unnamed() != null) {
+            statements.add("INSERT INTO " + named(deleted.unnamed().table()) + " SELECT " + literal(deleted.field()) + ", "
+                    + deleted.unnamed().place() + ", 0 FROM (SELECT json_type(line, " + literal("$." + quoted(deleted.field()))
+                    + ") AS t" + lines + " WHERE json_valid(line) AND json_type(line) = 'OBJECT') HAVING count(*) > 0 AND count(t)"
+                    + " = 0");
+        }
+        statements.add("SELECT " + String.join(", ", values) + " FROM (SELECT __line, json_type(__line) AS"
                 + " __kind, json_type(__line, [" + paths + "]) AS __t, json_transform(__line, " + literal("{"
                         + String.join(",", shape) + "}") + ") AS __v, len(json_keys(__line)) <> list_unique(json_keys("
                 + "__line)) AS __twice"
@@ -408,7 +415,8 @@ class DuckDbBatchLanding extends LandingInSteps {
                 + (documents.isEmpty() ? "" : ", json_extract(" + tagged("__line") + ", [" + String.join(", ", documents)
                         + "]) AS __d")
                 + " FROM (SELECT CASE WHEN json_valid(line) THEN line END AS __line FROM read_csv(?, header = false"
-                + options(LINES) + "'line': 'VARCHAR'}) WHERE regexp_matches(line, '[^ \\t\\r\\n]')))"));
+                + options(LINES) + "'line': 'VARCHAR'}) WHERE regexp_matches(line, '[^ \\t\\r\\n]')))");
+        return statements;
     }
 
     /** {@code text} as JSON writes a text. */

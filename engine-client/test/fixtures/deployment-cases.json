@@ -638,7 +638,8 @@
               2,
               2,
               0,
-              0
+              0,
+              "the file 'q1.json' has no field GONE"
             ]
           ],
           "tables": [
@@ -686,7 +687,8 @@
               3,
               1,
               1,
-              1
+              1,
+              null
             ]
           ],
           "tables": [

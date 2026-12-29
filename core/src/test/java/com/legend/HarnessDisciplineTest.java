@@ -206,7 +206,9 @@ class HarnessDisciplineTest {
             // 2 -> 3 (2026-12-29, docs/designs/2026-12-29-getting-data-in.md, step 2): a dataset's files by their digests, as
             // their record is planned, so that the same files given in another order are the same delivery (names, not a
             // result)
-            Map.entry("HistoryPlanner.java", 3),
+            // 3 -> 4 (2026-12-29, the same design, step 3): the columns of a dataset's files that are not read, each named once
+            // as the load's answer says them (names, not a result)
+            Map.entry("HistoryPlanner.java", 4),
             // BatchDocument (2026-12-25, a batch's document's review, its must-fix): the members of what a command says of
             // its batch, sorted by name as it is planned, so that the order its class declares them in changes no
             // delivery's document (a command's own words, not a result)

@@ -2182,28 +2182,39 @@ abstract class HistoryLoads {
                 + " deleteValues=['Y']) writeMode=BatchMilestoned", "[ DELTA( ID: BigInt[1], NAME: String, V: BigInt[1] )"
                         + " pk=[ ID ]" + (cleans() ? " preprocessors=[ TakeMaxVersionFieldRecord(versionField='V'),"
                                 + " TrimTrailingWhitespace ]" : "") + "; ]", "");
-        assertEquals(List.of("DELTA,1,false,2,2,0,0"), deltas.load(null, "DELTA", "{\"ID\":1,\"NAME\":\"a \",\"V\":1}\n"
+        assertEquals(List.of("DELTA,1,false,2,2,0,0,"), deltas.load(null, "DELTA", "{\"ID\":1,\"NAME\":\"a \",\"V\":1}\n"
                 + "{\"ID\":2,\"NAME\":\"b\",\"V\":1,\"GONE\":null}\n"));
-        assertEquals(List.of("DELTA,2,false,2,0,1,1"), deltas.load(null, "DELTA", "{\"ID\":1,\"V\":2,\"GONE\":\"Y\"}\n"
+        assertEquals(List.of("DELTA,2,false,2,0,1,1,"), deltas.load(null, "DELTA", "{\"ID\":1,\"V\":2,\"GONE\":\"Y\"}\n"
                 + "{\"ID\":2,\"NAME\":\"B\",\"V\":2,\"GONE\":\"N\"}\n"));
         assertEquals(List.of("2,[B]"), deltas.rows("SELECT id, '[' || name || ']' FROM delta WHERE lake_out_id = 999999999"));
         assertEquals(List.of("1,[a],1,1", "2,[B],2,999999999", "2,[b],1,1"), deltas.rows("SELECT id, '[' || name || ']',"
                 + " lake_in_id, lake_out_id FROM delta ORDER BY id, name"));
         String renamed = "{\"ID\":2,\"V\":3,\"gone\":\"Y\"}\n";
         assertTrue(refused("a mark under another name", () -> deltas.load(null, "DELTA", renamed)).contains("has no column NAME:"));
-        assertEquals(List.of("DELTA,3,false,1,0,1,0"), deltas.loadLacking(Set.of("NAME"), null, "DELTA", renamed));
+        assertEquals(List.of("DELTA,3,false,1,0,1,0,the file 'DELTA has no field GONE"), numberless(deltas.loadLacking(
+                Set.of("NAME"), null, "DELTA", renamed)));
         assertEquals(List.of("2,none,3"), deltas.rows("SELECT id, COALESCE(name, 'none'), v FROM delta WHERE lake_out_id ="
                 + " 999999999"));
         Project required = new Project(database, "t::Marked", "Delta<JSON> deleteIndicator=DeleteIndicator(deleteField='GONE',"
                 + " deleteValues=['Y']) writeMode=BatchMilestoned", "[ MARKED( ID: BigInt[1], NAME: String[1] ) pk=[ ID ]; ]", "");
-        assertEquals(List.of("MARKED,1,false,2,2,0,0"), required.load(null, "MARKED", "{\"ID\":1,\"NAME\":\"a\"}\n"
-                + "{\"ID\":2,\"NAME\":\"b\"}\n"));
+        assertEquals(List.of("MARKED,1,false,2,2,0,0,the file 'MARKED has no field GONE"), numberless(required.load(null,
+                "MARKED", "{\"ID\":1,\"NAME\":\"a\"}\n{\"ID\":2,\"NAME\":\"b\"}\n")));
         // a row marked deleted alone may leave out a column that must have a value: its table refuses any other
         refused("a mark under another name", () -> required.load(null, "MARKED", "{\"ID\":1,\"gone\":\"Y\"}\n"));
         refused("a row with no mark and no name", () -> required.load(null, "MARKED", "{\"ID\":3}\n"));
         assertEquals(List.of("1,a", "2,b"), required.rows("SELECT id, name FROM marked WHERE lake_out_id = 999999999 ORDER BY id"));
-        assertEquals(List.of("MARKED,2,false,1,0,0,1"), required.load(null, "MARKED", "{\"ID\":1,\"GONE\":\"Y\"}\n"));
-        assertEquals(List.of("2,b"), required.rows("SELECT id, name FROM marked WHERE lake_out_id = 999999999"));
+        assertEquals(List.of("MARKED,2,false,1,0,0,1,"), required.load(null, "MARKED", "{\"ID\":1,\"GONE\":\"Y\"}\n"));
+        // of several files, those that mark none are told, each by its name
+        assertEquals(List.of("MARKED,3,false,3,3,0,0,the file 'MARKED has no field GONE; the file 'MARKED has no field GONE"),
+                numberless(required.load(null, "MARKED", "{\"ID\":5,\"NAME\":\"e\"}\n", "MARKED",
+                        "{\"ID\":6,\"NAME\":\"f\",\"GONE\":\"N\"}\n", "MARKED", "{\"ID\":7,\"NAME\":\"g\"}\n")));
+        assertEquals(List.of("2,b", "5,e", "6,f", "7,g"), required.rows("SELECT id, name FROM marked WHERE lake_out_id = 999999999"
+                + " ORDER BY id"));
+    }
+
+    /** {@code rows}, the files they name without the number that each delivery has of its own. */
+    private static List<String> numberless(List<String> rows) {
+        return rows.stream().map(row -> row.replaceAll("-\\d+\\.csv'", "")).toList();
     }
 
     /** What a database's own reader of JSON takes that is no line of one object as the standard writes one, each with what

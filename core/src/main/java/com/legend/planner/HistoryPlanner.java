@@ -115,6 +115,9 @@ public final class HistoryPlanner {
     /** The columns of a delivery's files that its dataset has not, their names one after another. */
     private static final String NOT_READ = "columns_not_read";
 
+    /** Which of a delivery's files name the field that marks a row deleted on no line, in words. */
+    private static final String NO_DELETES = "no_deletes";
+
     /** The account that landed a delivery, as its database names whoever asks. */
     private static final String LOADED_BY = "loaded_by";
 
@@ -226,7 +229,8 @@ public final class HistoryPlanner {
                             ? new BatchLanding.Delivered.Csv(BatchLanding.Named.of(as), layout, header(file, layout, on),
                                     dates, cleaning.trim())
                             : kind.equals("JSON") ? new BatchLanding.Delivered.Json(BatchLanding.Named.of(as), dates,
-                                    unnamed(load.mayBeMissing(), table, change), deleted(change), cleaning.trim())
+                                    unnamed(load.mayBeMissing(), table, change), deleted(change, undeclared(table, change)
+                                            ? new BatchLanding.Unread(unmarked(staged), read.size() + 1) : null), cleaning.trim())
                                     : new BatchLanding.Delivered.Parquet(BatchLanding.Named.of(as), Objects.requireNonNull(
                                             declared.ingest().readMode().format()).scanned().useVectorizedScanner(),
                                             load.mayBeMissing(), new BatchLanding.Unread(unread(staged), read.size() + 1),
@@ -255,7 +259,7 @@ public final class HistoryPlanner {
         // the columns that are not read, so that it lands again once its model has them
         String id = request != null ? request : Hash.ofUtf8(String.join("\n", landings.stream().flatMap(l -> l.files()
                 .stream()).map(l -> Objects.requireNonNull(l.sha256()) + " " + l.name() + (l.day() == null ? "" : " " + l.day())
-                        + l.notRead().stream().map(c -> " -" + c).collect(Collectors.joining())).sorted().toList())).hex();
+                        + FileColumns.notRead(l).stream().map(c -> " -" + c).collect(Collectors.joining())).sorted().toList())).hex();
         Asked.Delivery delivery = new Asked.Delivery(deployment, ingest, landings, document,
                 WrittenTimes.zones(declared), id, request != null, declared.ingest().batchAttributesType() != null);
         ExecutionPlan.Target target = Targets.landing(new ExecutionPlan.Database.Declared(ConnectionPlans.ofHistory(ctx,
@@ -276,18 +280,25 @@ public final class HistoryPlanner {
     /** The columns that no line of a JSON file need name: {@code mayBeMissing}, and the field that marks a row deleted where
      *  {@code table} has no such column, since a file that names it on no line deletes nothing. */
     private static Set<String> unnamed(Set<String> mayBeMissing, SqlDdl.CreateTable table, Change change) {
-        BatchLanding.Deleted deleted = deleted(change);
-        if (deleted == null || table.columns().stream().anyMatch(c -> c.name().equals(deleted.field()))) {
-            return mayBeMissing;
-        }
-        return Stream.concat(mayBeMissing.stream(), Stream.of(deleted.field())).collect(Collectors.toCollection(
-                LinkedHashSet::new));
+        return !undeclared(table, change) ? mayBeMissing : Stream.concat(mayBeMissing.stream(), Stream.of(Objects.requireNonNull(
+                ((Change.Milestoned) change).deletes()).deleteField())).collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    /** Whether the field that marks a file's row deleted is no column of {@code table}. */
+    private static boolean undeclared(SqlDdl.CreateTable table, Change change) {
+        Protocol.PIngestDeleteIndicator deletes = change instanceof Change.Milestoned m ? m.deletes() : null;
+        return deletes != null && table.columns().stream().noneMatch(c -> c.name().equals(deletes.deleteField()));
+    }
+
+    /** The table of the session's own that says which JSON files staged in {@code staged} mark no row deleted. */
+    private static SqlDdl.CreateTable unmarked(String staged) {
+        return Batch.temporary(staged + "_unmarked", BatchLanding.UNREAD);
     }
 
     /** What marks a file's row deleted, whose rows change a table as {@code change} says. */
-    private static BatchLanding.@Nullable Deleted deleted(Change change) {
+    private static BatchLanding.@Nullable Deleted deleted(Change change, BatchLanding.@Nullable Unread unnamed) {
         return change instanceof Change.Milestoned m && m.deletes() != null ? new BatchLanding.Deleted(m.deletes()
-                .deleteField(), m.deletes().deleteValues()) : null;
+                .deleteField(), m.deletes().deleteValues(), unnamed) : null;
     }
 
     /** The names of {@code file}'s cells, by its first line; null where nobody has read that line, where it is no header, or
@@ -307,7 +318,7 @@ public final class HistoryPlanner {
                 throw new IllegalArgumentException("a load of " + ingest + " was told that the column " + column
                         + " may be missing, and none of its datasets has it");
             }
-            if (its.stream().allMatch(Landing::needed)) {
+            if (its.stream().allMatch(FileColumns::needed)) {
                 throw new IllegalArgumentException("a load of " + ingest + " was told that the column " + column
                         + " may be missing, and the model says that every row has it");
             }
@@ -316,7 +327,7 @@ public final class HistoryPlanner {
 
     /** {@code file}, refused where two of its cells have the name of one column. */
     private static void namedOnce(Landing file) {
-        List<String> header = file.header();
+        List<String> header = FileColumns.header(file);
         for (SqlDdl.Column c : header == null ? List.<SqlDdl.Column>of() : file.brought()) {
             if (java.util.Collections.frequency(header, c.name()) > 1) {
                 throw new IllegalArgumentException("the file '" + file.delivered().name().only() + "' names its column "
@@ -1166,35 +1177,6 @@ public final class HistoryPlanner {
                             false)))).toList();
         }
 
-        /** Every row its file brings has a value of {@code column}. */
-        static boolean needed(SqlDdl.Column column) {
-            return column.notNull() || column.primaryKey();
-        }
-
-        /** The names of its one file's cells, or null where they are not known. */
-        @Nullable List<String> header() {
-            return !isNothing() && from instanceof Source.Delivered d && d.read() instanceof BatchLanding.Delivered.Csv csv
-                    ? csv.header() : null;
-        }
-
-        /** The columns that its one file is known to lack. */
-        List<SqlDdl.Column> missing() {
-            List<String> header = header();
-            return header == null ? List.of() : brought().stream().filter(c -> !header.contains(c.name())).toList();
-        }
-
-        /** Its database finds out which columns its files have, as it reads them. */
-        boolean foundOut() {
-            return files().stream().anyMatch(f -> !f.isNothing() && f.delivered() instanceof BatchLanding.Delivered.Parquet);
-        }
-
-        /** The columns that its files are known to have, and its dataset has not. */
-        List<String> notRead() {
-            List<String> brought = brought().stream().map(SqlDdl.Column::name).toList();
-            return files().stream().map(Landing::header).filter(Objects::nonNull).flatMap(List::stream).filter(c ->
-                    !brought.contains(c)).distinct().toList();
-        }
-
         List<SqlDdl.Column> key() {
             return own().stream().filter(SqlDdl.Column::primaryKey).toList();
         }
@@ -1274,6 +1256,54 @@ public final class HistoryPlanner {
         /** A column of its table, by its name. */
         SqlDdl.Column column(String name) {
             return table.columns().stream().filter(c -> c.name().equals(name)).findFirst().orElseThrow();
+        }
+    }
+
+    /** Which columns the files of a landing have, beside those of their dataset. */
+    private static final class FileColumns {
+
+        private FileColumns() {
+        }
+
+        /** Every row a file brings has a value of {@code column}. */
+        static boolean needed(SqlDdl.Column column) {
+            return column.notNull() || column.primaryKey();
+        }
+
+        /** The names of the cells of {@code l}'s one file, or null where they are not known. */
+        static @Nullable List<String> header(Landing l) {
+            return !l.isNothing() && l.from() instanceof Source.Delivered d && d.read() instanceof BatchLanding.Delivered.Csv csv
+                    ? csv.header() : null;
+        }
+
+        /** The columns that {@code l}'s one file is known to lack. */
+        static List<SqlDdl.Column> missing(Landing l) {
+            List<String> header = header(l);
+            return header == null ? List.of() : l.brought().stream().filter(c -> !header.contains(c.name())).toList();
+        }
+
+        /** The columns that {@code l}'s files are known to have, and its dataset has not. */
+        static List<String> notRead(Landing l) {
+            List<String> brought = l.brought().stream().map(SqlDdl.Column::name).toList();
+            return l.files().stream().map(FileColumns::header).filter(Objects::nonNull).flatMap(List::stream).filter(c ->
+                    !brought.contains(c)).distinct().toList();
+        }
+
+        /** The database finds out which columns {@code l}'s files have, as it reads them. */
+        static boolean foundOut(Landing l) {
+            return l.files().stream().anyMatch(f -> !f.isNothing() && f.delivered() instanceof BatchLanding.Delivered.Parquet);
+        }
+
+        /** The table that says which of {@code l}'s files mark no row deleted, or null where none is asked. */
+        static SqlDdl.@Nullable CreateTable unmarked(Landing l) {
+            return l.files().stream().filter(f -> !f.isNothing()).map(f -> f.delivered() instanceof BatchLanding.Delivered.Json
+                    json && json.deleted() != null && json.deleted().unnamed() != null ? json.deleted().unnamed().table() : null)
+                    .filter(Objects::nonNull).findFirst().orElse(null);
+        }
+
+        /** The tables of the session's own that the database tells either in. */
+        static List<SqlDdl.CreateTable> told(Landing l) {
+            return Stream.of(foundOut(l) ? unread(l.staged()) : null, unmarked(l)).filter(Objects::nonNull).toList();
         }
     }
 
@@ -1989,7 +2019,7 @@ public final class HistoryPlanner {
         final Stream<SqlExpr.Case.When> misplaced() {
             Stream<SqlExpr.Case.When> anothers = landings.stream().flatMap(this::notItsOwn);
             return switch (asked) {
-                case Asked.Delivery d -> Stream.concat(Stream.concat(anothers, d.callersId() || landings.stream().anyMatch(Landing::foundOut) ? Stream.of(landedOtherwise(d),
+                case Asked.Delivery d -> Stream.concat(Stream.concat(anothers, d.callersId() || landings.stream().anyMatch(FileColumns::foundOut) ? Stream.of(landedOtherwise(d),
                         readOtherwise(d)) : Stream.of(landedOtherwise(d))),
                         d.documents() ? Stream.of(saidOtherwise(d)) : Stream.of());
                 case Asked.Refresh r -> anothers;
@@ -1998,13 +2028,13 @@ public final class HistoryPlanner {
 
         /** Nothing is read of {@code l} where a file of its has no column that each of its rows needs. */
         final void needs(Landing l) {
-            refuse(l.files().stream().flatMap(f -> lacks(f, RaiseKind.FILE_COLUMN_NEEDED, f.missing().stream().filter(
-                    Landing::needed))).map(why -> new SqlExpr.Case.When(new SqlExpr.BoolLit(true), why)).toList());
+            refuse(l.files().stream().flatMap(f -> lacks(f, RaiseKind.FILE_COLUMN_NEEDED, FileColumns.missing(f).stream().filter(
+                    FileColumns::needed))).map(why -> new SqlExpr.Case.When(new SqlExpr.BoolLit(true), why)).toList());
         }
 
         /** A file of {@code l}'s lacks a column, and the load does not say that it may. */
         final Stream<SqlExpr.Case.When> missing(Landing l) {
-            return l.files().stream().flatMap(f -> lacks(f, RaiseKind.FILE_COLUMN_MISSING, f.missing().stream().filter(c ->
+            return l.files().stream().flatMap(f -> lacks(f, RaiseKind.FILE_COLUMN_MISSING, FileColumns.missing(f).stream().filter(c ->
                     !l.mayBeMissing().contains(c.name())))).map(why -> new SqlExpr.Case.When(numbered(), why));
         }
 
@@ -2281,9 +2311,9 @@ public final class HistoryPlanner {
 
         /** The columns of {@code l}'s files that are not read, as its record has them; null where every one is read. */
         private static SqlExpr notRead(Landing l) {
-            if (!l.foundOut()) {
-                return l.notRead().isEmpty() ? new SqlExpr.Cast(new SqlExpr.NullLit(), SqlType.Scalar.VARCHAR,
-                        SqlExpr.Reason.CARRIER) : text(String.join(", ", l.notRead()));
+            if (!FileColumns.foundOut(l)) {
+                return FileColumns.notRead(l).isEmpty() ? new SqlExpr.Cast(new SqlExpr.NullLit(), SqlType.Scalar.VARCHAR,
+                        SqlExpr.Reason.CARRIER) : text(String.join(", ", FileColumns.notRead(l)));
             }
             SqlSelect once = select(read(unread(l.staged()), "u"), null, List.of(value("name", SqlType.Scalar.VARCHAR, column(
                     "u", "name")), value("place", SqlType.Scalar.BIGINT, new SqlAgg.Reducer(SqlAgg.Fn.MIN, List.of(column("u",
@@ -2293,6 +2323,18 @@ public final class HistoryPlanner {
                     SqlType.Scalar.VARCHAR, new SqlAgg.Reducer(SqlAgg.Fn.STRING_AGG, List.of(inner("u", "name"), text(", ")),
                             false, List.of(SqlSelect.SortKey.asc(inner("u", "place")), SqlSelect.SortKey.asc(inner("u",
                                     "i"))))))));
+        }
+
+        /** Which of {@code l}'s files, by {@code unmarked}, name the field that marks a row deleted on no line, in words; null
+         *  where each names it. */
+        private static SqlExpr noDeletes(Landing l, SqlDdl.CreateTable unmarked) {
+            String field = Objects.requireNonNull(((Change.Milestoned) l.change()).deletes()).deleteField();
+            List<SqlExpr.Case.When> whose = IntStream.range(0, l.files().size()).filter(i -> !l.files().get(i).isNothing())
+                    .mapToObj(i -> new SqlExpr.Case.When(EqSame.ofThePlansOwn(column("u", "place"), new SqlExpr.IntLit(i + 1)),
+                            text("the file '" + l.files().get(i).delivered().name().only() + "' has no field " + field))).toList();
+            return new SqlExpr.ScalarSubquery(select(read(unmarked, "u"), null, List.of(value("files", SqlType.Scalar.VARCHAR,
+                    new SqlAgg.Reducer(SqlAgg.Fn.STRING_AGG, List.of(new SqlExpr.Case(whose, null, SqlExpr.Reason.OPERATOR),
+                            text("; ")), false, List.of(SqlSelect.SortKey.asc(column("u", "place"))))))));
         }
 
         /** This request has landed, and its batch did not say of itself what this delivery says of it. */
@@ -2661,8 +2703,12 @@ public final class HistoryPlanner {
                     .toList())));
             l.told().forEach((name, value) -> said.addAll(List.of(text(name), value)));
             said.addAll(List.of(text(LOADED_BY), SqlExpr.Call.of(SqlFn.CURRENT_USER_FN)));
-            if (l.foundOut() || !l.notRead().isEmpty()) {
+            if (FileColumns.foundOut(l) || !FileColumns.notRead(l).isEmpty()) {
                 said.addAll(List.of(text(NOT_READ), notRead(l)));
+            }
+            SqlDdl.CreateTable unmarked = FileColumns.unmarked(l);
+            if (unmarked != null) {
+                said.addAll(List.of(text(NO_DELETES), noDeletes(l, unmarked)));
             }
             if (l.change() instanceof Change.Milestoned m) {
                 said.addAll(List.of(text(FILE_READ), text(l.read(m))));
@@ -2766,8 +2812,11 @@ public final class HistoryPlanner {
                     statistic("terminated", "rowsTerminated")));
             SqlExpr its = switch (asked) {
                 case Asked.Delivery d -> {
-                    if (landings.stream().anyMatch(l -> l.foundOut() || !l.notRead().isEmpty())) {
+                    if (landings.stream().anyMatch(l -> FileColumns.foundOut(l) || !FileColumns.notRead(l).isEmpty())) {
                         did.add(value("not_read", SqlType.Scalar.VARCHAR, member("batch_source_info", NOT_READ)));
+                    }
+                    if (landings.stream().anyMatch(l -> FileColumns.unmarked(l) != null)) {
+                        did.add(value("no_deletes", SqlType.Scalar.VARCHAR, member("batch_source_info", NO_DELETES)));
                     }
                     yield is("ingest_request_id", d.request());
                 }
@@ -3217,8 +3266,8 @@ public final class HistoryPlanner {
 
         /** {@code l}'s files read into a table of the session's own. */
         private void read(Landing l) {
-            if (l.place() == null && l.foundOut()) {
-                make(unread(l.staged()));
+            if (l.place() == null) {
+                FileColumns.told(l).forEach(this::make);
             }
             if (l.from() instanceof Source.Files all) {
                 all.each().forEach(this::read);
@@ -3275,6 +3324,7 @@ public final class HistoryPlanner {
                 record(l);
                 merge(l);
             }
+            FileColumns.told(l).forEach(t -> drop(t.table()));
             drop(l.staged());
             if (l.cleaning().ofRows()) {
                 drop(l.arrived());
@@ -3549,8 +3599,8 @@ public final class HistoryPlanner {
 
         /** {@code l}'s files checked, and their rows read into the session where they wait there. */
         private void read(Landing l) {
-            if (l.place() == null && l.foundOut()) {
-                make(unread(l.staged()));
+            if (l.place() == null) {
+                FileColumns.told(l).forEach(this::make);
             }
             if (l.from() instanceof Source.Files all) {
                 together(l, all.each());

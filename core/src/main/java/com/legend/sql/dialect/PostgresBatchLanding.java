@@ -288,10 +288,17 @@ final class PostgresBatchLanding extends LandingInSteps {
                 }
                 values.add(value + " AS " + name(c));
             }
-            List<String> then = new ArrayList<>(List.of(named(columns, file), "INSERT INTO " + named(staged) + " SELECT v.*"
+            List<String> then = new ArrayList<>(List.of(named(columns, file)));
+            Deleted deleted = file.deleted();
+            if (deleted != null && deleted.unnamed() != null) {
+                then.add("INSERT INTO " + named(deleted.unnamed().table()) + " SELECT " + literal(deleted.field()) + ", "
+                        + deleted.unnamed().place() + ", 0 WHERE EXISTS (" + OBJECTS + ") AND NOT EXISTS (" + OBJECTS
+                        + " AND jsonb_exists(j, " + literal(deleted.field()) + "))");
+            }
+            then.add("INSERT INTO " + named(staged) + " SELECT v.*"
                     + (digest == null ? "" : ", " + md5(digest.of())) + " FROM (SELECT " + String.join(", ", values)
                     + " FROM (SELECT line, CASE WHEN pg_input_is_valid(line, 'jsonb') THEN CAST(line AS JSONB) END AS j FROM "
-                    + READ + " WHERE line ~ '[^ \\t\\r\\n]' OFFSET 0) r OFFSET 0) v"));
+                    + READ + " WHERE line ~ '[^ \\t\\r\\n]' OFFSET 0) r OFFSET 0) v");
             String key = columns.stream().filter(SqlDdl.Column::primaryKey).map(this::name)
                     .collect(Collectors.joining(", "));
             if (!key.isEmpty()) {
@@ -309,11 +316,14 @@ final class PostgresBatchLanding extends LandingInSteps {
                                 digest.column().type()))).collect(Collectors.joining(", ")) + ")"), reading);
     }
 
+    /** The lines of a JSON file that are objects, each as {@code j}. */
+    private static final String OBJECTS = "SELECT 1 FROM (SELECT CASE WHEN pg_input_is_valid(line, 'jsonb') THEN CAST(line AS"
+            + " JSONB) END AS j FROM " + READ + " OFFSET 0) r WHERE jsonb_typeof(j) = 'object'";
+
     /** What refuses a JSON {@code file} of which no line has a member of one of {@code columns}' names: each is looked for
      *  until a line has it, the first as a rule. */
     private String named(List<SqlDdl.Column> columns, Delivered.Json file) {
-        String lines = "SELECT 1 FROM (SELECT CASE WHEN pg_input_is_valid(line, 'jsonb') THEN CAST(line AS JSONB) END AS j FROM "
-                + READ + " OFFSET 0) r WHERE jsonb_typeof(j) = 'object'";
+        String lines = OBJECTS;
         Deleted deleted = file.deleted();
         if (deleted != null) {
             lines += " AND coalesce(j ->> " + literal(deleted.field()) + " NOT IN (" + deleted.values().stream().map(
