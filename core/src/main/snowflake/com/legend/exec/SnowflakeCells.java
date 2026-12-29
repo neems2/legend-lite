@@ -14,7 +14,6 @@ import net.snowflake.client.api.connection.UploadStreamConfig;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -147,14 +146,10 @@ public final class SnowflakeCells implements DriverCells {
 
         /** {@inheritDoc} The driver has no call that ends an upload: its reading ends it. */
         @Override
-        public void cancel() {
+        public void cancel() throws IOException {
             Sending its = sending;
             if (its != null) {
-                try {
-                    its.reading().close();
-                } catch (IOException e) {
-                    throw new UncheckedIOException(e);
-                }
+                its.reading().close();
             }
         }
     }

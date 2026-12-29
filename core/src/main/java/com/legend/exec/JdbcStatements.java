@@ -460,7 +460,7 @@ final class JdbcStatements implements Statements {
                     try {
                         copying.cancel();
                         copying.ended();
-                    } catch (SQLException | IOException | RuntimeException e) {
+                    } catch (SQLException | IOException e) {
                         // what is told is why it is wanted no more
                     }
                 }
