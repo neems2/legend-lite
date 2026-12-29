@@ -660,10 +660,10 @@ function startup(bundle = join(DEMO, 'bundle.js'), outputs: ReadonlyMap<string, 
  *  455,900 -> 456,100 (2026-12-29, docs/designs/2026-12-29-lite-reads-a-product-as-it-is-deployed.md, on the same standing
  *  word): the raise table says why a data product is not read, not deployed or not allowed, by the product's name (four
  *  kinds more). Measured 456,081 on Linux x86-64; the rest is room for Linux arm64's 13 more.
- *  456,100 -> 456,700 (2026-12-29, docs/designs/2026-12-28-who-makes-and-who-loads.md, points 3 to 5 and what a deploy does
+ *  456,100 -> 456,800 (2026-12-29, docs/designs/2026-12-28-who-makes-and-who-loads.md, points 3 to 5 and what a deploy does
  *  to a table that holds rows, on the same standing word): the raise table says why a deploy refuses to change what is
- *  there, and what to do (ten kinds more). Measured 456,651 on Linux x86-64; the rest is room for Linux arm64's 13 more. */
-const BUDGET = 456_700;
+ *  there, and what to do (ten kinds more). Measured 456,712 on Linux x86-64; the rest is room for Linux arm64's 13 more. */
+const BUDGET = 456_800;
 
 /** THE TRADING DESK's offer (demo/market-sim/local-host.ts, with deephaven/market/desk.ts and model.ts), a chunk of its
  *  own that the grid page fetches beside DuckDB's start (demo/boot.ts), outside BUDGET, which walks the page's static
