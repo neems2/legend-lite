@@ -87,7 +87,7 @@ def load(
     Tables in a catalog are reached by DuckDB, signed in to it with the id and the secret in the environment variables that
     the model names. Once a load has landed, a warning says of a table whose small files could not be compacted, and why."""
     held = [(dataset, Path(path)) for dataset, given in (files or {}).items() for path in _each(given)]
-    names = _told([path for _, path in held])
+    names = _names([path for _, path in held])
     said = [{"dataset": dataset, "name": names[path], **_measured(path)} for dataset, path in held]
     there = [
         {"dataset": dataset, "address": at} for dataset, given in (addresses or {}).items() for at in _each(given)
@@ -216,7 +216,7 @@ def _each(given: OneOrMore) -> Sequence[str | os.PathLike[str]]:
     return [given] if isinstance(given, str | os.PathLike) else given
 
 
-def _told(paths: list[Path]) -> dict[Path, str]:
+def _names(paths: list[Path]) -> dict[Path, str]:
     """What each of ``paths`` is told by: its own name, or, where another of them has that name, as much of its path as tells
     the two apart. No more of it leaves this program."""
 
