@@ -2495,7 +2495,7 @@ channel_a	SQLite	TypedExtendAgg	2	1226	14383	2	64	0
 channel_a	SQLite	TypedExtendWindow	201	193249	1821536	218	52081	4
 channel_a	SQLite	TypedFilter	31	15511	179432	53	963	0
 channel_a	SQLite	TypedFold	13	5511	37125	62	1272	0
-channel_a	SQLite	TypedGroupBy	47	30624	351350	65	2735	0
+channel_a	SQLite	TypedGroupBy	47	30511	351237	62	2693	0
 channel_a	SQLite	TypedIf	7	566	11714	0	0	5
 channel_a	SQLite	TypedJoin	4	1716	24258	8	0	0
 channel_a	SQLite	TypedLimit	12	4196	33594	36	1247	0
@@ -2631,8 +2631,8 @@ channel_a	SQLite	meta::pure::functions::flow::coalesce_T_$0_1$__T_$0_1$__T_$0_1$
 channel_a	SQLite	meta::pure::functions::flow::coalesce_T_$0_1$__T_$0_1$__T_$0_1$__T_1__T_1_	4	202	6082	0	0	0
 channel_a	SQLite	meta::pure::functions::flow::coalesce_T_$0_1$__T_$0_1$__T_1__T_1_	3	132	4287	0	0	0
 channel_a	SQLite	meta::pure::functions::flow::coalesce_T_$0_1$__T_1__T_1_	2	81	2687	0	0	0
-channel_a	SQLite	meta::pure::functions::hash::hashCode_Any_MANY__Integer_1_	4	42529	51939	64	18987	0
-channel_a	SQLite	meta::pure::functions::hash::hash_String_1__HashType_1__String_1_	3	20873	24537	24	6530	0
+channel_a	SQLite	meta::pure::functions::hash::hashCode_Any_MANY__Integer_1_	4	41851	51261	46	18669	0
+channel_a	SQLite	meta::pure::functions::hash::hash_String_1__HashType_1__String_1_	3	19856	23520	15	6070	0
 channel_a	SQLite	meta::pure::functions::math::abs_Decimal_1__Decimal_1_	2	174	2677	0	0	0
 channel_a	SQLite	meta::pure::functions::math::abs_Float_1__Float_1_	2	98	2526	0	0	0
 channel_a	SQLite	meta::pure::functions::math::abs_Integer_1__Integer_1_	2	63	2480	0	0	0

@@ -53,7 +53,7 @@ final class SqliteDigests {
                 + " WHEN r.i < 48 THEN " + xor(xor("r.b", "r.c"), "r.d") + " ELSE " + xor("r.c", "r.b | ~r.d") + " END";
         String g = "CASE WHEN r.i < 16 THEN r.i WHEN r.i < 32 THEN (5 * r.i + 1) % 16 WHEN r.i < 48 THEN (3 * r.i + 5)"
                 + " % 16 ELSE (7 * r.i) % 16 END";
-        String t = "(((" + f + ") + r.a + " + at(list(MD5_K), "r.i") + " + " + at("__c.w", g) + ") & " + M32 + ")";
+        String t = "(((" + f + ") + r.a + " + at(list(MD5_K), "r.i") + " + " + at("r.ws", "r.k", g) + ") & " + M32 + ")";
         String[] next = {"r.d", "((r.b + " + rotl(t, at(list(MD5_S), "r.i")) + ") & " + M32 + ")", "r.b", "r.c"};
         StringBuilder out = new StringBuilder();
         for (String v : new String[] {"a", "b", "c", "d"}) {
@@ -72,7 +72,7 @@ final class SqliteDigests {
                 "r.d") + " END";
         String k = "CASE WHEN r.i < 20 THEN 1518500249 WHEN r.i < 40 THEN 1859775393 WHEN r.i < 60 THEN 2400959708"
                 + " ELSE 3395469782 END";
-        String t = "((" + rotl("r.a", "5") + " + (" + f + ") + r.e + " + k + " + " + at("__c.w", "r.i") + ") & " + M32
+        String t = "((" + rotl("r.a", "5") + " + (" + f + ") + r.e + " + k + " + " + at("r.ws", "r.k", "r.i") + ") & " + M32
                 + ")";
         String[] next = {t, "r.a", rotl("r.b", "30"), "r.c", "r.d"};
         return rounds(text, true, 80, (w, j) -> rotl(xor(xor(xor(at(w, j + " - 3"), at(w, j + " - 8")),
@@ -85,7 +85,7 @@ final class SqliteDigests {
     static SqlWriter.Piece sha256(SqlWriter.Piece text) {
         String s1 = xor(xor(rotr("r.e", 6), rotr("r.e", 11)), rotr("r.e", 25));
         String ch = xor("r.e & r.f", "~r.e & r.g");
-        String t1 = "(r.h + " + s1 + " + " + ch + " + " + at(list(SHA256_K), "r.i") + " + " + at("__c.w", "r.i") + ")";
+        String t1 = "(r.h + " + s1 + " + " + ch + " + " + at(list(SHA256_K), "r.i") + " + " + at("r.ws", "r.k", "r.i") + ")";
         String s0 = xor(xor(rotr("r.a", 2), rotr("r.a", 13)), rotr("r.a", 22));
         String maj = xor(xor("r.a & r.b", "r.a & r.c"), "r.b & r.c");
         String[] next = {"((" + t1 + " + " + s0 + " + " + maj + ") & " + M32 + ")", "r.a", "r.b", "r.c",
@@ -108,16 +108,17 @@ final class SqliteDigests {
     }
 
     /**
-     * The walks: {@code __t} the text, {@code __m} its padded bytes' hex, {@code __w}/{@code __c} each chunk's
-     * {@code words} words, {@code __r} the rounds ({@code rounds} per chunk; at the row after the last, the state is
-     * the chunk's start state plus the round state), the digest {@code out} read off the row after the last chunk.
+     * The walks: {@code __t} the text; {@code __w} each chunk's {@code words} words, a chunk's last row holding them all;
+     * {@code __r} the rounds ({@code rounds} per chunk; at the row after the last, the state is the chunk's start state plus the
+     * round state), the digest {@code out} read off the row after the last chunk. Each walk carries what it reads in its rows,
+     * the padded bytes' hex {@code h} and every chunk's words {@code ws}: a text is mostly the outer row's, and a table that
+     * depends on that row SQLite builds again at every step that reads it.
      */
     private static SqlWriter.Piece rounds(SqlWriter.Piece text, boolean bigEndian, int words,
             @com.legend.base.Nullable Schedule schedule, int rounds, String[] vars, long[] iv, String[] next,
             String out) {
-        String word = word("__m.h", "__w.k * 128 + 8 * __w.j", bigEndian);
-        String more = schedule == null ? word
-                : "CASE WHEN __w.j < 16 THEN " + word + " ELSE " + schedule.next("__w.w", "__w.j") + " END";
+        String word = word("h", "k * 128 + 8 * j", bigEndian);
+        String more = schedule == null ? word : "CASE WHEN j < 16 THEN " + word + " ELSE " + schedule.next("w", "j") + " END";
         String last = "r.i = " + rounds;
         StringBuilder cols = new StringBuilder();
         StringBuilder start = new StringBuilder();
@@ -152,15 +153,14 @@ final class SqliteDigests {
         }
         String padded = "hex(CAST(__t.v AS BLOB)) || '80' || hex(zeroblob((((55 - " + n + ") % 64) + 64) % 64)) || "
                 + length;
-        // the padded bytes are read at every step of the walk: worked out once
-        return w -> w.append("(WITH RECURSIVE __t(v) AS (SELECT ").piece(text).append("), __m(h) AS MATERIALIZED (SELECT " + padded
-                + " FROM __t WHERE __t.v IS NOT NULL), __w(k, j, w) AS (SELECT 0, 0, '[]' UNION ALL SELECT CASE WHEN"
-                + " __w.j = " + words + " THEN __w.k + 1 ELSE __w.k END, CASE WHEN __w.j = " + words + " THEN 0 ELSE"
-                + " __w.j + 1 END, CASE WHEN __w.j = " + words + " THEN '[]' ELSE json_insert(__w.w, '$[#]', " + more
-                + ") END FROM __w, __m WHERE __w.j < " + words + " OR (__w.k + 1) * 128 < length(__m.h)), __c(k, w) AS"
-                + " (SELECT k, w FROM __w WHERE j = " + words + "), __r(k, i" + cols + ") AS (SELECT 0, 0" + start
-                + " UNION ALL SELECT " + step + " FROM __r AS r JOIN __c ON __c.k = r.k) SELECT " + out + " FROM __r AS"
-                + " r WHERE r.k = (SELECT count(*) FROM __c) AND EXISTS (SELECT 1 FROM __m))");
+        String end = "j = " + words;
+        return w -> w.append("(WITH RECURSIVE __t(v) AS MATERIALIZED (SELECT ").piece(text).append("), __w(k, j, w, h) AS (SELECT 0, 0,"
+                + " '[]', " + padded + " FROM __t WHERE v IS NOT NULL UNION ALL SELECT CASE WHEN " + end + " THEN k + 1 ELSE k END,"
+                + " CASE WHEN " + end + " THEN 0 ELSE j + 1 END, CASE WHEN " + end + " THEN '[]' ELSE json_insert(w, '$[#]', " + more
+                + ") END, h FROM __w WHERE j < " + words + " OR (k + 1) * 128 < length(h)), __r(k, i" + cols + ", ws) AS (SELECT 0, 0"
+                + start + ", ws FROM (SELECT json_group_array(json(w)) AS ws FROM __w WHERE " + end + ") WHERE ws <> '[]' UNION ALL"
+                + " SELECT " + step + ", ws FROM __r AS r WHERE k < json_array_length(ws)) SELECT " + out
+                + " FROM __r AS r WHERE k = json_array_length(ws))");
     }
 
     /** The state words as hex, eight digits each, big-endian. */
@@ -188,6 +188,11 @@ final class SqliteDigests {
     /** Element {@code i} of the JSON array {@code array}. */
     private static String at(String array, String i) {
         return "json_extract(" + array + ", '$[' || (" + i + ") || ']')";
+    }
+
+    /** Element {@code i} of the array at {@code k} of the JSON array {@code arrays}. */
+    private static String at(String arrays, String k, String i) {
+        return "json_extract(" + arrays + ", '$[' || " + k + " || '][' || (" + i + ") || ']')";
     }
 
     private static String list(long[] values) {
