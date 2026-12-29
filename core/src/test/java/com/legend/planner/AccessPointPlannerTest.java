@@ -129,7 +129,7 @@ class AccessPointPlannerTest {
      *  raise's words where lite's own names a site. */
     @Test
     void aTextSaysWhatASessionOfLitesSets_onAFile() {
-        String view = made(FILE, "CREATE OR REPLACE VIEW");
+        String view = made(FILE, "CREATE OR REPLACE VIEW t__Desk.trades");
         says(view, "VIEW t__Desk.trades (ID, VENUE, DAY, TODAY, NOW, MONDAY) AS SELECT", "FROM \"main\".\"TRADE\" AS",
                 "CAST(make_timestamp(epoch_us(now())) AS DATE) AS TODAY", "make_timestamp(epoch_us(now())) AS NOW");
         saysNo(view, "current_date", "CAST(now()");
@@ -139,7 +139,7 @@ class AccessPointPlannerTest {
                         + " ('no value is given for since, which takes one') || chr(31)) ELSE CAST(since AS DATE) END",
                 "ELSE CAST(\"from\" AS TIMESTAMP) END", "CASE WHEN CAST(n AS BIGINT) IS NULL THEN", "ELSE CAST(n AS BIGINT) END = 0 THEN error(chr(31) || ('Division by zero') || chr(31))", ") AS \"of\" (ID, SHARE)");
         saysNo(function, "?", "LG#");
-        says(made(FILE, "COMMENT ON VIEW"), "IS 'Every trade''s row (access point t::Desk.trades, deployed by legend-lite)'");
+        says(made(FILE, "COMMENT ON VIEW t__Desk.trades"), "IS 'Every trade''s row (access point t::Desk.trades, deployed by legend-lite)'");
         says(made(FILE, "COMMENT ON MACRO TABLE"), "t__Desk.\"at\" IS '(access point t::Desk.at, deployed by legend-lite)'");
     }
 
@@ -167,7 +167,7 @@ class AccessPointPlannerTest {
 
     @Test
     void aTextSaysWhatASessionOfLitesSets_onAnAccount() {
-        String view = made(ACCOUNT, "CREATE OR REPLACE VIEW");
+        String view = made(ACCOUNT, "Every trade");
         says(view, "own ARRAY DEFAULT ['\"ID\"', '\"VENUE\"', '\"DAY\"', '\"TODAY\"', '\"NOW\"', '\"MONDAY\"']", "VIEW \"T__DESK\""
                 + ".\"TRADES\" (' || ARRAY_TO_STRING(its, ', ') || ') COPY GRANTS COMMENT = 'Every trade''s row (access point"
                 + " t::Desk.trades, deployed by legend-lite)' AS ' || query",
@@ -465,7 +465,7 @@ class AccessPointPlannerTest {
                     assertTrue(asked.stream().noneMatch(s -> s.matches("(?is).*\\b(IF NOT EXISTS|ALTER TABLE)\\b.*")), asked.toString());
                     says(asked.get(0), "'(access point t::Desk.trades, deployed by legend-lite)'");
                     assertEquals(tables.getFirst(), asked.get(1));
-                    says(asked.get(2), "{'TRADES': 0}");
+                    says(asked.get(2), "{'TRADES': 0, 'REFRESHED': 1, 'REFRESHED_FROM': 2}");
                     says(whole.get(3), "CREATE SCHEMA IF NOT EXISTS \"T__DESK\"");
                     assertEquals(tables.subList(1, tables.size()), whole.subList(4, last + 1));
                 } else {
@@ -500,6 +500,8 @@ class AccessPointPlannerTest {
         saysNo(sent.get(schema - 1), "gone");
         List<String> begins = List.of("CREATE OR REPLACE VIEW t__Desk.trades ", "COMMENT ON VIEW t__Desk.trades IS",
                 "CREATE OR REPLACE MACRO t__Desk.\"at\"", "COMMENT ON MACRO TABLE t__Desk.\"at\" IS",
+                "CREATE OR REPLACE VIEW t__Desk.refreshed ", "COMMENT ON VIEW t__Desk.refreshed IS",
+                "CREATE OR REPLACE VIEW t__Desk.refreshed_from ", "COMMENT ON VIEW t__Desk.refreshed_from IS",
                 "SET VARIABLE legend_lite_asking", "SET VARIABLE legend_lite_after", "SELECT CASE f.which ");
         assertEquals(schema + 2 + begins.size(), sent.size(), sent.toString());
         for (int i = 0; i < begins.size(); i++) {
@@ -507,8 +509,9 @@ class AccessPointPlannerTest {
         }
         says(sent.getLast(), "SELECT 0 AS ord, 't::Desk.trades' AS access_point, 't__Desk.trades' AS name, 'view' AS kind",
                 "SELECT 1 AS ord, 't::Desk.at' AS access_point, 't__Desk.at' AS name, 'function' AS kind",
-                "SELECT 2 AS ord, 't::Desk.gone' AS access_point, NULL AS name, 'left out: its target is Deephaven' AS kind",
-                "'left over ' || o.k", "NOT IN ('t::Desk.trades', 't::Desk.at')");
+                "SELECT 2 AS ord, 't::Desk.refreshed' AS access_point, 't__Desk.refreshed' AS name, 'view' AS kind",
+                "SELECT 4 AS ord, 't::Desk.gone' AS access_point, NULL AS name, 'left out: its target is Deephaven' AS kind",
+                "'left over ' || o.k", "NOT IN ('t::Desk.trades', 't::Desk.at', 't::Desk.refreshed', 't::Desk.refreshed_from')");
     }
 
     /** A deployment's query runs on its live target where it has one; its access points are deployed where its history
