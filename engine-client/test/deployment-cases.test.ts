@@ -193,7 +193,7 @@ describe("the histories a page's own DuckDB keeps", () => {
       });
     }
     await assert.rejects(read('feed::Twin', '|#P{feed::desk.trades}#'), (e: Error) => {
-      assert.match(e.message, /^feed::desk\.trades \(feed__desk\.trades\) is not there as this model has it: deploy feed::Twin first\. The database says: /);
+      assert.match(e.message, /^feed::desk\.trades \(feed__desk\.trades\) is not there as this model has it: deploy feed::Twin first, and read what its answer says of it\. The database says: /);
       assert.ok(e.message.endsWith("This history is in this tab's memory: it is gone when the tab is closed or reloaded."), e.message);
       return true;
     });
