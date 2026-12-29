@@ -60,9 +60,9 @@ final class DuckDbDeployedViews extends DeployedViews {
     }
 
     private String named(List<Made> made) {
-        return rows(made, a -> List.of(literal(heldName(a)), literal(a.kind()), literal(mark(a.path())), a.parameters() == null
+        return "(VALUES " + rows(made, a -> List.of(literal(heldName(a)), literal(a.kind()), literal(mark(a.path())), a.parameters() == null
                 ? "CAST(NULL AS VARCHAR[])" : names(a.parameters().stream().map(SqlDdl.Parameter::name)), names(a.text().answers()
-                        .stream()), literal(named(a)))) + " AS m(which, its, kind, mark, takes, columns, called)";
+                        .stream()), literal(named(a)))) + ") AS m(which, its, kind, mark, takes, columns, called)";
     }
 
     /** What there is of {@code m}, as {@code o}. */

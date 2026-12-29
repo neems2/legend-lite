@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -185,10 +186,14 @@ public abstract class DeployedViews {
         return new RenderedStatement(text, List.of());
     }
 
-    /** A row for each of {@code made}, by its place: what {@code facts} says of it. */
+    /** A row for each of {@code made} that is {@code kept}, by its place among them all: what {@code facts} says of it. */
+    static String rows(List<Made> made, Function<Made, List<String>> facts, Predicate<Made> kept) {
+        return IntStream.range(0, made.size()).filter(i -> kept.test(made.get(i))).mapToObj(i -> "(" + i + ", " + String.join(
+                ", ", facts.apply(made.get(i))) + ")").collect(Collectors.joining(", "));
+    }
+
     static String rows(List<Made> made, Function<Made, List<String>> facts) {
-        return "(VALUES " + IntStream.range(0, made.size()).mapToObj(i -> "(" + i + ", " + String.join(", ", facts.apply(made
-                .get(i))) + ")").collect(Collectors.joining(", ")) + ")";
+        return rows(made, facts, m -> true);
     }
 
     final String heldName(Made m) {

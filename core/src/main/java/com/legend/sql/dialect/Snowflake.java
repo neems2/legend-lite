@@ -272,6 +272,11 @@ public class Snowflake extends AnsiSqlRenderer {
                 + " " + keptNames(v.columns()) + " COPY GRANTS COMMENT = " + stringLit(v.comment()) + " AS " + body.sql();
     }
 
+    /** What {@code v} reads, as its text has it. */
+    String readBy(com.legend.sql.SqlDdl.CreateView v) {
+        return keptText(v.body(), List.of(), v.raises()).sql();
+    }
+
     /** {@inheritDoc} With the grants of the one before it of the same parameter types. */
     @Override
     protected String createFunction(com.legend.sql.SqlDdl.CreateFunction f) {
