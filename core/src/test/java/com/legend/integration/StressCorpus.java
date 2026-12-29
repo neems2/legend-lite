@@ -73,6 +73,16 @@ final class StressCorpus {
         return out;
     }
 
+    /** Every stress file, those {@link StressExclusions} leaves out too: for a reader that only parses them. */
+    static List<File> everyStressFile() throws Exception {
+        List<File> out = new ArrayList<>();
+        String index = java.util.Objects.requireNonNull(resource("stress-index.txt", true));
+        for (String name : index.lines().filter(l -> !l.isBlank()).sorted().toList()) {
+            out.add(new File(name, java.util.Objects.requireNonNull(resource("/stress/" + name, true))));
+        }
+        return out;
+    }
+
     /** The files {@link StressExclusions} leaves out, by name. */
     static List<File> excludedFiles() throws Exception {
         List<File> out = new ArrayList<>();

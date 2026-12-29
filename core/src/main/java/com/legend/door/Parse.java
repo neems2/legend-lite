@@ -53,16 +53,14 @@ public final class Parse {
         com.legend.base.RunScope.planning("parse a model (phases A and B)");
         // the product's one grammar (J21, 2026-11-17); without source information EVERY span gone (J35 of the edge audit,
         // 2026-11-18: legend-engine 4.145.0's kept spans, edge.EngineSpans, are the edge's entries' alone)
-        String json = PmcdParser.parseDocument(source, true, GrammarLevel.LEGEND_LITE);
-        return sourceInformation ? json : com.legend.protocol.SourceInformation.stripAll(json);
+        return PmcdParser.parseDocument(source, sourceInformation, GrammarLevel.LEGEND_LITE);
     }
 
     /** The elements of a model's text as a protocol JSON array, no span in it: those of the kinds in {@code kinds} (each an
      *  element's {@code _type}), or every one where it is null. */
     public static String elementsJson(String source, @com.legend.base.Nullable java.util.Set<String> kinds) {
         com.legend.base.RunScope.planning("parse a model (phases A and B)");
-        return com.legend.protocol.SourceInformation.stripAll(
-                PmcdParser.parseElements(source, GrammarLevel.LEGEND_LITE, kinds));
+        return PmcdParser.parseElements(source, GrammarLevel.LEGEND_LITE, kinds);
     }
 
     /** A model's text as its protocol JSON at LEGEND-ENGINE'S grammar (its refusals and its shapes): the edge's

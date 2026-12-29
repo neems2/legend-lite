@@ -43,12 +43,13 @@ public final class ProtocolEmitter {
     }
 
     public static String emit(PureModelContextData pmcd) {
-        return emit(pmcd, 1024);
+        return emit(pmcd, 1024, true);
     }
 
     /** {@link #emit(PureModelContextData)}, its text started with room for {@code room} characters: a text that
-     *  outgrows its room is copied whole into a larger one, a large model's many times over. */
-    public static String emit(PureModelContextData pmcd, int room) {
+     *  outgrows its room is copied whole into a larger one, a large model's many times over. Where {@code spans} is
+     *  false no span is in it ({@link #withoutSpans}). */
+    public static String emit(PureModelContextData pmcd, int room, boolean spans) {
         StringBuilder b = new StringBuilder(room);
         b.append("{\"_type\":\"data\",\"elements\":");
         elements(b, pmcd.elements());
@@ -65,16 +66,18 @@ public final class ProtocolEmitter {
             b.append(",\"serializer\":");
             serializer(b, pmcd.serializer());
         }
-        return finish(b.append('}'));
+        b.append('}');
+        return finish(spans ? b : withoutSpans(b));
     }
 
     /** {@code elements} as a JSON array -- of the kinds in {@code kinds} alone (each an element's {@code _type}), the others
-     *  never written; every one where it is null. Its text is started with room for {@code room} characters
-     *  ({@link #emit(PureModelContextData, int)}). */
-    public static String emitElements(List<Element> elements, @com.legend.base.Nullable Set<String> kinds, int room) {
+     *  never written; every one where it is null. Its text is started with room for {@code room} characters, and where
+     *  {@code spans} is false no span is in it ({@link #emit(PureModelContextData, int, boolean)}). */
+    public static String emitElements(List<Element> elements, @com.legend.base.Nullable Set<String> kinds, int room,
+            boolean spans) {
         StringBuilder b = new StringBuilder(room);
         elements(b, kinds == null ? elements : elements.stream().filter(e -> kinds.contains(ElementFamilies.typeOf(e))).toList());
-        return finish(b);
+        return finish(spans ? b : withoutSpans(b));
     }
 
     /** Whether {@code kind} is an element's {@code _type}. */
@@ -3486,6 +3489,191 @@ public final class ProtocolEmitter {
             }
         }
         return out.toString();
+    }
+
+    /**
+     * The written wire with every span's member taken out: each key that is {@code sourceInformation} or ends in
+     * {@code SourceInformation}, its value and one comma beside it. A reader that parsed the wire, dropped those members
+     * and wrote the rest again would give the same JSON, and would refuse a value that is no JSON; this passes over the
+     * text once, builds nothing, and refuses the same ({@link #requireJsonScalar}). The wire has no space outside a
+     * string, so a value ends at the comma or bracket after it.
+     */
+    static StringBuilder withoutSpans(StringBuilder b) {
+        int n = b.length();
+        StringBuilder out = new StringBuilder(n / 2);
+        boolean[] object = new boolean[64];
+        int depth = 0;
+        boolean atKey = false;
+        int kept = 0;
+        int i = 0;
+        while (i < n) {
+            char c = b.charAt(i);
+            if (c == '"') {
+                int end = stringEnd(b, i);
+                if (atKey && isSpanKey(b, i + 1, end - 1)) {
+                    out.append(b, kept, i);
+                    i = valueEnd(b, end + 1);
+                    int last = out.length() - 1;
+                    if (out.charAt(last) == ',') {
+                        out.setLength(last);
+                        atKey = false;
+                    } else if (i < n && b.charAt(i) == ',') {
+                        i++;
+                    }
+                    kept = i;
+                } else {
+                    atKey = false;
+                    i = end;
+                }
+            } else if (c == '{' || c == '[') {
+                if (depth == object.length) {
+                    object = java.util.Arrays.copyOf(object, depth * 2);
+                }
+                object[depth++] = c == '{';
+                atKey = c == '{';
+                i++;
+            } else if (c == '}' || c == ']') {
+                depth--;
+                atKey = false;
+                i++;
+            } else if (c == ',' || c == ':') {
+                if (c == ',') {
+                    atKey = object[depth - 1];
+                }
+                i++;
+            } else {
+                int end = scalarEnd(b, i);
+                requireJsonScalar(b, i, end);
+                i = end;
+            }
+        }
+        return out.append(b, kept, n);
+    }
+
+    /** The index after the value at {@code from} that is no string, object or array: the comma or bracket after it. */
+    private static int scalarEnd(StringBuilder b, int from) {
+        int i = from;
+        while (i < b.length() && b.charAt(i) != ',' && b.charAt(i) != '}' && b.charAt(i) != ']') {
+            i++;
+        }
+        return i;
+    }
+
+    /**
+     * Refuses a value the writer wrote that JSON has no form for, such as the {@code Infinity} of a float too large:
+     * nothing reads this text back before it is answered, so it is held to JSON here.
+     */
+    private static void requireJsonScalar(StringBuilder b, int from, int to) {
+        boolean absent = to - from == 1 && b.charAt(from) == ABSENT;
+        if (!absent && !isJsonNumber(b, from, to) && !is(b, from, to, "true") && !is(b, from, to, "false")
+                && !is(b, from, to, "null")) {
+            throw new IllegalStateException("the model's JSON holds " + b.substring(from, to)
+                    + " where a JSON value belongs: a number of its text that JSON cannot carry");
+        }
+    }
+
+    private static boolean is(StringBuilder b, int from, int to, String word) {
+        if (to - from != word.length()) {
+            return false;
+        }
+        for (int k = 0; k < word.length(); k++) {
+            if (b.charAt(from + k) != word.charAt(k)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Whether {@code [from, to)} is a JSON number: a minus or none, digits with no leading zero, then a fraction and an
+     *  exponent or neither. */
+    private static boolean isJsonNumber(StringBuilder b, int from, int to) {
+        int i = from < to && b.charAt(from) == '-' ? from + 1 : from;
+        int whole = digits(b, i, to);
+        if (whole == i || (b.charAt(i) == '0' && whole > i + 1)) {
+            return false;
+        }
+        i = whole;
+        if (i < to && b.charAt(i) == '.') {
+            int fraction = digits(b, i + 1, to);
+            if (fraction == i + 1) {
+                return false;
+            }
+            i = fraction;
+        }
+        if (i < to && (b.charAt(i) == 'e' || b.charAt(i) == 'E')) {
+            i++;
+            if (i < to && (b.charAt(i) == '+' || b.charAt(i) == '-')) {
+                i++;
+            }
+            int exponent = digits(b, i, to);
+            if (exponent == i) {
+                return false;
+            }
+            i = exponent;
+        }
+        return i == to;
+    }
+
+    /** The index after the digits that start at {@code from}. */
+    private static int digits(StringBuilder b, int from, int to) {
+        int i = from;
+        while (i < to && b.charAt(i) >= '0' && b.charAt(i) <= '9') {
+            i++;
+        }
+        return i;
+    }
+
+    private static final String SPAN_KEY_END = "ourceInformation";
+
+    /** Whether the key at {@code [from, to)} names a span: {@code sourceInformation}, or one ending in
+     *  {@code SourceInformation}. */
+    private static boolean isSpanKey(StringBuilder b, int from, int to) {
+        int start = to - SPAN_KEY_END.length();
+        if (start <= from || b.charAt(to - 1) != 'n') {
+            return false;
+        }
+        for (int k = 0; k < SPAN_KEY_END.length(); k++) {
+            if (b.charAt(start + k) != SPAN_KEY_END.charAt(k)) {
+                return false;
+            }
+        }
+        char s = b.charAt(start - 1);
+        return s == 'S' || (s == 's' && start - 1 == from);
+    }
+
+    /** The index after the string that opens at {@code open}. */
+    private static int stringEnd(StringBuilder b, int open) {
+        int i = open + 1;
+        for (;;) {
+            char c = b.charAt(i);
+            if (c == '"') {
+                return i + 1;
+            }
+            i += c == '\\' ? 2 : 1;
+        }
+    }
+
+    /** The index after the value that starts at {@code from}: the comma or bracket that follows it. */
+    private static int valueEnd(StringBuilder b, int from) {
+        int i = from;
+        int depth = 0;
+        do {
+            char c = b.charAt(i);
+            if (c == '"') {
+                i = stringEnd(b, i);
+            } else {
+                if (c == '{' || c == '[') {
+                    depth++;
+                } else if (c == '}' || c == ']') {
+                    depth--;
+                }
+                i++;
+            }
+        } while (depth > 0);
+        for (char c = b.charAt(i); c != ',' && c != '}' && c != ']'; c = b.charAt(i)) {
+            i++;
+        }
+        return i;
     }
 
     /**
