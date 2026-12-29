@@ -26,7 +26,7 @@ import os
 import warnings
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any
 
 from . import compiler
 from ._runs import command_connection, run_command
@@ -36,9 +36,6 @@ from .server import LiteServer
 Rows = list[dict[str, Any]]
 Unjoined = list[tuple[str, str]]
 OneOrMore = str | os.PathLike[str] | Sequence[str | os.PathLike[str]]
-
-
-T = TypeVar("T", bound=str | os.PathLike[str])
 
 
 class NotRefreshed(RuntimeError):
@@ -206,7 +203,7 @@ def _landed(
     return rows, following, unjoined
 
 
-def _each(given: T | Sequence[T]) -> Sequence[T]:
+def _each(given: OneOrMore) -> Sequence[str | os.PathLike[str]]:
     """``given``, one path or address, or several."""
     return [given] if isinstance(given, str | os.PathLike) else given
 
