@@ -384,9 +384,10 @@ SELECT * FROM trades__desk.positions;
 SELECT * FROM trades__desk.trades_at('XLON');          -- on Snowflake: FROM TABLE(trades__desk.trades_at('XLON'))
 ```
 
-On Postgres and Snowflake `#P{trades::Desk.positions}#` reads that view, so whoever may read it needs no right on the
-tables behind it, and a change to the product is seen once it is deployed; on DuckDB legend-lite reads the tables
-themselves. `currentUserId()` alone is its reader's, the database user who is querying, so a filter on it gives each
+`#P{trades::Desk.positions}#` reads that view, so whoever may read it needs no right on the tables behind it, a product is
+deployed before it is read, and a change to it is seen once it is deployed again. Another team reads it on a deployment of
+its own, on the same database, joined to its own tables and classes. A deployment works out from its tables only what its
+`deploys` names; a team that only asks writes `deploys: [ ]`. `currentUserId()` alone is its reader's, the database user who is querying, so a filter on it gives each
 reader their own rows. Deployed again, one may compute something else and gain columns, and is refused where a column is taken away,
 renamed or of another type: such a change is an access point of its own. A new column may stand anywhere in the model; on
 Postgres and Snowflake each deployed one keeps its place in the view and the new one goes last, and on DuckDB they stand as

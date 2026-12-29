@@ -250,7 +250,10 @@ abstract class HistoryDates {
         assertEquals(List.of("a,100", "a,150", "b,10", "c,70", "c,75", "id,qty", "z,90"), kept.held(p, 0));
     }
 
-    private List<String> answered(HistoryLoads.Project p, String query, String mapping, String where) throws Exception {
+    /** {@code query}'s answer; of a class over a data product, what a refresh reads for it, since no past date is asked of a
+     *  deployed one. */
+    private List<String> answered(HistoryLoads.Project of, String query, String mapping, String where) throws Exception {
+        HistoryLoads.Project p = query.contains("Offered") ? of.ofItsTables() : of;
         try {
             String asked = "|" + (query.contains("$moved") ? "let moved = %2026-12-03->adjust(3, DurationUnit.DAYS); "
                     : "") + query + "->from(" + mapping + ", t::OfTables)"

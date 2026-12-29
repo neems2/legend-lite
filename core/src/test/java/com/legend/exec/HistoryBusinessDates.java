@@ -95,8 +95,7 @@ abstract class HistoryBusinessDates {
         assertEquals(List.of("ID,QTY", "P1,150"), p.query(last + shown));
         assertEquals(List.of("ID,QTY", "P1,150"), p.query(last + batch2 + shown));
         assertEquals(List.of("ID,QTY", "P1,100"), p.query(last + batch2.replace("2}", "1}") + shown));
-        for (String given : List.of("t::onDate(%latest)", "t::onLatestDate(%latest)", "#P{t::OnDate.day(%latest)}#",
-                "#P{t::OnLatestDate.day(%latest)}#")) {
+        for (String given : List.of("t::onDate(%latest)", "t::onLatestDate(%latest)", "#P{t::OnDate.day(%latest)}#")) {
             assertEquals(List.of("ID,QTY", "P1,150"), p.query("|" + given), given);
         }
         assertEquals(List.of("ID,QTY", "P1,120"), p.query("|t::onDate(%2026-11-25)"));
@@ -120,13 +119,14 @@ abstract class HistoryBusinessDates {
         assertEquals(5, classed(p, "t::Every.all()").size());
     }
 
-    /** A function, and an access point, that read the dataset at the day they are given, of {@code type}. */
+    /** A function that reads the dataset at the day it is given, of {@code type}, and an access point where a database's
+     *  function takes one of that type. */
     private static String readsOfADay(String type) {
         String read = "#I{t::Feed.POSITION}#->asOf($day)->select(~[ID, QTY])";
         String given = "day: " + type + "[1]";
         return "\n###Pure\nfunction t::on" + type + "(" + given + "): meta::pure::metamodel::relation::Relation<Any>[1] { " + read
-                + " }\n###DataProduct\nDataProduct t::On" + type + " { accessPoints: [ Offers [ day: LH({" + given + "|" + read
-                + "}) ] ] }\n";
+                + " }\n" + (type.equals("LatestDate") ? "" : "###DataProduct\nDataProduct t::On" + type + " { accessPoints: [ Offers [ day: LH({" + given + "|" + read
+                + "}) ] ] }\n");
     }
 
     private static List<String> classed(HistoryLoads.Project p, String asked) throws Exception {

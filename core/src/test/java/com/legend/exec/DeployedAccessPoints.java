@@ -2037,6 +2037,18 @@ abstract class DeployedAccessPoints {
         p.load("Marks", "MARK", MARKS);
     }
 
+    /** A product is read alike on the deployment that deploys it and on another of the same database, which names it nowhere. */
+    @Test
+    void anotherDeploymentReadsAProductAsItIsDeployed() throws Exception {
+        Project p = new Project(database(), FIRST);
+        p.load(TRADES);
+        p.deploy();
+        for (Map.Entry<String, List<String>> asked : ofTheProduct(p.database.own()).entrySet()) {
+            assertEquals(asked.getValue(), p.query(asked.getKey()), asked.getKey());
+            assertEquals(asked.getValue(), p.query(p.database.own() + "::Tables", asked.getKey()), asked.getKey());
+        }
+    }
+
     /** Every access point of {@link #read}, deployed, answers a session of any settings ({@link #strangers}) as lite's own
      *  read of it does. */
     @Test
