@@ -24,14 +24,21 @@ public sealed interface DeploymentCommand {
     /** A dataset's file of a delivery. */
     sealed interface DatasetFile {
 
+        /** Its first line, without its end, where whoever sends it has read it: a CSV one is then read by its columns' names;
+         *  null where nobody has. */
+        @Nullable String firstLine();
+
         /** One the run is handed, named by the SHA-256 of its bytes. */
-        record Handed(DataRef ref) implements DatasetFile {
+        record Handed(DataRef ref, @Nullable String firstLine) implements DatasetFile {
+            public Handed(DataRef ref) {
+                this(ref, null);
+            }
         }
 
         /** One the run is handed and sends as the text of a statement, by which the deployment's database writes it into the
          *  storage of whoever runs the load, in {@code folder}, a name of this sending's own: for a run that reaches its
          *  database by statements alone (a page's). The load takes it away as it ends. */
-        record AsText(DataRef ref, String folder) implements DatasetFile {
+        record AsText(DataRef ref, String folder, @Nullable String firstLine) implements DatasetFile {
             public AsText {
                 Objects.requireNonNull(ref, "ref");
                 if (!folder.matches("[A-Za-z0-9-]{16,64}")) {
@@ -44,7 +51,8 @@ public sealed interface DeploymentCommand {
         /** One the deployment's database reads by itself, where it is. {@code digest}: the SHA-256 its caller says it has,
          *  or null where its caller has not read it. {@code sent}: whether its caller sent it there for this load alone,
          *  having checked its lines as a runner that sends one does: the load takes it away as it ends. */
-        record Located(LoadPlanner.PlainLocation at, @Nullable String digest, boolean sent) implements DatasetFile {
+        record Located(LoadPlanner.PlainLocation at, @Nullable String digest, boolean sent, @Nullable String firstLine)
+                implements DatasetFile {
             public Located {
                 Objects.requireNonNull(at, "at");
                 if (digest != null) {
@@ -56,16 +64,26 @@ public sealed interface DeploymentCommand {
 
             /** The file at {@code address}, refused where the address carries a token. */
             public static Located of(String address, @Nullable String digest, boolean sent) {
-                return new Located(new LoadPlanner.PlainLocation(address), digest, sent);
+                return of(address, digest, sent, null);
+            }
+
+            public static Located of(String address, @Nullable String digest, boolean sent,
+                    @Nullable String firstLine) {
+                return new Located(new LoadPlanner.PlainLocation(address), digest, sent, firstLine);
             }
         }
     }
 
     /** A delivery's {@code files}, those of each dataset by its name, landed as {@code ingest}'s next batch, as {@link
      *  HistoryPlanner#load} reads them; {@code rows}: how many rows a dataset's were sent with, where the sender says it;
-     *  {@code attributes}: what the batch says of itself ({@link BatchDocument}), or null. */
-    record Load(String ingest, Map<String, List<DatasetFile>> files, Map<String, Long> rows, Set<String> mayBeEmpty, @Nullable String request,
-            Json.@Nullable Obj attributes) implements DeploymentCommand {
+     *  {@code mayBeMissing}: the columns that a file may lack, which is then null in each of its rows; {@code attributes}:
+     *  what the batch says of itself ({@link BatchDocument}), or null. */
+    record Load(String ingest, Map<String, List<DatasetFile>> files, Map<String, Long> rows, Set<String> mayBeEmpty,
+            Set<String> mayBeMissing, @Nullable String request, Json.@Nullable Obj attributes) implements DeploymentCommand {
+        public Load(String ingest, Map<String, List<DatasetFile>> files, Map<String, Long> rows, Set<String> mayBeEmpty,
+                @Nullable String request, Json.@Nullable Obj attributes) {
+            this(ingest, files, rows, mayBeEmpty, Set.of(), request, attributes);
+        }
     }
 
     /** Its tables made, and its access points as views and functions ({@link AccessPointPlanner#deploy}). */
@@ -92,8 +110,7 @@ public sealed interface DeploymentCommand {
     static ExecutionPlan plan(ModelContext ctx, String deployment, DeploymentCommand command) {
         DeploymentPlanner.landable(ctx, deployment);
         return switch (command) {
-            case Load l -> HistoryPlanner.load(ctx, deployment, l.ingest(), l.files(), l.rows(), l.mayBeEmpty(), l.request(),
-                    l.attributes());
+            case Load l -> HistoryPlanner.load(ctx, deployment, l);
             case Deploy d -> AccessPointPlanner.deploy(ctx, deployment);
             case Refresh r -> HistoryPlanner.refresh(ctx, deployment, r.ingest(), r.mayBeEmpty(), r.attributes(),
                     r.barrier());

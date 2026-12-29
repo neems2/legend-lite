@@ -21,8 +21,10 @@ Given lite's server (server.py), a command is planned and run there instead, as 
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
+import re
 import warnings
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
@@ -59,6 +61,7 @@ def load(
     rows: Mapping[str, int] | None = None,
     request: str | None = None,
     may_be_empty: Iterable[str] = (),
+    may_be_missing: Iterable[str] = (),
     attributes: Mapping[str, Any] | None = None,
     opens: Callable[[], Any] | None = None,
     server: LiteServer | None = None,
@@ -72,7 +75,9 @@ def load(
     ``request`` is the delivery's id: one that has landed lands nothing again, and is refused with other files. It is made
     of the files' SHA-256 unless said, and must be said where one is named by its address. ``may_be_empty``: the datasets
     whose file may have no rows, which is refused of any other, or whose snapshot may have fewer than their ingest keeps; a
-    model says it for good by its tag, ``lake::landing.keepAtLeast = 'PRICE 0%'``. ``attributes``: what the batch says of itself,
+    model says it for good by its tag, ``lake::landing.keepAtLeast = 'PRICE 0%'``. A file is read by its columns' names: one
+    that its dataset has not is not read, and the row says so in ``not_read``; one that the file has not is refused, but of
+    ``may_be_missing``, which is then empty in each of its rows. ``attributes``: what the batch says of itself,
     ``{"businessDate": "2026-12-24"}`` say, a document of the class its ingest names (``batchAttributesType``), kept in its
     record; refused where it does not fit, and where the delivery has landed with another. ``opens`` opens a session, a
     connection of its own to the deployment's database as whoever loads, for the load and for each refresh that follows
@@ -88,6 +93,8 @@ def load(
         {"dataset": dataset, "address": at} for dataset, given in (addresses or {}).items() for at in _each(given)
     ]
     asked: dict[str, Any] = {"ingest": ingest, "files": [*said, *there], "mayBeEmpty": list(may_be_empty)}
+    if missing := list(may_be_missing):
+        asked["mayBeMissing"] = missing
     if rows:
         asked["rows"] = dict(rows)
     if request is not None:
@@ -230,7 +237,18 @@ def _told(paths: list[Path]) -> dict[Path, str]:
 
 
 def _measured(path: Path) -> dict[str, Any]:
-    """A file's size and SHA-256, which its plan names it by."""
+    """A file's size and SHA-256, which its plan names it by, and its first line, by which a CSV one is read."""
     with path.open("rb") as given:
+        top = given.read(_FIRST_LINE)
+        given.seek(0)
         digest = hashlib.file_digest(given, "sha256").hexdigest()
-        return {"size": given.tell(), "digest": digest}
+        measured = {"size": given.tell(), "digest": digest}
+    line = re.split(b"[\r\n]", top, maxsplit=1)[0]
+    if len(line) < _FIRST_LINE:
+        with contextlib.suppress(UnicodeDecodeError):
+            measured["firstLine"] = line.decode("utf-8")
+    return measured
+
+
+# how much of a file its first line is looked for in
+_FIRST_LINE = 1 << 16

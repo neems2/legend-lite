@@ -260,6 +260,11 @@ abstract class HistoryLoads {
         /** The same, a dataset named again with another file of its own; {@code rows}: how many they were sent with. */
         private Planned allowing(String ingest, Map<String, Long> rows, Set<String> mayBeEmpty,
                 @com.legend.base.Nullable String request, String... delivery) throws IOException {
+            return allowing(ingest, rows, mayBeEmpty, Set.of(), request, delivery);
+        }
+
+        private Planned allowing(String ingest, Map<String, Long> rows, Set<String> mayBeEmpty, Set<String> mayBeMissing,
+                @com.legend.base.Nullable String request, String... delivery) throws IOException {
             Map<String, List<DatasetFile>> named = new HashMap<>();
             Map<String, Path> delivered = new HashMap<>();
             for (int i = 0; i < delivery.length; i += 2) {
@@ -268,7 +273,14 @@ abstract class HistoryLoads {
                 named.computeIfAbsent(delivery[i], d -> new ArrayList<>()).add(given(this, file, ref));
                 delivered.put(ref.digest(), file);
             }
-            return toLand(ctx -> HistoryPlanner.load(ctx, "t::Deployed", ingest, named, rows, mayBeEmpty, request), delivered);
+            return toLand(ctx -> DeploymentCommand.plan(ctx, "t::Deployed", new DeploymentCommand.Load(ingest, named, rows,
+                    mayBeEmpty, mayBeMissing, request, null)), delivered);
+        }
+
+        /** {@link #load}, whose files may lack {@code columns}. */
+        List<String> loadLacking(Set<String> columns, @com.legend.base.Nullable String request, String... delivery)
+                throws IOException {
+            return allowing(ingest, Map.of(), Set.of(), columns, request, delivery).run(new RunControl());
         }
 
         /** The plan of {@code file}, delivered as it is for {@code dataset}. */
@@ -347,8 +359,9 @@ abstract class HistoryLoads {
                 @com.legend.base.Nullable String request, String rows, String... mayBeEmpty) throws IOException {
             Path file = Files.writeString(dir.resolve(dataset + "-" + ++files + ".csv"), rows, encoding);
             DataRef ref = DataStores.reference(file, DataRef.Csv.DEFAULT);
+            DatasetFile given = given(this, file, ref);
             return toLand(ctx -> DeploymentCommand.plan(ctx, "t::Deployed", new DeploymentCommand.Load(ingest, Map.of(dataset,
-                    List.of(new DatasetFile.Handed(ref))), Map.of(), Set.of(mayBeEmpty), request, attributes == null ? null
+                    List.of(given)), Map.of(), Set.of(mayBeEmpty), request, attributes == null ? null
                             : com.legend.json.Json.parseObject(attributes))), Map.of(ref.digest(), file)).run(new RunControl());
         }
 
@@ -473,7 +486,7 @@ abstract class HistoryLoads {
 
     /** {@code file}, one {@code p} is delivered, as its load is given it. */
     DatasetFile given(Project p, Path file, DataRef ref) throws IOException {
-        return new DatasetFile.Handed(ref);
+        return new DatasetFile.Handed(ref, DataStores.firstLine(file));
     }
 
     /** What opens a load a session of its own where no program of lite's signs in to the database; else null. */
@@ -1322,13 +1335,90 @@ abstract class HistoryLoads {
             + " Timestamp ) pk=[ ID ]; ]";
 
     private static void whatBreaksLeaves(List<String> landed, Project p) {
-        for (String second : List.of("N,ID,AT\n1,a,\n", "ID,N\na,1\n", "", "ID,N,AT\na,1\n", "ID,N,AT\na,1,,x\n",
+        for (String second : List.of("N,AT\n1,\n", "ID,N\na,1\n", "", "ID,N,AT\na,1\n", "ID,N,AT\na,1,,x\n",
                 "ID,N,AT\na,x,\n", "ID,N,AT\na,1.7,\n", "ID,N,AT\na,9223372036854775808,\n", "ID,N,AT\na,1,2026-02-30\n",
                 "ID,N,AT\n,1,\n", "ID,N,AT\na,1,\na,2,\n")) {
             String said = refused(second, () -> p.load(null, "FIRST", "ID\n1\n", "SECOND", second));
             assertTrue(names(said, "SECOND"), said);
             assertEquals(landed, p.everything(), second);
         }
+    }
+
+    /** A file with a header is read by its columns' names: whatever their order, one that its dataset has not is not read,
+     *  which the load says, and one that the file has not is refused, but where it may be missing. */
+    @Test
+    void aFileIsReadByItsColumnsNames() throws Exception {
+        if (!readsByName()) {
+            return;
+        }
+        String columns = "( ID: Varchar(8)[1], BOOK: Varchar(8), QTY: BigInt[1] ) pk=[ ID ]; ]";
+        String mode = "Delta<" + HEADED + "> writeMode=BatchMilestoned";
+        Db database = database();
+        Project p = new Project(database, "t::Trades", mode, "[ TRADE" + columns, "");
+        assertEquals(List.of("TRADE,1,false,2,2,0,0"), p.load(null, "TRADE", "QTY,ID,BOOK\n5,a,x\n6,b,y\n"));
+        String more = "VENUE,QTY,ID,\"A \"\"note\"\", so\",BOOK\nXNYS,5,a,\"n,1\",x\nXLON,7,b,,z\n";
+        assertEquals(List.of("TRADE,2,false,2,0,1,0,\"VENUE, A \"\"note\"\", so\""), p.load(null, "TRADE", more));
+        assertEquals(List.of("TRADE,2,true,2,0,1,0,\"VENUE, A \"\"note\"\", so\""), p.load(null, "TRADE", more));
+        assertEquals(List.of("a,x,5", "b,z,7"), p.rows("SELECT id, book, qty FROM trade WHERE " + HistorySnapshots.OPEN + " ORDER BY id"));
+        String lacks = "ID,QTY\na,5\n";
+        List<String> landed = p.everything();
+        String said = refused("no BOOK", () -> p.load(null, "TRADE", lacks));
+        assertTrue(said.contains(".csv' has no column BOOK: say that it may be missing (\"mayBeMissing\": [\"BOOK\"])"), said);
+        said = refused("no QTY", () -> p.loadLacking(Set.of("BOOK"), null, "TRADE", "ID,VENUE\na,X\n"));
+        assertTrue(said.contains(".csv' has no column QTY, which the model says every row has"), said);
+        said = refused("twice", () -> p.load(null, "TRADE", "ID,QTY,BOOK,ID\na,5,x,b\n"));
+        assertTrue(said.contains(".csv' names its column ID twice"), said);
+        said = refused("a line of too few", () -> p.load(null, "TRADE", "ID,QTY,VENUE,BOOK\na,5,x\n"));
+        assertTrue(names(said, "TRADE"), said);
+        assertTrue(refused("QTY", () -> p.loadLacking(Set.of("QTY"), null, "TRADE", lacks)).contains(
+                "was told that the column QTY may be missing, and the model says that every row has it"));
+        assertTrue(refused("NONE", () -> p.loadLacking(Set.of("NONE"), null, "TRADE", lacks)).contains(
+                "was told that the column NONE may be missing, and none of its datasets has it"));
+        assertEquals(landed, p.everything());
+        assertEquals(List.of("TRADE,3,false,1,0,1,0"), p.loadLacking(Set.of("BOOK"), null, "TRADE", lacks));
+        assertEquals(List.of("a,null,5", "b,z,7"), p.rows("SELECT id, book, qty FROM trade WHERE " + HistorySnapshots.OPEN + " ORDER BY id"));
+    }
+
+    /** A column that a dataset gains is read of the files that had it all along, sent again. */
+    @Test
+    void aColumnGainedLaterIsReadOfTheSameFiles() throws Exception {
+        if (!readsByName()) {
+            return;
+        }
+        String columns = "( ID: Varchar(8)[1], QTY: BigInt[1]%s ) pk=[ ID ]; ]";
+        String mode = "Delta<" + HEADED + "> writeMode=BatchMilestoned";
+        Db database = database();
+        Project before = new Project(database, "t::Trades", mode, "[ TRADE" + columns.formatted(""), "");
+        String file = "ID,QTY,VENUE\na,5,XNYS\n";
+        String another = "ID,QTY,VENUE\nb,6,XLON\n";
+        assertEquals(List.of("TRADE,1,false,1,1,0,0,VENUE"), before.load(null, "TRADE", file));
+        assertEquals(List.of("TRADE,2,false,1,1,0,0,VENUE"), before.load("eve", "TRADE", another));
+        Project p = new Project(database, "t::Trades", mode, "[ TRADE" + columns.formatted(", VENUE: Varchar(4)"), "");
+        assertEquals(List.of("TRADE,3,false,1,0,1,0"), p.load(null, "TRADE", file));
+        String said = refused("eve", () -> p.load("eve", "TRADE", another));
+        assertTrue(said.contains("the request eve has landed, and the model reads more of its files' columns now: to land them"
+                + " again, give them an id of their own (\"request\")"), said);
+        assertEquals(List.of("TRADE,4,false,1,0,1,0"), p.load("eve again", "TRADE", another));
+        assertEquals(List.of("a,5,XNYS", "b,6,XLON"), p.rows("SELECT id, qty, venue FROM trade WHERE " + HistorySnapshots.OPEN + " ORDER BY id"));
+    }
+
+    /** Several files, each with its own columns in its own order. */
+    @Test
+    void severalFilesAreEachReadByTheirOwnNames() throws Exception {
+        if (!readsByName()) {
+            return;
+        }
+        Project p = new Project(database(), "t::Trades", "Delta<" + HEADED + "> writeMode=BatchMilestoned",
+                "[ TRADE( ID: Varchar(8)[1], BOOK: Varchar(8), QTY: BigInt[1] ) pk=[ ID ]; ]", "");
+        String[] files = {"TRADE", "ID,BOOK,QTY\na,x,1\n", "TRADE", "QTY,ID,VENUE,BOOK\n2,b,XNYS,y\n", "TRADE",
+                "ID,BOOK,QTY\nc,z,3\n", "TRADE", "ID,QTY,DESK\nd,4,rates\n"};
+        String said = refused("the last has no BOOK", () -> p.load(null, files));
+        assertTrue(said.contains("has no column BOOK"), said);
+        assertEquals(List.of("TRADE,1,false,4,4,0,0,\"VENUE, DESK\""), p.loadLacking(Set.of("BOOK"), null, files));
+        assertEquals(List.of("a,x,1", "b,y,2", "c,z,3", "d,null,4"), p.rows("SELECT id, book, qty FROM trade ORDER BY id"));
+        files[3] = "QTY,ID,VENUE,BOOK\n2,b,XNYS,y\nx,e,XNYS,y\n";
+        said = refused("no number", () -> p.loadLacking(Set.of("BOOK"), null, files));
+        assertTrue(names(said, "TRADE"), said);
     }
 
     /** A table holds one ingest's rows, however another spells its name. */
@@ -1937,6 +2027,10 @@ abstract class HistoryLoads {
     }
 
     // ---- JSON files
+
+    boolean readsByName() {
+        return java.util.Objects.requireNonNull(Databases.dialect(type()).batchLanding()).readsByName();
+    }
 
     boolean readsJson() {
         return java.util.Objects.requireNonNull(Databases.dialect(type()).batchLanding()).readsJson();

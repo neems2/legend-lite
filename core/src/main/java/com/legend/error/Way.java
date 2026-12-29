@@ -8,6 +8,8 @@ package com.legend.error;
 public enum Way {
     /** A dataset whose file, or a view whose rows, may be none. */
     MAY_BE_EMPTY,
+    /** Columns that a file may lack. */
+    MAY_BE_MISSING,
     /** The delivery's own id. */
     REQUEST,
     /** A refresh whose barrier does not hold, landed all the same. */
@@ -17,6 +19,7 @@ public enum Way {
     public String member(String of) {
         return switch (this) {
             case MAY_BE_EMPTY -> "\"mayBeEmpty\": [\"" + of + "\"]";
+            case MAY_BE_MISSING -> "\"mayBeMissing\": [\"" + of.replace(", ", "\", \"") + "\"]";
             case REQUEST -> "\"request\"";
             case IGNORE_BARRIER -> "\"barrier\": \"ignore\"";
         };
@@ -25,9 +28,15 @@ public enum Way {
     /** As the command line has it. */
     public String option(String of) {
         return switch (this) {
-            case MAY_BE_EMPTY -> "--may-be-empty " + (of.contains(" ") ? "'" + of + "'" : of);
+            case MAY_BE_EMPTY -> "--may-be-empty " + quoted(of);
+            case MAY_BE_MISSING -> java.util.Arrays.stream(of.split(", ")).map(c -> "--may-be-missing " + quoted(c)).collect(
+                    java.util.stream.Collectors.joining(" "));
             case REQUEST -> "--request";
             case IGNORE_BARRIER -> "--ignore-barrier";
         };
+    }
+
+    private static String quoted(String name) {
+        return name.contains(" ") ? "'" + name + "'" : name;
     }
 }

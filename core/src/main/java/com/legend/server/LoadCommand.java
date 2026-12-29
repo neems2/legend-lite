@@ -43,6 +43,7 @@ final class LoadCommand {
     static final String USAGE = """
             legend-lite load --model PATH... --deployment NAME --ingest NAME --file DATASET=PATH...
                              [--address DATASET=ADDRESS]... [--rows DATASET=NUMBER]... [--may-be-empty DATASET]...
+                             [--may-be-missing COLUMN]...
                              [--request ID] [--attributes JSON] [--duckdb-library FILE] [--help]
               --model PATH         the model: a .pure file, or a folder with every .pure file under it; repeatable
               --deployment NAME    the deployment whose history target the delivery lands on
@@ -166,6 +167,7 @@ final class LoadCommand {
         Map<String, List<DeploymentCommand.DatasetFile>> addresses = new LinkedHashMap<>();
         Map<String, Long> rows = new LinkedHashMap<>();
         Set<String> mayBeEmpty = new LinkedHashSet<>();
+        Set<String> mayBeMissing = new LinkedHashSet<>();
         Map<String, String> once = new LinkedHashMap<>();
         int word = word(args, "load");
         for (int i = 0; i < args.length; i++) {
@@ -176,7 +178,8 @@ final class LoadCommand {
             if (option.equals("--help") || option.equals("-h")) {
                 return null;
             }
-            if (!List.of("--model", "--deployment", "--ingest", "--file", "--address", "--rows", "--may-be-empty", "--request",
+            if (!List.of("--model", "--deployment", "--ingest", "--file", "--address", "--rows", "--may-be-empty",
+                    "--may-be-missing", "--request",
                     "--attributes", "--duckdb-library").contains(option)) {
                 throw new IllegalArgumentException("load takes no " + option);
             }
@@ -188,6 +191,8 @@ final class LoadCommand {
                 models.add(value);
             } else if (option.equals("--may-be-empty")) {
                 mayBeEmpty.add(value);
+            } else if (option.equals("--may-be-missing")) {
+                mayBeMissing.add(value);
             } else if (option.equals("--file") || option.equals("--address")) {
                 boolean held = option.equals("--file");
                 int name = value.indexOf('=');
@@ -225,7 +230,7 @@ final class LoadCommand {
             throw new IllegalArgumentException("load needs a --file");
         }
         return new Asked(models, needed(once, "--deployment"), needed(once, "--ingest"), files, addresses, rows,
-                mayBeEmpty, once.get("--request"), attributes(once.get("--attributes")));
+                mayBeEmpty, mayBeMissing, once.get("--request"), attributes(once.get("--attributes")));
     }
 
     /** {@code given}, a command line's {@code --attributes}, or null where it says none. */
@@ -279,8 +284,8 @@ final class LoadCommand {
 
     /** A command line, read. */
     private record Asked(List<String> models, String deployment, String ingest, Map<String, List<Path>> files,
-            Map<String, List<DeploymentCommand.DatasetFile>> addresses, Map<String, Long> rows, Set<String> mayBeEmpty, @Nullable String request,
-            Json.@Nullable Obj attributes) {
+            Map<String, List<DeploymentCommand.DatasetFile>> addresses, Map<String, Long> rows, Set<String> mayBeEmpty, Set<String> mayBeMissing,
+            @Nullable String request,            Json.@Nullable Obj attributes) {
 
         boolean load(Map<String, String> environment, PrintStream out, PrintStream err) throws IOException {
             Map<String, List<DeploymentCommand.DatasetFile>> delivered = new LinkedHashMap<>();
@@ -296,12 +301,12 @@ final class LoadCommand {
                     DataRef ref = new DataRef(its.namespace(), java.util.Objects.requireNonNull(names.get(file)), its.digest(),
                             its.size(), its.format());
                     delivered.computeIfAbsent(of.getKey(), d -> new ArrayList<>()).add(
-                            new DeploymentCommand.DatasetFile.Handed(ref));
+                            new DeploymentCommand.DatasetFile.Handed(ref, DataStores.firstLine(file)));
                     stored.put(ref.digest(), file);
                 }
             }
             return CommandRun.run(Compiler.compileModel(sources(models)), deployment,
-                    new DeploymentCommand.Load(ingest, delivered, rows, mayBeEmpty, request, attributes),
+                    new DeploymentCommand.Load(ingest, delivered, rows, mayBeEmpty, mayBeMissing, request, attributes),
                     DataStores.files(stored),
                     environment, out, err);
         }

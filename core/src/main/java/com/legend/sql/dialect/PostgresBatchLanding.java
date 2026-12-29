@@ -167,6 +167,11 @@ final class PostgresBatchLanding extends LandingInSteps {
     }
 
     @Override
+    public boolean readsByName() {
+        return true;
+    }
+
+    @Override
     String whitespace() {
         return "E' \\t\\n\\r'";
     }
@@ -203,10 +208,17 @@ final class PostgresBatchLanding extends LandingInSteps {
         List<String> read = new ArrayList<>();
         Reading.FromTheSession reading = dialect.collectingSites(() -> {
             List<String> values = new ArrayList<>();
+            List<String> cells = file.cells(columns).stream().map(n -> dialect.ddlIdentifier(n, true)).toList();
+            cells.forEach(n -> read.add(n + " TEXT"));
             for (SqlDdl.Column c : columns) {
+                int its = file.cell(c, columns);
+                if (its < 0) {
+                    values.add(none(c));
+                    continue;
+                }
                 String cell = trimmed(c, name(c), file);
                 String value = fromText(c, cell, file);
-                read.add(name(c) + " " + (value != null ? "TEXT" : dialect.ddlType(c.type()))
+                read.set(its, name(c) + " " + (value != null ? "TEXT" : dialect.ddlType(c.type()))
                         + (c.type() instanceof SqlDdl.ColumnType.Scaled ? " CHECK (" + name(c) + " <> 'NaN')" : "")
                         + dialect.ddlNullability(c.primaryKey() || c.notNull()));
                 values.add((value == null ? cell : value) + " AS " + name(c));
@@ -222,11 +234,11 @@ final class PostgresBatchLanding extends LandingInSteps {
             then.add("DROP TABLE " + READ);
             Layout layout = file.layout();
             return new Reading.FromTheSession("COPY " + READ + " FROM STDIN WITH (FORMAT csv, HEADER " + (layout.named()
-                    ? "match" : layout.header() == 1 ? "true" : "false") + ", DELIMITER "
+                    ? file.header() == null ? "match" : "true" : layout.header() == 1 ? "true" : "false") + ", DELIMITER "
                     + literal(String.valueOf(layout.delimiter())) + ", QUOTE " + literal(String.valueOf(layout.quote() == null
                             ? noQuote(layout.delimiter()) : layout.quote())) + (layout.escape() == null ? "" : ", ESCAPE "
                                     + literal(String.valueOf(layout.escape()))) + ", FORCE_NULL ("
-                    + columns.stream().map(this::name).collect(Collectors.joining(", ")) + "))", then, List.of());
+                    + String.join(", ", cells) + "))", then, List.of());
         }, (made, sites) -> new Reading.FromTheSession(made.statement(), made.then(), sites));
         return new Staging(List.of("CREATE TEMPORARY TABLE " + READ + " (" + String.join(", ", read) + ")",
                 "CREATE TEMPORARY TABLE " + named(staged) + " (" + (digest == null ? columns.stream()

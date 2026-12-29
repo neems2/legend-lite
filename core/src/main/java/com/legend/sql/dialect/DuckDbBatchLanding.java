@@ -8,6 +8,7 @@ import com.legend.sql.RaiseKind;
 import com.legend.sql.SqlDdl;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -134,6 +135,11 @@ class DuckDbBatchLanding extends LandingInSteps {
 
     @Override
     public boolean cleansADelivery() {
+        return true;
+    }
+
+    @Override
+    public boolean readsByName() {
         return true;
     }
 
@@ -384,19 +390,24 @@ class DuckDbBatchLanding extends LandingInSteps {
         List<SqlDdl.Column> columns = staged.columns();
         Layout layout = file.layout();
         String options = options(layout);
+        List<String> names = file.names(columns);
         List<String> statements = new ArrayList<>();
         if (layout.named()) {
-            statements.add("SELECT CASE WHEN bool_and(" + IntStream.range(0, columns.size())
-                    .mapToObj(i -> "c" + i + " IS NOT DISTINCT FROM " + literal(columns.get(i).name()))
+            statements.add("SELECT CASE WHEN bool_and(" + IntStream.range(0, names.size())
+                    .mapToObj(i -> "c" + i + " IS NOT DISTINCT FROM " + literal(names.get(i)))
                     .collect(Collectors.joining(" AND ")) + ") THEN NULL ELSE "
-                    + raise(RaiseKind.FILE_HEADER_DIFFERS, file.name(), columns.stream().map(SqlDdl.Column::name)
-                            .collect(Collectors.joining(", ")))
-                    + " END FROM (SELECT * FROM read_csv(?, header = false" + options + IntStream.range(0, columns.size())
+                    + raise(RaiseKind.FILE_HEADER_DIFFERS, file.name(), String.join(", ", names))
+                    + " END FROM (SELECT * FROM read_csv(?, header = false" + options + IntStream.range(0, names.size())
                             .mapToObj(i -> "'c" + i + "': 'VARCHAR'").collect(Collectors.joining(", ")) + "}) LIMIT 1)");
         }
         List<String> values = new ArrayList<>();
-        List<String> types = new ArrayList<>();
+        List<String> types = new ArrayList<>(Collections.nCopies(names.size(), "VARCHAR"));
         for (SqlDdl.Column c : columns) {
+            int its = file.cell(c, columns);
+            if (its < 0) {
+                values.add(none(c));
+                continue;
+            }
             String cell = trimmed(c, name(c), file);
             String value = fromText(c, cell, file);
             String type = "VARCHAR";
@@ -410,10 +421,12 @@ class DuckDbBatchLanding extends LandingInSteps {
                 value = cell;
             }
             values.add(value + " AS " + name(c));
-            types.add(literal(c.name()) + ": " + literal(type));
+            types.set(its, type);
         }
+        List<String> cells = file.cells(columns);
         statements.add("SELECT " + String.join(", ", values) + " FROM read_csv(?, " + (layout.named() ? "header = true"
-                : "header = false, skip = " + layout.header()) + options + String.join(", ", types) + "})");
+                : "header = false, skip = " + layout.header()) + options + IntStream.range(0, cells.size()).mapToObj(i -> literal(cells.get(i)) + ": "
+                        + literal(types.get(i))).collect(Collectors.joining(", ")) + "})");
         return statements;
     }
 

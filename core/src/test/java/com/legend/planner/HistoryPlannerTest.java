@@ -1386,7 +1386,7 @@ class HistoryPlannerTest {
     }
 
     private static DatasetFile asText(String name, long size, String folder) {
-        return new DatasetFile.AsText(new DataRef(DataRef.Namespace.HOST, name, "a".repeat(64), size, DataRef.Csv.DEFAULT), folder);
+        return new DatasetFile.AsText(new DataRef(DataRef.Namespace.HOST, name, "a".repeat(64), size, DataRef.Csv.DEFAULT), folder, null);
     }
 
     /** A file at its address is a step that nothing is sent for, and every read of it in the batch's text is held to the one

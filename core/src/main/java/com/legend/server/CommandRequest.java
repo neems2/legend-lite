@@ -76,7 +76,8 @@ final class CommandRequest {
     }
 
     private static DeploymentCommand load(Json.Obj load) {
-        only(load, "a load", "ingest", "files", "rows", "mayBeEmpty", "request", "attributes");
+        only(load, "a load", "ingest", "files", "rows", "mayBeEmpty", "mayBeMissing", "request",
+                "attributes");
         Map<String, List<DeploymentCommand.DatasetFile>> files = new LinkedHashMap<>();
         for (Json.Node each : list(load, "a load", "files")) {
             Json.Obj file = object(each, "a load's file");
@@ -84,6 +85,7 @@ final class CommandRequest {
                     ? located(file) : handed(file));
         }
         return new DeploymentCommand.Load(text(load, "a load", "ingest"), files, rows(load), mayBeEmpty(load, "a load"),
+                named(load, "a load", "mayBeMissing", "columns'"),
                 load.has("request") ? text(load, "a load", "request") : null, attributes(load, "a load"));
     }
 
@@ -103,14 +105,14 @@ final class CommandRequest {
     }
 
     private static DeploymentCommand.DatasetFile located(Json.Obj file) {
-        only(file, "a load's file at its address", "dataset", "address", "digest", "sent");
+        only(file, "a load's file at its address", "dataset", "address", "digest", "sent", "firstLine");
         if (file.has("sent") && !(file.get("sent") instanceof Json.Bool)) {
             throw new LiteV1Api.MalformedRequest("a load's file says whether it was sent for this load alone by true or false");
         }
         try {
             return DeploymentCommand.DatasetFile.Located.of(text(file, "a load's file", "address"), file.has("digest")
                     ? text(file, "a load's file", "digest") : null, file.getOr("sent", null) instanceof Json.Bool sent
-                            && sent.value());
+                            && sent.value(), firstLine(file));
         } catch (IllegalArgumentException e) {
             throw new LiteV1Api.MalformedRequest(String.valueOf(e.getMessage()), e);
         }
@@ -118,7 +120,7 @@ final class CommandRequest {
 
     /** {@code file} as a plan names it. Its format is the one that says nothing: its ingest's stands. */
     private static DeploymentCommand.DatasetFile handed(Json.Obj file) {
-        only(file, "a load's file", "dataset", "name", "size", "digest", "folder");
+        only(file, "a load's file", "dataset", "name", "size", "digest", "folder", "firstLine");
         String name = text(file, "a load's file", "name");
         String digest = text(file, "a load's file", "digest");
         if (!(file.getOr("size", null) instanceof Json.Num size) || !size.isInteger()) {
@@ -126,11 +128,16 @@ final class CommandRequest {
         }
         try {
             DataRef ref = new DataRef(DataRef.Namespace.HOST, name, digest, size.longValue(), DataRef.Csv.DEFAULT);
-            return file.has("folder") ? new DeploymentCommand.DatasetFile.AsText(ref, text(file, "a load's file", "folder"))
-                    : new DeploymentCommand.DatasetFile.Handed(ref);
+            return file.has("folder") ? new DeploymentCommand.DatasetFile.AsText(ref, text(file, "a load's file", "folder"),
+                    firstLine(file))
+                    : new DeploymentCommand.DatasetFile.Handed(ref, firstLine(file));
         } catch (IllegalArgumentException e) {
             throw new LiteV1Api.MalformedRequest(String.valueOf(e.getMessage()), e);
         }
+    }
+
+    private static @Nullable String firstLine(Json.Obj file) {
+        return file.has("firstLine") ? text(file, "a load's file", "firstLine") : null;
     }
 
     /** What a refresh does at a barrier that does not hold, where it is not refused. */
@@ -151,16 +158,20 @@ final class CommandRequest {
     }
 
     private static Set<String> mayBeEmpty(Json.Obj command, String what) {
-        Set<String> datasets = new LinkedHashSet<>();
-        if (command.has("mayBeEmpty")) {
-            for (Json.Node dataset : list(command, what, "mayBeEmpty")) {
-                if (!(dataset instanceof Json.Str name)) {
-                    throw new LiteV1Api.MalformedRequest(what + "'s mayBeEmpty is not a list of datasets' names");
+        return named(command, what, "mayBeEmpty", "datasets'");
+    }
+
+    private static Set<String> named(Json.Obj command, String what, String key, String whose) {
+        Set<String> names = new LinkedHashSet<>();
+        if (command.has(key)) {
+            for (Json.Node each : list(command, what, key)) {
+                if (!(each instanceof Json.Str name)) {
+                    throw new LiteV1Api.MalformedRequest(what + "'s " + key + " is not a list of " + whose + " names");
                 }
-                datasets.add(name.value());
+                names.add(name.value());
             }
         }
-        return datasets;
+        return names;
     }
 
     private static Json.Obj object(Json.Node value, String what) {

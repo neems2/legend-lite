@@ -156,7 +156,11 @@ _NUMBER = re.compile(r"^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$")
 
 
 # what goes on in spite of a refusal, as legend_lite's own calls have it (error.Way)
-_WAYS = {"MAY_BE_EMPTY": 'may_be_empty=["{}"]', "REQUEST": "request=", "IGNORE_BARRIER": "ignore_barrier=True"}
+_WAYS = {
+    "MAY_BE_EMPTY": 'may_be_empty=["{}"]',
+    "MAY_BE_MISSING": 'may_be_missing=["{}"]',
+    "REQUEST": "request=", "IGNORE_BARRIER": "ignore_barrier=True",
+}
 
 
 def sentence(site: dict[str, Any]) -> str:
@@ -184,7 +188,7 @@ def sentence(site: dict[str, Any]) -> str:
     slots = form["slots"]
     values = [_print(o, slots[i] if i < len(slots) else "TEXT") for i, o in enumerate(ops)]
     if "way" in form:
-        values.append(_WAYS[form["way"]].replace("{}", values[form["of"]]))
+        values.append(_WAYS[form["way"]].replace("{}", values[form["of"]].replace(", ", '", "')))
     return _PLACEHOLDER.sub(lambda m: values[int(m.group(1)) - 1], form["template"])
 
 

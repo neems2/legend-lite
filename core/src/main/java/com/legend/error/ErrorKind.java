@@ -218,6 +218,14 @@ public enum ErrorKind implements ErrorCode {
     FILES_KEY_TWICE(Form.of(3, "the files '%1$s' and '%2$s' have rows with the same %3$s")),
     /** [the dataset, the rows sent, the rows there are]: lite's own. */
     FILES_ROWS_DIFFER(Form.of(3, "the files of %1$s have %3$s rows, and %2$s were sent")),
+    /** [the file, the columns]: lite's own. */
+    FILE_COLUMN_MISSING(Form.of(2, "the file '%1$s' has no column %2$s: say that it may be missing (%3$s)").by(
+            Way.MAY_BE_MISSING, 1)),
+    /** [the file, the columns]: lite's own. */
+    FILE_COLUMN_NEEDED(Form.of(2, "the file '%1$s' has no column %2$s, which the model says every row has")),
+    /** [the request's id]: lite's own. */
+    REQUEST_READ_OTHERWISE(Form.of(1, "the request %1$s has landed, and the model reads more of its files' columns now: to land"
+            + " them again, give them an id of their own (%2$s)").by(Way.REQUEST, 0)),
     /** [the file, the dataset]: lite's own. */
     FILE_LANDED_ALREADY(Form.of(2, "the file '%1$s' landed before, and %2$s only grows, so its rows would be there twice: to"
             + " land it again, give it an id of its own (%3$s)").by(Way.REQUEST, 1)),

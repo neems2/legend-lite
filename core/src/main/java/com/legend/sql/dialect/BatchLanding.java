@@ -18,6 +18,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
@@ -127,14 +128,38 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
         /** This, called {@code otherwise} in a refusal. */
         default Delivered named(Named otherwise) {
             return switch (this) {
-                case Csv csv -> new Csv(otherwise, csv.layout(), csv.dates(), csv.trim());
+                case Csv csv -> new Csv(otherwise, csv.layout(), csv.header(), csv.dates(), csv.trim());
                 case Parquet parquet -> new Parquet(otherwise, parquet.vectorized(), parquet.trim());
                 case Json json -> new Json(otherwise, json.dates(), json.trim());
             };
         }
 
-        /** A CSV file: how it is laid out, and how it writes each date and time column, by the column's name. */
-        record Csv(Named name, Layout layout, Map<String, Written> dates, Trim trim) implements Delivered {
+        /** A CSV file: how it is laid out, and how it writes each date and time column, by the column's name. {@code header}:
+         *  the names its first line gives its cells, in their order, where whoever sends it has read them: a cell of no
+         *  column's name is not read, and a column that no cell has is null in every row. Null where nobody has: its cells are
+         *  then its dataset's columns in their order, and its header must say so where it has one. */
+        record Csv(Named name, Layout layout, @Nullable List<String> header, Map<String, Written> dates, Trim trim)
+                implements Delivered {
+            public Csv {
+                header = header == null ? null : List.copyOf(header);
+            }
+
+            /** What its header must say, of a file of {@code columns}. */
+            List<String> names(List<SqlDdl.Column> columns) {
+                return header != null ? header : columns.stream().map(SqlDdl.Column::name).toList();
+            }
+
+            /** The place of {@code column}'s cell on a line, from 0, or -1 where it has none. */
+            int cell(SqlDdl.Column column, List<SqlDdl.Column> columns) {
+                return names(columns).indexOf(column.name());
+            }
+
+            /** What a table that its lines are read into calls each cell: its column, or a name of no column. */
+            List<String> cells(List<SqlDdl.Column> columns) {
+                List<String> names = names(columns);
+                return IntStream.range(0, names.size()).mapToObj(i -> columns.stream().anyMatch(c -> c.name().equals(names
+                        .get(i))) ? names.get(i) : "__cell_" + (i + 1)).toList();
+            }
         }
 
         /** A Parquet file: its dataset's columns are among its own by their names, in any order, each holding values
@@ -260,6 +285,12 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
      *  the database; or null where it does. None does until its landing says so. */
     public @Nullable String notRead(String address) {
         return "a load reads no file by its address yet: it is given the file";
+    }
+
+    /** Whether a CSV file is read by its columns' names, whatever their order, where its first line is known: on none until
+     *  its landing says that it is. */
+    public boolean readsByName() {
+        return false;
     }
 
     /** Whether a delivery is cleaned as its dataset's preprocessors say where it lands on the database: on none until
@@ -424,6 +455,11 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
     private String raise(RaiseKind kind, Stream<SqlExpr> first, Map<Integer, List<String>> among, String... facts) {
         return dialect.newWriter().expr(SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(kind, Stream.concat(first,
                 Arrays.stream(facts).map(SqlExpr.StringLit::new)).toList(), among)), 0).text();
+    }
+
+    /** The value of {@code c} in a file that has no such column. */
+    final String none(SqlDdl.Column c) {
+        return typed("NULL", c) + " AS " + name(c);
     }
 
     /** {@code table}'s name as its statements write it. */

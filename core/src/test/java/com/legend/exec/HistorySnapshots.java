@@ -676,7 +676,7 @@ abstract class HistorySnapshots {
         String first = "ID,N\na,1\nb,1\n";
         p.load(null, "FIRST", first, "SECOND", first);
         List<String> landed = p.everything();
-        for (String second : List.of("ID,N\n", "ID,N\na,1\na,2\n", "ID,N\n,1\n", "ID,N\na,x\n", "N,ID\n1,a\n", "")) {
+        for (String second : List.of("ID,N\n", "ID,N\na,1\na,2\n", "ID,N\n,1\n", "ID,N\na,x\n", "N\n1\n", "")) {
             HistoryLoads.refused(second, () -> p.load(null, "FIRST", "ID,N\na,2\nc,1\n", "SECOND", second));
             assertEquals(landed, p.everything(), second);
         }

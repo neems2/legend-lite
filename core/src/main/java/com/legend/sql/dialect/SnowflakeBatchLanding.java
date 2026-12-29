@@ -114,6 +114,11 @@ class SnowflakeBatchLanding extends LandingInOneText {
     }
 
     @Override
+    public boolean readsByName() {
+        return true;
+    }
+
+    @Override
     String whitespace() {
         return "' \\t\\n\\r'";
     }
@@ -571,7 +576,7 @@ class SnowflakeBatchLanding extends LandingInOneText {
                     .append(at == null ? "" : ", FILES => (" + literal(name(at)) + ")")
                     .append(", FILE_FORMAT => ").append(literal(PARQUET_NAMED)).append(")); ").toString();
         }
-        List<String> names = sent.columns().stream().map(SqlDdl.Column::name).toList();
+        List<String> names = ((Delivered.Csv) sent.file()).names(sent.columns());
         return "SELECT CASE WHEN COUNT(CASE WHEN " + IntStream.range(0, names.size()).mapToObj(i -> "$" + (i + 1) + " = "
                 + literal(names.get(i))).collect(Collectors.joining(" AND ")) + " AND $" + (names.size() + 1)
                 + " IS NULL THEN 1 END) = 1 THEN NULL ELSE " + raise(RaiseKind.FILE_HEADER_DIFFERS, sent.file().name(),
@@ -629,9 +634,12 @@ class SnowflakeBatchLanding extends LandingInOneText {
                             RaiseKind.FILE_LINE_NOT_AN_OBJECT, json.name()), c) + " ELSE " + value + " END");
                 }
                 case Delivered.Csv csv -> {
-                    String value = value(c, trimmed(c, "NULLIF(" + cell + i + ", '')", csv), csv);
-                    values.add(i > 1 ? value : either(cell + columns.size() + " IS NOT NULL AND " + cell + (columns.size() + 1)
-                            + " IS NULL", value, c, raise(RaiseKind.FILE_ROW_WIDTH_DIFFERS, csv.name())));
+                    int its = csv.cell(c, columns);
+                    String value = its < 0 ? typed("NULL", c) : value(c, trimmed(c, "NULLIF(" + cell + (its + 1) + ", '')", csv),
+                            csv);
+                    int width = csv.names(columns).size();
+                    values.add(i > 1 ? value : either(cell + width + " IS NOT NULL AND " + cell + (width + 1) + " IS NULL",
+                            value, c, raise(RaiseKind.FILE_ROW_WIDTH_DIFFERS, csv.name())));
                 }
             }
         }
@@ -648,19 +656,21 @@ class SnowflakeBatchLanding extends LandingInOneText {
                 true);
         Sent first = t.files().getFirst();
         List<SqlDdl.Column> columns = first.columns();
-        Map<String, List<Sent>> places = t.files().stream().collect(Collectors.groupingBy(s -> s.at() == null ? "" : place(s)
-                + (s.own() ? " own" : ""), LinkedHashMap::new, Collectors.toList()));
+        // one statement reads files that lie in one place and have their cells in one order
+        Map<List<Object>, List<Sent>> places = t.files().stream().collect(Collectors.groupingBy(s -> List.of(s.at() == null ? ""
+                : place(s) + (s.own() ? " own" : ""), s.file() instanceof Delivered.Csv csv ? csv.names(columns) : List.of()),
+                LinkedHashMap::new, Collectors.toList()));
         int header = t.file() instanceof Delivered.Csv csv ? csv.layout().header() : 0;
         String into = "INSERT INTO " + named(rows) + " (" + columns.stream().map(this::name).collect(Collectors.joining(", "))
                 + ", " + dialect.ddlIdentifier(t.which(), true) + ") ";
         StringBuilder sql = new StringBuilder(dialect.render(rows)).append(" ");
         if (t.file() instanceof Delivered.Csv csv && csv.layout().named()) {
-            places.values().forEach(there -> sql.append(headers(t.file(), there)));
+            places.values().forEach(there -> sql.append(headers(t, there)));
         }
         sql.append("BEGIN ");
         places.values().forEach(there -> sql.append("COPY ").append(into.substring("INSERT ".length())).append("FROM (SELECT ")
-                .append(String.join(", ", values(first.file(), columns, "$"))).append(", ").append(which(there)).append(
-                        read(there, header)));
+                .append(String.join(", ", values(there.getFirst().file(), columns, "$"))).append(", ").append(which(there)).append(
+                        read(t, there, header)));
         sql.append("EXCEPTION WHEN OTHER THEN DELETE FROM ").append(named(rows)).append("; ").append(slowly(t, places.values(),
                 header, into)).append("END; ");
         t.files().stream().filter(s -> s.at() != null).map(this::stillFound).forEach(sql::append);
@@ -675,26 +685,41 @@ class SnowflakeBatchLanding extends LandingInOneText {
     /** The files read as they are, each row beside its file's place, and then converted {@code into} their table: a row
      *  that no column holds is told by its file. */
     private String slowly(Act.Together t, Collection<List<Sent>> places, int header, String into) {
+        return places.stream().map(there -> slowly(t, there, header, into)).collect(Collectors.joining());
+    }
+
+    private String slowly(Act.Together t, List<Sent> there, int header, String into) {
         List<SqlDdl.Column> columns = t.files().getFirst().columns();
-        boolean csv = t.file() instanceof Delivered.Csv;
-        int cells = csv ? columns.size() + 1 : 1;
+        Delivered file = there.getFirst().file().named(t.file().name());
+        boolean csv = file instanceof Delivered.Csv;
+        int cells = file instanceof Delivered.Csv its ? its.names(columns).size() + 1 : 1;
         String read = dialect.storedName(t.files().getFirst().as() + "_read", false);
         String row = dialect.ddlIdentifier("r", true);
         String all = IntStream.rangeClosed(1, cells).mapToObj(i -> "$" + i).collect(Collectors.joining(", "));
         return "CREATE TEMPORARY TABLE " + read + " (" + dialect.ddlIdentifier(t.which(), true) + " INTEGER, " + IntStream
                 .rangeClosed(1, cells).mapToObj(i -> "C" + i + (csv ? " VARCHAR" : " VARIANT")).collect(Collectors.joining(", "))
-                + "); " + places.stream().map(there -> "COPY INTO " + read + " FROM (SELECT " + which(there) + ", " + all
-                        + read(there, header)).collect(Collectors.joining())
-                + into + "SELECT " + String.join(", ", values(t.file(), columns, row + ".C")) + ", " + row + "."
+                + "); COPY INTO " + read + " FROM (SELECT " + which(there) + ", " + all + read(t, there, header)
+                + into + "SELECT " + String.join(", ", values(file, columns, row + ".C")) + ", " + row + "."
                 + dialect.ddlIdentifier(t.which(), true) + " FROM " + read + " AS " + row + "; DROP TABLE " + read + "; ";
     }
 
     /** The end of a {@code COPY} of the files that lie {@code there}, but their first {@code header} lines. */
-    private String read(List<Sent> there, int header) {
+    private String read(Act.Together t, List<Sent> there, int header) {
         Sent one = there.getFirst();
-        return " FROM " + (one.at() == null ? "@" + stage(one) + ")" : literal(place(one)) + ") FILES = (" + there.stream().map(
+        return " FROM " + (one.at() == null ? "@" + stage(one) + ")" + (all(t, there) ? "" : " PATTERN = " + literal(folders(
+                there))) : literal(place(one)) + ") FILES = (" + there.stream().map(
                 s -> literal(name(Objects.requireNonNull(s.at())))).collect(Collectors.joining(", ")) + ")")
                 + " FILE_FORMAT = (" + format(one, header) + ") ON_ERROR = ABORT_STATEMENT FORCE = TRUE; ";
+    }
+
+    /** Whether {@code there} are all the files that are sent to their dataset's stage. */
+    private static boolean all(Act.Together t, List<Sent> there) {
+        return there.size() == t.files().stream().filter(s -> s.at() == null).count();
+    }
+
+    /** The folders of {@code there}, files sent to their dataset's stage, as a pattern of a path. */
+    private static String folders(List<Sent> there) {
+        return "(.*/)?(" + there.stream().map(s -> String.valueOf(s.place())).collect(Collectors.joining("|")) + ")/[^/]*";
     }
 
     /** Which of the files that lie {@code there} a row is from, by its place among its dataset's. */
@@ -706,15 +731,16 @@ class SnowflakeBatchLanding extends LandingInOneText {
 
     /** The first of the files that lie {@code there} whose first line is not its columns' names refused: one that is sent in
      *  parts has them in each. */
-    private String headers(Delivered file, List<Sent> there) {
-        List<String> names = there.getFirst().columns().stream().map(SqlDdl.Column::name).toList();
+    private String headers(Act.Together t, List<Sent> there) {
         Sent one = there.getFirst();
-        String from = one.at() == null ? line(names, which(there)) + "@" + stage(one) + " WHERE METADATA$FILE_ROW_NUMBER = 1"
+        List<String> names = ((Delivered.Csv) one.file()).names(one.columns());
+        String from = one.at() == null ? line(names, which(there)) + "@" + stage(one) + (all(t, there) ? "" : " (PATTERN => "
+                + literal(folders(there)) + ")") + " WHERE METADATA$FILE_ROW_NUMBER = 1"
                 : there.stream().map(s -> line(names, String.valueOf(s.place())) + literal(place(s) + name(Objects.requireNonNull(
                         s.at()))) + " (FILE_FORMAT => " + literal(stage(s)) + ") WHERE METADATA$FILE_ROW_NUMBER = 1 AND"
                         + " METADATA$FILE_CONTENT_KEY = :" + s.checksum().name()).collect(Collectors.joining(" UNION ALL "));
         String row = dialect.ddlIdentifier("r", true);
-        return "SELECT CASE WHEN " + row + ".\"__file\" IS NOT NULL THEN " + raise(RaiseKind.FILE_HEADER_DIFFERS, file.name(),
+        return "SELECT CASE WHEN " + row + ".\"__file\" IS NOT NULL THEN " + raise(RaiseKind.FILE_HEADER_DIFFERS, t.file().name(),
                 String.join(", ", names)) + " END FROM (SELECT MIN(CASE WHEN h.named THEN NULL ELSE h.which END) AS \"__file\""
                 + " FROM (" + from + ") h) " + row + "; ";
     }

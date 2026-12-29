@@ -151,6 +151,13 @@ public enum RaiseKind {
     /** A delivery's files that have another number of rows than their sender says. Operands: the dataset, how many were
      *  sent, and, counted ({@link #counts}), how many there are. */
     FILES_ROWS_DIFFER,
+    /** A file with no column of a name that its dataset has, whose load does not say that it may be missing. Operands: the
+     *  file, the columns. */
+    FILE_COLUMN_MISSING,
+    /** A file with no column of a name that its dataset has, a value of which every row has. Operands: the file, the columns. */
+    FILE_COLUMN_NEEDED,
+    /** A request that landed before, when its files were read of other columns than now. Operand: its id. */
+    REQUEST_READ_OTHERWISE,
     /** A file, sent with no id, that landed before in a table that only grows. Operands: the file, the dataset. */
     FILE_LANDED_ALREADY,
     /** A view that gives no rows, whose refresh does not say that it may; or, with its day's column, a file of no rows of
