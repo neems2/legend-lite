@@ -965,6 +965,12 @@ final class Fold {
                 && b.lower() == 0 && b.upper() != null && b.upper() <= 1;
     }
 
+    /** Whether a relation of these columns is a list of values, the column a value may be missing from. */
+    static boolean listsValues(com.legend.compiler.element.type.Type.RelationType columns) {
+        return columns.columns().size() == 1
+                && columns.columns().get(0).name().startsWith(SqlSelect.SYNTH_MAP_COL);
+    }
+
     /** A relation-rooted query at the statement root: a COLLECTION-shaped
      * root (single synthetic map column, optional cell, many stamp — the
      * ResultShape.COLLECTION classification) filters empty cells at
@@ -980,9 +986,7 @@ final class Fold {
         // declared column types — the same rule as the value roots. A
         // star select gains explicit projections over its own outputs first.
         rel = declaredKindEnvelope(rel, rt, alias);
-        boolean mapChannel = rt.columns().size() == 1
-                && rt.columns().get(0).name()
-                        .startsWith(SqlSelect.SYNTH_MAP_COL);
+        boolean mapChannel = listsValues(rt);
         if (rt.columns().size() == 1 && many) {
             var col = rt.columns().get(0);
             if (mapChannel && optionalScalarCell(col.multiplicity())) {

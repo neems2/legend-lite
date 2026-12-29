@@ -5461,6 +5461,12 @@ public final class Lowerer {
         };
     }
 
+    /** {@code rows}, a row an object, as the values they list: an object without one lists none. */
+    SqlSelect valuesOf(SqlSelect rows, Type.RelationType columns) {
+        return Fold.listsValues(columns) && Fold.optionalScalarCell(columns.columns().get(0).multiplicity())
+                ? Fold.cellPresentFiltered(rows, columns.columns().get(0).name(), nextAlias()) : rows;
+    }
+
     SqlSelect isolate(SqlSelect s) {
         return SqlSelect.starOf(new SqlSource.Subselect(s, nextAlias(), null));
     }
