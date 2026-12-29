@@ -65,6 +65,13 @@ What a person writes, with nothing new in the language (`desk::Book.sectors` ask
 DataCube lists `sectors_as_of` under `sectors`, and asks for the two dates; one left empty is the latest. A deploy's answer
 names the past of each access point on its own line, or says why it has none.
 
+**The past grows as its access point does** (`2026-12-28-who-makes-and-who-loads.md`, rule 3). A deploy that gives `sectors` a
+new column gives it to `sectors_as_of` too. Each keeps the places of its columns and whom it was given to, a query written before
+reads on, and rows from before the column was there have nothing in it. On Postgres the past's rows have a type of their own, of
+the name `sectors_as_of`. A change that would break a reader of either is refused once for the two, and names the one statement
+that takes both away. Where only the past would change, as when `sectors` comes to ask for the latest day and its past so for
+one more date, only the past has to go.
+
 **A class with dates over a product** asks the same way, and lite picks what to read:
 
 | The class asks for | Over an access point that | Reads | Needs a right on |
@@ -105,6 +112,10 @@ function's comment in the database says it.
 - the past of one for whose second function there is no room: the product has an access point of that name already, or the
   database keeps no name that long (63 bytes on Postgres), or it has a parameter called `known_at` or `true_on`. The deploy says
   so, and so does the refusal, since deploying again would not help;
+- on Postgres, any past where everybody may call each new function of the account that deploys, until an administrator has run
+  the one statement that a deploy with functions needs there anyway. The access points that are views are deployed as ever, and
+  the deploy's answer says the statement on the line of each. To ask for one is told that it is not there and to deploy first,
+  and that deploy's answer has the reason;
 - a business date over an access point that neither shows the two columns nor asks `asOf(%latest)`. Its owner can do either;
 - one over an access point that shows the two columns, and works its other columns out from rows of other days too: a rank or a
   total over every period, or a join to another dataset's periods that does not show them. Over the tables the same function is
@@ -175,8 +186,11 @@ that two have in common, worked out by the function; a function that asks for a 
 - One that asks for today's date, who is reading, or a live table has no second form: a deploy says which. So has one whose
   name or parameters leave no room for it (above).
 - The past is a function, so on Postgres it is slower than the view where the query filters its answer. A deploy makes two for
-  each access point, and a query that reads one works out what its past would be too; neither was measured. DataCube's list of a
-  project's tables works them all out: a second more, for sixty access points.
+  each access point, and a query that reads one works out what its past would be too; neither was measured.
+- DataCube's list says which access points have a past by reading their queries, and writes none of them for the database: a
+  tenth of a second for sixty of them, in the browser's build. (Writing them all, as the list first did, took six tenths.) So
+  one that only the database's text is refused for would be listed, and refused by name when it is opened. None was found, of
+  some 200 tried, whose access point is not refused as well.
 - A time that has only just passed can still change, since a load is seen a moment after the time it records. And the second
   form fixes the data, not the logic: a changed query answers for old times too.
 - A query of another deployment's ingest works today, and will not.
