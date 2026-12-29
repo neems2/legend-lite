@@ -319,7 +319,7 @@ on another address. A request whose `Origin` is not allowed is refused with 403.
 On Postgres an administrator first runs this once in the database, `deployer` being the user that deploys:
 
 ```sql
-GRANT CREATE ON DATABASE desk TO deployer;
+GRANT CREATE, TEMP ON DATABASE desk TO deployer;
 -- else Postgres lets everybody call each function deployed, and a deploy that has one is refused
 ALTER DEFAULT PRIVILEGES FOR ROLE deployer REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 ```
