@@ -275,10 +275,10 @@ final class Questions {
             }
         } else if (n instanceof TypedMap m && Multiplicity.Bounded.ZERO_ONE.equals(m.source().info().multiplicity())
                 && m.mapper().body().size() == 1 && m.mapper().parameters().size() == 1
-                && !m.mapper().body().get(0).info().multiplicity().isMany()
+                && !m.mapper().body().get(0).info().multiplicity().isMany() && readsAnObject(m.mapper().body().get(0))
                 && !(Type.asClassType(m.info().type()) instanceof Type.ClassType)
                 && !com.legend.compiler.spec.typed.VarUse.reads(m.mapper().body().get(0), m.mapper().parameters().get(0))) {
-            // it stands where the value does, whatever else it reads
+            // what is read of another object stands only where the value does
             kept = whereThere(held(m.source()), m.mapper().body().get(0));
         } else if (n instanceof TypedNativeCall c && Comparisons.EQUAL.contains(c.callee().id())
                 && c.args().stream().anyMatch(Questions::isFalse)) {
@@ -1062,6 +1062,10 @@ final class Questions {
     /** Whether {@code n} reads a property of an object. */
     static boolean isRead(TypedSpec n) {
         return n instanceof TypedPropertyAccess || n instanceof TypedMilestonedAccess;
+    }
+
+    private static boolean readsAnObject(TypedSpec n) {
+        return isRead(n) || n.children().stream().anyMatch(Questions::readsAnObject);
     }
 
     /** The object the read {@code n} is of. */

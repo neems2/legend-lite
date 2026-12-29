@@ -64,7 +64,8 @@ class MappingLineCallsTest {
             {"format('%s-%s', [T.A, T.C])", "printf('%s-%s', t0.A, t0.C)"},
             {"format('%s', [])", "printf('%s', NULL)"},
             {"limit([T.A, T.C], 1)", "array_slice([t0.A, t0.C], 1, 1)"},
-            {"take(T.B, 1)", "array_slice(t0.B, 1, 1)"},
+            // one value, a row of the list of it
+            {"take(T.B, 1)", "UNNEST(array_slice(CASE WHEN t0.B IS NULL THEN [] ELSE [t0.B] END, 1, 1))"},
             {"limit(T.A, [])", "SELECT t0.A AS p"},
             {"union(T.A, T.C)", "list_concat("},
             // a function whose body is typed into its call

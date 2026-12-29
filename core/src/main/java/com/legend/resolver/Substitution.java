@@ -1361,7 +1361,7 @@ final class Substitution {
     private boolean listValue(TypedSpec source) {
         return !Type.isRelation(source.info().type())
                 && !(Type.asClassType(source.info().type()) instanceof Type.ClassType)
-                && pathOf(source, target.userVar()) == null;
+                && (pathOf(source, target.userVar()) == null || listOfADocument(source));
     }
 
     /** A LIST VALUE's map (a computed, many-valued String[*] — the

@@ -30,6 +30,7 @@ if($x.id == 2, |['a','b'], |$x.tags.t) => Ann x, Ann y, Bob a, Bob b, Cid null, 
 $x.boss->map(b|['b','a']) => Ann null, Bob a, Bob b, Cid a, Cid b, Dan a, Dan b
 $x.boss->map(b|['b','a'])->size() => Ann 0, Bob 2, Cid 2, Dan 2
 $x.boss->map(b|if($x.id > 2, |$b.pets.pn, |['b','a']))->size() => Ann 0, Bob 2, Cid 1, Dan 1
+$x.boss->map(b|if($x.id > 2, |$b.pets.pn, |['b','a']))->sort()->joinStrings(',') => Ann , Bob a,b, Cid kit, Dan kit
 $x.nick->concatenate('z')->distinct() => Ann z, Bob bo, Bob z, Cid ci, Cid z, Dan da, Dan z
 $x.nick->concatenate('z')->concatenate($x.n)->sort()->tail() => Ann z, Bob bo, Bob z, Cid ci, Cid z, Dan da, Dan z
 $x.pets.pn->sort()->take(1)->drop($x.id - 1) => Ann rex, Bob null, Cid null, Dan null

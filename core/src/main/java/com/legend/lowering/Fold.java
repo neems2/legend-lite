@@ -1078,9 +1078,10 @@ final class Fold {
             case com.legend.compiler.spec.typed.TypedSort o -> joinsValues(o.source());
             case com.legend.compiler.spec.typed.TypedSortBy o -> joinsValues(o.source());
             case com.legend.compiler.spec.typed.TypedDistinct o -> joinsValues(o.source());
-            case com.legend.compiler.spec.typed.TypedLimit o -> joinsValues(o.source());
-            case com.legend.compiler.spec.typed.TypedDrop o -> joinsValues(o.source());
-            case com.legend.compiler.spec.typed.TypedSlice o -> joinsValues(o.source());
+            // a cut of one value is the list of it, or none
+            case com.legend.compiler.spec.typed.TypedLimit o -> Stamps.atMostOne(o.source()) || joinsValues(o.source());
+            case com.legend.compiler.spec.typed.TypedDrop o -> Stamps.atMostOne(o.source()) || joinsValues(o.source());
+            case com.legend.compiler.spec.typed.TypedSlice o -> Stamps.atMostOne(o.source()) || joinsValues(o.source());
             case com.legend.compiler.spec.typed.TypedNativeCall nc ->
                     "meta::pure::functions::collection::concatenate".equals(nc.callee().qualifiedName())
                             || !nc.args().isEmpty() && joinsValues(nc.args().get(0));
