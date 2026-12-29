@@ -286,6 +286,9 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
   PRODUCT_MOVED: [
     { arity: 2, emptySlot: -1, template: '%1$s changed while %2$s was refreshed, so its views would stand on two states of it, and none of them has landed: refresh %2$s again', slots: [], shape: 'TEMPLATE' },
   ],
+  PRODUCT_CIRCLE: [
+    { arity: 2, emptySlot: -1, template: 'the access point %1$s reads %2$s, which itself stands on %1$s through what other teams have deployed: no access point can be worked out from its own rows, so nothing is deployed', slots: [], shape: 'TEMPLATE' },
+  ],
   READER_UNKNOWN: [
     { arity: 1, emptySlot: -1, template: 'the database tells a view no user here, so an access point that asks who reads it would answer nobody\'s rows (%1$s): none is deployed', slots: [], shape: 'TEMPLATE' },
   ],
