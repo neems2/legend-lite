@@ -20,7 +20,7 @@ import java.util.stream.Stream;
  * before it whole, with its grants ({@code CREATE OR REPLACE ... COPY GRANTS}), whatever its columns, and nothing undoes the
  * ones before it where a later one breaks. So all is asked before the first is made. What Snowflake has is held to what it
  * says of the same things made for the session alone: a function that takes each type once, and a view of every column that
- * the views would have. It says a function's types without their digits, so a change of those is none to it.
+ * the views would have.
  */
 final class SnowflakeDeployedViews extends DeployedViews {
 
@@ -155,33 +155,39 @@ final class SnowflakeDeployedViews extends DeployedViews {
     }
 
     /** Holds in {@code p} whether the function {@code r} takes other parameters than the model's, or else the first column that
-     *  does not come where the model's does in what Snowflake says it returns. A column is found by the length of those before
-     *  it, since a name may hold a comma. How Snowflake says each type is asked once, of a function of the session's own. */
+     *  does not come where the model's does in what it returns. Both are read in the text that Snowflake would make it by, which
+     *  alone says how many digits a number has. A column is found by the length of those before it, since a name may hold a
+     *  comma. How Snowflake writes each type is asked once, of a function of the session's own. */
     private static String signed(List<String> types) {
         String own = " || at || '.\"LEGEND_LITE$TYPES\"(";
-        String said = "IF (d.\"property\" = 'signature') THEN takes := d.\"value\"; ELSEIF (d.\"property\" = 'returns') THEN"
-                + " returns := d.\"value\"; END IF; ";
-        return "LET takes VARCHAR; LET returns VARCHAR; IF (types IS NULL) THEN ask := 'CREATE OR REPLACE TEMPORARY FUNCTION '"
-                + own + IntStream.range(0, types.size()).mapToObj(i -> "P" + i + " " + types.get(i)).collect(Collectors.joining(
-                        ", ")) + ") RETURNS BOOLEAN LANGUAGE SQL AS ''TRUE'''; EXECUTE IMMEDIATE :ask; "
-                + each("'DESC FUNCTION '" + own + String.join(", ", types) + ")'", "d", said)
-                + "types := SPLIT(SUBSTR(takes, 2, LENGTH(takes) - 2), ', '); END IF; "
-                + each("'DESC FUNCTION ' || at || '.\"' || r.\"name\" || '\"' || SUBSTR(SPLIT_PART(r.\"arguments\", ' RETURN ', 1),"
-                        + " LENGTH(r.\"name\") + 1)", "d", said)
+        // the text after a function's name, which comes first
+        String said = "written := SUBSTR(d.\"written\", POSITION(named, d.\"written\") + LENGTH(named)); ";
+        return "LET written VARCHAR; LET named VARCHAR := '\"LEGEND_LITE$TYPES\"('; IF (types IS NULL) THEN ask := 'CREATE OR"
+                + " REPLACE TEMPORARY FUNCTION '" + own + IntStream.range(0, types.size()).mapToObj(i -> "P" + i + " " + types.get(
+                        i)).collect(Collectors.joining(", ")) + ") RETURNS BOOLEAN LANGUAGE SQL AS ''TRUE'''; EXECUTE IMMEDIATE"
+                + " :ask; " + each(writtenOf("''" + own + String.join(", ", types) + ")'"), "d", said)
+                + "types := SPLIT(SPLIT_PART(written, ')' || CHR(10), 1), ', '); END IF; named := '\"' || r.\"name\" || '\"('; "
+                + each(writtenOf("at || '.\"' || r.\"name\" || '\"' || SUBSTR(SPLIT_PART(r.\"arguments\", ' RETURN ', 1),"
+                        + " LENGTH(r.\"name\") + 1)"), "d", said)
                 + "LET names ARRAY := m[4][0]; LET its ARRAY := m[4][1]; LET would VARCHAR := '';"
-                + " FOR k IN 0 TO ARRAY_SIZE(names) - 1 DO would := would || IFF(k = 0, '', ', ') || names[k]::VARCHAR || ' ' || "
-                + type("k") + "; END FOR; IF (takes <> '(' || would || ')') THEN p := " + Wrong.PARAMETERS.place + "; END IF;"
-                + " LET from_ INTEGER := " + ("TABLE (".length() + 1) + "; FOR k IN 1 TO ARRAY_SIZE(columns) DO"
-                + " IF (p = 0 AND from_ <= LENGTH(returns)) THEN would := columns[k - 1]::VARCHAR || ' ' || "
-                + type("ARRAY_SIZE(names) + k - 1") + "; IF (SUBSTR(returns, from_) = would || ')') THEN"
-                + " from_ := LENGTH(returns) + 1; ELSEIF (SUBSTR(returns, from_, LENGTH(would) + 2) = would || ', ') THEN"
-                + " from_ := from_ + LENGTH(would) + 2; p := IFF(k = ARRAY_SIZE(columns), k + 1, 0); ELSE p := k; END IF;"
-                + " END IF; END FOR; ";
+                + " FOR k IN 0 TO ARRAY_SIZE(names) - 1 DO would := would || IFF(k = 0, '', ', ') || " + typed("names[k]", "k")
+                + "; END FOR; would := would || ')' || CHR(10) || 'RETURNS TABLE ('; IF (NOT STARTSWITH(written, would)) THEN p := "
+                + Wrong.PARAMETERS.place + "; END IF; LET from_ INTEGER := LENGTH(would) + 1; LET more BOOLEAN := TRUE;"
+                + " FOR k IN 1 TO ARRAY_SIZE(columns) DO IF (p = 0 AND more) THEN would := " + typed("columns[k - 1]",
+                        "ARRAY_SIZE(names) + k - 1") + "; LET next_ VARCHAR := SUBSTR(written, from_ + LENGTH(would), 2);"
+                + " IF (SUBSTR(written, from_, LENGTH(would)) <> would OR next_ NOT IN (', ', ')' || CHR(10))) THEN p := k;"
+                + " ELSEIF (next_ = ', ') THEN from_ := from_ + LENGTH(would) + 2; p := IFF(k = ARRAY_SIZE(columns), k + 1, 0);"
+                + " ELSE more := FALSE; END IF; END IF; END FOR; ";
     }
 
-    /** How Snowflake says the type that is the {@code k}th in {@code its}. */
-    private static String type(String k) {
-        return "SPLIT_PART(types[its[" + k + "]::INTEGER]::VARCHAR, ' ', 2)";
+    /** The question of the text that would make {@code function}, an expression of its name and its parameters' types. */
+    private static String writtenOf(String function) {
+        return "'SELECT GET_DDL(''FUNCTION'', ''' || REPLACE(" + function + ", '''', '''''') || ''') AS \"written\"'";
+    }
+
+    /** A parameter or a column as that text has it: {@code name}, and the type that is the {@code k}th in {@code its}. */
+    private static String typed(String name, String k) {
+        return "'\"' || " + name + "::VARCHAR || '\" ' || SPLIT_PART(types[its[" + k + "]::INTEGER]::VARCHAR, ' ', 2)";
     }
 
     /** The most columns of the views that one view of the session's own has. */
