@@ -134,7 +134,7 @@ public final class SnowflakeCells implements DriverCells {
         /** What the database calls a part of {@code file} where it refuses a line of it. */
         private static String name(DataRef file, CsvParts.Part part) {
             return file.name().replaceAll("[^A-Za-z0-9._-]", "_")
-                    + (part.after() == 0 ? "" : "-after-line-" + part.after());
+                    + (part.after() == 0 ? "" : "-after-row-" + part.after());
         }
 
         private static IOException failed(@Nullable Throwable cause) throws SQLException, IOException {

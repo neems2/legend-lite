@@ -163,23 +163,33 @@ public enum ErrorKind implements ErrorCode {
     FILE_HEADER_DIFFERS(Form.of(2, "the file '%1$s': its header is not the columns the model declares, in order: %2$s")),
     /** [the file, the column, what it holds]: lite's own. */
     FILE_NOT_AS_DECLARED(Form.of(3, "the file '%1$s' has no column %2$s that holds %3$s, which the model declares")),
+    /** [the file]: lite's own. */
+    FILE_NOT_WHOLE(Form.of(1, "the file '%1$s' is not a whole Parquet file")),
     /** [the file, the column]: lite's own. */
     FILE_COLUMN_TWICE(Form.of(2, "the file '%1$s' has two columns named %2$s")),
-    /** [the file]: lite's own. */
-    FILE_ROW_WIDTH_DIFFERS(Form.of(1, "the file '%1$s': one of its rows has more values than its header, or fewer")),
-    /** [the file]: lite's own. */
-    FILE_LINE_NOT_AN_OBJECT(Form.of(1, "the file '%1$s': one of its lines is not one JSON object, or has a name twice")),
-    /** [the file, the column]: lite's own. */
-    FILE_VALUE_MISSING(Form.of(2, "the file '%1$s': one of its lines has no value in its column %2$s, which must have one")),
-    /** [the file, the column]: lite's own. */
-    FILE_NUMBER_NOT_WHOLE(Form.of(2, "the file '%1$s': a value in its column %2$s is not a whole number the column holds")),
-    /** [the file, the column, the format]: lite's own. */
-    FILE_DATE_WRITTEN_OTHERWISE(Form.of(3, "the file '%1$s': a value in its column %2$s is not written as %3$s")),
-    /** [the file, the column, the characters]: lite's own. */
-    FILE_TEXT_TOO_LONG(Form.of(3, "the file '%1$s': a text in its column %2$s has more than %3$s characters")),
-    /** [the file, the column]: lite's own. */
+    /** [the file], or [the file, the row], the first after its header 1: lite's own. */
+    FILE_ROW_WIDTH_DIFFERS(Form.of(1, "the file '%1$s': one of its rows has more values than its header, or fewer"),
+            Form.of(2, "the file '%1$s', row %2$s: it has more values than the header, or fewer")),
+    /** [the file], or [the file, the row]: lite's own. */
+    FILE_LINE_NOT_AN_OBJECT(Form.of(1, "the file '%1$s': one of its lines is not one JSON object, or has a name twice"),
+            Form.of(2, "the file '%1$s', row %2$s: it is not one JSON object, or has a name twice")),
+    /** [the file, the column], or [the file, the column, the row]: lite's own. */
+    FILE_VALUE_MISSING(Form.of(2, "the file '%1$s': one of its lines has no value in its column %2$s, which must have one"),
+            Form.of(3, "the file '%1$s', row %3$s: it has no value in its column %2$s, which must have one")),
+    /** [the file, the column], or [the file, the column, the row]: lite's own. */
+    FILE_NUMBER_NOT_WHOLE(Form.of(2, "the file '%1$s': a value in its column %2$s is not a whole number the column holds"),
+            Form.of(3, "the file '%1$s', row %3$s: its column %2$s is not a whole number the column holds")),
+    /** [the file, the column, the format], or [the file, the column, the format, the row]: lite's own. */
+    FILE_DATE_WRITTEN_OTHERWISE(Form.of(3, "the file '%1$s': a value in its column %2$s is not written as %3$s"),
+            Form.of(4, "the file '%1$s', row %4$s: its column %2$s is not written as %3$s")),
+    /** [the file, the column, the characters], or [the file, the column, the characters, the row]: lite's own. */
+    FILE_TEXT_TOO_LONG(Form.of(3, "the file '%1$s': a text in its column %2$s has more than %3$s characters"),
+            Form.of(4, "the file '%1$s', row %4$s: the text in its column %2$s has more than %3$s characters")),
+    /** [the file, the column], or [the file, the column, the row]: lite's own. */
     FILE_DOCUMENT_NOT_KEPT(Form.of(2, "the file '%1$s': a value in its column %2$s is not JSON, or has a number of more"
-            + " digits than a double keeps")),
+            + " digits than a double keeps"),
+            Form.of(3, "the file '%1$s', row %3$s: its column %2$s is not JSON, or has a number of more digits than a double"
+                    + " keeps")),
     /** [the file, the key's columns]: lite's own. */
     FILE_KEY_TWICE(Form.of(2, "the file '%1$s': two of its rows have the same %2$s")),
     /** [the file, the key's columns]: lite's own. */

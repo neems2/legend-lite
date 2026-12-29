@@ -1700,7 +1700,7 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
         List<SqlExpr> text = new java.util.ArrayList<>(List.of(token));
         List<SqlExpr> numbers = new java.util.ArrayList<>(site.among().keySet().stream().map(site.operands()
                 ::get).toList());
-        numbers.addAll(site.operands().subList(site.operands().size() - site.kind().counts(), site.operands().size()));
+        numbers.addAll(site.operands().subList(site.operands().size() - site.kind().counts(site.operands().size()), site.operands().size()));
         for (SqlExpr count : numbers) {
             text.add(new SqlExpr.StringLit(String.valueOf(com.legend.sql.RaiseKind.COUNT)));
             text.add(new SqlExpr.Cast(count, com.legend.sql.SqlType.Scalar.VARCHAR, SqlExpr.Reason.RAISE));

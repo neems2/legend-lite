@@ -621,6 +621,10 @@ class Postgres(Database):
                 copy.write(part)
 
 
+# what Snowflake puts before the words of a statement that failed in a script, or in one that a script runs
+_CALLED = re.compile(r"^(?:Uncaught exception of type 'STATEMENT_ERROR' on line \d+ at position \d+ : )+")
+
+
 class SnowflakeRefused(RuntimeError):
     """What Snowflake refuses a statement with, in its own words, and its number of it; the connector's error is its cause."""
 
@@ -677,13 +681,13 @@ class Snowflake(Database):
         try:
             cursor.execute(sql, *([params] if params else []))
         except Error as refused:
-            raise SnowflakeRefused(refused.raw_msg, refused.errno) from refused
+            raise SnowflakeRefused(_CALLED.sub("", refused.raw_msg or ""), refused.errno) from refused
         return cursor
 
     def copy_in(self, statement: Any, ref: Mapping[str, Any], path: str) -> None:
         """The file sent to the stage that ``statement`` is, a CSV file compressed as the plan says the stage holds one, any
-        other as it is. Each part is named by the file and by the line it comes after, which Snowflake says of a refused
-        line."""
+        other as it is. Each part is named by the file and by how many of its rows it comes after, from which its load tells
+        which row it refuses."""
         stage = require(statement, "the database")
         _framed("a file sent")
         if not hasattr(self._con.cursor(), "upload_stream"):
@@ -700,7 +704,7 @@ class Snowflake(Database):
         with ThreadPoolExecutor(self.at_once) as threads:
             sent = []
             for start, stop, after in parts:
-                to = f"{stage}/{name}-after-line-{after}" if after else f"{stage}/{name}"
+                to = f"{stage}/{name}-after-row-{after}" if after else f"{stage}/{name}"
                 sent.append(threads.submit(self._send_part, to, path, top if start else 0, start, stop))
             try:
                 for part in sent:

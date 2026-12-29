@@ -185,6 +185,11 @@ class DuckDbBatchLanding extends LandingInSteps {
         };
     }
 
+    /** {@code rows}, each with its place among them, which {@link #byRow} has a refusal say. */
+    private static String numbered(String rows) {
+        return "(SELECT *, row_number() OVER () AS " + ROW + " FROM " + rows + ")";
+    }
+
     /** What checks that a Parquet {@code file} has each of {@code staged}'s columns, by its name and by what it holds,
      *  and has it once, and then the query of those columns' rows, each value as its column holds it. Its reader gives
      *  the second of two columns of one name another name, and takes names that differ only in their case for one: so
@@ -228,9 +233,10 @@ class DuckDbBatchLanding extends LandingInSteps {
         }
         own.append(" ELSE NULL END");
         List<String> values = new ArrayList<>();
+        Delivered.Parquet read = byRow(file);
         for (SqlDdl.Column c : columns) {
             String whole = "CAST(" + name(c) + " AS VARCHAR)";
-            String text = trimmed(c, whole, file);
+            String text = trimmed(c, whole, read);
             String value = c.type() instanceof SqlDdl.ColumnType.Plain p && p.kind() == SqlDdl.ColumnType.Kind.VARCHAR ? text
                     : "CAST(" + name(c) + " AS " + dialect.ddlType(c.type()) + ")";
             if (Held.of(c) == Held.TIME) {
@@ -240,23 +246,23 @@ class DuckDbBatchLanding extends LandingInSteps {
                 // the digits are asked of the value as its file holds it: a time of other years has no nanoseconds to count
                 value = either(empty + "nanosecond(" + name(c) + ") % 1000 = 0", either(empty + time
                         + " BETWEEN TIMESTAMP '0001-01-01 00:00:00' AND TIMESTAMP '9999-12-31 23:59:59.999999'", time, c,
-                        file, RaiseKind.FILE_DATE_WRITTEN_OTHERWISE, "a time of the years 1 to 9999"), c, file,
+                        read, RaiseKind.FILE_DATE_WRITTEN_OTHERWISE, "a time of the years 1 to 9999"), c, read,
                         RaiseKind.FILE_DATE_WRITTEN_OTHERWISE, "a time of at most six digits of a second");
             } else if (Held.of(c) == Held.WHOLE) {
                 value = either(name(c) + " IS NULL OR " + name(c) + " BETWEEN " + (-most(c) - 1) + " AND " + most(c), value, c,
-                        file, RaiseKind.FILE_NUMBER_NOT_WHOLE);
+                        read, RaiseKind.FILE_NUMBER_NOT_WHOLE);
             } else if (Held.of(c) == Held.DAY) {
                 value = either(name(c) + " IS NULL OR " + name(c) + " BETWEEN DATE '0001-01-01' AND DATE '9999-12-31'", value,
-                        c, file, RaiseKind.FILE_DATE_WRITTEN_OTHERWISE, "a date of the years 1 to 9999");
+                        c, read, RaiseKind.FILE_DATE_WRITTEN_OTHERWISE, "a date of the years 1 to 9999");
             } else if (c.type() instanceof SqlDdl.ColumnType.Sized s) {
                 // a text trimmed to nothing is no value: it is asked of what is left of it
                 value = either((text.equals(whole) ? name(c) : text) + " IS NULL OR length(" + text + ") <= " + s.size(), text,
-                        c, file, RaiseKind.FILE_TEXT_TOO_LONG, String.valueOf(s.size()));
+                        c, read, RaiseKind.FILE_TEXT_TOO_LONG, String.valueOf(s.size()));
             } else if (c.type() instanceof SqlDdl.ColumnType.Plain p && p.kind() == SqlDdl.ColumnType.Kind.JSON) {
-                value = either(name(c) + " IS NULL OR json_valid(CAST(" + name(c) + " AS VARCHAR))", value, c, file,
+                value = either(name(c) + " IS NULL OR json_valid(CAST(" + name(c) + " AS VARCHAR))", value, c, read,
                         RaiseKind.FILE_DATE_WRITTEN_OTHERWISE, DOCUMENT);
             }
-            values.add(value + " AS " + name(c));
+            values.add(must(c, text.equals(whole) ? name(c) : text, value, read) + " AS " + name(c));
         }
         String unread = "INSERT INTO " + named(file.unread().table()) + " " + itsOwn + "name, " + file.unread().place()
                 + ", i FROM f WHERE name NOT IN (" + columns.stream().map(c -> literal(c.name())).collect(Collectors.joining(
@@ -267,7 +273,7 @@ class DuckDbBatchLanding extends LandingInSteps {
                 + absent.stream().map(c -> "CAST(NULL AS " + narrowest(Held.of(c)) + ") AS " + name(c)).collect(
                         Collectors.joining(", ")) + " WHERE false)";
         return new ArrayList<>(List.of(own.toString(), check.toString(), unread, "SELECT " + String.join(", ", values)
-                + " FROM " + from));
+                + " FROM " + numbered(from)));
     }
 
     /** The type that any of a kind takes in and stays what it is. */
@@ -334,6 +340,7 @@ class DuckDbBatchLanding extends LandingInSteps {
         List<String> shape = new ArrayList<>();
         List<String> whole = new ArrayList<>();
         List<String> documents = new ArrayList<>();
+        Delivered.Json read = byRow(file);
         for (int i = 0; i < columns.size(); i++) {
             SqlDdl.Column c = columns.get(i);
             String kind = "__t[" + (i + 1) + "]";
@@ -347,7 +354,7 @@ class DuckDbBatchLanding extends LandingInSteps {
             String value;
             if (writtenAsText(c)) {
                 type = "VARCHAR";
-                value = member(c, file, none, kind + " = 'VARCHAR'", ofText(c, member, file));
+                value = member(c, read, none, kind + " = 'VARCHAR'", ofText(c, member, read));
             } else if (wholeNumber(c)) {
                 // nineteen digits before the point hold every 64-bit number
                 type = "DECIMAL(38,19)";
@@ -358,22 +365,22 @@ class DuckDbBatchLanding extends LandingInSteps {
                 String sized = member + " = trunc(" + member + ") AND " + member + " BETWEEN " + (-most(c) - 1) + " AND "
                         + most(c);
                 String cast = "CAST(" + member + " AS " + dialect.ddlType(c.type()) + ")";
-                value = member(c, file, none, number + " AND (" + kind + " <> 'DOUBLE' OR " + floating + " = trunc("
+                value = member(c, read, none, number + " AND (" + kind + " <> 'DOUBLE' OR " + floating + " = trunc("
                         + floating + ")) AND " + sized, cast, kind + " = 'VARCHAR' AND " + matches(written, JSON_NUMBER)
                                 + " AND " + member + " IS NOT NULL AND " + floating + " = trunc(" + floating + ") AND "
                                 + sized, cast);
             } else if (c.type() instanceof SqlDdl.ColumnType.Scaled) {
-                value = member(c, file, none, number, member, inQuotes, member);
+                value = member(c, read, none, number, member, inQuotes, member);
             } else {
                 value = switch (((SqlDdl.ColumnType.Plain) c.type()).kind()) {
                     // a number no double holds is read as one that has no end
-                    case FLOAT, DOUBLE, REAL -> member(c, file, none, number + " AND isfinite(" + member + ")", member,
+                    case FLOAT, DOUBLE, REAL -> member(c, read, none, number + " AND isfinite(" + member + ")", member,
                             inQuotes + " AND isfinite(" + member + ")", member);
-                    case BIT -> member(c, file, none, kind + " = 'BOOLEAN'", member, kind + " = 'VARCHAR' AND " + text
+                    case BIT -> member(c, read, none, kind + " = 'BOOLEAN'", member, kind + " = 'VARCHAR' AND " + text
                             + " IN ('true', 'false')", member);
                     case JSON -> {
                         documents.add(literal("$." + quoted("s" + c.name())));
-                        yield member(c, file, none, "true", untagged("__d[" + documents.size() + "]"));
+                        yield member(c, read, none, "true", untagged("__d[" + documents.size() + "]"));
                     }
                     case BIGINT, INTEGER, SMALLINT, TINYINT, DATE, TIMESTAMP, VARCHAR, TIME, TIMESTAMP_NS, TIMESTAMP_FINEST,
                             OTHER, DISTINCT, ARRAY, OBJECT -> throw new IllegalStateException("no member is read as " + type);
@@ -381,7 +388,7 @@ class DuckDbBatchLanding extends LandingInSteps {
             }
             if (i == 0) {
                 value = "CASE WHEN __kind IS DISTINCT FROM 'OBJECT' OR __twice THEN " + typed(raise(
-                        RaiseKind.FILE_LINE_NOT_AN_OBJECT, file.name()), c) + " ELSE " + value + " END";
+                        RaiseKind.FILE_LINE_NOT_AN_OBJECT, read.name()), c) + " ELSE " + value + " END";
             }
             values.add(value + " AS " + name(c));
             shape.add(quoted(c.name()) + ":" + quoted(type));
@@ -407,15 +414,15 @@ class DuckDbBatchLanding extends LandingInSteps {
                     + ") AS t" + lines + " WHERE json_valid(line) AND json_type(line) = 'OBJECT') HAVING count(*) > 0 AND count(t)"
                     + " = 0");
         }
-        statements.add("SELECT " + String.join(", ", values) + " FROM (SELECT __line, json_type(__line) AS"
+        statements.add("SELECT " + String.join(", ", values) + " FROM (SELECT __line, " + ROW + ", json_type(__line) AS"
                 + " __kind, json_type(__line, [" + paths + "]) AS __t, json_transform(__line, " + literal("{"
                         + String.join(",", shape) + "}") + ") AS __v, len(json_keys(__line)) <> list_unique(json_keys("
                 + "__line)) AS __twice"
                 + (whole.isEmpty() ? "" : ", json_extract_string(__line, [" + String.join(", ", whole) + "]) AS __w")
                 + (documents.isEmpty() ? "" : ", json_extract(" + tagged("__line") + ", [" + String.join(", ", documents)
                         + "]) AS __d")
-                + " FROM (SELECT CASE WHEN json_valid(line) THEN line END AS __line FROM read_csv(?, header = false"
-                + options(LINES) + "'line': 'VARCHAR'}) WHERE regexp_matches(line, '[^ \\t\\r\\n]')))");
+                + " FROM (SELECT CASE WHEN json_valid(line) THEN line END AS __line, " + ROW + " FROM " + numbered(
+                        "read_csv(?, header = false" + options(LINES) + "'line': 'VARCHAR'})") + " WHERE regexp_matches(line, '[^ \\t\\r\\n]')))");
         return statements;
     }
 
@@ -451,6 +458,7 @@ class DuckDbBatchLanding extends LandingInSteps {
                             .mapToObj(i -> "'c" + i + "': 'VARCHAR'").collect(Collectors.joining(", ")) + "}) LIMIT 1)");
         }
         List<String> values = new ArrayList<>();
+        Delivered.Csv read = byRow(file);
         List<String> types = new ArrayList<>(Collections.nCopies(names.size(), "VARCHAR"));
         for (SqlDdl.Column c : columns) {
             int its = file.cell(c, columns);
@@ -459,24 +467,24 @@ class DuckDbBatchLanding extends LandingInSteps {
                 continue;
             }
             String cell = trimmed(c, name(c), file);
-            String value = fromText(c, cell, file);
+            String value = fromText(c, cell, read);
             String type = "VARCHAR";
             if (value == null && wholeNumber(c)) {
                 // nineteen digits before the point hold every 64-bit number
                 type = "DECIMAL(38,19)";
                 value = either(name(c) + " IS NULL OR " + name(c) + " = trunc(" + name(c) + ")", "CAST(" + name(c)
-                        + " AS " + dialect.ddlType(c.type()) + ")", c, file, RaiseKind.FILE_NUMBER_NOT_WHOLE);
+                        + " AS " + dialect.ddlType(c.type()) + ")", c, read, RaiseKind.FILE_NUMBER_NOT_WHOLE);
             } else if (value == null) {
                 type = dialect.ddlType(c.type());
                 value = cell;
             }
-            values.add(value + " AS " + name(c));
+            values.add(must(c, cell, value, read) + " AS " + name(c));
             types.set(its, type);
         }
         List<String> cells = file.cells(columns);
-        statements.add("SELECT " + String.join(", ", values) + " FROM read_csv(?, " + (layout.named() ? "header = true"
+        statements.add("SELECT " + String.join(", ", values) + " FROM " + numbered("read_csv(?, " + (layout.named() ? "header = true"
                 : "header = false, skip = " + layout.header()) + options + IntStream.range(0, cells.size()).mapToObj(i -> literal(cells.get(i)) + ": "
-                        + literal(types.get(i))).collect(Collectors.joining(", ")) + "})");
+                        + literal(types.get(i))).collect(Collectors.joining(", ")) + "})"));
         return statements;
     }
 

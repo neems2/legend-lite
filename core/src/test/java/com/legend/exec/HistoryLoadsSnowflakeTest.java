@@ -319,7 +319,7 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
         }
         for (String file : List.of(JSON_EXPONENT, JSON_FRACTION)) {
             String said = String.valueOf(assertThrows(DataError.class, () -> jsonReadersOwn(file), file).getMessage());
-            assertTrue(said.contains(": a value in its column N is not a whole number the column holds"), said);
+            assertTrue(withoutItsRow(said).contains(": a value in its column N is not a whole number the column holds"), said);
         }
         // a number nearer nothing than any a double holds is nothing to its reader
         for (String file : JSON_TINY) {
@@ -330,7 +330,7 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
         // a decimal it has kept as a double has not its digits: none lands, a whole one neither
         for (String file : JSON_DECIMALS_NO_DOUBLE_KEEPS.keySet()) {
             String said = String.valueOf(assertThrows(DataError.class, () -> jsonDecimals(file), file).getMessage());
-            assertTrue(said.matches("(?s).*: a value in its column [PM] is not written as a number the column holds.*"), said);
+            assertTrue(withoutItsRow(said).matches("(?s).*: a value in its column [PM] is not written as a number the column holds.*"), said);
         }
         assertEquals(1, jsonReadersOwn(JSON_NOTHING_IN_A_TEXT).size());
     }
@@ -368,12 +368,12 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
         p.change("ALTER " + kinds().getLast() + " t CLUSTER BY (day)");
         assertEquals(List.of("T,2,false,2,2,0,0"), p.load("2", "T", file));
         String said = refused("clustered", () -> p.load("3", "T", file.replace(",7,", ",1.7,")));
-        assertTrue(said.contains("a value in its column N is not a whole number"), said);
+        assertTrue(withoutItsRow(said).contains("a value in its column N is not a whole number"), said);
         assertEquals(List.of("a,7,1.50,0.1,2026-12-22 09:00:00.5,2026-07-04 17:05:09,2026-12-22,TRUE,2"), p.rows("SELECT id, n, px, d, at,"
                 + " here, day, ok, count(*) FROM t WHERE id = 'a' GROUP BY ALL"));
     }
 
-    /** A file sent in parts lands as the one it is, and is refused by the line it has in it. */
+    /** A file sent in parts lands as the one it is, and is refused by the row it has in it. */
     @Test
     void aFileOfSeveralPartsIsOneFile() throws Exception {
         Project p = new Project(database(), "t::One", "[ T( ID: BigInt[1], NAME: String ); ]");
@@ -385,10 +385,11 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
         assertEquals(List.of("T,1,false," + rows + "," + rows + ",0,0"), p.load(null, "T", file.toString()));
         assertEquals(List.of(rows + "," + rows + ",0," + (rows - 1) + "," + (rows + 1) / 2), p.rows("SELECT count(*), count(DISTINCT id),"
                 + " min(id), max(id), count(CASE WHEN name = 'two\nlines, a comma and a \"quote\"' THEN 1 END) FROM t"));
-        String said = refused("its last line", () -> p.load(null, "T", file + ",x\n"));
-        Matcher line = Pattern.compile("File 'T-2\\.csv-after-line-(\\d+)', line (\\d+), character 1\\s").matcher(said);
-        assertTrue(line.find(), said);
-        assertEquals(file.chars().filter(c -> c == '\n').count() + 1, Long.parseLong(line.group(1)) + Long.parseLong(line.group(2)));
+        String last = "the file 'T-%d.csv', row " + (rows + 1) + ": ";
+        String said = refused("its last row", () -> p.load(null, "T", file + "1.5,x\n"));
+        assertTrue(said.contains(last.formatted(2) + "its column ID is not a whole number the column holds"), said);
+        said = refused("its last row", () -> p.load(null, "T", file + ",x\n"));
+        assertTrue(said.contains(last.formatted(3) + "it has no value in its column ID, which must have one"), said);
         assertEquals(List.of("1"), p.rows("SELECT DISTINCT lake_in_id FROM t"));
     }
 
@@ -428,7 +429,7 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
                 + " ID, N"), said);
         put(p, Files.writeString(dir.resolve("t.csv"), "ID,N\nd,1.7\n"), "day/");
         said = refused("no whole number", () -> p.loadAt("three", "T", at));
-        assertTrue(said.contains("the file '@LANDING/day/t.csv': a value in its column N is not a whole number the column holds"),
+        assertTrue(withoutItsRow(said).contains("the file '@LANDING/day/t.csv': a value in its column N is not a whole number the column holds"),
                 said);
         assertEquals(List.of("a,1", "a,2", "b,1", "b,2", "c,2"), p.rows("SELECT id, lake_in_id FROM t ORDER BY 1, 2"));
         // at the root of the user's own stage the database lists a file by its name alone
@@ -486,6 +487,12 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
             assertEquals(List.of("T_" + kind + ",2,false,2,0,0,0" + unread), p.loadAt("two", "T_" + kind, at), at);
             assertEquals(List.of("1,10,1", "2,20,1"), p.rows("SELECT id, \"" + n.toUpperCase(Locale.ROOT)
                     + "\", lake_in_id FROM t_" + kind + " ORDER BY 1"), at);
+            if (kind.equals("PARQUET")) {
+                byte[] whole = Files.readAllBytes(file.getKey());
+                String cut = put(p, Files.write(dir.resolve("cut.parquet"), Arrays.copyOf(whole, whole.length / 2)), "");
+                String said = refused("cut short", () -> p.loadAt("cut", "T_" + kind, cut));
+                assertTrue(said.contains("cut.parquet' is not a whole Parquet file"), said);
+            }
         }
     }
 

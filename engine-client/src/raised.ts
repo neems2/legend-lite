@@ -74,7 +74,7 @@ export function failure(message: string, sql: string, options: { cause?: unknown
   const [n, ...numbers] = raise.site;
   const site = sites?.[n - 1];
   const planned = site?.operands ?? [];
-  const counts = site ? RAISE_COUNTS[site.kind] ?? 0 : 0;
+  const counts = site ? RAISE_COUNTS[site.kind]?.[planned.length] ?? 0 : 0;
   if (!site || numbers.length !== planned.filter((o) => 'oneOf' in o).length + counts) {
     return new QueryError(`the database raised ${raise.text}, which the statement does not declare`, sql, options);
   }

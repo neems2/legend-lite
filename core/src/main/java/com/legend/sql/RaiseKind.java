@@ -95,6 +95,7 @@ public enum RaiseKind {
      *  Operands: the file, the declared column it has not and what such a column holds. */
     FILE_NOT_AS_DECLARED,
     /** A delivered file with two columns of the name of one of its dataset's. Operands: the file, the column. */
+    FILE_NOT_WHOLE,
     FILE_COLUMN_TWICE,
     /** A delivered file's row with more values than its header has, or fewer. Operand: the file. */
     FILE_ROW_WIDTH_DIFFERS,
@@ -249,11 +250,18 @@ public enum RaiseKind {
         return TOKEN + n;
     }
 
-    /** How many of a raise's operands, its last ones, the database counts as it raises and sends behind its site's token:
-     *  whole numbers, no row's data. A raise sends no other value the database computed (register S389), and no other
-     *  kind sends any. */
-    public int counts() {
-        return this == FILES_ROWS_DIFFER ? 1 : this == SNAPSHOT_TOO_SMALL ? 2 : 0;
+    /** How many of a raise's {@code operands}, its last ones, the database counts as it raises and sends behind its site's
+     *  token: whole numbers, no row's data; how many rows there are, or which of its file's rows one is, where what reads the
+     *  file knows it. A raise sends no other value the database computed (register S389), and no other kind sends any. */
+    public int counts(int operands) {
+        return switch (this) {
+            case FILES_ROWS_DIFFER -> 1;
+            case SNAPSHOT_TOO_SMALL -> 2;
+            case FILE_ROW_WIDTH_DIFFERS, FILE_LINE_NOT_AN_OBJECT -> Math.max(0, operands - 1);
+            case FILE_VALUE_MISSING, FILE_NUMBER_NOT_WHOLE, FILE_DOCUMENT_NOT_KEPT -> Math.max(0, operands - 2);
+            case FILE_DATE_WRITTEN_OTHERWISE, FILE_TEXT_TOO_LONG -> Math.max(0, operands - 3);
+            default -> 0;
+        };
     }
 
     /** What parts the counts a raise sends from its token and from one another. */

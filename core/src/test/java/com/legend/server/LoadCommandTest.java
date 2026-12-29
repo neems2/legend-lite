@@ -248,7 +248,7 @@ class LoadCommandTest {
         List<String> args = List.of("--model", model.toString(), "--deployment", "desk::OnAccount", "--ingest", "desk::Trades",
                 "--address", "TRADES=@LANDING/2026-12-22/trades.csv", "--address", "Late notes=s3://bucket/late notes.csv");
         refused(LoadCommand.REFUSED, "the file of TRADES is at @LANDING/2026-12-22/trades.csv, which legend-lite does not read"
-                + " itself: the load needs an id of its own (--request)", Map.of(), args);
+                + " itself: the load needs an id of its own (request)", Map.of(), args);
         refused(LoadCommand.REFUSED, "signs in with the environment variable LAKE_KEY, which is not set", Map.of(), and(args,
                 "--request", "eod-2026-12-22"));
         List<String> onFile = and(args, "--request", "eod-2026-12-22");

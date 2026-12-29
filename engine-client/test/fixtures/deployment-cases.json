@@ -3183,7 +3183,7 @@
               "barrier": "ignore"
             }
           },
-          "refused": "was told to ignore its barrier (--ignore-barrier), and it has none",
+          "refused": "was told to ignore its barrier, and it has none",
           "tables": []
         }
       ]

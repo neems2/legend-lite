@@ -93,15 +93,18 @@ public final class CsvAsWritten extends FilterInputStream {
 
     /** {@code bytes}, those of the file {@code name} in {@code format}, refused where {@code database}'s own reader takes a
      *  line, without an error, for another than it is: as they are where it reads every line as the other databases do, and
-     *  of a file that is no CSV. */
+     *  of a JSON file; and those of a Parquet file refused where they are not a whole one. */
     public static InputStream readBy(DatabaseType database, String name, DataRef.Format format, InputStream bytes) {
-        if (!(format instanceof DataRef.Csv csv)) {
-            return bytes;
-        }
-        return switch (database.csvReader) {
-            case ENDS_AT_A_DOT -> strict(name, csv, noQuote(csv.delimiter()), bytes);
-            case LINE_FEEDS -> lineFeeds(name, csv, bytes);
-            case AS_THE_REST -> escapes(name, csv, bytes);
+        return switch (format) {
+            case DataRef.Csv csv -> switch (database.csvReader) {
+                case ENDS_AT_A_DOT -> strict(name, csv, noQuote(csv.delimiter()), bytes);
+                case LINE_FEEDS -> lineFeeds(name, csv, bytes);
+                case AS_THE_REST -> escapes(name, csv, bytes);
+            };
+            case DataRef.Json json -> bytes;
+            case DataRef.DetectedCsv detected -> bytes;
+            case DataRef.Statements statements -> bytes;
+            case DataRef.Parquet parquet -> new WholeParquet(name, bytes);
         };
     }
 

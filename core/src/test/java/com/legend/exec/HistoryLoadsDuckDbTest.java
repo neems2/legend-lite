@@ -144,12 +144,12 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
             } else {
                 String said = String.valueOf(assertThrows(DataError.class, () -> jsonReadersOwn(file.getKey()), file.getKey())
                         .getMessage());
-                assertTrue(said.startsWith("the file 'T-") && said.contains(": one of its lines is not one JSON object"), said);
+                assertTrue(said.startsWith("the file 'T-") && withoutItsRow(said).contains(": one of its lines is not one JSON object"), said);
             }
         }
         for (String file : JSON_NAMES_TWICE) {
             String said = String.valueOf(assertThrows(DataError.class, () -> jsonReadersOwn(file), file).getMessage());
-            assertTrue(said.startsWith("the file 'T-") && said.contains(": one of its lines is not one JSON object, or has a"
+            assertTrue(said.startsWith("the file 'T-") && withoutItsRow(said).contains(": one of its lines is not one JSON object, or has a"
                     + " name twice"), said);
         }
         assertEquals(List.of("a,1"), jsonReadersOwn(JSON_NAME_TWICE_WITHIN));

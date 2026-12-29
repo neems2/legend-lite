@@ -124,7 +124,7 @@ class OnSnowflake(test_deployment.OnAFile):
         top = "ID,SYMBOL,QTY,PX,AT\n"
         self.load(on, ("TRADE", "large.csv", top + "".join(rows)))
         parts = {
-            int(to.partition("-after-line-")[2] or 0): zlib.decompress(sent).decode() for to, sent in on.files.items()
+            int(to.partition("-after-row-")[2] or 0): zlib.decompress(sent).decode() for to, sent in on.files.items()
         }
         self.assertGreater(len(parts), 1)
         self.assertEqual({to.partition("-after")[0] for to in on.files}, {'@"__LANDED_1"/large.csv'})
@@ -185,7 +185,8 @@ class OnSnowflake(test_deployment.OnAFile):
             RuntimeError, "^the file 'trades.csv': its header is not the columns the model declares"
         ):
             self.load(ours, ("TRADE", "trades.csv", TWO))
-        theirs = StandIn(refuses=lambda sql: "Insufficient privileges" if "CREATE" in sql else None)
+        around = "Uncaught exception of type 'STATEMENT_ERROR' on line 1 at position 9 : "
+        theirs = StandIn(refuses=lambda sql: f"{around * 2}Insufficient privileges" if "CREATE" in sql else None)
         with self.assertRaisesRegex(RuntimeError, "^Insufficient privileges$"):
             self.load(theirs, ("TRADE", "trades.csv", TWO))
         self.assertTrue(ours.closed and theirs.closed)

@@ -521,7 +521,7 @@ class HistoryPlannerTest {
         refused.put("{latest | $latest->filter(r|$r.ingest_completed_ts_utc < now())->size() == 0}",
                 "the barrier of t::Views reads the clock");
         refused.put("{latest | $latest->filter(r|$r.batch_attributes->get('day')->to(@StrictDate) == today())->size() == 1}",
-                "A day it waits for is one they say (--attributes)");
+                "A day it waits for is one they say (attributes)");
         refused.put("{latest | #I{t::Trades.TRADES}#->size() == $latest->size()}", "reads the table 'TRADES' of t::Trades");
         refused.put("{latest | true}", "is not asked by one statement of the batches it is given");
         refused.forEach((barrier, words) -> {
@@ -535,7 +535,7 @@ class HistoryPlannerTest {
         assertTrue(String.valueOf(assertThrows(RuntimeException.class, () -> model(appended(TRADES).replace(" [",
                 " barrier={latest | $latest->size() == 1} ["), "t::Trades", "t::File")).getMessage()).contains(
                         "has a barrier, and no materialized view that waits for it"));
-        assertEquals("a refresh of t::Views was told to ignore its barrier (--ignore-barrier), and it has none",
+        assertEquals("a refresh of t::Views was told to ignore its barrier, and it has none",
                 assertThrows(IllegalArgumentException.class, () -> HistoryPlanner.refresh(model(feeds.formatted(""),
                         "t::Trades, t::Views", "t::File"), "t::D", "t::Views", Set.of(), null,
                         DeploymentCommand.AtItsBarrier.IGNORES)).getMessage());
@@ -1321,7 +1321,7 @@ class HistoryPlannerTest {
                     + " (s3://bucket/2026-12-22/fills.csv)");
         }
         refusedLoad(ctx, "t::Trades", Map.of("TRADES", at("@LANDING/a.csv", null)), null, "the file of TRADES is at"
-                + " @LANDING/a.csv, which legend-lite does not read itself: the load needs an id of its own (--request), since"
+                + " @LANDING/a.csv, which legend-lite does not read itself: the load needs an id of its own (request), since"
                 + " nothing else tells one delivery from another");
         for (Map.Entry<String, String> layout : Map.of("quoteCharacter='\"', escapeCharacter='\\\\'",
                 "names an escape character (escapeCharacter)", "headerRowsToSkipCount=2",

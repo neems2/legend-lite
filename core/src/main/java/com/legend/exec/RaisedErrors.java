@@ -241,10 +241,14 @@ public final class RaisedErrors {
         }
         // no envelope: the database's own failure (phase D's Phase 2, item 4, 2026-11-16), its message verbatim and its
         // SQLSTATE; a connection lost a connection's failure
-        String own = String.valueOf(un.getMessage());
+        String own = CALLED.matcher(String.valueOf(un.getMessage())).replaceFirst("");
         return com.legend.error.DataError.database(lost(un) ? com.legend.error.ErrorKind.CONNECTION_ERROR
                 : com.legend.error.ErrorKind.DATABASE_ERROR, un.getSQLState(), own, own, un);
     }
+
+    /** What Snowflake puts before the words of a statement that failed in a script, or in one that a script runs. */
+    private static final java.util.regex.Pattern CALLED = java.util.regex.Pattern.compile("^(?:Uncaught exception of type"
+            + " 'STATEMENT_ERROR' on line \\d+ at position \\d+ : )+");
 
     /** Whether {@code e} is a connection's failure: the SQLSTATE class 08 (connection exception), by JDBC's own types
      *  of it or by the code of a driver that raises a plain {@code SQLException} (PgJDBC); or 57P, the codes with which

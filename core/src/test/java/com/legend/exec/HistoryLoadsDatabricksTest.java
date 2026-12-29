@@ -59,6 +59,11 @@ class HistoryLoadsDatabricksTest extends HistoryLoads {
     }
 
     @Override
+    boolean tellsARow() {
+        return false;
+    }
+
+    @Override
     Db database() {
         String own = OWN + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
         made.add(own);

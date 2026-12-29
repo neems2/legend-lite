@@ -15,6 +15,7 @@ import copy
 import json
 import math
 import re
+from collections.abc import Sequence
 from typing import Any
 
 from ._type_facts import (
@@ -106,7 +107,7 @@ def raised_words(message: str, statement: str, given: list[dict[str, Any]] | Non
     numbers = [int(number) for number in token.group(2).split(",")[1:]]
     site = sites[n - 1] if n <= len(sites) else {"kind": ""}
     operands = site.get("operands") or []
-    counts = RAISE_COUNTS.get(site["kind"], 0)
+    counts = RAISE_COUNTS.get(site["kind"], {}).get(len(operands), 0)
     if n > len(sites) or len(numbers) != sum("oneOf" in o for o in operands) + counts:
         declared = ", ".join(f"{RAISE_TOKEN}{s['n']} {s['kind']}" for s in sites) or "none"
         raise ValueError(f"the database raised {inner}, which the statement does not declare (it declares {declared})")
@@ -285,31 +286,42 @@ def raised_kind(message: str, statement: str) -> str | None:
     return _DECLARED[statement][int(token.group(1)) - 1]["kind"]
 
 
-def refused_words(failure: BaseException, statement: str, given: list[dict[str, Any]] | None = None) -> str | None:
-    """The words of the database's own refusal ``failure`` of ``statement``, where one of its sites is told by the code that
-    the database gives, a SQLSTATE or a number of its own, or by how its words begin: the site's last operand is what the
-    database said. None where none is."""
+def _refused_site(failure: BaseException, sites: Sequence[dict[str, Any]]) -> dict[str, Any] | None:
+    """The one of a statement's ``sites`` that the database's own refusal ``failure`` tells by the code it gives, a SQLSTATE
+    or a number of its own, or by how its words begin, its last operand what the database said; or None."""
     codes = {
         str(code) for code in (getattr(failure, "sqlstate", None), getattr(failure, "errno", None)) if code is not None
     }
-    for site in _DECLARED.get(statement, []) if given is None else given:
+    for site in sites:
         if any(code in codes or str(failure).startswith(code) for code in site.get("codes", ())):
-            return sentence({**site, "operands": [*site["operands"][:-1], {"string": str(failure)}]})
+            return {**site, "operands": [*site["operands"][:-1], {"string": str(failure)}]}
     return None
+
+
+def refused_words(failure: BaseException, statement: str, given: list[dict[str, Any]] | None = None) -> str | None:
+    """The words of the database's own refusal ``failure`` of ``statement``, where one of its sites is told by it; else None."""
+    site = _refused_site(failure, _DECLARED.get(statement, []) if given is None else given)
+    return None if site is None else sentence(site)
 
 
 def worded(failure: BaseException, statement: str, given: list[dict[str, Any]] | None = None) -> BaseException | None:
     """``failure`` of ``statement`` again, of its type, its words the raise's (``raised_words``) or, where a site of the
-    statement is told by its code, that one's (``refused_words``) -- or None where neither is. The caller raises it outside its ``except``, as ``_reads.redacted``'s copy is, so the envelope's text is not
-    chained."""
+    statement is told by its code, that one's -- or None where neither is; and ``raise_kind``, which raise it is, empty for
+    a user's own ``fail``. The caller raises it outside its ``except``, as ``_reads.redacted``'s copy is, so the envelope's
+    text is not chained."""
+    sites = _DECLARED.get(statement, []) if given is None else given
     words = raised_words(str(failure), statement, given)
+    n = raised_site(str(failure))
+    kind = sites[n - 1]["kind"] if n is not None and n <= len(sites) else ""
     if words is None:
-        words = refused_words(failure, statement, given)
-    if words is None:
-        return None
+        told = _refused_site(failure, sites)
+        if told is None:
+            return None
+        words, kind = sentence(told), told["kind"]
     out = copy.copy(failure)
     out.__dict__.clear()
     out.args = (words,)
+    out.raise_kind = kind  # ty: ignore[unresolved-attribute] -- an attribute of the copy's own, read by getattr
     # the site it raised, kept for legend-engine's door, which words it its own way (engine_words; stage B's B1)
     site = raised_site(str(failure))
     if site is not None:

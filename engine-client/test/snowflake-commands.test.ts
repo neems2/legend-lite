@@ -286,7 +286,7 @@ describe("a page's query on Snowflake", () => {
     assert.deepEqual(values, [{ _type: 'parameter', name: 'least' }, { _type: 'keys', cell: 0 }]);
     assert.deepEqual(sent.map((s) => s.statement), [root.keys.named.statement, `${statement.slice(0, each!.start)}, ${copy(0)}, ${copy(1)}${statement.slice(each!.end)}`]);
     // what fails in it is said without the words of the procedure that ran it
-    const failed = inTurn([422, { code: '100038', message: `Uncaught exception of type 'STATEMENT_ERROR' on line 4 at position 24 : Numeric value 'x' is not recognized` }]);
+    const failed = inTurn([422, { code: '100038', message: `Uncaught exception of type 'STATEMENT_ERROR' on line 4 at position 24 : Uncaught exception of type 'STATEMENT_ERROR' on line 1 at position 6 : Numeric value 'x' is not recognized` }]);
     await assert.rejects(query(failed.on, '{n: Integer[1]|$n + 1}', undefined, { n: 1 }), { message: "Numeric value 'x' is not recognized" });
   });
 

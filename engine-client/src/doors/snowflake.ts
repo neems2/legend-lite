@@ -86,7 +86,7 @@ async function commanded(on: PageSnowflake, planner: PagePlanner, model: string,
     const linked = plan.files.flatMap(({ address, format }) => mine.flatMap((f) => (f.to?.address === address ? [{ ...f, to: f.to, format }] : [])));
     // two files of the same bytes are one here, whichever dataset each is for
     const texts = plan.texts.map((as) => ({ ...mine.find((f) => f.digest === as.ref.digest)!, as, format: as.ref.format }));
-    for (const f of [...linked, ...texts]) if (readUnlike(f.format) !== undefined) await planner.fileLines('Snowflake', f, f.bytes);
+    for (const f of [...linked, ...texts]) if (f.format._type === 'parquet' || readUnlike(f.format) !== undefined) await planner.fileLines('Snowflake', f, f.bytes);
     const read = texts.map((f) => ({ ...f, text: textOf(f) }));
     await sideBySide(linked, (each) => send(on, each, signal));
     return inRun("a deployment's command", async () => {

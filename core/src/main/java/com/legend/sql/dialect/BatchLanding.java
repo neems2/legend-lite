@@ -202,14 +202,24 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
                             SqlDdl.ColumnType.Kind.INTEGER), false, false));
 
     /** What a file is called in a refusal of it: its one name; or, of rows read of several files at once, the name of
-     *  {@code names} at the {@code place}, from 1, that each row says it came from. */
-    public record Named(List<String> names, @Nullable SqlExpr place) {
+     *  {@code names} at the {@code place}, from 1, that each row says it came from. {@code row}: which of the file's rows a
+     *  row is, the first after its header 1, where what reads them knows it. */
+    public record Named(List<String> names, @Nullable SqlExpr place, @Nullable SqlExpr row) {
         public Named {
             names = List.copyOf(names);
         }
 
+        public Named(List<String> names, @Nullable SqlExpr place) {
+            this(names, place, null);
+        }
+
         public static Named of(String name) {
             return new Named(List.of(name), null);
+        }
+
+        /** This, in a refusal of a row that says by {@code row} which it is. */
+        Named at(SqlExpr row) {
+            return new Named(names, place, row);
         }
 
         /** The name of a file read by itself. */
@@ -220,6 +230,15 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
             return names.getFirst();
         }
 
+    }
+
+    /** Which of its file's rows a row is, in what reads it there. */
+    static final String ROW = "__row";
+
+    /** {@code file}, as what is read with {@link #ROW} beside each of its rows is refused. */
+    @SuppressWarnings("unchecked")
+    static <D extends Delivered> D byRow(D file) {
+        return (D) file.named(file.name().at(SqlExpr.Column.physical(null, ROW, true)));
     }
 
     /** How a JSON file's lines are read where the database's reader of text reads them: each whole, as one value. A
@@ -468,18 +487,20 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
 
     /** A raise of {@code kind}, its {@code facts} the model's own words. */
     final String raise(RaiseKind kind, String... facts) {
-        return raise(kind, Stream.empty(), Map.of(), facts);
+        return raise(kind, Stream.empty(), Map.of(), Stream.empty(), facts);
     }
 
     /** {@link #raise(RaiseKind, String...)} of {@code file}, its first fact. */
     final String raise(RaiseKind kind, Named file, String... facts) {
-        return file.place() == null ? raise(kind, Stream.of(new SqlExpr.StringLit(file.only())), Map.of(), facts)
-                : raise(kind, Stream.of(file.place()), Map.of(0, file.names()), facts);
+        return raise(kind, Stream.of(file.place() == null ? new SqlExpr.StringLit(file.only()) : file.place()),
+                file.place() == null ? Map.of() : Map.of(0, file.names()), Stream.ofNullable(file.row()), facts);
     }
 
-    private String raise(RaiseKind kind, Stream<SqlExpr> first, Map<Integer, List<String>> among, String... facts) {
-        return dialect.newWriter().expr(SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(kind, Stream.concat(first,
-                Arrays.stream(facts).map(SqlExpr.StringLit::new)).toList(), among)), 0).text();
+    private String raise(RaiseKind kind, Stream<SqlExpr> first, Map<Integer, List<String>> among, Stream<SqlExpr> last,
+            String... facts) {
+        return dialect.newWriter().expr(SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(kind, Stream.<Stream<? extends
+                SqlExpr>>of(first, Arrays.stream(facts).map(SqlExpr.StringLit::new), last).<SqlExpr>flatMap(s -> s).toList(),
+                among)), 0).text();
     }
 
     /** What {@code file}, which has no column {@code c}, is refused by; null where it may lack it. */
@@ -491,6 +512,12 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
         };
         return c.notNull() || c.primaryKey() ? raise(RaiseKind.FILE_COLUMN_NEEDED, file.name(), c.name())
                 : mayBeMissing.contains(c.name()) ? null : raise(RaiseKind.FILE_COLUMN_MISSING, file.name(), c.name());
+    }
+
+    /** {@code value}, {@code c}'s of {@code file}'s {@code cell}, refused where that is none and the column must have one: a
+     *  database's own words for it name neither the file nor the row. */
+    final String must(SqlDdl.Column c, String cell, String value, Delivered file) {
+        return c.primaryKey() || c.notNull() ? either(cell + " IS NOT NULL", value, c, file, RaiseKind.FILE_VALUE_MISSING) : value;
     }
 
     /** The value of {@code c} in a file that has no such column. */

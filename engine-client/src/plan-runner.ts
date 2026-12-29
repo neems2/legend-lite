@@ -1282,8 +1282,9 @@ export function readUnlike(format: DataRef['format']): string | undefined {
 }
 
 /** What checks the lines of `ref`'s file, where databases do not all read them alike: refused by name where its host has
- *  no such check. */
+ *  no such check. A Parquet file is checked to be a whole one, where its host can. */
 function linesCheck(ref: DataRef, files: HostFiles | undefined): HostFiles['lines'] {
+  if (ref.format._type === 'parquet') return files?.lines;
   const unlike = readUnlike(ref.format);
   if (unlike === undefined) return undefined;
   if (files?.lines === undefined) throw new PlanRefusal(`the file '${ref.name}': its format ${unlike}, and this runner does not check such lines: the load command does`);

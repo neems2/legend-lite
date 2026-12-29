@@ -274,7 +274,7 @@ public final class Boundary {
      * processor ({@link com.legend.executionplan.CsvParts}; docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, step
      * 9), for Python's runner to send its parts: {@code request} is {@code {"format"}}, the file's as its plan says it, and
      * {@code file} is read here. {@code {"top", "parts"}} out: how many bytes of the file's top each part after the first
-     * begins with, and each part's first byte, its end, and how many of the file's lines its own come after. Nothing is
+     * begins with, and each part's first byte, its end, and how many of the file's rows its own come after. Nothing is
      * planned here.
      */
     public static String fileParts(String request, java.nio.file.Path file) {

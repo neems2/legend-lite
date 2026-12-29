@@ -585,7 +585,19 @@ abstract class HistoryLoads {
 
     /** Whether {@code said} refuses {@code words}, which name a column, of the one row of a file of the dataset T. */
     boolean says(String said, String words) {
-        return said.contains("the file 'T-") && said.contains(words);
+        return said.contains("the file 'T-") && withoutItsRow(said).contains(words);
+    }
+
+    /** {@code said} of a row of a file as it is said where the row is not told ({@link #tellsARow}). */
+    static String withoutItsRow(String said) {
+        return said.replaceAll("', row \\d+: its column", "': a value in its column").replaceAll("', row \\d+: the text in", "': a text in")
+                .replaceAll("', row \\d+: it (has no value|is not one JSON)", "': one of its lines $1").replaceAll(
+                        "', row \\d+: it has more values than the header", "': one of its rows has more values than its header");
+    }
+
+    /** Whether the database tells which row of a file a refusal is about. */
+    boolean tellsARow() {
+        return true;
     }
 
     /** Each of {@code ingests}, all that landed in {@code p}'s default schema, and its last batch's number. */
@@ -1886,6 +1898,66 @@ abstract class HistoryLoads {
         return java.util.Objects.requireNonNull(Databases.dialect(type()).batchLanding()).noParquet() == null;
     }
 
+    /** A value that its column does not hold is refused by its row, the first after the header 1, whatever lines the cells
+     *  before it take; and, of several files, by the file it is in. */
+    @Test
+    void aRowThatIsWrongIsToldByItsPlaceInItsFile() throws Exception {
+        if (!tellsARow()) {
+            return;
+        }
+        String columns = "ID: Varchar(3)[1], N: BigInt, DAY: StrictDate";
+        Map<String, String> wrong = new java.util.LinkedHashMap<>();
+        wrong.put(",1,2026-12-22", "it has no value in its column ID, which must have one");
+        wrong.put("abcd,1,", "the text in its column ID has more than 3 characters");
+        wrong.put("c,1.5,", "its column N is not a whole number the column holds");
+        wrong.put("c,1,22/12/2026", "its column DAY is not written as yyyy-MM-dd");
+        for (String mode : List.of("AppendOnly", "BatchMilestoned")) {
+            for (String format : List.of("CSV", HEADED)) {
+                Project p = new Project(database(), "t::One", "Delta<" + format + "> writeMode=" + mode, "[ T( " + columns
+                        + " ) pk=[ ID ]; ]", "");
+                String top = format.equals("CSV") ? "" : "ID,N,DAY\n";
+                String good = (format.equals("CSV") ? "a1" : "\"a\n1\"") + ",1,2026-12-22\nb,,\n";
+                for (Map.Entry<String, String> row : wrong.entrySet()) {
+                    String said = refused(row.getKey(), () -> p.load(null, "T", top + good + row.getKey() + "\nd,1,\n"));
+                    assertTrue(said.contains(".csv', row 3: " + row.getValue()), said);
+                    said = refused("in the second file", () -> p.load(null, "T", top + good, "T", top + "e,1,\n" + row.getKey() + "\n"));
+                    assertTrue(said.contains("the file 'T-" + files + ".csv', row 2: " + row.getValue()), said);
+                }
+                assertEquals(List.of(), p.everything());
+            }
+        }
+        Project json = new Project(database(), "t::One", "Delta<JSON> writeMode=BatchMilestoned", "[ T( " + columns
+                + " ) pk=[ ID ]; ]", "");
+        wrong.clear();
+        wrong.put("{\"N\": 1}", "it has no value in its column ID, which must have one");
+        wrong.put("{\"ID\": \"c\", \"N\": 1.5}", "its column N is not a whole number the column holds");
+        wrong.put("[1]", "it is not one JSON object, or has a name twice");
+        for (Map.Entry<String, String> row : wrong.entrySet()) {
+            String said = refused(row.getKey(), () -> json.load(null, "T", "{\"ID\": \"a\", \"N\": 1, \"DAY\": null}\n"
+                    + "{\"ID\": \"b\"}\n" + row.getKey() + "\n"));
+            assertTrue(said.contains("', row 3: " + row.getValue()), said);
+        }
+    }
+
+    /** A Parquet file that was cut short, or is another kind of file, is called that, and lands nothing. */
+    @Test
+    void aParquetFileThatIsCutShortIsCalledThat() throws Exception {
+        if (!readsParquet()) {
+            return;
+        }
+        Project p = new Project(database(), "t::Every", "Parquet", EVERY);
+        byte[] whole = Files.readAllBytes(parquet("every"));
+        for (int length : new int[] {3, whole.length / 2, whole.length - 1}) {
+            Path cut = Files.write(dir.resolve("cut " + length + ".parquet"), java.util.Arrays.copyOf(whole, length));
+            String said = refused("cut short", () -> p.loadFile("EVERY", cut));
+            assertTrue(said.contains("the file 'cut " + length + ".parquet' is not a whole Parquet file"), said);
+        }
+        Path text = Files.writeString(dir.resolve("text.parquet"), "ID,N\na,1\n");
+        String said = refused("a text", () -> p.loadFile("EVERY", text));
+        assertTrue(said.contains("the file 'text.parquet' is not a whole Parquet file"), said);
+        assertEquals(List.of(), p.everything());
+    }
+
     /** A Parquet file has its dataset's columns by their names, in any order, and each value lands as its column's: a
      *  time that says its zone in UTC, one that says none as UTC's, a whole number in a decimal's column, a text in a
      *  document's. A decimal's digits past its column's are rounded, as a CSV file's are. A column the dataset has not is
@@ -1992,7 +2064,7 @@ abstract class HistoryLoads {
         loads.forEach((file, load) -> {
             String words = "the file '" + file + ".parquet'" + files.get(file);
             String said = String.valueOf(assertThrows(ExecutionException.class, load::get, file).getCause().getMessage());
-            assertTrue(said.contains(words), words + " in: " + said);
+            assertTrue(withoutItsRow(said).contains(words), words + " in: " + said);
         });
         assertEquals(List.of(), p.everything());
         if (digits() == 9) {
@@ -2187,7 +2259,7 @@ abstract class HistoryLoads {
         }
         loads.forEach((file, load) -> {
             String said = String.valueOf(assertThrows(ExecutionException.class, load::get, file).getCause().getMessage());
-            assertTrue(said.startsWith("the file 'EVERY-") && said.contains(files.get(file)), files.get(file) + " in: " + said);
+            assertTrue(said.startsWith("the file 'EVERY-") && withoutItsRow(said).contains(files.get(file)), files.get(file) + " in: " + said);
         });
         assertEquals(List.of(), p.everything());
     }

@@ -366,7 +366,7 @@ def run_command(
                     send(database, sql, None if copied else [path], delivery.get("sites")).fetchall()
             except Exception as refused:
                 # the database's own words name the copy, not the file; a raise of lite's own names it already
-                if str(refused).startswith(f"the file '{ref['name']}'"):
+                if hasattr(refused, "raise_kind") or str(refused).startswith(f"the file '{ref['name']}'"):
                     raise
                 raise LoadRefused(f"the file '{ref['name']}': {refused}") from refused
             finally:

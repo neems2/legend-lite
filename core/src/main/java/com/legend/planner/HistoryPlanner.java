@@ -506,7 +506,7 @@ public final class HistoryPlanner {
                     + " itself, so the load is given the file, not its address";
         }
         return request == null && file.digest() == null ? "which legend-lite does not read itself: the load needs an id of its"
-                + " own (--request), since nothing else tells one delivery from another" : null;
+                + " own (request), since nothing else tells one delivery from another" : null;
     }
 
     /** Whether {@code ingest}'s files are of {@code kind}. */
@@ -637,8 +637,8 @@ public final class HistoryPlanner {
                 deployment), null), dialect);
         boolean ignored = atItsBarrier == DeploymentCommand.AtItsBarrier.IGNORES;
         if (ignored && declared.ingest().barrier() == null) {
-            throw new IllegalArgumentException("a refresh of " + ingest + " was told to ignore its barrier"
-                    + " (--ignore-barrier), and it has none");
+            throw new IllegalArgumentException("a refresh of " + ingest + " was told to ignore its barrier,"
+                    + " and it has none");
         }
         Map<String, IngestBarrier.Feed> feeds = new LinkedHashMap<>();
         reads.held.forEach((i, h) -> feeds.put(i, new IngestBarrier.Feed(h.ingest(), h.metadata(), reads.places.batch(

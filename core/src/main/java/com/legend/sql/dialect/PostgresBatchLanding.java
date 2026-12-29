@@ -185,6 +185,9 @@ final class PostgresBatchLanding extends LandingInSteps {
     /** The file as it is written: each value that is not yet its column's type, a text. */
     private static final String READ = "__read";
 
+    /** The column of {@link #READ} that numbers its rows, as they are copied. */
+    private static final String NUMBERED = ROW + " BIGINT GENERATED ALWAYS AS IDENTITY";
+
     /** What its {@code COPY}, which always has a quote, is told the quote is where a file has none: a character no text
      *  file holds but as the one that parts its values, and a file that does hold it is refused as its bytes are sent
      *  ({@code exec.PostgresCells}, which works it out the same way). */
@@ -205,23 +208,23 @@ final class PostgresBatchLanding extends LandingInSteps {
             throw new IllegalStateException("its reader reads no file but a CSV one and a JSON one: " + delivered);
         }
         List<SqlDdl.Column> columns = staged.columns();
+        Delivered.Csv its = byRow(file);
         List<String> read = new ArrayList<>();
         Reading.FromTheSession reading = dialect.collectingSites(() -> {
             List<String> values = new ArrayList<>();
             List<String> cells = file.cells(columns).stream().map(n -> dialect.ddlIdentifier(n, true)).toList();
             cells.forEach(n -> read.add(n + " TEXT"));
             for (SqlDdl.Column c : columns) {
-                int its = file.cell(c, columns);
-                if (its < 0) {
+                int place = file.cell(c, columns);
+                if (place < 0) {
                     values.add(none(c));
                     continue;
                 }
                 String cell = trimmed(c, name(c), file);
-                String value = fromText(c, cell, file);
-                read.set(its, name(c) + " " + (value != null ? "TEXT" : dialect.ddlType(c.type()))
-                        + (c.type() instanceof SqlDdl.ColumnType.Scaled ? " CHECK (" + name(c) + " <> 'NaN')" : "")
-                        + dialect.ddlNullability(c.primaryKey() || c.notNull()));
-                values.add((value == null ? cell : value) + " AS " + name(c));
+                String value = fromText(c, cell, its);
+                read.set(place, name(c) + " " + (value != null ? "TEXT" : dialect.ddlType(c.type()))
+                        + (c.type() instanceof SqlDdl.ColumnType.Scaled ? " CHECK (" + name(c) + " <> 'NaN')" : ""));
+                values.add(must(c, cell, value == null ? cell : value, its) + " AS " + name(c));
             }
             List<String> then = new ArrayList<>(List.of("INSERT INTO " + named(staged) + " SELECT v.*"
                     + (digest == null ? "" : ", " + md5(digest.of())) + " FROM (SELECT " + String.join(", ", values)
@@ -233,14 +236,15 @@ final class PostgresBatchLanding extends LandingInSteps {
             }
             then.add("DROP TABLE " + READ);
             Layout layout = file.layout();
-            return new Reading.FromTheSession("COPY " + READ + " FROM STDIN WITH (FORMAT csv, HEADER " + (layout.named()
+            return new Reading.FromTheSession("COPY " + READ + " (" + String.join(", ", cells) + ") FROM STDIN WITH (FORMAT csv,"
+                    + " HEADER " + (layout.named()
                     ? file.header() == null ? "match" : "true" : layout.header() == 1 ? "true" : "false") + ", DELIMITER "
                     + literal(String.valueOf(layout.delimiter())) + ", QUOTE " + literal(String.valueOf(layout.quote() == null
                             ? noQuote(layout.delimiter()) : layout.quote())) + (layout.escape() == null ? "" : ", ESCAPE "
                                     + literal(String.valueOf(layout.escape()))) + ", FORCE_NULL ("
                     + String.join(", ", cells) + "))", then, List.of());
         }, (made, sites) -> new Reading.FromTheSession(made.statement(), made.then(), sites));
-        return new Staging(List.of("CREATE TEMPORARY TABLE " + READ + " (" + String.join(", ", read) + ")",
+        return new Staging(List.of("CREATE TEMPORARY TABLE " + READ + " (" + String.join(", ", read) + ", " + NUMBERED + ")",
                 "CREATE TEMPORARY TABLE " + named(staged) + " (" + (digest == null ? columns.stream()
                         : Stream.concat(columns.stream(), Stream.of(digest.column()))).map(c -> name(c) + " "
                                 + dialect.ddlType(c.type())).collect(Collectors.joining(", ")) + ")"), reading);
@@ -253,6 +257,7 @@ final class PostgresBatchLanding extends LandingInSteps {
      *  is asked, in one more reading of it. */
     private Staging json(SqlDdl.CreateTable staged, @Nullable Digest digest, Delivered.Json file) {
         List<SqlDdl.Column> columns = staged.columns();
+        Delivered.Json its = byRow(file);
         Reading.FromTheSession reading = dialect.collectingSites(() -> {
             List<String> values = new ArrayList<>();
             for (SqlDdl.Column c : columns) {
@@ -265,26 +270,26 @@ final class PostgresBatchLanding extends LandingInSteps {
                         + " ELSE false END";
                 String value;
                 if (writtenAsText(c)) {
-                    value = member(c, file, none, kind + " = 'string'", ofText(c, text, file));
+                    value = member(c, its, none, kind + " = 'string'", ofText(c, text, its));
                 } else if (c.type() instanceof SqlDdl.ColumnType.Scaled) {
-                    value = member(c, file, none, number, "CAST(" + text + " AS " + type + ")");
+                    value = member(c, its, none, number, "CAST(" + text + " AS " + type + ")");
                 } else {
                     value = switch (((SqlDdl.ColumnType.Plain) c.type()).kind()) {
-                        case BIGINT -> whole(c, file, none, number, text, Long.MIN_VALUE, Long.MAX_VALUE);
-                        case INTEGER -> whole(c, file, none, number, text, Integer.MIN_VALUE, Integer.MAX_VALUE);
-                        case SMALLINT -> whole(c, file, none, number, text, Short.MIN_VALUE, Short.MAX_VALUE);
-                        case TINYINT -> whole(c, file, none, number, text, Byte.MIN_VALUE, Byte.MAX_VALUE);
-                        case FLOAT, DOUBLE, REAL -> member(c, file, none, number, "CAST(" + text + " AS " + type + ")");
-                        case BIT -> member(c, file, none, "CASE " + kind + " WHEN 'boolean' THEN true WHEN 'string' THEN "
+                        case BIGINT -> whole(c, its, none, number, text, Long.MIN_VALUE, Long.MAX_VALUE);
+                        case INTEGER -> whole(c, its, none, number, text, Integer.MIN_VALUE, Integer.MAX_VALUE);
+                        case SMALLINT -> whole(c, its, none, number, text, Short.MIN_VALUE, Short.MAX_VALUE);
+                        case TINYINT -> whole(c, its, none, number, text, Byte.MIN_VALUE, Byte.MAX_VALUE);
+                        case FLOAT, DOUBLE, REAL -> member(c, its, none, number, "CAST(" + text + " AS " + type + ")");
+                        case BIT -> member(c, its, none, "CASE " + kind + " WHEN 'boolean' THEN true WHEN 'string' THEN "
                                 + text + " IN ('true', 'false') ELSE false END", "CAST(" + text + " AS " + type + ")");
-                        case JSON -> member(c, file, none, "true", "CAST(" + member + " AS " + type + ")");
+                        case JSON -> member(c, its, none, "true", "CAST(" + member + " AS " + type + ")");
                         case DATE, TIMESTAMP, VARCHAR, TIME, TIMESTAMP_NS, TIMESTAMP_FINEST, OTHER, DISTINCT, ARRAY, OBJECT ->
                                 throw new IllegalStateException("no member is read as " + type);
                     };
                 }
                 if (values.isEmpty()) {
                     value = "CASE WHEN j IS NULL OR line IS NOT JSON OBJECT WITH UNIQUE KEYS THEN " + typed(raise(
-                            RaiseKind.FILE_LINE_NOT_AN_OBJECT, file.name()), c) + " ELSE " + value + " END";
+                            RaiseKind.FILE_LINE_NOT_AN_OBJECT, its.name()), c) + " ELSE " + value + " END";
                 }
                 values.add(value + " AS " + name(c));
             }
@@ -297,7 +302,7 @@ final class PostgresBatchLanding extends LandingInSteps {
             }
             then.add("INSERT INTO " + named(staged) + " SELECT v.*"
                     + (digest == null ? "" : ", " + md5(digest.of())) + " FROM (SELECT " + String.join(", ", values)
-                    + " FROM (SELECT line, CASE WHEN pg_input_is_valid(line, 'jsonb') THEN CAST(line AS JSONB) END AS j FROM "
+                    + " FROM (SELECT line, " + ROW + ", CASE WHEN pg_input_is_valid(line, 'jsonb') THEN CAST(line AS JSONB) END AS j FROM "
                     + READ + " WHERE line ~ '[^ \\t\\r\\n]' OFFSET 0) r OFFSET 0) v");
             String key = columns.stream().filter(SqlDdl.Column::primaryKey).map(this::name)
                     .collect(Collectors.joining(", "));
@@ -305,11 +310,11 @@ final class PostgresBatchLanding extends LandingInSteps {
                 then.add("ALTER TABLE " + named(staged) + " ADD PRIMARY KEY (" + key + ")");
             }
             then.add("DROP TABLE " + READ);
-            return new Reading.FromTheSession("COPY " + READ + " FROM STDIN WITH (FORMAT csv, HEADER false, DELIMITER "
+            return new Reading.FromTheSession("COPY " + READ + " (line) FROM STDIN WITH (FORMAT csv, HEADER false, DELIMITER "
                     + literal(String.valueOf(LINES.delimiter())) + ", QUOTE " + literal(String.valueOf(noQuote(
                             LINES.delimiter()))) + ")", then, List.of());
         }, (made, sites) -> new Reading.FromTheSession(made.statement(), made.then(), sites));
-        return new Staging(List.of("CREATE TEMPORARY TABLE " + READ + " (line TEXT)",
+        return new Staging(List.of("CREATE TEMPORARY TABLE " + READ + " (line TEXT, " + NUMBERED + ")",
                 "CREATE TEMPORARY TABLE " + named(staged) + " (" + Stream.concat(columns.stream().map(c -> name(c) + " "
                         + dialect.ddlType(c.type()) + dialect.ddlNullability(c.primaryKey() || c.notNull())),
                         digest == null ? Stream.of() : Stream.of(name(digest.column()) + " " + dialect.ddlType(

@@ -145,15 +145,18 @@ public final class TypeFacts {
         }
         out.append("};\n\n")
                 .append("/** How many whole numbers a raise of a kind sends behind its site's token, after a comma each: its site's\n")
-                .append(" *  last operands (sql.RaiseKind.counts). A kind that is not here sends none. */\n")
-                .append("export const RAISE_COUNTS: Readonly<Record<string, number>> = { ").append(counts("")).append(" };\n");
+                .append(" *  last operands, by how many it has (sql.RaiseKind.counts). A kind that is not here sends none. */\n")
+                .append("export const RAISE_COUNTS: Readonly<Record<string, Readonly<Record<number, number>>>> = { ").append(counts("")).append(" };\n");
         return out.toString();
     }
 
-    /** Each raise kind that sends counts, its name inside {@code quote}, and how many. */
+    /** Each raise kind that sends counts, its name inside {@code quote}, and how many of so many operands. */
     private static String counts(String quote) {
-        return java.util.Arrays.stream(com.legend.sql.RaiseKind.values()).filter(k -> k.counts() > 0).map(k -> quote
-                + k.name() + quote + ": " + k.counts()).collect(java.util.stream.Collectors.joining(", "));
+        return java.util.Arrays.stream(com.legend.sql.RaiseKind.values()).map(k -> {
+            String its = com.legend.error.ErrorKind.valueOf(k.name()).forms().stream().map(f -> f.arity()).filter(n -> k.counts(
+                    n) > 0).map(n -> n + ": " + k.counts(n)).collect(java.util.stream.Collectors.joining(", "));
+            return its.isEmpty() ? "" : quote + k.name() + quote + ": {" + its + "}";
+        }).filter(k -> !k.isEmpty()).collect(java.util.stream.Collectors.joining(", "));
     }
 
     /** Each raise kind's forms (a site's kind: {@code sql.RaiseKind}), error.ErrorKind's, in the kind's order. */
@@ -220,7 +223,7 @@ public final class TypeFacts {
         out.append("}\n\n")
                 .append("# How many whole numbers a raise of a kind sends behind its site's token, after a comma each: its site's last\n")
                 .append("# operands (sql.RaiseKind.counts). A kind that is not here sends none.\n")
-                .append("RAISE_COUNTS: dict[str, int] = {").append(counts("'")).append("}\n");
+                .append("RAISE_COUNTS: dict[str, dict[int, int]] = {").append(counts("'")).append("}\n");
         return out.toString();
     }
 

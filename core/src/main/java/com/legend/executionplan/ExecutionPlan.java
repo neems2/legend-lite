@@ -1117,7 +1117,7 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
         /** How many numbers a raise of this site sends: the place of each operand that is one of several, in their order, and
          *  then its kind's counts. */
         public int sends() {
-            return (int) operands.stream().filter(Operand.OneOf.class::isInstance).count() + kind.counts();
+            return (int) operands.stream().filter(Operand.OneOf.class::isInstance).count() + kind.counts(operands.size());
         }
 
         /** This site as a raise of it said it, with the {@code numbers} it sent ({@link #sends}): what is at each place, and
@@ -1126,7 +1126,8 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
             java.util.Iterator<Long> next = numbers.iterator();
             List<Operand> told = operands.stream().map(o -> o instanceof Operand.OneOf one ? new Operand.Text(one.names().get(
                     Math.toIntExact(next.next()) - 1)) : o).toList();
-            return new Site(n, kind, told, codes).ending(java.util.stream.Stream.generate(next::next).limit(kind.counts())
+            return new Site(n, kind, told, codes).ending(java.util.stream.Stream.generate(next::next).limit(kind.counts(
+                    operands.size()))
                     .<Operand>map(Operand.Int::new).toList());
         }
 

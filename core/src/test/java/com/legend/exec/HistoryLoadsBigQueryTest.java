@@ -57,6 +57,11 @@ class HistoryLoadsBigQueryTest extends HistoryLoads {
     /** {@inheritDoc} A dataset of the test's own, the one its connection names: the tests spell its tables' names as they
      *  like. */
     @Override
+    boolean tellsARow() {
+        return false;
+    }
+
+    @Override
     Db database() {
         String own = OWN + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
         made.add(own);

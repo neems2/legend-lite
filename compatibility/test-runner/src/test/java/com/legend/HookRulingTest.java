@@ -692,7 +692,7 @@ class HookRulingTest {
     /** What a raise of {@code kind} counts, a number for each count its kind sends: none but SNAPSHOT_TOO_SMALL's two
      *  (2026-12-26, register S389's one exception, ingest-keep-at-least; RaisedKindTest holds that no other sends any). */
     private static List<com.legend.sql.SqlExpr> counts(com.legend.sql.RaiseKind kind) {
-        return java.util.stream.IntStream.rangeClosed(1, kind.counts()).<com.legend.sql.SqlExpr>mapToObj(
+        return java.util.stream.IntStream.rangeClosed(1, kind.counts(0)).<com.legend.sql.SqlExpr>mapToObj(
                 com.legend.sql.SqlExpr.IntLit::new).toList();
     }
 
