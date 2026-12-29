@@ -1925,7 +1925,7 @@ abstract class HistoryLoads {
 
     // ---- JSON files
 
-    private boolean readsJson() {
+    boolean readsJson() {
         return java.util.Objects.requireNonNull(Databases.dialect(type()).batchLanding()).readsJson();
     }
 

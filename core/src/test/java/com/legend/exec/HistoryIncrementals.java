@@ -331,6 +331,9 @@ abstract class HistoryIncrementals {
     /** So is one of JSON lines, of no bytes or of an empty line. */
     @Test
     void anEmptyJsonFileIsRefusedUnlessItMayBe() throws Exception {
+        if (!on.readsJson()) {
+            return;
+        }
         HistoryLoads.Project p = on.new Project(on.database(), "t::Delta", "Delta<JSON> writeMode=BatchMilestoned",
                 "[ T( ID: BigInt[1] ) pk=[ ID ]; ]", "");
         p.load(null, "T", "{\"ID\":1}\n");

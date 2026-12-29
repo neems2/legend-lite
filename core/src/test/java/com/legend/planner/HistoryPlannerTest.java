@@ -926,6 +926,10 @@ class HistoryPlannerTest {
                 assertFalse(plan.contains("\"name\":\"a.csv\""), plan);
                 assertTrue(plan.contains("\"name\":\"b.csv\""), plan);
             }
+            // a delivery of nothing else sends no file at all
+            String alone = PlanJson.write(HistoryPlanner.load(model(deltas(TRADES), "t::Trades", on), "t::D", "t::Trades", Map.of(
+                    "TRADES", new DatasetFile.Handed(nothing)), Set.of("TRADES"), null));
+            assertFalse(alone.contains("\"name\":\"a.csv\""), alone);
         }
     }
 
