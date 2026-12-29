@@ -900,8 +900,10 @@ class HistoryPlannerTest {
                 assertTrue(plan.writes());
                 assertEquals(plan, load(ctx, "a", Set.of()));
                 assertNotEquals(plan, load(ctx, "b", Set.of()));
-                // only a snapshot is refused for being empty
-                assertEquals(ingest.contains("Snapshot<"), !plan.equals(load(ctx, "a", Set.of("TRADES"))), ingest);
+                // each asks whether its file is empty, but of one that may be
+                assertNotEquals(plan, load(ctx, "a", Set.of("TRADES")), ingest);
+                assertEquals(load(ctx, "a", Set.of("TRADES")), load(model(keeping("TRADES 0%", ingest), "t::Trades", on), "a",
+                        Set.of()), ingest);
             }
         }
     }

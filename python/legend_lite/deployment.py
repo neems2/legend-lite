@@ -67,7 +67,8 @@ def load(
 
     ``request`` is the delivery's id: one that has landed lands nothing again, and is refused with other files. It is made
     of the files' SHA-256 unless said, and must be said where one is named by its address. ``may_be_empty``: the datasets
-    whose snapshot may have no rows, or fewer than their ingest keeps. ``attributes``: what the batch says of itself,
+    whose file may have no rows, which is refused of any other, or whose snapshot may have fewer than their ingest keeps; a
+    model says it for good by its tag, ``lake::landing.keepAtLeast = 'PRICE 0%'``. ``attributes``: what the batch says of itself,
     ``{"businessDate": "2026-12-24"}`` say, a document of the class its ingest names (``batchAttributesType``), kept in its
     record; refused where it does not fit, and where the delivery has landed with another. ``opens`` opens a session, a
     connection of its own to the deployment's database as whoever loads, for the load and for each refresh that follows

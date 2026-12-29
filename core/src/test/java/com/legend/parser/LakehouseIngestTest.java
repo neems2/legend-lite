@@ -793,6 +793,16 @@ class LakehouseIngestTest {
         modelRefused(said.apply(every + "'D 1%'" + every + "'D 2%'"), "= 'D 2%', and says another share of that dataset");
         modelRefused(said.apply(every + "'ADDED 1%'"), "= 'ADDED 1%', and that dataset is not given whole");
         modelRefused(said.apply("").replace("Snapshot<CSV>", "Delta<CSV>"), "= '50%', and none of its datasets is given whole");
+        // of what says only what changed or is new, that its file may have no rows, and nothing else
+        var added = Compiler.compileModel(said.apply(every + "'ADDED 0%'")).findIngest("t::I").orElseThrow();
+        assertEquals(List.of(50, 50, 0), added.ingest().datasets().stream().map(added::keepsAtLeast).toList());
+        for (String may : List.of("0%", "D 0%")) {
+            var changes = Compiler.compileModel(said.apply("").replace("'50%'", "'" + may + "'").replace("Snapshot<CSV>",
+                    "Delta<CSV>")).findIngest("t::I").orElseThrow();
+            assertEquals(0, changes.keepsAtLeast(changes.ingest().datasets().getFirst()));
+        }
+        modelRefused(said.apply("").replace("'50%'", "'D 1%'").replace("Snapshot<CSV>", "Delta<CSV>"), "of its files 0% alone"
+                + " may be said, that they may be empty");
     }
 
     /** Why {@code edition} refuses {@code model}, which it does, but for where in its text. */
