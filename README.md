@@ -322,9 +322,11 @@ after each change of the model:
 java -jar server_deploy.jar deploy --model my-model --deployment trades::OnPostgres
 ```
 
-A table that is there already keeps its rows and is left as it is; one whose columns or key are not the model's is refused
-by name. No other command makes one: whoever loads and refreshes needs no right to make anything
-(`docs/designs/2026-12-25-load-and-refresh-from-anywhere.md` says what to grant them).
+A table that is there already keeps its rows and is given each column that the model has and it lacks: a dataset's has
+to be optional, and a materialized view's is filled by its next refresh. A column taken away or of another type, or
+another key, is refused by name before anything is changed. No other command makes a table or a column: whoever loads
+and refreshes needs no right to make anything (`docs/designs/2026-12-25-load-and-refresh-from-anywhere.md` says what
+to grant them).
 
 **Load a delivery's files** as an ingest's next batch, on a deployment's history target (DuckDB, Postgres, Snowflake
 or BigQuery):

@@ -6,6 +6,10 @@ as the user, and a separate account handles access. And the same day, "Yes", ask
 record tables as they are, and with deploy refusing any data product change except new logic or new columns at the end?"
 And on 2026-12-29, "Yes", asked "Should a data product with columns that aren't fixed be a compile error once a deployment
 includes it, with deploy refusing as a whole when the database can't run one?"
+And later that day, "Yes merge part 1 and add both fixes to part 2", asked "Shall I merge part 1 now, and add both fixes
+to part 2?" after being shown the two that the section "A table only grows" below holds: deploy adds a new optional column
+to a table that already has data, and refuses other changes with a message saying what to do; making a column longer could
+come later; a view that lite cannot run is a compile error, as already decided for data products.
 
 Asked for by the user, 2026-12-28: "I don't want to do fake security or fake sense of not being able to see the data as
 platform. But it would be ideal to: 1/ have platform least privilege as possible 2/ not have users be able to create
@@ -53,6 +57,7 @@ the right to read and write, on every database, so it is alerted on too.
    tables, and the schema's record, locks and dates. One that is there with the same columns and key is left as it is; with
    others it is refused by name, as a load refuses it today. Deploy never drops a table. It names each table in its schemas
    that no deployed ingest has.
+   *Amended 2026-12-29:* one that is there and lacks a column of the model's is given it (the section below).
    - **A deployment that serves no data product** is a deploy of its tables alone.
    - **A data product that its database cannot run,** such as a full join on no equality on Postgres, refuses the whole
      deploy by name, before anything is changed, as today. Downside: an app's first load waits for its first deploy to
@@ -72,6 +77,7 @@ the right to read and write, on every database, so it is alerted on too.
      rows can name, as of a pivot that does not list its values, since they could come, move or go on any day; two columns
      that are one name to a database; a function that answers no table. A query may have such a pivot still. Downside: its
      author lists the values, and adds each new one by hand.
+   - *Amended 2026-12-29:* so is what is wrong with a materialized view itself, once a deployment lands it (below).
    - These errors are lite's edition's, which holds every check (`docs/decisions/check-what-is-asked.md`). A model of another
      edition compiles as it does there, and its deploy is refused by name.
 4. **No statement of lite's gives, takes or restores access.** Postgres lets everybody call a new function, which a deploy
@@ -83,6 +89,67 @@ the right to read and write, on every database, so it is alerted on too.
    in place and none of a function's own. A function that lite deployed before this has the other form, which Postgres does
    not turn into this one: a deploy refuses it by name, and it is dropped by hand once. None is known outside lite's tests.
 6. **Lite prints the rights each account needs,** one list per ingest and data product, for the entitlements service to give.
+
+## A table only grows, as a data product does
+
+*Added 2026-12-29.* A deploy refused a whole app for a new optional column of an ingest, or a new column of a materialized
+view, though adding it by hand worked. So:
+
+1. **A deploy adds each column that the model declares and a table lacks,** wherever in its list the model writes it, on
+   every database: a table is read by its columns' names. No row is read or changed.
+   - **An ingest's new column has to be optional,** since the rows already there have nothing in it. A required one is
+     refused, and told so: "declare it optional ([0..1])".
+   - **A materialized view's new column may be required,** as a count or a sum always is and its author cannot say
+     otherwise. The table takes it as one that may be empty. The view's definition has then changed, so its next refresh
+     fills the column; the deploy's answer names each view to refresh. Rows closed before stay empty there.
+   - **A view that reads `|incoming`** computes no row again: those it holds stay empty in the new column, and the answer's
+     line says so.
+2. **Everything else is refused,** as before: a column taken away, one of another type (a longer text too, for now), another
+   key, an ordinary table where the model keeps an Iceberg one. The words say what is there, what the model says and what to
+   do, which is often a dataset of another name.
+3. **A load or a refresh adds no column.** Where a table lacks one it is refused, and says which deployment to deploy first.
+   One planned from the model as it was before is refused too, once the table has the new column.
+4. **Every check of a deploy comes before its first change,** so that one refused leaves nothing half grown on a
+   database that cannot take a change back: Snowflake, BigQuery, and a catalog of Iceberg tables. A Postgres database
+   and a DuckDB file take back all of it.
+5. **A load under way** while a deploy adds a column to its table lands whole, before the column is there or after; or it is
+   refused, whole and by name. On Postgres the deploy waits for it.
+
+**What is wrong with a materialized view itself is an error at compile,** in lite's edition, once a deployment that keeps
+history lands the view, by naming its ingest or a data product that reads it. What only its database cannot do refuses the
+whole deploy by name, before anything is changed.
+
+| A view is not landed, because | Said at compile | Said by the deploy |
+|---|---|---|
+| its rows are a snapshot, and its write mode keeps no versions | yes | yes |
+| it reads `\|incoming`, and is neither AppendOnly nor BatchMilestoned | yes | yes |
+| its function does something besides giving its rows, as an assert before them | yes | yes |
+| it calls a function that asserts something or changes a store, which only a test may | no | yes |
+| it asks for the time or today's date, who is asking, a random number or a new identifier | yes | yes |
+| it reads itself, through functions and other views | yes | yes |
+| it reads itself, or a table that no ingest makes, through a class | no: only planning it tells a class's tables | yes |
+| two of its columns are one name to a database, or one has the name of a column its history adds | yes | yes |
+| it has no column that its ingest's delete mark reads | yes | yes |
+| its ingest says how many rows a snapshot must keep, and it gives none | yes | yes |
+| a column is a time of day, which no table of lite's keeps | yes | yes |
+| a column is of another type that no table of lite's keeps, as its statement gives it | no | yes |
+| a column's name is longer than its database keeps | no | yes |
+| its database does not read it by one statement, or has no words for it | no | yes |
+| lite does not plan it yet | no: a gap of lite's own fails no compile | yes |
+| its database lands no views (BigQuery) | no | the view is left out, and the answer says so |
+
+**What this costs, and what it does not do:**
+
+- **The first full load after a column is added writes one more version of each row,** once, though nothing in it changed:
+  rows are compared by a digest of all their columns, and there is now one more. A view that reads `|incoming` over that
+  dataset then sees them all again. A full load of 1 million rows into a DuckDB file, ten of them changed, took 5 to 6
+  seconds before the column was added and after; the first one with it took 7, and the file grew from 40 MB to 73 MB.
+- **No database is asked whether a column may be empty,** as before. A table made with a required column that the model now
+  has as optional refuses an empty value as it lands.
+- **A required column of a view that is still empty is read as empty,** in a query and through a class whose property must
+  have one. As in SQL, what orders it (`$x.CNT > 1`) says neither yes nor no, so such a row is in no answer to that nor to
+  its opposite.
+- **Two deploys at once** make each other wait, or the later is refused and run again. Neither leaves a column out.
 
 **The lock and the record stay as they are.** Loads of two ingests do not wait for each other today: Postgres and a DuckDB
 file lock the ingest's row, Snowflake has a lock table for each ingest, and a catalog of Iceberg tables both for each. A
@@ -116,13 +183,17 @@ each other.
   do"); a function's parameters stay (point 4); lite takes back no right, and none is lost (point 7).
 - `2026-12-26-any-query-as-a-view-or-a-product.md`: a pivot that does not list its values is no data product that a
   deployment may include, where that page has it "read through lite, not deployed".
+  *Amended 2026-12-29:* a view that cannot be landed stops its deployment's deploy, and lite's compile where the fault is the
+  view's own, where that page has it stop "its own refresh and no load".
 - `2026-12-27-iceberg-tables.md` and `2026-12-25-load-and-refresh-from-anywhere.md`: a first load makes no table.
 
 ## What it will not do
 
 - No publish procedure that makes views for a platform that cannot read. It protects against little, since lite writes every
   view and every load, and it says more than is true. It can be added for one data product that must be hidden.
-- No sign-in, no accounts and no alerts of lite's own. No change of a table that is there to fit a changed model.
+- No sign-in, no accounts and no alerts of lite's own.
+- No change of a table that is there but a column added to it (*amended 2026-12-29*; until then, no change at all): no
+  column made longer, renamed or dropped, and no key changed.
 
 ## What was tried, 2026-12-28
 
@@ -164,6 +235,9 @@ And on Postgres 16, a view and a function that a reader may use, deployed again:
 - A deployment with no data product gets its tables, and loads. One with a product its database cannot run is refused whole,
   with nothing changed. One with a product of columns that are not fixed does not compile.
 - No statement of a deploy's plan reads a row of an ingest's table.
+- *Added 2026-12-29:* load, grow, load, refresh and read, on every database that a deploy serves; each change that is refused,
+  refused by the deploy and by a load, with every table as it was; a load under way as its table grows; every line of the
+  table of views above.
 - On every database: each change of point 3 that is refused, refused with nothing changed; each that is taken, taken with
   the reader's access as it was.
 - No statement of any plan of lite's gives or takes access (a guard over every dialect's deploy).

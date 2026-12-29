@@ -44,44 +44,45 @@ final class DeployCommand {
               --duckdb-library FILE  as the server's
             First it makes each table that is missing: one for each dataset and each materialized view of the ingests the
             deployment deploys, and beside them the record of their batches, their locks and their business dates. A load
-            and a refresh make none, so a deployment is deployed before its first load, and again when its model has a new
-            dataset. A table that is there stays as it is, with its rows; where its columns or its key are not the
-            model's, the deploy is refused by its name (a dataset whose columns or key must change takes a new name). A
-            table is never dropped.
+            and a refresh make none and add no column to one, so a deployment is deployed before its first load, and again
+            when its model has a new dataset or a new column. A table that is there keeps its rows and is given each column
+            that the model has and it lacks, empty in the rows it holds. So a dataset's new column has to be optional; a
+            materialized view's may be required, and its next refresh fills it. A column taken away, or of another type (a
+            longer text too), or another key is refused by name: such a dataset takes a new name. A table is never dropped.
             Then each access point becomes a view, or a function where it takes parameters, in a schema named for its data
             product (trades::Desk.positions is trades__desk.positions). It answers what legend-lite answers for
             #P{trades::Desk.positions}# on that deployment, and legend-lite's own reads do not use it.
               SELECT * FROM trades__desk.positions
               SELECT * FROM trades__desk.trades_at('XLON')          on Snowflake: FROM TABLE(trades__desk.trades_at('XLON'))
-            A function's parameter is one value or none of a String, an Integer, a Float, a Boolean, a StrictDate or a
-            DateTime. On Snowflake an argument is written in its parameter's own type: 1.5::FLOAT, NULL::VARCHAR,
-            '2026-12-24 09:00:00'::TIMESTAMP_NTZ.
-            On Postgres and Snowflake a view answers the same whatever its reader's session has set: its time zone, the
-            day its weeks begin, how it writes and reads a date, where no value sorts. On DuckDB a view answers as its
-            reader's own queries do under settings the reader's own session changed (default_collation, default_order,
-            integer_division and the like): legend-lite's answer is the answer under DuckDB's defaults. That reader
-            has opened the file with a DuckDB of their own; where a query goes through legend-lite, the session is its own.
-            A view holds only what a reader with those settings turned another way has been shown to read as
-            legend-lite does: comparisons, arithmetic, texts, the clock, a date's parts, arithmetic and text, a member
-            of a document, counts, sums, averages, the least and the most, sorts, limits, inner joins. An access point
-            that holds anything else is refused by name: parseDate, format, convertTimeZone, a list or a document made
-            in it, a percentile, a left join among them.
+            A function's parameter takes a String, an Integer, a Float, a Decimal, a Boolean, a StrictDate, a DateTime or
+            one of an enumeration's values by its name, and no value where it is optional; or a list of Strings, Integers,
+            StrictDates or an enumeration's values. On Snowflake an argument is written in its parameter's own type:
+            1.5::FLOAT, NULL::VARCHAR, '2026-12-24 09:00:00'::TIMESTAMP_NTZ.
+            A view or a function holds whatever legend-lite runs there as one statement. What the database itself takes in
+            none, a full join on no equality on Postgres among them, is refused by its access point's name, and the whole
+            deploy with it.
+            Whoever reads one on a session of their own sets it as legend-lite sets its own: the time zone UTC, and on
+            Snowflake WEEK_START = 1, WEEK_OF_YEAR_POLICY = 1 and TIMESTAMP_TYPE_MAPPING = 'TIMESTAMP_NTZ'. On one set
+            another way a few answers can differ, and nothing says so: a text read as a date, a time bucket of weeks on
+            Snowflake, a Float's digits on Postgres. On DuckDB a view answers as its reader's own queries do under what
+            that session has changed (default_collation, default_order, integer_division and the like).
             currentUserId() alone is its reader's: the database user who is querying, so a filter on it gives each reader
             their own rows. A view or a function that asks it is made as the protected kind (on Postgres a view with
             security_barrier, on Snowflake SECURE), so that no reader is shown the rows it hides. On Snowflake the
             deploy first asks whether a view is told its reader, and deploys nothing where it is told none.
             Prints, as CSV, a line for each access point: its path, the name it is deployed under, and view or function.
-            One whose target is another engine is left out, and says so. A view or a function of an earlier deploy whose
-            access point the model no longer has, or no longer has here, stays where it is, and is listed as left over; one
-            of a data product the deployment no longer deploys stays too, and is not listed. Last, but on BigQuery, a line
-            for each table in the deployment's schemas that none of its ingests has.
+            One whose target is another engine is left out, and says so. Then a line for each materialized view that is
+            to be refreshed, since its definition has changed since its last refresh. A view or a function of an earlier
+            deploy whose access point the model no longer has, or no longer has here, stays where it is, and is listed
+            as left over; one of a data product the deployment no longer deploys stays too, and is not listed. Last, but
+            on BigQuery, a line for each table in the deployment's schemas that none of its ingests has.
             A deployed data product only grows. Deploying again may change what an access point computes and add columns
             after its last, and whoever reads it still can. A column taken away, renamed, moved or of another type is
-            refused by its name, before any view is changed, and so are other parameters of a function, and a view where a
+            refused by its name, before anything is changed, and so are other parameters of a function, and a view where a
             function was: such a change is a new access point. A view or a function of the same name that legend-lite did
-            not deploy is refused, and left as it was. On DuckDB and Postgres a deploy happens whole or not at all, but for tables in a
-            catalog, which are made before the rest; on Snowflake and BigQuery each table, view and function is made by
-            itself, and running it again finishes one that broke.
+            not deploy is refused, and left as it was. On DuckDB and Postgres a deploy happens whole or not at all, but
+            for tables in a catalog, which are made before the rest; on Snowflake and BigQuery each table, view and
+            function is made by itself, and running it again finishes one that broke.
             legend-lite gives nobody a right and takes none: a reader needs one on the schema and on the view or the
             function, and none on the tables behind it. Rights already given stay. Postgres lets everybody call a new
             function, so a deploy with one to make is refused there until an administrator turns that off, once, for the
