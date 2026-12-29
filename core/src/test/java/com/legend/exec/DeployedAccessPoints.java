@@ -172,7 +172,7 @@ abstract class DeployedAccessPoints {
 
     /** The access points of the first deploy: a view over each kind of column, a function whose parameter is named as
      *  a column of the table it filters, one of every type a parameter takes, one the model later drops, one that later
-     *  takes a parameter, and one served by another engine. */
+     *  has other logic, and one served by another engine. */
     static final String FIRST = """
             trades ('Every trade, as it is now'): LH(|#I{%1$s::Trades.TRADE}#->latest()
               ->select(~[ID, VENUE, QTY, DAY, PX, SEEN, OK])
@@ -186,20 +186,25 @@ abstract class DeployedAccessPoints {
                 ->filter(t|($t.ID >= $n) && ($t.QTY > $f) && ($t.OK == $ok) && ($t.SEEN >= $from))
                 ->extend(~[SHARE: t|$t.ID / $n])->select(~[ID, SHARE])}),
             old ('One the model drops'): LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID])),
-            plain ('One that takes a parameter later'): LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID, VENUE])),
+            plain ('One of other logic later'): LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID, VENUE])),
             ticking ('Served by another engine'): LH(Deephaven, |#I{%1$s::Trades.TRADE}#->latest()->select(~[ID]))
             """;
 
-    /** The second deploy's: a view of other columns, a function of another parameter and filter, a view where a function
-     *  was, a function where a view was, and one fewer. */
+    /** The second deploy's: a view and a function of one more column, a function of another filter, and one fewer view. */
     static final String SECOND = """
-            trades ('Every trade, as it is now'): LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID, QTY])),
-            at ('The trades of a venue since a day, up to an id'): LH({VENUE: String[0..1], since: StrictDate[1],
-              most: Integer[1]|#I{%1$s::Trades.TRADE}#->latest()
-                ->filter(t|($t.VENUE == $VENUE) && ($t.DAY >= $since) && ($t.ID <= $most))->select(~[ID, VENUE, DAY])}),
-            every ('No parameter any more'): LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID])),
-            plain ('One that takes a parameter now'): LH(most: Integer[1]|
-              #I{%1$s::Trades.TRADE}#->latest()->filter(t|$t.ID <= $most)->select(~[ID, VENUE])),
+            trades ('Every trade, as it is now'): LH(|#I{%1$s::Trades.TRADE}#->latest()
+              ->select(~[ID, VENUE, QTY, DAY, PX, SEEN, OK])
+              ->extend(~[TODAY: t|today(), MONDAY: t|$t.DAY->toOne()->firstDayOfWeek(),
+                DAYTEXT: t|$t.DAY->toOne()->toString(), TWICE: t|$t.QTY->toOne() * 2])),
+            at ('The trades of a venue since a day'): LH({VENUE: String[0..1], since: StrictDate[1]|
+              #I{%1$s::Trades.TRADE}#->latest()->filter(t|($t.VENUE == $VENUE) && ($t.DAY > $since))
+                ->select(~[ID, VENUE, DAY, QTY])}),
+            every ('A parameter of each type'): LH({n: Integer[1], f: Float[1], ok: Boolean[1], from: DateTime[1]|
+              #I{%1$s::Trades.TRADE}#->latest()
+                ->filter(t|($t.ID >= $n) && ($t.QTY > $f) && ($t.OK == $ok) && ($t.SEEN >= $from))
+                ->extend(~[SHARE: t|$t.ID / $n])->select(~[ID, SHARE])}),
+            plain ('One of other logic now'): LH(|#I{%1$s::Trades.TRADE}#->latest()->filter(t|$t.VENUE->isEmpty())
+              ->select(~[ID, VENUE])),
             ticking ('Served by another engine'): LH(Deephaven, |#I{%1$s::Trades.TRADE}#->latest()->select(~[ID]))
             """;
 
@@ -874,12 +879,12 @@ abstract class DeployedAccessPoints {
         assertEquals(List.of("5000000000,50000000000,25000000"), large.query("|#P{" + large.point("large") + "(5000D)}#"));
         assertEquals(List.of("1"), large.read(UTC, "1", called(large.deployed("large"), decimal("5000"))
                 + " WHERE A = 5000000000 AND B = 50000000000 AND C = 25000000"));
-        // one whose parameter was a whole number is replaced, not left beside
+        // one whose parameter is a whole number instead is another function to its reader
         Project whole = new Project(p.database, "over: LH(d: Integer[1]|#I{%1$s::Trades.TRADE}#->latest()->filter(t|$t.ID > $d)"
                 + "->select(~[ID]))");
-        whole.deploy();
-        assertEquals(List.of("3", "4", "5"), whole.read(UTC, "ID", called(whole.deployed("over"), "2")));
-        p.deploy();
+        String other = String.valueOf(assertThrows(DataError.class, whole::deploy).getMessage()).toLowerCase(Locale.ROOT);
+        assertTrue(other.startsWith(("the access point " + p.point("over") + " is deployed as " + p.deployed("over")
+                + " with other parameters: ").toLowerCase(Locale.ROOT)), other);
         assertEquals(List.of("3"), p.read(UTC, "ID", called(p.deployed("over"), decimal("1.5"))));
     }
 
@@ -1030,8 +1035,8 @@ abstract class DeployedAccessPoints {
         }
     }
 
-    /** Deployed twice, and changed: each is replaced, a function of other parameters too and one of the other kind, and
-     *  one the model no longer has stays, and is listed. */
+    /** Deployed twice, and changed: each is replaced where it is, one of other logic and one of a new last column, a view and
+     *  a function, and one the model no longer has stays, and is listed. */
     @Test
     void deployedAgainEachIsReplaced_andOneTakenOutIsListed() throws Exception {
         Db database = database();
@@ -1040,27 +1045,23 @@ abstract class DeployedAccessPoints {
         assertEquals(first.lines(FIRST_SAID), first.deploy());
         assertEquals(first.lines(FIRST_SAID), first.deploy());
         assertEquals(List.of("1,XLON"), first.read(UTC, "ID, VENUE", first.deployed("trades") + " WHERE ID = 1"));
+        String at = first.deployed("at");
+        assertEquals(List.of("1,XLON"), first.read(UTC, "ID, VENUE", called(at, "'XLON'", "DATE '2026-12-24'")));
 
         Project p = new Project(database, SECOND);
         assertEquals(p.lines("%1$s::desk.trades,%1$s__desk.trades,view", "%1$s::desk.at,%1$s__desk.at,function",
-                "%1$s::desk.every,%1$s__desk.every,view", "%1$s::desk.plain,%1$s__desk.plain,function",
+                "%1$s::desk.every,%1$s__desk.every,function", "%1$s::desk.plain,%1$s__desk.plain,view",
                 "%1$s::desk.ticking,,left out: its target is deephaven", "%1$s::desk.old,%1$s__desk.old,left over view"),
                 p.deploy());
-        // a view of other columns
-        assertEquals(List.of("1,2.5"), p.read(UTC, "ID, QTY", p.deployed("trades") + " WHERE ID = 1"));
-        assertThrows(DataError.class, () -> p.read(UTC, "ID, VENUE", p.deployed("trades")));
-        // a function of another parameter and filter, and the one before it gone
-        String at = p.deployed("at");
-        assertEquals(List.of("1,XLON,2026-12-24"), p.read(UTC, "ID, VENUE, DAY", called(at, "'XLON'", "DATE '2026-01-01'",
-                "5")));
-        assertEquals(List.of(), p.read(UTC, "ID, VENUE, DAY", called(at, "'XLON'", "DATE '2026-01-01'", "0")));
-        assertThrows(DataError.class, () -> p.read(UTC, "ID, VENUE, DAY", called(at, "'XLON'", "DATE '2026-01-01'")));
-        // a view where a function was, and a function where a view was
-        assertEquals(List.of("1", "2", "3"), p.read(UTC, "ID", p.deployed("every")));
-        assertThrows(DataError.class, () -> p.read(UTC, "ID", called(p.deployed("every"), "1", floating("3.0"), "TRUE",
-                "TIMESTAMP '2026-12-20 09:00:00'")));
-        assertEquals(List.of("1,XLON", "2,XNYS"), p.read(UTC, "ID, VENUE", called(p.deployed("plain"), "2")));
-        assertThrows(DataError.class, () -> p.read(UTC, "ID, VENUE", p.deployed("plain")));
+        // a view of one more column
+        assertEquals(List.of("1,XLON,1"), p.read(UTC, "ID, VENUE, CASE WHEN TWICE = 5 THEN 1 END", p.deployed("trades")
+                + " WHERE ID = 1"));
+        // a function of another filter and one more column
+        assertEquals(List.of(), p.read(UTC, "ID, VENUE", called(at, "'XLON'", "DATE '2026-12-24'")));
+        assertEquals(List.of("1,XLON,2026-12-24,1"), p.read(UTC, "ID, VENUE, DAY, CASE WHEN QTY = 2.5 THEN 1 END", called(at,
+                "'XLON'", "DATE '2026-01-01'")));
+        // a view of other logic
+        assertEquals(List.of("3,"), p.read(UTC, "ID, VENUE", p.deployed("plain")));
         // the one taken out is as it was
         assertEquals(List.of("1", "2", "3"), p.read(UTC, "ID", p.deployed("old")));
         assertEquals(p.deploy(), p.deploy());

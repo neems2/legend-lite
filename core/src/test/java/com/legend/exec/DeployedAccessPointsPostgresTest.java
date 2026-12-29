@@ -141,8 +141,7 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
     }
 
     /** A reader with a right on the view alone reads it, and one with none does not; a function is called by those
-     *  given the right to, and by nobody else. Rights stay when it is deployed again, and go with a view whose columns
-     *  changed. */
+     *  given the right to, and by nobody else. Rights stay when it is deployed again, with one more column too. */
     @Test
     void aReaderNeedsARightOnTheViewAndNoneOnItsTables() throws Exception {
         Db database = database();
@@ -167,7 +166,11 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
             p.deploy();
         }
         new Project(database, SECOND).deploy();
-        refused("permission denied for view trades", () -> read(p, reader, UTC, its));
+        assertEquals(List.of("5"), read(p, reader, UTC, "SELECT CAST(TWICE AS VARCHAR) FROM " + p.deployed("trades")
+                + " WHERE ID = 1"));
+        assertEquals(List.of("2.5"), read(p, reader, UTC, called.replace("CAST(ID", "CAST(QTY")));
+        refused("permission denied for view trades", () -> read(p, other, UTC, its));
+        refused("permission denied for function at", () -> read(p, other, UTC, called));
     }
 
     /** Where everybody may call each function an account makes, a deploy that has one makes nothing and says what an
