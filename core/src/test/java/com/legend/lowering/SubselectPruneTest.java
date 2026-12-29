@@ -44,6 +44,38 @@ class SubselectPruneTest {
         assertEquals(query, SubselectPrune.prune(query));
     }
 
+    /** A chain deeper than the pass's rounds: each level's unread columns go, and what only they read below them. */
+    @Test
+    void aChainOfSubselectsKeepsWhatIsReadAtEveryLevel() {
+        assertEquals(chain(40, "x"), SubselectPrune.prune(chain(40, "id", "x", "y", "z")));
+    }
+
+    /** A column a dropped one read and a kept one reads too stays. */
+    @Test
+    void aColumnAKeptColumnStillReadsStays() {
+        SqlSelect base = rows("P", "p", "id", "x", "y", "z");
+        SqlSource.Subselect below = new SqlSource.Subselect(base, "t0", null);
+        SqlExpr sum = SqlExpr.Call.of(SqlFn.EQUAL, SqlExpr.Column.derived("t0", "x"), SqlExpr.Column.derived("t0", "y"));
+        SqlSelect.Projection both = new SqlSelect.Projection(sum, "both", new OutputCol("both", SqlType.Scalar.BOOLEAN, true));
+        SqlSelect middle = SqlSelect.starOf(below).withProjections(List.of(as("t0", "x"), both));
+        SqlSelect top = SqlSelect.starOf(new SqlSource.Subselect(middle, "t1", null)).withProjections(List.of(as("t1", "x")));
+        SqlSelect kept = SqlSelect.starOf(new SqlSource.Subselect(SqlSelect.starOf(
+                new SqlSource.Subselect(rows("P", "p", "x"), "t0", null)).withProjections(List.of(as("t0", "x"))), "t1", null))
+                .withProjections(List.of(as("t1", "x")));
+        assertEquals(kept, SubselectPrune.prune(top, true));
+    }
+
+    /** {@code levels} subselects one inside the other, each passing {@code columns} on, the outermost read for x. */
+    private static SqlQuery chain(int levels, String... columns) {
+        SqlSelect inner = rows("P", "p", columns);
+        for (int level = 0; level < levels; level++) {
+            String alias = "t" + level;
+            inner = SqlSelect.starOf(new SqlSource.Subselect(inner, alias, null))
+                    .withProjections(Stream.of(level == levels - 1 ? new String[] {"x"} : columns).map(c -> as(alias, c)).toList());
+        }
+        return inner;
+    }
+
     /** {@code a}'s {@code x} where {@code question} holds, {@code a} and it each a read of the one relation. */
     private static SqlQuery with(SqlQuery relation, String question, String... columns) {
         return new SqlWith(List.of(new SqlWith.Cte("__let0", relation)), SqlSelect.starOf(shared("a", columns))
