@@ -28,16 +28,31 @@ import org.junit.jupiter.api.Test;
 class PlanningScaleTest {
 
     private static final String MODEL = """
+            Class desk::Trade { id: Integer[1]; quantity: Float[1]; }
+            Class desk::Order { id: Integer[1]; }
+            Association desk::OrderTrades { order: desk::Order[0..1]; trades: desk::Trade[*]; }
             ###Relational
             Database store::Desk
             (
                 Table TRADE
                 (
                     ID INTEGER PRIMARY KEY,
+                    ORDER_ID INTEGER,
                     CCY VARCHAR(3),
                     QTY DOUBLE NOT NULL,
                     PRICE DOUBLE NOT NULL
                 )
+                Table ORDERS (ID INTEGER PRIMARY KEY)
+                Join OrderTrades(TRADE.ORDER_ID = ORDERS.ID)
+            )
+            ###Mapping
+            Mapping desk::Mapped
+            (
+                desk::Trade: Relational { ~mainTable [store::Desk] TRADE
+                    id: [store::Desk] TRADE.ID, quantity: [store::Desk] TRADE.QTY }
+                desk::Order: Relational { ~mainTable [store::Desk] ORDERS id: [store::Desk] ORDERS.ID }
+                desk::OrderTrades: Relational { AssociationMapping (
+                    trades: [store::Desk]@OrderTrades, order: [store::Desk]@OrderTrades ) }
             )
             ###Connection
             RelationalDatabaseConnection store::Conn
@@ -49,7 +64,7 @@ class PlanningScaleTest {
             ###Runtime
             Runtime test::RT
             {
-                mappings: [];
+                mappings: [desk::Mapped];
                 connections: [ store::Desk: [ environment: store::Conn ] ];
             }
             """;
@@ -83,7 +98,9 @@ class PlanningScaleTest {
             new Shape("filters in a row",
                     n -> TRADE + "->filter(x|$x.QTY > 1.0)".repeat(n), 100, 2.8, 2.2),
             new Shape("columns of one extend",
-                    n -> TRADE + "->extend(~[" + columns(n) + "])", 100, 2.2, 2.2));
+                    n -> TRADE + "->extend(~[" + columns(n) + "])", 100, 2.2, 2.2),
+            new Shape("a path through associations",
+                    n -> "|desk::Trade.all()->project(~[v: x|$x" + ".order.trades".repeat(n) + ".id])", 4, 2.8, 3.3));
 
     private static String nested(int n) {
         return "if($x.QTY > 1.0, |".repeat(n) + "$x.PRICE" + ", |0.0)".repeat(n);
