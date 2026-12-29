@@ -138,10 +138,10 @@ final class PostgresDeployedViews extends DeployedViews {
     }
 
     /** {@inheritDoc} A function's name alone is enough here where one has it, and one that may not be there may take other
-     *  parameters too; its type goes last, since the function returns its rows. */
+     *  parameters too; its type goes last, since the function returns its rows, and one of an earlier form has none. */
     @Override
     String functionDropped(Made made, @Nullable String called, String ifThere) {
-        return "DROP FUNCTION " + ifThere + (called == null || !ifThere.isEmpty() ? named(made) : called) + "; DROP TYPE " + ifThere
+        return "DROP FUNCTION " + ifThere + (called == null || !ifThere.isEmpty() ? named(made) : called) + "; DROP TYPE IF EXISTS "
                 + named(made);
     }
 
