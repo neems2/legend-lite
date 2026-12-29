@@ -94,7 +94,7 @@ the right to read and write, on every database, so it is alerted on too.
    - *Amended 2026-12-29:* so is what is wrong with a materialized view itself, once a deployment lands it (below).
    - **A data product sorted by a column that it does not show** is refused by the deploy alone, on Postgres and Snowflake
      (`2026-12-29-lite-reads-a-product-as-it-is-deployed.md`). Which value its rows are ordered by is told from the statement
-     that lite writes for the database, and a compile writes none.
+     that lite writes for the database, and a compile writes none of a data product.
    - These errors are lite's edition's, which holds every check (`docs/decisions/check-what-is-asked.md`). A model of another
      edition compiles as it does there, and its deploy is refused by name.
 4. **No statement of lite's gives, takes or restores access.** Postgres lets everybody call a new function, which a deploy
@@ -145,9 +145,9 @@ whole deploy by name, before anything is changed.
 | it reads `\|incoming`, and is neither AppendOnly nor BatchMilestoned | yes | yes |
 | its function does something besides giving its rows, as an assert before them | yes | yes |
 | it calls a function that asserts something or changes a store, which only a test may | no | yes |
-| it asks for the time or today's date, who is asking, a random number or a new identifier | yes | yes |
+| its rows ask for the time or today's date, who is asking, a random number or a new identifier, told from the statement that lands them: one that they do not need is no matter | yes | yes |
 | it reads itself, through functions and other views | yes | yes |
-| it reads itself, or a table that no ingest makes, through a class | no: only planning it tells a class's tables | yes |
+| it reads itself, or a table that no ingest makes, through a class | no: told of a class's tables, as its refresh is planned | yes |
 | two of its columns are one name to a database, or one has the name of a column its history adds | yes | yes |
 | it has no column that its ingest's delete mark reads | yes | yes |
 | its ingest says how many rows a snapshot must keep, and it gives none | yes | yes |
@@ -160,6 +160,9 @@ whole deploy by name, before anything is changed.
 
 **What this costs, and what it does not do:**
 
+- **A compile in lite's edition writes the statement of each view that a deployment lands,** as its deploy does. A model of
+  60 such views, two in three of them a join with two computed columns, took 0.1 seconds to compile where it took 0.03, and
+  half a second more in a process that has just started.
 - **The first full load after a column is added writes one more version of each row,** once, though nothing in it changed:
   rows are compared by a digest of all their columns, and there is now one more. A view that reads `|incoming` over that
   dataset then sees them all again. A full load of 1 million rows into a DuckDB file, ten of them changed, took 5 to 6
