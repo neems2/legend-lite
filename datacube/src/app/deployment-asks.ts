@@ -56,6 +56,10 @@ async function given(command: AskedCommand, document: DeploymentAsks['document']
 function allTheSame(command: AskedCommand, e: unknown): SaidLine['anyway'] {
   if ('deploy' in command) return undefined;
   const { kind, operands = [] } = e as { readonly kind?: string; readonly operands?: readonly { readonly string?: string }[] };
+  if (kind === 'FILE_COLUMN_MISSING' && 'load' in command && operands[1]?.string !== undefined) {
+    const mayBeMissing = [...command.load.mayBeMissing ?? [], ...operands[1].string.split(', ')];
+    return { label: 'Load it anyway', command: { ...command, load: { ...command.load, mayBeMissing } } };
+  }
   // an empty file whose rows alone say its day says nothing of any, whatever its load says
   const of = kind === 'FILE_EMPTY' ? operands[1] : kind === 'SNAPSHOT_EMPTY' && operands.length === 1 || kind === 'SNAPSHOT_TOO_SMALL' ? operands[0] : undefined;
   if (of?.string !== undefined) {
@@ -73,7 +77,7 @@ const ignored = (command: Extract<AskedCommand, { readonly refresh: unknown }>):
 /** Why `e` refused: without how a command line says to go on, where the window's own button does. */
 function words(e: unknown, anyway: SaidLine['anyway']): string {
   const said = e instanceof Error ? e.message : String(e);
-  return anyway ? said.replace(/(: say that it may( be)?)? \("[^)]*\)$/, '') : said;
+  return anyway ? said.replace(/(: say that it may( be( missing)?)?)? \("[^)]*\)$/, '') : said;
 }
 
 /** What a command and all that followed it did, a line each. */
@@ -110,6 +114,6 @@ function rowsSaid({ columns, rows }: Rows): SaidLine[] {
     }
     if (of['already_landed'] === true) return { text: `${of['dataset']} ${'read' in of ? 'was up to date' : 'had landed already'}, as batch ${of['batch']}: nothing changed.` };
     const counts = `${of['incoming']} read, ${of['inserted']} added, ${of['updated']} changed, ${of['terminated']} ended`;
-    return { text: `${of['dataset']}: batch ${of['batch']} landed. Rows: ${counts}.` };
+    return { text: `${of['dataset']}: batch ${of['batch']} landed. Rows: ${counts}.${of['not_read'] ? ` Not read: ${of['not_read']}.` : ''}` };
   });
 }

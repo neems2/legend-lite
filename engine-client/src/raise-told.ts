@@ -12,8 +12,8 @@ export function raiseTold(raise: string, words: string): PlanRaise {
     const slots: number[] = [];
     const said = new RegExp(`^${template.split(/%(\d+)\$s/).map((part, i) => {
       if (i % 2 === 0) return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const again = slots.indexOf(Number(part));
-      return again < 0 ? (slots.push(Number(part)), '(.*?)') : `\\${again + 1}`;
+      // said again, it may be spelled as what a command is given
+      return slots.includes(Number(part)) ? '.*?' : (slots.push(Number(part)), '(.*?)');
     }).join('')}$`).exec(words);
     if (said === null) continue;
     const operands: { string: string }[] = [];

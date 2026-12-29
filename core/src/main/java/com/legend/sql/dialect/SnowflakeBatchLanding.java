@@ -342,8 +342,8 @@ class SnowflakeBatchLanding extends LandingInOneText {
             return "CREATE TEMPORARY STAGE " + stage(sent) + " FILE_FORMAT = (" + format(sent, 0) + "); ";
         }
         return (onAStage(at) ? "" : "CREATE TEMPORARY STAGE " + stage(sent) + " URL = " + literal(at.url().substring(0,
-                nameAt(at))) + "; ") + (sent.file() instanceof Delivered.Csv csv && csv.layout().named()
-                        ? "CREATE TEMPORARY FILE FORMAT " + stage(sent) + " " + format(sent, 0) + "; " : "");
+                nameAt(at))) + "; ") + (sent.file() instanceof Delivered.Json || sent.file()
+                        instanceof Delivered.Csv csv && csv.layout().named() ? "CREATE TEMPORARY FILE FORMAT " + stage(sent) + " " + format(sent, 0) + "; " : "");
     }
 
     private static boolean onAStage(HostOperation.Location.Url at) {
@@ -564,17 +564,28 @@ class SnowflakeBatchLanding extends LandingInOneText {
      *  Parquet file has its dataset's columns by their names, in any order, each of what its column holds. */
     private String header(Sent sent) {
         HostOperation.Location.Url at = sent.at();
-        if (sent.file() instanceof Delivered.Parquet) {
+        if (sent.file() instanceof Delivered.Json json) {
+            return members(json, sent.columns(), "0", at == null ? place(sent) : located(sent));
+        }
+        if (sent.file() instanceof Delivered.Parquet parquet) {
             StringBuilder check = new StringBuilder("SELECT CASE");
             for (SqlDdl.Column c : sent.columns()) {
                 Held held = Held.of(c);
-                check.append(" WHEN COUNT(CASE WHEN COLUMN_NAME = ").append(literal(c.name())).append(" AND REGEXP_LIKE(TYPE, ")
+                String has = "COUNT(CASE WHEN COLUMN_NAME = " + literal(c.name()) + " THEN 1 END) = 0";
+                String lacks = lacks(parquet, c);
+                if (lacks != null) {
+                    check.append(" WHEN ").append(has).append(" THEN ").append(lacks);
+                }
+                check.append(" WHEN NOT ").append(has).append(" AND COUNT(CASE WHEN COLUMN_NAME = ").append(literal(c.name())).append(" AND REGEXP_LIKE(TYPE, ")
                         .append(literal(types(held))).append(") THEN 1 END) = 0 THEN ")
                         .append(raise(RaiseKind.FILE_NOT_AS_DECLARED, sent.file().name(), c.name(), held.words));
             }
-            return check.append(" ELSE NULL END FROM TABLE(INFER_SCHEMA(LOCATION => ").append(literal(folder(sent)))
-                    .append(at == null ? "" : ", FILES => (" + literal(name(at)) + ")")
-                    .append(", FILE_FORMAT => ").append(literal(PARQUET_NAMED)).append(")); ").toString();
+            String schema = " FROM TABLE(INFER_SCHEMA(LOCATION => " + literal(folder(sent)) + (at == null ? "" : ", FILES => ("
+                    + literal(name(at)) + ")") + ", FILE_FORMAT => " + literal(PARQUET_NAMED) + "))";
+            return check.append(" ELSE NULL END").append(schema).append("; INSERT INTO ").append(named(parquet.unread().table()))
+                    .append(" SELECT COLUMN_NAME, ").append(parquet.unread().place()).append(", ORDER_ID").append(schema).append(
+                            " WHERE COLUMN_NAME NOT IN (").append(sent.columns().stream().map(c -> literal(c.name())).collect(
+                                    Collectors.joining(", "))).append("); ").toString();
         }
         List<String> names = ((Delivered.Csv) sent.file()).names(sent.columns());
         return "SELECT CASE WHEN COUNT(CASE WHEN " + IntStream.range(0, names.size()).mapToObj(i -> "$" + (i + 1) + " = "
@@ -585,6 +596,35 @@ class SnowflakeBatchLanding extends LandingInOneText {
                                         ? place(sent) : literal(place(sent) + name(at)) + " (FILE_FORMAT => " + literal(
                                                 stage(sent)) + ")") + " WHERE METADATA$FILE_ROW_NUMBER = 1"
                 + (at == null ? "" : " AND METADATA$FILE_CONTENT_KEY = :" + sent.checksum().name()) + " LIMIT 1); ";
+    }
+
+    /** The lines of {@code sent}, a file that is read where it is. */
+    private String located(Sent sent) {
+        return literal(place(sent) + name(Objects.requireNonNull(sent.at()))) + " (FILE_FORMAT => " + literal(stage(sent)) + ")";
+    }
+
+    /** What refuses a JSON {@code file}, or the first of several, {@code which} says of each line which it is of, of which no
+     *  line has a member of one of {@code columns}' names. */
+    private String members(Delivered.Json file, List<SqlDdl.Column> columns, String which, String from) {
+        List<String> named = new ArrayList<>();
+        StringBuilder lacking = new StringBuilder();
+        String row = dialect.ddlIdentifier("r", true);
+        for (SqlDdl.Column c : columns) {
+            String lacks = lacks(file, c);
+            if (lacks != null) {
+                // a member that is null is named, and a count of members leaves it out
+                named.add("COUNT(CASE WHEN $1:" + dialect.delimited(c.name()) + " IS NOT NULL THEN 1 END) AS C" + named.size());
+                lacking.append(" WHEN ").append(row).append(".C").append(named.size() - 1).append(" = 0 THEN ").append(lacks);
+            }
+        }
+        if (named.isEmpty()) {
+            return "";
+        }
+        Deleted deleted = file.deleted();
+        return "SELECT CASE" + lacking + " END FROM (SELECT " + which + " AS \"__file\", " + String.join(", ", named) + " FROM "
+                + from + " WHERE TYPEOF($1) = 'OBJECT'" + (deleted == null ? "" : " AND COALESCE(CAST($1:" + dialect.delimited(deleted.field()) + " AS VARCHAR)"
+                        + " NOT IN (" + deleted.values().stream().map(this::literal).collect(Collectors.joining(", ")) + "), TRUE)")
+                + " GROUP BY 1) " + row + " ORDER BY " + row + ".\"__file\"; ";
     }
 
     /** A {@code COPY} runs no function of the session's own, so the digest is worked out where the rows are read. */
@@ -666,6 +706,15 @@ class SnowflakeBatchLanding extends LandingInOneText {
         StringBuilder sql = new StringBuilder(dialect.render(rows)).append(" ");
         if (t.file() instanceof Delivered.Csv csv && csv.layout().named()) {
             places.values().forEach(there -> sql.append(headers(t, there)));
+        }
+        if (t.file() instanceof Delivered.Json json) {
+            for (List<Sent> there : places.values()) {
+                if (there.getFirst().at() == null) {
+                    sql.append(members(json, columns, which(there), "@" + stage(there.getFirst())));
+                } else {
+                    there.forEach(s -> sql.append(members(json, columns, String.valueOf(s.place()), located(s))));
+                }
+            }
         }
         sql.append("BEGIN ");
         places.values().forEach(there -> sql.append("COPY ").append(into.substring("INSERT ".length())).append("FROM (SELECT ")

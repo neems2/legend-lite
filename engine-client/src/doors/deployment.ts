@@ -41,11 +41,29 @@ export interface PageDuckDb {
 
 export const IN_THIS_TAB = "This history is in this tab's memory: it is gone when the tab is closed or reloaded.";
 
-/** A file ready for the run that loads it: its bytes, and the name, size and SHA-256 its plan names it by. */
-export type HeldFile = Handed & { readonly bytes: Uint8Array };
+/** A file ready for the run that loads it: its bytes; the name, size and SHA-256 its plan names it by; and its first line, by
+ *  which a CSV one is read, where it is a text's. */
+export type HeldFile = Handed & { readonly bytes: Uint8Array; readonly firstLine?: string };
 
 export async function heldFile(file: PageFile): Promise<HeldFile> {
-  return { dataset: file.dataset, name: file.name, size: file.bytes.length, digest: await sha256Hex(file.bytes), bytes: file.bytes };
+  return { dataset: file.dataset, name: file.name, size: file.bytes.length, digest: await sha256Hex(file.bytes), bytes: file.bytes, ...firstLine(file.bytes) };
+}
+
+/** How a load says `file`: all but its bytes. */
+export const saidFile = ({ bytes: _, ...said }: HeldFile): Omit<HeldFile, 'bytes'> => said;
+
+/** How much of a file its first line is looked for in. */
+const FIRST_LINE = 1 << 16;
+
+function firstLine(bytes: Uint8Array): { readonly firstLine?: string } {
+  const top = bytes.subarray(0, FIRST_LINE);
+  const end = top.findIndex((byte) => byte === 10 || byte === 13);
+  if (end < 0 && top.length === FIRST_LINE) return {};
+  try {
+    return { firstLine: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(end < 0 ? top : top.subarray(0, end)) };
+  } catch {
+    return {}; // no text of UTF-8, as no Parquet file is
+  }
 }
 
 /** `command` on `deployment` of `model`, planned by `planner` and run by `run`, which is handed the files it loads; then what
@@ -53,7 +71,7 @@ export async function heldFile(file: PageFile): Promise<HeldFile> {
 export async function pageCommandRun<A extends PlanRows>(planner: DeploymentSource, model: string, deployment: string, command: PageCommand,
   run: (plan: PlanText, files: readonly HeldFile[]) => Promise<A>, signal?: AbortSignal): Promise<RunAnswer<A>> {
   const files = 'load' in command ? await Promise.all(command.load.files.map(heldFile)) : [];
-  const said = files.map(({ dataset, name, size, digest }) => ({ dataset, name, size, digest }));
+  const said = files.map(saidFile);
   return commandRun(planner, model, deployment, 'load' in command ? { load: { ...command.load, files: said } } : command,
     // what follows a load is no load: it is handed no file
     async (plan, its) => {

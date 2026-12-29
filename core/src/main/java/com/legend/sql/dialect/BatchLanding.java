@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -129,8 +130,9 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
         default Delivered named(Named otherwise) {
             return switch (this) {
                 case Csv csv -> new Csv(otherwise, csv.layout(), csv.header(), csv.dates(), csv.trim());
-                case Parquet parquet -> new Parquet(otherwise, parquet.vectorized(), parquet.trim());
-                case Json json -> new Json(otherwise, json.dates(), json.trim());
+                case Parquet parquet -> new Parquet(otherwise, parquet.vectorized(), parquet.mayBeMissing(), parquet.unread(),
+                        parquet.trim());
+                case Json json -> new Json(otherwise, json.dates(), json.mayBeMissing(), json.deleted(), json.trim());
             };
         }
 
@@ -163,18 +165,40 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
         }
 
         /** A Parquet file: its dataset's columns are among its own by their names, in any order, each holding values
-         *  of its column's own kind; a column of any other name is not read. Its ingest may say which of a database's
+         *  of its column's own kind; a column of any other name is not read, and is told in {@code unread}. One it lacks is refused, but of {@code mayBeMissing}, which is then null in every row. Its ingest may say which of a database's
          *  two readers of such files reads it ({@code vectorized}; null where it does not): a database with one reader
          *  has nothing to choose. */
-        record Parquet(Named name, @Nullable Boolean vectorized, Trim trim) implements Delivered {
+        record Parquet(Named name, @Nullable Boolean vectorized, Set<String> mayBeMissing, Unread unread, Trim trim)
+                implements Delivered {
         }
 
         /** A JSON file: one object a line. A member of a column's name is that column's value, in any order, and a
          *  member of any other name is not read. Each value is of its column's kind, or, in a column of numbers or of
-         *  booleans, a text that writes one; a date and a time is a text, written as {@code dates} says of its column. */
-        record Json(Named name, Map<String, Written> dates, Trim trim) implements Delivered {
+         *  booleans, a text that writes one; a date and a time is a text, written as {@code dates} says of its column. A
+         *  column that none of its lines names is refused, but of {@code mayBeMissing}; a line that is marked {@code deleted}
+         *  need name no more than its key. */
+        record Json(Named name, Map<String, Written> dates, Set<String> mayBeMissing, @Nullable Deleted deleted, Trim trim)
+                implements Delivered {
         }
     }
+
+    /** What marks a file's row deleted: one of {@code values} in its {@code field}. */
+    public record Deleted(String field, List<String> values) {
+        public Deleted {
+            values = List.copyOf(values);
+        }
+    }
+
+    /** The {@code table}, of {@link #UNREAD}, that the columns of a file that are not read are told in, as the file's at
+     *  {@code place}, from 1. */
+    public record Unread(SqlDdl.CreateTable table, int place) {
+    }
+
+    /** What a table of a dataset's columns that are not read has: a column's name, its file's place and its own in it. */
+    public static final List<SqlDdl.Column> UNREAD = List.of(new SqlDdl.Column("name", false, new SqlDdl.ColumnType.Plain(
+            SqlDdl.ColumnType.Kind.VARCHAR), false, false), new SqlDdl.Column("place", false, new SqlDdl.ColumnType.Plain(
+                    SqlDdl.ColumnType.Kind.INTEGER), false, false), new SqlDdl.Column("i", false, new SqlDdl.ColumnType.Plain(
+                            SqlDdl.ColumnType.Kind.INTEGER), false, false));
 
     /** What a file is called in a refusal of it: its one name; or, of rows read of several files at once, the name of
      *  {@code names} at the {@code place}, from 1, that each row says it came from. */
@@ -455,6 +479,17 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
     private String raise(RaiseKind kind, Stream<SqlExpr> first, Map<Integer, List<String>> among, String... facts) {
         return dialect.newWriter().expr(SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(kind, Stream.concat(first,
                 Arrays.stream(facts).map(SqlExpr.StringLit::new)).toList(), among)), 0).text();
+    }
+
+    /** What {@code file}, which has no column {@code c}, is refused by; null where it may lack it. */
+    final @Nullable String lacks(Delivered file, SqlDdl.Column c) {
+        Set<String> mayBeMissing = switch (file) {
+            case Delivered.Csv csv -> throw new IllegalStateException("a CSV file's columns are known as it is planned");
+            case Delivered.Parquet parquet -> parquet.mayBeMissing();
+            case Delivered.Json json -> json.mayBeMissing();
+        };
+        return c.notNull() || c.primaryKey() ? raise(RaiseKind.FILE_COLUMN_NEEDED, file.name(), c.name())
+                : mayBeMissing.contains(c.name()) ? null : raise(RaiseKind.FILE_COLUMN_MISSING, file.name(), c.name());
     }
 
     /** The value of {@code c} in a file that has no such column. */

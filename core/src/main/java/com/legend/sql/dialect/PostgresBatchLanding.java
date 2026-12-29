@@ -288,7 +288,7 @@ final class PostgresBatchLanding extends LandingInSteps {
                 }
                 values.add(value + " AS " + name(c));
             }
-            List<String> then = new ArrayList<>(List.of("INSERT INTO " + named(staged) + " SELECT v.*"
+            List<String> then = new ArrayList<>(List.of(named(columns, file), "INSERT INTO " + named(staged) + " SELECT v.*"
                     + (digest == null ? "" : ", " + md5(digest.of())) + " FROM (SELECT " + String.join(", ", values)
                     + " FROM (SELECT line, CASE WHEN pg_input_is_valid(line, 'jsonb') THEN CAST(line AS JSONB) END AS j FROM "
                     + READ + " WHERE line ~ '[^ \\t\\r\\n]' OFFSET 0) r OFFSET 0) v"));
@@ -307,6 +307,27 @@ final class PostgresBatchLanding extends LandingInSteps {
                         + dialect.ddlType(c.type()) + dialect.ddlNullability(c.primaryKey() || c.notNull())),
                         digest == null ? Stream.of() : Stream.of(name(digest.column()) + " " + dialect.ddlType(
                                 digest.column().type()))).collect(Collectors.joining(", ")) + ")"), reading);
+    }
+
+    /** What refuses a JSON {@code file} of which no line has a member of one of {@code columns}' names: each is looked for
+     *  until a line has it, the first as a rule. */
+    private String named(List<SqlDdl.Column> columns, Delivered.Json file) {
+        String lines = "SELECT 1 FROM (SELECT CASE WHEN pg_input_is_valid(line, 'jsonb') THEN CAST(line AS JSONB) END AS j FROM "
+                + READ + " OFFSET 0) r WHERE jsonb_typeof(j) = 'object'";
+        Deleted deleted = file.deleted();
+        if (deleted != null) {
+            lines += " AND coalesce(j ->> " + literal(deleted.field()) + " NOT IN (" + deleted.values().stream().map(
+                    this::literal).collect(Collectors.joining(", ")) + "), true)";
+        }
+        StringBuilder named = new StringBuilder("SELECT CASE WHEN NOT EXISTS (").append(lines).append(") THEN NULL");
+        for (SqlDdl.Column c : columns) {
+            String lacks = lacks(file, c);
+            if (lacks != null) {
+                named.append(" WHEN NOT EXISTS (").append(lines).append(" AND jsonb_exists(j, ").append(literal(c.name()))
+                        .append(")) THEN ").append(lacks);
+            }
+        }
+        return named.append(" END").toString();
     }
 
     /** A JSON file's number as {@code c}'s whole one, where its {@code text} {@code writes} one: its value whole, however

@@ -187,8 +187,7 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
         said = refused("a name twice", () -> aColumnsNameTwice(database(), 1, "Parquet", "twice-nested"));
         assertTrue(said.contains("the file 'twice-nested.parquet' has two columns named N"), said);
         said = refused("a name its reader gives", this::aColumnNamedAsAReaderNamesAnother);
-        assertTrue(said.contains("the file 'renamed.parquet' has no column n_1 that holds a whole number, which the model"
-                + " declares"), said);
+        assertTrue(said.contains("the file 'renamed.parquet' has no column n_1: say that it may be missing"), said);
     }
 
     @Nested

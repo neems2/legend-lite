@@ -29,7 +29,7 @@ export interface RaiseForm {
   readonly slots: readonly string[];
   readonly shape: 'TEMPLATE' | 'FILE_SIZE';
   /** What goes on in spite of it, which the template says past its values, of the value `of`, from 0. */
-  readonly way?: 'MAY_BE_EMPTY' | 'REQUEST' | 'IGNORE_BARRIER';
+  readonly way?: 'MAY_BE_EMPTY' | 'MAY_BE_MISSING' | 'REQUEST' | 'IGNORE_BARRIER';
   readonly of?: number;
 }
 
@@ -250,6 +250,15 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
   ],
   FILES_ROWS_DIFFER: [
     { arity: 3, emptySlot: -1, template: 'the files of %1$s have %3$s rows, and %2$s were sent', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_COLUMN_MISSING: [
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\' has no column %2$s: say that it may be missing (%3$s)', slots: [], shape: 'TEMPLATE', way: 'MAY_BE_MISSING', of: 1 },
+  ],
+  FILE_COLUMN_NEEDED: [
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\' has no column %2$s, which the model says every row has', slots: [], shape: 'TEMPLATE' },
+  ],
+  REQUEST_READ_OTHERWISE: [
+    { arity: 1, emptySlot: -1, template: 'the request %1$s has landed, and the model reads more of its files\' columns now: to land them again, give them an id of their own (%2$s)', slots: [], shape: 'TEMPLATE', way: 'REQUEST', of: 0 },
   ],
   FILE_LANDED_ALREADY: [
     { arity: 2, emptySlot: -1, template: 'the file \'%1$s\' landed before, and %2$s only grows, so its rows would be there twice: to land it again, give it an id of its own (%3$s)', slots: [], shape: 'TEMPLATE', way: 'REQUEST', of: 1 },

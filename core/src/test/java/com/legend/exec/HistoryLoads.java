@@ -306,7 +306,8 @@ abstract class HistoryLoads {
 
         /** What the load of {@code file}, delivered as it is for {@code dataset}, says it did. */
         List<String> loadFile(String dataset, Path file) throws IOException {
-            return plannedFile(dataset, file).run(new RunControl());
+            // what of a Parquet file is not read is told where anything is
+            return plannedFile(dataset, file).run(new RunControl()).stream().map(row -> row.replaceFirst(",$", "")).toList();
         }
 
         /** {@link #load}, its datasets' files sent with {@code rows}. */
@@ -1897,15 +1898,15 @@ abstract class HistoryLoads {
         // columns the dataset has not, of a whole number and of a structure, and one named as a column of its is in
         // another case, after that column: none is read
         String landed = "SELECT count(*), count(n), min(id), max(id), max(i) FROM every WHERE lake_in_id = %d";
-        assertEquals(List.of("EVERY,3,false,3,3,0,0"), p.loadFile("EVERY", parquet("more")));
+        assertEquals(List.of("EVERY,3,false,3,3,0,0,EXTRA"), p.loadFile("EVERY", parquet("more")));
         assertEquals(List.of("3,2,a,c,0"), p.rows(landed.formatted(3)));
-        assertEquals(List.of("EVERY,4,false,3,3,0,0"), p.loadFile("EVERY", parquet("more-nested")));
+        assertEquals(List.of("EVERY,4,false,3,3,0,0,EXTRA"), p.loadFile("EVERY", parquet("more-nested")));
         assertEquals(List.of("3,2,a,c,0"), p.rows(landed.formatted(4)));
-        assertEquals(List.of("EVERY,5,false,3,3,0,0"), p.loadFile("EVERY", parquet("other-case-after")));
+        assertEquals(List.of("EVERY,5,false,3,3,0,0,id"), p.loadFile("EVERY", parquet("other-case-after")));
         assertEquals(List.of("3,2,a,c,0"), p.rows(landed.formatted(5)));
         // a column's name with a comma and a space in it, beside a column more whose name begins as another's does
         Project named = new Project(database, "t::Named", "Parquet", "[ NAMED( ID: BigInt[1], 'Last, First': BigInt ); ]");
-        assertEquals(List.of("NAMED,1,false,2,2,0,0"), named.loadFile("NAMED", parquet("comma")));
+        assertEquals(List.of("NAMED,1,false,2,2,0,0,\"ID, x\""), named.loadFile("NAMED", parquet("comma")));
         assertEquals(List.of("1,10", "2,20"), named.query("|#I{t::Named.NAMED}#->select(~[ID, 'Last, First'])"
                 + "->sort(~ID->ascending())").stream().skip(1).toList());
 
@@ -1934,8 +1935,8 @@ abstract class HistoryLoads {
         }
         Project p = new Project(database(), "t::Every", "Parquet", EVERY);
         Map<String, String> files = new LinkedHashMap<>();
-        files.put("missing", " has no column DAY that holds a date, which the model declares");
-        files.put("misspelt", " has no column DAY that holds a date, which the model declares");
+        files.put("missing", " has no column DAY: say that it may be missing (\"mayBeMissing\": [\"DAY\"])");
+        files.put("misspelt", " has no column DAY: say that it may be missing (\"mayBeMissing\": [\"DAY\"])");
         files.put("another-kind", " has no column N that holds a whole number, which the model declares");
         files.put("raw-bytes", " has no column ID that holds a text, which the model declares");
         files.put("no-type-text", " has no column DOC that holds a text, which the model declares");
@@ -1998,8 +1999,7 @@ abstract class HistoryLoads {
         assertEquals(ended, deltas.rows(kept.formatted("changed")));
         // the field that marks a row deleted under another name is a column the file has not
         String said = refused("a mark under another name", () -> deltas.loadFile("CHANGED", parquet("delta-misspelt")));
-        assertTrue(said.contains("the file 'delta-misspelt.parquet' has no column GONE that holds a text, which the model"
-                + " declares"), said);
+        assertTrue(said.contains("the file 'delta-misspelt.parquet' has no column GONE: say that it may be missing"), said);
         assertEquals(ended, deltas.rows(kept.formatted("changed")));
     }
 
@@ -2071,7 +2071,7 @@ abstract class HistoryLoads {
                 "c,,,,,,,,,,,,,,", "q,,-9223372036854775808,2147483647,1000,1,0.5,1000.0,12.35,-0.001,,,,false,"), p.query("|#I{t::Every.EVERY}#->extend(~px:x|$x.DOC->get('px')->to(@Float))->select(~[ID,"
                         + " 'Free Text', N, I, S, T, F, D, P, Q, AT, SEEN, DAY, OK, px])->sort(~ID->ascending())"));
         // lines that end as Windows ends them
-        assertEquals(List.of("EVERY,2,false,2,2,0,0"), p.load(null, "EVERY", "{\"ID\":\"d\"}\r\n{\"ID\":\"e\"}\r\n"));
+        assertEquals(List.of("EVERY,2,false,2,2,0,0"), p.load(null, "EVERY", NAMED + "\r\n{\"ID\":\"e\"}\r\n"));
         // a document of each kind; one written as null is none
         Project documents = new Project(database(), "t::Documents", "JSON", "[ DOCUMENTS( ID: BigInt[1], DOC: Variant ); ]");
         assertEquals(List.of("DOCUMENTS,1,false,6,6,0,0"), documents.load(null, "DOCUMENTS", "{\"ID\":1,\"DOC\":7}\n"
@@ -2093,6 +2093,10 @@ abstract class HistoryLoads {
                 "c,123456789012345678901.12,-0.00000000000000000025", "d,123456789012345678901.13,0.00000000000000000001",
                 "e,2.68,-2.67500000000000000000"), decimals(decimals));
     }
+
+    /** A line that names every column of {@link #EVERY}, and has a value of one. */
+    private static final String NAMED = "{\"ID\":\"z\"" + Stream.of("Free Text", "N", "I", "S", "T", "F", "D", "P", "Q", "AT", "SEEN",
+            "DAY", "OK", "DOC").map(c -> ",\"" + c + "\":null").collect(java.util.stream.Collectors.joining()) + "}";
 
     private static final String DECIMALS = "[ DECIMALS( ID: Varchar(3)[1], P: Decimal(38,2), M: Decimal(38,20) ); ]";
 
@@ -2146,7 +2150,7 @@ abstract class HistoryLoads {
         try (ExecutorService several = Executors.newFixedThreadPool(8)) {
             for (String file : files.keySet()) {
                 // after a line that is as its dataset is
-                Planned load = p.planned(null, "EVERY", "{\"ID\":\"z\"}\n" + file + "\n");
+                Planned load = p.planned(null, "EVERY", NAMED + "\n" + file + "\n");
                 loads.put(file, several.submit(() -> load.run(new RunControl())));
             }
         }
@@ -2185,7 +2189,9 @@ abstract class HistoryLoads {
         assertEquals(List.of("2,[B]"), deltas.rows("SELECT id, '[' || name || ']' FROM delta WHERE lake_out_id = 999999999"));
         assertEquals(List.of("1,[a],1,1", "2,[B],2,999999999", "2,[b],1,1"), deltas.rows("SELECT id, '[' || name || ']',"
                 + " lake_in_id, lake_out_id FROM delta ORDER BY id, name"));
-        assertEquals(List.of("DELTA,3,false,1,0,1,0"), deltas.load(null, "DELTA", "{\"ID\":2,\"V\":3,\"gone\":\"Y\"}\n"));
+        String renamed = "{\"ID\":2,\"V\":3,\"gone\":\"Y\"}\n";
+        assertTrue(refused("a mark under another name", () -> deltas.load(null, "DELTA", renamed)).contains("has no column NAME:"));
+        assertEquals(List.of("DELTA,3,false,1,0,1,0"), deltas.loadLacking(Set.of("NAME"), null, "DELTA", renamed));
         assertEquals(List.of("2,none,3"), deltas.rows("SELECT id, COALESCE(name, 'none'), v FROM delta WHERE lake_out_id ="
                 + " 999999999"));
         Project required = new Project(database, "t::Marked", "Delta<JSON> deleteIndicator=DeleteIndicator(deleteField='GONE',"
@@ -2211,7 +2217,7 @@ abstract class HistoryLoads {
     /** Lines with two members of one name, a column's and no column's: a reader that would take one of the two is not
      *  asked, and one that refuses such a line says so in its own words. */
     static final List<String> JSON_NAMES_TWICE = List.of("{\"ID\":\"a\",\"N\":1,\"N\":2}\n",
-            "{\"ID\":\"a\",\"MORE\":1,\"MORE\":1}\n");
+            "{\"ID\":\"a\",\"N\":1,\"MORE\":1,\"MORE\":1}\n");
 
     /** A line whose own names are each once, with a name twice inside a member that is not read: a reader of the whole
      *  line refuses it, and one that is asked the line's own names lands it. */

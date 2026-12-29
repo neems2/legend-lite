@@ -198,24 +198,33 @@ class DuckDbBatchLanding extends LandingInSteps {
                 + " SELECT * FROM read_parquet(?))) SELECT CASE");
         for (SqlDdl.Column c : columns) {
             Held held = Held.of(c);
-            check.append(" WHEN NOT EXISTS (SELECT 1 FROM f WHERE name = ").append(literal(c.name()))
-                    .append(" AND regexp_full_match(type, ").append(literal(types(held))).append(")) THEN ")
-                    .append(raise(RaiseKind.FILE_NOT_AS_DECLARED, file.name(), c.name(), held.words));
+            boolean mayLack = lacks(file, c) == null;
+            check.append(mayLack ? " WHEN EXISTS (" : " WHEN NOT EXISTS (").append("SELECT 1 FROM f WHERE name = ").append(
+                    literal(c.name())).append(mayLack ? " AND NOT" : " AND").append(" regexp_full_match(type, ").append(
+                            literal(types(held))).append(")) THEN ").append(raise(RaiseKind.FILE_NOT_AS_DECLARED, file.name(), c.name(), held.words));
         }
         check.append(" ELSE NULL END");
         // the schema's elements come each before what it holds, with how many it holds: a column of the file itself is
         // one that nothing before it is still waiting for, so the count of those waited for is lower than it ever was
-        StringBuilder own = new StringBuilder("WITH s AS (SELECT name, column_id AS i, coalesce(num_children, 0) - 1 AS d FROM"
+        String itsOwn = "WITH s AS (SELECT name, column_id AS i, coalesce(num_children, 0) - 1 AS d FROM"
                 + " parquet_schema(?) WHERE column_id > 0), p AS (SELECT name, i, coalesce(sum(d) OVER (ORDER BY i ROWS BETWEEN"
-                + " UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS waited FROM s), f AS (SELECT name, count(*) AS n FROM (SELECT"
-                + " name, waited, min(waited) OVER (ORDER BY i ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS least FROM"
-                + " p) WHERE least IS NULL OR waited < least GROUP BY name) SELECT CASE");
+                + " UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS waited FROM s), f AS (SELECT name, count(*) AS n, min(i) AS i FROM (SELECT"
+                + " name, i, waited, min(waited) OVER (ORDER BY i ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS least FROM"
+                + " p) WHERE least IS NULL OR waited < least GROUP BY name) SELECT ";
+        StringBuilder own = new StringBuilder(itsOwn).append("CASE");
         for (SqlDdl.Column c : columns) {
             String named = "(SELECT n FROM f WHERE name = " + literal(c.name()) + ")";
             own.append(" WHEN ").append(named).append(" > 1 THEN ")
-                    .append(raise(RaiseKind.FILE_COLUMN_TWICE, file.name(), c.name()))
-                    .append(" WHEN ").append(named).append(" IS NULL THEN ")
-                    .append(raise(RaiseKind.FILE_NOT_AS_DECLARED, file.name(), c.name(), Held.of(c).words));
+                    .append(raise(RaiseKind.FILE_COLUMN_TWICE, file.name(), c.name()));
+            String lacks = lacks(file, c);
+            if (lacks != null) {
+                own.append(" WHEN ").append(named).append(" IS NULL THEN ").append(lacks);
+            } else {
+                // its reader has another name for it then, and would find none
+                own.append(" WHEN EXISTS (SELECT 1 FROM f AS its JOIN f AS other ON lower(other.name) = lower(its.name) AND other.i"
+                        + " < its.i WHERE its.name = ").append(literal(c.name())).append(") THEN ").append(raise(
+                                RaiseKind.FILE_NOT_AS_DECLARED, file.name(), c.name(), Held.of(c).words));
+            }
         }
         own.append(" ELSE NULL END");
         List<String> values = new ArrayList<>();
@@ -249,8 +258,28 @@ class DuckDbBatchLanding extends LandingInSteps {
             }
             values.add(value + " AS " + name(c));
         }
-        return new ArrayList<>(List.of(check.toString(), own.toString(), "SELECT " + String.join(", ", values)
-                + " FROM read_parquet(?)"));
+        String unread = "INSERT INTO " + named(file.unread().table()) + " " + itsOwn + "name, " + file.unread().place()
+                + ", i FROM f WHERE name NOT IN (" + columns.stream().map(c -> literal(c.name())).collect(Collectors.joining(
+                        ", ")) + ")";
+        List<SqlDdl.Column> absent = columns.stream().filter(c -> lacks(file, c) == null).toList();
+        // a column that is not there reads as one that has no value, of a type that leaves the file's own as it is
+        String from = absent.isEmpty() ? "read_parquet(?)" : "(SELECT * FROM read_parquet(?) UNION ALL BY NAME SELECT "
+                + absent.stream().map(c -> "CAST(NULL AS " + narrowest(Held.of(c)) + ") AS " + name(c)).collect(
+                        Collectors.joining(", ")) + " WHERE false)";
+        return new ArrayList<>(List.of(own.toString(), check.toString(), unread, "SELECT " + String.join(", ", values)
+                + " FROM " + from));
+    }
+
+    /** The type that any of a kind takes in and stays what it is. */
+    private static String narrowest(Held held) {
+        return switch (held) {
+            case WHOLE, DECIMAL -> "TINYINT";
+            case FLOATING -> "FLOAT";
+            case TRUTH -> "BOOLEAN";
+            case DAY -> "DATE";
+            case TIME -> "TIMESTAMP";
+            case TEXT -> "VARCHAR";
+        };
     }
 
     /** The kinds its JSON functions find a number to be: a whole one that 64 bits hold, and any other. */
@@ -358,7 +387,20 @@ class DuckDbBatchLanding extends LandingInSteps {
             shape.add(quoted(c.name()) + ":" + quoted(type));
         }
         String paths = columns.stream().map(c -> literal("$." + quoted(c.name()))).collect(Collectors.joining(", "));
-        return new ArrayList<>(List.of("SELECT " + String.join(", ", values) + " FROM (SELECT __line, json_type(__line) AS"
+        String lines = " FROM read_csv(?, header = false" + options(LINES) + "'line': 'VARCHAR'})";
+        StringBuilder named = new StringBuilder("SELECT CASE WHEN count(*) = 0 THEN NULL");
+        for (int i = 0; i < columns.size(); i++) {
+            String lacks = lacks(file, columns.get(i));
+            if (lacks != null) {
+                named.append(" WHEN NOT bool_or(t[").append(i + 1).append("] IS NOT NULL) THEN ").append(lacks);
+            }
+        }
+        Deleted deleted = file.deleted();
+        named.append(" END FROM (SELECT json_type(line, [").append(paths).append("]) AS t").append(lines).append(
+                " WHERE json_valid(line) AND json_type(line) = 'OBJECT'").append(deleted == null ? "" : " AND coalesce(json_extract_string(line, " + literal(
+                        "$." + quoted(deleted.field())) + ") NOT IN (" + deleted.values().stream().map(this::literal).collect(
+                                Collectors.joining(", ")) + "), true)").append(")");
+        return new ArrayList<>(List.of(named.toString(), "SELECT " + String.join(", ", values) + " FROM (SELECT __line, json_type(__line) AS"
                 + " __kind, json_type(__line, [" + paths + "]) AS __t, json_transform(__line, " + literal("{"
                         + String.join(",", shape) + "}") + ") AS __v, len(json_keys(__line)) <> list_unique(json_keys("
                 + "__line)) AS __twice"

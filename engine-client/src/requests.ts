@@ -176,23 +176,26 @@ export type BatchAttributes = Readonly<Record<string, unknown>>;
  * files, all of a delivery's, one or more for each dataset, a refresh of its views, or a deploy of the access points. A file is said by its name, its size and its SHA-256:
  * the planner reads none. Or by its address, where the deployment's database reads it by itself (a Snowflake one, from a
  * path on a stage or a public s3:// address), with its SHA-256 where the caller has read it; and `sent` where the caller
- * put it there for this load alone, its lines checked: the load takes it away as it ends.
+ * put it there for this load alone, its lines checked: the load takes it away as it ends. `firstLine` is
+ * the file's own, without its end, by which a CSV one is read by its columns' names; without it, in its model's order.
  */
 export type DeploymentCommand =
   | {
     readonly load: {
       readonly ingest: string;
       readonly files: readonly (
-        | { readonly dataset: string; readonly name: string; readonly size: number; readonly digest: string }
+        | { readonly dataset: string; readonly name: string; readonly size: number; readonly digest: string; readonly firstLine?: string }
         | { readonly dataset: string; readonly address: string; readonly digest?: string }
-        | { readonly dataset: string; readonly address: string; readonly digest: string; readonly sent: true }
+        | { readonly dataset: string; readonly address: string; readonly digest: string; readonly sent: true; readonly firstLine?: string }
         /** One sent as a statement's text, written into `folder`, a name that no other sending has. */
-        | { readonly dataset: string; readonly name: string; readonly size: number; readonly digest: string; readonly folder: string }
+        | { readonly dataset: string; readonly name: string; readonly size: number; readonly digest: string; readonly folder: string; readonly firstLine?: string }
       )[];
       /** How many rows a dataset's files were sent with, all together, where the sender says it: any other number is refused. */
       readonly rows?: Readonly<Record<string, number>>;
       /** The datasets whose files may have no rows, or whose snapshot fewer than their ingest keeps. */
       readonly mayBeEmpty?: readonly string[];
+      /** The columns that a file may lack, which is then empty in each of its rows. */
+      readonly mayBeMissing?: readonly string[];
       /** The delivery's id: made of its files' digests where none is said, and needed where one has none. */
       readonly request?: string;
       readonly attributes?: BatchAttributes;

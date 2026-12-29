@@ -97,6 +97,7 @@ export interface RaiseSiteFacts {
 /** What goes on in spite of a refusal, as a command's document has it (error.Way.member). */
 const WAYS: Readonly<Record<NonNullable<RaiseForm['way']>, (of: string) => string>> = {
   MAY_BE_EMPTY: (of) => `"mayBeEmpty": ["${of}"]`,
+  MAY_BE_MISSING: (of) => `"mayBeMissing": ["${of.replaceAll(', ', '", "')}"]`,
   REQUEST: () => '"request"',
   IGNORE_BARRIER: () => '"barrier": "ignore"',
 };

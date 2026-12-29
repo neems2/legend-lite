@@ -50,7 +50,7 @@ describe("a deployment's commands through lite's server", () => {
     assert.deepEqual(asked.map((a) => `${a.method} ${a.to}`), [`PUT deployment/files/${digest}`, 'POST deployment/run']);
     assert.deepEqual(asked[0]!.body, bytes);
     assert.deepEqual(JSON.parse(String(asked[1]!.body)), { model: MODEL, deployment: 'feed::D',
-      command: { load: { ingest: 'feed::Stock', files: [{ dataset: 'STOCK', name: 'stock.csv', size: bytes.length, digest }] } } });
+      command: { load: { ingest: 'feed::Stock', files: [{ dataset: 'STOCK', name: 'stock.csv', size: bytes.length, digest, firstLine: 'ID,N' }] } } });
     assert.deepEqual(answer.columns.map((c) => c.name), Object.keys(ROW));
     assert.deepEqual(answer.rows, [Object.values(ROW)]);
     const [held] = answer.next;

@@ -132,6 +132,7 @@ class TheSharedCases(OnAFile):
             handed = {f["dataset"]: f["handed"] for f in asked["files"] if "handed" in f}
             more = {"request": asked.get("request"), "may_be_empty": asked.get("mayBeEmpty", [])}
             more |= {"attributes": asked.get("attributes"), "rows": asked.get("rows")}
+            more |= {"may_be_missing": asked.get("mayBeMissing", [])}
             # a dataset's one file is given as itself
             files = {dataset: its if len(its) > 1 else its[0] for dataset, its in files.items()}
             rows = (

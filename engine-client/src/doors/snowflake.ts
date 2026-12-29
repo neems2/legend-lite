@@ -18,7 +18,7 @@ import { ownId, snowflakeRows, type SnowflakeAsk } from '../snowflake.ts';
 import type { SnowflakePerson, SnowflakeToken } from '../snowflake-person.ts';
 import { exactCells } from '../exact-cells.ts';
 import { commandRun, type RunAnswer } from './command-run.ts';
-import { heldFile, type HeldFile, type PageFile, type PagePlanner } from './deployment.ts';
+import { heldFile, saidFile, type HeldFile, type PageFile, type PagePlanner } from './deployment.ts';
 import { outcomeUnknown, type LiteRuns } from './runs.ts';
 
 export type { SignInAsked, SnowflakePerson, SnowflakeToken } from '../snowflake-person.ts';
@@ -126,10 +126,10 @@ async function chosen(on: PageSnowflake, given: PageFile): Promise<Chosen> {
   const file = await heldFile(given);
   const { dataset, name, size, digest } = file;
   // one of no bytes is not read, and Snowflake could write none of a text
-  if (size === 0) return { ...file, said: { dataset, name, size, digest } };
-  if (on.link === undefined) return { ...file, said: { dataset, name, size, digest, folder: ownId() } };
+  if (size === 0) return { ...file, said: saidFile(file) };
+  if (on.link === undefined) return { ...file, said: { ...saidFile(file), folder: ownId() } };
   const to = await on.link({ name, size, digest });
-  return { ...file, to, said: { dataset, address: to.address, digest, sent: true } };
+  return { ...file, to, said: { dataset, address: to.address, digest, sent: true, ...(file.firstLine !== undefined && { firstLine: file.firstLine }) } };
 }
 
 const notLoaded = (name: string, why: string, cause?: unknown): Error => new Error(`the file '${name}' was not loaded: ${why}`, { cause });

@@ -151,8 +151,12 @@ class HistoryLoadsPostgresTest extends HistoryLoads {
     }
 
     @Test
-    void itsReaderRefusesTheReadersOwn() {
+    void itsReaderRefusesTheReadersOwn() throws Exception {
         for (String file : READERS_OWN.keySet()) {
+            if (file.startsWith("\uFEFF")) {
+                assertEquals(READERS_OWN.get(file), readersOwn(file), "its first line is left out, its mark with it");
+                continue;
+            }
             String said = String.valueOf(assertThrows(DataError.class, () -> readersOwn(file), file).getMessage());
             assertTrue(said.startsWith("the file 'T-"), said);
         }

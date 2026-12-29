@@ -353,8 +353,7 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
         assertEquals(List.of("3,3,3"), aColumnsNameTwice(database, 1, "Parquet(useVectorizedScanner=false)", "twice"));
         // no name of its reader's own making: the column the dataset names is not in the file
         String said = refused("a name another reader gives", this::aColumnNamedAsAReaderNamesAnother);
-        assertTrue(said.contains("the file 'renamed.parquet' has no column n_1 that holds a whole number, which the model"
-                + " declares"), said);
+        assertTrue(said.contains("the file 'renamed.parquet' has no column n_1: say that it may be missing"), said);
     }
 
     /** A table its owner has given a cluster key takes what another does, and refuses what it does. */
