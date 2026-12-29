@@ -183,7 +183,10 @@ export function tableShelf(elements: readonly unknown[], tables: readonly Projec
       const at = runs(id);
       return { id, title: titled(id, at), ...(at.why === undefined ? {} : { why: at.why }) };
     }),
-    at: (place) => tables.filter((t) => t.on.length === 0 || (place !== undefined && t.on.includes(place))).flatMap((t) => [offer(t), ...(t.asOf.length === 0 ? [] : [offer(t, t.asOf)])]),
+    at: (place) => tables.filter((t) => t.on.length === 0 || (place !== undefined && t.on.includes(place))).flatMap((t) => {
+      const asOf = place === undefined ? undefined : t.asOf[place];
+      return [offer(t), ...(asOf === undefined ? [] : [offer(t, asOf)])];
+    }),
   };
 }
 

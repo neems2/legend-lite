@@ -126,8 +126,8 @@ export interface ProjectTable {
   readonly view: boolean;
   /** Its rows say the days they hold for: a query may ask it for one. */
   readonly businessDates: boolean;
-  /** The dates an access point may be asked as of, by the names its second form gives them. */
-  readonly asOf: readonly string[];
+  /** The dates an access point may be asked as of on each deployment that has its past, by the names its second form gives them. */
+  readonly asOf: Readonly<Record<string, readonly string[]>>;
   /** The deployments a query on it runs on. */
   readonly on: readonly string[];
   /** Why there is none; null where there is one. */

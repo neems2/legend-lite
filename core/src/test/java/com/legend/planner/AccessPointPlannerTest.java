@@ -461,6 +461,51 @@ class AccessPointPlannerTest {
     private static final java.util.regex.Pattern READS_TRADES = java.util.regex.Pattern.compile(
             "(?i)\\b(FROM|JOIN|INTO|UPDATE|USING) (\\S+\\.)?[\"`]?TRADE\\b");
 
+    /** A page offers the past of an access point where a deploy makes one, asked for the same dates, and one access point that
+     *  a deploy refuses costs no other its place in the list. */
+    @Test
+    void aPageOffersThePastThatADeployMakes() {
+        String now = "LH(|#I{t::Trades.TRADE}#->latest()->select(~[ID, QTY])), ";
+        // 62 bytes long, which every database here keeps
+        String longest = "a_name_that_leaves_no_room_for_what_is_put_after_it_in_here_as";
+        String points = "now: " + now + "kept: " + now + "kept_as_of: " + now + longest + ": " + now
+                + "asked: LH(KNOWN_AT: Integer[1]|#I{t::Trades.TRADE}#->latest()->filter(t|$t.ID > $KNOWN_AT)),"
+                + " on: LH(true_on: Integer[1]|#I{t::Trades.TRADE}#->latest()->filter(t|$t.ID > $true_on)),"
+                + " todays: LH(|#I{t::Trades.TRADE}#->latest()->filter(t|$t.DAY == today()))";
+        List<String> known = List.of("known_at");
+        for (String history : List.of(FILE, SERVER, ACCOUNT)) {
+            ModelContext ctx = model(history, points);
+            Map<String, List<String>> offered = offered(ctx);
+            Map<String, List<String>> made = new java.util.LinkedHashMap<>(Map.of("now", known, "kept_as_of", known, "on", known));
+            if (!history.equals(SERVER)) {
+                made.put(longest, known);
+            }
+            assertEquals(made, offered, history);
+            String answer = statements(AccessPointPlanner.deploy(ctx, "t::On")).getLast().replace("\"", "");
+            for (String id : List.of("now", "kept", "kept_as_of", longest, "asked", "on", "todays")) {
+                assertEquals(offered.containsKey(id), java.util.regex.Pattern.compile("'t::Desk\\." + id + "' AS access_point, '[^']*' AS name,"
+                        + " '[a-z]*' AS kind, '(?!none: )").matcher(answer).find(), id + " in " + answer);
+            }
+        }
+        String refused = ", twice: LH(|#I{t::Trades.TRADE}#->latest()->select(~[ID, QTY])->extend(~id: t|1)), later: LH(|"
+                + "#I{t::Trades.TRADE}#->latest()->filter(t|$t.SEEN < %2026-11-10)), many: LH(|#I{t::Trades.TRADE}#->latest()->size())";
+        ModelContext some = model(SERVER, "now: " + now.substring(0, now.length() - 2) + refused);
+        assertThrows(RuntimeException.class, () -> AccessPointPlanner.deploy(some, "t::On"));
+        assertEquals(Map.of("now", known), offered(some));
+    }
+
+    /** The dates that a page may ask each access point as of on the deployment {@code t::On}, of those that have a past. */
+    private static Map<String, List<String>> offered(ModelContext ctx) {
+        Map<String, List<String>> offered = new java.util.LinkedHashMap<>();
+        for (DeploymentPlanner.Table t : DeploymentPlanner.tables(ctx)) {
+            List<String> dates = t.asOf().get("t::On");
+            if (dates != null) {
+                offered.put(t.name(), dates);
+            }
+        }
+        return offered;
+    }
+
     /** The plan checks each name before it makes any, and answers last: what is made, what is left out, and what an
      *  earlier deploy left that the model no longer has. */
     @Test

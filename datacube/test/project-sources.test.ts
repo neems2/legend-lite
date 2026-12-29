@@ -253,8 +253,7 @@ RelationalDatabaseConnection t::Lake { store: t::Store; type: DuckDB; specificat
     }
   });
 
-  it('an access point whose rows are kept as they were known is offered as of a time and a day too, and opens as it is now as before', async () => {
-    const dated = `###Lakehouse
+  const desk = (points: string): string => `###Lakehouse
 Ingest t::Positions Delta<CSV> businessTemporalField=AS_OF writeMode=BatchMilestonedBusinessTemporal
 [ POSITION( ID: Varchar(12)[1], AS_OF: StrictDate[1], QTY: Int ) pk=[ ID ]; ]
 Ingest t::Plain Delta<CSV> writeMode=BatchMilestoned [ PLAIN( ID: Varchar(12)[1] ) pk=[ ID ]; ]
@@ -263,9 +262,7 @@ Deployment t::Kept { deploys: [ t::Positions, t::Plain, t::Desk ]; history: t::L
 DataProduct t::Desk
 {
   accessPoints: [ all [
-    now: LH(|#I{t::Plain.PLAIN}#->latest()),
-    held: LH({least: Integer[1]|#I{t::Positions.POSITION}#->asOf(%latest)->select(~[ID, QTY])->filter(r|$r.QTY >= $least)}),
-    today: LH(|#I{t::Plain.PLAIN}#->latest()->filter(r|today() > %2026-12-01))
+    ${points}
   ] ]
 }
 ###Relational
@@ -273,6 +270,11 @@ Database t::Store ( )
 ###Connection
 RelationalDatabaseConnection t::Lake { store: t::Store; type: Postgres; specification: Static { name: 'lake'; host: 'localhost'; port: 5432; }; auth: Test; }
 `;
+
+  it('an access point whose rows are kept as they were known is offered as of a time and a day too, and opens as it is now as before', async () => {
+    const dated = desk(`now: LH(|#I{t::Plain.PLAIN}#->latest()),
+    held: LH({least: Integer[1]|#I{t::Positions.POSITION}#->asOf(%latest)->select(~[ID, QTY])->filter(r|$r.QTY >= $least)}),
+    today: LH(|#I{t::Plain.PLAIN}#->latest()->filter(r|today() > %2026-12-01))`);
     const offers = tableShelf(await planner.modelElements(dated), await planner.tables(dated)).at('t::Kept');
     assert.deepEqual(offers.filter((o) => o.of === 't::Desk').map((o) => o.name), ['now', 'now_as_of', 'held', 'held_as_of', 'today']);
     assert.deepEqual([named(offers, 'now').asks, named(offers, 'held').asks], [[], [{ name: 'least', type: 'Integer', value: '' }]]);
@@ -291,6 +293,14 @@ RelationalDatabaseConnection t::Lake { store: t::Store; type: Postgres; specific
       const read = await planner.parse(q.content);
       assert.deepEqual((await sourceColumns(plannerFor(dated, 't::Kept'), read.body[0]!)).map((c) => c.name).slice(0, 1), ['ID'], content);
     }
+  });
+
+  it('the past of an access point is offered once, and only where its deploy makes one', async () => {
+    const now = 'LH(|#I{t::Plain.PLAIN}#->latest())';
+    const long = `a_name_as_long_as_postgres_keeps${'_'.repeat(30)}`;
+    const model = desk(`kept: ${now}, kept_as_of: ${now}, taken: LH({known_at: String[1]|#I{t::Plain.PLAIN}#->latest()->filter(r|$r.ID != $known_at)}), ${long}: ${now}`);
+    const names = tableShelf(await planner.modelElements(model), await planner.tables(model)).at('t::Kept').filter((o) => o.of === 't::Desk').map((o) => o.name);
+    assert.deepEqual(names, ['kept', 'kept_as_of', 'kept_as_of_as_of', 'taken', long]);
   });
 
   it('a saved query over a table is refused by a host that reads no deployment', async () => {
@@ -336,7 +346,7 @@ describe('the deployment a query over a table runs on', () => {
     const read = (elements: unknown[], names: string[]) => ({
       parse: () => Promise.reject(new Error('unasked')), tsItem: () => Promise.reject(new Error('unasked')), elements: async () => elements,
       roads: { legendLite: '', warehouse: '', by: {}, signIn: {} },
-      project: { mapped: async () => [], tables: async () => [{ of: 't::Feed', name: 'ORDERS', accessPoint: false, view: false, businessDates: false, asOf: [], on: names, why: null }] },
+      project: { mapped: async () => [], tables: async () => [{ of: 't::Feed', name: 'ORDERS', accessPoint: false, view: false, businessDates: false, asOf: {}, on: names, why: null }] },
     });
     const asks = () => assert.fail('a window was opened') as never;
     const [dev, prod, more] = [on('Dev', 'Duck', 'DuckDB'), on('Prod', 'Pg', 'Postgres'), on('More', 'Pg2', 'Postgres')];
