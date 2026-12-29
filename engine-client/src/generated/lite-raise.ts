@@ -251,16 +251,16 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
     { arity: 2, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s, and a view or a function of that name is there that legend-lite did not deploy for it: it is left as it was', slots: [], shape: 'TEMPLATE' },
   ],
   DEPLOYED_KIND_CHANGED: [
-    { arity: 4, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s, a %3$s, and would be a %4$s: a deployed data product only gains columns, after its last, so leave this one as it is and make the change in a new access point beside it', slots: [], shape: 'TEMPLATE' },
+    { arity: 5, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s, a %4$s, and would be a %5$s: a deployed data product only gains columns, after its last, so leave this one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again: whoever reads it loses it', slots: [], shape: 'TEMPLATE' },
   ],
   DEPLOYED_PARAMETERS_CHANGED: [
-    { arity: 2, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s with other parameters: a deployed data product only gains columns, after its last, so leave this one as it is and make the change in a new access point beside it', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s with other parameters: a deployed data product only gains columns, after its last, so leave this one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again: whoever reads it loses it', slots: [], shape: 'TEMPLATE' },
   ],
   DEPLOYED_COLUMN_CHANGED: [
-    { arity: 3, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s with a column of another name or type where %3$s is now: a deployed data product only gains columns, after its last, so leave this one as it is and make the change in a new access point beside it', slots: [], shape: 'TEMPLATE' },
+    { arity: 4, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s with a column of another name or type where %4$s is now: a deployed data product only gains columns, after its last, so leave this one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again: whoever reads it loses it', slots: [], shape: 'TEMPLATE' },
   ],
   DEPLOYED_COLUMN_LOST: [
-    { arity: 2, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s with more columns: a deployed data product only gains columns, after its last, so leave this one as it is and make the change in a new access point beside it', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s with more columns: a deployed data product only gains columns, after its last, so leave this one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again: whoever reads it loses it', slots: [], shape: 'TEMPLATE' },
   ],
   DEPLOYED_FORM_OLD: [
     { arity: 2, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s by an earlier legend-lite, in a form that the database turns into no other: drop that function by hand, once, and deploy again', slots: [], shape: 'TEMPLATE' },

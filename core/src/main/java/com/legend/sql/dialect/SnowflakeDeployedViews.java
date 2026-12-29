@@ -3,6 +3,7 @@
 
 package com.legend.sql.dialect;
 
+import com.legend.base.Nullable;
 import com.legend.sql.DialectCapability;
 import com.legend.sql.RaiseKind;
 import com.legend.sql.SqlDdl;
@@ -266,6 +267,11 @@ final class SnowflakeDeployedViews extends DeployedViews {
                 + " AS SELECT " + dialect.newWriter().expr(SqlExpr.Call.of(SqlFn.CURRENT_USER_FN), 0).text() + " AS \"WHO\""
                 + " ->> SELECT \"WHO\" FROM " + probe + " ->> DROP VIEW " + probe + " ->> SELECT CASE WHEN \"WHO\" IS NULL THEN "
                 + untold(asking) + " ELSE NULL END FROM $2", schema), List.of())));
+    }
+
+    @Override
+    String dropped(Made made, @Nullable String called) {
+        return "DROP FUNCTION " + (called == null ? named(made) + "(<the types of the parameters it has there>)" : called);
     }
 
     @Override

@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -1402,15 +1403,54 @@ abstract class DeployedAccessPoints {
             String its = change.getKey().substring(0, 1);
             Project changed = new Project(database, "before: LH(|" + TRADE + "->select(~[ID])), " + (its.equals("v")
                     ? change.getKey() + ", " + CALLED : KEPT + ", " + change.getKey()));
+            String said = String.valueOf(assertThrows(DataError.class, changed::deploy, change.getKey()).getMessage());
             assertEquals(("the access point " + p.point(its) + " is deployed as " + p.deployed(its) + change.getValue()
                     + ": a deployed data product only gains columns, after its last, so leave this one as it is and make the change"
-                    + " in a new access point beside it").toLowerCase(Locale.ROOT), String.valueOf(assertThrows(DataError.class,
-                            changed::deploy, change.getKey()).getMessage()).toLowerCase(Locale.ROOT), change.getKey());
+                    + " in a new access point beside it, or, if nobody uses it yet, have " + droppedBy(said) + " run and deploy"
+                    + " again: whoever reads it loses it").toLowerCase(Locale.ROOT), said.toLowerCase(Locale.ROOT), change.getKey());
             assertEquals(List.of("1,XLON,1.5000", "2,XNYS,2.2500", "3,,3.0000"), p.read(UTC, "ID, VENUE, PX", p.deployed("v")));
             assertEquals(List.of("1,XLON,1.5000"), p.read(UTC, "ID, VENUE, PX", called(p.deployed("f"), "1",
                     "DATE '2026-01-01'")));
             assertThrows(DataError.class, () -> p.read(UTC, "ID", p.deployed("before")), change.getKey());
         }
+    }
+
+    /** The statements that a refused change says to have run. */
+    static String droppedBy(String refusal) {
+        String from = refusal.substring(refusal.indexOf(", have ") + ", have ".length());
+        return from.substring(0, from.indexOf(" run and deploy again"));
+    }
+
+    /** What nobody uses yet is made anew by what its refusal says: that run as it is written, a deploy makes the model's. Only
+     *  where a function there takes other parameters does one who runs it look up theirs, on a database that asks for them. */
+    @Test
+    void whatNobodyUsesIsTakenAwayAsTheRefusalSays_andDeployedAnew() throws Exception {
+        Db database = database();
+        String filtered = "LH({n: Integer[1], since: StrictDate[1]|" + TRADE + "->filter(t|($t.ID <= $n) && ($t.DAY >= $since))";
+        String view = "LH(|" + TRADE + "->select(~[ID, VENUE, PX]))";
+        String function = filtered + "->select(~[ID, VENUE, PX])})";
+        Project p = new Project(database, "fewer: " + view + ", moved: " + view + ", to_function: " + view + ", fewer_called: "
+                + function + ", other_called: " + function + ", to_view: " + function);
+        p.load(TRADES);
+        p.deploy();
+        String less = "LH(|" + TRADE + "->select(~[ID, VENUE]))";
+        Project changed = new Project(database, "fewer: " + less + ", moved: LH(|" + TRADE + "->select(~[VENUE, ID, PX])), to_function: "
+                + function + ", fewer_called: " + filtered + "->select(~[ID, VENUE])}), other_called: LH(n: Integer[1]|" + TRADE
+                + "->filter(t|$t.ID <= $n)->select(~[ID, VENUE, PX])), to_view: " + less);
+        List<String> refused = new ArrayList<>();
+        for (String point : List.of("fewer", "moved", "to_function", "fewer_called", "other_called", "to_view")) {
+            String said = String.valueOf(assertThrows(DataError.class, changed::deploy, point).getMessage());
+            assertTrue(said.contains(p.point(point) + " is deployed as "), point + " in: " + said);
+            refused.add(droppedBy(said));
+            changed.change(droppedBy(said).replaceAll("<.*>", "NUMBER, DATE").split("; "));
+        }
+        assertEquals(6, changed.deploy().size(), refused.toString());
+        assertEquals(List.of("1,XLON", "2,XNYS", "3,"), p.read(UTC, "ID, VENUE", p.deployed("fewer")));
+        assertEquals(List.of("1,XLON", "2,XNYS", "3,"), p.read(UTC, "ID, VENUE", p.deployed("moved")));
+        assertEquals(List.of("1,XLON"), p.read(UTC, "ID, VENUE", called(p.deployed("to_function"), "1", "DATE '2026-01-01'")));
+        assertEquals(List.of("1,XLON"), p.read(UTC, "ID, VENUE", called(p.deployed("fewer_called"), "1", "DATE '2026-01-01'")));
+        assertEquals(List.of("1,XLON"), p.read(UTC, "ID, VENUE", called(p.deployed("other_called"), "1")));
+        assertEquals(List.of("1,XLON", "2,XNYS", "3,"), p.read(UTC, "ID, VENUE", p.deployed("to_view")));
     }
 
     /** A table that holds rows is given a new column with the view and the function that read it, whoever reads them still

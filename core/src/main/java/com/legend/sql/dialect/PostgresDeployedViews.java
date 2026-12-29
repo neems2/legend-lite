@@ -3,6 +3,7 @@
 
 package com.legend.sql.dialect;
 
+import com.legend.base.Nullable;
 import com.legend.sql.DialectCapability;
 import com.legend.sql.RaiseKind;
 import com.legend.sql.SqlDdl;
@@ -11,7 +12,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -69,7 +69,9 @@ final class PostgresDeployedViews extends DeployedViews {
                     + ")", parameters == null ? "NULL" : names(parameters.stream().map(SqlDdl.Parameter::name))));
         }
         for (Made m : functions) {
-            its.add(new Its(m.path(), held(m.schema()) + "." + held(Postgres.beside(m.name())), "view", m.text().answers()));
+            String beside = besideDropped(m);
+            its.add(new Its(m.path(), held(m.schema()) + "." + held(Postgres.beside(m.name())), "view", m.text().answers(), beside,
+                    beside, beside));
             rows.add(row(rows.size(), m, Postgres.beside(m.name()), "view", "NULL", "NULL"));
         }
         List<RenderedStatement> asked = new ArrayList<>();
@@ -109,10 +111,15 @@ final class PostgresDeployedViews extends DeployedViews {
         return "ARRAY[" + names.map(n -> literal(held(n))).collect(Collectors.joining(", ")) + "]";
     }
 
-    /** The function {@code made} as Postgres tells it from others of its name: by its parameters' types. */
-    private String called(Made made) {
-        return named(made) + "(" + Objects.requireNonNull(made.parameters()).stream().map(p -> dialect.argumentType(p.type()))
-                .collect(Collectors.joining(", ")) + ")";
+    /** {@inheritDoc} A function's name alone is enough here where one has it; the view beside it goes last, since the
+     *  function returns its rows. */
+    @Override
+    String dropped(Made made, @Nullable String called) {
+        return "DROP FUNCTION " + (called == null ? named(made) : called) + "; " + besideDropped(made);
+    }
+
+    private String besideDropped(Made made) {
+        return "DROP VIEW " + dialect.keptName(made.schema(), Postgres.beside(made.name()));
     }
 
     @Override

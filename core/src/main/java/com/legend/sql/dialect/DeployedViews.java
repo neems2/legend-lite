@@ -180,12 +180,33 @@ public abstract class DeployedViews {
         }
     }
 
-    /** One of a name a deploy makes, as a refusal says it: its access point's path, its name, its kind and its columns. */
-    record Its(String path, String name, String kind, List<String> columns) {
+    /** One of a name a deploy makes, as a refusal says it: its access point's path, its name, its kind and its columns, and
+     *  what takes away the one that is there: of its kind and its parameters, of the other kind, and of other parameters. */
+    record Its(String path, String name, String kind, List<String> columns, String dropped, String otherDropped,
+            String calledOtherwiseDropped) {
     }
 
     final List<Its> its(List<Made> made) {
-        return made.stream().map(m -> new Its(m.path(), heldName(m), m.kind(), m.text().answers())).toList();
+        return made.stream().map(m -> {
+            boolean view = m.parameters() == null;
+            String otherwise = dropped(m, null);
+            return new Its(m.path(), heldName(m), m.kind(), m.text().answers(), view ? viewDropped(m) : dropped(m, called(m)),
+                    view ? otherwise : viewDropped(m), otherwise);
+        }).toList();
+    }
+
+    private String viewDropped(Made made) {
+        return "DROP VIEW " + named(made);
+    }
+
+    /** The statements by which whoever owns {@code made}'s function takes it away, with all that lite made for it; {@code
+     *  called}: its name with its parameters' types, or null where the one that is there takes others, which no plan knows. */
+    abstract String dropped(Made made, @Nullable String called);
+
+    /** The function {@code made} as the database tells it from others of its name: by its parameters' types. */
+    final String called(Made made) {
+        return named(made) + "(" + java.util.Objects.requireNonNull(made.parameters()).stream().map(p -> dialect.argumentType(
+                p.type())).collect(Collectors.joining(", ")) + ")";
     }
 
     /** The text that raises the first refusal of {@code found}, a relation of {@code which}, the place of one in {@code
@@ -202,18 +223,19 @@ public abstract class DeployedViews {
         for (Wrong w : wrong) {
             text.append(" WHEN ").append(w.place).append(" THEN ").append(switch (w) {
                 case TAKEN -> raise(RaiseKind.DEPLOYED_NAME_TAKEN, its.path(), its.name());
-                case KIND -> raise(RaiseKind.DEPLOYED_KIND_CHANGED, its.path(), its.name(), its.kind().equals("view")
-                        ? "function" : "view", its.kind());
+                case KIND -> raise(RaiseKind.DEPLOYED_KIND_CHANGED, its.path(), its.name(), its.otherDropped(),
+                        its.kind().equals("view") ? "function" : "view", its.kind());
                 case FORM -> raise(RaiseKind.DEPLOYED_FORM_OLD, its.path(), its.name());
-                case PARAMETERS -> raise(RaiseKind.DEPLOYED_PARAMETERS_CHANGED, its.path(), its.name());
+                case PARAMETERS -> raise(RaiseKind.DEPLOYED_PARAMETERS_CHANGED, its.path(), its.name(),
+                        its.calledOtherwiseDropped());
             });
         }
         for (int c = 0; c < its.columns().size(); c++) {
             text.append(" WHEN ").append(c + 1).append(" THEN ").append(raise(RaiseKind.DEPLOYED_COLUMN_CHANGED, its.path(),
-                    its.name(), its.columns().get(c)));
+                    its.name(), its.dropped(), its.columns().get(c)));
         }
         return text.append(" WHEN ").append(its.columns().size() + 1).append(" THEN ").append(raise(
-                RaiseKind.DEPLOYED_COLUMN_LOST, its.path(), its.name())).append(" ELSE NULL END").toString();
+                RaiseKind.DEPLOYED_COLUMN_LOST, its.path(), its.name(), its.dropped())).append(" ELSE NULL END").toString();
     }
 
     /** The refusal of {@code asking}, whose reader the database would not tell them. */

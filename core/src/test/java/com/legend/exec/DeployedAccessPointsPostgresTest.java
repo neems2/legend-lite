@@ -171,6 +171,15 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
         assertEquals(List.of("2.5"), read(p, reader, UTC, called.replace("CAST(ID", "CAST(QTY")));
         refused("permission denied for view trades", () -> read(p, other, UTC, its));
         refused("permission denied for function at", () -> read(p, other, UTC, called));
+        // taken away as a refusal says, it is its readers' no more until they are given it again
+        Project less = new Project(database, "trades: LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID]))");
+        String said = String.valueOf(assertThrows(com.legend.error.DataError.class, less::deploy).getMessage());
+        assertEquals("DROP VIEW t__desk.trades", droppedBy(said));
+        p.change(droppedBy(said));
+        less.deploy();
+        refused("permission denied for view trades", () -> read(p, reader, UTC, its));
+        p.change("GRANT SELECT ON " + p.deployed("trades") + " TO " + reader);
+        assertEquals(List.of("1", "2", "3"), read(p, reader, UTC, its));
     }
 
     /** Where everybody may call each function an account makes, a deploy that has one makes nothing and says what an

@@ -82,10 +82,12 @@ final class DeployCommand {
             A deployed data product only grows. Deploying again may change what an access point computes and add columns
             after its last, and whoever reads it still can. A column taken away, renamed, moved or of another type is
             refused by its name, before anything is changed, and so are other parameters of a function, and a view where a
-            function was: such a change is a new access point. A view or a function of the same name that legend-lite did
-            not deploy is refused, and left as it was. On DuckDB and Postgres a deploy happens whole or not at all, but
-            for tables in a catalog, which are made before the rest; on Snowflake and BigQuery each table, view and
-            function is made by itself, and running it again finishes one that broke.
+            function was: such a change is a new access point. Or, where nobody uses it yet, its owner runs the DROP
+            that the refusal gives and deploys again: whoever read it loses it, until they are given the right again. A
+            view or a function of the same name that legend-lite did not deploy is refused, and left as it was. On
+            DuckDB and Postgres a deploy happens whole or not at all, but for tables in a catalog, which are made
+            before the rest; on Snowflake and BigQuery each table, view and function is made by itself, and running it
+            again finishes one that broke.
             legend-lite gives nobody a right and takes none: a reader needs one on the schema and on the view or the
             function, and none on the tables behind it. Rights already given stay. Postgres lets everybody call a new
             function, so a deploy with one to make is refused there until an administrator turns that off, once, for the

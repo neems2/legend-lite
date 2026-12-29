@@ -226,17 +226,17 @@ public enum ErrorKind implements ErrorCode {
     /** [the access point, the name]: lite's own. */
     DEPLOYED_NAME_TAKEN(Form.of(2, "the access point %1$s is deployed as %2$s, and a view or a function of that name is"
             + " there that legend-lite did not deploy for it: it is left as it was")),
-    /** [the access point, the name, what is there, what the model has]: lite's own. */
-    DEPLOYED_KIND_CHANGED(Form.of(4, "the access point %1$s is deployed as %2$s, a %3$s, and would be a %4$s"
+    /** [the access point, the name, what takes it away, what is there, what the model has]: lite's own. */
+    DEPLOYED_KIND_CHANGED(Form.of(5, "the access point %1$s is deployed as %2$s, a %4$s, and would be a %5$s"
             + ErrorKind.ONLY_GROWS)),
-    /** [the access point, the name]: lite's own. */
-    DEPLOYED_PARAMETERS_CHANGED(Form.of(2, "the access point %1$s is deployed as %2$s with other parameters"
+    /** [the access point, the name, what takes it away]: lite's own. */
+    DEPLOYED_PARAMETERS_CHANGED(Form.of(3, "the access point %1$s is deployed as %2$s with other parameters"
             + ErrorKind.ONLY_GROWS)),
-    /** [the access point, the name, the column]: lite's own. */
-    DEPLOYED_COLUMN_CHANGED(Form.of(3, "the access point %1$s is deployed as %2$s with a column of another name or type"
-            + " where %3$s is now" + ErrorKind.ONLY_GROWS)),
-    /** [the access point, the name]: lite's own. */
-    DEPLOYED_COLUMN_LOST(Form.of(2, "the access point %1$s is deployed as %2$s with more columns" + ErrorKind.ONLY_GROWS)),
+    /** [the access point, the name, what takes it away, the column]: lite's own. */
+    DEPLOYED_COLUMN_CHANGED(Form.of(4, "the access point %1$s is deployed as %2$s with a column of another name or type"
+            + " where %4$s is now" + ErrorKind.ONLY_GROWS)),
+    /** [the access point, the name, what takes it away]: lite's own. */
+    DEPLOYED_COLUMN_LOST(Form.of(3, "the access point %1$s is deployed as %2$s with more columns" + ErrorKind.ONLY_GROWS)),
     /** [the access point, the name]: lite's own. */
     DEPLOYED_FORM_OLD(Form.of(2, "the access point %1$s is deployed as %2$s by an earlier legend-lite, in a form that the"
             + " database turns into no other: drop that function by hand, once, and deploy again")),
@@ -408,9 +408,10 @@ public enum ErrorKind implements ErrorCode {
     /** How the refusal of a table's change that no deploy makes ends. */
     private static final String OR_ANOTHER_TABLE = ", or give the dataset another name, which makes a new table";
 
-    /** How the refusal of a deployed view's or function's change ends. */
+    /** How the refusal of a deployed view's or function's change ends, its third value the statements that take it away. */
     private static final String ONLY_GROWS = ": a deployed data product only gains columns, after its last, so leave this"
-            + " one as it is and make the change in a new access point beside it";
+            + " one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and"
+            + " deploy again: whoever reads it loses it";
 
     /** A value the database computed and no plan holds, as every audience prints it (D1, register S389). */
     public static final String COMPUTED = "<computed>";

@@ -3,6 +3,7 @@
 
 package com.legend.sql.dialect;
 
+import com.legend.base.Nullable;
 import com.legend.sql.SqlDdl;
 
 import java.util.List;
@@ -115,6 +116,11 @@ final class DuckDbDeployedViews extends DeployedViews {
 
     private String names(Stream<String> names) {
         return "[" + names.map(this::literal).collect(Collectors.joining(", ")) + "]";
+    }
+
+    @Override
+    String dropped(Made made, @Nullable String called) {
+        return "DROP MACRO TABLE " + named(made);
     }
 
     /** {@inheritDoc} One made again keeps no comment. */
