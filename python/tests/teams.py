@@ -5,6 +5,7 @@ worked out by hand."""
 
 import datetime
 import tempfile
+import threading
 import unittest
 from collections.abc import Mapping
 from decimal import Decimal
@@ -33,12 +34,16 @@ Deployment {o}desk::On {{ deploys: [ {o}desk::Trades, {o}desk::Prices, {o}desk::
 Ingest {o}risk::Limits Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned datasetGroup={r}
 [ LIMIT_OF( SYM: Varchar(12)[1], MOST: Decimal(18,2)[1] ) pk=[ SYM ]; ]
 Ingest {o}risk::Kept datasetGroup={r}
-[ WORTH( |#P{{{o}desk::Book.positions}}#->select(~[SYMBOL, VALUE]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned; ]
+[
+  WORTH( |#P{{{o}desk::Book.positions}}#->select(~[SYMBOL, VALUE]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned;
+  HELD( |#I{{{o}risk::Kept.WORTH}}#->latest()->join(#P{{{o}desk::Book.positions}}#->select(~[SYMBOL, QTY])->rename(~SYMBOL, ~S),
+    JoinKind.INNER, {{w, p|$w.SYMBOL == $p.S}})->select(~[SYMBOL, VALUE, QTY]) ) pk=[ SYMBOL ] writeMode=BatchMilestoned;
+]
 Deployment {o}risk::On {{ deploys: [ {o}risk::Limits, {o}risk::Product ]; history: {o}risk::Db; }}
-Deployment {o}risk::Keeps {{ deploys: [ {o}risk::Kept ]; history: {o}risk::Db; }}
-Deployment {o}risk::Shares {{ deploys: [ {o}risk::Over ]; history: {o}risk::Db; }}
+Deployment {o}risk::Shares {{ deploys: [ {o}risk::Kept, {o}risk::Over ]; history: {o}risk::Db; }}
 
 Deployment {o}fin::On {{ deploys: [ ]; history: {o}fin::Db; }}
+Deployment {o}fin::Shares {{ deploys: [ {o}fin::Seen ]; history: {o}fin::Db; }}
 
 ###DataProduct
 DataProduct {o}desk::Book
@@ -67,7 +72,23 @@ DataProduct {o}risk::Product
   ]
 }}
 DataProduct {o}risk::Over
-{{ accessPoints: [ tables ('Its tables') [ worth: LH(|#P{{{o}desk::Book.positions}}#->select(~[SYMBOL, VALUE])) ] ] }}
+{{
+  accessPoints: [
+    tables ('Its tables') [
+      worth: LH(|#P{{{o}desk::Book.positions}}#->select(~[SYMBOL, VALUE])),
+      kept: LH(|#I{{{o}risk::Kept.HELD}}#->latest()->select(~[SYMBOL, VALUE, QTY]))
+    ]
+  ]
+}}
+DataProduct {o}fin::Seen
+{{
+  accessPoints: [
+    tables ('Its tables') [
+      worth: LH(|#P{{{o}risk::Over.worth}}#->select(~[SYMBOL])),
+      kept: LH(|#P{{{o}risk::Over.kept}}#->select(~[SYMBOL]))
+    ]
+  ]
+}}
 
 ###DataSpace
 DataSpace {o}desk::Positions
@@ -175,6 +196,30 @@ class Teams(unittest.TestCase):
             self.model(), f"{self.own}{team}::On", f"{self.own}{team}::{ingest}", {dataset: path}, **self.session(team)
         )
 
+    def refresh(self, model=None, **more):
+        """RISK's refresh of what it keeps: whether each view had landed already, and what it says it read."""
+        kept = f"{self.own}risk::Kept"
+        rows = ll.refresh(model or self.model(), f"{self.own}risk::Shares", kept, **{**self.session("risk"), **more})
+        return {row["dataset"]: (row["already_landed"], row["read"]) for row in rows}
+
+    def sql(self, team, statement):
+        """The rows of a statement of ``team``'s own."""
+        raise NotImplementedError
+
+    def refreshed(self, team, product):
+        """The number and the digest of each access point of ``product``, as whoever may use it reads them."""
+        schema = (self.own + product).replace("::", "__")
+        rows = self.sql(team, f"SELECT access_point, number, digest FROM {schema}.refreshed")
+        return {str(point).rpartition(".")[2]: (int(number), digest) for point, number, digest in rows}
+
+    def behind(self, team, product):
+        """What each access point of ``product`` reads of other teams: whether itself, and the number it did."""
+        schema = (self.own + product).replace("::", "__")
+        rows = self.sql(team, f"SELECT DISTINCT access_point, reads, direct, number FROM {schema}.refreshed_from")
+        said = {(str(a).rpartition(".")[2], str(r).removeprefix(self.own)): (d, int(n)) for a, r, d, n in rows}
+        self.assertEqual(len(said), len(rows), rows)
+        return said
+
     def ask(self, team, query, params=None, model=None, on=None):
         """The rows of ``query``, where ``@`` stands for the packages' prefix, on ``team``'s own deployment."""
         rows = ll.run_query(
@@ -234,8 +279,6 @@ class Teams(unittest.TestCase):
         self.refused(["@risk::On does not load it", "through that team's data product"], self.ask, "risk", theirs)
         if self.accounts:
             self.refused([], self.ask, "risk", theirs, on="desk")
-        self.refused(["another team's product yet"], self.deploy, "risk", deployment="Keeps")
-        self.refused(["another team's product is not deployed yet"], self.deploy, "risk", deployment="Shares")
 
     def test_what_the_desk_has_not_deployed_changes_nothing_for_anyone(self):
         self.all_there()
@@ -264,3 +307,94 @@ class Teams(unittest.TestCase):
             self.assertEqual(self.ask(team, shown), [("t1", 60), ("t2", -30), ("t3", 50), ("t5", 7)])
             past = shown.replace("%latest", f"%{datetime.date(2026, 12, 1)}")
             self.refused(["a class with a date is not read yet from @desk::Book.known"], self.ask, team, past)
+
+    def shared(self):
+        """The desk's product is RISK's to read, and RISK's is FINANCE's, each with what says when it was refreshed."""
+        records = ["refreshed", "refreshed_from"]
+        self.all_there()
+        self.give("desk", "desk::Book", ["positions", *records], [], to="risk")
+        self.deploy("risk", deployment="Shares")
+        self.give("risk", "risk::Over", ["worth", "kept", *records], [], to="fin")
+        self.deploy("fin", deployment="Shares")
+
+    def held(self):
+        rows = self.ask("risk", "|#P{@risk::Over.kept}#->sort(ascending(~SYMBOL))")
+        return {symbol: (value, quantity) for symbol, value, quantity in rows}
+
+    def test_a_team_keeps_and_shares_what_it_works_out_over_anothers_product(self):
+        self.all_there()
+        if self.accounts:
+            words = ["@desk::Book.refreshed", "ask for access to it"]
+            self.refused(words, self.deploy, "risk", deployment="Shares")
+            self.give("desk", "desk::Book", ["positions"], [], to="risk")
+            self.refused(words, self.deploy, "risk", deployment="Shares")
+        self.shared()
+        self.assertEqual(self.held(), {})
+        # one batch of each of the desk's two feeds; RISK's own first
+        positions = f"{self.own}desk::Book.positions"
+        first = {"WORTH": (False, f"{positions} 2"), "HELD": (False, f"{self.own}risk::Kept 1, {positions} 2")}
+        self.assertEqual(self.refresh(), first)
+        worth = {"AAPL": (WORTH["AAPL"], 70), "MSFT": (WORTH["MSFT"], 50), "TSLA": (WORTH["TSLA"], 10)}
+        self.assertEqual(self.held(), worth)
+        self.assertEqual({done for done, _ in self.refresh().values()}, {True})
+        # what is read straight moves by itself; what is kept, as RISK refreshes it
+        self.load("desk", "Prices", "PRICE", PRICES.replace("400", "401"))
+        self.assertEqual(self.held(), worth)
+        self.assertEqual({k: n for k, (n, _) in self.refreshed("risk", "risk::Over").items()}, {"worth": 3, "kept": 1})
+        seen = {
+            ("worth", "risk::Over.worth"): (True, 3),
+            ("worth", "desk::Book.positions"): (False, 3),
+            ("kept", "risk::Over.kept"): (True, 1),
+            ("kept", "desk::Book.positions"): (False, 2),
+        }
+        self.assertEqual(self.behind("fin", "fin::Seen"), seen)
+        self.assertEqual({done for done, _ in self.refresh().values()}, {False})
+        self.assertEqual(self.held()["MSFT"], (Decimal(20050), 50))
+        self.assertEqual({k: n for k, (n, _) in self.refreshed("fin", "fin::Seen").items()}, {"worth": 3, "kept": 2})
+        # another logic with no row landed: behind too, and told all the way
+        before = self.refreshed("fin", "fin::Seen")
+        twice = self.model(("$r.QTY * $r.PX]", "$r.QTY * $r.PX * 2]"))
+        self.deploy("desk", twice)
+        after = self.refreshed("fin", "fin::Seen")
+        self.assertEqual(after["worth"][0], before["worth"][0])
+        self.assertNotEqual(after["worth"][1], before["worth"][1])
+        self.assertEqual({done for done, _ in self.refresh(twice).values()}, {False})
+        self.assertEqual(self.held()["MSFT"], (Decimal(40100), 50))
+        # no row at all is of a state too
+        none = self.model(("->select(~[SYMBOL, QTY, VALUE]))", "->select(~[SYMBOL, QTY, VALUE])->filter(r|$r.QTY > 100))"))
+        self.deploy("desk", none)
+        self.refused(["the snapshot of WORTH is empty"], self.refresh, none)
+        empty = ["WORTH", "HELD"]
+        self.assertEqual(self.refresh(none, may_be_empty=empty)["WORTH"], (False, f"{positions} 3"))
+        self.assertEqual(self.held(), {})
+        self.assertEqual({done for done, _ in self.refresh(none, may_be_empty=empty).values()}, {True})
+
+    def test_what_the_desk_lands_while_risk_refreshes_is_in_it_whole_or_not_at_all(self):
+        if not self.accounts:
+            self.skipTest("a DuckDB file is one writer's at a time")
+        self.shared()
+        price, landing = 400, True
+
+        def lands():
+            nonlocal price
+            while landing:
+                self.load("desk", "Prices", "PRICE", PRICES.replace("400", str(price + 1)))
+                price += 1
+
+        desk = threading.Thread(target=lands)
+        desk.start()
+        try:
+            for _ in range(6):
+                try:
+                    read = self.refresh()["WORTH"][1]
+                except Exception as moved:
+                    self.assertIn(f"changed while {self.own}risk::Kept was refreshed", str(moved))
+                    continue
+                # number 2 is the price of 400, and each load after it one more
+                number = int(read.rpartition(" ")[2])
+                self.assertEqual(self.held()["MSFT"], (Decimal(50 * (398 + number)), 50), read)
+        finally:
+            landing = False
+            desk.join()
+        self.refresh()
+        self.assertEqual(self.held()["MSFT"], (Decimal(50 * price), 50))

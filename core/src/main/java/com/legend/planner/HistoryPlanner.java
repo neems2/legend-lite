@@ -572,7 +572,7 @@ public final class HistoryPlanner {
     }
 
     /** The first thing that {@code rows} asks the database for afresh, or null. */
-    private static LandedViews.@Nullable Afresh asks(SqlQuery rows) {
+    static LandedViews.@Nullable Afresh asks(SqlQuery rows) {
         LandedViews.@Nullable Afresh[] first = new LandedViews.Afresh[1];
         new com.legend.sql.SqlRewriter() {
             @Override
@@ -598,22 +598,11 @@ public final class HistoryPlanner {
             if (!entered.add(other.accessPoint())) {
                 continue;
             }
-            SqlQuery text = AccessPointPlanner.text(ctx, other.accessPoint(), other.deployment());
-            LandedViews.Afresh asks = asks(text);
-            if (asks != null) {
-                return Map.entry(other.accessPoint(), asks);
+            AccessPointPlanner.Asks its = AccessPointPlanner.asks(ctx, other.accessPoint(), other.deployment());
+            if (its.afresh() != null) {
+                return Map.entry(other.accessPoint(), its.afresh());
             }
-            List<OthersRead> behind = new ArrayList<>();
-            new com.legend.sql.SqlRewriter() {
-                @Override
-                protected SqlSource source(SqlSource s) {
-                    if (s instanceof SqlSource.Deployed d) {
-                        behind.add(new OthersRead(d.accessPoint(), d.deployment(), d.schema()));
-                    }
-                    return s;
-                }
-            }.rewrite(text);
-            Map.Entry<String, LandedViews.Afresh> further = asks(ctx, behind, entered);
+            Map.Entry<String, LandedViews.Afresh> further = asks(ctx, its.reads(), entered);
             if (further != null) {
                 return further;
             }

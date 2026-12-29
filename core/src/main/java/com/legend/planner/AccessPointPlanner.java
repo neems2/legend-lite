@@ -12,6 +12,7 @@ import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.AccessPointReads;
 import com.legend.compiler.spec.AccessPointReads.Deployed;
 import com.legend.compiler.spec.DatedReads;
+import com.legend.compiler.spec.LandedViews;
 import com.legend.compiler.spec.OrderView;
 import com.legend.compiler.spec.typed.TypedAccessPointRead;
 import com.legend.compiler.spec.typed.TypedSpec;
@@ -117,12 +118,17 @@ public final class AccessPointPlanner {
     private static final class Known {
         private final Map<String, Its> deployed = new java.util.concurrent.ConcurrentHashMap<>();
 
-        private record Its(Deployed as, SqlQuery text) {
+        private record Its(Deployed as, Asks asks) {
         }
     }
 
-    /** The statement of {@code accessPoint}, by its path, as {@code deployment} deploys it. */
-    static SqlQuery text(ModelContext ctx, String accessPoint, String deployment) {
+    /** What the text of an access point as deployed asks its database for {@code afresh}, or null, and what it {@code reads}
+     *  of other teams: all that anyone who keeps its rows is told of its logic. */
+    record Asks(LandedViews.@Nullable Afresh afresh, List<OthersRead> reads) {
+    }
+
+    /** What {@code accessPoint}, by its path, asks as {@code deployment} deploys it. */
+    static Asks asks(ModelContext ctx, String accessPoint, String deployment) {
         int at = accessPoint.lastIndexOf('.');
         Map<String, Known.Its> known = ctx.derived(Known.class, c -> new Known()).deployed;
         Known.Its its = known.get(deployment + " " + accessPoint);
@@ -131,7 +137,7 @@ public final class AccessPointPlanner {
                     accessPoint.substring(0, at), accessPoint.substring(at + 1));
             known.put(deployment + " " + accessPoint, its);
         }
-        return its.text();
+        return its.asks();
     }
 
     private static Known.Its deployed(ModelContext ctx, String deployment, SqlDialect dialect, String product,
@@ -160,7 +166,8 @@ public final class AccessPointPlanner {
         return new Known.Its(new Deployed(text.schema(), text.name(), asksItsReader, DatedReads.asKnownNow(onHistory,
                 ProductStatements.resolved(its, own -> null)),
                 text instanceof SqlDdl.CreateFunction f ? f.parameters().stream().map(SqlDdl.Parameter::type).toList()
-                        : List.of(), columns, order(its, text.body()).shown()), text.body());
+                        : List.of(), columns, order(its, text.body()).shown()), new Asks(
+                        HistoryPlanner.asks(text.body()), OthersRead.of(text.body())));
     }
 
     private static ExecutionPlan planned(ModelContext ctx, String deployment) {

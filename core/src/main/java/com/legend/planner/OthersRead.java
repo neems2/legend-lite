@@ -13,6 +13,7 @@ import com.legend.sql.SqlDml;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlFn;
 import com.legend.sql.SqlQuery;
+import com.legend.sql.SqlRewriter;
 import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
 import com.legend.sql.SqlType;
@@ -46,6 +47,21 @@ record OthersRead(String accessPoint, String deployment, String schema) {
 
     static OthersRead of(TypedDeployedRead read) {
         return new OthersRead(read.accessPoint(), read.deployment(), read.schema());
+    }
+
+    /** Those that {@code text} reads. */
+    static List<OthersRead> of(SqlQuery text) {
+        List<OthersRead> all = new ArrayList<>();
+        new SqlRewriter() {
+            @Override
+            protected SqlSource source(SqlSource s) {
+                if (s instanceof SqlSource.Deployed d) {
+                    all.add(new OthersRead(d.accessPoint(), d.deployment(), d.schema()));
+                }
+                return s;
+            }
+        }.rewrite(text);
+        return all;
     }
 
     /** What is asked by itself before anything is made or worked out, so that a refusal is of this alone: its row is there,

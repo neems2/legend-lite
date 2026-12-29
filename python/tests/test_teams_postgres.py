@@ -46,6 +46,10 @@ class OnPostgres(teams.Teams):
     def session(self, team):
         return {"opens": functools.partial(self.opens, team)}
 
+    def sql(self, team, statement):
+        with self.opens(team) as c:
+            return c.execute(statement).fetchall()
+
     def give(self, team, product, views, functions, to):
         schema, reader = product.replace("::", "__").lower(), Identifier(to)
         with self.opens(team) as c:

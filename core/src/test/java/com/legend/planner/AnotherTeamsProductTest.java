@@ -6,10 +6,12 @@ package com.legend.planner;
 import com.legend.Compiler;
 import com.legend.compiler.element.ModelContext;
 import com.legend.error.MappingResolutionException;
-import com.legend.error.NotImplementedException;
+import com.legend.executionplan.ExecutionPlan;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -123,8 +125,8 @@ class AnotherTeamsProductTest {
         assertTrue(live.startsWith("the query reads the dataset desk::Trades.TRADE: the deployment risk::InATab does not load it"), live);
     }
 
-    /** What stands behind it is not this deployment's to land, however it is reached, and neither a refresh nor a deploy reads it
-     *  so far. Two teams that read each other's products are told so, and not run round. */
+    /** What stands behind it is not this deployment's to land, however it is reached. Two teams that read each other's
+     *  products are not run round. */
     @Test
     void nothingBehindItIsLandedHere() {
         ModelContext ctx = model(FILE, FILE);
@@ -133,22 +135,85 @@ class AnotherTeamsProductTest {
         }
         assertEquals(Set.of(new DataProducts.Dataset("risk::Limits", "LIMITED")), DeploymentPlanner.landed(ctx, "risk::On").datasets());
         assertEquals(Set.of(), DeploymentPlanner.landed(ctx, "risk::Asks").datasets());
-        assertEquals("the access point risk::Product.theirs reads desk::Book.trades, which risk::On does not deploy: an access point"
-                + " over another team's product is not deployed yet, and one of your own goes in its deploys", assertThrows(
-                        NotImplementedException.class, () -> AccessPointPlanner.deploy(ctx, "risk::On")).getMessage());
-        assertEquals("the access point desk::Book.limited reads risk::Product.limits, which desk::On does not deploy: an access point"
-                + " over another team's product is not deployed yet, and one of your own goes in its deploys", assertThrows(
-                        NotImplementedException.class, () -> sql(ctx, "|#P{desk::Book.limited}#", "risk::On")).getMessage());
-        String refresh = assertThrows(NotImplementedException.class, () -> HistoryPlanner.refresh(ctx, "risk::Keeps", "risk::Views",
-                Set.of())).getMessage();
-        assertTrue(refresh.contains("the view risk::Views.KEPT reads desk::Book.trades, a data product that risk::Keeps does not deploy:"
-                + " a refresh does not read another team's product yet"), refresh);
+        assertEquals(List.of(), Compiler.compileFailures(text(FILE, FILE), com.legend.compiler.spec.edition.Edition.LITE));
     }
 
-    /** What lite does not do yet over another team's product is a refresh's and a deploy's to refuse: the model compiles. */
+    /** A product over it is deployed over what its own team deployed, once that is there and may be read. */
     @Test
-    void itFailsNoCompile() {
-        assertEquals(List.of(), Compiler.compileFailures(text(FILE, FILE), com.legend.compiler.spec.edition.Edition.LITE));
+    void aProductOverItStandsOnWhatIsDeployed() {
+        for (String database : List.of(FILE, SERVER, ACCOUNT)) {
+            List<String> sent = statements(AccessPointPlanner.deploy(model(database.replace("%s", "R"), database.replace("%s", "R")), "risk::On"));
+            String view = sent.stream().filter(s -> s.contains("CREATE OR REPLACE VIEW") && s.toLowerCase(Locale.ROOT).contains(
+                    "theirs")).findFirst().orElseThrow().toLowerCase(Locale.ROOT).replace("\"", "");
+            assertTrue(view.contains("from desk__book.trades as") && !view.contains("lake_out_id"), view);
+            assertTrue(sent.stream().filter(s -> s.toLowerCase(Locale.ROOT).replace("\"", "").contains(
+                    "from desk__book.refreshed as")).findFirst().orElseThrow().startsWith("SELECT"), sent.toString());
+        }
+    }
+
+    /** Rows kept of it are staged by the statement that asks which state of it they are of. */
+    @Test
+    void whatIsKeptOfItSaysWhichStateItIsOf() {
+        for (String database : List.of(FILE, SERVER, ACCOUNT)) {
+            List<String> sent = statements(HistoryPlanner.refresh(model(database.replace("%s", "R"), database.replace("%s", "R")), "risk::Keeps", "risk::Views", Set.of()));
+            String staged = sent.stream().map(s -> s.toLowerCase(Locale.ROOT).replace("\"", "")).filter(s -> s.contains(
+                    "from desk__book.trades as")).findFirst().orElseThrow();
+            assertTrue(staged.contains("from desk__book.refreshed as") && staged.contains("__number_1"), staged);
+        }
+    }
+
+    @Test
+    void whatWouldBeOtherRowsEachTimeIsNotKept() {
+        for (Map.Entry<String, String> asks : Map.of("now()", "reads the clock", "meta::pure::functions::runtime::currentUserId()",
+                "asks who is querying").entrySet()) {
+            String its = text(FILE, FILE).replace("trades: LH(|#I{desk::Trades.TRADE}#->latest())",
+                    "trades: LH(|#P{desk::Book.asks}#->select(~[ID, QTY])), asks: LH(|#I{desk::Trades.TRADE}#->latest()->extend(~A: t|"
+                            + asks.getKey() + "))");
+            String kept = its.replace("KEPT( |#P{desk::Book.trades}#->select(~[ID, QTY]) )",
+                    "KEPT( |#P{desk::Book.asks}#->select(~[ID, QTY]) )");
+            String said = assertThrows(IllegalArgumentException.class, () -> HistoryPlanner.refresh(Compiler.compileModel(kept),
+                    "risk::Keeps", "risk::Views", Set.of())).getMessage();
+            assertTrue(said.startsWith("the view risk::Views.KEPT reads desk::Book.asks of another team, and that access point's"
+                    + " function " + asks.getValue()), said);
+            assertTrue(Compiler.compileFailures(kept, com.legend.compiler.spec.edition.Edition.LITE).toString().contains(
+                    "reads desk::Book.asks of another team"));
+        }
+    }
+
+    /** A view over a product that reads the view, through as many teams as there are, would be behind for ever: told by the
+     *  functions' types, or, through a class, as its refresh is planned. */
+    @Test
+    void aCircleThroughAnotherTeamIsRefused() {
+        String deploys = text(FILE, FILE).replace("deploys: [ risk::Limits, risk::Product ]",
+                "deploys: [ risk::Limits, risk::Views, risk::Product ]");
+        String round = deploys.replace("theirs: LH(|#P{desk::Book.trades}#->select(~[ID]))",
+                "theirs: LH(|#I{risk::Views.KEPT}#->latest()->select(~[ID, QTY]))").replace(
+                        "trades: LH(|#I{desk::Trades.TRADE}#->latest())", "trades: LH(|#P{risk::Product.theirs}#)");
+        assertTrue(circle(round).endsWith("the access point desk::Book.trades reads itself (desk::Book.trades -> risk::Product.theirs"
+                + " -> risk::Views.KEPT -> desk::Book.trades): an access point's function cannot read its own access point"), circle(round));
+        String classed = deploys.replace("limits: LH(|#I{risk::Limits.LIMITED}#->latest())",
+                "limits: LH(|#I{risk::Views.KEPT}#->latest())").replace("trades: LH(|#I{desk::Trades.TRADE}#->latest())",
+                        "trades: LH(|risk::Limit.all()->project(~[ID: l|$l.id, QTY: l|$l.id])->withMapping(risk::Map))");
+        assertEquals("the view risk::Views.KEPT reads itself (risk::Views.KEPT -> desk::Book.trades -> risk::Product.limits ->"
+                + " risk::Views.KEPT): a view's function cannot read its own view", circle(classed));
+    }
+
+    private static String circle(String model) {
+        return String.valueOf(assertThrows(RuntimeException.class, () -> HistoryPlanner.refresh(Compiler.compileModel(model),
+                "risk::On", "risk::Views", Set.of())).getMessage());
+    }
+
+    private static List<String> statements(ExecutionPlan plan) {
+        return ((ExecutionPlan.Sequence) plan.root()).all().stream().map(step -> switch (step) {
+            case ExecutionPlan.Effect e -> e.sql().statement();
+            case ExecutionPlan.Check c -> c.sql().statement();
+            case ExecutionPlan.TdsResult r -> r.sql().statement();
+            case ExecutionPlan.Update u -> u.sql().statement();
+            case ExecutionPlan.Keyed k -> throw new IllegalStateException("a deployment reads no keys");
+            case ExecutionPlan.Load l -> "a load";
+            case ExecutionPlan.Constant c -> throw new IllegalStateException("a deployment answers what the database holds");
+            case ExecutionPlan.Sequence s -> throw new IllegalStateException("a sequence inside a sequence");
+        }).toList();
     }
 
     /** It is listed on each deployment that reads it, as a query is planned. */

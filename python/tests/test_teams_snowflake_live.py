@@ -45,7 +45,7 @@ class OnAnAccount(teams.Teams):
         with contextlib.closing(opens()) as c:
             asked(c, f"CREATE SCHEMA {self.schemas['d']}")
             # what an administrator makes for a team whose role may make no schema
-            for schema in (self.schemas["r"], f"{self.own}risk__Product"):
+            for schema in (self.schemas["r"], *(f"{self.own}{its}" for its in ("risk__Product", "risk__Over", "fin__Seen"))):
                 asked(c, f"CREATE SCHEMA {schema}")
                 asked(c, f'GRANT ALL ON SCHEMA {schema} TO ROLE "{self.theirs[0]}"')
 
@@ -67,6 +67,10 @@ class OnAnAccount(teams.Teams):
 
     def session(self, team):
         return {"opens": opens if team == "desk" else functools.partial(self.other)}
+
+    def sql(self, team, statement):
+        with contextlib.closing(self.session(team)["opens"]()) as c:
+            return asked(c, statement)
 
     def give(self, team, product, views, functions, to):
         if team != "desk":
