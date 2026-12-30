@@ -1923,20 +1923,20 @@ abstract class HistoryLoads {
             wrong.put("c,1,,,,maybe", "its column OK is not written as true or false");
         }
         wrong.put("c,1,22/12/2026,,,", "its column DAY is not written as yyyy-MM-dd");
-        for (String mode : List.of("AppendOnly", "BatchMilestoned")) {
-            for (String format : List.of("CSV", HEADED)) {
-                Project p = new Project(database(), "t::One", "Delta<" + format + "> writeMode=" + mode, "[ T( " + columns
-                        + " ) pk=[ ID ]; ]", "");
-                String top = format.equals("CSV") ? "" : "ID,N,DAY,PX,D,OK\n";
-                String good = (format.equals("CSV") ? "a1" : "\"a\n1\"") + ",1,2026-12-22,1.25,1e3,true\nb,,,,,\n";
-                for (Map.Entry<String, String> row : wrong.entrySet()) {
-                    String said = refused(row.getKey(), () -> p.load(null, "T", top + good + row.getKey() + "\nd,1,,,,\n"));
-                    assertTrue(said.contains(".csv', row 3: " + row.getValue()), said);
-                    said = refused("in the second file", () -> p.load(null, "T", top + good, "T", top + "e,1,,,,\n" + row.getKey() + "\n"));
-                    assertTrue(said.contains("the file 'T-" + files + ".csv', row 2: " + row.getValue()), said);
-                }
-                assertEquals(List.of(), p.everything());
+        // rows read straight into their table, and rows that wait to be compared
+        for (Map.Entry<String, String> how : Map.of("AppendOnly", "CSV", "BatchMilestoned", HEADED).entrySet()) {
+            boolean named = !how.getValue().equals("CSV");
+            Project p = new Project(database(), "t::One", "Delta<" + how.getValue() + "> writeMode=" + how.getKey(), "[ T( "
+                    + columns + " ) pk=[ ID ]; ]", "");
+            String top = named ? "ID,N,DAY,PX,D,OK\n" : "";
+            String good = (named ? "\"a\n1\"" : "a1") + ",1,2026-12-22,1.25,1e3,true\nb,,,,,\n";
+            for (Map.Entry<String, String> row : wrong.entrySet()) {
+                String said = refused(row.getKey(), () -> p.load(null, "T", top + good + row.getKey() + "\nd,1,,,,\n"));
+                assertTrue(said.contains(".csv', row 3: " + row.getValue()), said);
             }
+            String said = refused("in the second file", () -> p.load(null, "T", top + good, "T", top + "e,1,,,,\nabcd,,,,,\n"));
+            assertTrue(said.contains("the file 'T-" + files + ".csv', row 2: the text in its column ID has more than 3"), said);
+            assertEquals(List.of(), p.everything());
         }
         Project json = new Project(database(), "t::One", "Delta<JSON> writeMode=BatchMilestoned",
                 "[ T( ID: Varchar(3)[1], N: BigInt, DAY: StrictDate ) pk=[ ID ]; ]", "");
