@@ -209,6 +209,9 @@ final class DatabaseOwners {
             // 2026-11-18, census J20 (the user's ruling of 2026-11-17 23:05): isNumeric's one rule answered alike on DuckDB,
             // H2, SQLite and Postgres, each named, by design
             "core/src/test/java/com/legend/planner/IsNumericProbeTest.java",
+            // 2026-12-30 (the second review of #752): the shapes that a class with a business date is mapped to, each right on
+            // DuckDB and on Postgres or refused on both, by design
+            "core/src/test/java/com/legend/exec/DeployedAccessPointsShapesTest.java",
             // 2026-11-11 (the user: JSON on every database): a data: source on each embedded server, by the delivery
             // each dialect declares, by design
             "core/src/test/java/com/legend/exec/DataSourceServersTest.java",

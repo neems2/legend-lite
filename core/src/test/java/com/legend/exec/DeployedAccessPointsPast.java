@@ -484,6 +484,7 @@ abstract class DeployedAccessPointsPast extends DeployedAccessPoints {
 
     /** Between two days is no day to ask {@code asOf} for. */
     private static final String ONE_DAY = "(it asks asOf(%latest)): ask for one date";
+    private static final String NOT_SAID = " joins rows by the days they hold on, and does not say whose day is asked";
     private static final String NO_DAYS = " keeps none: it keeps when each row was known";
 
     static {
@@ -546,11 +547,26 @@ abstract class DeployedAccessPointsPast extends DeployedAccessPoints {
         JOINED.put("before", asked("<periods>->join(<periods>" + its + ", JoinKind.LEFT, {a, b|($a.ID == $b.I2) && ($a.LAKE_FROM == $b.T2)})",
                 List.of("AAA,120,100 BBB,11,", "AAA,150,120 BBB,11,", "AAA,100, AAA,120,100 BBB,11, CCC,7,",
                         "AAA,120,100 BBB,11,")));
+        JOINED.put("before_and_priced", asked("<periods>->join(<prices>" + its + inner + "->rename(~OTHER, ~PRICE)->extend(over(~ID,"
+                + " ~LAKE_FROM->ascending()), ~OTHER: {p, w, r|$p->lag($r).QTY})", List.of("AAA,120,100", "AAA,150,120 BBB,11,",
+                        "AAA,100, AAA,120,100", "AAA,120,100 BBB,11,")));
         JOINED.put("at_first", asked("<periods>->join(<prices>" + its + ", JoinKind.LEFT, {a, b|($a.ID == $b.I2) && ($b.F2 <= $a.LAKE_FROM)"
                 + " && ($b.T2 > $a.LAKE_FROM)})" + shown, List.of("AAA,120,10 BBB,11,", "AAA,150,12 BBB,11,",
                         "AAA,100,10 AAA,120,10 BBB,11, CCC,7,", "AAA,120,10 BBB,11,")));
+        JOINED.put("at_first_as_of", asked("<periods>->asOfJoin(<prices>" + its + ", {a, b|$a.LAKE_FROM >= $b.F2}, {a, b|$a.ID == $b.I2})"
+                + shown, List.of("AAA,120,10 BBB,11,", "AAA,150,12 BBB,11,", "AAA,100,10 AAA,120,10 BBB,11, CCC,7,",
+                        "AAA,120,10 BBB,11,")));
         JOINED.put("ended", asked("<periods>->extend(~OTHER: r|0)->filter(r|$r.LAKE_THRU < %%9999-01-01T00:00:00)", List.of("AAA,120,0", "",
                 "AAA,100,0 AAA,120,0 CCC,7,0", "")));
+        // the function asks asOf(%latest) of what it ranked first
+        JOINED.put("ranked_and_asked", asked(holding + "->latest()->extend(over(~QTY->descending()), ~OTHER: {p, w, r|$p->rank($w, $r)})"
+                + "->asOf(%%latest)", List.of("AAA,120,2 BBB,11,4", "AAA,150,1 BBB,11,4", ONE_DAY, "AAA,120,1 BBB,11,3")));
+        // a price looked up by the days, whose day no word says
+        JOINED.put("looked_up", asked("<periods>->extend(~OTHER: r|<prices>->filter(p|($p.ID == $r.ID) && ($p.LAKE_FROM <= $r.LAKE_FROM)"
+                + " && ($p.LAKE_THRU > $r.LAKE_FROM))->map(p|$p.QTY)->toOne())", List.of(NOT_SAID, NOT_SAID, NOT_SAID, NOT_SAID)));
+        // a filter that a person writes is asked beside the day
+        JOINED.put("no_end", asked("<periods>->extend(~OTHER: r|0)->filter(r|$r.LAKE_THRU == %%9999-12-31T23:59:59)", List.of("BBB,11,0",
+                "AAA,150,0 BBB,11,0", "BBB,11,0", "AAA,120,0 BBB,11,0")));
         // a day that the mapping itself asks a dataset for stays, and the largest is the day's
         JOINED.put("since_the_tenth", asked("<periods>->join(" + holding + "->asOf(%%2026-11-10)->select(~[ID, QTY])" + by + left, List.of(
                 "AAA,120,100 BBB,11,11", "AAA,150,100 BBB,11,11", "AAA,100,100 AAA,120,100 BBB,11,11 CCC,7,",
