@@ -1,6 +1,6 @@
 # A query is a plan of steps, tuned by small passes, and its SQL is written once (2026-12-30)
 
-**Signed off:** Not yet signed off.
+**Signed off:** the user, 2026-12-30: "Yes I sign off"
 
 ## The problem
 
