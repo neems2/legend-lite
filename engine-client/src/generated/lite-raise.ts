@@ -181,29 +181,39 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
   FILE_NOT_AS_DECLARED: [
     { arity: 3, emptySlot: -1, template: 'the file \'%1$s\' has no column %2$s that holds %3$s, which the model declares', slots: [], shape: 'TEMPLATE' },
   ],
+  FILE_NOT_WHOLE: [
+    { arity: 1, emptySlot: -1, template: 'the file \'%1$s\' is not a whole Parquet file', slots: [], shape: 'TEMPLATE' },
+  ],
   FILE_COLUMN_TWICE: [
     { arity: 2, emptySlot: -1, template: 'the file \'%1$s\' has two columns named %2$s', slots: [], shape: 'TEMPLATE' },
   ],
   FILE_ROW_WIDTH_DIFFERS: [
     { arity: 1, emptySlot: -1, template: 'the file \'%1$s\': one of its rows has more values than its header, or fewer', slots: [], shape: 'TEMPLATE' },
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\', row %2$s: it has more values than the header, or fewer', slots: [], shape: 'TEMPLATE' },
   ],
   FILE_LINE_NOT_AN_OBJECT: [
     { arity: 1, emptySlot: -1, template: 'the file \'%1$s\': one of its lines is not one JSON object, or has a name twice', slots: [], shape: 'TEMPLATE' },
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\', row %2$s: it is not one JSON object, or has a name twice', slots: [], shape: 'TEMPLATE' },
   ],
   FILE_VALUE_MISSING: [
     { arity: 2, emptySlot: -1, template: 'the file \'%1$s\': one of its lines has no value in its column %2$s, which must have one', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: -1, template: 'the file \'%1$s\', row %3$s: it has no value in its column %2$s, which must have one', slots: [], shape: 'TEMPLATE' },
   ],
   FILE_NUMBER_NOT_WHOLE: [
     { arity: 2, emptySlot: -1, template: 'the file \'%1$s\': a value in its column %2$s is not a whole number the column holds', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: -1, template: 'the file \'%1$s\', row %3$s: its column %2$s is not a whole number the column holds', slots: [], shape: 'TEMPLATE' },
   ],
   FILE_DATE_WRITTEN_OTHERWISE: [
     { arity: 3, emptySlot: -1, template: 'the file \'%1$s\': a value in its column %2$s is not written as %3$s', slots: [], shape: 'TEMPLATE' },
+    { arity: 4, emptySlot: -1, template: 'the file \'%1$s\', row %4$s: its column %2$s is not written as %3$s', slots: [], shape: 'TEMPLATE' },
   ],
   FILE_TEXT_TOO_LONG: [
     { arity: 3, emptySlot: -1, template: 'the file \'%1$s\': a text in its column %2$s has more than %3$s characters', slots: [], shape: 'TEMPLATE' },
+    { arity: 4, emptySlot: -1, template: 'the file \'%1$s\', row %4$s: the text in its column %2$s has more than %3$s characters', slots: [], shape: 'TEMPLATE' },
   ],
   FILE_DOCUMENT_NOT_KEPT: [
     { arity: 2, emptySlot: -1, template: 'the file \'%1$s\': a value in its column %2$s is not JSON, or has a number of more digits than a double keeps', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: -1, template: 'the file \'%1$s\', row %3$s: its column %2$s is not JSON, or has a number of more digits than a double keeps', slots: [], shape: 'TEMPLATE' },
   ],
   FILE_KEY_TWICE: [
     { arity: 2, emptySlot: -1, template: 'the file \'%1$s\': two of its rows have the same %2$s', slots: [], shape: 'TEMPLATE' },
@@ -340,5 +350,5 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
 };
 
 /** How many whole numbers a raise of a kind sends behind its site's token, after a comma each: its site's
- *  last operands (sql.RaiseKind.counts). A kind that is not here sends none. */
-export const RAISE_COUNTS: Readonly<Record<string, number>> = { FILES_ROWS_DIFFER: 1, SNAPSHOT_TOO_SMALL: 2 };
+ *  last operands, by how many it has (sql.RaiseKind.counts). A kind that is not here sends none. */
+export const RAISE_COUNTS: Readonly<Record<string, Readonly<Record<number, number>>>> = { FILE_ROW_WIDTH_DIFFERS: {2: 1}, FILE_LINE_NOT_AN_OBJECT: {2: 1}, FILE_VALUE_MISSING: {3: 1}, FILE_NUMBER_NOT_WHOLE: {3: 1}, FILE_DATE_WRITTEN_OTHERWISE: {4: 1}, FILE_TEXT_TOO_LONG: {4: 1}, FILE_DOCUMENT_NOT_KEPT: {3: 1}, FILES_ROWS_DIFFER: {3: 1}, SNAPSHOT_TOO_SMALL: {4: 2, 5: 2} };

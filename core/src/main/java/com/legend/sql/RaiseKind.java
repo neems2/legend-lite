@@ -254,15 +254,14 @@ public enum RaiseKind {
      *  token: whole numbers, no row's data; how many rows there are, or which of its file's rows one is, where what reads the
      *  file knows it. A raise sends no other value the database computed (register S389), and no other kind sends any. */
     public int counts(int operands) {
-        return switch (this) {
-            case FILES_ROWS_DIFFER -> 1;
-            case SNAPSHOT_TOO_SMALL -> 2;
-            case FILE_ROW_WIDTH_DIFFERS, FILE_LINE_NOT_AN_OBJECT -> Math.max(0, operands - 1);
-            case FILE_VALUE_MISSING, FILE_NUMBER_NOT_WHOLE, FILE_DOCUMENT_NOT_KEPT -> Math.max(0, operands - 2);
-            case FILE_DATE_WRITTEN_OTHERWISE, FILE_TEXT_TOO_LONG -> Math.max(0, operands - 3);
-            default -> 0;
-        };
+        Integer facts = OF_A_ROW.get(this);
+        return facts != null ? Math.max(0, operands - facts) : this == FILES_ROWS_DIFFER ? 1 : this == SNAPSHOT_TOO_SMALL ? 2 : 0;
     }
+
+    /** How many facts a refusal of one row of a file has, but which row it is. */
+    private static final java.util.Map<RaiseKind, Integer> OF_A_ROW = java.util.Map.of(FILE_ROW_WIDTH_DIFFERS, 1,
+            FILE_LINE_NOT_AN_OBJECT, 1, FILE_VALUE_MISSING, 2, FILE_NUMBER_NOT_WHOLE, 2, FILE_DOCUMENT_NOT_KEPT, 2,
+            FILE_DATE_WRITTEN_OTHERWISE, 3, FILE_TEXT_TOO_LONG, 3);
 
     /** What parts the counts a raise sends from its token and from one another. */
     public static final char COUNT = ',';

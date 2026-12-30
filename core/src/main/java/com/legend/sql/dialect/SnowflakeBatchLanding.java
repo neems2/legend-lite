@@ -1002,11 +1002,13 @@ class SnowflakeBatchLanding extends LandingInOneText {
     /** {@code text} as {@code c}'s value: what its conversion takes that the file should not hold is refused first. */
     private String value(SqlDdl.Column c, String text, Delivered.Csv file) {
         return switch (c.type()) {
-            case SqlDdl.ColumnType.Sized s -> text;
-            case SqlDdl.ColumnType.Scaled s -> converted(c, text);
+            case SqlDdl.ColumnType.Sized s -> file.name().row() == null ? text : either(text + " IS NULL OR LENGTH(" + text + ") <= "
+                    + s.size(), text, c, file, RaiseKind.FILE_TEXT_TOO_LONG, String.valueOf(s.size()));
+            case SqlDdl.ColumnType.Scaled s -> converted(c, text, file, BatchLanding.NUMBER);
             case SqlDdl.ColumnType.Plain p -> switch (p.kind()) {
                 case VARCHAR -> text;
-                case FLOAT, DOUBLE, REAL, BIT -> converted(c, text);
+                case FLOAT, DOUBLE, REAL -> converted(c, text, file, BatchLanding.NUMBER);
+                case BIT -> converted(c, text, file, TRUTH);
                 case DATE, TIMESTAMP, TIMESTAMP_NS -> dated(c, text, file);
                 case BIGINT -> whole(c, text, file, Long.MIN_VALUE, Long.MAX_VALUE);
                 case INTEGER -> whole(c, text, file, Integer.MIN_VALUE, Integer.MAX_VALUE);
@@ -1017,6 +1019,14 @@ class SnowflakeBatchLanding extends LandingInOneText {
                         throw new IllegalStateException("no dataset has a column of the type " + p.kind());
             };
         };
+    }
+
+    /** {@link #converted(SqlDdl.Column, String)}, which refuses a text that is no value by words of the database's own; by
+     *  lite's, where the row is told, which a query alone does: a {@code COPY} has no conversion that refuses nothing. */
+    private String converted(SqlDdl.Column c, String text, Delivered.Csv file, String words) {
+        return file.name().row() == null ? converted(c, text) : either(text + " IS NULL OR TRY_CAST(" + text + " AS "
+                + dialect.ddlType(c.type()) + ") IS NOT NULL", converted(c, text), c, file, RaiseKind.FILE_DATE_WRITTEN_OTHERWISE,
+                words);
     }
 
     private String converted(SqlDdl.Column c, String text) {

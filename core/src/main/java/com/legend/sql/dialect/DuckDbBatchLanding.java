@@ -269,11 +269,12 @@ class DuckDbBatchLanding extends LandingInSteps {
                         ", ")) + ")";
         List<SqlDdl.Column> absent = columns.stream().filter(c -> lacks(file, c) == null).toList();
         // a column that is not there reads as one that has no value, of a type that leaves the file's own as it is
-        String from = absent.isEmpty() ? "read_parquet(?)" : "(SELECT * FROM read_parquet(?) UNION ALL BY NAME SELECT "
+        String rows = "(SELECT *, file_row_number + 1 AS " + ROW + " FROM read_parquet(?))";
+        String from = absent.isEmpty() ? rows : "(SELECT * FROM " + rows + " UNION ALL BY NAME SELECT "
                 + absent.stream().map(c -> "CAST(NULL AS " + narrowest(Held.of(c)) + ") AS " + name(c)).collect(
                         Collectors.joining(", ")) + " WHERE false)";
         return new ArrayList<>(List.of(own.toString(), check.toString(), unread, "SELECT " + String.join(", ", values)
-                + " FROM " + numbered(from)));
+                + " FROM " + from));
     }
 
     /** The type that any of a kind takes in and stays what it is. */
@@ -468,18 +469,24 @@ class DuckDbBatchLanding extends LandingInSteps {
             }
             String cell = trimmed(c, name(c), file);
             String value = fromText(c, cell, read);
-            String type = "VARCHAR";
             if (value == null && wholeNumber(c)) {
                 // nineteen digits before the point hold every 64-bit number
-                type = "DECIMAL(38,19)";
-                value = either(name(c) + " IS NULL OR " + name(c) + " = trunc(" + name(c) + ")", "CAST(" + name(c)
-                        + " AS " + dialect.ddlType(c.type()) + ")", c, read, RaiseKind.FILE_NUMBER_NOT_WHOLE);
+                String number = "TRY_CAST(" + name(c) + " AS DECIMAL(38,19))";
+                value = either(name(c) + " IS NULL OR " + number + " = trunc(" + number + ") AND " + number + " BETWEEN "
+                        + (-most(c) - 1) + " AND " + most(c), "CAST(" + number + " AS " + dialect.ddlType(c.type()) + ")", c, read,
+                        RaiseKind.FILE_NUMBER_NOT_WHOLE);
+            } else if (value == null && !(c.type() instanceof SqlDdl.ColumnType.Plain p
+                    && (p.kind() == SqlDdl.ColumnType.Kind.VARCHAR || p.kind() == SqlDdl.ColumnType.Kind.JSON))) {
+                // its reader refuses one it reads as its type in words that tell where the file was copied to
+                String as = name(c) + " AS " + dialect.ddlType(c.type()) + ")";
+                value = either(name(c) + " IS NULL OR TRY_CAST(" + as + " IS NOT NULL", "CAST(" + as, c, read,
+                        RaiseKind.FILE_DATE_WRITTEN_OTHERWISE, c.type() instanceof SqlDdl.ColumnType.Plain p
+                                && p.kind() == SqlDdl.ColumnType.Kind.BIT ? TRUTH : BatchLanding.NUMBER);
             } else if (value == null) {
-                type = dialect.ddlType(c.type());
+                types.set(its, dialect.ddlType(c.type()));
                 value = cell;
             }
             values.add(must(c, cell, value, read) + " AS " + name(c));
-            types.set(its, type);
         }
         List<String> cells = file.cells(columns);
         statements.add("SELECT " + String.join(", ", values) + " FROM " + numbered("read_csv(?, " + (layout.named() ? "header = true"

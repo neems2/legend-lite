@@ -595,6 +595,11 @@ abstract class HistoryLoads {
                         "', row \\d+: it has more values than the header", "': one of its rows has more values than its header");
     }
 
+    /** Whether a number or a truth that is none is refused by its row in lite's words, and not in the database's own. */
+    boolean tellsANumbersRow() {
+        return true;
+    }
+
     /** Whether the database tells which row of a file a refusal is about. */
     boolean tellsARow() {
         return true;
@@ -1905,29 +1910,36 @@ abstract class HistoryLoads {
         if (!tellsARow()) {
             return;
         }
-        String columns = "ID: Varchar(3)[1], N: BigInt, DAY: StrictDate";
+        String columns = "ID: Varchar(3)[1], N: BigInt, DAY: StrictDate, PX: Decimal(8,2), D: Double, OK: Boolean";
         Map<String, String> wrong = new java.util.LinkedHashMap<>();
-        wrong.put(",1,2026-12-22", "it has no value in its column ID, which must have one");
-        wrong.put("abcd,1,", "the text in its column ID has more than 3 characters");
-        wrong.put("c,1.5,", "its column N is not a whole number the column holds");
-        wrong.put("c,1,22/12/2026", "its column DAY is not written as yyyy-MM-dd");
+        wrong.put(",1,2026-12-22,,,", "it has no value in its column ID, which must have one");
+        wrong.put("abcd,1,,,,", "the text in its column ID has more than 3 characters");
+        wrong.put("c,1.5,,,,", "its column N is not a whole number the column holds");
+        if (tellsANumbersRow()) {
+            wrong.put("c,x,,,,", "its column N is not a whole number the column holds");
+            wrong.put("c,1,,1.5.2,,", "its column PX is not written as a number the column holds");
+            wrong.put("c,1,,12345678,,", "its column PX is not written as a number the column holds");
+            wrong.put("c,1,,,x,", "its column D is not written as a number the column holds");
+            wrong.put("c,1,,,,maybe", "its column OK is not written as true or false");
+        }
+        wrong.put("c,1,22/12/2026,,,", "its column DAY is not written as yyyy-MM-dd");
         for (String mode : List.of("AppendOnly", "BatchMilestoned")) {
             for (String format : List.of("CSV", HEADED)) {
                 Project p = new Project(database(), "t::One", "Delta<" + format + "> writeMode=" + mode, "[ T( " + columns
                         + " ) pk=[ ID ]; ]", "");
-                String top = format.equals("CSV") ? "" : "ID,N,DAY\n";
-                String good = (format.equals("CSV") ? "a1" : "\"a\n1\"") + ",1,2026-12-22\nb,,\n";
+                String top = format.equals("CSV") ? "" : "ID,N,DAY,PX,D,OK\n";
+                String good = (format.equals("CSV") ? "a1" : "\"a\n1\"") + ",1,2026-12-22,1.25,1e3,true\nb,,,,,\n";
                 for (Map.Entry<String, String> row : wrong.entrySet()) {
-                    String said = refused(row.getKey(), () -> p.load(null, "T", top + good + row.getKey() + "\nd,1,\n"));
+                    String said = refused(row.getKey(), () -> p.load(null, "T", top + good + row.getKey() + "\nd,1,,,,\n"));
                     assertTrue(said.contains(".csv', row 3: " + row.getValue()), said);
-                    said = refused("in the second file", () -> p.load(null, "T", top + good, "T", top + "e,1,\n" + row.getKey() + "\n"));
+                    said = refused("in the second file", () -> p.load(null, "T", top + good, "T", top + "e,1,,,,\n" + row.getKey() + "\n"));
                     assertTrue(said.contains("the file 'T-" + files + ".csv', row 2: " + row.getValue()), said);
                 }
                 assertEquals(List.of(), p.everything());
             }
         }
-        Project json = new Project(database(), "t::One", "Delta<JSON> writeMode=BatchMilestoned", "[ T( " + columns
-                + " ) pk=[ ID ]; ]", "");
+        Project json = new Project(database(), "t::One", "Delta<JSON> writeMode=BatchMilestoned",
+                "[ T( ID: Varchar(3)[1], N: BigInt, DAY: StrictDate ) pk=[ ID ]; ]", "");
         wrong.clear();
         wrong.put("{\"N\": 1}", "it has no value in its column ID, which must have one");
         wrong.put("{\"ID\": \"c\", \"N\": 1.5}", "its column N is not a whole number the column holds");

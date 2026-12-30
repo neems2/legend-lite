@@ -41,6 +41,12 @@ class HistoryLoadsPostgresTest extends HistoryLoads {
 
     /** The connection names no user, so its driver signs in as the account this test runs as: the server's own, which
      *  the target's {@code user.name} says. */
+    /** {@inheritDoc} Its {@code COPY} converts them, and names the line. */
+    @Override
+    boolean tellsANumbersRow() {
+        return false;
+    }
+
     @Override
     Db database() {
         databases.add(TestBackends.of(DatabaseType.Postgres).openWorkspaceSession());

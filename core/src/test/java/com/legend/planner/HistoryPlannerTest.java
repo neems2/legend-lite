@@ -1088,12 +1088,12 @@ class HistoryPlannerTest {
             ModelContext ctx = model(deltas(TRADES).replace("<CSV>", "<" + format + ">"), "t::Trades", "t::Cloud");
             String all = text(HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", sent), Map.of("TRADES", 3L), Set.of(),
                     null));
-            // the second reads them as they are, and only where the first failed
-            assertEquals(1, times("COPY INTO ", all.substring(0, all.indexOf("EXCEPTION WHEN OTHER THEN DELETE FROM"))), format);
-            assertEquals(2, times("COPY INTO ", all), format);
+            assertEquals(1, times("COPY INTO ", all), format);
+            // which row is wrong is asked of them where it failed alone
+            assertTrue(all.indexOf("METADATA$FILE_ROW_NUMBER - ") > all.indexOf("COPY INTO "), all);
             String located = text(HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", there), Map.of(), Set.of(),
                     "day"));
-            assertEquals(4, times("COPY INTO ", located), format);
+            assertEquals(2, times("COPY INTO ", located), format);
             assertTrue(says(located, "FILES = ('a.csv', 'b.csv')"), located);
         }
     }
@@ -1453,7 +1453,7 @@ class HistoryPlannerTest {
                             + " ENDSWITH(\"name\", '/x''s.csv') ORDER BY LENGTH(\"name\") LIMIT 1)";
                     assertTrue(says(text, listed + "__landed_1_checksum := " + its + "; "), text);
                     assertTrue(says(text, " FROM '" + folder + "') FILES = ('x''s.csv') FILE_FORMAT = ("), text);
-                    assertTrue(says(text, " FORCE = TRUE; " + listed + "SELECT CASE WHEN " + its + " IS DISTINCT FROM"
+                    assertTrue(says(text, " END IF; END; RAISE; END; " + listed + "SELECT CASE WHEN " + its + " IS DISTINCT FROM"
                             + " :__landed_1_checksum THEN "), text);
                     assertEquals(kind.startsWith("CSV"), says(text, " FROM '" + folder + "x''s.csv' (FILE_FORMAT =>"
                             + " '\"__LANDED_1\"') WHERE METADATA$FILE_ROW_NUMBER = 1 AND METADATA$FILE_CONTENT_KEY ="

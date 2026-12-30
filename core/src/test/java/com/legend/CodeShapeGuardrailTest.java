@@ -137,6 +137,9 @@ class CodeShapeGuardrailTest {
             // are checked by rules of their own); one instance a file read, a stream's own position
             "CsvAsWritten.in", "CsvAsWritten.line", "CsvAsWritten.end", "CsvAsWritten.top", "CsvAsWritten.returned",
             "CsvAsWritten.mark", "CsvAsWritten.marked",
+            // 2026-12-30 (docs/designs/2026-12-29-getting-data-in.md, step 4: half a Parquet file is called that): how many of
+            // the file's bytes have passed; one instance a file read, a stream's own position
+            "WholeParquet.size",
             // 2026-12-14, the serving path's step 8 (PR #276): the same two facts in JdbcStatements' twin over DuckDB's
             // C library, learned at check as they are there
             "DuckDbStatements.driver", "DuckDbStatements.declared",
