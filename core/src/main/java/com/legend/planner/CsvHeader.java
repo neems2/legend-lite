@@ -8,13 +8,13 @@ import com.legend.sql.dialect.BatchLanding;
 import java.util.ArrayList;
 import java.util.List;
 
-/** A CSV file's first line, taken apart into its columns' names as every database's reader of the file does. */
+/** A CSV file's header, taken apart into its columns' names as every database's reader of the file does. */
 final class CsvHeader {
 
     private CsvHeader() {
     }
 
-    /** The names {@code line} gives the cells of a file laid out as {@code layout} says. What a reader would refuse, a quote
+    /** The names {@code line}, up to where a line of it ends outside quotes, gives the cells of a file laid out as {@code layout} says. What a reader would refuse, a quote
      *  that nothing closes say, is a name that no column has. */
     static List<String> names(String line, BatchLanding.Layout layout) {
         List<String> names = new ArrayList<>();
@@ -37,6 +37,8 @@ final class CsvHeader {
                 } else {
                     name.append(c);
                 }
+            } else if (!quoted && (c == '\n' || c == '\r')) {
+                break;
             } else if (!quoted && c == layout.delimiter()) {
                 names.add(name.toString());
                 name.setLength(0);

@@ -82,7 +82,7 @@ public final class CsvAsWritten extends FilterInputStream {
     /** How many of this row's values have ended, and the line it begins on, or 0 before its first byte. */
     private int values;
     private long began;
-    /** Whether the byte before this one was a carriage return that ended a row. */
+    /** Whether the byte before this one was a carriage return that ended a row: a line feed after it is of the same end. */
     private boolean ended;
 
     private CsvAsWritten(String name, DataRef.Csv csv, InputStream bytes, boolean strict, boolean stops,
@@ -157,7 +157,7 @@ public final class CsvAsWritten extends FilterInputStream {
             returned = false;
             throw alone();
         }
-        if (read < 0 && began > 0) {
+        if (read < 0 && began > 0 && in != In.QUOTES && in != In.ESCAPED) {
             ends();
         }
         int to = from + read;
@@ -286,23 +286,17 @@ public final class CsvAsWritten extends FilterInputStream {
     }
 
     /** A byte of a row, to a reader that stops: whether the row has as many values as the header, where the byte ends it.
-     *  {@code was}: where the byte before it left the row; {@code its}: the byte's line. */
-    private void counted(byte b, In was, long its) {
-        boolean fed = ended && b == '\n';
-        ended = false;
-        if (fed) {
-            return;
-        }
+     *  {@code inside}: whether it is inside quotes; {@code its}: its line. */
+    private void counted(byte b, boolean inside, long its) {
         if (began == 0) {
             values = 0;
             began = its;
         }
-        if (was == In.QUOTES || was == In.ESCAPED) {
+        if (inside) {
             return;
         }
         if (b == '\n' || b == '\r') {
             ends();
-            ended = b == '\r';
         } else if (b == delimiter) {
             values++;
         }
@@ -360,11 +354,18 @@ public final class CsvAsWritten extends FilterInputStream {
             in = b == delimiter ? In.START : In.BARE;
             end = end == 0 && b == '\\' ? 1 : end == 1 && b == '.' ? 2 : -1;
         }
-        if (b == '\n') {
+        boolean inside = was == In.QUOTES || was == In.ESCAPED;
+        boolean fed = ended && b == '\n';
+        ended = b == '\r' && !inside && !lineFeeds;
+        if (fed) {
+            return;
+        }
+        // a line ends where a row does, whichever character ends it, or at a line feed inside a value
+        if (b == '\n' || ended) {
             line++;
         }
         if (stops && headed) {
-            counted(b, was, its);
+            counted(b, inside, its);
         }
     }
 

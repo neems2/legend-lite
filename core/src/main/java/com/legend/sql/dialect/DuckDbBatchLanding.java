@@ -199,6 +199,14 @@ class DuckDbBatchLanding extends LandingInSteps {
                 + rows + ")" : rows;
     }
 
+    /** The variable of the session's that holds the last character of a file's line ends: a line feed, or a carriage return where
+     *  the file has none. */
+    private static final String LINE_END = "lite_line_end";
+
+    private static String lineEnds(String text) {
+        return "length(" + text + ") - length(replace(" + text + ", getvariable('" + LINE_END + "'), ''))";
+    }
+
     /** The variable of the session's that says how many lines a file has. */
     private static final String LINES_THERE = "lite_lines";
 
@@ -491,18 +499,9 @@ class DuckDbBatchLanding extends LandingInSteps {
         String options = options(layout);
         List<String> names = file.names(columns);
         List<String> statements = new ArrayList<>();
-        if (layout.named()) {
-            statements.add("SELECT CASE WHEN bool_and(" + IntStream.range(0, names.size())
-                    // its reader has nothing for an empty name
-                    .mapToObj(i -> "coalesce(c" + i + ", '') = " + literal(names.get(i)))
-                    .collect(Collectors.joining(" AND ")) + ") THEN NULL ELSE "
-                    + raise(RaiseKind.FILE_HEADER_DIFFERS, file.name(), String.join(", ", names))
-                    // a row its reader cannot read is told below, by its line
-                    + " END FROM (SELECT * FROM read_csv(?, header = false" + (isByRow(file) ? ", ignore_errors = true" : "") + options
-                    + IntStream.range(0, names.size())
-                            .mapToObj(i -> "'c" + i + "': 'VARCHAR'").collect(Collectors.joining(", ")) + "}) LIMIT 1)");
-        }
         if (isByRow(file)) {
+            statements.add("SET VARIABLE " + LINE_END + " = (SELECT CASE WHEN contains(decode(content), chr(10)) THEN chr(10) ELSE"
+                    + " chr(13) END FROM read_blob(?) WHERE size < " + MOST_BYTES_HELD + ")");
             // counted, so that every row is read
             statements.add("SET VARIABLE " + LINES_THERE + " = (SELECT count(*) FROM read_csv(?, header = false, skip = "
                     + headerRows(layout)
@@ -510,15 +509,25 @@ class DuckDbBatchLanding extends LandingInSteps {
                     + options + IntStream.range(0, names.size()).mapToObj(i -> "'c" + i + "': 'VARCHAR'").collect(Collectors.joining(
                             ", ")) + "}))");
             statements.add("SELECT CASE WHEN " + LINE + " IS NULL THEN NULL ELSE " + raise(RaiseKind.FILE_ROW_WIDTH_DIFFERS, file.name())
-                    + " END FROM (SELECT 1 + length(before) - length(replace(before, chr(10), '')) + CASE WHEN here = '\\x0A'::BLOB THEN 1 ELSE 0"
-                    + " END AS " + LINE + ", CAST(NULL AS BIGINT) AS " + ROW + " FROM (SELECT decode(content[1:__at - 1]) AS before, content[__at:__at] AS"
-                    // where lines end in two characters, a row begins at the second of the line's before it
-                    + " here FROM (SELECT content, (SELECT min(line_byte_position) FROM temp." + NOT_READ + " WHERE error_type IN"
-                    + " ('MISSING COLUMNS', 'TOO MANY COLUMNS')) AS __at FROM read_blob(?) WHERE size < " + MOST_BYTES_HELD + ")))");
+                    + " END FROM (SELECT 1 + " + lineEnds("before") + " AS " + LINE + ", CAST(NULL AS BIGINT) AS " + ROW + " FROM (SELECT decode("
+                    // it says where the empty lines before a row begin, or the second character of the end of the line before it
+                    + "content[1:__at - 1 + length(regexp_extract(decode(content[__at:]), '^[\\r\\n]*'))]) AS before FROM (SELECT"
+                    + " content, (SELECT min(line_byte_position) FROM temp." + NOT_READ + " WHERE error_type IN ('MISSING COLUMNS',"
+                    + " 'TOO MANY COLUMNS')) AS __at FROM read_blob(?) WHERE size < " + MOST_BYTES_HELD + ")))");
             // of its bytes: its reader of text reads no file whose lines end in two ways
-            statements.add("SET VARIABLE " + LINES_THERE + " = (SELECT length(t) - length(replace(t, chr(10), '')) + CASE WHEN t = '' OR"
-                    + " t LIKE '%' || chr(10) THEN 0 ELSE 1 END FROM (SELECT decode(content) AS t FROM read_blob(?) WHERE size < "
+            statements.add("SET VARIABLE " + LINES_THERE + " = (SELECT " + lineEnds("t") + " + CASE WHEN t = '' OR ends_with(t, getvariable("
+                    + "'" + LINE_END + "')) THEN 0 ELSE 1 END FROM (SELECT decode(content) AS t FROM read_blob(?) WHERE size < "
                     + MOST_BYTES_HELD + "))");
+        }
+        // of a header whose own line ends otherwise than the file's it finds no end, and reads such a file as if it had no rows
+        if (layout.named()) {
+            statements.add("SELECT CASE WHEN bool_and(" + IntStream.range(0, names.size())
+                    // its reader has nothing for an empty name
+                    .mapToObj(i -> "coalesce(c" + i + ", '') = " + literal(names.get(i)))
+                    .collect(Collectors.joining(" AND ")) + ") THEN NULL ELSE "
+                    + raise(RaiseKind.FILE_HEADER_DIFFERS, file.name(), String.join(", ", names))
+                    + " END FROM (SELECT * FROM read_csv(?, header = false" + options + IntStream.range(0, names.size())
+                            .mapToObj(i -> "'c" + i + "': 'VARCHAR'").collect(Collectors.joining(", ")) + "}) LIMIT 1)");
         }
         List<String> values = new ArrayList<>();
         List<String> types = new ArrayList<>(Collections.nCopies(names.size(), "VARCHAR"));

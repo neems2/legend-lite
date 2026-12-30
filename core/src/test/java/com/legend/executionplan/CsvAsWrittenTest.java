@@ -240,6 +240,9 @@ class CsvAsWrittenTest {
             }
             assertEquals("the file 'f.csv', line 5: it has more values than the header, or fewer", read(headed, true, good + "3,4,"));
         }
+        assertEquals("the file 'f.csv', line 4: it has more values than the header, or fewer", read(headed, true, "A,B\r1,2\r3,4\r5\r"));
+        // a quote that nothing closes is its reader's to say
+        assertEquals("", read(headed, true, "A,B\n1,\"2\n3,4\n"));
         // with no header its reader alone knows how many a row has
         assertEquals("", read(new DataRef.Csv(',', '"', null, false, 0), true, "1\n1,2\n"));
     }

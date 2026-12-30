@@ -28,8 +28,8 @@ public sealed interface DeploymentCommand {
     /** A dataset's file of a delivery. */
     sealed interface DatasetFile {
 
-        /** Its first line, without its end, where whoever sends it has read it: a CSV one is then read by its columns' names;
-         *  null where nobody has. */
+        /** Its first line, without its end, where whoever sends it has read it, and lines after it where a quote may be open at
+         *  its end: a CSV one is then read by its columns' names; null where nobody has. */
         @Nullable String firstLine();
 
         /** One the run is handed, named by the SHA-256 of its bytes. */

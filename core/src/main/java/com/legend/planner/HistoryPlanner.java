@@ -115,6 +115,8 @@ public final class HistoryPlanner {
 
     /** The columns of a delivery's files that its dataset has not, their names one after another. */
     private static final String NOT_READ = "columns_not_read";
+    /** What a column of a file's that has no name is called there. */
+    private static final String NO_NAME = "(no name)";
 
     /** Which of a delivery's files name the field that marks a row deleted on no line, in words. */
     private static final String NO_DELETES = "no_deletes";
@@ -1295,7 +1297,7 @@ public final class HistoryPlanner {
         static List<String> notRead(Landing l) {
             List<String> brought = l.brought().stream().map(SqlDdl.Column::name).toList();
             return l.files().stream().map(FileColumns::header).filter(Objects::nonNull).flatMap(List::stream).filter(c ->
-                    !brought.contains(c)).map(c -> c.isEmpty() ? "(no name)" : c).distinct().toList();
+                    !brought.contains(c)).map(c -> c.isEmpty() ? NO_NAME : c).distinct().toList();
         }
 
         /** The database finds out which columns {@code l}'s files have, as it reads them. */
@@ -2353,7 +2355,9 @@ public final class HistoryPlanner {
                             "place")), false, List.of())), value("i", SqlType.Scalar.BIGINT, new SqlAgg.Reducer(SqlAgg.Fn.MIN,
                                     List.of(column("u", "i")), false, List.of())))).withGroupBy(List.of(column("u", "name")));
             return new SqlExpr.ScalarSubquery(select(new SqlSource.Subselect(once, "u", null), null, List.of(value("names",
-                    SqlType.Scalar.VARCHAR, new SqlAgg.Reducer(SqlAgg.Fn.STRING_AGG, List.of(inner("u", "name"), text(", ")),
+                    SqlType.Scalar.VARCHAR, new SqlAgg.Reducer(SqlAgg.Fn.STRING_AGG, List.of(new SqlExpr.Case(List.of(new SqlExpr.Case.When(
+                            EqSame.ofThePlansOwn(inner("u", "name"), text("")), text(NO_NAME))), inner("u", "name"),
+                            SqlExpr.Reason.OPERATOR), text(", ")),
                             false, List.of(SqlSelect.SortKey.asc(inner("u", "place")), SqlSelect.SortKey.asc(inner("u",
                                     "i"))))))));
         }

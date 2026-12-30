@@ -156,19 +156,21 @@ abstract class HistoryMadeUp {
             columns.add("AS_OF");
         }
         if (random.nextInt(4) == 0) {
-            columns.add(random.nextBoolean() ? "NOTE" : "");
+            columns.add(List.of("NOTE", "", "a\nnote").get(random.nextInt(3)));
         }
         Collections.shuffle(columns, random);
         if (kind.changes()) {
             columns.add("GONE");
         }
         String end = random.nextInt(4) == 0 ? "\r\n" : "\n";
-        StringBuilder file = new StringBuilder(String.join(",", columns)).append(end);
+        StringBuilder file = new StringBuilder(String.join(",", columns.stream().map(HistoryMadeUp::cell).toList()).replace("\n",
+                end)).append(end);
         for (Row row : rows) {
             List<String> says = row.says() != null ? row.says() : says(random, more);
             Map<String, String> cells = new HashMap<>(Map.of("P", row.part(), "ID", row.key(), "N", says.get(0), "NAME",
                     says.get(1), "PX", says.get(2), "AS_OF", day(row.day()), "NOTE", "n", "", "7", "GONE", row.says() == null ? "Y" : "N",
                     "X", more ? says.get(3) : ""));
+            cells.put("a\nnote", "two\nlines");
             if (wrong != null && row == rows.getLast()) {
                 cells.put(wrong.getKey(), wrong.getValue());
             }
@@ -297,6 +299,11 @@ abstract class HistoryMadeUp {
 
     // ---- a sequence
 
+    /** Whether {@code line} of an answer begins one: the name of a column that was not read may have a line break. */
+    private static boolean ofADataset(String line) {
+        return line.matches("[TU],\\d+,.*");
+    }
+
     private static final List<String> DATASETS = List.of("T", "U");
 
     /** A delivery's files, a dataset's name and a text in turn, their rows, and whether they have the column that came later. */
@@ -409,7 +416,7 @@ abstract class HistoryMadeUp {
 
         /** What a load says, but for what of a file it did not read, and how many periods changed. */
         private List<String> counts(List<String> said) {
-            return said.stream().map(s -> String.join(",", List.of(s.split(",")).subList(0, kind.dated() ? 4 : 7))).toList();
+            return said.stream().filter(HistoryMadeUp::ofADataset).map(s -> String.join(",", List.of(s.split(",")).subList(0, kind.dated() ? 4 : 7))).toList();
         }
 
         /** Files with nothing in them, of all or of some, where the delivery says that they may be. */
@@ -481,7 +488,8 @@ abstract class HistoryMadeUp {
             String said = told(id, delivery, null);
             List<String> lines = List.of(bad.split("\n", -1));
             String last = its.getLast().says().get(1);
-            long line = lines.size() - 1 - (wrong.getKey().equals("NAME") ? 0 : last.chars().filter(c -> c == '\n').count());
+            long line = lines.size() - 1 - (wrong.getKey().equals("NAME") ? 0 : last.chars().filter(c -> c == '\n').count())
+                    - (bad.contains("a\nnote") || bad.contains("a\r\nnote") ? 1 : 0);
             assertTrue(!on.tellsARow() || said.contains("the file '" + name + "', line " + line + ": "), told + name + ", line " + line
                     + ": " + said);
             assertTrue(said.contains("column " + wrong.getKey()), told + said);
@@ -503,11 +511,11 @@ abstract class HistoryMadeUp {
             String id = ids.get(random.nextInt(ids.size()));
             Brought was = landed.get(id);
             told.append("again ").append(id).append('\n');
-            assertTrue(p.loadMaybeEmpty(id, was.files()).stream().allMatch(s -> s.contains(",true,")), told.toString());
+            assertTrue(p.loadMaybeEmpty(id, was.files()).stream().filter(HistoryMadeUp::ofADataset).allMatch(s -> s.contains(",true,")), told.toString());
             same();
             told.append("  without its id\n");
             try {
-                if (p.loadMaybeEmpty(null, was.files()).stream().allMatch(s -> s.contains(",true,"))) {
+                if (p.loadMaybeEmpty(null, was.files()).stream().filter(HistoryMadeUp::ofADataset).allMatch(s -> s.contains(",true,"))) {
                     return;
                 }
             } catch (com.legend.error.DataError e) {

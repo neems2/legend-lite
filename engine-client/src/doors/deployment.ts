@@ -55,9 +55,26 @@ export const saidFile = ({ bytes: _, ...said }: HeldFile): Omit<HeldFile, 'bytes
 /** How much of a file its first line is looked for in. */
 const FIRST_LINE = 1 << 16;
 
+/** Where the first line ends that leaves no quote open, of either kind; or the last one, where each leaves one; -1 where none
+ *  ends. Whoever knows the file's format ends its header. */
+function lineEnd(top: Uint8Array): number {
+  let last = -1;
+  let one = false;
+  let two = false;
+  for (const [i, byte] of top.entries()) {
+    if (byte === 39) one = !one;
+    else if (byte === 34) two = !two;
+    else if (byte === 10 || byte === 13) {
+      if (!one && !two) return i;
+      last = i;
+    }
+  }
+  return last;
+}
+
 function firstLine(bytes: Uint8Array): { readonly firstLine?: string } {
   const top = bytes.subarray(0, FIRST_LINE);
-  const end = top.findIndex((byte) => byte === 10 || byte === 13);
+  const end = lineEnd(top);
   if (end < 0 && top.length === FIRST_LINE) return {};
   try {
     return { firstLine: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(end < 0 ? top : top.subarray(0, end)) };

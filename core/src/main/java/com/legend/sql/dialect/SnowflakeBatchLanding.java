@@ -388,9 +388,14 @@ class SnowflakeBatchLanding extends LandingInOneText {
         return " COMPRESSION = " + (sent.at() == null ? "DEFLATE" : sent.own() ? "NONE" : "AUTO");
     }
 
+    /** How many lines of {@code sent} its reader leaves out: it counts a file's lines, whatever quotes they end in. */
+    private static long top(Sent sent) {
+        return sent.file() instanceof Delivered.Csv csv ? headerLines(csv, csv.names(sent.columns())) : 0;
+    }
+
     /** How the file is written, its first {@code header} lines left out: an empty cell is an empty text, so that a value
      *  its line does not have is told from it, as NULL. */
-    private String format(Sent sent, int header) {
+    private String format(Sent sent, long header) {
         String compressed = compressed(sent);
         if (sent.file() instanceof Delivered.Parquet parquet) {
             return parquet(parquet);
@@ -730,7 +735,7 @@ class SnowflakeBatchLanding extends LandingInOneText {
         HostOperation.Location.Url at = sent.at();
         return told("COPY INTO " + table + " (" + String.join(", ", into) + ") FROM (SELECT " + String.join(", ", values) + " FROM "
                 + (at == null ? place(sent) + ")" : literal(place(sent)) + ") FILES = (" + literal(name(at)) + ")")
-                + " FILE_FORMAT = (" + format(sent, sent.file() instanceof Delivered.Csv csv ? csv.layout().header() : 0)
+                + " FILE_FORMAT = (" + format(sent, top(sent))
                 + ") ON_ERROR = ABORT_STATEMENT FORCE = TRUE; ", asked(List.of(sent), sent.file(), true)) + (at == null ? ""
                         : stillFound(sent));
     }
@@ -780,7 +785,6 @@ class SnowflakeBatchLanding extends LandingInOneText {
         Map<List<Object>, List<Sent>> places = t.files().stream().collect(Collectors.groupingBy(s -> List.of(s.at() == null ? ""
                 : place(s) + (s.own() ? " own" : ""), s.file() instanceof Delivered.Csv csv ? csv.names(columns) : List.of()),
                 LinkedHashMap::new, Collectors.toList()));
-        int header = t.file() instanceof Delivered.Csv csv ? csv.layout().header() : 0;
         String into = "COPY INTO " + named(rows) + " (" + columns.stream().map(this::name).collect(Collectors.joining(", "))
                 + ", " + dialect.ddlIdentifier(t.which(), true) + ") ";
         StringBuilder sql = new StringBuilder(dialect.render(rows)).append(" ");
@@ -797,7 +801,7 @@ class SnowflakeBatchLanding extends LandingInOneText {
             }
         }
         sql.append(told(places.values().stream().map(there -> into + "FROM (SELECT " + String.join(", ", values(there.getFirst()
-                .file(), columns, "$")) + ", " + which(there) + read(t, there, header)).collect(Collectors.joining()), places
+                .file(), columns, "$")) + ", " + which(there) + read(t, there)).collect(Collectors.joining()), places
                         .values().stream().map(there -> asked(there, t.file(), all(t, there))).collect(Collectors.joining())));
         t.files().stream().filter(s -> s.at() != null).map(this::stillFound).forEach(sql::append);
         if (compared == null) {
@@ -883,13 +887,13 @@ class SnowflakeBatchLanding extends LandingInOneText {
     /** The session's format by which a JSON file is a text a line. */
     private static final String LINES_NAMED = "\"__lines\"";
 
-    /** The end of a {@code COPY} of the files that lie {@code there}, but their first {@code header} lines. */
-    private String read(Act.Together t, List<Sent> there, int header) {
+    /** The end of a {@code COPY} of the files that lie {@code there}, but their headers. */
+    private String read(Act.Together t, List<Sent> there) {
         Sent one = there.getFirst();
         return " FROM " + (one.at() == null ? "@" + stage(one) + ")" + (all(t, there) ? "" : " PATTERN = " + literal(folders(
                 there))) : literal(place(one)) + ") FILES = (" + there.stream().map(
                 s -> literal(name(Objects.requireNonNull(s.at())))).collect(Collectors.joining(", ")) + ")")
-                + " FILE_FORMAT = (" + format(one, header) + ") ON_ERROR = ABORT_STATEMENT FORCE = TRUE; ";
+                + " FILE_FORMAT = (" + format(one, top(one)) + ") ON_ERROR = ABORT_STATEMENT FORCE = TRUE; ";
     }
 
     /** Whether {@code there} are all the files that are sent to their dataset's stage. */

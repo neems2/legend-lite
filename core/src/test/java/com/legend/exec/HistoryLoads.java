@@ -1432,6 +1432,25 @@ abstract class HistoryLoads {
                 : "ID,N\na,1\n")).toArray(String[]::new);
     }
 
+    /** A header whose names have line breaks, commas and quotes in them is read whole, and the lines after it counted from its end:
+     *  a column of the dataset's among them, and one that is not read. */
+    @Test
+    void aHeaderMayTakeSeveralLines() throws Exception {
+        if (!readsByName()) {
+            return;
+        }
+        Project p = new Project(database(), "t::One", "[ T( ID: BigInt[1], 'MY\nN': BigInt ); ]");
+        String header = "\"a \"\"note\"\",\nin two lines\",ID,\"MY\nN\",it's\n";
+        assertEquals(List.of("T,1,false,2,2,0,0"), p.load(null, "T", header + "x,1,10,\ny,2,20,\n").stream().filter(r -> r.startsWith(
+                "T,")).map(r -> r.substring(0, 17)).toList());
+        // whichever case the table keeps its name in
+        assertEquals(List.of("1,10", "2,20"), p.rows("SELECT * FROM t ORDER BY id").stream().map(r -> r.substring(0, 4)).toList());
+        if (tellsARow()) {
+            String said = refused("its fourth line", () -> p.load(null, "T", header + "x,1,z,\n"));
+            assertTrue(said.contains("', line 4: its column MY\nN is not a whole number"), said);
+        }
+    }
+
     /** A column that has no name, as a program writes that numbers its rows, is one more that is not read. */
     @Test
     void aColumnWithNoNameIsNotRead() throws Exception {

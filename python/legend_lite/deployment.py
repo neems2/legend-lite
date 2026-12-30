@@ -267,11 +267,24 @@ def _measured(path: Path) -> dict[str, Any]:
         given.seek(0)
         digest = hashlib.file_digest(given, "sha256").hexdigest()
         measured: dict[str, Any] = {"size": given.tell(), "digest": digest}
-    line = re.split(b"[\r\n]", top, maxsplit=1)[0]
+    line = top[: _line_end(top)]
     if len(line) < _FIRST_LINE:
         with contextlib.suppress(UnicodeDecodeError):
             measured["firstLine"] = line.decode("utf-8")
     return measured
+
+
+def _line_end(top: bytes) -> int:
+    """Where the first line ends that leaves no quote open, of either kind; or the last one, where each leaves one. Whoever
+    knows the file's format ends its header."""
+    last, ones, twos = -1, 0, 0
+    for end in (found.start() for found in re.finditer(b"[\r\n]", top)):
+        ones += top.count(b"'", last + 1, end)
+        twos += top.count(b'"', last + 1, end)
+        if ones % 2 == 0 and twos % 2 == 0:
+            return end
+        last = end
+    return len(top) if last < 0 else last
 
 
 # how much of a file its first line is looked for in
