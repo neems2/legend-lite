@@ -59,6 +59,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -209,10 +210,21 @@ public final class AccessPointPlanner {
      *  reads. By none where the query asks what no time answers, or where its second form's name ({@link
      *  DataProductAccessor#AS_OF}) or a parameter's is taken. What a page offers ({@link #dates}), and what a deploy writes
      *  ({@link #secondForm}), are both as this answers; it writes nothing itself, since a page asks it of every access point. */
-    private static Dates dates(ModelContext ctx, SqlDialect dialect, Names names, Point point, List<TypedSpec> onItsTables) {
+    private static Dates dates(ModelContext ctx, String deployment, SqlDialect dialect, Names names, Point point,
+            List<TypedSpec> onItsTables) {
         String asks = DatedReads.asksBeside(onItsTables);
         if (asks != null) {
             return Dates.none(asks);
+        }
+        DataProductDefinition product = ctx.findDataProduct(point.product()).orElseThrow();
+        List<Protocol.PLakehouseAccessPoint> its = product.dataProduct().accessPointGroups().stream().flatMap(g ->
+                g.accessPoints().stream()).toList();
+        // whoever is given that team's rows need not be given their past, and is not to be kept from a deploy by it
+        Set<String> theirs = DataProducts.whole(ctx, deployment, product, its.stream().filter(ap -> ap.id().equals(point.id()))
+                .findFirst().orElseThrow()).products();
+        if (!theirs.isEmpty()) {
+            return Dates.none("it reads " + String.join(" and ", new TreeSet<>(theirs)) + " of another team, whose past is"
+                    + " that team's to give: ask it of that product");
         }
         if (!java.util.Objects.requireNonNull(dialect.batchLanding()).readsAtADate()) {
             return Dates.none("a dataset is not read at a past time on " + names.database + " yet");
@@ -225,8 +237,7 @@ public final class AccessPointPlanner {
             }
         }
         String name = point.id() + DataProductAccessor.AS_OF;
-        if (ctx.findDataProduct(point.product()).orElseThrow().dataProduct().accessPointGroups().stream().flatMap(g ->
-                g.accessPoints().stream()).anyMatch(ap -> ap.id().equalsIgnoreCase(name))) {
+        if (its.stream().anyMatch(ap -> ap.id().equalsIgnoreCase(name))) {
             return Dates.none("the data product has an access point of its own named " + name);
         }
         if (names.isLonger(name)) {
@@ -246,7 +257,7 @@ public final class AccessPointPlanner {
      *  refused; that is said, and the first is deployed. */
     private static SecondForm secondForm(ModelContext ctx, String deployment, SqlDialect dialect, Names names, Point point,
             String schema, List<TypedSpec> onItsTables) {
-        Dates asked = dates(ctx, dialect, names, point, onItsTables);
+        Dates asked = dates(ctx, deployment, dialect, names, point, onItsTables);
         if (asked.none() != null) {
             return new SecondForm(null, asked.none());
         }
@@ -266,17 +277,23 @@ public final class AccessPointPlanner {
         }
     }
 
-    /** The names of the dates that {@code point} of {@code product} may be asked as of where its history is on {@code database}:
+    /** The names of the dates that {@code point} of {@code product} may be asked as of on {@code deployment}, which reads it as
+     *  another deploys it or deploys it itself:
      *  none where it is asked by none, nor where the access point itself is refused. */
-    static List<String> dates(ModelContext ctx, ConnectionDefinition.DatabaseType database, String product,
-            Protocol.PLakehouseAccessPoint point) {
+    static List<String> dates(ModelContext ctx, String deployment, String product, Protocol.PLakehouseAccessPoint point) {
+        String deployer = DeploymentPlanner.deployerOf(ctx, product, deployment);
+        if (deployer == null) {
+            return List.of();
+        }
+        ConnectionDefinition.DatabaseType database = ctx.findConnection(java.util.Objects.requireNonNull(ctx.findDeployment(
+                deployer).orElseThrow().deployment().history()).connection()).orElseThrow().databaseType();
         List<TypedSpec> onItsTables = DataProducts.onItsTables(ctx, product, point);
         if (onItsTables.isEmpty()) {
             return List.of();
         }
         SqlDialect dialect = Databases.dialect(database);
         Names names = new Names(java.util.Objects.requireNonNull(dialect.batchLanding()).longestName(), database.name());
-        return dates(ctx, dialect, names, Point.of(product, point), onItsTables).names();
+        return dates(ctx, deployer, dialect, names, Point.of(product, point), onItsTables).names();
     }
 
     /** What is deployed of an access point: its name in its product, its parameters, and what it says of itself. */

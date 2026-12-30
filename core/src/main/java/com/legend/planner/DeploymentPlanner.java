@@ -435,12 +435,12 @@ public final class DeploymentPlanner {
         model.deployments().toList().forEach(d -> deployments.put(d.qualifiedName(), landed(ctx, d.qualifiedName())));
         List<Table> tables = new ArrayList<>();
         model.ingests().toList().forEach(i -> i.ingest().datasets().forEach(d -> tables.add(table(ctx,
-                i.qualifiedName(), d.name(), false, i.keepsBusinessDates(d), history -> List.of(),
+                i.qualifiedName(), d.name(), false, i.keepsBusinessDates(d), deployment -> List.of(),
                 new DataProducts.Read(java.util.Set.of(new DataProducts.Dataset(i.qualifiedName(), d.name())), List.of(),
                         java.util.Set.of(), null), null, null, deployments))));
         model.dataProducts().toList().forEach(p -> p.dataProduct().accessPointGroups().forEach(g -> g.accessPoints()
                 .forEach(ap -> tables.add(table(ctx, p.qualifiedName(), ap.id(), true, false,
-                        history -> AccessPointPlanner.dates(ctx, history.databaseType(), p.qualifiedName(), ap),
+                        deployment -> AccessPointPlanner.dates(ctx, deployment, p.qualifiedName(), ap),
                         DataProducts.whole(ctx, null, p, ap), ap.targetEnvironment(), deployment ->
                                 DataProducts.whole(ctx, deployment, p, ap), deployments)))));
         return tables;
@@ -449,7 +449,7 @@ public final class DeploymentPlanner {
     /** {@code read}: what it reads, down to the last table; {@code deployed}: what a deployment that deploys its product lands
      *  for it, null for a dataset. */
     private static Table table(ModelContext ctx, String of, String name, boolean accessPoint, boolean businessDates,
-            java.util.function.Function<ConnectionDefinition, List<String>> asOf, DataProducts.Read read,
+            java.util.function.Function<String, List<String>> asOf, DataProducts.Read read,
             @com.legend.base.Nullable String target,
             java.util.function.@com.legend.base.Nullable Function<String, DataProducts.Read> deployed,
             Map<String, Landed> deployments) {
@@ -514,7 +514,7 @@ public final class DeploymentPlanner {
         Map<String, List<String>> dates = new LinkedHashMap<>();
         for (String deployment : on) {
             ConnectionDefinition history = openedHistory(ctx, deployment, Databases.OPENED_FROM_A_PAGE);
-            List<String> its = history == null ? List.of() : asOf.apply(history);
+            List<String> its = history == null ? List.of() : asOf.apply(deployment);
             if (!its.isEmpty()) {
                 dates.put(deployment, its);
             }

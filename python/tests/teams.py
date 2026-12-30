@@ -342,7 +342,12 @@ class Teams(unittest.TestCase):
         records = ["refreshed", "refreshed_from"]
         self.all_there()
         self.give("desk", "desk::Book", ["positions", *records], ["trades_of"], to="risk")
-        self.deploy("risk", deployment="Shares")
+        # the desk gave its rows and not their past, which keeps nobody from a deploy
+        made = [row for row in self.deploy("risk", deployment="Shares") if row["access_point"]]
+        past = {row["access_point"].rpartition(".")[2]: row["past"] for row in made}
+        theirs = f"none: it reads {self.own}desk::Book.positions of another team"
+        self.assertTrue(past["worth"].startswith(theirs), past)
+        self.assertTrue(past["kept"].lower().endswith("kept_as_of"), past)
         self.give("risk", "risk::Over", ["worth", "kept", *records], [], to="fin")
         self.deploy("fin", deployment="Shares")
 
