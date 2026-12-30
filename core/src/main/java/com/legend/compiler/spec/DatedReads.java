@@ -104,6 +104,7 @@ public final class DatedReads {
             case TypedGetAll rows -> false;
             case TypedUserCall call -> false;
             case TypedAccessPointRead read -> false;
+            case TypedAsItStood product when product.dates().isEmpty() -> asKnownNow(model, product.source(), open);
             case TypedRawSqlRelation text -> false;
             default -> (!of.children().isEmpty() || Type.relationSchema(of.info().type()) == null)
                     && of.children().stream().allMatch(child -> asKnownNow(model, child, false));
@@ -117,7 +118,7 @@ public final class DatedReads {
         List<String> none = new ArrayList<>();
         eachRead(rows, read -> {
             if (read instanceof TypedDeployedRead product && product.periods() == TypedDeployedRead.Periods.HIDDEN) {
-                throw showsNoDays(of, product);
+                throw showsNoDays(of, product.of(), product);
             }
             if (keepsBusinessDates(model, read)) {
                 keep.add(read);
@@ -142,11 +143,12 @@ public final class DatedReads {
                         .isPresent();
     }
 
-    static NotImplementedException showsNoDays(String of, TypedDeployedRead product) {
-        Type.RelationType row = Type.requireRelationSchema(product.info().type());
+    /** The refusal of a business date of {@code rows}, those of {@code product}, which do not say which day each holds on. */
+    static NotImplementedException showsNoDays(String of, String product, TypedSpec rows) {
+        Type.RelationType row = Type.requireRelationSchema(rows.info().type());
         boolean some = IngestWords.HOLDS.stream().allMatch(day -> row.columns().stream().anyMatch(c -> c.name().equals(day)));
         return new NotImplementedException(LakehouseFeature.READING_THE_PAST, "'" + of + "' is asked with a business"
-                + " date, and " + product.of() + (some ? " shows " + IngestWords.LAKE_FROM + " and " + IngestWords.LAKE_THRU
+                + " date, and " + product + (some ? " shows " + IngestWords.LAKE_FROM + " and " + IngestWords.LAKE_THRU
                         + " of its rows, and works them out from rows of other days too (it joins, ranks, sums or limits them)."
                         + " Its owner can read what it works them out from with ->asOf(%latest), or leave that step to whoever"
                         + " reads it" : " does not say which day a row of it holds on. Its owner can say so in"
@@ -332,7 +334,11 @@ public final class DatedReads {
 
     /** {@code asks}, which asks {@code asOf(%latest)}, asking for {@code day} instead. */
     private static TypedSpec trueOn(ModelContext model, TypedSpec asks, TypedSpec day) {
-        return asks instanceof TypedDeployedRead product ? trueOn(product, day) : IngestReads.holdsOn(model, asks, day);
+        return switch (asks) {
+            case TypedDeployedRead product -> trueOn(product, day);
+            case TypedAsItStood product -> product.rewriteNodes(n -> true, n -> asksOneDay(n) ? trueOn(model, n, day) : n);
+            default -> IngestReads.holdsOn(model, asks, day);
+        };
     }
 
     private static TypedSpec trueOn(TypedDeployedRead product, TypedSpec day) {
@@ -340,9 +346,9 @@ public final class DatedReads {
                 .trueOn(day);
     }
 
-    static NotImplementedException ofADayAlready(TypedDeployedRead product) {
+    static NotImplementedException ofADayAlready(String accessPoint) {
         return new NotImplementedException(LakehouseFeature.READING_THE_PAST, "a class is asked with a business date, and"
-                + " what it is mapped to reads " + product.accessPoint() + ", which is of a day already: read the access"
+                + " what it is mapped to reads " + accessPoint + ", which is of a day already: read the access"
                 + " point itself there, and the class's date says which day");
     }
 
@@ -372,17 +378,19 @@ public final class DatedReads {
     /** What the rows of {@code body}, an access point's function once it stands on the tables it reads, say of the business
      *  dates its datasets keep. */
     public static TypedDeployedRead.Periods periods(ModelContext model, List<TypedSpec> body) {
-        return keepBusinessDates(model, body) ? BusinessDay.shown(model, body).periods() : TypedDeployedRead.Periods.NONE;
+        return shown(model, body).periods();
     }
 
     /** The columns by which the rows of {@code body} say a day of theirs, {@code LAKE_FROM} and {@code LAKE_THRU} among them. */
     public static List<String> days(ModelContext model, List<TypedSpec> body) {
-        return keepBusinessDates(model, body) ? BusinessDay.shown(model, body).days() : List.of();
+        return shown(model, body).days();
     }
 
-    private static boolean keepBusinessDates(ModelContext model, List<TypedSpec> body) {
-        return body.stream().anyMatch(n -> n.anyNode(read -> read instanceof TypedTableReference table && dataset(model, table) != null
-                && keepsBusinessDates(model, table)));
+    /** What settles an access point whose function is {@code body} for whoever reads it, as it is deployed or from its tables. */
+    static BusinessDay.Shown shown(ModelContext model, List<TypedSpec> body) {
+        boolean keeps = body.stream().anyMatch(n -> n.anyNode(read -> (read instanceof TypedDeployedRead || dataset(model, read) != null)
+                && keepsBusinessDates(model, read)));
+        return keeps ? BusinessDay.shown(model, body) : new BusinessDay.Shown(TypedDeployedRead.Periods.NONE, List.of());
     }
 
     // ---- an access point's second form, asked by its name
@@ -390,8 +398,14 @@ public final class DatedReads {
     /** {@code rows}, each access point among them that is read by its second form ({@link TypedAsItStood}) read so: once what
      *  it reads stands on its tables. One that is not inlined is refused as such, where it is met. */
     public static TypedSpec asTheyStood(ModelContext model, TypedSpec rows) {
-        return rows.rewriteNodes(n -> true, n -> n instanceof TypedAsItStood read
+        return rows.rewriteNodes(n -> true, n -> n instanceof TypedAsItStood read && !read.dates().isEmpty()
                 && !read.source().anyNode(TypedAccessPointRead.class::isInstance) ? asItStood(model, read) : n);
+    }
+
+    /** {@code rows}, a resolved statement's, with the rows of each access point that is read from its tables in its place: every
+     *  date is asked by then. */
+    public static TypedSpec inPlace(TypedSpec rows) {
+        return rows.rewriteNodes(n -> true, n -> n instanceof TypedAsItStood read && read.dates().isEmpty() ? read.source() : n);
     }
 
     /** {@code read}'s rows: each dataset as it was known at its time, and as was true on its day where the access point asks
@@ -420,8 +434,8 @@ public final class DatedReads {
         TypedSpec rows = read.source().rewriteNodes(n -> true, n -> n instanceof TypedDeployedRead product ? known(product, time)
                 : n);
         if (takesADay && !(read.dates().getLast() instanceof TypedCLatestDate)) {
-            TypedSpec day = read.dates().getLast();
-            rows = rows.rewriteNodes(n -> true, n -> asksOneDay(n) ? trueOn(model, n, day) : n);
+            rows = trueOn(model, rows, read.dates().getLast());
+            rows = rows instanceof TypedDeployedRead ? rows : new TypedAsItStood(read.accessPoint(), rows, List.of(), read.info());
         }
         return IngestReads.allKnownAt(model, rows, time);
     }

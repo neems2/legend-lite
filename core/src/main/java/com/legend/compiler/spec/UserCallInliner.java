@@ -254,7 +254,8 @@ public final class UserCallInliner {
         }
         accessPointsDissolving.push(name);
         try {
-            return deepFoldInlined(reduceEval(values, read.function()));
+            TypedSpec rows = deepFoldInlined(reduceEval(values, read.function()));
+            return new com.legend.compiler.spec.typed.TypedAsItStood(name, rows, List.of(), rows.info());
         } finally {
             accessPointsDissolving.pop();
         }

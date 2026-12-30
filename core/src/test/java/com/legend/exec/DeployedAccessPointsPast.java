@@ -127,6 +127,12 @@ abstract class DeployedAccessPointsPast extends DeployedAccessPoints {
             "half", "#P{%1$s::Desk.half}#",
             "then", "#P{%1$s::Desk.last_as_of(%%2026-12-01T00:00:00, %%latest)}#"));
 
+    static {
+        // what is held, beside what was held on a day that the query writes itself
+        READ.put("beside", "#P{%1$s::Desk.periods}#->join(#P{%1$s::Desk.last_as_of(%%latest, %%2026-11-10)}#->rename(~ID, ~I2)"
+                + "->rename(~QTY, ~THEN), JoinKind.INNER, {a, b|$a.ID == $b.I2})->select(~[ID, THEN])->rename(~THEN, ~QTY)");
+    }
+
     private static String classes(Map<String, String> read) {
         StringBuilder classes = new StringBuilder("\n###Pure\n");
         StringBuilder mapped = new StringBuilder();
@@ -265,6 +271,8 @@ abstract class DeployedAccessPointsPast extends DeployedAccessPoints {
             asked.put("Held_last.all(" + asked(day) + ")", held);
             asked.put("Held_above.all(" + asked(day) + ")", held.stream().filter(aboveNine).toList());
             asked.put("Held_then.all(" + asked(day) + ")", stood(HOLDINGS, "2026-12-01", day));
+            asked.put("Held_beside.all(" + asked(day) + ")", stood(HOLDINGS, LATEST, "2026-11-10").stream().filter(then -> held.stream()
+                    .anyMatch(now -> now.startsWith(then.split(",")[0] + ","))).toList());
         }
         asked.put("Known_counts.all(%2026-12-01)", List.of("AAA,2", "BBB,1", "CCC,1"));
         asked.put("Known_counts.all(%latest)", List.of("AAA,3", "BBB,1", "CCC,1"));

@@ -9,6 +9,7 @@ import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedAggCol;
 import com.legend.compiler.spec.typed.TypedAggregate;
+import com.legend.compiler.spec.typed.TypedAsItStood;
 import com.legend.compiler.spec.typed.TypedAsOfJoin;
 import com.legend.compiler.spec.typed.TypedCast;
 import com.legend.compiler.spec.typed.TypedCollection;
@@ -50,9 +51,9 @@ import com.legend.error.NotImplementedException;
 import com.legend.model.DatabaseDefinition;
 import com.legend.model.FunctionId;
 import com.legend.protocol.IngestWords;
+import com.legend.protocol.spec.DataProductAccessor;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -229,26 +230,37 @@ final class BusinessDay {
         return made;
     }
 
-    /** What the rows of {@code body}, an access point's query on the tables it reads, say of the days they hold on. */
+    /** What the rows of {@code body}, an access point's query on the tables it reads, say of the days they hold on: what settles
+     *  it for whoever reads it. */
     static Shown shown(ModelContext model, List<TypedSpec> body) {
         BusinessDay day = new BusinessDay(model, "");
         Part answer = day.decide(body);
         List<Place> asks = day.places.stream().filter(place -> place.asks).toList();
-        TypedSpec rows = body.getLast();
-        if (!asks.isEmpty() && !(time(rows, FROM) && time(rows, THRU) && asks.stream().allMatch(place -> answer.shows(place)
-                && !place.passed && place.why == null))) {
+        Says from = answer.says(FROM);
+        Says thru = answer.says(THRU);
+        boolean both = time(body.getLast(), FROM) && time(body.getLast(), THRU) && !from.days.isEmpty() && !thru.days.isEmpty();
+        boolean ofOneDay = Stream.of(from, thru).flatMap(says -> says.days.keySet().stream()).allMatch(place -> place.asked || place.own);
+        if (!asks.stream().allMatch(place -> both && answer.shows(place) && !place.passed && place.why == null) || both && !ofOneDay
+                && (from.missing || thru.missing)) {
             return new Shown(TypedDeployedRead.Periods.HIDDEN, List.of());
         }
-        List<Place> theirs = !asks.isEmpty() ? asks : day.places.stream().filter(place -> (place.asked || place.own) && answer.shows(place))
-                .toList();
-        return new Shown(asks.isEmpty() ? TypedDeployedRead.Periods.ONE_DAY : TypedDeployedRead.Periods.SHOWN, answer.columns.keySet()
-                .stream().filter(column -> answer.says(column).days.keySet().stream().anyMatch(theirs::contains)).sorted(Comparator
-                        .comparingInt(column -> column.equals(THRU) ? 1 : answer.says(column).days.containsValue(Set.of(End.END)) ? 2 : 0))
-                .toList());
+        List<String> days = new ArrayList<>();
+        List<String> starts = new ArrayList<>(List.of(FROM));
+        List<String> ends = new ArrayList<>(List.of(THRU));
+        answer.columns.forEach((column, says) -> {
+            if (!says.days.isEmpty() && !PERIOD.contains(column)) {
+                (!both ? days : says.days.equals(from.days) ? starts : says.days.equals(thru.days) ? ends : days).add(column);
+            }
+        });
+        if (both) {
+            days.addAll(together(starts, ends));
+        }
+        return new Shown(asks.isEmpty() ? TypedDeployedRead.Periods.ONE_DAY : TypedDeployedRead.Periods.SHOWN, days);
     }
 
-    /** {@code days}: the columns that say a day of a row, where the rows show {@code LAKE_FROM} and {@code LAKE_THRU}: those that
-     *  say when it starts, and from {@code LAKE_THRU} on when it ends. */
+    /** {@code days}: the columns that are worked out from a day of any dataset the rows are read from. Where the rows show
+     *  {@code LAKE_FROM} and {@code LAKE_THRU}, those are in it: from the one on, what says when a row starts to hold, and from the
+     *  other on, when it ends. */
     record Shown(TypedDeployedRead.Periods periods, List<String> days) {
     }
 
@@ -267,8 +279,10 @@ final class BusinessDay {
         Set<Place> settled = new LinkedHashSet<>(places);
         settled.removeIf(place -> place.asks && !answer.shows(place) && compares(place, met -> true));
         pick(settled);
-        // rows that no others pick are those that are asked, where they show their days as they are compared, and the result others'
-        settled.addAll(places.stream().filter(place -> compares(place, Met::named) && !compares(place, met -> answer.shows(met.other))
+        // rows that no others pick are those that are asked, where they show their days whenever they are compared to no row that
+        // they pick, and the result shows no others'
+        settled.addAll(places.stream().filter(place -> compares(place, Met::named) && !compares(place, met -> !met.named
+                && !picked(met.other, place::equals) || answer.shows(met.other))
                 && compared.stream().noneMatch(met -> met.other == place && answer.shows(met.one))).toList());
         pick(settled);
         places.stream().filter(place -> !settled.contains(place) && place.why == null).forEach(place -> place.why = refusal(compares(place,
@@ -285,10 +299,15 @@ final class BusinessDay {
         return compared.stream().anyMatch(met -> met.one == place && which.test(met));
     }
 
+    /** Whether what is compared of {@code place} and those of {@code others} picks its rows. */
+    private boolean picked(Place place, Predicate<Place> others) {
+        return compared.stream().filter(met -> met.one == place && others.test(met.other)).flatMap(met -> met.bounds.stream()).collect(
+                Collectors.toSet()).equals(BOTH);
+    }
+
     /** Settles each place that has its rows picked by those that are: it is left as it is. */
     private void pick(Set<Place> settled) {
-        Predicate<Place> picked = place -> !settled.contains(place) && compared.stream().filter(met -> met.one == place && settled.contains(
-                met.other)).flatMap(met -> met.bounds.stream()).collect(Collectors.toSet()).equals(BOTH);
+        Predicate<Place> picked = place -> !settled.contains(place) && picked(place, settled::contains);
         for (List<Place> more; !(more = places.stream().filter(picked).toList()).isEmpty();) {
             settled.addAll(more);
             more.forEach(place -> place.asks = false);
@@ -374,6 +393,7 @@ final class BusinessDay {
         return switch (n) {
             case TypedTableReference table -> read(table);
             case TypedDeployedRead product -> read(product);
+            case TypedAsItStood product -> read(product);
             case TypedVariable variable -> around.getOrDefault(variable.name(), lets.getOrDefault(variable.name(), nothing(n))).made(
                     asks -> n);
             case TypedLambda by -> {
@@ -445,28 +465,45 @@ final class BusinessDay {
 
     private Part read(TypedDeployedRead product) {
         boolean ofADay = product.asked() == TypedDeployedRead.Asked.KNOWN_AND_DAY;
-        boolean hidden = !ofADay && product.periods() == TypedDeployedRead.Periods.HIDDEN;
-        Place place = new Place(ofADay || hidden || product.asksOneDay() || !product.days().isEmpty());
-        place.own = ofADay;
-        place.asked = !ofADay && product.periods() == TypedDeployedRead.Periods.ONE_DAY && product.asksOneDay();
-        place.why = hidden ? DatedReads.showsNoDays(of, product) : ofADay ? DatedReads.ofADayAlready(product) : null;
-        return read(place, product, asks -> {
-            TypedSpec its = !ofADay && product.asksOneDay() ? asks.inItsPlace(product) : product;
-            return place.asked ? asked(its, PERIOD) : its;
-        }, ofADay ? List.of() : product.days());
+        return read(product, product.of(), product.accessPoint(), ofADay, product.asksOneDay(), new Shown(product.periods(),
+                product.days()));
     }
 
-    /** The rows of {@code place}; {@code days}: the columns that say when one starts to hold, and from {@code LAKE_THRU} on when it
-     *  ends. */
+    /** {@code product}, an access point that is read from the tables behind it: as where it is read as it is deployed. */
+    private Part read(TypedAsItStood product) {
+        boolean ofADay = product.source() instanceof TypedAsItStood its && product.accessPoint().equals(its.accessPoint()
+                + DataProductAccessor.AS_OF);
+        List<TypedSpec> rows = List.of(product.source());
+        return read(product, product.accessPoint(), product.accessPoint(), ofADay, DatedReads.asksOneDay(rows), DatedReads.shown(model,
+                rows));
+    }
+
+    /** {@code product}, one place to whoever reads it, whatever is behind it. {@code ofADay}: it is asked for a day already;
+     *  {@code asksOneDay}: it asks {@code asOf(%latest)} itself. */
+    private Part read(TypedSpec product, String name, String accessPoint, boolean ofADay, boolean asksOneDay, Shown its) {
+        boolean hidden = !ofADay && its.periods == TypedDeployedRead.Periods.HIDDEN;
+        Place place = new Place(ofADay || hidden || asksOneDay || its.days.contains(FROM));
+        place.own = ofADay;
+        place.asked = !ofADay && its.periods == TypedDeployedRead.Periods.ONE_DAY && asksOneDay;
+        place.why = hidden ? DatedReads.showsNoDays(of, name, product) : ofADay ? DatedReads.ofADayAlready(accessPoint) : null;
+        return read(place, product, asks -> {
+            TypedSpec rows = !ofADay && asksOneDay ? asks.inItsPlace(product) : product;
+            return place.asked ? asked(rows, PERIOD) : rows;
+        }, ofADay ? List.of() : its.days);
+    }
+
+    /** The rows of {@code place}; {@code days}: the columns that are worked out from a day, from {@code LAKE_FROM} on those that say
+     *  when a row starts to hold, and from {@code LAKE_THRU} on those that say when it ends. */
     private Part read(Place place, TypedSpec rows, Function<Asks, TypedSpec> made, List<String> days) {
         places.add(place);
         Map<String, Says> columns = new LinkedHashMap<>();
         names(rows).forEach(column -> columns.put(column, new Says(Set.of(place), Map.of(), null, false, Set.of())));
-        End end = End.START;
+        End end = null;
         for (String column : days) {
-            end = column.equals(THRU) ? End.END : end;
-            columns.put(column, new Says(Set.of(place), Map.of(place, Set.of(end)), column.equals(FROM) || column.equals(THRU) ? end : null,
-                    false, Set.of()));
+            boolean its = PERIOD.contains(column);
+            end = !its ? end : column.equals(FROM) ? End.START : End.END;
+            columns.put(column, new Says(Set.of(place), Map.of(place, end == null ? Set.of() : Set.of(end)), its ? end : null, false, Set
+                    .of()));
         }
         return new Part(asks -> place.asks && place.after == null ? asked(asks.ofRows(made.apply(asks), FROM, THRU), PERIOD) : made
                 .apply(asks), Says.NOTHING, columns, Set.of(place), Set.of());
@@ -709,13 +746,19 @@ final class BusinessDay {
         for (int i = 0; i < parts.size(); i++) {
             Says one = compared(call, parts, i);
             TypedSpec arg = call.args().get(i);
+            boolean later = calls(call, i == 0 ? LATER : EARLIER);
+            boolean earlier = calls(call, i == 0 ? EARLIER : LATER);
+            // the last of some starts is not after a day where none of them is, and the first of some ends not before it
+            boolean each = one.end == End.START && earlier || one.end == End.END && later;
             for (int j = 0; j < parts.size(); j++) {
                 Says other = i == j ? Says.NOTHING : compared(call, parts, j);
                 one.days.forEach((place, ends) -> {
-                    boolean day = ends.size() == 1 && one.of.equals(Set.of(place)) && (temporal(arg.info().type()) || !names(arg).isEmpty());
-                    Set<End> bounds = day && calls(call, EQUAL) ? BOTH : day && (calls(call, LATER) || calls(call, EARLIER)) ? ends : Set.of();
-                    other.of.stream().filter(its -> its != place).forEach(its -> all.add(new Met(place, its, other.days.containsKey(its),
-                            bounds, false)));
+                    boolean alone = one.of.equals(Set.of(place));
+                    boolean day = ends.size() == 1 && (alone || each) && (temporal(arg.info().type()) || !names(arg).isEmpty());
+                    Set<End> bounds = day && alone && calls(call, EQUAL) ? BOTH : day && (later || earlier) ? ends : Set.of();
+                    // a day of what a product's rows were picked by is no day of the product's
+                    other.of.stream().filter(its -> its != place && !ends.isEmpty()).forEach(its -> all.add(new Met(place, its, other.days
+                            .containsKey(its), bounds, false)));
                 });
             }
         }
@@ -734,13 +777,19 @@ final class BusinessDay {
         boolean first = calls(n, Pure.AT_DATE_MIN);
         if (n instanceof TypedIf either && either.elseBranch().isPresent() && either.condition() instanceof TypedNativeCall call
                 && (calls(call, LATER) || calls(call, EARLIER))) {
-            List<TypedSpec> branches = Stream.of(either.thenBranch(), either.elseBranch().get()).map(branch -> branch instanceof TypedLambda by
-                    ? by.body().getLast() : branch).toList();
-            last = branches.equals(calls(call, LATER) ? call.args() : call.args().reversed());
-            first = branches.equals(calls(call, EARLIER) ? call.args() : call.args().reversed());
+            List<TypedSpec> branches = Stream.of(either.thenBranch(), either.elseBranch().get()).map(branch -> one(branch instanceof
+                    TypedLambda by ? by.body().getLast() : branch)).toList();
+            List<TypedSpec> both = call.args().stream().map(BusinessDay::one).toList();
+            last = branches.equals(calls(call, LATER) ? both : both.reversed());
+            first = branches.equals(calls(call, EARLIER) ? both : both.reversed());
         }
         End end = last ? End.START : first ? End.END : null;
         return says.end(all.stream().anyMatch(each -> each.end == end) ? end : null).missing(all.stream().allMatch(Says::missing));
+    }
+
+    /** {@code n} without what says that it is one value. */
+    private static TypedSpec one(TypedSpec n) {
+        return n instanceof TypedNativeCall call && calls(n, SAME) ? one(call.args().getFirst()) : n;
     }
 
     // ---- columns

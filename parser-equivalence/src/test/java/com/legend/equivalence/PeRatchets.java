@@ -399,9 +399,11 @@ public final class PeRatchets {
             "own_corpus.rejected:src/test/java/com/legend/exec/HistoryViews.java 0 -> 1 (2026-12-29, the same page): its"
                     + " model of a class over a view that gained a column, whose store includes ###Lakehouse ingests, lite's"
                     + " own declared grammar, and whose function's body is a %s the test fills",
-            "own_corpus.rejected:src/test/java/com/legend/exec/DeployedAccessPointsShapesTest.java 0 -> 1, a new test file"
+            "own_corpus.rejected:src/test/java/com/legend/exec/DeployedAccessPointsShapesTest.java 0 -> 4, a new test file"
                     + " (2026-12-30, docs/designs/2026-12-29-data-products-are-the-public-interface.md, a class over several"
-                    + " of them): the class that every made-up shape is read by, whose package is a %s the test fills");
+                    + " of them): the class that every made-up shape is read by, a shape's function with its mapping, a"
+                    + " function of a relation, and the ingest that holds what a product shows, whose package is a %s the"
+                    + " test fills in each");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {
