@@ -817,6 +817,7 @@ legend_java_library(
             "src/test/java/com/legend/exec/HistoryDesk.java",
             "src/test/java/com/legend/exec/HistoryIncrementals.java",
             "src/test/java/com/legend/exec/HistoryLoads*.java",
+            "src/test/java/com/legend/exec/HistoryMadeUp.java",
             "src/test/java/com/legend/exec/HistoryViews.java",
             "src/test/java/com/legend/exec/KeptQuestions.java",
             # the runners' shared cases are the deployment_cases targets' alone: their file in its runfiles, and one of them
@@ -2390,11 +2391,11 @@ junit_test(
     ],
 )
 
-junit_test(
-    name = "history_loads_test",
+[junit_test(
+    name = name,
     memory_mb = 768,
     # five parts, each a program of its own: in three, the slowest comes near a medium test's 300 s on a slow machine
-    shard_count = 5,
+    shard_count = shards,
     size = "medium",
     srcs = [
         "src/test/java/com/legend/exec/HistoryBusinessDates.java",
@@ -2403,6 +2404,7 @@ junit_test(
         "src/test/java/com/legend/exec/HistoryIncrementals.java",
         "src/test/java/com/legend/exec/HistoryLoads.java",
         "src/test/java/com/legend/exec/HistoryLoadsDuckDbTest.java",
+        "src/test/java/com/legend/exec/HistoryMadeUp.java",
         "src/test/java/com/legend/exec/HistorySnapshots.java",
         "src/test/java/com/legend/exec/HistoryViews.java",
         "src/test/java/com/legend/exec/KeptQuestions.java",
@@ -2414,7 +2416,10 @@ junit_test(
         "-Dlegend.engine.snapshots=$(rlocationpath %s)" % _SNAPSHOT_CASE,
         "-Dlegend.engine.incrementals=$(rlocationpath %s)" % _INCREMENTAL_CASE,
     ],
-    select = ["--select-class=com.legend.exec.HistoryLoadsDuckDbTest"],
+    select = [
+        "--select-class=com.legend.exec.HistoryLoadsDuckDbTest",
+        its,
+    ],
     runtime_deps = [":drivers"],
     deps = [
         ":core",
@@ -2424,7 +2429,11 @@ junit_test(
         "@maven_test//:org_junit_jupiter_junit_jupiter_api",
     ],
     visibility = ["//gates:__pkg__"],
-)
+) for name, its, shards in [
+    ("history_loads_test", "--exclude-tag=made-up", 5),
+    # each load opens and closes a database file: a part for each kind
+    ("history_made_up_test", "--include-tag=made-up", 8),
+]]
 
 # The same loading tests with their tables in a catalog of Iceberg tables, a Polaris each part starts for itself
 # (//testing EmbeddedPolaris). On Linux x86-64 alone: they have been run on no other platform. Manual, since Polaris is a
@@ -2448,6 +2457,7 @@ junit_test(
         "src/test/java/com/legend/exec/HistoryIncrementals.java",
         "src/test/java/com/legend/exec/HistoryLoads.java",
         "src/test/java/com/legend/exec/HistoryLoadsDuckDbIcebergTest.java",
+        "src/test/java/com/legend/exec/HistoryMadeUp.java",
         "src/test/java/com/legend/exec/HistorySnapshots.java",
         "src/test/java/com/legend/exec/HistoryViews.java",
         "src/test/java/com/legend/exec/KeptQuestions.java",
@@ -2490,11 +2500,11 @@ junit_test(
     visibility = ["//gates:__pkg__"],
 )
 
-junit_test(
-    name = "history_loads_postgres_test",
+[junit_test(
+    name = name,
     memory_mb = 768,
     # three parts: in one, its cases run past a medium test's 300 s on a slow machine
-    shard_count = 3,
+    shard_count = shards,
     size = "medium",
     srcs = [
         "src/test/java/com/legend/exec/HistoryBusinessDates.java",
@@ -2503,6 +2513,7 @@ junit_test(
         "src/test/java/com/legend/exec/HistoryIncrementals.java",
         "src/test/java/com/legend/exec/HistoryLoads.java",
         "src/test/java/com/legend/exec/HistoryLoadsPostgresTest.java",
+        "src/test/java/com/legend/exec/HistoryMadeUp.java",
         "src/test/java/com/legend/exec/HistorySnapshots.java",
         "src/test/java/com/legend/exec/HistoryViews.java",
         "src/test/java/com/legend/exec/KeptQuestions.java",
@@ -2520,7 +2531,10 @@ junit_test(
         # the account a connection that names no user signs in as: the server's own
         "-Duser.name=postgres",
     ],
-    select = ["--select-class=com.legend.exec.HistoryLoadsPostgresTest"],
+    select = [
+        "--select-class=com.legend.exec.HistoryLoadsPostgresTest",
+        its,
+    ],
     runtime_deps = [":drivers"],
     target_compatible_with = EMBEDDED_POSTGRES_COMPATIBLE,
     deps = [
@@ -2531,7 +2545,10 @@ junit_test(
         "@maven_test//:org_junit_jupiter_junit_jupiter_api",
     ],
     visibility = ["//gates:__pkg__"],
-)
+) for name, its, shards in [
+    ("history_loads_postgres_test", "--exclude-tag=made-up", 3),
+    ("history_made_up_postgres_test", "--include-tag=made-up", 4),
+]]
 
 # The same cases on a cloud account, each database a test asks for a schema of its own there, dropped after it. Manual, in
 # //gates:heavy: a run needs the account and costs money. A small load takes some seconds, so each case is a shard of its
@@ -2548,6 +2565,7 @@ junit_test(
         "src/test/java/com/legend/exec/HistoryIncrementals.java",
         "src/test/java/com/legend/exec/HistoryLoads.java",
         "src/test/java/com/legend/exec/HistoryLoads%sTest.java" % database,
+        "src/test/java/com/legend/exec/HistoryMadeUp.java",
         "src/test/java/com/legend/exec/HistorySnapshots.java",
         "src/test/java/com/legend/exec/HistoryViews.java",
         "src/test/java/com/legend/exec/KeptQuestions.java",
@@ -2567,7 +2585,7 @@ junit_test(
         "--select-class=com.legend.exec.HistoryLoads%s%sTest" % (database, tables),
         its,
     ],
-    exclude_tags = [] if which == "desk_" else ["desk"],
+    exclude_tags = ["made-up"] if which == "desk_" else ["desk", "made-up"],
     runtime_deps = [
         ":drivers",
         "@%s_jdbc//jar" % database.lower(),

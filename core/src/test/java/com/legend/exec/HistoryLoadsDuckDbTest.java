@@ -213,6 +213,14 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
     }
 
     @Nested
+    @Tag("made-up")
+    class MadeUp extends HistoryMadeUp {
+        MadeUp() {
+            super(HistoryLoadsDuckDbTest.this, 40);
+        }
+    }
+
+    @Nested
     @Tag("desk")
     class Desk extends HistoryDesk {
         Desk() {

@@ -71,7 +71,7 @@ abstract class HistoryLoads {
     @TempDir
     Path dir;
 
-    private int files;
+    int files;
 
     /** How the files a test delivers are written. */
     Charset encoding = StandardCharsets.UTF_8;
@@ -291,9 +291,13 @@ abstract class HistoryLoads {
 
         /** The plan of {@code file}, delivered as it is for {@code dataset}. */
         Planned plannedFile(String dataset, Path file) throws IOException {
+            return plannedFile(dataset, file, Set.of());
+        }
+
+        private Planned plannedFile(String dataset, Path file, Set<String> mayBeMissing) throws IOException {
             DataRef ref = DataStores.reference(file, DataRef.Csv.DEFAULT);
             DatasetFile given = given(this, file, ref);
-            return ofLoad(new DeploymentCommand.Load(ingest, Map.of(dataset, List.of(given)), Map.of(), Set.of(), null, null),
+            return ofLoad(new DeploymentCommand.Load(ingest, Map.of(dataset, List.of(given)), Map.of(), Set.of(), mayBeMissing, null, null),
                     Map.of(ref.digest(), file));
         }
 
@@ -605,9 +609,9 @@ abstract class HistoryLoads {
         return true;
     }
 
-    /** Whether a row of more or fewer values than its file's header is refused in lite's words, and not in the database's own. */
-    boolean wordsAWidth() {
-        return true;
+    /** Whether {@code said} is how the database itself refuses a row of another width in a file with no header. */
+    boolean saysAWidth(String said, int line) {
+        return false;
     }
 
     /** Whether the database tells which row of a file a refusal is about. */
@@ -734,6 +738,11 @@ abstract class HistoryLoads {
     /** How many batches in turn a case of random files lands: fewer where each is a wait for a database far away. */
     int batchesOfARun() {
         return 8;
+    }
+
+    /** Within how many milliseconds a load that is stopped on its way is stopped: about as long as one takes. */
+    int stopsWithin() {
+        return 60;
     }
 
     /** Whether a refresh lands views on this database yet. */
@@ -1423,6 +1432,31 @@ abstract class HistoryLoads {
                 : "ID,N\na,1\n")).toArray(String[]::new);
     }
 
+    /** A column that has no name, as a program writes that numbers its rows, is one more that is not read. */
+    @Test
+    void aColumnWithNoNameIsNotRead() throws Exception {
+        if (!readsByName()) {
+            return;
+        }
+        Project p = new Project(database(), "t::One", "[ T( ID: BigInt[1], N: BigInt ); ]");
+        assertEquals(List.of("T,1,false,2,2,0,0,(no name)"), p.load(null, "T", ",ID,N\n0,1,10\n1,2,20\n"));
+        assertEquals(List.of("T,2,false,1,1,0,0,(no name)"), p.load(null, "T", "N,\"\",ID,\n30,0,3,x\n"));
+        assertEquals(List.of("1,10", "2,20", "3,30"), p.rows("SELECT id, n FROM t ORDER BY id"));
+    }
+
+    /** A column that may be missing is missing where a Parquet file has one of its name in another case alone, which is one more
+     *  that is not read. */
+    @Test
+    void aParquetColumnInAnotherCaseIsNoColumnOfTheDatasets() throws Exception {
+        if (!readsParquet()) {
+            return;
+        }
+        Project p = new Project(database(), "t::One", "Parquet", "[ T( ID: BigInt[1], 'LAST, FIRST': BigInt ); ]");
+        assertEquals(List.of("T,1,false,2,2,0,0,\"ID, x, Last, First\""), p.plannedFile("T", parquet("comma"), Set.of("LAST, FIRST"))
+                .run(new RunControl()).stream().map(r -> r.replace("Last, First, ID, x", "ID, x, Last, First")).toList());
+        assertEquals(List.of("1,null", "2,null"), p.rows("SELECT id, \"LAST, FIRST\" FROM t ORDER BY id"));
+    }
+
     /** A file with a header is read by its columns' names: whatever their order, one that its dataset has not is not read,
      *  which the load says, and one that the file has not is refused, but where it may be missing. */
     @Test
@@ -1956,23 +1990,27 @@ abstract class HistoryLoads {
             wrong.put("c,1,,,,maybe", "its column OK is not written as true or false");
         }
         wrong.put("c,1,22/12/2026,,,", "its column DAY is not written as yyyy-MM-dd");
-        // rows read straight into their table, and rows that wait to be compared
+        wrong.put("c,1", "it has more values than the header, or fewer");
+        wrong.put("c,1,,,,,7", "it has more values than the header, or fewer");
+        // rows read straight into their table, and rows that wait to be compared; and lines that end as Windows ends them, but
+        // for the one inside a value
         for (Map.Entry<String, String> how : Map.of("AppendOnly", "CSV", "BatchMilestoned", HEADED).entrySet()) {
             boolean named = !how.getValue().equals("CSV");
             Project p = new Project(database(), "t::One", "Delta<" + how.getValue() + "> writeMode=" + how.getKey(), "[ T( "
                     + columns + " ) pk=[ ID ]; ]", "");
             String top = named ? "ID,N,DAY,PX,D,OK\n" : "";
-            String good = (named ? "\"a\n1\"" : "a1") + ",1,2026-12-22,1.25,1e3,true\nb,,,,,\n";
-            for (Map.Entry<String, String> row : wrong.entrySet()) {
-                String said = refused(row.getKey(), () -> p.load(null, "T", top + good + row.getKey() + "\nd,1,,,,\n"));
-                assertTrue(said.contains(".csv', line " + (named ? 5 : 3) + ": " + row.getValue()), said);
+            String good = (named ? "\"a|1\"" : "a1") + ",1,2026-12-22,1.25,1e3,true\nb,,,,,\n";
+            for (String end : List.of("\n", "\r\n")) {
+                java.util.function.UnaryOperator<String> file = row -> (top + good + row + "\nd,1,,,,\n").replace("\n", end)
+                        .replace("|", "\n");
+                for (Map.Entry<String, String> row : wrong.entrySet()) {
+                    String said = refused(row.getKey(), () -> p.load(null, "T", file.apply(row.getKey())));
+                    int line = named ? 5 : 3;
+                    assertTrue(said.contains("the file 'T-" + files + ".csv', line " + line + ": " + row.getValue()) || !named
+                            && row.getValue().startsWith("it has more values") && saysAWidth(said, line), said);
+                }
             }
-            for (String row : List.of("c,1", "c,1,,,,,7")) {
-                String said = refused(row, () -> p.load(null, "T", top + good + row + "\nd,1,,,,\n"));
-                assertTrue(said.contains("the file 'T-" + files + ".csv'") && said.contains("line " + (named ? 5 : 3) + (wordsAWidth()
-                        ? ": it has more values than the header, or fewer" : ": \"" + row)), said);
-            }
-            String said = refused("in the second file", () -> p.load(null, "T", top + good, "T", top + "e,1,,,,\nabcd,,,,,\n"));
+            String said = refused("in the second file", () -> p.load(null, "T", (top + good).replace("|", "\n"), "T", top + "e,1,,,,\nabcd,,,,,\n"));
             assertTrue(said.contains("the file 'T-" + files + ".csv', line " + (named ? 3 : 2) + ": the text in its column ID has more than 3"), said);
             assertEquals(List.of(), p.everything());
         }

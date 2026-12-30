@@ -1295,7 +1295,7 @@ public final class HistoryPlanner {
         static List<String> notRead(Landing l) {
             List<String> brought = l.brought().stream().map(SqlDdl.Column::name).toList();
             return l.files().stream().map(FileColumns::header).filter(Objects::nonNull).flatMap(List::stream).filter(c ->
-                    !brought.contains(c)).distinct().toList();
+                    !brought.contains(c)).map(c -> c.isEmpty() ? "(no name)" : c).distinct().toList();
         }
 
         /** The database finds out which columns {@code l}'s files have, as it reads them. */

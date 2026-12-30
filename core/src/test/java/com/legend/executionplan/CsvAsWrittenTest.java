@@ -226,6 +226,24 @@ class CsvAsWrittenTest {
                         "a\u0001\u0002\n"));
     }
 
+    /** A row of another width than the header is told by the line it begins on, as an editor counts lines, whatever they end in. */
+    @Test
+    void aRowOfAnotherWidthIsToldByItsLine() throws IOException {
+        DataRef.Csv headed = new DataRef.Csv(',', '"', null, true, 0);
+        for (String end : List.of("\n", "\r\n")) {
+            String good = "A,B" + end + "1,\"x\ny,z\"" + end + "2," + end;
+            assertEquals("", read(headed, true, good));
+            assertEquals("", read(headed, true, good + "3,\"\""));
+            for (String row : List.of("3", "3,4,5", "", "\"3\n,\"")) {
+                assertEquals("the file 'f.csv', line 5: it has more values than the header, or fewer", read(headed, true, good + row + end
+                        + "4,4" + end));
+            }
+            assertEquals("the file 'f.csv', line 5: it has more values than the header, or fewer", read(headed, true, good + "3,4,"));
+        }
+        // with no header its reader alone knows how many a row has
+        assertEquals("", read(new DataRef.Csv(',', '"', null, false, 0), true, "1\n1,2\n"));
+    }
+
     private static String readTold(DataRef.Csv csv, char noQuote, String text) throws IOException {
         try (InputStream in = CsvAsWritten.strict("f.csv", csv, noQuote, new ByteArrayInputStream(text.getBytes(
                 StandardCharsets.UTF_8)))) {

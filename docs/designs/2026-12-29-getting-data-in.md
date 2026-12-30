@@ -66,7 +66,8 @@ field is seen the same evening. In CSV and Parquet, whose files name their colum
 
 *Amended 2026-12-30, as step 4 was built:* **the place is said as an editor numbers it:** `the file 'emea.csv', line 118: its
 column DAY is not written as yyyy-MM-dd`, the header being line 1, on every database, whatever lines the values before it
-take. A Parquet file has no lines: `row 117`. Where only the row is known (on DuckDB, a file with an empty line between its
+take. A Parquet file has no lines: `row 117`. A CSV file of over 1 GB on DuckDB is told by its row
+too, and a row of another width there in DuckDB's own words. Where only the row is known (on DuckDB, a file with an empty line between its
 rows; on Snowflake, a JSON one whose values are not one a line) it is said as that: `row 118, its header counted`.
 
 **It is looked for only once a load is refused.** Numbering every row made the load of two million rows on DuckDB take twice as

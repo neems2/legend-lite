@@ -137,6 +137,10 @@ class CodeShapeGuardrailTest {
             // are checked by rules of their own); one instance a file read, a stream's own position
             "CsvAsWritten.in", "CsvAsWritten.line", "CsvAsWritten.end", "CsvAsWritten.top", "CsvAsWritten.returned",
             "CsvAsWritten.mark", "CsvAsWritten.marked",
+            // 2026-12-30 (docs/designs/2026-12-29-getting-data-in.md, step 4: a row of another width told by its line on
+            // Postgres too, whose own count is another where a value has a line's end): how many values the header has and
+            // this row has had, the line the row began on, and whether a carriage return has just ended it
+            "CsvAsWritten.width", "CsvAsWritten.values", "CsvAsWritten.began", "CsvAsWritten.ended",
             // 2026-12-30 (docs/designs/2026-12-29-getting-data-in.md, step 4: half a Parquet file is called that): how many of
             // the file's bytes have passed; one instance a file read, a stream's own position
             "WholeParquet.size",

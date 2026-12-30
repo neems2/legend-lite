@@ -27,6 +27,9 @@ import java.io.InputStream;
  * stops reading at a line that is only {@code \.}: that line. For one that is told a quote of a file that has none:
  * that character. And for one that makes every line's end a line feed: a carriage return inside a value in quotes,
  * which it lands as a line feed, and one that no line feed follows, which it takes for a line's end.
+ *
+ * <p>The reader that stops at such a line refuses a row of another width itself, and counts its line otherwise than an editor
+ * does where a value has a line's end of another kind: such a row of a file with a header is refused here, by its line.
  */
 public final class CsvAsWritten extends FilterInputStream {
 
@@ -74,6 +77,13 @@ public final class CsvAsWritten extends FilterInputStream {
     private int mark;
     /** Whether this byte is of the first value after a byte-order mark, in a line left out, and that value in quotes. */
     private boolean marked;
+    /** Of a reader that stops: how many values the header has, once it is read. */
+    private int width;
+    /** How many of this row's values have ended, and the line it begins on, or 0 before its first byte. */
+    private int values;
+    private long began;
+    /** Whether the byte before this one was a carriage return that ended a row. */
+    private boolean ended;
 
     private CsvAsWritten(String name, DataRef.Csv csv, InputStream bytes, boolean strict, boolean stops,
             boolean lineFeeds, int noQuote) {
@@ -146,6 +156,9 @@ public final class CsvAsWritten extends FilterInputStream {
         if (read < 0 && lineFeeds && returned && top == 0) {
             returned = false;
             throw alone();
+        }
+        if (read < 0 && began > 0) {
+            ends();
         }
         int to = from + read;
         int i = from;
@@ -272,7 +285,42 @@ public final class CsvAsWritten extends FilterInputStream {
                 + " database's reader takes for a quote, in a file whose format names none");
     }
 
+    /** A byte of a row, to a reader that stops: whether the row has as many values as the header, where the byte ends it.
+     *  {@code was}: where the byte before it left the row; {@code its}: the byte's line. */
+    private void counted(byte b, In was, long its) {
+        boolean fed = ended && b == '\n';
+        ended = false;
+        if (fed) {
+            return;
+        }
+        if (began == 0) {
+            values = 0;
+            began = its;
+        }
+        if (was == In.QUOTES || was == In.ESCAPED) {
+            return;
+        }
+        if (b == '\n' || b == '\r') {
+            ends();
+            ended = b == '\r';
+        } else if (b == delimiter) {
+            values++;
+        }
+    }
+
+    private void ends() {
+        int its = values + 1;
+        if (width == 0) {
+            width = its;
+        } else if (its != width) {
+            throw new DataError("the file '" + name + "', line " + began + ": it has more values than the header, or fewer");
+        }
+        began = 0;
+    }
+
     private void pass(byte b) {
+        In was = in;
+        long its = line;
         if (lineFeeds) {
             if (returned && b != '\n') {
                 throw alone();
@@ -314,6 +362,9 @@ public final class CsvAsWritten extends FilterInputStream {
         }
         if (b == '\n') {
             line++;
+        }
+        if (stops && headed) {
+            counted(b, was, its);
         }
     }
 

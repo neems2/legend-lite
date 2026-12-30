@@ -39,10 +39,9 @@ class HistoryLoadsPostgresTest extends HistoryLoads {
         return DatabaseType.Postgres;
     }
 
-    /** {@inheritDoc} Its {@code COPY} names the line. */
     @Override
-    boolean wordsAWidth() {
-        return false;
+    boolean saysAWidth(String said, int line) {
+        return said.contains("COPY __read, line " + line + ": ");
     }
 
     /** The connection names no user, so its driver signs in as the account this test runs as: the server's own, which
@@ -303,6 +302,14 @@ class HistoryLoadsPostgresTest extends HistoryLoads {
     class BusinessDates extends HistoryBusinessDates {
         BusinessDates() {
             super(HistoryLoadsPostgresTest.this);
+        }
+    }
+
+    @Nested
+    @Tag("made-up")
+    class MadeUp extends HistoryMadeUp {
+        MadeUp() {
+            super(HistoryLoadsPostgresTest.this, 40);
         }
     }
 
