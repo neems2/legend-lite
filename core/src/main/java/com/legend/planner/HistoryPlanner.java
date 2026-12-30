@@ -689,7 +689,7 @@ public final class HistoryPlanner {
         }
         Map<String, IngestBarrier.Feed> feeds = new LinkedHashMap<>();
         reads.held.forEach((i, h) -> feeds.put(i, new IngestBarrier.Feed(h.ingest(), h.metadata(), reads.places.batch(
-                h.ingest()))));
+                h.ingest()), ctx.findIngest(i).orElseThrow().ingest().datasets().stream().anyMatch(ctx::isView))));
         // one that a run goes on to waits too while a view it reads, of another ingest that may itself wait, has not landed
         List<IngestBarrier.First> first = new ArrayList<>();
         if (atItsBarrier == DeploymentCommand.AtItsBarrier.WAITS) {
@@ -1081,8 +1081,25 @@ public final class HistoryPlanner {
             }
             return new Landing(table, Own.of(on, view.ingest().qualifiedName()), tableOf(view.ingest(), d, on, connection), staged,
                     new Source.View(rows, Hash.ofUtf8(dialect.renderStatement(rows).sql()).hex(), Json.toCompact(landed),
-                            List.copyOf(answer.ingests()), answer.others()), change, d.storageLayoutClusterColumns(), true,
+                            List.copyOf(answer.ingests()), answer.others(), feeds(view)), change, d.storageLayoutClusterColumns(), true,
                     Cleaning.NONE, Set.of(), null);
+        }
+
+        /** What {@code view} is worked out from that may say something of itself: of a view of this refresh, what that one is. */
+        private List<FeedsSay.Feed> feeds(IngestDefinition.View view) {
+            DataProducts.Read its = DataProducts.whole(ctx, deployment, view);
+            String name = tableOf(view.ingest(), view.dataset(), on, connection);
+            Set<FeedsSay.Feed> all = new LinkedHashSet<>();
+            for (DataProducts.Dataset of : its.datasets()) {
+                IngestDefinition.View another = of.ingest().equals(ingest) ? ctx.findIngestView(ingest, of.name()).orElse(null) : null;
+                if (another != null) {
+                    all.addAll(feeds(another));
+                } else if (FeedsSay.may(ctx, deployment, of.ingest())) {
+                    all.add(new FeedsSay.Feed.Landed(of.ingest(), recorded(ctx, deployment, of)));
+                }
+            }
+            its.products().forEach(p -> all.add(new FeedsSay.Feed.Theirs(name, p)));
+            return List.copyOf(all);
         }
 
         /** {@code table}, which {@code view}'s function reads: a view of this refresh, read after it has landed; or a
@@ -1557,11 +1574,12 @@ public final class HistoryPlanner {
          *  {@code landed}, how its rows are landed, as one text: its key, its write mode, its partitions and whether a
          *  snapshot overwrites; {@code reads}, the ingests it reads, the view's own among them where it reads it; and
          *  {@code others}, what it reads of other teams' products. */
-        record View(SqlQuery rows, String function, String landed, List<String> reads, List<OthersRead> others)
-                implements Source {
+        record View(SqlQuery rows, String function, String landed, List<String> reads, List<OthersRead> others,
+                List<FeedsSay.Feed> feeds) implements Source {
             public View {
                 reads = List.copyOf(reads);
                 others = List.copyOf(others);
+                feeds = List.copyOf(feeds);
             }
         }
     }
@@ -3042,6 +3060,9 @@ public final class HistoryPlanner {
                 file.addAll(List.of(text(ATTRIBUTES_DIGEST), text(document.digest())));
                 more.addAll(List.of(text(IngestDefinition.RECORDED_ATTRIBUTES), new SqlExpr.Cast(text(document.text()),
                         SqlType.Scalar.JSON, SqlExpr.Reason.CARRIER)));
+            } else if (l.from() instanceof Source.View v && !v.feeds().isEmpty()) {
+                more.addAll(List.of(text(IngestDefinition.RECORDED_ATTRIBUTES), FeedsSay.document(FeedsSay.agreed(v.feeds().stream().map(
+                        this::said).toList()))));
             }
             // a delivery's request; a refresh has none, what it lands being told by its function and what it read
             SqlExpr request = switch (asked) {
@@ -3064,6 +3085,14 @@ public final class HistoryPlanner {
                             counts.terminated()))));
             addToShared(new SqlDml.InsertSelect(metadata.schema(), metadata.table(), metadata.quoting(), row.stream().map(
                     SqlSelect.Projection::outputName).toList(), Set.of(), select(timed(beside(counts.from())), null, row)));
+        }
+
+        /** What {@code feed} says of the rows that this refresh read of it. */
+        private SqlExpr said(FeedsSay.Feed feed) {
+            return switch (feed) {
+                case FeedsSay.Feed.Landed its -> FeedsSay.last(its.in(), its.ingest().equals(ingest) ? null : batchRead(its.ingest()));
+                case FeedsSay.Feed.Theirs its -> FeedsSay.orNothing(OthersRead.said(its.view(), its.accessPoint()));
+            };
         }
 
         static SqlExpr none() {

@@ -63,8 +63,9 @@ record IngestBarrier(String ingest, DeploymentCommand.AtItsBarrier atItsBarrier,
     }
 
     /** An ingest the views read: its record of batches, and the statement that answers its last batch as the refresh
-     *  holds it, 0 where it has landed none. */
-    record Feed(String ingest, SqlDdl.CreateTable metadata, SqlSelect batch) implements Fed {
+     *  holds it, 0 where it has landed none. {@code ofViews}: whether it has views, each of which may say something else of itself
+     *  ({@link FeedsSay}). */
+    record Feed(String ingest, SqlDdl.CreateTable metadata, SqlSelect batch, boolean ofViews) implements Fed {
         @Override
         public String name() {
             return ingest;
@@ -141,9 +142,12 @@ record IngestBarrier(String ingest, DeploymentCommand.AtItsBarrier atItsBarrier,
         SqlExpr its = HistoryPlanner.Batch.and(EqSame.ofThePlansOwn(HistoryPlanner.Batch.member("additional_metadata",
                 IngestDefinition.RECORDED_INGEST), text(feed.ingest())), EqSame.ofThePlansOwn(HistoryPlanner.Batch.column("m",
                         "table_batch_id"), batch));
-        SqlExpr document = SqlExpr.Call.of(SqlFn.VARIANT_GET, SqlExpr.Column.of("m", "additional_metadata",
-                SqlType.Scalar.JSON, false, OutputCol.Origin.PHYSICAL), text(IngestDefinition.RECORDED_ATTRIBUTES));
-        return row(feed.ingest(), batch, one(feed, its, SqlType.Scalar.JSON, document), one(feed, its, SqlType.Scalar.TIMESTAMP,
+        SqlExpr document = feed.ofViews() ? FeedsSay.document(new SqlExpr.ScalarSubquery(HistoryPlanner.Batch.select(HistoryPlanner.Batch
+                .read(feed.metadata(), "m"), its, List.of(maybe("said", SqlType.Scalar.VARCHAR, FeedsSay.agreed(FeedsSay.orNothing(FeedsSay
+                        .ofABatch()))))))) : one(feed, its, SqlType.Scalar.JSON, SqlExpr.Call.of(SqlFn.VARIANT_GET, SqlExpr.Column.of("m",
+                                "additional_metadata", SqlType.Scalar.JSON, false, OutputCol.Origin.PHYSICAL), text(IngestDefinition
+                                        .RECORDED_ATTRIBUTES)));
+        return row(feed.ingest(), batch, document, one(feed, its, SqlType.Scalar.TIMESTAMP,
                 HistoryPlanner.Batch.column("m", "batch_end_ts_utc")), lastRead(SqlType.Scalar.BIGINT, HistoryPlanner.Batch
                         .recordedRead(feed.ingest()), recorded, views), null);
     }
@@ -153,8 +157,8 @@ record IngestBarrier(String ingest, DeploymentCommand.AtItsBarrier atItsBarrier,
     private static SqlQuery row(String ingest, OthersRead other, SqlDdl.CreateTable recorded, List<String> views) {
         SqlExpr read = lastRead(SqlType.Scalar.VARCHAR, HistoryPlanner.Batch.recordedOther(other.accessPoint(), "digest", SqlType.Scalar
                 .VARCHAR), recorded, views);
-        return row(other.accessPoint(), other.read(ingest, "number"), new SqlExpr.Cast(new SqlExpr.NullLit(), SqlType.Scalar.JSON,
-                SqlExpr.Reason.CARRIER), other.read(ingest, "refreshed_at"), lastRead(SqlType.Scalar.BIGINT, HistoryPlanner.Batch
+        return row(other.accessPoint(), other.read(ingest, "number"), FeedsSay.document(OthersRead.said(ingest, other
+                .accessPoint())), other.read(ingest, "refreshed_at"), lastRead(SqlType.Scalar.BIGINT, HistoryPlanner.Batch
                         .recordedOther(other.accessPoint(), "number", SqlType.Scalar.BIGINT), recorded, views), HistoryPlanner.Batch.not(
                                 EqSame.ofThePlansOwn(other.read(ingest, "digest"), read)));
     }

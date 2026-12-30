@@ -49,10 +49,11 @@ record OthersRead(String accessPoint, String deployment, String schema) {
             InSteps.declared("access_point", InSteps.plain(SqlDdl.ColumnType.Kind.VARCHAR), false),
             InSteps.declared("number", InSteps.plain(SqlDdl.ColumnType.Kind.BIGINT), false),
             InSteps.declared("digest", InSteps.plain(SqlDdl.ColumnType.Kind.VARCHAR), false),
-            InSteps.declared("refreshed_at", InSteps.plain(SqlDdl.ColumnType.Kind.TIMESTAMP), false)));
+            InSteps.declared("refreshed_at", InSteps.plain(SqlDdl.ColumnType.Kind.TIMESTAMP), false),
+            InSteps.declared(RefreshedView.SAID, InSteps.plain(SqlDdl.ColumnType.Kind.VARCHAR), false)));
 
     /** Those that a row of a view's says. */
-    private static final List<String> OF_A_VIEW = List.of("view_name", "access_point", "number", "digest");
+    private static final List<String> OF_A_VIEW = List.of("view_name", "access_point", "number", "digest", RefreshedView.SAID);
 
     /** Whether a row is the function's: where it gives none, one stands for what was read all the same. */
     private static final String GIVEN = "__given";
@@ -99,8 +100,11 @@ record OthersRead(String accessPoint, String deployment, String schema) {
 
     /** What its team says of it now in {@code column}. */
     SqlExpr now(String column) {
-        return new SqlExpr.ScalarSubquery(InSteps.select(theirs(), RefreshedView.ITSELF, List.of(InSteps.value(column,
-                RefreshedView.typeOf(column), InSteps.column("o", column)))));
+        return now(column, RefreshedView.typeOf(column), InSteps.column("o", column));
+    }
+
+    private SqlExpr now(String as, SqlType type, SqlExpr of) {
+        return new SqlExpr.ScalarSubquery(InSteps.select(theirs(), RefreshedView.ITSELF, List.of(InSteps.value(as, type, of))));
     }
 
     /** What {@code text} reads of other teams, each asked for the columns it is read for and for no row, so that what is not there
@@ -174,6 +178,8 @@ record OthersRead(String accessPoint, String deployment, String schema) {
         for (int i = 0; i < others.size(); i++) {
             said.add(InSteps.value(number(i), SqlType.Scalar.BIGINT, others.get(i).now("number")));
             said.add(InSteps.value(digest(i), SqlType.Scalar.VARCHAR, others.get(i).now("digest")));
+            said.add(InSteps.value(said(i), SqlType.Scalar.VARCHAR, others.get(i).now(RefreshedView.SAID, SqlType.Scalar.VARCHAR,
+                    RefreshedView.asText("o"))));
         }
         List<SqlSelect.Projection> all = new ArrayList<>();
         List<OutputCol> given = rows.outputs();
@@ -183,6 +189,7 @@ record OthersRead(String accessPoint, String deployment, String schema) {
         for (int i = 0; i < others.size(); i++) {
             all.add(InSteps.value(number(i), SqlType.Scalar.BIGINT, InSteps.inner("n", number(i))));
             all.add(InSteps.value(digest(i), SqlType.Scalar.VARCHAR, InSteps.inner("n", digest(i))));
+            all.add(InSteps.value(said(i), SqlType.Scalar.VARCHAR, InSteps.inner("n", said(i))));
         }
         all.add(InSteps.value(GIVEN, SqlType.Scalar.BIGINT, InSteps.inner("f", GIVEN)));
         SqlSource marked = new SqlSource.Subselect(InSteps.select(new SqlSource.Subselect(rows, "g", null), null, Stream.concat(
@@ -198,6 +205,7 @@ record OthersRead(String accessPoint, String deployment, String schema) {
         for (int i = 0; i < others.size(); i++) {
             all.add(InSteps.declared(number(i), InSteps.plain(SqlDdl.ColumnType.Kind.BIGINT), false));
             all.add(InSteps.declared(digest(i), InSteps.plain(SqlDdl.ColumnType.Kind.VARCHAR), false));
+            all.add(InSteps.declared(said(i), InSteps.plain(SqlDdl.ColumnType.Kind.VARCHAR), false));
         }
         all.add(InSteps.declared(GIVEN, InSteps.plain(SqlDdl.ColumnType.Kind.BIGINT), false));
         return all;
@@ -212,7 +220,8 @@ record OthersRead(String accessPoint, String deployment, String schema) {
                             InSteps.value("view_name", SqlType.Scalar.VARCHAR, InSteps.text(view)),
                             InSteps.value("access_point", SqlType.Scalar.VARCHAR, InSteps.text(others.get(i).accessPoint())),
                             InSteps.value("number", SqlType.Scalar.BIGINT, InSteps.column("s", number(i))),
-                            InSteps.value("digest", SqlType.Scalar.VARCHAR, InSteps.column("s", digest(i))))).withLimit(1L)));
+                            InSteps.value("digest", SqlType.Scalar.VARCHAR, InSteps.column("s", digest(i))),
+                            InSteps.value(RefreshedView.SAID, SqlType.Scalar.VARCHAR, InSteps.column("s", said(i))))).withLimit(1L)));
         }
         all.add(new SqlDml.DeleteWhere(null, table, NameQuoting.BARE, "s", Map.of(), SqlExpr.Call.of(SqlFn.IS_NULL,
                 InSteps.column("s", GIVEN))));
@@ -228,14 +237,24 @@ record OthersRead(String accessPoint, String deployment, String schema) {
                                 SqlType.Scalar.VARCHAR, InSteps.text(accessPoint)), InSteps.value("number", SqlType.Scalar.BIGINT,
                                         InSteps.column("o", "number")), InSteps.value("digest", SqlType.Scalar.VARCHAR, InSteps.column(
                                                 "o", "digest")), InSteps.value("refreshed_at", SqlType.Scalar.TIMESTAMP, InSteps.column("o",
-                                                        "refreshed_at")))));
+                                                        "refreshed_at")), InSteps.value(RefreshedView.SAID, SqlType.Scalar.VARCHAR,
+                                                                RefreshedView.asText("o")))));
     }
 
     /** What the rows of {@code view} were read with, as {@link #READ} says it. */
     SqlExpr read(String view, String column) {
+        return read(view, accessPoint, column, RefreshedView.typeOf(column));
+    }
+
+    /** What {@code accessPoint} said of its rows as those of {@code view} were read: text, or null. */
+    static SqlExpr said(String view, String accessPoint) {
+        return read(view, accessPoint, RefreshedView.SAID, SqlType.Scalar.VARCHAR);
+    }
+
+    private static SqlExpr read(String view, String accessPoint, String column, SqlType type) {
         return new SqlExpr.ScalarSubquery(InSteps.select(InSteps.read(READ, "q"), InSteps.and(EqSame.ofThePlansOwn(InSteps.column(
-                "q", "view_name"), InSteps.text(view)), its("q")), List.of(InSteps.value(column, RefreshedView.typeOf(column),
-                        InSteps.column("q", column)))));
+                "q", "view_name"), InSteps.text(view)), its("q", accessPoint)), List.of(InSteps.value(column, type, InSteps.column("q",
+                        column)))));
     }
 
     /** Why nothing lands: two views of this refresh, one of which may stand on the other, were read as it was in two states; or a
@@ -274,6 +293,10 @@ record OthersRead(String accessPoint, String deployment, String schema) {
     }
 
     private SqlExpr its(String alias) {
+        return its(alias, accessPoint);
+    }
+
+    private static SqlExpr its(String alias, String accessPoint) {
         return EqSame.ofThePlansOwn(InSteps.column(alias, "access_point"), InSteps.text(accessPoint));
     }
 
@@ -283,5 +306,9 @@ record OthersRead(String accessPoint, String deployment, String schema) {
 
     private static String digest(int i) {
         return "__digest_" + (i + 1);
+    }
+
+    private static String said(int i) {
+        return "__said_" + (i + 1);
     }
 }
