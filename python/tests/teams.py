@@ -772,8 +772,10 @@ class Teams(unittest.TestCase):
         feeds = {team: f"{team}::Feed.{team.upper()}_ROWS" for team in ("desk", "risk")}
         for theirs, stuck in (([feeds["risk"]], False), ([feeds["risk"], "desk::Out.other"], True)):
             with self.subTest(stuck=stuck):
-                views = {"FIRST": ["desk::Out.one"], "OWN": theirs, "THIRD": ["desk::Out.other"]}
-                risk = self.of_two("risk", views, {"own": ["risk::Views.OWN"]})
+                # a table of its own in each case: its column's type is another's
+                own = f"OWN_{len(theirs)}"
+                views = {"FIRST": ["desk::Out.one"], own: theirs, "THIRD": ["desk::Out.other"]}
+                risk = self.of_two("risk", views, {"own": [f"risk::Views.{own}"]})
                 kept = {"HELD": [feeds["desk"]]}
                 points = {"one": [feeds["desk"]], "other": [feeds["desk"]]}
                 older = risk + self.of_two("desk", kept, points)
