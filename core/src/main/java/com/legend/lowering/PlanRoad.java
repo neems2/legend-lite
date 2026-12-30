@@ -80,6 +80,8 @@ final class PlanRoad {
     private static final String PLACE = "\u0001";
     private static final String GROUPED = "\u0001g";
     private static final int ROOT = Integer.MAX_VALUE;
+    /** What a source's column has where a computed one has its value. */
+    private static final SqlExpr NO_VALUE = new SqlExpr.NullLit();
     /** A value read more than once is written at each read while the copies stay under this many nodes. */
     private static final int INLINE = 16;
 
@@ -122,7 +124,7 @@ final class PlanRoad {
             if (oc == null) {
                 return -1;
             }
-            int n = PlanRoad.this.column(oc, null);
+            int n = PlanRoad.this.column(oc, NO_VALUE);
             now[n] = SqlExpr.Column.of(read.source.alias(), oc);
             given.put(name, n);
             read.ids.add(n);
@@ -296,12 +298,13 @@ final class PlanRoad {
     private int columns;
     private int steps;
     private boolean opaque;
+    private boolean ordered;
 
     private PlanRoad(Lowerer lowerer) {
         this.lowerer = lowerer;
     }
 
-    private int column(OutputCol oc, @com.legend.base.Nullable SqlExpr value) {
+    private int column(OutputCol oc, SqlExpr value) {
         if (columns == fact.length) {
             int n = columns * 2;
             fact = java.util.Arrays.copyOf(fact, n);
@@ -388,6 +391,9 @@ final class PlanRoad {
     private SqlSelect planned(TypedSpec root) {
         List<Step> chain = new ArrayList<>();
         Row row = build(root, chain);
+        if (ordered) {
+            throw new Unplanned("an ordered part alone");
+        }
         List<OutputCol> contract = lowerer.outputsOf(root.info());
         int[] rootIds = new int[contract.size()];
         for (int i = 0; i < rootIds.length; i++) {
@@ -412,7 +418,10 @@ final class PlanRoad {
         return switch (s) {
             case TypedFilter f when f.stamp() == TypedFilter.Stamp.NONE -> f.source();
             case TypedExtend e -> e.source();
-            case TypedProject p -> p.source();
+            // the old road writes a project of an instance literal, and one of a graph, by rules of their own
+            case TypedProject p when !VariantShapes.isInstanceLiteral(p.source())
+                    && !(LambdaBinding.last(p.columns().get(0).fn())
+                            instanceof com.legend.compiler.spec.typed.TypedSerializeGraph) -> p.source();
             case TypedSelect sel when Fold.restrictOverWholeRowDistinct(sel) == null -> sel.source();
             case TypedRename r -> r.source();
             case TypedGroupBy g -> g.source();
@@ -456,11 +465,43 @@ final class PlanRoad {
                 lowerer.planGuard = was;
             }
         }
+        if (!sel.orderBy().isEmpty() && into.isEmpty() && steps > 0) {
+            throw new Unplanned("an ordered part on a join's right");
+        }
+        ordered = ordered || !sel.orderBy().isEmpty();
+        // a filter after a window column lands under the window on the old road, as legend-engine's does: a meaning
+        // the old road's folding carries, which the trial leaves to it
+        if (!bare(sel) && (sel.qualify() != null || windowed(sel))) {
+            ordered = true;
+        }
         SqlSource source = bare(sel) && !(sel.from() instanceof SqlSource.Join)
                 ? sel.from() : new SqlSource.Subselect(sel, lowerer.nextAlias(), null);
         Read read = new Read(steps++, source);
         into.add(read);
         return new SourceRow(read);
+    }
+
+    private static boolean windowed(SqlSelect sel) {
+        boolean[] found = new boolean[1];
+        SqlRewriter seeks = new SqlRewriter() {
+            @Override
+            protected SqlExpr expr(SqlExpr e) {
+                found[0] = found[0] || e instanceof SqlExpr.WindowCall;
+                return e;
+            }
+
+            @Override
+            protected SqlSelect enter(SqlSelect s) {
+                return s;
+            }
+        };
+        for (SqlSelect.Projection p : sel.projections()) {
+            if (p.expr() instanceof SqlExpr.WindowCall) {
+                return true;
+            }
+        }
+        seeks.rewrite(sel);
+        return found[0];
     }
 
     private static boolean bare(SqlSelect side) {
@@ -471,6 +512,10 @@ final class PlanRoad {
     }
 
     private Row apply(TypedSpec node, Row row, List<Step> into) {
+        if (ordered && !(node instanceof TypedFrom) && !(node instanceof TypedViewRelation)) {
+            // an ordered sub-query orders nothing outside it: the old road carries the order, and the trial does not
+            throw new Unplanned("a step over an ordered part");
+        }
         return switch (node) {
             case TypedFilter f -> {
                 Ints r = new Ints();
@@ -775,13 +820,12 @@ final class PlanRoad {
     private final Placed placed = new Placed();
 
     private Block layout(List<Step> chain) {
-        Block b = null;
-        for (Step s : chain) {
+        Read first = (Read) chain.get(0);
+        Block b = new Block(first.source);
+        b.ids = first.ids;
+        for (int at = 1; at < chain.size(); at++) {
+            Step s = chain.get(at);
             switch (s) {
-                case Read r -> {
-                    b = new Block(r.source);
-                    b.ids = r.ids;
-                }
                 case Filter f -> {
                     SqlExpr e = placed.run(f.cond);
                     (b.groupBy != null ? b.having : b.where).add(e);
