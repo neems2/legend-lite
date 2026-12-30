@@ -685,7 +685,7 @@ class Teams(unittest.TestCase):
         summed = (
             f"#I{{{o}HushFeed.HUSH_TRADE}}#->latest()\n        ->groupBy(~[SYMBOL], ~[QTY: t|$t.QTY : y|$y->sum()])"
         )
-        views = f"Ingest {o}HushViews autoTrigger=true datasetGroup=hush_tables"
+        views = f"Ingest {o}HushViews autoTrigger=true datasetGroup={self.own}hush_tables"
         views += f" [ HUSH_HELD( |{summed} ) pk=[ SYMBOL ] writeMode=BatchMilestoned; ]\n"
         wrong = f"numbers: LH(|#I{{{o}HushFeed.HUSH_TRADE}}#->latest()->extend(~[HUSH_N: t|$t.SYMBOL->parseInteger()])"
         text = self.model(
@@ -697,7 +697,7 @@ class Teams(unittest.TestCase):
             ("TRADE", "HUSH_TRADE"),
             ("PRICE", "HUSH_PRICE"),
             ("PX", "HUSH_PX"),
-            (f"datasetGroup={self.schemas['d']}", "datasetGroup=hush_tables"),
+            (f"datasetGroup={self.schemas['d']}", f"datasetGroup={self.own}hush_tables"),
             (summed, f"#I{{{o}HushViews.HUSH_HELD}}#->latest()->select(~[SYMBOL, QTY])"),
             (f"Deployment {o}On {{ deploys: [", f"{views}Deployment {o}On {{ deploys: [ {o}HushViews,"),
             ("      known (", f"      {wrong}->filter(t|$t.HUSH_N > 0)->select(~[ID])),\n      known ("),
