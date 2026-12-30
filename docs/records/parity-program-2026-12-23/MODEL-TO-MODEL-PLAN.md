@@ -34,8 +34,8 @@ into the same query over its source, and the ordinary planner answers it.
   (`~func`), and of a table with no key, read as a table's is. Legend-engine's JSON column tests: 67 of 156. Of the 89 left,
   40 read an object's class from the document (step 5) and 17 want `explodeSemiStructured`; 18 are the rest of step 2d.
 - **Step 3 is built, on `claude/sleepy-cray-7wgmr2` (pull request #766):** a checked fetch says where each object came
-  from, from tables, from JSON and from a JSON column. Legend-engine's model to model tests: 44 to 74 of 231, none lost. The
-  source's own rules are read and not worked out yet (the user, 2026-12-30: "Yes"): two faults of `main`'s stand under them,
+  from, from tables, from JSON and from a JSON column. Legend-engine's model to model tests: 44 to 73 of 231, none lost. The
+  source's own rules are not read or worked out yet (the user, 2026-12-30: "Yes"): two faults of `main`'s stand under them,
   each a piece of its own.
 - **Then, as "The order" below has them:** `&&` and `||` read as a value (a bug in today's product); `^Class` (step 8: what
   keeps projects from moving off Pure; the list of those things is asked of both engines, `model-to-model/step-8/ANSWERS.md`,
@@ -95,7 +95,7 @@ steps keep their numbers, which other pages cite; this is the order they are don
 | 4 | `&&` and `||` read as a value work out only what Pure reads | a bug in today's product, in any query: the usual guarded rule raises. Its own design page first |
 | 5 | **8.** What only Pure's mappings do, `^Class` first | "the big chunky important use cases are still in Pure and cannot move to engine bc it doesn't support ^Class and possibly other things but I know new ^Class was a big part of not being able to migrate" |
 | 6 | **5.** Subtypes | 31 of legend-engine's model to model tests, and about 40 of its JSON column tests. A fresh trial first, then its design page |
-| 7 | A rule that raises is written as a defect, not a failed fetch; then the source's own rules are worked out | legend-engine's way; five of its tests wait |
+| 7 | A rule that raises is written as a defect, not a failed fetch; then the source's own rules are worked out | legend-engine's way; six of its tests wait |
 | 8 | **4.** The other ways to fill an object: a merge, several lines, one object for each item of a list | a fresh trial first |
 | 9 | **6.** The small gaps, then **7.** the edge cases | "then when we have the big pieces that users actually care about we can go for crazy edge cases" |
 | later | A mapping written in the query | "Map written in query is very cool but it can come later once we have engine and pure functionality actually working for big pieces" |
@@ -132,7 +132,7 @@ nearly all.
 | Step 2a: `main` on 2026-12-27 | 86 | 45 | | 42 | 31 |
 | **Step 2b: #727, measured again on its merge with `main` of 2026-12-29** | **86** | **86** | **44** | **232** | **44** |
 | **Step 2c: built on `claude/sleepy-cray-7wgmr2`, measured 2026-12-29** | **86** | **86** | **80** | 232 | 44 |
-| **Step 3: built on `claude/sleepy-cray-7wgmr2`, measured 2026-12-30** | 86 | 86 | 80 | 232 | **74** |
+| **Step 3: built on `claude/sleepy-cray-7wgmr2`, measured 2026-12-30** | 86 | 86 | 80 | 232 | **73** |
 
 What each later step adds, in the order they are done:
 
@@ -140,7 +140,7 @@ What each later step adds, in the order they are done:
 |---|---|---|
 | 2d | | its JSON column tests: 33 of 156 before it, 58 with its first piece built and the tests' data read (2026-12-29, on `main`), **67 with its second** (rows of a relation function, 2026-12-30), 85 if all of the step's own answer (`model-to-model/step-2d/PLAN.md`) |
 | 8 | 2 | the features' questions about an object made in a line |
-| 3 | **30, measured 2026-12-30** (36 were planned); 4 more when the source's own rules are worked out | |
+| 3 | **29, measured 2026-12-30** (36 were planned); 5 more when the source's own rules are worked out | |
 | 5 | about 12 | 40 of its JSON column tests wait for it (counted 2026-12-30: `match` 14, `typeName` 12, a subclass's property 14) |
 | 4 | about 9 | with step 8, 3 features from tables and 5 from JSON |
 | 6 | about 17 | 2 nested JSON stress tests |
@@ -247,16 +247,18 @@ record itself.
     before: {"defects":[],"value":{"k":1}}
     now:    {"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,…}"},"value":{"id":1}},"value":{"k":1}}
 
-**Measured:** 74 of legend-engine's 231 (44 before, none lost). The line was 80. Of the 39 tests that lacked only this record 30
-pass; five wait for the source's own rules, and the other four fail for a cause of their own, named below and in
+**Measured:** 73 of legend-engine's 231 (44 before, none lost). The line was 80. Of the 39 tests that lacked only this record 29
+pass; six wait for the source's own rules, and the other four fail for a cause of their own, named below and in
 `model-to-model/legend-engine-tests.tsv`.
 
-**The source's own rules are read and not worked out yet** (the user, 2026-12-30: "Yes" to landing the step "accepting that
+**The source's own rules are not read or worked out yet** (the user, 2026-12-30: "Yes" to landing the step "accepting that
 a source object's own broken rules stay unreported, as today, until the rule fixes land"; register:
-`checked-source-rules-not-worked-out`). Its `defects` are empty where legend-engine lists its class's broken rules. Worked
-out, they made fetches that answer on `main` raise, by two faults of `main`'s own, each a piece of "The order": `&&` and `||`
-read as a value work out both sides, and a rule that raises fails the whole fetch (`model-to-model/step-3/PLAN.md`, "The
-source's rules").
+`checked-source-rules-not-worked-out`). Its `defects` are empty where legend-engine lists its class's broken rules, and it
+holds nothing that only those rules read, where legend-engine writes that too. So a checked fetch reads of the source what
+the fetch without the check reads, and answers wherever that one does. Worked out, the rules made fetches that answer on
+`main` raise, by two faults of `main`'s own, each a piece of "The order": `&&` and `||` read as a value work out both sides,
+and a rule that raises fails the whole fetch. Read and not worked out, they made a fetch fail where a rule reads what the
+source's mapping leaves out, or cannot be read (`model-to-model/step-3/PLAN.md`, "The source's rules").
 
 - **The rule,** read in legend-engine's code and asked of it (26 basic checked fetches, `model-to-model/step-3/`; Pure has no
   body for `graphFetchChecked`, so legend-engine's is the only answer there is): a source holds what the tree's lines and
@@ -271,11 +273,11 @@ source's rules").
 - **Tables too, and a JSON column.** 19 recorded answers of lite's own tests gain their `source` and change in nothing else:
   15 over tables (the user, 2026-12-27: "Agreed on step 3"), two from JSON, and the two of a JSON column recorded since. Core's
   worked answers `mapped-checked` hold the 26 questions.
-- **Left of the step** (`FOLLOW-UPS.md`, "A checked fetch"): the source's own rules (5 tests, one of them a rule that reads
-  through a list of the record); an object of the source with nothing read of it, which legend-engine writes empty (2); a
-  rule that reads a required property the mapping leaves out, reported as a defect and not refused (4); the checked
-  fetches of the object itself. Two more of the 39 are step 6's (`isDistinct` and `isEqual` by a tree). One is step 8's (a
-  source's rule that makes an object), and passes while the source's rules are not worked out.
+- **Left of the step** (`FOLLOW-UPS.md`, "A checked fetch"): the source's own rules (6 tests, one of them a rule that reads
+  through a list of the record, one a rule that makes an object, which is step 8's too); an object of the source with nothing
+  read of it, which legend-engine writes empty (2); a rule that reads a required property the mapping leaves out, reported
+  as a defect and not refused (4); the checked fetches of the object itself. Two more of the 39 are step 6's (their own
+  asserts call `isDistinct` and `isEqual` by a tree).
 - **Not solved, and left out:** a record that cannot be read (2 tests), a rule on a child through an association (2), rules switched off by an
   option (2).
 

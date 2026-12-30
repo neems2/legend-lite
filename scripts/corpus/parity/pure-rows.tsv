@@ -684,7 +684,7 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::test
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testQueryOnSourceTypeWithFailingConstraintSucceedsWithConstraintsDisabled	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testQueryOnTypeWithFailingConstraintSucceedsWithConstraintsDisabled	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testSourceConstraintsWhenRelatedTargetPropertiesAreNotSpecifiedOnGraphFetchTree	same	wrong	a value differs
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testSourceConstraintsWithNew	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testSourceConstraintsWithNew	same	wrong	a value differs
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testSourceConstraintsWithNewPropertyAssociation	same	refused	unnamed: NotImplementedException: object-space expression node TypedFilter is not substitutable yet (HN vocab
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testTargetConstraintsWhenRequiredPropertiesAreNotSpecifiedOnGraphFetchTree	same	wrong	a value differs
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::canDefineConstraintAndInheritFromAClassThatDoesNotDefineConstraintsAndFailForInvalidData	same	same	

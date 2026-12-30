@@ -1084,6 +1084,5 @@ WorkedAnswersTest#answers[#3944]	measured 2026-12-30 (a new test): mapped-checke
 WorkedAnswersTest#answers[#3945]	measured 2026-12-30 (a new test): mapped-checked: rowruleC/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::P.a
 WorkedAnswersTest#answers[#3946]	measured 2026-12-30 (a new test): mapped-checked: docruleC/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::P.a
 WorkedAnswersTest#answers[#3947]	measured 2026-12-30 (a new test): mapped-checked: listruleC/q answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
-WorkedAnswersTest#answers[#3952]	measured 2026-12-30 (a new test): mapped-checked: lamguardJ/q answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
 BindingMappingIntegrationTest#readsItsLists	measured 2026-12-29 (a new test): a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 BindingMappingIntegrationTest#aPropertyDeclaredAgainIsTheSubclasss	measured 2026-12-29 (it answers on DuckDB, where it was refused): a list's places over a list that is no literal reached H2, which writes a literal's places alone here

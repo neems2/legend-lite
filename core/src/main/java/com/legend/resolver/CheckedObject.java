@@ -62,12 +62,15 @@ record CheckedObject(Set<String> above, ConstraintReads added, boolean written, 
             Function<TypedConstraint, List<CompiledFunction>> bodies) {
         ConstraintReads read = added.copy();
         tree.stream().filter(t -> t.subTypeFqn() == null).forEach(t -> read.child(t.property()));
+        if (!judged) {
+            return new Checks(List.of(), read);
+        }
         boolean inFull = !bare && (written || !above.contains(classFqn));
         List<HeldConstraint> all = HeldConstraint.of(classFqn, ctx);
         List<ConstraintReads> needs = all.stream()
                 .map(c -> ConstraintReads.of(bodies.apply(c.constraint()))).toList();
         List<HeldConstraint> own = new ArrayList<>();
-        for (int i = 0; judged && i < all.size(); i++) {
+        for (int i = 0; i < all.size(); i++) {
             if (inFull || read.contains(needs.get(i))) {
                 own.add(all.get(i));
             } else if (bare) {

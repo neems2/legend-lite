@@ -4,11 +4,12 @@
 3	a rule reads a required property the mapping leaves out	alloy::dataQuality::unmappedConstraintPropertiesViaQualifierCauseDefects
 3, left	an object of the source written with nothing read of it	alloy::constraints::testGraphFetchWithPackageConflictingPropertyName
 3, left	an object of the source written with nothing read of it	alloy::constraints::testTargetConstraintsWhenRequiredPropertiesAreNotSpecifiedOnGraphFetchTree
-3, left	the source's own rules, not worked out yet	alloy::chain::dataQuality::constraintFailureAtNestedPropertyChain
-3, left	the source's own rules, not worked out yet	alloy::chain::dataQuality::constraintFailureAtRootChain
-3, left	the source's own rules, not worked out yet	alloy::dataQuality::fetchGraphIsExpandedToAccomodateImplicitConstraintPropertiesOnSource
-3, left	the source's own rules, not worked out yet	alloy::dataQuality::returnCheckResultWithDefectForConstraintViolationOnSource
-3, left	the source's own rules, not worked out yet; then its rule's read through a list of the record	alloy::constraints::testSourceConstraintsWhenRelatedTargetPropertiesAreNotSpecifiedOnGraphFetchTree
+3, left	the source's own rules, not read or worked out yet	alloy::chain::dataQuality::constraintFailureAtNestedPropertyChain
+3, left	the source's own rules, not read or worked out yet	alloy::chain::dataQuality::constraintFailureAtRootChain
+3, left	the source's own rules, not read or worked out yet	alloy::constraints::testSourceConstraintsWithNew
+3, left	the source's own rules, not read or worked out yet	alloy::dataQuality::fetchGraphIsExpandedToAccomodateImplicitConstraintPropertiesOnSource
+3, left	the source's own rules, not read or worked out yet	alloy::dataQuality::returnCheckResultWithDefectForConstraintViolationOnSource
+3, left	the source's own rules, not read or worked out yet; then its rule's read through a list of the record	alloy::constraints::testSourceConstraintsWhenRelatedTargetPropertiesAreNotSpecifiedOnGraphFetchTree
 3, not solved	a record that cannot be read	alloy::dataQuality::returnCheckResultWithDefectForAParsingErrorWhichCausesMultiplicityConstructionViolationOnSource
 3, not solved	a record that cannot be read	alloy::dataQuality::returnCheckResultWithDefectForMultiplicityConstructionViolationOnSource
 3, not solved	a rule on a child through an association	alloy::constraints::testSourceConstraintsWithNewPropertyAssociation

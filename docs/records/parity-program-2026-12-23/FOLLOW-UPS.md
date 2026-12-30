@@ -155,9 +155,12 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
 
 **A checked fetch.** Left of step 3 (2026-12-30):
 
-- **The source's own rules are read and not worked out:** its `defects` are empty, where legend-engine lists its class's
-  broken rules (register: `checked-source-rules-not-worked-out`; the user, 2026-12-30: "Yes"). Five of legend-engine's
-  tests wait. Switched on after the two fixes below, each a piece of the plan's order.
+- **The source's own rules are not read or worked out:** its `defects` are empty, where legend-engine lists its class's
+  broken rules, and it holds nothing that only those rules read (register: `checked-source-rules-not-worked-out`; the
+  user, 2026-12-30: "Yes"). Six of legend-engine's tests wait. Switched on after the two fixes below, each a piece of the
+  plan's order. When they are, a rule that reads what the source's mapping leaves out, or that lite cannot read, must not
+  fail the fetch (the third review of pull request 766: read without being worked out, such a rule failed fetches that
+  `main` answers; `mapped-checked`, `unmappedT`).
 - **Raises, `main`'s, in any query:** `&&` and `||` read as a value (a column, a rule's verdict) work out both sides. A rule
   that guards an optional property (`$this.age->isNotEmpty() && ($this.age->toOne() > 18)`, the usual way to write such a
   rule) raises "Cannot cast a collection of size 0 to multiplicity [1]" for a record with no `age`, in a checked fetch of
@@ -180,9 +183,6 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
   child whose objects its owner's own record holds"). The way is a graph child that is a JSON column's object, written by
   the graph fetch itself at any depth (the last item of this list), in place of the source's own top-level case
   (`SourceTrees.ofAColumn`).
-- **Refused, where `main` answers without a source:** a source class with a rule that lite cannot read (`isDistinct` or
-  `isEqual` by a tree, a function lite does not have). What a source holds includes what its rules read, so the rule is
-  read, and the fetch is refused by the rule's name. Two of legend-engine's tests, step 6's.
 - A property that a line reads at a date (`$src.w(%2020-06-01).lab`) is left out of the source. What legend-engine writes
   there was not asked.
 - An object of the source with nothing read of it (a rule reads `$this.employees->size()`, the tree asks nothing below it):

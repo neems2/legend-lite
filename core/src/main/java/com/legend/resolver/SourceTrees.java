@@ -159,7 +159,7 @@ final class SourceTrees {
             List<RowReads.Step> path = RowReads.heldAt(name);
             return path == null ? List.of(name) : path.stream().map(RowReads.Step::property).toList();
         });
-        ConstraintReads own = CheckedObject.root().checks(from, List.of(), sources.ctx(), sources::constraintBodies)
+        ConstraintReads own = CheckedObject.source().checks(from, List.of(), sources.ctx(), sources::constraintBodies)
                 .read();
         TypedVariable v = one(of);
         SourceRows rows = queries.rowsOf(of);
