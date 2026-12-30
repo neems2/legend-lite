@@ -88,13 +88,23 @@ one more date, only the past has to go.
 **A class over several of them,** joined, chosen from, grouped or ranked: each dataset and each product that keeps business
 dates is asked for the class's day where it is read, whichever side of a join it is on and whatever columns are kept above it.
 So a join gives one row where each side has one that day, a rank is a rank within the day, and a row whose other side has
-nothing that day is kept by a left join. Two things follow from what the function itself says:
+nothing that day is kept by a left join. The rule has four parts:
 
-- **A step that works with the days themselves is given every period.** The number held before this one, or the price when a
-  holding began, needs more than one day's rows. It is seen by what the step reads: `LAKE_FROM`, `LAKE_THRU`, the column the
-  ingest takes its day from (`AS_OF`), or a column worked out from those. The class's day is then asked of the days that the
-  rows go on to show.
-- **A day that the function writes itself, `asOf(%2026-11-10)`, stays that day** beside others that are asked for the class's.
+1. **The day is asked at each place where a dataset is read,** each place by itself. A relation that a function uses twice is
+   two places.
+2. **A step that works with one dataset's days is given every period of that dataset, and of no other.** The number held before
+   this one needs more than one day's rows. That holds for each step that puts rows together or beside one another: a window, a
+   group, a sort with a limit. It is seen by what the step reads: `LAKE_FROM`, `LAKE_THRU`, the column the ingest takes its day
+   from (`AS_OF`), or a column worked out from those. The day is asked of the rows that the step leaves, so the step has to keep
+   `LAKE_FROM` and `LAKE_THRU`. Every other dataset beneath it has been asked where it is read. A left join by the days, as the
+   price when a holding began, is the like: the left row's day is asked, and it says which prices.
+3. **What the function says itself, it means.** `asOf(%2026-11-10)` stays that day beside others that are asked for the class's.
+   `asOf(%latest)` gives way to the class's day. A filter of the days written by hand, as
+   `filter(r|$r.LAKE_THRU == %9999-12-31T23:59:59)`, is a filter like any other, and the class's day is asked as well.
+4. **What cannot be decided is refused, by name.**
+
+Between two days, each side of a join is asked by itself, so two rows may stand together that never held together: between 5 and
+22 November AAA 100, held until the 15th, stands beside the price of 12, which begins on the 20th.
 
 This holds over the tables of an ingest as over products. A class gives the same rows over either, or is refused over the
 product by its name (below).
@@ -119,9 +129,15 @@ function's comment in the database says it.
   the latest day it is answered. Either is told that the past is not there, to deploy first and to read what the deploy's answer
   says of it, which is the reason;
 - a business date over an access point that neither shows the two columns nor asks `asOf(%latest)`. Its owner can do either;
-- one over an access point that shows the two columns, and works its other columns out from rows of other days too: a rank or a
-  total over every period, or a join to another dataset's periods that does not show them. Over the tables the same function is
-  answered, since there each dataset can be asked;
+- one over an access point that is read as it is deployed, shows the two columns, and works its other columns out from rows of
+  other days too: a rank or a total over every period, or a join to another dataset's periods that does not show them. Where the
+  tables behind it are read, the same function is answered, since there each dataset can be asked;
+- one over a step that works with the days and does not keep both `LAKE_FROM` and `LAKE_THRU`, as the first day of each symbol,
+  or how many periods it had: no day is left to ask;
+- one over a step that works with the days after a step that is of one day: the row before by `LAKE_FROM`, after a rank, a total,
+  a limit, or a right or a full join. The other way round it is answered;
+- one over a join by the days that does not say whose day is asked: a full join by them, or a price looked up by them in a filter
+  inside another step. A left join, from the rows that are asked, says it;
 - the days between two business dates, or a date that each row gives, over anything that asks `asOf(%latest)`: it gives one day.
   The second also over a join of two that both have days, a rank, or rows that do not show their days;
 - a business date over a left join, by the days, of rows that have none to rows that have them, as each trade beside what was
@@ -163,13 +179,20 @@ the left, or of neither once a `select` had dropped the days.
 | periods, the largest alone | 25 November | none | AAA 120 |
 | the periods joined to the prices', asked for a day that each trade gives | 12 November | AAA 100 at 10 and at 12 | refused |
 | what asks `asOf(%latest)`, joined to the holdings' periods, asked in the same way | 12 November | AAA 150 beside 100 | refused |
+| periods, with the row before by `LAKE_FROM`, after their rank | 25 November | AAA 120, before it 100 | refused |
+| periods, how many each symbol has | 25 November | AAA 1, since the day was asked first | refused |
+| periods, full joined to themselves where one ends as the other begins | 25 November | AAA 120, before it 100 | refused |
 
-Answered now, and refused before: a dataset that keeps no business dates, joined to one that does; and, where the days
-themselves are renamed or not among the columns kept, the number held before this one and the first rows of an order.
+The last three stand for three kinds, of which some answers were right and are lost: a step that works with the days and does not
+keep the two columns; one that comes after a step which is of one day; and a full join by the days.
 
-**What does not move:** a class over one dataset, whatever is filtered from it or added to it; the row before, or a running
-total, by `LAKE_FROM` or `AS_OF`; the price as of the day a holding began; two datasets joined by the same `AS_OF`; the days
-that two have in common, worked out by the function; a function that asks for a day it writes itself, alone. Nor does any class
+Answered now, and refused before: a dataset that keeps no business dates, joined to one that does; rows whose columns are renamed
+after a join; and a rank, a limit, or the number held before this one, where the days are not among the columns kept after it.
+
+**What does not move:** a class over the periods of one dataset, whatever is filtered from it, by its days too, or worked out of
+one row; there the row before, a running total or the first rows by `LAKE_FROM` or `AS_OF`; the price as of the day a holding
+began; two datasets joined by the same `AS_OF`; the days that two have in common, worked out by the function; a function that asks
+for a day it writes itself, alone. Nor does any class
 with a processing date over the tables, or a plain query of a product.
 
 **What a deploy says and refuses moves too:**
@@ -196,6 +219,8 @@ with a processing date over the tables, or a plain query of a product.
 - What a step does with the days is seen by the columns it reads. One that ranks or totals every period on purpose, without
   reading their days, is asked within the class's day now. A running total in the order of `LAKE_FROM` reads them, and stays
   over all.
+- Some functions that a person could make sense of are refused, since the rule asks for the days in one order alone. Each refusal
+  says how to write it.
 - A load does not start another team's refresh: lite runs nothing in the background. Their scheduler does, and it does nothing
   where no number is higher.
 - Two access points can be at different moments. Who joins them reads both at one time, or says so in a barrier.
@@ -241,7 +266,9 @@ on Snowflake when a pull request asks for its cloud databases. Every number was 
 |---|---|---|---|
 | A product at eight times (before the first load, a day with no load, at the last load, far ahead) and five days, by lite and by plain SQL; corrected, moved and deleted rows | tests | tests | tests, at three of the times and days; once at all of them |
 | Classes with one date or both over nine products; one with a parameter; one over two datasets of different kinds; one over a materialized view; links between classes (`exists`, `size`) at a past date | tests | tests | tests, at three of the times and days |
-| Classes over 25 joins, unions, ranks, groups and filters of products, and over the same of the tables: each way round, inner and left, their days kept and dropped, at a past day, at the latest, between two days, and as known on 1 December | tests | tests | tests |
+| Classes over 30 joins, unions, ranks, groups and filters of products, and over the same of the tables: each way round, inner and left, their days kept and dropped, at a past day, at the latest, between two days, and as known on 1 December | tests | tests | tests |
+| 621 shapes of the tables, and of products of them, made up from a few parts: periods, the latest day, a dataset with no days, one relation used twice; four kinds of join, a union; seven steps that read the days and seven that do not, one of them or two after each other; on a past day, the latest and one before the first load. Each is compared with the same shape over plain rows of that day | tests: 539 right, 82 refused | tests: the same ones. The shape itself as one product, read as deployed, is refused in 87 more, by its name | not run |
+| 4,239 of them, each step and 126 pairs of steps after every join and union | by hand: 2,984 right, 1,255 refused | by hand: the same ones | not run |
 | Each refusal above, by its words | tests | tests | tests |
 | Products that show a dataset, a view or a join whole, and the past of each, as columns are added at the end, added in the middle and moved: read after each by the model before it and the one after, and by `SELECT *`; and as known before a column was there | tests | tests | tests |
 | 215 questions more, of classes with a processing date, a business date and both, over 15 ways to write an access point, and of the access points themselves: before this and after | those above move | those above move; 55 that were refused are answered | not run |

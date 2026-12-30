@@ -2654,6 +2654,40 @@ junit_test(
     visibility = ["//gates:__pkg__"],
 )
 
+# The shapes that a class with a business date is mapped to, each the same on a DuckDB file and on the embedded Postgres
+# (docs/designs/2026-12-29-data-products-are-the-public-interface.md).
+junit_test(
+    name = "deployed_access_points_shapes_test",
+    memory_mb = 512,
+    size = "medium",
+    srcs = [
+        "src/test/java/com/legend/exec/DeployedAccessPoints.java",
+        "src/test/java/com/legend/exec/DeployedAccessPointsDuckDbTest.java",
+        "src/test/java/com/legend/exec/DeployedAccessPointsPast.java",
+        "src/test/java/com/legend/exec/DeployedAccessPointsPostgresTest.java",
+        "src/test/java/com/legend/exec/DeployedAccessPointsShapesTest.java",
+    ],
+    data = [
+        "@embedded_postgres//:pg/PG_ROOT",
+        "@embedded_postgres//:postgres",
+    ],
+    jvm_flags = [
+        "-Dembedded.postgres.root=$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+        "-Duser.name=postgres",
+    ],
+    select = ["--select-class=com.legend.exec.DeployedAccessPointsShapesTest"],
+    runtime_deps = [":drivers"],
+    target_compatible_with = EMBEDDED_POSTGRES_COMPATIBLE,
+    deps = [
+        ":core",
+        ":test_backends",
+        "//base",
+        "//testing",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+    visibility = ["//gates:__pkg__"],
+)
+
 [junit_test(
     name = "deployed_access_points_snowflake%s_test" % ("_" + tables.lower() if tables else ""),
     memory_mb = 192,

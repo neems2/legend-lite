@@ -491,7 +491,7 @@ public class Postgres extends AnsiSqlRenderer {
      * value never under an operation in {@link #OPERANDS_IN_A_QUERY}, and a chain of windowed levels laid out again. */
     @Override
     protected List<com.legend.sql.SqlRewriter> passes() {
-        return List.of(new CarrierStrategies(CAPS),
+        return List.of(new CarrierStrategies(CAPS, n -> n.toLowerCase(java.util.Locale.ROOT)),
                 new StarExceptToColumns(),
                 new WholePartitionOrderedSets(),
                 new SubstringClamp(), new StringCountsAsInt(), new AggregatesDeliverDouble(DOUBLE_AGGREGATES),

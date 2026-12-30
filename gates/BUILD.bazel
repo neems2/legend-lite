@@ -69,6 +69,7 @@ test_suite(
         # reads a database, on a DuckDB file and on the embedded Postgres 16
         # (docs/designs/2026-12-23-access-points-as-views.md)
         "//core:deployed_access_points_postgres_test",
+        "//core:deployed_access_points_shapes_test",
         "//core:deployed_access_points_test",
         # the runners' shared cases, by Java's runner, on the embedded Postgres 16 and on a DuckDB file
         # (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md)

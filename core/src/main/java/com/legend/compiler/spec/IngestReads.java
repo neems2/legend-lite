@@ -279,7 +279,8 @@ final class IngestReads {
         } else {
             holds = holds(t.model(), new TypedPropertyAccess(r, IngestWords.LAKE_FROM, time), thru, day, af.pos());
         }
-        return filter(relation, row, new TypedNativeCall(and, List.of(open, holds), yes, null));
+        TypedFilter asked = filter(relation, row, new TypedNativeCall(and, List.of(open, holds), yes, null));
+        return new TypedFilter(asked.source(), asked.predicate(), asked.info(), TypedFilter.Stamp.HOLDS);
     }
 
     // ---- as of a batch
@@ -528,31 +529,11 @@ final class IngestReads {
         });
     }
 
-    /** Whether {@code n} keeps only rows that have no end, as {@code asOf(%latest)} does and a class asked at {@code %latest}
-     *  of its business date: {@code LAKE_THRU == 9999-12-31T23:59:59} is one of the things its rows are kept by. */
+    /** Whether {@code n} asks for the rows that have no end: {@code asOf(%latest)}, or a class asked at {@code %latest} of its
+     *  business date. A filter that a person writes of the same columns is no such thing. */
     static boolean asksForNoEnd(TypedSpec n) {
-        TypedLambda keeps = keeps(n);
-        return keeps != null && noEnd(keeps.body().getFirst(), null);
-    }
-
-    /** Whether {@code condition} holds of a row {@code of} only where that row has no end. */
-    static boolean asksForNoEnd(TypedLambda condition, String of) {
-        return noEnd(condition.body().getFirst(), of);
-    }
-
-    /** Whether {@code condition} asks the row {@code of} for a day the mapping writes, as {@code asOf(%2026-11-20)} does. */
-    static boolean asksForADay(TypedLambda condition, String of) {
-        List<TypedSpec> all = eachOf(condition);
-        return all.stream().anyMatch(from -> compares(from, Pure.AT_BOOLEAN_LESS_THAN_EQUAL, of, IngestWords.LAKE_FROM)
-                && !((TypedNativeCall) from).args().get(1).anyNode(TypedPropertyAccess.class::isInstance)
-                && all.stream().anyMatch(thru -> compares(thru, Pure.AT_BOOLEAN_GREATER_THAN, of, IngestWords.LAKE_THRU)
-                        && ((TypedNativeCall) thru).args().get(1).equals(((TypedNativeCall) from).args().get(1))));
-    }
-
-    private static boolean compares(TypedSpec n, List<com.legend.model.FunctionId> by, String of, String column) {
-        return n instanceof TypedNativeCall call && by.contains(call.callee().id())
-                && call.args().get(0) instanceof TypedPropertyAccess read && read.property().equals(column)
-                && read.source() instanceof TypedVariable row && row.name().equals(of);
+        return n instanceof TypedFilter filter && filter.stamp() == TypedFilter.Stamp.HOLDS && noEnd(filter.predicate().body()
+                .getFirst());
     }
 
     /** What {@code condition} asks, each thing by itself. */
@@ -585,46 +566,35 @@ final class IngestReads {
                 .toList();
     }
 
-    /** What {@code n} keeps its rows, or the rows it joins, by. */
-    private static @Nullable TypedLambda keeps(TypedSpec n) {
-        TypedLambda keeps = n instanceof TypedFilter filter ? filter.predicate() : n instanceof TypedJoin join ? join.condition()
-                : null;
-        return keeps == null || keeps.body().size() != 1 ? null : keeps;
-    }
-
     private static boolean isAnd(TypedSpec n) {
         return n instanceof TypedNativeCall call && call.callee().id().equals(com.legend.model.FunctionId.of(
                 Pure.AND__BOOLEAN_1__BOOLEAN_1));
     }
 
-    /** Whether {@code holds} asks, beside whatever else, that a row has no end: {@code of}'s, or any where that is null. */
-    private static boolean noEnd(TypedSpec holds, @Nullable String of) {
+    /** Whether {@code holds} asks, beside whatever else, that a row has no end. */
+    private static boolean noEnd(TypedSpec holds) {
         if (isAnd(holds)) {
-            return holds.children().stream().anyMatch(each -> noEnd(each, of));
+            return holds.children().stream().anyMatch(IngestReads::noEnd);
         }
         return holds instanceof TypedNativeCall call
                 && call.callee().id().equals(com.legend.model.FunctionId.of(Pure.EQUAL__ANY_MANY__ANY_MANY))
                 && call.args().get(0) instanceof TypedPropertyAccess thru && thru.property().equals(IngestWords.LAKE_THRU)
                 && call.args().get(1) instanceof TypedCDate end && end.value().equals(PureDateLiteral.parse(
-                        IngestDefinition.NO_END))
-                && thru.source() instanceof TypedVariable row && (of == null || row.name().equals(of))
-                && Type.schemaView(row.info().type()) instanceof Type.RelationType shown
-                && shown.columns().stream().anyMatch(c -> c.name().equals(IngestWords.LAKE_FROM));
+                        IngestDefinition.NO_END));
     }
 
-    /** {@code asked}, whose rows are kept by having no end ({@link #asksForNoEnd}), kept by holding on {@code day}. */
+    /** {@code asked}, which asks for the rows with no end ({@link #asksForNoEnd}), asking for those that hold on {@code day}. */
     static TypedSpec holdsOn(ModelContext model, TypedSpec asked, TypedSpec day) {
-        TypedLambda keeps = java.util.Objects.requireNonNull(keeps(asked));
-        TypedLambda then = new TypedLambda(keeps.parameters(), List.of(heldOn(model, keeps.body().getFirst(), day)),
-                keeps.info(), keeps.quoted());
-        return asked.mapChildren(child -> child == keeps ? then : child);
+        TypedLambda keeps = ((TypedFilter) asked).predicate();
+        return asked.withChildren(List.of(((TypedFilter) asked).source(), new TypedLambda(keeps.parameters(), List.of(heldOn(model,
+                keeps.body().getFirst(), day)), keeps.info(), keeps.quoted())));
     }
 
     private static TypedSpec heldOn(ModelContext model, TypedSpec holds, TypedSpec day) {
         if (isAnd(holds)) {
             return holds.mapChildren(each -> heldOn(model, each, day));
         }
-        if (!noEnd(holds, null)) {
+        if (!noEnd(holds)) {
             return holds;
         }
         TypedPropertyAccess thru = (TypedPropertyAccess) ((TypedNativeCall) holds).args().get(0);
