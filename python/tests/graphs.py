@@ -180,11 +180,15 @@ class World:
 
     # ---- what a barrier is asked of
 
-    def feeds(self, node: Node) -> bool:
+    def on_its_feed(self, node: Node) -> bool:
         """Whether ``node`` reads its team's own feed, by itself or by the team's access points."""
         return any(
             source is None
-            or (self.nodes[source].team == node.team and not self.nodes[source].kept and self.feeds(self.nodes[source]))
+            or (
+                self.nodes[source].team == node.team
+                and not self.nodes[source].kept
+                and self.on_its_feed(self.nodes[source])
+            )
             for source in node.of
         )
 
@@ -199,7 +203,7 @@ class World:
         """The state of all that the views of ``team`` read, but for each other."""
         views = [node for node in self.of(team) if node.kept]
         its: dict[int | None, Any] = {other: self.state(other) for node in views for other in self.direct(node)}
-        if any(self.feeds(node) for node in views):
+        if any(self.on_its_feed(node) for node in views):
             its[None] = self.batches[team]
         return its
 
