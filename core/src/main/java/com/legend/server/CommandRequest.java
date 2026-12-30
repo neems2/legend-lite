@@ -52,8 +52,8 @@ final class CommandRequest {
 
     /** What follows a command, as {@code deployment/plan} answers it: {@code {commands}}, each its name, the command a
      *  runner sends back as it stands ({@link #read}) and the names it is after; or {@code {refused}}, why none does. Beside
-     *  either is {@code byRow} where it is not empty, the refusals {@code toldByRow}: a load refused by one of these, or by the
-     *  database's own words, is asked again with {@code "byRow": true}, and what that says tells the row. */
+     *  either is {@code byRow} where it is not empty, the refusals {@code toldByRow}: a load refused by one of these, or in the
+     *  database's own words of a file, is asked again with {@code "byRow": true}, and what that says tells the row. */
     static String write(DeploymentCommand.Next next, Set<com.legend.sql.RaiseKind> toldByRow) {
         Map<String, Object> all = new TreeMap<>();
         if (!toldByRow.isEmpty()) {

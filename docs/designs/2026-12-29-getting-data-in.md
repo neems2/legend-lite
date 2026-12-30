@@ -64,6 +64,11 @@ the dataset has no such column: a sender that writes it only when something is d
 evening. The load's answer says it, `no_deletes: the file 'trades.json' has no field GONE`, so that a sender who renames the
 field is seen the same evening. In CSV and Parquet, whose files name their columns, it is refused as any other.
 
+*Amended 2026-12-30, as step 4 was built:* **the row is looked for only once a load is refused.** Numbering every row made the
+load of two million rows on DuckDB take twice as long (2.1 s to 4.4 s): the file is then read by one thread. So a load that is
+right costs what it did, and one that is refused reads its files a second time, by their rows. The first row after the header
+is row 1.
+
 ## The same file twice
 
 - The same files again, in any order: nothing lands, as today.

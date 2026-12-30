@@ -5,7 +5,6 @@
 import type { PlanRows } from '../plan-runner.ts';
 import type { PlanText } from '../planned-sql.ts';
 import type { DeploymentSource } from '../planner-sources.ts';
-import type { DatabaseError } from '../raised.ts';
 import type { DeploymentCommand } from '../requests.ts';
 
 /** A command that followed another: its name and itself, with what it answered or why it failed (`cause`, what was thrown);
@@ -21,8 +20,6 @@ export type RunAnswer<A> = A & {
   readonly next: readonly Followed<A>[];
 };
 
-const DATABASE: DatabaseError['kind'] = 'DATABASE_ERROR';
-
 const kindOf = (e: unknown): string | undefined => (e as { readonly kind?: string } | undefined)?.kind;
 
 /** `command` on `deployment` of `model`, planned by `planner` and run by `run`; then what follows it, each command the same
@@ -33,8 +30,10 @@ export async function commandRun<A extends PlanRows>(planner: DeploymentSource, 
   const { plan, next } = await planner.deploymentPlan(model, deployment, command);
   const landed = await run(plan, command).catch(async (refused: unknown) => {
     const { byRow } = next;
-    // a raise of another kind is of no row
-    if (byRow === undefined || !('load' in command) || ![...byRow, DATABASE, undefined].includes(kindOf(refused))) throw refused;
+    const kind = kindOf(refused);
+    // what the database says of a file in its own words may be of a row too (plan-runner.ts deliver)
+    const ofARow = kind === undefined ? String((refused as Error | undefined)?.message).startsWith("the file '") : byRow?.includes(kind);
+    if (byRow === undefined || !('load' in command) || ofARow !== true) throw refused;
     const again: DeploymentCommand = { load: { ...command.load, byRow: true } };
     return run((await planner.deploymentPlan(model, deployment, again)).plan, again).catch((told: unknown) => {
       throw byRow.includes(kindOf(told) ?? '') ? told : refused;

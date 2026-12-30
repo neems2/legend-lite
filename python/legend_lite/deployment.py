@@ -32,7 +32,7 @@ from typing import Any
 
 from . import compiler
 from ._planned import PlanText
-from ._runs import command_connection, run_command
+from ._runs import LoadRefused, command_connection, run_command
 from ._sessions import one_road, session
 from .server import LiteServer
 
@@ -211,20 +211,21 @@ def _landed(
         rows, unjoined = _run_plan(plan, files, opens)
     except Exception as refused:
         by_row = following.get("byRow", ())
-        # a refusal of lite's of another kind is of no row; what the database says by itself may be
-        if not by_row or isinstance(refused, compiler.LegendError) and _raised(refused) not in by_row:
+        # what the database says of a file in its own words may be of a row too
+        of_a_file = isinstance(refused, LoadRefused) and str(refused).startswith("the file '")
+        if not by_row or not of_a_file and _raised(refused) not in by_row:
             raise
         again, _ = compiler.command_plan(model, deployment, {"load": {**command["load"], "byRow": True}})
         try:
             rows, unjoined = _run_plan(again, files, opens)
         except Exception as told:
-            if isinstance(told, compiler.LegendError) and _raised(told) in by_row:
+            if _raised(told) in by_row:
                 raise told from told.__cause__
             raise refused from refused.__cause__
     return rows, following, unjoined
 
 
-def _raised(refused: compiler.LegendError) -> str | None:
+def _raised(refused: Exception) -> str | None:
     return getattr(refused.__cause__, "raise_kind", None)
 
 

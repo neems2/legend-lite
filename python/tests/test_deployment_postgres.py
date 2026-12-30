@@ -81,7 +81,7 @@ class ALoadOnPostgres(OnPostgres):
         self.assertEqual(self.held("SELECT id FROM trade UNION ALL SELECT table_name FROM batch_metadata"), [])
         landed = {"dataset": "TRADE", "batch": 1, "already_landed": False, "incoming": 2, "inserted": 2}
         self.assertEqual(self.load(opens=opens), [{**landed, "updated": 0, "terminated": 0}])
-        self.assertEqual([c.closed for c in opened], [True, True])
+        self.assertEqual([c.closed for c in opened], [True, True, True])
 
     def test_a_person_given_the_product_alone_reads_it_and_none_of_its_tables(self):
         self.load()

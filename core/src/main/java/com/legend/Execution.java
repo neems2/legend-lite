@@ -130,7 +130,8 @@ public final class Execution {
     }
 
     private static boolean mayBeOfARow(com.legend.error.DataError refused, java.util.Set<com.legend.sql.RaiseKind> byRow) {
-        return refused.kind() == null || refused.kind() == com.legend.error.ErrorKind.DATABASE_ERROR || isOfARow(refused, byRow);
+        // the database's own refusal of a file is said as the file's (exec.PlanRunner)
+        return refused.record() == null && String.valueOf(refused.getMessage()).startsWith("the file '") || isOfARow(refused, byRow);
     }
 
     private static boolean isOfARow(com.legend.error.DataError refused, java.util.Set<com.legend.sql.RaiseKind> byRow) {

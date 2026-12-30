@@ -215,7 +215,7 @@ export interface PlannedCommand {
   readonly plan: PlanText;
   /** The commands that follow, in their turn, each asked for again as it stands: one whose `after` names a command that
    *  failed or was passed by is passed by. Or `refused`, why the run goes on to none and ends as failed. `byRow`: a load that
-   *  one of these raises refused, or the database in words of its own, is asked for again with its own `byRow`. */
+   *  one of these raises refused, or the database in words of its own of a file, is asked for again with its own `byRow`. */
   readonly next: { readonly byRow?: readonly string[] } & (
     | { readonly commands: readonly { readonly name: string; readonly command: DeploymentCommand; readonly after: readonly string[] }[] }
     | { readonly refused: string });

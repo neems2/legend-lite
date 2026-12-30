@@ -341,7 +341,7 @@ legend_java_library(
         "src/main/java/com/legend/Execution.java",
         "src/main/java/com/legend/package-info.java",
     ],
-    deps = ["//base", ":caller", ":compiler", ":database", ":exec", ":execution_plan", ":planner", ":platform", ":result"],
+    deps = ["//base", ":caller", ":compiler", ":database", ":error", ":exec", ":execution_plan", ":planner", ":platform", ":result", ":sql"],
 )
 # (THE TEST BODY'S DOOR, :test_execution, and THE TEST-PLANNING LIBRARY, :testplan: //test-runner's since step 9's S5,
 # 2026-11-30)
