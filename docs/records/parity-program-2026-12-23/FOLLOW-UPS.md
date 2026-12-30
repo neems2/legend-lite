@@ -481,6 +481,8 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   row for each: to be looked at with it.
 - **One for each of a list, from values of the list's owner too, fetched:** `l: $src.orders->map(x|^O(n = $src.first +
   ':' + $x.item))`. As columns it answers. A list's node reads the list's objects alone.
+- **A made object handed to a set that has a `~filter`:** refused, fetched and as columns (as columns with a message
+  that does not name it: "auto-map mapper body node TypedNewInstance is not inlinable yet").
 - **A checked fetch of a made object:** its rules, with the rules' own piece.
 
 ## 5. Typed objects in place of JSON text

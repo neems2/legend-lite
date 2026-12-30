@@ -127,6 +127,7 @@ JSON and from tables, fetched and as columns. `main` refused 102 of them; 13 are
 - an object made only for some rows **of a table**, fetched (from JSON it answers, and as columns from both);
 - one for each of a list whose values also read the list's owner, fetched (as columns it answers);
 - a list of made objects written out, fetched;
+- a made object handed to a set that has a `~filter` (found after the 116 were recorded: refused, not recorded);
 - a checked fetch of a made object (its rules: not in this design);
 - a made object of a class that no set of the property's class maps from: the mapping does not compile, as in Pure.
 
