@@ -862,7 +862,6 @@ public final class Lowerer {
             cellGrids = cellGrids(body);   // before the lets are lowered (withQueryLets)
         }
         TypedSpec root = withQueryLets(body);
-        if (System.getProperty("trial.dump") != null) { System.err.println("ROOT " + PlanDump.of(root)); }
         planRoot = PlanRoad.ON ? PlanRoad.rootOf(root) : null;
         plannedHere = false;
         SqlQuery q;
@@ -881,6 +880,14 @@ public final class Lowerer {
         }
         if (plannedHere && PlanRoad.NO_LEAN) {
             return q;
+        }
+        if (plannedHere && PlanRoad.LEAN_PART != null) {
+            return switch (PlanRoad.LEAN_PART) {
+                case "rules" -> LeanRules.of(q, tied, tableKeys, this::nextAlias);
+                case "tables" -> JoinedTables.of(q, tied);
+                case "joins" -> QuestionJoins.of(q, tied, this::nextAlias);
+                default -> throw new IllegalStateException(PlanRoad.LEAN_PART);
+            };
         }
         return LeanRules.of(QuestionJoins.of(JoinedTables.of(q, tied), tied, this::nextAlias), tied, tableKeys,
                 this::nextAlias);

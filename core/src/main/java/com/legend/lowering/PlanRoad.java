@@ -32,8 +32,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 /**
@@ -43,12 +41,10 @@ import java.util.function.Supplier;
  */
 final class PlanRoad {
 
-    static final boolean ON = flag("legend.planroad", "LEGEND_PLANROAD");
-    static final boolean NO_LEAN = flag("legend.planroad.nolean", "LEGEND_PLANROAD_NOLEAN");
-
-    private static boolean flag(String property, String variable) {
-        return System.getProperty(property) != null || System.getenv(variable) != null;
-    }
+    static final boolean ON = !"0".equals(System.getProperty("legend.planroad"));
+    static final boolean NO_LEAN = System.getProperty("legend.planroad.nolean") != null;
+    static final @com.legend.base.Nullable String LEAN_PART = System.getProperty("legend.planroad.leanpart");
+    private static final boolean WRAP = System.getProperty("legend.planroad.wrap") != null;
 
     /** Raised while a plan is built: the statement is written by the old road. */
     static final class Unplanned extends RuntimeException {
@@ -59,20 +55,17 @@ final class PlanRoad {
 
     // ------------------------------------------------------------------ the census
 
-    private static final Map<String, AtomicInteger> CENSUS = new ConcurrentHashMap<>();
+    private static final Map<String, int[]> CENSUS = new java.util.HashMap<>();
 
-    static {
-        if (ON) {
-            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                StringBuilder b = new StringBuilder("PLANROAD-CENSUS");
-                new TreeMap<>(CENSUS).forEach((k, v) -> b.append(" | ").append(k).append('=').append(v.get()));
-                System.err.println(b);
-            }));
-        }
+    /** What took which road, for a probe to print. */
+    static synchronized String census() {
+        StringBuilder b = new StringBuilder("PLANROAD-CENSUS");
+        new TreeMap<>(CENSUS).forEach((k, v) -> b.append(" | ").append(k).append('=').append(v[0]));
+        return b.toString();
     }
 
-    static void count(String what) {
-        CENSUS.computeIfAbsent(what, k -> new AtomicInteger()).incrementAndGet();
+    static synchronized void count(String what) {
+        CENSUS.computeIfAbsent(what, k -> new int[1])[0]++;
     }
 
     // ------------------------------------------------------------------ small things
@@ -398,7 +391,7 @@ final class PlanRoad {
         if (ordered) {
             throw new Unplanned("an ordered part alone");
         }
-        if (notPlain && !System.getProperty("legend.planroad.wrap", "").equals("1")) {
+        if (notPlain && !WRAP) {
             throw new Unplanned("a step over an old part that is not a plain source");
         }
         List<OutputCol> contract = lowerer.outputsOf(root.info());
