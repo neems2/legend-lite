@@ -1,8 +1,8 @@
 # Step 3: a checked fetch says where each object came from (built 2026-12-30)
 
 `questions.py` writes the 26 questions, `answers.txt` holds what legend-engine 4.145.0 gave; core's worked answers
-`mapped-checked` hold the same 26 with lite's answers, and 15 more that legend-engine was not asked (a rule's guard, a JSON
-column's rules, sources over tables whose rules a fetch that works them out refuses or cannot read). **Agreed:** the user, 2026-12-27, to the 15 recorded answers over
+`mapped-checked` hold the same 26 with lite's answers, and 19 more that legend-engine was not asked (a rule's guard, a JSON
+column's rules, sources over tables whose rules a fetch that works them out refuses, cannot read or would answer wrongly). **Agreed:** the user, 2026-12-27, to the 15 recorded answers over
 tables that gain their `source`: "Agreed on step 3".
 
 **The source's own rules are not read or worked out yet:** its `defects` are empty, where legend-engine lists the broken
@@ -10,7 +10,7 @@ rules of its class, and it holds nothing that only those rules read. The user, 2
 accepting that a source object's own broken rules stay unreported, as today, until the rule fixes land?": "Yes".
 Register: `checked-source-rules-not-worked-out`. Why: "The source's rules" below.
 
-**Measured:** 73 of legend-engine's 231 (44 before, none lost); the line was 80. What is left: the last section.
+**Measured:** 75 of legend-engine's 231 (44 before, none lost); the line was 80. What is left: the last section.
 
 ## What legend-engine writes
 `{"defects":[...],"source":{<the checked object it was made from>},"value":{...}}`, layer under layer, the innermost
@@ -51,24 +51,31 @@ A property given the source's object as it is (no set): the target's tree below 
   SOURCE (`TypedSerializeGraph.Child` carries it to the lowering). No new part of a fetch, and no special property names.
 - `SourceTrees.serialize`: a checked fetch of objects that a set mapped in Pure makes gets one node more (`withSource`), an own
   object (`x|x`) over the set's source: what the tree's nodes and rules read of it (`read`), what the set's `~filter` reads,
-  from records what the query's own filter reads (`filtered`), by their names (`asked`). `again` carries the node through the next mapping layer, an object of its class with none of its rules worked out
-  (`CheckedObject.source()`), and the next source goes inside.
+  from records what the query's own filter reads (`filtered`), by their names (`asked`). `again` carries the node through the next mapping layer, written as a fetch that is not checked writes an object of
+  its class, and the next source goes inside.
 - A property of the source that a table's JSON column holds is written as the graph of the document's object (`ofAColumn`).
-- `GraphEmission.itsSource`: the innermost source, read from its store, is written as an object of its class is, with
-  none of its rules worked out; a JSON connection's record adds `number` and `record` (`JsonSourceFrame.ofItself`) as its
+- `GraphEmission.itsSource`: the innermost source, read from its store, is written as a fetch that is not checked writes
+  an object of its class; a JSON connection's record adds `number` and `record` (`JsonSourceFrame.ofItself`) as its
   own source.
 - `Lowerer.sourceOf`: a SOURCE child is written with its own hoisted defects; `CheckedEnvelope.wrap` writes
   `{"defects","source","value"}`.
-- A source's rules are not read and not worked out (`CheckedObject.judged`): its `defects` are empty and its `value`
-  holds what the lines and the filters read, so a checked fetch reads of a source what the fetch without the check reads.
-  The rules of the fetched class itself are worked out as before.
+- **A source is no checked object.** It is written as a fetch that is not checked writes an object, in an envelope with
+  empty `defects`; the code that reads and works out rules (`CheckedObject`, and what asks it) is `main`'s, unchanged, and
+  never sees a source. So its `value` holds what the lines and the filters read and nothing else, and a rule of its
+  class, or of a class below it, changes nothing in the SQL: `SourceIsNotCheckedTest` asks each kind of rule with and
+  without (a value behind a join to many, a line or a function lite does not read, a rule that does not type, two
+  layers, records). The rules of the fetched class itself are worked out as before.
 
 ## The source's rules: why they wait
 Worked out, they made fetches that answer on `main` raise, by two faults that are `main`'s own. Two reviews of #766 found
 it, and each fix inside this step was a patch. Read and not worked out, so that the source would hold what they read,
 they still made a fetch that `main` answers fail: where a rule reads a property that the source's mapping leaves out
 ("property 'firm' of class 's::P' is not mapped"), or cannot be read at all. The third review found that. Reading a rule
-is part of working it out, and both come together. Each fault is a piece of its own, in the plan's order:
+is part of working it out, and both come together. Then the source was still built as a checked object, its rules
+switched off where they are worked out; three other places still read them, so a rule over a value behind a join to
+many gave an object once for each row, and a rule lite cannot read failed the fetch. The fourth review found that. Four
+patches of one mistake: the source went through the rule code, with a switch. It does not go through it now ("How it
+is built"), and the rules come back with the piece that works them out. Each fault is a piece of its own, in the plan's order:
 1. `&&` and `||` read as a value (a column, a rule's verdict) work out both sides. The usual guarded rule,
    `$this.age->isNotEmpty() && ($this.age->toOne() > 18)`, raises over a record with no `age` (`mapped-checked`,
    `ownguardJ`, a rule of the fetched class: `main`'s answer); `($x.age != 0) && ((100 / $x.age) > 5)` as a column raises
@@ -99,7 +106,10 @@ json-column (checkedC g0, checkedchildC g0).
   `alloy::dataQuality::fetchGraphIsExpandedToAccomodateImplicitConstraintPropertiesOnSource`,
   `alloy::chain::dataQuality::constraintFailureAtRootChain`, `alloy::chain::dataQuality::constraintFailureAtNestedPropertyChain`.
   With them: a rule that reads a property the source's mapping leaves out, or that lite cannot read, answers as
-  legend-engine does and never fails the fetch (`mapped-checked`, `unmappedT`).
+  legend-engine does and never fails the fetch (`mapped-checked`, `unmappedT`, `unreadruleT`, `untypedruleT`), and one
+  that reads a value behind a join to many gives each object once (`manyruleT`). Two tests that pass now need more
+  then: their source's rule calls `isDistinct` and `isEqual` by a tree (`alloy::constraints::testIsDistinctConstraint`,
+  `testIsEqualConstraint`), which lite does not have (step 6's).
 - An object of the source with nothing read of it (a rule reads `$this.employees->size()`, the tree asks nothing below):
   legend-engine writes it empty (`"employees":[]`), lite leaves it out. 2 tests.
 - A source's rule that reads through a list of the record (`$this.employees.address.street`): refused when it is worked

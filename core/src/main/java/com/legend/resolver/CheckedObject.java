@@ -33,23 +33,16 @@ import java.util.function.Function;
  * @param many    whether a to-many property is on the path here
  * @param shared  whether two objects above may reach the same object here
  * @param bare    whether an object above was reached a second time, below which legend-engine reads nothing more
- * @param judged  whether its constraints are read and worked out: those of an object's source and of what is below one
- *                are neither, so that a source is read for what the fetch reads of it and no more
  */
 record CheckedObject(Set<String> above, ConstraintReads added, boolean written, boolean many, boolean shared,
-        boolean bare, boolean judged) {
+        boolean bare) {
 
     /** What is checked of an object: its own constraints, and what is read of it in all. */
     record Checks(List<HeldConstraint> own, ConstraintReads read) {
     }
 
     static CheckedObject root() {
-        return new CheckedObject(Set.of(), new ConstraintReads(), true, false, false, false, true);
-    }
-
-    /** The object another was made of, with none of its constraints read or worked out. */
-    static CheckedObject source() {
-        return new CheckedObject(Set.of(), new ConstraintReads(), true, false, false, false, false);
+        return new CheckedObject(Set.of(), new ConstraintReads(), true, false, false, false);
     }
 
     Checks checks(ClassSource cs, List<TypedGraphTree> tree, ModelContext ctx,
@@ -62,9 +55,6 @@ record CheckedObject(Set<String> above, ConstraintReads added, boolean written, 
             Function<TypedConstraint, List<CompiledFunction>> bodies) {
         ConstraintReads read = added.copy();
         tree.stream().filter(t -> t.subTypeFqn() == null).forEach(t -> read.child(t.property()));
-        if (!judged) {
-            return new Checks(List.of(), read);
-        }
         boolean inFull = !bare && (written || !above.contains(classFqn));
         List<HeldConstraint> all = HeldConstraint.of(classFqn, ctx);
         List<ConstraintReads> needs = all.stream()
@@ -102,7 +92,7 @@ record CheckedObject(Set<String> above, ConstraintReads added, boolean written, 
                 instanceof com.legend.compiler.element.type.Multiplicity.Bounded b
                 && Integer.valueOf(1).equals(b.upper()))).orElse(true);
         return new CheckedObject(path, read.childOrNone(property), writtenChild, many || toMany,
-                shared || many && !ownedByOne, bare || !written && above.contains(classFqn), judged);
+                shared || many && !ownedByOne, bare || !written && above.contains(classFqn));
     }
 
     /** Whether a constraint is declared on {@code classFqn} or on a class the fetch goes on to from it. */

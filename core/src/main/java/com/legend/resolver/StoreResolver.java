@@ -3285,13 +3285,6 @@ public final class StoreResolver {
     /** The nodes of {@code tree} read off the row itself: its own, and those of the objects written under a key over
      *  the same row. */
     private static List<TypedGraphTree> ofTheRow(List<TypedGraphTree> tree) {
-        return ofTheRow(tree, (source, read) -> read);
-    }
-
-    /** As {@link #ofTheRow(List)}, with what is read of a checked object's source, one read from its store, as
-     *  {@code ofSource} has it of the source's node and what its tree reads. */
-    private static List<TypedGraphTree> ofTheRow(List<TypedGraphTree> tree,
-            java.util.function.BinaryOperator<List<TypedGraphTree>> ofSource) {
         if (tree.stream().allMatch(t -> t.value() == null)) {
             return tree;
         }
@@ -3300,18 +3293,10 @@ public final class StoreResolver {
             if (t.value() == null) {
                 out.add(t);
             } else if (GraphEmission.ownObject(t.value())) {
-                List<TypedGraphTree> read = ofTheRow(t.children(), ofSource);
-                out.addAll(GraphEmission.isItsSource(t) ? ofSource.apply(t.children(), read) : read);
+                out.addAll(ofTheRow(t.children()));
             }
         }
         return out;
-    }
-
-    /** The nodes of {@code tree} read off the row of {@code root}: a source read from its store is checked by its
-     *  class's constraints, whose reads are the row's too. */
-    private List<TypedGraphTree> ofTheRow(List<TypedGraphTree> tree, ClassSource root) {
-        return ofTheRow(tree, (source, read) -> new GraphEmission(ctx, sources, assocMaterial, temporal, this::dispatch,
-                () -> freshVarCounter++).readOfRoot(root.classFqn(), read));
     }
 
     /** What a graph fetch reads of its root's own row: a checked one, what the root's constraints read too. */
@@ -3393,7 +3378,7 @@ public final class StoreResolver {
             // GRAPH terminal: LEAF paths feed slot demand; class-typed
             // children correlate — buildGraphNode materializes them
             projectionPaths.addAll(InnerDemand.rowReads(
-                    written != null ? ofTheRow(tree, cs0) : readOfRoot(ofTheRow(tree), cs0), cs0, ctx));
+                    written != null ? ofTheRow(tree) : readOfRoot(ofTheRow(tree), cs0), cs0, ctx));
         }
         for (TypedLambda fn : lambdasOf(top)) {
             for (TypedSpec b : fn.body()) {
@@ -3436,8 +3421,7 @@ public final class StoreResolver {
         paths = InnerDemand.withNavDatePaths(paths, chainSpecs.values());
         Set<String> ends = new LinkedHashSet<>(aggDemands.keySet());
         if (tree != null) {
-            ends.addAll(InnerDemand.fetched(written != null ? ofTheRow(tree, cs0)
-                    : readOfRoot(ofTheRow(tree), cs0)));
+            ends.addAll(InnerDemand.fetched(written != null ? ofTheRow(tree) : readOfRoot(ofTheRow(tree), cs0)));
         }
         final Set<List<String>> read = assocMaterial.withReadsOfConditions(cs0, paths, ends,
                 phase1.flattenAssocs().keySet());

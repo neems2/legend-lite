@@ -160,7 +160,10 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
   user, 2026-12-30: "Yes"). Six of legend-engine's tests wait. Switched on after the two fixes below, each a piece of the
   plan's order. When they are, a rule that reads what the source's mapping leaves out, or that lite cannot read, must not
   fail the fetch (the third review of pull request 766: read without being worked out, such a rule failed fetches that
-  `main` answers; `mapped-checked`, `unmappedT`).
+  `main` answers; `mapped-checked`, `unmappedT`), and one that reads a value behind a join to many must not give an
+  object once for each row (the fourth review; `manyruleT`). Two tests that pass while the rules are not read have a
+  source's rule that calls `isDistinct` and `isEqual` by a tree, step 6's. `SourceIsNotCheckedTest` goes with the switch:
+  it holds that a source's rules change nothing.
 - **Raises, `main`'s, in any query:** `&&` and `||` read as a value (a column, a rule's verdict) work out both sides. A rule
   that guards an optional property (`$this.age->isNotEmpty() && ($this.age->toOne() > 18)`, the usual way to write such a
   rule) raises "Cannot cast a collection of size 0 to multiplicity [1]" for a record with no `age`, in a checked fetch of

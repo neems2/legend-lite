@@ -678,9 +678,9 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::cons
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredFieldCanFail	same	refused	unnamed: MappingResolutionException: property 'expected' of class 'meta::pure::mapping::modelToModel::test::a
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredFieldCanSucceed	same	refused	unnamed: MappingResolutionException: property 'expected' of class 'meta::pure::mapping::modelToModel::test::a
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testGraphFetchWithPackageConflictingPropertyName	same	wrong	a value differs
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testIsDistinctConstraint	same	refused	unnamed: NotImplementedException: isDistinct by a tree of N leaves — N to N supported (one leaf: isDistinct o
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testIsDistinctConstraint	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testIsDistinctConstraintWithPrimitiveValues	same	same	
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testIsEqualConstraint	same	refused	a function lite does not have
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testIsEqualConstraint	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testQueryOnSourceTypeWithFailingConstraintSucceedsWithConstraintsDisabled	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testQueryOnTypeWithFailingConstraintSucceedsWithConstraintsDisabled	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testSourceConstraintsWhenRelatedTargetPropertiesAreNotSpecifiedOnGraphFetchTree	same	wrong	a value differs

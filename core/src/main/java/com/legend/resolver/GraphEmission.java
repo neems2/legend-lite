@@ -248,9 +248,7 @@ final class GraphEmission {
         for (TypedGraphTree node : tree) {
             if (node.value() != null) {
                 if (ownObject(node.value())) {
-                    pipeline = demandAssociationParentKeys(cs, pipeline, !isItsSource(node) ? node.children()
-                            : withReads(node.children(), CheckedObject.root().checks(cs, node.children(), ctx,
-                                    sources::constraintBodies).read()));
+                    pipeline = demandAssociationParentKeys(cs, pipeline, node.children());
                 }
                 continue;
             }
@@ -280,13 +278,13 @@ final class GraphEmission {
         return node.place() == TypedGraphTree.Place.SOURCE && Written.of(node) == null;
     }
 
-    /** The source {@code node} of a checked object, over the same row: written as an object of its class is, with none
-     *  of its constraints worked out, so with no defects, and where its row is a record of a JSON connection, the
-     *  record as its own source. */
+    /** The source {@code node} of a checked object, over the same row: written as an object of its class is in a
+     *  fetch that is not checked, with no defects, and where its row is a record of a JSON connection, the record as
+     *  its own source. */
     private TypedSerializeGraph itsSource(ClassSource cs, TypedSpec row, Map<String, String> slotPrefixes,
             Set<String> stripped, String rowVar, TypedGraphTree node, StoreResolver.Context context) {
         ExprType one = ExprType.one(Type.requireRelationSchema(row.info().type()));
-        TypedSerializeGraph in = ruled(checking(CheckedObject.source()).buildGraphNode0(cs, row, slotPrefixes,
+        TypedSerializeGraph in = ruled(checking(null).buildGraphNode0(cs, row, slotPrefixes,
                 stripped, rowVar, node.children(), context, false, one, null), List.of());
         List<TypedFuncCol> said = new ArrayList<>();
         JsonSourceFrame.ofItself(ctx, row, rowVar).forEach((name, value) -> said.add(
@@ -314,10 +312,8 @@ final class GraphEmission {
      *  declared one. */
     private static TypedSerializeGraph.Child ofTheRow(TypedGraphTree node, TypedSerializeGraph in) {
         boolean many = java.util.Objects.requireNonNull(node.value()).functionType().result().multiplicity().isMany();
-        // a broken rule's path holds the index of each list on its way: one of the row's own object gives none.
-        // A source's broken rules are its own, and no path leads to it
-        if (node.place() != TypedGraphTree.Place.SOURCE
-                && (node.rules() != null && !node.rules().isEmpty() || many && hasChecks(in))) {
+        // a broken rule's path holds the index of each list on its way: one of the row's own object gives none
+        if (node.rules() != null && !node.rules().isEmpty() || many && hasChecks(in)) {
             throw new NotImplementedException(CatalogFeature.GRAPH_FETCH, "a checked graph fetch of '" + node.property()
                     + "', an object of its owner's own row, with constraints to check, is not supported yet");
         }
@@ -557,10 +553,8 @@ final class GraphEmission {
         if (written != null && written.rules() != null) {
             return ruled(node, written.rules());
         }
-        if (checks == null || checked == null || !checked.judged()) {
-            return node;
-        }
-        return withChecked(node, cs, slotPrefixes, stripped, rowVar, rowType, context, toRow, checks.own(),
+        return checks == null ? node : withChecked(node, cs, slotPrefixes, stripped,
+                rowVar, rowType, context, toRow, checks.own(),
                 unwrittenChildren(cs, tree, checks, context, rowVar, rowType, pipeline));
     }
 
@@ -1904,7 +1898,7 @@ final class GraphEmission {
                         + "' is not a property of '" + ownerFqn + "'"));
         String childClass = Type.asClassType(prop.type()) instanceof Type.ClassType cc
                 ? cc.fqn() : ownerFqn;
-        if (checked != null && checked.judged()) {
+        if (checked != null) {
             throw new NotImplementedException(CatalogFeature.GRAPH_FETCH,
                     "a checked graph fetch of the embedded '" + node.property()
                     + "' of '" + ownerFqn + "', which has constraints of its own");

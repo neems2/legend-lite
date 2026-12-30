@@ -113,9 +113,6 @@ final class SourceTrees {
             out.add(node(t, m, below != null && target != null
                     && CheckedObject.constrained(target, below.added(), t.children(), sources.ctx()) ? below : null));
         }
-        if (!object.judged()) {
-            return new Tree(out, null);
-        }
         out.addAll(onlyChecked(nodes, m, object, checks));
         return new Tree(out, checks.own().stream().map(c -> rule(c, m)).toList());
     }
@@ -133,7 +130,7 @@ final class SourceTrees {
                 ConstraintReads.read(f.predicate().parameters().get(0), f.predicate().body().get(0), List.of(reads));
             }
         }
-        return tree(asked(reads, new ConstraintReads(), of.set().classFqn()), of, null, null).nodes();
+        return tree(asked(reads, of.set().classFqn()), of, null, null).nodes();
     }
 
     /** Whether the objects that {@code rows} hold are, under every set that makes them, records of a JSON
@@ -145,7 +142,7 @@ final class SourceTrees {
 
     /** {@code tree}, written over the objects a set makes its own of, with each one's source: the object it was made of,
      *  holding what the tree's nodes and rules read of it, what {@code more} reads and what the set's filter reads, by
-     *  their names, and after those what the constraints of its own class read, where they are worked out. */
+     *  their names. It is not checked: nothing of its class's constraints is in it. */
     private Tree withSource(Tree tree, Mapped of, List<TypedGraphTree> more) {
         String from = of.set().from().fqn();
         ConstraintReads read = new ConstraintReads();
@@ -159,12 +156,10 @@ final class SourceTrees {
             List<RowReads.Step> path = RowReads.heldAt(name);
             return path == null ? List.of(name) : path.stream().map(RowReads.Step::property).toList();
         });
-        ConstraintReads own = CheckedObject.source().checks(from, List.of(), sources.ctx(), sources::constraintBodies)
-                .read();
         TypedVariable v = one(of);
         SourceRows rows = queries.rowsOf(of);
         List<TypedGraphTree> nodes = new ArrayList<>(tree.nodes());
-        nodes.add(TypedGraphTree.of("source", over(v, v), null, asked(reads, own, from).stream()
+        nodes.add(TypedGraphTree.of("source", over(v, v), null, asked(reads, from).stream()
                 .map(t -> isInAColumn(rows, t.property()) ? ofAColumn(t, of) : t).toList())
                 .written(null, null, Place.SOURCE));
         return new Tree(nodes, tree.rules());
@@ -224,24 +219,20 @@ final class SourceTrees {
         return ConstraintReads.read(value.parameters().get(0), value.body().get(0), of);
     }
 
-    /** What is read of an object of {@code classFqn}, as a tree of the properties it holds: {@code reads} by their
-     *  names, then what {@code after} adds to them. */
-    private List<TypedGraphTree> asked(ConstraintReads reads, ConstraintReads after, String classFqn) {
+    /** What is read of an object of {@code classFqn}, as a tree of the properties it holds: {@code reads}, by their
+     *  names. */
+    private List<TypedGraphTree> asked(ConstraintReads reads, String classFqn) {
         List<TypedGraphTree> out = new ArrayList<>();
-        for (ConstraintReads from : List.of(reads, after)) {
-            for (String property : from.children().keySet()) {
-                boolean held = sources.ctx().findProperty(classFqn, property).orElse(null) instanceof Property.Stored;
-                if (!held || from == after && reads.children().containsKey(property) || reads.dated(property)
-                        || after.dated(property)) {
-                    continue;
-                }
-                String target = ConstraintReads.targetOf(classFqn, property, sources.ctx());
-                List<TypedGraphTree> below = target == null ? List.of()
-                        : asked(reads.childOrNone(property), after.childOrNone(property), target);
-                // no fetch writes an object with nothing in it, as legend-engine writes one that nothing is read of
-                if (target == null || !below.isEmpty()) {
-                    out.add(new TypedGraphTree(property, below));
-                }
+        for (String property : reads.children().keySet()) {
+            boolean held = sources.ctx().findProperty(classFqn, property).orElse(null) instanceof Property.Stored;
+            if (!held || reads.dated(property)) {
+                continue;
+            }
+            String target = ConstraintReads.targetOf(classFqn, property, sources.ctx());
+            List<TypedGraphTree> below = target == null ? List.of() : asked(reads.childOrNone(property), target);
+            // no fetch writes an object with nothing in it, as legend-engine writes one that nothing is read of
+            if (target == null || !below.isEmpty()) {
+                out.add(new TypedGraphTree(property, below));
             }
         }
         return out;
@@ -328,14 +319,13 @@ final class SourceTrees {
     }
 
     /** A node an earlier layer wrote: its value, read through the next mapping. A source that this mapping makes is
-     *  written as an object of its class is, with none of its constraints worked out, so with no defects, and has a
-     *  source of its own. */
+     *  written as an object of its class is in a fetch that is not checked, and has a source of its own. */
     private TypedGraphTree again(TypedGraphTree t, Val of) {
         TypedLambda l = Objects.requireNonNull(t.value());
         TypedVariable v = one(of);
         Val value = queries.eval(l.body().get(0), Env.LAYER.with(l.parameters().get(0), of.seen(v)));
         Tree below = t.place() == Place.SOURCE && t.rules() == null && value instanceof Mapped made
-                ? withSource(new Tree(tree(t.children(), made, CheckedObject.source(), null).nodes(), List.of()),
+                ? withSource(new Tree(tree(t.children(), made, null, null).nodes(), List.of()),
                         made, List.of())
                 : tree(t.children(), value, null, t.rules());
         return written(t.property(), v, value, t.valueClass(), below, t.place(),

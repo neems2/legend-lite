@@ -87,8 +87,6 @@
 6	dated classes over JSON	alloy::milestoning::model::testM2MMappingWithNestedOptionalMilestonedTargetAndNonMilestonedSource
 6	dated classes over JSON	alloy::milestoning::model::testM2MMappingWithNonMilestonedTargetAndMilestonedSource
 6	defaultIfEmpty	alloy::simple::testDefaultIfEmptyFunctionUsageInMapping
-6	isDistinct and isEqual by a tree	alloy::constraints::testIsDistinctConstraint
-6	isDistinct and isEqual by a tree	alloy::constraints::testIsEqualConstraint
 6	isNoShorterThan	alloy::simple::simpleM2MMappingUsingExplicitAssert
 6	isNoShorterThan	alloy::simple::simpleM2MMappingUsingImplicitAssert
 6	primitive types with a rule of their own	alloy::simple::testPrimitiveTypeMapping
