@@ -122,6 +122,13 @@ What is tried, and what is not:
 - Change an answer, or a refusal's words. Rule 4's refusal is new, and its number and words go to the user before it
   lands.
 - Make the lean rules one pass, or change their order.
+- Replace the SQL tree with a plan of table operations whose columns have identities, not names, laid out as SQL
+  once at the end, as DuckDB and Spark plan. On the SQL side it would make rule 2 and much of rule 3 hold by
+  construction. Not now, for three reasons. That side is 27% of an ordinary query and grows only with what it is
+  handed (half of one over tables of 200 columns, 76% of a path of 128), which rule 2 stops at its source and that
+  design would need too. It rewrites the lowering and every dialect's passes at once. And every step here is needed
+  under it. It is decided again after step 3, by the guard: if the SQL side still grows faster than the query, that
+  design gets its own page and trial.
 - Add a cache keyed by a query, a second type-checker, or planning of only what an edit changed.
 - Write a function called at k places fewer than k times: SQL has no function to call.
 - Bind eagerly a value that may raise and is read only under a condition. It is still written at each read, and a
