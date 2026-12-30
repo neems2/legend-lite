@@ -506,6 +506,9 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   (`v: 'set'`). Fetched it answers. As a column it gave the value once a row, however many objects the list held, on
   `main` too; now it is refused by name (`Substitution.appliedWhereItHoldsAValue`: a value that reads nothing of a
   class's objects, where there may be none or several). The same list unsorted answers: a row an object.
+- **A list of the row's own value, one for each of a list's objects, fetched over tables:** `v: $src.orders->map(x|
+  $src.first)` fetched as `T{k, v}`. The database refuses the statement lite writes (a column that is in no GROUP BY),
+  on `main` too; from JSON it answers, and as columns from both.
 - **A checked fetch of a made object:** its rules, with the rules' own piece.
 
 ## 5. Typed objects in place of JSON text

@@ -220,7 +220,7 @@ final class QuestionPlanner {
                 TypedSpec source = planned(m.source(), row, context);
                 TypedSpec value = Substitution.inlineParam(planned(m.mapper().body().get(0), joined, context), param,
                         source);
-                if (row.keySet().stream().anyMatch(r -> Substitution.pathOf(value, r) != null)) {
+                if (Substitution.readOf(m.mapper())) {
                     // a read of an object that may not be there may hold nothing, whatever the property says
                     return value.withInfo(m.info());
                 }

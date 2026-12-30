@@ -1433,7 +1433,7 @@ final class Substitution {
         if (Type.asClassType(m.source().info().type()) instanceof Type.ClassType
                 || !(m.source().info().multiplicity()
                         instanceof com.legend.compiler.element.type.Multiplicity.Bounded held)
-                || held.lower() != 0 || pathOf(applied, target.userVar()) != null) {
+                || held.lower() != 0 || readOf(m.mapper())) {
             return applied;
         }
         // (a navigation to many is read a row an element, so the element there is asked, not the navigation)
@@ -1457,6 +1457,14 @@ final class Substitution {
                 com.legend.compiler.element.type.ExprType.one(Type.Primitive.BOOLEAN)), applied,
                 java.util.Optional.empty(), new com.legend.compiler.element.type.ExprType(applied.info().type(),
                         answered));
+    }
+
+    /** Whether {@code each}, a function of one value or object, is that itself or a plain read of it: nothing where
+     *  there is none. Any other function is a value whether or not there is one, so what applies it says where. */
+    static boolean readOf(TypedLambda each) {
+        String of = each.parameters().get(0);
+        TypedSpec value = each.body().get(0);
+        return value instanceof TypedVariable v && v.name().equals(of) || pathOf(value, of) != null;
     }
 
     private static boolean objectSpaceFanOut(TypedMap m) {
