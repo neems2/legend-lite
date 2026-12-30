@@ -186,6 +186,12 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
   child whose objects its owner's own record holds"). The way is a graph child that is a JSON column's object, written by
   the graph fetch itself at any depth (the last item of this list), in place of the source's own top-level case
   (`SourceTrees.ofAColumn`).
+- **Refused on H2 alone, where `main` answers without a source:** a checked fetch of a class whose line takes the one
+  element of a JSON list (`v: $src.doc.orders->toOne().item` of a JSON column, `json-column`'s `ways`, `t::C`;
+  `x: $src.orders->toOne().item` of a JSON connection's record). The source writes the whole list, which lite's H2 dialect
+  does not write yet ("a list's places over a list that is no literal reached H2"); the line alone needs one element.
+  DuckDB and SQLite answer, with the source. Found by the second look of pull request 766's last review; it goes with the
+  H2 dialect's lists. No recorded question holds it yet.
 - A property that a line reads at a date (`$src.w(%2020-06-01).lab`) is left out of the source. What legend-engine writes
   there was not asked.
 - An object of the source with nothing read of it (a rule reads `$this.employees->size()`, the tree asks nothing below it):
