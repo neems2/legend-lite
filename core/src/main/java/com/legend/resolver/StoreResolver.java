@@ -251,6 +251,129 @@ public final class StoreResolver {
     public List<TypedSpec> resolve(List<TypedSpec> body,
             @com.legend.base.Nullable String driverRuntimeFqn,
             @com.legend.base.Nullable String explicitMappingFqn) {
+        if (!com.legend.compiler.spec.typed.DirectPlan.ON) {
+            return resolveAsItIs(body, driverRuntimeFqn, explicitMappingFqn);
+        }
+        Context context = explicitMappingFqn != null
+                ? new Context(explicitMappingFqn, driverRuntimeFqn)
+                : driverRuntimeFqn == null ? Context.NONE
+                : Context.ofRuntime(driverRuntimeFqn);
+        // whichever runs second finds the mapping's per-class facts already made: "first" times the facts cold
+        boolean factsFirst = "first".equals(System.getProperty("legend.planroad.direct"));
+        com.legend.compiler.spec.typed.DirectPlan.ClassPlan plan = null;
+        List<TypedSpec> out;
+        long t0 = System.nanoTime();
+        long t1;
+        if (factsFirst) {
+            plan = body.size() == 1 ? direct(body.get(0), context) : null;
+            t1 = System.nanoTime();
+            out = resolveAsItIs(body, driverRuntimeFqn, explicitMappingFqn);
+        } else {
+            out = resolveAsItIs(body, driverRuntimeFqn, explicitMappingFqn);
+            t1 = System.nanoTime();
+            plan = body.size() == 1 ? direct(body.get(0), context) : null;
+        }
+        long t2 = System.nanoTime();
+        com.legend.compiler.spec.typed.DirectPlan.hand(plan);
+        if (plan != null) {
+            com.legend.compiler.spec.typed.DirectPlan.NANOS[factsFirst ? 1 : 0] += t1 - t0;
+            com.legend.compiler.spec.typed.DirectPlan.NANOS[factsFirst ? 0 : 1] += t2 - t1;
+            com.legend.compiler.spec.typed.DirectPlan.COUNT[0]++;
+        }
+        return out;
+    }
+
+    /** SPIKE C: the facts a class query reads of its mapping, or null where the query is not of the shape the spike
+     *  reads (a project of a class's rows by its properties and by those of classes one row away, sorted and cut). */
+    private com.legend.compiler.spec.typed.DirectPlan.@com.legend.base.Nullable ClassPlan direct(TypedSpec stmt, Context context) {
+        TypedSpec s = stmt;
+        com.legend.compiler.spec.typed.TypedLimit limit = null;
+        com.legend.compiler.spec.typed.TypedSort sort = null;
+        if (s instanceof com.legend.compiler.spec.typed.TypedLimit l) {
+            limit = l;
+            s = l.source();
+        }
+        if (s instanceof com.legend.compiler.spec.typed.TypedSort so) {
+            sort = so;
+            s = so.source();
+        }
+        if (!(s instanceof com.legend.compiler.spec.typed.TypedProject p)) {
+            return null;
+        }
+        TypedSpec from = p.source();
+        TypedLambda filter = null;
+        if (from instanceof com.legend.compiler.spec.typed.TypedFilter f
+                && f.stamp() == com.legend.compiler.spec.typed.TypedFilter.Stamp.NONE) {
+            filter = f.predicate();
+            from = f.source();
+        }
+        if (!(from instanceof TypedGetAll g)
+                || !g.milestoning().isEmpty() || g.versionSweep() || g.forEachDate() || g.setId() != null) {
+            return null;
+        }
+        ClassSource cs = sources.get(dispatch(context, g.classFqn()), g.classFqn(), context);
+        List<ClassSource> rows = new ArrayList<>();
+        rows.add(cs);
+        List<com.legend.compiler.spec.typed.DirectPlan.Hop> hops = new ArrayList<>();
+        Map<String, Integer> byPath = new java.util.HashMap<>();
+        List<com.legend.compiler.spec.typed.DirectPlan.Col> cols = new ArrayList<>();
+        for (com.legend.compiler.spec.typed.TypedFuncCol c : p.columns()) {
+            TypedLambda fn = c.fn();
+            if (fn.parameters().size() != 1 || fn.body().size() != 1) {
+                return null;
+            }
+            java.util.ArrayDeque<com.legend.compiler.spec.typed.TypedPropertyAccess> path = new java.util.ArrayDeque<>();
+            TypedSpec e = fn.body().get(0);
+            while (e instanceof com.legend.compiler.spec.typed.TypedPropertyAccess pa) {
+                path.addFirst(pa);
+                e = pa.source();
+            }
+            if (!(e instanceof com.legend.compiler.spec.typed.TypedVariable v) || !v.name().equals(fn.parameters().get(0))
+                    || path.isEmpty()) {
+                return null;
+            }
+            int row = 0;
+            String key = "";
+            while (path.size() > 1) {
+                com.legend.compiler.spec.typed.TypedPropertyAccess hop = path.removeFirst();
+                if (!(hop.info().multiplicity() instanceof com.legend.compiler.element.type.Multiplicity.Bounded b)
+                        || b.upper() == null || b.upper() != 1) {
+                    return null;
+                }
+                key = key + "." + hop.property();
+                Integer known = byPath.get(key);
+                if (known == null) {
+                    ClassSource left = rows.get(row);
+                    var assoc = ctx.findAssociationOf(left.classFqn(), hop.property()).orElse(null);
+                    ClassSource target = assoc == null ? null : assocMaterial.targetOf(left, hop.property());
+                    if (assoc == null || target == null) {
+                        return null;
+                    }
+                    AssociationJoins.PredMaterial pm = assocMaterial.predicateMaterial(left, assoc, hop.property(),
+                            target.classFqn());
+                    if (pm.propertySpace()) {
+                        return null;
+                    }
+                    hops.add(new com.legend.compiler.spec.typed.DirectPlan.Hop(row, target.pipeline(), pm.cond(), pm.reverse()));
+                    rows.add(target);
+                    known = rows.size() - 1;
+                    byPath.put(key, known);
+                }
+                row = known;
+            }
+            ClassSource at = rows.get(row);
+            TypedSpec value = at.bindings().get(path.getFirst().property());
+            if (value == null || value instanceof com.legend.compiler.spec.typed.TypedRefusal) {
+                return null;
+            }
+            cols.add(new com.legend.compiler.spec.typed.DirectPlan.Col(c.name(), row, at.rowVar(), value));
+        }
+        return new com.legend.compiler.spec.typed.DirectPlan.ClassPlan(cs.pipeline(), cs.rowVar(), cs.bindings(), filter, hops, cols, sort, limit);
+    }
+
+    private List<TypedSpec> resolveAsItIs(List<TypedSpec> body,
+            @com.legend.base.Nullable String driverRuntimeFqn,
+            @com.legend.base.Nullable String explicitMappingFqn) {
         com.legend.base.RunScope.planning("resolve a body");
         // LAZY: runtime consulted only when a class fetch needs a
         // mapping; the runtime rides ALONGSIDE an explicit mapping

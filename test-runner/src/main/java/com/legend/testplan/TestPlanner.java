@@ -33,6 +33,25 @@ public final class TestPlanner {
      *  runtime's dialect chosen, an unread let made the statement it binds (the user's ruling, 2026-11-02), then
      *  {@link #plan(TypedQuery, String, SqlDialect, PlanningOptions)}. */
     public static TestPlan plan(TypedQuery typed, @Nullable String given, PlanningOptions options) {
+        if (!com.legend.base.Shadows.ON || com.legend.base.Shadows.busy()) {
+            return planOnce(typed, given, options);
+        }
+        // SPIKE, not for merge: the same body planned by the old road too, its statements paired with this plan's
+        List<String> mine = new java.util.ArrayList<>();
+        TestPlan out = com.legend.base.Shadows.recording(mine, () -> planOnce(typed, given, options));
+        List<String> old = new java.util.ArrayList<>();
+        try {
+            com.legend.base.Shadows.oldRoad(() -> com.legend.base.Shadows.recording(old,
+                    () -> planOnce(typed, given, options)));
+        } catch (RuntimeException e) {
+            com.legend.base.Shadows.log("old-road-plan-error\t" + com.legend.base.Shadows.esc(String.valueOf(e)));
+            return out;
+        }
+        com.legend.base.Shadows.pairTexts(mine, old);
+        return out;
+    }
+
+    private static TestPlan planOnce(TypedQuery typed, @Nullable String given, PlanningOptions options) {
         if (options.judgeMode() == PlanningOptions.JudgeMode.BOTH) {
             // both judges ISOLATED (the user's judge model, 2026-11-17): each plans the body alone, and their verdicts and
             // messages agree. Lite's own door alone chooses BOTH: a compatibility door's judge is the host's (A4 of the

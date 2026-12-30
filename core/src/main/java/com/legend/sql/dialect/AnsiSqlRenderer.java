@@ -113,7 +113,9 @@ public abstract class AnsiSqlRenderer implements SqlDialect {
 
     @Override
     public RenderedStatement renderStatement(SqlQuery query) {
-        return collectingRaises(() -> query(newWriter(), written(query), 0).statement());
+        RenderedStatement out = collectingRaises(() -> query(newWriter(), written(query), 0).statement());
+        com.legend.base.Shadows.rendered(out.sql());
+        return out;
     }
 
     /** {@code query}'s statement, and rendered once more with each of its values as {@code naming} names it; without that

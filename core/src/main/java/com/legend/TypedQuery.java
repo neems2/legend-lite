@@ -277,6 +277,27 @@ public final class TypedQuery {
 
     private com.legend.executionplan.ExecutionPlan planned(@com.legend.base.Nullable String runtime,
             java.util.Set<com.legend.platform.Feature> features, boolean projectDatabase) {
+        if (!com.legend.base.Shadows.ON || com.legend.base.Shadows.busy()) {
+            return plannedOnce(runtime, features, projectDatabase);
+        }
+        // SPIKE, not for merge: the same query planned by the old road too, its statements paired with this plan's
+        java.util.List<String> mine = new java.util.ArrayList<>();
+        com.legend.executionplan.ExecutionPlan out = com.legend.base.Shadows.recording(mine,
+                () -> plannedOnce(runtime, features, projectDatabase));
+        java.util.List<String> old = new java.util.ArrayList<>();
+        try {
+            com.legend.base.Shadows.oldRoad(() -> com.legend.base.Shadows.recording(old,
+                    () -> plannedOnce(runtime, features, projectDatabase)));
+        } catch (RuntimeException e) {
+            com.legend.base.Shadows.log("old-road-plan-error\t" + com.legend.base.Shadows.esc(String.valueOf(e)));
+            return out;
+        }
+        com.legend.base.Shadows.pairTexts(mine, old);
+        return out;
+    }
+
+    private com.legend.executionplan.ExecutionPlan plannedOnce(@com.legend.base.Nullable String runtime,
+            java.util.Set<com.legend.platform.Feature> features, boolean projectDatabase) {
         try (var planning = com.legend.base.RunScope.plans("a query")) {
             com.legend.executionplan.ExecutionPlan plan = PlanMaker.plan(this, runtime, features, projectDatabase);
             com.legend.planner.PlanningObserver seen = com.legend.planner.PlanningObserver.installed();

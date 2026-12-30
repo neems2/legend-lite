@@ -862,7 +862,7 @@ public final class Lowerer {
             cellGrids = cellGrids(body);   // before the lets are lowered (withQueryLets)
         }
         TypedSpec root = withQueryLets(body);
-        planRoot = PlanRoad.ON ? PlanRoad.rootOf(root) : null;
+        planRoot = PlanRoad.ON && !com.legend.base.Shadows.oldRoadNow() ? PlanRoad.rootOf(root) : null;
         plannedHere = false;
         SqlQuery q;
         if (sharing == null && shareRelations) {
@@ -1245,7 +1245,27 @@ public final class Lowerer {
         // lowers through the relation pipeline; a COLLECTION-shaped root
         // filters empty cells at egress (Fold#collectionRootEgress).
         if (Type.schemaView(spec.info().type()) instanceof Type.RelationType rrt) {
-            SqlSelect planned = spec == planRoot ? PlanRoad.plan(this, spec) : null;
+            SqlSelect planned = null;
+            if (spec == planRoot) {
+                com.legend.compiler.spec.typed.DirectPlan.ClassPlan facts = com.legend.compiler.spec.typed.DirectPlan.take();
+                if (facts != null) {
+                    // SPIKE C: the same statement planned from the stage's tree and from the mapping's facts, each timed
+                    PlanMark mark = planMark();
+                    long t0 = System.nanoTime();
+                    PlanRoad.plan(this, spec);
+                    long t1 = System.nanoTime();
+                    planReset(mark);
+                    planned = PlanRoad.planClass(this, facts, spec);
+                    long t2 = System.nanoTime();
+                    if (planned != null) {
+                        com.legend.compiler.spec.typed.DirectPlan.LOWER[0] += t1 - t0;
+                        com.legend.compiler.spec.typed.DirectPlan.LOWER[1] += t2 - t1;
+                    }
+                }
+                if (planned == null) {
+                    planned = PlanRoad.plan(this, spec);
+                }
+            }
             planRoot = null;
             plannedHere = planned != null;
             SqlQuery rows = Fold.collectionRootEgress(planned != null ? planned : relation(spec), rrt,

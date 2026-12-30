@@ -418,9 +418,148 @@ final class PlanRoad {
         }
     }
 
+    /** Time spent planning one statement, in nanoseconds: 0 from the stage's tree, 1 from the mapping's facts. */
+    public static final long[] NANOS = new long[2];
+
+    /** SPIKE C: the plan built from a class query's facts, or null where they do not make one. */
+    static @com.legend.base.Nullable SqlSelect planClass(Lowerer lowerer, com.legend.compiler.spec.typed.DirectPlan.ClassPlan cp,
+            TypedSpec root) {
+        PlanRoad road = new PlanRoad(lowerer);
+        Lowerer.PlanMark mark = lowerer.planMark();
+        try {
+            SqlSelect out = road.plannedClass(cp, root);
+            count("new, from the mapping's facts");
+            return out;
+        } catch (Unplanned u) {
+            lowerer.planReset(mark);
+            count("facts refused: " + u.getMessage());
+            return null;
+        }
+    }
+
+    /** A row read through a LEFT join: a value that reads it may meet no row. */
+    private final class Padded extends Row {
+        private final Row under;
+
+        Padded(Row under) {
+            this.under = under;
+        }
+
+        @Override
+        int find(String name) {
+            int id = under.find(name);
+            if (id >= 0) {
+                padded[id] = true;
+            }
+            return id;
+        }
+    }
+
+    private SqlSelect plannedClass(com.legend.compiler.spec.typed.DirectPlan.ClassPlan cp, TypedSpec root) {
+        List<Step> chain = new ArrayList<>();
+        List<Row> met = new ArrayList<>();
+        List<Row> read = new ArrayList<>();
+        Row base = build(cp.base(), chain);
+        met.add(base);
+        read.add(base);
+        TypedLambda filter = cp.filter();
+        if (filter != null) {
+            // the query's condition reads the class's properties: each is the mapping's value for it over the row
+            Row object = new Row() {
+                private final HashMap<String, Integer> known = new HashMap<>();
+
+                @Override
+                int find(String property) {
+                    Integer id = known.get(property);
+                    if (id != null) {
+                        return id;
+                    }
+                    TypedSpec value = cp.values().get(property);
+                    if (value == null) {
+                        return -1;
+                    }
+                    Ints r = new Ints();
+                    SqlExpr e = lowerer.scalar(CastPolicy.cellRootUnwrapWire(value), reader(base, cp.rowVar(), r));
+                    if (!(e instanceof SqlExpr.Column c) || !PLACE.equals(c.table())) {
+                        throw new Unplanned("a property the mapping computes, read by a condition");
+                    }
+                    int n = Integer.parseInt(c.name());
+                    known.put(property, n);
+                    return n;
+                }
+            };
+            Ints r = new Ints();
+            SqlExpr cond = value(() -> lowerer.predicate(LambdaBinding.last(filter), true,
+                    reader(object, filter.parameters().get(0), r)));
+            chain.add(new Filter(steps++, cond, r));
+        }
+        for (com.legend.compiler.spec.typed.DirectPlan.Hop h : cp.hops()) {
+            List<Step> right = new ArrayList<>();
+            Row target = build(h.pipeline(), right);
+            Row source = read.get(h.from());
+            TypedLambda cond = h.condition();
+            if (cond.parameters().size() != 2) {
+                throw new Unplanned("a mapping's condition that is not over two rows");
+            }
+            String sourceVar = cond.parameters().get(h.reverse() ? 1 : 0);
+            String targetVar = cond.parameters().get(h.reverse() ? 0 : 1);
+            Ints r = new Ints();
+            ColumnResolver sides = (var, prop) -> {
+                if (prop == null || var == null || (!var.equals(sourceVar) && !var.equals(targetVar))) {
+                    throw new Unplanned("a mapping's condition reading more than its two rows' columns");
+                }
+                int id = (var.equals(sourceVar) ? source : target).find(prop);
+                if (id < 0) {
+                    throw new Unplanned("a mapping's condition reading a column its row does not have");
+                }
+                r.add(id);
+                return place(id);
+            };
+            SqlExpr on = value(() -> lowerer.joinCondition(LambdaBinding.last(cond), sides, true));
+            chain.add(new Join(steps++, right, SqlSource.Join.Kind.LEFT, on, r, null));
+            met.add(target);
+            read.add(new Padded(target));
+        }
+        List<Type.Column> schema = Type.requireRelationSchema(root.info().type()).columns();
+        Compute step = new Compute(steps++);
+        Listed out = new Listed();
+        for (com.legend.compiler.spec.typed.DirectPlan.Col c : cp.cols()) {
+            Type.Column tc = null;
+            for (Type.Column k : schema) {
+                if (k.name().equals(c.name())) {
+                    tc = k;
+                    break;
+                }
+            }
+            if (tc == null) {
+                throw new Unplanned("a column the answer's type does not name");
+            }
+            Ints r = new Ints();
+            TypedSpec body = CastPolicy.cellRootUnwrapWire(c.value());
+            SqlExpr e = value(() -> lowerer.scalar(body, reader(read.get(c.row()), c.rowVar(), r)));
+            int id = column(lowerer.outputOf(tc), e);
+            reads[id] = r;
+            step.made.add(id);
+            out.cols.put(c.name(), id);
+        }
+        chain.add(step);
+        Row row = out;
+        if (cp.sort() != null) {
+            row = apply(cp.sort(), row, chain);
+        }
+        if (cp.limit() != null) {
+            row = apply(cp.limit(), row, chain);
+        }
+        return written(root, chain, row);
+    }
+
     private SqlSelect planned(TypedSpec root) {
         List<Step> chain = new ArrayList<>();
         Row row = build(root, chain);
+        return written(root, chain, row);
+    }
+
+    private SqlSelect written(TypedSpec root, List<Step> chain, Row row) {
         if (ordered) {
             throw new Unplanned("an ordered part alone");
         }

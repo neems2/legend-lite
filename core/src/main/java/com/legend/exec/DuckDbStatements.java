@@ -520,8 +520,61 @@ final class DuckDbStatements implements Statements {
             }
             bind.bind(st);
             control.check();   // a stop that came while the statement was prepared and bound: it is not run
+            T out;
             try (DuckResult result = how == Send.STREAM ? st.stream() : st.execute()) {
-                return java.util.Objects.requireNonNull(answer).of(result);
+                out = java.util.Objects.requireNonNull(answer).of(result);
+            }
+            if (com.legend.base.Shadows.ON) {
+                compareRoads(statement, bind);
+            }
+            return out;
+        }
+    }
+
+    /** SPIKE, not for merge: the old road's statement for {@code statement} run after it, and their rows compared. */
+    private void compareRoads(PlannedSql statement, Bind bind) {
+        String a = statement.text();
+        String b = com.legend.base.Shadows.textOf(a);
+        if (b == null) {
+            return;
+        }
+        if (a.equals(b)) {
+            com.legend.base.Shadows.log("same-text");
+            return;
+        }
+        String both = "\t" + com.legend.base.Shadows.esc(a) + "\t" + com.legend.base.Shadows.esc(b);
+        String da;
+        try {
+            da = digest(a, bind);
+        } catch (DuckException | RuntimeException e) {
+            com.legend.base.Shadows.log("digest-error\t" + com.legend.base.Shadows.esc(e.getMessage()) + both);
+            return;
+        }
+        String db;
+        try {
+            db = digest(b, bind);
+        } catch (DuckException | RuntimeException e) {
+            com.legend.base.Shadows.log("old-road-error\t" + com.legend.base.Shadows.esc(e.getMessage()) + both);
+            return;
+        }
+        String[] x = da.split("/");
+        String[] y = db.split("/");
+        com.legend.base.Shadows.log((da.equals(db) ? "same" : x[0].equals(y[0]) ? "ORDER-DIFFERS" : "ROWS-DIFFER")
+                + "\t" + da + " " + db + both);
+    }
+
+    /** The rows of {@code sql} as a count and a hash of them in any order, then a hash of them in their order. */
+    private String digest(String sql, Bind bind) throws DuckException {
+        String text = "SELECT CAST(count(*) AS VARCHAR) || ':' || coalesce(CAST(bit_xor(hash(road_rows)) AS VARCHAR), '-')"
+                + " || '/' || coalesce(CAST(hash(list(hash(road_rows))) AS VARCHAR), '-') FROM (" + sql + ") AS road_rows";
+        try (DuckStatement st = c.prepare(text)) {
+            bind.bind(st);
+            try (DuckResult result = st.execute(); DuckChunk chunk = result.next()) {
+                if (chunk == null) {
+                    return "none";
+                }
+                return String.valueOf(DuckDbDecode.text(
+                        new DuckDbDecode.Node(chunk.vector(0), result.columns().get(0).type()), 0));
             }
         }
     }

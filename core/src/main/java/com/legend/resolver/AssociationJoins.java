@@ -1349,7 +1349,7 @@ final class AssociationJoins {
                 + withheld.map(r -> " (" + r.reason() + ")").orElse(""), assoc.qualifiedName()), withheld.orElse(null));
     }
 
-    private PredMaterial predicateMaterial(ClassSource cs,
+    PredMaterial predicateMaterial(ClassSource cs,
             com.legend.model.AssociationDefinition assoc, String real,
             String targetClass) {
         Predicate<String> of = set -> sources.hasLinesOf(cs, set);
