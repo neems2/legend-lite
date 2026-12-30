@@ -8,12 +8,7 @@ import com.legend.compiler.element.TypedConstraint;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.CompiledFunction;
 import com.legend.compiler.spec.ConstraintReads;
-import com.legend.builtin.Pure;
 import com.legend.compiler.spec.typed.TypedGraphTree;
-import com.legend.compiler.spec.typed.TypedNativeCall;
-import com.legend.compiler.spec.typed.TypedPropertyAccess;
-import com.legend.compiler.spec.typed.TypedSpec;
-import com.legend.compiler.spec.typed.TypedVariable;
 import com.legend.error.CatalogFeature;
 import com.legend.error.NotImplementedException;
 import java.util.ArrayList;
@@ -38,31 +33,23 @@ import java.util.function.Function;
  * @param many    whether a to-many property is on the path here
  * @param shared  whether two objects above may reach the same object here
  * @param bare    whether an object above was reached a second time, below which legend-engine reads nothing more
+ * @param judged  whether its constraints are worked out: those of an object's source and of what is below one are only
+ *                read, so that the source holds what they read, and no defects are written of them
  */
 record CheckedObject(Set<String> above, ConstraintReads added, boolean written, boolean many, boolean shared,
-        boolean bare) {
+        boolean bare, boolean judged) {
 
     /** What is checked of an object: its own constraints, and what is read of it in all. */
     record Checks(List<HeldConstraint> own, ConstraintReads read) {
     }
 
     static CheckedObject root() {
-        return new CheckedObject(Set.of(), new ConstraintReads(), true, false, false, false);
+        return new CheckedObject(Set.of(), new ConstraintReads(), true, false, false, false, true);
     }
 
-    /** {@code rule}, a constraint's function of {@code thisVar}, with each optional value of its object that it holds
-     *  to one read as the object's row holds it, whatever holds the row: where there is none the rule has no verdict,
-     *  which is a defect of its own, and the fetch answers. A table's column is read so by the lowering; a record's
-     *  value, or one a mapping's line works out, is no column to it. */
-    static TypedSpec asItsRowHolds(TypedSpec rule, String thisVar, ModelContext ctx) {
-        if (rule instanceof TypedNativeCall held && held.args().size() == 1
-                && Pure.AT_MULTIPLICITY_TO_ONE.contains(held.callee().id())
-                && held.args().get(0) instanceof TypedPropertyAccess read
-                && read.source() instanceof TypedVariable of && of.name().equals(thisVar)
-                && !read.info().multiplicity().isMany() && Type.asClassType(read.info().type()) == null) {
-            return new TypedNativeCall(new Callees(ctx).of(Pure.TRUST_ONE__T_MANY), List.of(read), held.info());
-        }
-        return rule.mapChildren(k -> asItsRowHolds(k, thisVar, ctx));
+    /** The object another was made of, written in full with none of its constraints worked out. */
+    static CheckedObject source() {
+        return new CheckedObject(Set.of(), new ConstraintReads(), true, false, false, false, false);
     }
 
     Checks checks(ClassSource cs, List<TypedGraphTree> tree, ModelContext ctx,
@@ -80,7 +67,7 @@ record CheckedObject(Set<String> above, ConstraintReads added, boolean written, 
         List<ConstraintReads> needs = all.stream()
                 .map(c -> ConstraintReads.of(bodies.apply(c.constraint()))).toList();
         List<HeldConstraint> own = new ArrayList<>();
-        for (int i = 0; i < all.size(); i++) {
+        for (int i = 0; judged && i < all.size(); i++) {
             if (inFull || read.contains(needs.get(i))) {
                 own.add(all.get(i));
             } else if (bare) {
@@ -112,7 +99,7 @@ record CheckedObject(Set<String> above, ConstraintReads added, boolean written, 
                 instanceof com.legend.compiler.element.type.Multiplicity.Bounded b
                 && Integer.valueOf(1).equals(b.upper()))).orElse(true);
         return new CheckedObject(path, read.childOrNone(property), writtenChild, many || toMany,
-                shared || many && !ownedByOne, bare || !written && above.contains(classFqn));
+                shared || many && !ownedByOne, bare || !written && above.contains(classFqn), judged);
     }
 
     /** Whether a constraint is declared on {@code classFqn} or on a class the fetch goes on to from it. */

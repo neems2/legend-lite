@@ -280,13 +280,14 @@ final class GraphEmission {
         return node.place() == TypedGraphTree.Place.SOURCE && Written.of(node) == null;
     }
 
-    /** The source {@code node} of a checked object, over the same row: checked as any object of its class is, and where
-     *  its row is a record of a JSON connection, the record as its own source. */
+    /** The source {@code node} of a checked object, over the same row: written as an object of its class is, with none
+     *  of its constraints worked out, so with no defects, and where its row is a record of a JSON connection, the
+     *  record as its own source. */
     private TypedSerializeGraph itsSource(ClassSource cs, TypedSpec row, Map<String, String> slotPrefixes,
             Set<String> stripped, String rowVar, TypedGraphTree node, StoreResolver.Context context) {
         ExprType one = ExprType.one(Type.requireRelationSchema(row.info().type()));
-        TypedSerializeGraph in = checking(CheckedObject.root()).buildGraphNode0(cs, row, slotPrefixes, stripped, rowVar,
-                node.children(), context, false, one, null);
+        TypedSerializeGraph in = ruled(checking(CheckedObject.source()).buildGraphNode0(cs, row, slotPrefixes,
+                stripped, rowVar, node.children(), context, false, one, null), List.of());
         List<TypedFuncCol> said = new ArrayList<>();
         JsonSourceFrame.ofItself(ctx, row, rowVar).forEach((name, value) -> said.add(
                 new TypedFuncCol(name, new TypedLambda(List.of(rowVar), List.of(value), ExprType.one(
@@ -556,8 +557,10 @@ final class GraphEmission {
         if (written != null && written.rules() != null) {
             return ruled(node, written.rules());
         }
-        return checks == null ? node : withChecked(node, cs, slotPrefixes, stripped,
-                rowVar, rowType, context, toRow, checks.own(),
+        if (checks == null || checked == null || !checked.judged()) {
+            return node;
+        }
+        return withChecked(node, cs, slotPrefixes, stripped, rowVar, rowType, context, toRow, checks.own(),
                 unwrittenChildren(cs, tree, checks, context, rowVar, rowType, pipeline));
     }
 
@@ -742,7 +745,7 @@ final class GraphEmission {
             StoreResolver.Context context, java.util.function.Function<@com.legend.base.Nullable TypedSpec, TypedSpec> toRow) {
         var cf = sources.compileConstraintFn(bodyFqn);
         String thisVar = cf.signature().parameters().get(0).name();
-        TypedSpec body = inlineThis(CheckedObject.asItsRowHolds(cf.body().get(cf.body().size() - 1), thisVar, ctx),
+        TypedSpec body = inlineThis(cf.body().get(cf.body().size() - 1),
                 thisVar, java.util.Map.of(), read(cs, cs.classFqn()), cs.classFqn(),
                 name, frame(cs, cs.classFqn(), context, rowVar, rowType));
         body = Pipelines.rewriteRowReads(body, cs.rowVar(), slotPrefixes,
@@ -1901,7 +1904,7 @@ final class GraphEmission {
                         + "' is not a property of '" + ownerFqn + "'"));
         String childClass = Type.asClassType(prop.type()) instanceof Type.ClassType cc
                 ? cc.fqn() : ownerFqn;
-        if (checked != null) {
+        if (checked != null && checked.judged()) {
             throw new NotImplementedException(CatalogFeature.GRAPH_FETCH,
                     "a checked graph fetch of the embedded '" + node.property()
                     + "' of '" + ownerFqn + "', which has constraints of its own");

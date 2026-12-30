@@ -1,17 +1,24 @@
 A checked fetch of a class mapped in Pure says where each object came from: its "source" is the object it was made
-of, written as any checked object is, with its own defects, and holding what the tree's nodes and rules read of it and
-what its set's filter reads, by their names, then what its own class's rules read. Each is asked of records (J) and of
-a table's rows (T). A record's own source is its number among the connection's records and its text as given. The
-tree's own values alone (plain; narrow: only what is asked is read), a rule of the class (rule) and of the source's
-class (srcrule), a set's filter (setfilter) and the query's (queryfilter: what it reads is read of a record, whose
-objects are all made before any is left out, and not of a table's row), objects below (child; childrule: their rule's
-reads), a line that reads a path (path), a class with no line for a property (nolinedown), a line that computes
-(computed), an object over the same source (itself), and a class made of one that another mapping makes (layers: each
-layer's object is the source of the one above). A rule that holds an optional value to one reads it as its row holds
-it: guarded with || (orguard), and in a rule of the class itself over the value its line gives (ownguard), it is false
-where there is none; with no guard (unheld) it has no verdict there, which is a defect of its own. Of a table's row
-that holds a document in a JSON column (C): a rule of the row's class is checked (rowrule); one of the document's
-class (docrule), or of a class in a list of the document (listrule), is not checked there yet, and is refused.
+of, written as any checked object is, holding what the tree's nodes and rules read of it and what its set's filter
+reads, by their names, then what its own class's rules read. The source's own rules are read and not worked out yet:
+its defects are empty, where legend-engine lists those of its class. Each is asked of records (J) and of a table's
+rows (T). A record's own source is its number among the connection's records and its text as given. The tree's own
+values alone (plain; narrow: only what is asked is read), a rule of the class (rule) and of the source's class
+(srcrule: read, not worked out), a set's filter (setfilter) and the query's (queryfilter: what it reads is read of a
+record, whose objects are all made before any is left out, and not of a table's row), objects below (child; childrule:
+their rule's reads), a line that reads a path (path), a class with no line for a property (nolinedown), a line that
+computes (computed), an object over the same source (itself), and a class made of one that another mapping makes
+(layers: each layer's object is the source of the one above, and the rule of the layer between is not worked out).
+A rule of the source's class that holds an optional value to one, guarded (orguard) or not (unheld), is not worked
+out either, nor is one that guards it in a lambda over a list of the record (lamguard). A rule of the class itself
+that guards the value its line gives (ownguard) is worked out as on any fetch: over a table's row it answers, and over
+a record the value's check is made though the guard is false, and it raises.
+Of a table's row that holds a document in a JSON column (C): the row is the source, holding the document as it is
+held, and no rule of the row's class (rowrule), of the document's (docrule) or of a class in a list of the document
+(listrule) is worked out. Of a source over tables, written as any other where a fetch that works their rules out
+refuses them: an object its own row holds, of a class with a rule (embedded), objects only a rule of its class reads
+(onlyrule), an object two of its objects may share, read by their rule (shared), and an object of its own class, read
+by its rule (again).
 @@model plainJ
 ###Pure
 Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
@@ -228,8 +235,8 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStor
 t::P.all()->graphFetchChecked(#{t::P{k}}#)->serialize(#{t::P{k}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"age\":30,\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"item\":\"pen\",\"qty\":2},{\"item\":\"ink\",\"qty\":1}]}"},"value":{"id":1,"age":30}},"value":{"k":1}}]
-[{"defects":[],"source":{"defects":[{"id":"grown","externalId":null,"message":"Constraint :[grown] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"s::P","path":[]}],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"id":2,"age":null}},"value":{"k":2}}]
-[{"defects":[],"source":{"defects":[{"id":"grown","externalId":null,"message":"Constraint :[grown] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"s::P","path":[]}],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"age\":12,\"orders\":[{\"item\":\"cup\",\"qty\":30}]}"},"value":{"id":3,"age":12}},"value":{"k":3}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"id":2,"age":null}},"value":{"k":2}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"age\":12,\"orders\":[{\"item\":\"cup\",\"qty\":30}]}"},"value":{"id":3,"age":12}},"value":{"k":3}}]
 @@seed srcruleT
 PE|1|Ann|Lee|30|Acme
 FI|Acme|Rome
@@ -270,8 +277,8 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
 t::P.all()->graphFetchChecked(#{t::P{k}}#)->serialize(#{t::P{k}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"value":{"id":1,"age":30}},"value":{"k":1}}]
-[{"defects":[],"source":{"defects":[{"id":"grown","externalId":null,"message":"Constraint :[grown] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"s::P","path":[]}],"value":{"id":2,"age":null}},"value":{"k":2}}]
-[{"defects":[],"source":{"defects":[{"id":"grown","externalId":null,"message":"Constraint :[grown] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"s::P","path":[]}],"value":{"id":3,"age":12}},"value":{"k":3}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"age":null}},"value":{"k":2}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"age":12}},"value":{"k":3}}]
 @@model setfilterJ
 ###Pure
 Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
@@ -425,7 +432,7 @@ t::P.all()->graphFetchChecked(#{t::P{k,os{it}}}#)->serialize(#{t::P{k,os{it}}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"age\":30,\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"item\":\"pen\",\"qty\":2},{\"item\":\"ink\",\"qty\":1}]}"},"value":{"id":1,"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]}},"value":{"k":1,"os":[{"it":"pen"},{"it":"ink"}]}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"id":2,"orders":[]}},"value":{"k":2,"os":[]}}]
-[{"defects":[{"id":"few","externalId":null,"message":"Constraint :[few] violated in the Class O","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::O","path":[{"propertyName":"os","index":0}]}],"source":{"defects":[{"id":"less","externalId":null,"message":"Constraint :[less] violated in the Class O","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"s::O","path":[{"propertyName":"orders","index":0}]}],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"age\":12,\"orders\":[{\"item\":\"cup\",\"qty\":30}]}"},"value":{"id":3,"orders":[{"item":"cup","qty":30}]}},"value":{"k":3,"os":[{"it":"cup"}]}}]
+[{"defects":[{"id":"few","externalId":null,"message":"Constraint :[few] violated in the Class O","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::O","path":[{"propertyName":"os","index":0}]}],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"age\":12,\"orders\":[{\"item\":\"cup\",\"qty\":30}]}"},"value":{"id":3,"orders":[{"item":"cup","qty":30}]}},"value":{"k":3,"os":[{"it":"cup"}]}}]
 @@seed childruleT
 PE|1|Ann|Lee|30|Acme
 FI|Acme|Rome
@@ -468,7 +475,7 @@ t::P.all()->graphFetchChecked(#{t::P{k,os{it}}}#)->serialize(#{t::P{k,os{it}}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"value":{"id":1,"orders":[{"item":"ink","qty":1},{"item":"pen","qty":2}]}},"value":{"k":1,"os":[{"it":"ink"},{"it":"pen"}]}}]
 [{"defects":[],"source":{"defects":[],"value":{"id":2,"orders":[]}},"value":{"k":2,"os":[]}}]
-[{"defects":[{"id":"few","externalId":null,"message":"Constraint :[few] violated in the Class O","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::O","path":[{"propertyName":"os","index":0}]}],"source":{"defects":[{"id":"less","externalId":null,"message":"Constraint :[less] violated in the Class O","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"s::O","path":[{"propertyName":"orders","index":0}]}],"value":{"id":3,"orders":[{"item":"cup","qty":30}]}},"value":{"k":3,"os":[{"it":"cup"}]}}]
+[{"defects":[{"id":"few","externalId":null,"message":"Constraint :[few] violated in the Class O","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::O","path":[{"propertyName":"os","index":0}]}],"source":{"defects":[],"value":{"id":3,"orders":[{"item":"cup","qty":30}]}},"value":{"k":3,"os":[{"it":"cup"}]}}]
 @@model queryfilterJ
 ###Pure
 Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
@@ -813,9 +820,9 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStor
 @@q layersJ q t::RT
 w::P.all()->graphFetchChecked(#{w::P{a,b}}#)->serialize(#{w::P{a,b}}#)
 @@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"age\":30,\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"item\":\"pen\",\"qty\":2},{\"item\":\"ink\",\"qty\":1}]}"},"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}},"value":{"a":1,"b":"Ann!"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}},"value":{"a":2,"b":"Bob!"}}]
 [{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"age\":12,\"orders\":[{\"item\":\"cup\",\"qty\":30}]}"},"value":{"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}},"value":{"a":3,"b":"Cy!"}}]
-[{"defects":[],"source":{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"age\":30,\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"item\":\"pen\",\"qty\":2},{\"item\":\"ink\",\"qty\":1}]}"},"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}},"value":{"a":1,"b":"Ann!"}}]
-[{"defects":[],"source":{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}},"value":{"a":2,"b":"Bob!"}}]
 @@seed layersT
 PE|1|Ann|Lee|30|Acme
 FI|Acme|Rome
@@ -856,9 +863,9 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
 @@q layersT q t::RT
 w::P.all()->graphFetchChecked(#{w::P{a,b}}#)->serialize(#{w::P{a,b}}#)
 @@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}},"value":{"a":1,"b":"Ann!"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}},"value":{"a":2,"b":"Bob!"}}]
 [{"defects":[],"source":{"defects":[],"source":{"defects":[],"value":{"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}},"value":{"a":3,"b":"Cy!"}}]
-[{"defects":[],"source":{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}},"value":{"a":1,"b":"Ann!"}}]
-[{"defects":[],"source":{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}},"value":{"a":2,"b":"Bob!"}}]
 @@model orguardJ
 ###Pure
 Class s::P [ adult: $this.age->isEmpty() || ($this.age->toOne() > 18) ] { id: Integer[1]; first: String[1]; age: Integer[0..1]; }
@@ -879,7 +886,7 @@ t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"age\":30}"},"value":{"first":"Ann","id":1,"age":30}},"value":{"k":1,"v":"Ann"}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\"}"},"value":{"first":"Bob","id":2,"age":null}},"value":{"k":2,"v":"Bob"}}]
-[{"defects":[],"source":{"defects":[{"id":"adult","externalId":null,"message":"Constraint :[adult] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"s::P","path":[]}],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"age\":12}"},"value":{"first":"Cy","id":3,"age":12}},"value":{"k":3,"v":"Cy"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"age\":12}"},"value":{"first":"Cy","id":3,"age":12}},"value":{"k":3,"v":"Cy"}}]
 @@seed orguardT
 PT|1|Ann|30
 PT|2|Bob|null
@@ -905,7 +912,7 @@ t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"value":{"first":"Ann","id":1,"age":30}},"value":{"k":1,"v":"Ann"}}]
 [{"defects":[],"source":{"defects":[],"value":{"first":"Bob","id":2,"age":null}},"value":{"k":2,"v":"Bob"}}]
-[{"defects":[],"source":{"defects":[{"id":"adult","externalId":null,"message":"Constraint :[adult] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"s::P","path":[]}],"value":{"first":"Cy","id":3,"age":12}},"value":{"k":3,"v":"Cy"}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Cy","id":3,"age":12}},"value":{"k":3,"v":"Cy"}}]
 @@model unheldJ
 ###Pure
 Class s::P [ adult: $this.age->toOne() > 18 ] { id: Integer[1]; first: String[1]; age: Integer[0..1]; }
@@ -925,8 +932,8 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStor
 t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"age\":30}"},"value":{"first":"Ann","id":1,"age":30}},"value":{"k":1,"v":"Ann"}}]
-[{"defects":[],"source":{"defects":[{"id":"adult","externalId":null,"message":"Constraint :[adult] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"s::P","path":[]}],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"age\":12}"},"value":{"first":"Cy","id":3,"age":12}},"value":{"k":3,"v":"Cy"}}]
-[{"defects":[],"source":{"defects":[{"id":"adult","externalId":null,"message":"Unable to evaluate constraint [adult]: data not available - check your mappings","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"s::P","path":[]}],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\"}"},"value":{"first":"Bob","id":2,"age":null}},"value":{"k":2,"v":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\"}"},"value":{"first":"Bob","id":2,"age":null}},"value":{"k":2,"v":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"age\":12}"},"value":{"first":"Cy","id":3,"age":12}},"value":{"k":3,"v":"Cy"}}]
 @@seed unheldT
 PT|1|Ann|30
 PT|2|Bob|null
@@ -951,8 +958,8 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
 t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"value":{"first":"Ann","id":1,"age":30}},"value":{"k":1,"v":"Ann"}}]
-[{"defects":[],"source":{"defects":[{"id":"adult","externalId":null,"message":"Constraint :[adult] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"s::P","path":[]}],"value":{"first":"Cy","id":3,"age":12}},"value":{"k":3,"v":"Cy"}}]
-[{"defects":[],"source":{"defects":[{"id":"adult","externalId":null,"message":"Unable to evaluate constraint [adult]: data not available - check your mappings","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"s::P","path":[]}],"value":{"first":"Bob","id":2,"age":null}},"value":{"k":2,"v":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Bob","id":2,"age":null}},"value":{"k":2,"v":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Cy","id":3,"age":12}},"value":{"k":3,"v":"Cy"}}]
 @@model ownguardJ
 ###Pure
 Class s::P [ ok: $this.id > 0 ] { id: Integer[1]; first: String[1]; age: Integer[0..1]; }
@@ -971,9 +978,7 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStor
 @@q ownguardJ q t::RT
 t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"age\":30}"},"value":{"age":30,"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}}]
-[{"defects":[{"id":"adult","externalId":null,"message":"Constraint :[adult] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\"}"},"value":{"age":null,"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}}]
-[{"defects":[{"id":"adult","externalId":null,"message":"Constraint :[adult] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"age\":12}"},"value":{"age":12,"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}}]
+!! DataError: Cannot cast a collection of size 0 to multiplicity [1]
 @@seed ownguardT
 PT|1|Ann|30
 PT|2|Bob|null
@@ -1029,8 +1034,8 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
 @@q rowruleC q t::RT
 t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
 @@a
-[{"defects":[],"source":{"defects":[{"id":"low","externalId":null,"message":"Constraint :[low] violated in the Class Row","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"s::Row","path":[]}],"value":{"id":3,"doc":{"first":"Cy","id":3}}},"value":{"k":3,"v":"Cy"}}]
-[{"defects":[],"source":{"defects":[{"id":"low","externalId":null,"message":"Constraint :[low] violated in the Class Row","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"s::Row","path":[]}],"value":{"id":4,"doc":{"first":"Di","id":4}}},"value":{"k":4,"v":"Di"}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"doc":{"first":"Cy","id":3}}},"value":{"k":3,"v":"Cy"}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":4,"doc":{"first":"Di","id":4}}},"value":{"k":4,"v":"Di"}}]
 [{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"value":{"id":1,"doc":{"first":"Ann","id":1}}},"value":{"k":1,"v":"Ann"}}]
 [{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"value":{"id":2,"doc":{"first":"Bob","id":2}}},"value":{"k":2,"v":"Bob"}}]
 @@seed docruleC
@@ -1062,7 +1067,10 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
 @@q docruleC q t::RT
 t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
 @@a
-!! NotImplementedException: a checked graph fetch of what is made of 's::Row', which holds 's::Person' in a JSON column: the constraints of 's::Person' are not checked there yet
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"first":"Cy","id":3}}},"value":{"k":3,"v":"Cy"}}]
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"first":"Di","id":4}}},"value":{"k":4,"v":"Di"}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"value":{"doc":{"first":"Ann","id":1}}},"value":{"k":1,"v":"Ann"}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"value":{"doc":{"first":"Bob","id":2}}},"value":{"k":2,"v":"Bob"}}]
 @@seed listruleC
 D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
 D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
@@ -1092,4 +1100,174 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
 @@q listruleC q t::RT
 t::P.all()->graphFetchChecked(#{t::P{k,items}}#)->serialize(#{t::P{k,items}}#)
 @@a
-!! NotImplementedException: a checked graph fetch of what is made of 's::Row', which holds 's::Order' in a JSON column: the constraints of 's::Order' are not checked there yet
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"id":1,"orders":[{"item":"pen"},{"item":"ink"}]}}},"value":{"k":1,"items":["pen","ink"]}}]
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"id":2,"orders":[]}}},"value":{"k":2,"items":[]}}]
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"id":3,"orders":[{"item":"cup"}]}}},"value":{"k":3,"items":["cup"]}}]
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"id":4,"orders":[{"item":"pen"}]}}},"value":{"k":4,"items":["pen"]}}]
+@@seed embeddedT
+PE|1|Ann|Lee|30|Acme
+PE|2|Bob|Ray|null|Bolt
+PE|3|Cy|Fox|12|X
+@@model embeddedT
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; firm: s::F[1]; }
+Class s::F [ long: $this.name->length() > 2 ] { name: String[1]; }
+Class t::P { k: Integer[1]; fn: String[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, fn: $src.firm.name }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, firm ( name: [t::DB]PE.FN ) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q embeddedT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,fn}}#)->serialize(#{t::P{k,fn}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"firm":{"name":"Acme"}}},"value":{"k":1,"fn":"Acme"}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"firm":{"name":"Bolt"}}},"value":{"k":2,"fn":"Bolt"}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"firm":{"name":"X"}}},"value":{"k":3,"fn":"X"}}]
+@@seed onlyruleT
+PE|1|Ann|Lee|30|Acme
+FI|Acme|Rome
+ORD|1|ink|1
+ORD|1|pen|2
+PE|2|Bob|Ray|null|Bolt
+FI|Bolt|Oslo
+PE|3|Cy|Fox|12|null
+ORD|3|cup|30
+@@model onlyruleT
+###Pure
+Class s::P [ hasOrders: $this.orders.qty->sum() < 25, firmNamed: $this.firm.name->isNotEmpty() ] { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; }
+Class s::F [ long: $this.name->length() > 2 ] { name: String[1]; city: String[1]; }
+Class s::O [ less: $this.qty < 20 ] { item: String[1]; qty: Integer[1]; seller: s::F[0..1]; }
+Class t::P { k: Integer[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+  Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20) NOT NULL)
+  Table ORD (PID INTEGER PRIMARY KEY, ITEM VARCHAR(20) PRIMARY KEY, QTY INTEGER NOT NULL)
+  Join PF (PE.FN = FI.NAME)
+  Join PO (PE.ID = ORD.PID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, last: [t::DB]PE.LA, age: [t::DB]PE.AGE, firm[f]: [t::DB]@PF, orders[o]: [t::DB]@PO }
+  *s::F[f]: Relational { ~primaryKey ([t::DB]FI.NAME) ~mainTable [t::DB]FI name: [t::DB]FI.NAME, city: [t::DB]FI.CITY }
+  *s::O[o]: Relational { ~primaryKey ([t::DB]ORD.PID, [t::DB]ORD.ITEM) ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q onlyruleT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k}}#)->serialize(#{t::P{k}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"firm":{"name":"Acme"},"orders":[{"qty":1},{"qty":2}]}},"value":{"k":1}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"firm":{"name":"Bolt"},"orders":[]}},"value":{"k":2}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"firm":null,"orders":[{"qty":30}]}},"value":{"k":3}}]
+@@seed sharedT
+PE|1|Ann|Lee|30|Acme
+FI|Acme|Rome
+ORD|1|ink|1
+ORD|1|pen|2
+PE|2|Bob|Ray|null|Bolt
+FI|Bolt|Oslo
+PE|3|Cy|Fox|12|null
+ORD|3|cup|30
+@@model sharedT
+###Pure
+Class s::P { id: Integer[1]; first: String[1]; orders: s::O[*]; }
+Class s::F [ long: $this.name->length() > 2 ] { name: String[1]; city: String[1]; }
+Class s::O [ sold: $this.seller.name->isNotEmpty() ] { item: String[1]; qty: Integer[1]; seller: s::F[0..1]; }
+Class t::P { k: Integer[1]; os: t::O[*]; } Class t::O { it: String[1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, FN VARCHAR(20))
+  Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20) NOT NULL)
+  Table ORD (PID INTEGER PRIMARY KEY, ITEM VARCHAR(20) PRIMARY KEY, QTY INTEGER NOT NULL)
+  Join PO (PE.ID = ORD.PID)
+  Join OF (ORD.ITEM = FI.NAME)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, os: $src.orders }
+  *t::O: Pure { ~src s::O it: $src.item }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, orders[o]: [t::DB]@PO }
+  *s::F[f]: Relational { ~primaryKey ([t::DB]FI.NAME) ~mainTable [t::DB]FI name: [t::DB]FI.NAME, city: [t::DB]FI.CITY }
+  *s::O[o]: Relational { ~primaryKey ([t::DB]ORD.PID, [t::DB]ORD.ITEM) ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY, seller[f]: [t::DB]@OF }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q sharedT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,os{it}}}#)->serialize(#{t::P{k,os{it}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"orders":[{"item":"ink"},{"item":"pen"}]}},"value":{"k":1,"os":[{"it":"ink"},{"it":"pen"}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"orders":[]}},"value":{"k":2,"os":[]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"orders":[{"item":"cup"}]}},"value":{"k":3,"os":[{"it":"cup"}]}}]
+@@seed againT
+PE|1|Ann|Lee|30|2
+PE|2|Bob|Ray|null|3
+PE|3|Cy|Fox|12|null
+@@model againT
+###Pure
+Class s::P [ ruled: $this.boss.boss.first->isEmpty() ] { id: Integer[1]; first: String[1]; boss: s::P[0..1]; }
+Class t::P { k: Integer[1]; b: String[0..1]; }
+###Relational
+Database t::DB
+(
+  Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20) NOT NULL, LA VARCHAR(20) NOT NULL, AGE INTEGER, BOSS INTEGER)
+  Join PB (PE.BOSS = {target}.ID)
+)
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, b: $src.boss.first }
+  *s::P[p]: Relational { ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE id: [t::DB]PE.ID, first: [t::DB]PE.FI, boss[p]: [t::DB]@PB }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q againT q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,b}}#)->serialize(#{t::P{k,b}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"boss":{"first":"Bob","boss":{"first":"Cy"}}}},"value":{"k":1,"b":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"boss":{"first":"Cy","boss":null}}},"value":{"k":2,"b":"Cy"}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"boss":null}},"value":{"k":3,"b":null}}]
+@@model lamguardJ
+###Pure
+Class s::O { item: String[1]; qty: Integer[0..1]; }
+Class s::P [ x: $this.orders->forAll(o|$o.qty->isEmpty() || ($o.qty->toOne() < 10)) ] { id: Integer[1]; first: String[1]; orders: s::O[*]; }
+Class t::P  { k: Integer[1]; v: String[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::P: Pure { ~src s::P k: $src.id, v: $src.first }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::P; url: 'data:application/json,[{"id":1,"first":"Ann","orders":[{"item":"a","qty":3},{"item":"b"}]},{"id":2,"first":"Bob","orders":[{"item":"c","qty":30}]},{"id":3,"first":"Cy","orders":[]}]'; } }# ] ]; }
+@@q lamguardJ q t::RT
+t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"orders\":[{\"item\":\"a\",\"qty\":3},{\"item\":\"b\"}]}"},"value":{"first":"Ann","id":1,"orders":[{"qty":3},{"qty":null}]}},"value":{"k":1,"v":"Ann"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"orders\":[{\"item\":\"c\",\"qty\":30}]}"},"value":{"first":"Bob","id":2,"orders":[{"qty":30}]}},"value":{"k":2,"v":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"orders\":[]}"},"value":{"first":"Cy","id":3,"orders":[]}},"value":{"k":3,"v":"Cy"}}]

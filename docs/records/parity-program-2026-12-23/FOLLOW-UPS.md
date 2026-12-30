@@ -155,30 +155,45 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
 
 **A checked fetch.** Left of step 3 (2026-12-30):
 
-- A rule reads an optional value that it holds to one as its row holds it (`CheckedObject.asItsRowHolds`), a record's as a
-  table's, so the usual guard (`$this.age->isNotEmpty() && ($this.age->toOne() > 18)`) answers. With no guard and no value
-  the rule has no verdict, and lite's defect is "Unable to evaluate constraint [adult]: data not available - check your
-  mappings"; what legend-engine words there was not asked. Any other error in a rule (a division by zero, a `toOne()` of
-  several) still fails the fetch, where legend-engine writes a defect.
-- **Raises, `main`'s, in any query:** a guard before a division by zero, in a column or in a rule
-  (`($x.age != 0) && ((100 / $x.age) > 5)`), raises "Division by zero" for the row whose `age` is 0: DuckDB works out both
-  sides of an `AND` in a select list. In a filter it answers. Pure does not read the right side where the left is false.
-  Not model to model's: the lowering's `&&` and `||` over a side that can raise.
-- Refused: a checked fetch of a class made of a table's row that holds a document in a JSON column, where the document's
-  class, or a class the source writes below it, has a constraint ("the constraints of 's::Person' are not checked there
-  yet"). The document is written as it is held, and none of its objects is a row to check. A rule of the row's own class
-  is checked.
+- **The source's own rules are read and not worked out:** its `defects` are empty, where legend-engine lists its class's
+  broken rules (register: `checked-source-rules-not-worked-out`; the user, 2026-12-30: "Yes"). Five of legend-engine's
+  tests wait. Switched on after the two fixes below, each a piece of the plan's order.
+- **Raises, `main`'s, in any query:** `&&` and `||` read as a value (a column, a rule's verdict) work out both sides. A rule
+  that guards an optional property (`$this.age->isNotEmpty() && ($this.age->toOne() > 18)`, the usual way to write such a
+  rule) raises "Cannot cast a collection of size 0 to multiplicity [1]" for a record with no `age`, in a checked fetch of
+  its class straight from JSON (`mapped-checked`, `ownguardJ`); a guard before a division
+  (`($x.age != 0) && ((100 / $x.age) > 5)`) raises "Division by zero" as a column. In a filter both answer. Pure does not
+  read the right side where the left decides. The lowering's, not model to model's, with a design page of its own.
+- **Fails the fetch, where legend-engine writes a defect:** a rule that raises (a division by zero, a `toOne()` of none or
+  of several). Legend-engine catches it and writes "Unable to evaluate constraint [id]: " with the error's message, or
+  "data not available - check your mappings" for a value that is not there
+  (`legendJavaPlatformBinding/shared/constraints.pure:157-178`). A piece of its own, with its design.
+- A raw database error, `main`'s: a rule that reads the first of a list (`$this.orders->first()->toOne().qty > 1`), "More
+  than one row returned by a subquery used as an expression", in a checked fetch of its class, from JSON and over tables.
+- **Refused, where `main` answers without a source:** a checked fetch of a class made of a row that holds a JSON column,
+  where the source has to write the document's object and cannot yet. Three shapes, six of the 844 recorded graph
+  fetches asked as checked ones (2026-12-30; the other 838 answer as on `main`, 578 of them with their source): a document
+  of another row that a join leads to (`bf: $src.boss.doc.first`, "'doc' used as a whole value is read through a
+  Binding"; `json-column` `col/joined_g`, `table-column` `joined/own_and_boss_first_fetch`); a document of rows that a
+  relation function makes (`~func`; `relation-column`, the three `line_fetch`), what holds such rows not being told to
+  the source; objects of a document's list handed on through a second mapping layer (`json-column` `chainC/g2`, "a graph
+  child whose objects its owner's own record holds"). The way is a graph child that is a JSON column's object, written by
+  the graph fetch itself at any depth (the last item of this list), in place of the source's own top-level case
+  (`SourceTrees.ofAColumn`).
+- **Refused, where `main` answers without a source:** a source class with a rule that lite cannot read (`isDistinct` or
+  `isEqual` by a tree, a function lite does not have). What a source holds includes what its rules read, so the rule is
+  read, and the fetch is refused by the rule's name. Two of legend-engine's tests, step 6's.
 - A property that a line reads at a date (`$src.w(%2020-06-01).lab`) is left out of the source. What legend-engine writes
   there was not asked.
 - An object of the source with nothing read of it (a rule reads `$this.employees->size()`, the tree asks nothing below it):
   legend-engine writes it empty in the source (`"employees":[]`), lite leaves it out. Two of legend-engine's tests.
-- Refused: a source's rule that reads through a list of the record (`$this.employees.address.street`), "derived graph leaf
-  'constraint$0' … not inlinable yet". One test.
+- Refused when the source's rules are worked out: one that reads through a list of the record
+  (`$this.employees.address.street`), "derived graph leaf 'constraint$0' … not inlinable yet". One test.
 - Refused, where legend-engine reports a defect ("Unable to evaluate constraint [0]: No mapping for property 'expected'"): a
   rule that reads a required property the mapping leaves out. Four tests.
-- An internal error, where the fetch answered without its source: a source class whose rule makes an object
-  (`$this.make->in(^CurrentCarData(allowed=[…]).allowed)`), "MULTIPLICITY-STAMP INVARIANT VIOLATED"; a checked fetch of that
-  class itself gave it before. Step 8's (`^Class`). One test.
+- An internal error when the rule is worked out: a class whose rule makes an object
+  (`$this.make->in(^CurrentCarData(allowed=[…]).allowed)`), "MULTIPLICITY-STAMP INVARIANT VIOLATED", in a checked fetch of
+  that class itself. Step 8's (`^Class`). As a source its rule is not worked out, and legend-engine's test of it passes.
 - A graph fetch of a table's class that asks the object of its JSON column (`s::Row{doc{id,first}}`) is refused ("'doc' used as
   a whole value is read through a Binding"); a checked fetch's source writes such an object, as the graph of the document's
   object, so the way is there.

@@ -5,7 +5,12 @@
 column's rules). **Agreed:** the user, 2026-12-27, to the 15 recorded answers over
 tables that gain their `source`: "Agreed on step 3".
 
-**Measured:** 77 of legend-engine's 231 (44 before, none lost); the line was 80. What is left: the last section.
+**The source's own rules are not worked out yet:** its `defects` are empty, where legend-engine lists the broken rules
+of its class. The user, 2026-12-30, asked "Shall I finish #766's safe part and land it on `main` through its pull request,
+accepting that a source object's own broken rules stay unreported, as today, until the rule fixes land?": "Yes".
+Register: `checked-source-rules-not-worked-out`. Why: "The source's rules" below.
+
+**Measured:** 74 of legend-engine's 231 (44 before, none lost); the line was 80. What is left: the last section.
 
 ## What legend-engine writes
 `{"defects":[...],"source":{<the checked object it was made from>},"value":{...}}`, layer under layer, the innermost
@@ -47,22 +52,32 @@ A property given the source's object as it is (no set): the target's tree below 
 - `SourceTrees.serialize`: a checked fetch of objects that a set mapped in Pure makes gets one node more (`withSource`), an own
   object (`x|x`) over the set's source: what the tree's nodes and rules read of it (`read`), what the set's `~filter` reads,
   from records what the query's own filter reads (`filtered`), by their names (`asked`), then what the source class's own rules
-  read. `again` carries the node through the next mapping layer: there its rules are its class's (`CheckedObject.root()`), and
-  the next source goes inside.
+  read. `again` carries the node through the next mapping layer, an object of its class with none of its rules worked out
+  (`CheckedObject.source()`), and the next source goes inside.
 - A property of the source that a table's JSON column holds is written as the graph of the document's object (`ofAColumn`).
-- `GraphEmission.itsSource`: the innermost source, read from its store, is checked as any object of its class; a JSON
-  connection's record adds `number` and `record` (`JsonSourceFrame.ofItself`) as its own source.
+- `GraphEmission.itsSource`: the innermost source, read from its store, is written as an object of its class is, with
+  none of its rules worked out; a JSON connection's record adds `number` and `record` (`JsonSourceFrame.ofItself`) as its
+  own source.
 - `Lowerer.sourceOf`: a SOURCE child is written with its own hoisted defects; `CheckedEnvelope.wrap` writes
   `{"defects","source","value"}`.
-- A source's rules are now checked in every checked fetch, so a rule must not fail it: a rule reads an optional value
-  that it holds to one as its row holds it (`CheckedObject.asItsRowHolds`, for a class's own rules and for those of
-  what it is made of), a record's as a table's column. Guarded (`isNotEmpty() && toOne() > 18`) it is false where there
-  is no value; with no guard it has no verdict, which is the defect "Unable to evaluate constraint".
-- A document in a JSON column whose class, or one written below it, has a constraint is refused by name
-  (`SourceTrees.notChecked`): its objects are not checked there, and no empty `defects` is written for them.
+- A source's rules are read and not worked out (`CheckedObject.judged`): what they read is in its `value`, as
+  legend-engine has it, and its `defects` are empty. The rules of the fetched class itself are worked out as before.
+
+## The source's rules: why they wait
+Worked out, they made fetches that answer on `main` raise, by two faults that are `main`'s own. Two reviews of #766 found
+it, and each fix inside this step was a patch. Each fault is a piece of its own, in the plan's order:
+1. `&&` and `||` read as a value (a column, a rule's verdict) work out both sides. The usual guarded rule,
+   `$this.age->isNotEmpty() && ($this.age->toOne() > 18)`, raises over a record with no `age` (`mapped-checked`,
+   `ownguardJ`, a rule of the fetched class: `main`'s answer); `($x.age != 0) && ((100 / $x.age) > 5)` as a column raises
+   "Division by zero". Any query's, not model to model's.
+2. A rule that raises fails the whole fetch. Legend-engine catches it and writes the defect "Unable to evaluate
+   constraint [id]: " with the error's message (`legendJavaPlatformBinding/shared/constraints.pure:157-178`).
+The source's rules are switched on after them. Five of legend-engine's tests wait: the last section.
 
 ## Where lite's text differs from the recorded answers
-None in what is said. In how it is written: lite writes an object's plain values before its objects (`{"id":1,"firm":{…}}`
+A source's `defects` are empty where legend-engine lists its class's broken rules (`srcrule`; `childrule`, the `less`
+of the source's order; `layers`, the `short` of the layer between): above. Nothing else in what is said. In how it is
+written: lite writes an object's plain values before its objects (`{"id":1,"firm":{…}}`
 where legend-engine has `firm` first), as it does in any fetch, and legend-engine's tests compare JSON without regard to
 the order of keys; the recorded `ruleDefinerPath` carries the recording's own package; the items of a table's list come in the
 database's order. `computedT` is legend-engine's own fault (above), and lite's value there is what `main` gave before.
@@ -74,13 +89,22 @@ P a_rule_at_its_object_s_date), mapped-links (EV checked_at_a_date), mapped-unio
 json-column (checkedC g0, checkedchildC g0).
 
 ## What is left
+- The source's own rules (above). 4 tests: `alloy::dataQuality::returnCheckResultWithDefectForConstraintViolationOnSource`,
+  `alloy::dataQuality::fetchGraphIsExpandedToAccomodateImplicitConstraintPropertiesOnSource`,
+  `alloy::chain::dataQuality::constraintFailureAtRootChain`, `alloy::chain::dataQuality::constraintFailureAtNestedPropertyChain`.
 - An object of the source with nothing read of it (a rule reads `$this.employees->size()`, the tree asks nothing below):
   legend-engine writes it empty (`"employees":[]`), lite leaves it out. 2 tests.
-- A source's rule that reads through a list of the record (`$this.employees.address.street`): refused. 1 test.
+- A source's rule that reads through a list of the record (`$this.employees.address.street`): refused when it is worked
+  out; until then its test fails for the source's empty `defects`. 1 test.
+- A source's rule that makes an object (`^CurrentCarData(…)`): an internal error when it is worked out, step 8's; until
+  then its test passes (`alloy::constraints::testSourceConstraintsWithNew`).
 - A rule that reads a required property the mapping leaves out: legend-engine reports the defect "Unable to evaluate
   constraint [0]: No mapping for property 'expected'", lite refuses the fetch. 4 tests.
-- A rule of a class held in a table's JSON column: refused (above). A property a line reads at a date: left out of the
-  source. Any error in a rule but a value that is not there still fails the fetch. `FOLLOW-UPS.md`, "A checked fetch".
+- Refused, where `main` answers without a source: a source row with a JSON column whose document the source cannot
+  write yet (a document of another row behind a join, of rows a relation function makes, a document's list handed on
+  through a second mapping layer). Six of the 844 recorded graph fetches asked as checked ones; the other 838 answer as
+  on `main`, 578 of them with their source. `FOLLOW-UPS.md`, "A checked fetch".
+- A property a line reads at a date: left out of the source. `FOLLOW-UPS.md`, "A checked fetch".
 - The checked fetches of the object itself (`view: $src`) with rules below: `FOLLOW-UPS.md`, "In a graph fetch".
 - Not solved, stay out: a record that cannot be read (2), rules switched off by an option (2), a rule on a child through an
   association (2).

@@ -656,8 +656,8 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::autoMapping::test
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::autoMapping::testComplexTypePassThroughWithSubType	same	refused	a function and a mapping of one name
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::autoMapping::testComplexTypePassThroughWithoutAnyOtherProperty	same	refused	a function and a mapping of one name
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::autoMapping::testMultipleComplexTypePassThrough	same	refused	a mapping held in a variable
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::dataQuality::constraintFailureAtNestedPropertyChain	same	same	
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::dataQuality::constraintFailureAtRootChain	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::dataQuality::constraintFailureAtNestedPropertyChain	same	wrong	a value differs
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::dataQuality::constraintFailureAtRootChain	same	wrong	a value differs
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::filter::filterOnBothMappings	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::filter::filterOnBridgeToDestMapping	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::chain::filter::filterOnSourceToBridgeMapping	same	same	
@@ -683,8 +683,8 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::test
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testIsEqualConstraint	same	refused	a function lite does not have
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testQueryOnSourceTypeWithFailingConstraintSucceedsWithConstraintsDisabled	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testQueryOnTypeWithFailingConstraintSucceedsWithConstraintsDisabled	same	same	
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testSourceConstraintsWhenRelatedTargetPropertiesAreNotSpecifiedOnGraphFetchTree	same	refused	a graph fetch leaf that is a derived property over more than its own columns
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testSourceConstraintsWithNew	same	refused	unnamed: IllegalStateException: MULTIPLICITY-STAMP INVARIANT VIOLATED (stamp program, docs/STAMP_DISCIPLINE_P
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testSourceConstraintsWhenRelatedTargetPropertiesAreNotSpecifiedOnGraphFetchTree	same	wrong	a value differs
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testSourceConstraintsWithNew	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testSourceConstraintsWithNewPropertyAssociation	same	refused	unnamed: NotImplementedException: object-space expression node TypedFilter is not substitutable yet (HN vocab
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testTargetConstraintsWhenRequiredPropertiesAreNotSpecifiedOnGraphFetchTree	same	wrong	a value differs
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::canDefineConstraintAndInheritFromAClassThatDoesNotDefineConstraintsAndFailForInvalidData	same	same	
@@ -700,12 +700,12 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::cons
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::constraintsPassWhenUsingGraphFetch	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::executionSucceedsForConstraintViolationOnSourceWhenConstraintsSuppressed	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::executionSucceedsForConstraintViolationOnTargetWhenConstraintsSuppressed	same	same	
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::fetchGraphIsExpandedToAccomodateImplicitConstraintPropertiesOnSource	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::fetchGraphIsExpandedToAccomodateImplicitConstraintPropertiesOnSource	same	wrong	a value differs
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::fetchGraphIsExpandedToAccomodateImplicitConstraintPropertiesOnTarget	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::fetchGraphIsExpandedfForInheritedConstraintWithQualifier	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithDefectForAParsingErrorWhichCausesMultiplicityConstructionViolationOnSource	same	wrong	the database raises
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithDefectForConstraintViolationOnChildOfTarget	same	refused	a model-to-model query over a source association
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithDefectForConstraintViolationOnSource	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithDefectForConstraintViolationOnSource	same	wrong	a value differs
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithDefectForConstraintViolationOnTarget	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithDefectForMultiplicityConstructionViolationOnSource	same	wrong	a value differs
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithoutDefectForConstraintViolationOnSourceWhenConstraintsSuppressed	same	wrong	a value differs

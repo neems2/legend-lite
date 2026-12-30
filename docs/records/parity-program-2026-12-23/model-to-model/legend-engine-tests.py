@@ -10,6 +10,15 @@ def bag(o): return sorted(json.dumps(x, sort_keys=True) for x in (o if isinstanc
 def only_source(why):
     m=re.search(r'expected: (.*?), actual: (.*)$', why)
     return bool(m) and bag(strip(json.loads(m.group(1))))==bag(json.loads(m.group(2)))
+def unjudged(o, inside=False):
+    if isinstance(o, list): return [unjudged(x, inside) for x in o]
+    if isinstance(o, dict):
+        checked='defects' in o and 'value' in o
+        return {k: [] if k=='defects' and checked and inside else unjudged(v, inside or checked and k=='source') for k,v in o.items()}
+    return o
+def only_source_rules(why):
+    m=re.search(r'expected: (.*?), actual: (.*)$', why)
+    return bool(m) and bag(unjudged(json.loads(m.group(1))))==bag(json.loads(m.group(2)))
 def step(t, why):
     n=t.split('::')[-1]
     if '::xmlStore::' in t: return 'out','XML'
@@ -20,7 +29,8 @@ def step(t, why):
     if n in ('testGraphFetchWithPackageConflictingPropertyName','testTargetConstraintsWhenRequiredPropertiesAreNotSpecifiedOnGraphFetchTree'):
         return '3, left','an object of the source written with nothing read of it'
     if n=='testSourceConstraintsWhenRelatedTargetPropertiesAreNotSpecifiedOnGraphFetchTree':
-        return '3, left',"a source's rule that reads through a list of the record"
+        return '3, left',"the source's own rules, not worked out yet; then its rule's read through a list of the record"
+    if 'semantically same' in why and only_source_rules(why): return '3, left',"the source's own rules, not worked out yet"
     if n=='testSourceConstraintsWithNew': return '8','an object made in a rule'
     if n in ('testIsDistinctConstraint','testIsEqualConstraint'): return '6','isDistinct and isEqual by a tree'
     if n in ('returnCheckResultWithDefectForAParsingErrorWhichCausesMultiplicityConstructionViolationOnSource','returnCheckResultWithDefectForMultiplicityConstructionViolationOnSource'):
