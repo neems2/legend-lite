@@ -12,6 +12,7 @@ import { describe, it } from 'node:test';
 import { runfileFromEnv } from '../../tools/js/runfiles.mts';
 import { DESK_IN_TAB, DESK_MODEL, DESK_ON_DEEPHAVEN, DESK_SPACE, IN_TAB, MARKET_PROJECT, ON_DEEPHAVEN } from '../demo/deephaven/market/model.ts';
 import { MARKET_TABLES } from '../demo/market-sim/tables.ts';
+import { lambda } from '../../pure-protocol/src/index.ts';
 import { modelShelf } from '../src/project-sources.ts';
 import { engineOf, runtimeConnections, runtimesOf } from '../src/runtime-connections.ts';
 import { OPENED_BY } from '../src/saved-queries.ts';
@@ -122,17 +123,25 @@ describe('the trading desk\'s model', () => {
     });
   }
 
-  it('its data space offers its classes to a grid on both of its contexts; an area\'s own names no runtime, and says so', async () => {
+  it('its data space offers its classes to a grid on both of its contexts, and each area\'s own, which names its product and no runtime, where that product is deployed', async () => {
     const models = await modelShelf(await planner.modelElements(model), { mapped: (...of) => planner.mapped(model, ...of), places: (...of) => planner.places(model, ...of) });
-    const open = models.places.filter((at) => at.why === undefined);
-    assert.deepEqual(open.map((at) => at.title), ['Trading desk: In this tab (DuckDB)', 'Trading desk: Deephaven (localhost:10000)']);
-    for (const at of open) {
+    assert.deepEqual(models.places.filter((at) => at.why !== undefined), []);
+    const desks = models.places.filter((at) => at.title.startsWith('Trading desk: '));
+    assert.deepEqual(desks.map((at) => at.title), ['Trading desk: In this tab (DuckDB)', 'Trading desk: Deephaven (localhost:10000)']);
+    for (const at of desks) {
       const classes = models.at(at.id).map((o) => `${o.of}::${o.name}`);
       assert.equal(classes.length, 21, `${at.title}: ${classes.join(', ')}`);
       assert.ok(classes.includes('marketdata::MarketTrade') && classes.includes('market::WorldItem'), classes.join(', '));
     }
-    const closed = models.places.filter((at) => at.why !== undefined);
-    assert.ok(closed.length === 9 && closed.every((at) => at.why === 'it names no runtime'), JSON.stringify(closed));
+    const areas = models.places.filter((at) => !desks.includes(at));
+    assert.equal(areas.length, 9, JSON.stringify(areas));
+    for (const at of areas) assert.ok(models.at(at.id).length > 0, at.title);
+    // an area's class is saved as read through its data space, and opens on either deployment of its product
+    const marketData = areas.find((at) => at.id === 'marketdata::space::MarketData model')!;
+    const trade = models.at(marketData.id).find((o) => o.name === 'MarketTrade')!;
+    const { query, executionContext } = await trade.read(trade.asks.map((a) => a.value), (text) => planner.parse(text));
+    assert.deepEqual(executionContext, { _type: 'dataSpaceExecutionContext', dataSpacePath: 'marketdata::space::MarketData', executionKey: 'model' });
+    assert.deepEqual([...await planner.places(model, 'marketdata::mapping::MarketData', lambda([], query))].sort(), [DESK_IN_TAB, DESK_ON_DEEPHAVEN].sort());
   });
 
   it('both its deployments serve every table: each dataset the world writes, and what its data product publishes', async () => {

@@ -833,6 +833,18 @@ public final class DeploymentPlanner {
         return first.qualifiedName();
     }
 
+    /** The data products that a deployment of the model deploys and whose model is one of {@code mappings}, a model group
+     *  of theirs naming it; in the order of their names. */
+    static java.util.SortedSet<String> modelsOf(ModelContext ctx, java.util.Set<String> mappings) {
+        java.util.SortedSet<String> products = new java.util.TreeSet<>();
+        if (!mappings.isEmpty()) {
+            queried(ctx).stream().flatMap(d -> d.deploys().stream()).forEach(name -> ctx.findDataProduct(name).filter(p ->
+                    p.dataProduct().accessPointGroups().stream().anyMatch(g -> g.mapping() != null && mappings.contains(
+                            g.mapping()))).ifPresent(p -> products.add(p.qualifiedName())));
+        }
+        return products;
+    }
+
     private static List<Protocol.PDeployment> queried(ModelContext ctx) {
         return ctx.deployments().map(DeploymentDefinition::deployment).filter(d -> d.queried() != null).toList();
     }

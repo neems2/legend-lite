@@ -116,6 +116,32 @@ class AskedThroughADataSpaceTest {
         refused(Compiler.NO_RUNTIME, CTX, TRADES + "->withMapping(desk::Held)");
     }
 
+    /** A product's model may map its classes straight onto the team's own tables: asked through it, a query runs where the
+     *  product is deployed, as one that reads its access points does. */
+    @Test
+    void aProductsModelOverItsOwnTablesIsAskedWhereTheProductIsDeployed() {
+        String plain = MODEL.replace("deploys: [ desk::Trades, desk::Book ]", "deploys: [ desk::Trades, desk::Book, desk::Plain ]")
+                .replace("DataProduct risk::Product", "DataProduct desk::Plain { accessPoints: [ model Model { mapping: desk::OnTables; } [ ] ] }\n"
+                        + "DataProduct risk::Product")
+                .replace("DataSpace desk::NoDefault", "DataSpace desk::Tables { executionContexts: [ { name: 'own'; mappingProvider:"
+                        + " desk::Plain.model; } ]; defaultExecutionContext: 'own'; }\nDataSpace desk::NoDefault")
+                .replace("Mapping desk::Held (", "Mapping desk::OnTables ( *desk::Trade: Relational { ~mainTable [desk::Loaded] TRADE"
+                        + " id: [desk::Loaded] TRADE.ID } )\nMapping desk::Held (")
+                .replace("Database any::DB (", "Database desk::Loaded ( include Ingest desk::Trades )\nDatabase any::DB (");
+        ModelContext ctx = Compiler.compileModel(plain);
+        String given = sql(ctx, TRADES + "->withMapping(desk::OnTables)", "desk::On");
+        assertTrue(given.contains("FROM") && given.contains("TRADE"), given);
+        for (String each : List.of("->from(desk::Tables)", "->from(desk::Tables->get('own'))", "->withMapping(desk::OnTables)")) {
+            assertEquals("desk::On", Compiler.query(ctx, TRADES + each).runtime(null), each);
+            assertEquals(given, sql(ctx, TRADES + each, null), each);
+            assertEquals(List.of("desk::On"), PlanMaker.placesOf(Compiler.query(ctx, TRADES + each)), each);
+        }
+        // one that no deployment deploys places nothing, and neither does a mapping that is no product's model
+        refused(Compiler.NO_RUNTIME, Compiler.compileModel(plain.replace("desk::Book, desk::Plain ]", "desk::Book ]")),
+                TRADES + "->from(desk::Tables)");
+        refused(Compiler.NO_RUNTIME, ctx, TRADES + "->withMapping(desk::Held)");
+    }
+
     @Test
     void anAccessPointIsNamedInSqlText() {
         for (String each : List.of("desk::Book.trades", "desk::Book.above(5)")) {
