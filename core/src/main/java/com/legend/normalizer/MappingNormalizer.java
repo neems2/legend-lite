@@ -563,11 +563,11 @@ public final class MappingNormalizer {
                         MappingDefinition.ClassBinding.DeclaredKeys.NONE,
                         inlineRootSource(srcBody, model, md.qualifiedName(),
                                 cb.classFqn(), seen),
-                            List.of(), java.util.Map.of()));
+                            List.of(), java.util.Map.of(), false));
             } else {
                 classBindings.add(new MappingDefinition.ClassBinding.Pure(
                         cb.classFqn(), cb.setId(), cb.extendsSetId(),
-                        cb.root(), fnFqn, cb.primaryKeyColumns(), List.of(), List.of()));
+                        cb.root(), fnFqn, cb.primaryKeyColumns(), List.of(), List.of(), false));
             }
         }
         List<MappingDefinition.AssociationBinding> assocBindings =
@@ -870,7 +870,8 @@ public final class MappingNormalizer {
                     rcm.setId(), rcm.extendsSetId(), root, function, declaredPrimaryKeyColumns(rcm),
                     declaredKeys.getOrDefault(SetKeyFacts.setKey(rcm),
                             MappingDefinition.ClassBinding.DeclaredKeys.NONE),
-                    relationalSourceOf(md, rcm), views, propertyPinsOf(rcm));
+                    relationalSourceOf(md, rcm), views, propertyPinsOf(rcm),
+                    throughBinding(rcm.propertyMappings()));
             case ClassMapping.Union u -> new MappingDefinition.ClassBinding.Operation(u.className(), u.setId(),
                     u.extendsSetId(), root, function, declaredPrimaryKeyColumns(u), false, md.members(u).ids(),
                     u.merge());
@@ -879,10 +880,10 @@ public final class MappingNormalizer {
                     md.members(ih).ids(), false);
             case ClassMapping.Pure pcm -> new MappingDefinition.ClassBinding.Pure(pcm.className(), pcm.setId(),
                     pcm.extendsSetId(), root, function, declaredPrimaryKeyColumns(pcm), mappedAgain(pcm, md),
-                    md.taken(pcm));
+                    md.taken(pcm), false);
             case ClassMapping.RelationFunction rf -> new MappingDefinition.ClassBinding.Pure(rf.className(),
                     rf.setId(), rf.extendsSetId(), root, function, declaredPrimaryKeyColumns(rf), mappedAgain(rf, md),
-                    md.taken(rf));
+                    md.taken(rf), columnsThroughBinding(rf.columns()));
         };
     }
 
@@ -1089,7 +1090,7 @@ public final class MappingNormalizer {
         String innerFqn = line.valueClass();
         String setId = innerFqn == null ? null : M2mRouteGuards.handedTo(pb, innerFqn);
         // a primitive value, or an object no set takes: the value as written, passed through (the typer checks its
-        // type against the property's: register m2m-passthrough-refused-at-build)
+        // type against the property's)
         return setId == null || !md.writes(setId) ? b.fieldAsWritten(line.key(), false, null, pb.expression(), row)
                 : b.field(line.key(), false, null, () -> handed(b, pb, java.util.Objects.requireNonNull(innerFqn),
                         setId, md, row));
@@ -1674,6 +1675,22 @@ public final class MappingNormalizer {
             }
         }
         return plain;
+    }
+
+    /** Whether one of {@code lines}, or of the lines embedded in one, is read through a Binding. */
+    static boolean throughBinding(List<PropertyMapping> lines) {
+        return lines.stream().anyMatch(pm -> {
+            PropertyMapping body = pm instanceof PropertyMapping.LocalProperty lp ? lp.body() : pm;
+            return body.binding() != null
+                    || body instanceof PropertyMapping.Embedded e && throughBinding(e.propertyMappings())
+                    || body instanceof PropertyMapping.OtherwiseEmbedded oe && throughBinding(oe.embedded());
+        });
+    }
+
+    /** Whether one of {@code lines}, a relation function set's, or of the lines embedded in one, is read through a
+     *  Binding. */
+    private static boolean columnsThroughBinding(List<ClassMapping.RelationFunction.Col> lines) {
+        return lines.stream().anyMatch(c -> c.binding() != null || columnsThroughBinding(c.embedded()));
     }
 
     /** The set PINS a relational set's own property mappings declare

@@ -437,6 +437,7 @@
     "stress": 2
    },
    "targets": [
+    "//core:account_rights_postgres_test",
     "//core:arrow_scorecard_heap_test",
     "//core:core_edge_tests_integration_sqlite",
     "//core:core_tests_builtin",
@@ -1332,6 +1333,7 @@
    "//compatibility/test-runner:tests_as_legend_engine",
    "//compatibility/test-runner:tests_integration_h2",
    "//compatibility/test-runner:tests_integration_sqlite",
+   "//core:account_rights_postgres_test",
    "//core:arrow_writer_test",
    "//core:commons_connection_pool_test",
    "//core:core_edge_tests",

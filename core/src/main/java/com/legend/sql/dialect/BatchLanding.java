@@ -578,6 +578,11 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
         return typed("NULL", c) + " AS " + name(c);
     }
 
+    /** The kind of table that {@code kept} is, as a right on it names the kind. */
+    String kindOf(Deployed kept) {
+        return "TABLE";
+    }
+
     /** {@code table}'s name as its statements write it. */
     final String named(SqlDdl.CreateTable table) {
         return dialect.ddlQualified(table.schema(), table.table(), table.quoting());

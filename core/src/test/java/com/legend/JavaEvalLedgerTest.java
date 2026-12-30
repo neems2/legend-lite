@@ -912,6 +912,11 @@ class JavaEvalLedgerTest {
                     // model text and typed trees in, no row and no value: whoever asked plans the query as any other, and the
                     // database counts, digests and gives every row
                     "RuleCheck.java",
+                    // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6, signed by the user the day
+                    // before): the rights that a deployment's accounts need, each with the statement that gives it, and what the
+                    // planned statements of a load or a refresh do with each table they name; model text and planned trees in,
+                    // text out, no row and no value: no database is asked, and none is sent any of it
+                    "NeededRights.java", "TableUses.java",
                     // 2026-12-22 (the same design, its dates and times added that day; the user: "Why not do it properly
                     // right now"): how an ingest's files write their dates and times, read from its format's own settings
                     // into the fields a dialect writes; model text alone, no row and no value: the database reads every one
@@ -1549,6 +1554,10 @@ class JavaEvalLedgerTest {
                             // Execution.runOnProjectDatabases, and its answer printed, each count as the database gave it
                             // -- no session, no JDBC, no value computed
                             "CheckCommand.java",
+                            // 2026-12-29, the server program's `rights` (docs/designs/2026-12-28-who-makes-and-who-loads.md,
+                            // point 6): its command line read and the planner's text printed -- no session, no JDBC, no value
+                            // computed
+                            "RightsCommand.java",
                             // 2026-12-25, step 3 of the same page, the trigger: a load or a refresh run to its end, the
                             // commands that follow it handed to Execution.command one after another, and which failed
                             // kept by name -- no session, no JDBC, no value computed

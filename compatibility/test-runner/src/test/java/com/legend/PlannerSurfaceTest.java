@@ -225,6 +225,9 @@ class PlannerSurfaceTest {
             // 2026-12-26 (docs/designs/2026-12-24-data-quality-rules.md, step b): a data quality rule as a query, its request
             // closed by the one road's read
             door("ruleQuery", p("request", REQUEST)),
+            // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6): the rights that a deployment's
+            // accounts need, its request closed by the one road's read
+            door("deploymentRights", p("request", REQUEST)),
             door("modelCreateClass", p("request", REQUEST)),
             door("modelCreateAssociation", p("request", REQUEST)),
             door("modelCreateDataSpace", p("request", REQUEST)),
@@ -741,6 +744,8 @@ class PlannerSurfaceTest {
             Map.entry("deploymentPlanOrError", "deploymentPlan"),
             // 2026-12-26 (docs/designs/2026-12-24-data-quality-rules.md, step b)
             Map.entry("ruleQueryOrError", "ruleQuery"),
+            // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6)
+            Map.entry("deploymentRightsOrError", "deploymentRights"),
             Map.entry("modelCreateAssociationOrError", "modelCreateAssociation"),
             Map.entry("modelCreateDataSpaceOrError", "modelCreateDataSpace"), Map.entry("tsItemOrError", "tsItem"),
             Map.entry("tsStatementOrError", "tsStatement"), Map.entry("fileLoadOrError", "fileLoad"),
@@ -792,6 +797,8 @@ class PlannerSurfaceTest {
             Map.entry("lite_deployment_plan", "deploymentPlan"),
             // 2026-12-26 (docs/designs/2026-12-24-data-quality-rules.md, step b): a data quality rule as a query
             Map.entry("lite_rule_query", "ruleQuery"),
+            // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6)
+            Map.entry("lite_deployment_rights", "deploymentRights"),
             Map.entry("lite_model_create_class", "modelCreateClass"),
             Map.entry("lite_model_create_association", "modelCreateAssociation"),
             Map.entry("lite_model_create_data_space", "modelCreateDataSpace"),
@@ -864,6 +871,9 @@ class PlannerSurfaceTest {
             // 2026-12-26 (docs/designs/2026-12-24-data-quality-rules.md, step b)
             Map.entry("/api/lite/v1/rule/query", "a model's text, a data quality rule's name, a deployment's and how many"
                     + " rows are asked for: answered with a query, planned and run as any other"),
+            // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6)
+            Map.entry("/api/lite/v1/deployment/rights", "a model's text and a deployment's name: answered with the rights its"
+                    + " accounts need, as text for whoever gives them, which nothing of lite's runs"),
             Map.entry("/api/lite/v1/query/run", "a model's text, a query's protocol JSON, a runtime, its parameters'"
                     + " values and a format"),
             // #TS's two lite operations (upstream has no #TS; merged main 3a217086a (#81), 2026-11-14)
@@ -1041,6 +1051,8 @@ class PlannerSurfaceTest {
             Map.entry("/api/lite/v1/deployment/plan", "CLOSED \"a deployment/plan request\": model, deployment, command"),
             // 2026-12-26 (docs/designs/2026-12-24-data-quality-rules.md, step b)
             Map.entry("/api/lite/v1/rule/query", "CLOSED \"a rule/query request\": model, rule; optional deployment, rows"),
+            // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6)
+            Map.entry("/api/lite/v1/deployment/rights", "CLOSED \"a deployment/rights request\": model, deployment"),
             // 2026-11-17 (the orchestrator's ruling on lite's API v1 §4: format is the caller's ask, never defaulted): format
             // required
             Map.entry("/api/lite/v1/query/run", "CLOSED \"a query/run request\": model, query, runtime, format; optional"
@@ -1523,6 +1535,8 @@ class PlannerSurfaceTest {
             Map.entry("deploymentPlan", List.of("lite_deployment_plan", "request")),
             // 2026-12-26 (docs/designs/2026-12-24-data-quality-rules.md, step b)
             Map.entry("ruleQuery", List.of("lite_rule_query", "request")),
+            // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6)
+            Map.entry("deploymentRights", List.of("lite_deployment_rights", "request")),
             Map.entry("modelCreateClass", List.of("lite_model_create_class", "request")),
             Map.entry("modelCreateAssociation", List.of("lite_model_create_association", "request")),
             Map.entry("modelCreateDataSpace", List.of("lite_model_create_data_space", "request")),

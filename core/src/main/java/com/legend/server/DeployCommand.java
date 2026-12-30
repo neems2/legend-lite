@@ -89,8 +89,9 @@ final class DeployCommand {
             DuckDB and Postgres a deploy happens whole or not at all, but for tables in a catalog, which are made
             before the rest; on Snowflake and BigQuery each table, view and function is made by itself, and running it
             again finishes one that broke.
-            legend-lite gives nobody a right and takes none: a reader needs one on the schema and on the view or the
-            function, and none on the tables behind it. Rights already given stay. Postgres lets everybody call a new
+            legend-lite gives nobody a right and takes none: legend-lite rights lists what each account needs, before the
+            first deploy too. A reader needs a right on the schema and on the view or the function, and none on the
+            tables behind it. Rights already given stay. Postgres lets everybody call a new
             function, so a deploy with one to make is refused there until an administrator turns that off, once, for the
             user that deploys: ALTER DEFAULT PRIVILEGES FOR ROLE deployer REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC. There a
             function has a type of its own name, which holds its columns: leave it.
@@ -114,7 +115,7 @@ final class DeployCommand {
         int code = NOT_UNDERSTOOD;
         String why;
         try {
-            Asked asked = read(args);
+            Asked asked = read(args, "deploy", List.of("--model", "--deployment", "--duckdb-library"));
             if (asked == null) {
                 out.println(USAGE);
                 return DEPLOYED;
@@ -136,11 +137,11 @@ final class DeployCommand {
         return code;
     }
 
-    /** {@code args} read, or null where they ask for help. */
-    private static @Nullable Asked read(String[] args) {
+    /** {@code args} read, those of {@code command}, which takes {@code options}, or null where they ask for help. */
+    static @Nullable Asked read(String[] args, String command, List<String> options) {
         List<String> models = new ArrayList<>();
         Map<String, String> once = new LinkedHashMap<>();
-        int word = LoadCommand.word(args, "deploy");
+        int word = LoadCommand.word(args, command);
         for (int i = 0; i < args.length; i++) {
             String option = args[i];
             if (i == word) {
@@ -149,8 +150,8 @@ final class DeployCommand {
             if (option.equals("--help") || option.equals("-h")) {
                 return null;
             }
-            if (!List.of("--model", "--deployment", "--duckdb-library").contains(option)) {
-                throw new IllegalArgumentException("deploy takes no " + option);
+            if (!options.contains(option)) {
+                throw new IllegalArgumentException(command + " takes no " + option);
             }
             if (++i == args.length) {
                 throw new IllegalArgumentException(option + " names nothing");
@@ -158,7 +159,7 @@ final class DeployCommand {
             if (option.equals("--model")) {
                 models.add(args[i]);
             } else if (once.put(option, args[i]) != null) {
-                throw new IllegalArgumentException("deploy takes one " + option);
+                throw new IllegalArgumentException(command + " takes one " + option);
             }
         }
         String library = once.get("--duckdb-library");
@@ -166,16 +167,16 @@ final class DeployCommand {
             LegendHttpServer.useLibrary(library);
         }
         if (models.isEmpty()) {
-            throw new IllegalArgumentException("deploy needs a --model");
+            throw new IllegalArgumentException(command + " needs a --model");
         }
         String deployment = once.get("--deployment");
         if (deployment == null) {
-            throw new IllegalArgumentException("deploy needs --deployment");
+            throw new IllegalArgumentException(command + " needs --deployment");
         }
         return new Asked(models, deployment);
     }
 
     /** A command line, read. */
-    private record Asked(List<String> models, String deployment) {
+    record Asked(List<String> models, String deployment) {
     }
 }

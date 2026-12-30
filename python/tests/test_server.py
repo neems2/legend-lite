@@ -148,6 +148,14 @@ class WhatIsAsked(unittest.TestCase):
             json.loads(request), {"model": "the model", "query": tree, "runtime": "t::RT", "format": "json"}
         )
 
+    def test_the_rights_a_deployment_needs_are_asked_with_nobodys_ticket(self):
+        listed = {"says": "none", "accounts": []}
+        self.answers = [(200, listed)]
+        self.assertEqual(ll.rights("the model", "t::D", server=self.lite), listed)
+        ((_, path, nobody, request),) = self.asked
+        self.assertEqual([path, nobody], ["/api/lite/v1/deployment/rights", None])
+        self.assertEqual(json.loads(request), {"model": "the model", "deployment": "t::D"})
+
     def test_a_load_sends_its_file_then_itself_each_with_a_ticket_of_its_own(self):
         row = {"dataset": "TRADE", "batch": 1}
         self.answers = [

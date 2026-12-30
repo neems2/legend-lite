@@ -935,6 +935,18 @@ class HistoryPlannerTest {
         }
     }
 
+    /** What a batch says of itself is read by its ingest, so once the ingest is known to be one that the deployment lands. */
+    @Test
+    void aLoadThatSaysSomethingOfItselfIsFirstOneOfWhatItsDeploymentLands() {
+        ModelContext ctx = model(appended(TRADES) + "\nIngest t::Elsewhere Delta<CSV> writeMode=AppendOnly [ " + TRADES + " ]",
+                "t::Trades", "t::File");
+        for (String ingest : List.of("t::Other", "t::Elsewhere")) {
+            assertEquals("the deployment t::D lands no dataset of " + ingest, assertThrows(IllegalArgumentException.class,
+                    () -> HistoryPlanner.load(ctx, "t::D", new DeploymentCommand.Load(ingest, Map.of("TRADES", List.of(file("a.csv", "a"))),
+                            Map.of(), Set.of(), null, com.legend.json.Json.parseObject("{\"day\": \"2026-12-24\"}")))).getMessage());
+        }
+    }
+
     /** The plan is data alone, the same for the same delivery, its files named by their digests: its request id, where
      *  the caller gives none, is theirs. */
     @Test

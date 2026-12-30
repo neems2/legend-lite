@@ -74,6 +74,7 @@
 # own_corpus.rejected:src/test/java/com/legend/planner/DatedClassTest.java 1 -> 2 (2026-12-29, docs/designs/2026-12-29-lite-reads-a-product-as-it-is-deployed.md): its model of classes over a data product, whose ###Lakehouse ingests, Deployment and ###DataProduct are lite's own declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse), and whose access point's function is a %s the test fills
 # own_corpus.rejected:src/test/java/com/legend/compiler/spec/DeployedProductByEditionTest.java and DeployedViewByEditionTest.java 0 -> 1 each, two new test files (2026-12-29, docs/designs/2026-12-28-who-makes-and-who-loads.md): the one model of each, whose ###Lakehouse ingests, Deployment and ###DataProduct are lite's own declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse), its parts each a %s the test fills
 # own_corpus.rejected:src/test/java/com/legend/exec/HistoryViews.java 0 -> 1 (2026-12-29, the same page): its model of a class over a view that gained a column, whose store includes ###Lakehouse ingests, lite's own declared grammar, and whose function's body is a %s the test fills
+# own_corpus.rejected:src/test/java/com/legend/planner/NeededRightsTest.java 0 -> 1, src/test/java/com/legend/server/RightsCommandTest.java 0 -> 1 and src/test/java/com/legend/exec/AccountRightsPostgresTest.java 0 -> 1, three new test files (2026-12-30, point 6 of docs/designs/2026-12-28-who-makes-and-who-loads.md, signed by the user on 2026-12-28, the rights that each account of a deployment needs): each its one model, ###Lakehouse ingests and Deployments, lite's own declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)
 mutation.deck	950
 
 own_corpus.matched:src/test/java/com/legend/AssertVerdictSpliceTest.java	17
@@ -412,11 +413,13 @@ own_corpus.matched:src/test/java/com/legend/integration/IsDistinctByTreeIntegrat
 
 own_corpus.matched:src/test/java/com/legend/integration/JoinedTablesAtADateTest.java	16
 
+own_corpus.matched:src/test/java/com/legend/integration/JsonM2MChainIntegrationTest.java	9
+
 own_corpus.matched:src/test/java/com/legend/integration/JsonM2MIntegrationTest.java	103
 
 own_corpus.matched:src/test/java/com/legend/integration/JsonMappingIntegrationTest.java	44
 
-own_corpus.matched:src/test/java/com/legend/integration/LegendLiteGapTest.java	25
+own_corpus.matched:src/test/java/com/legend/integration/LegendLiteGapTest.java	27
 
 own_corpus.matched:src/test/java/com/legend/integration/LetSharingTest.java	5
 
@@ -594,6 +597,8 @@ own_corpus.matched:src/test/java/com/legend/lowering/QuotedColumnNameTest.java	3
 
 own_corpus.matched:src/test/java/com/legend/lowering/ReadThroughExecuteValuesTest.java	5
 
+own_corpus.matched:src/test/java/com/legend/lowering/ScaleCostsDuckDbTest.java	4
+
 own_corpus.matched:src/test/java/com/legend/lowering/TdsTemporalCellTest.java	3
 
 own_corpus.matched:src/test/java/com/legend/model/ConnectionWireTest.java	3
@@ -738,7 +743,7 @@ own_corpus.matched:src/test/java/com/legend/protocol/ModelReaderRoundTripTest.ja
 
 own_corpus.matched:src/test/java/com/legend/protocol/OlderModelShapesTest.java	7
 
-own_corpus.matched:src/test/java/com/legend/protocol/OnePassReaderTest.java	4
+own_corpus.matched:src/test/java/com/legend/protocol/OnePassReaderTest.java	6
 
 own_corpus.matched:src/test/java/com/legend/protocol/PrintedFormsReadTest.java	14
 
@@ -752,7 +757,7 @@ own_corpus.matched:src/test/java/com/legend/resolver/ChainTypeDispatchTest.java	
 
 own_corpus.matched:src/test/java/com/legend/resolver/ClassSourceTest.java	11
 
-own_corpus.matched:src/test/java/com/legend/resolver/JsonSourceFrameArrayTextTest.java	1
+own_corpus.matched:src/test/java/com/legend/resolver/JsonSourceFrameArrayTextTest.java	2
 
 own_corpus.matched:src/test/java/com/legend/resolver/NavigationDepthTest.java	13
 
@@ -1016,6 +1021,8 @@ own_corpus.rejected:src/test/java/com/legend/edge/UpstreamTiesTest.java	3
 
 own_corpus.rejected:src/test/java/com/legend/equalitymeasure/EqualityMeasure.java	1
 
+own_corpus.rejected:src/test/java/com/legend/exec/AccountRightsPostgresTest.java	1
+
 own_corpus.rejected:src/test/java/com/legend/exec/DataSourceServersTest.java	2
 
 own_corpus.rejected:src/test/java/com/legend/exec/DatabaseSettingsH2Test.java	1
@@ -1246,6 +1253,8 @@ own_corpus.rejected:src/test/java/com/legend/planner/IsNumericProbeTest.java	1
 
 own_corpus.rejected:src/test/java/com/legend/planner/KeptBaseTest.java	1
 
+own_corpus.rejected:src/test/java/com/legend/planner/NeededRightsTest.java	1
+
 own_corpus.rejected:src/test/java/com/legend/planner/OnlyLoadedTablesTest.java	1
 
 own_corpus.rejected:src/test/java/com/legend/planner/PlanMakerTest.java	1
@@ -1321,6 +1330,8 @@ own_corpus.rejected:src/test/java/com/legend/server/PostgresArmTest.java	2
 own_corpus.rejected:src/test/java/com/legend/server/PureLspServerTest.java	2
 
 own_corpus.rejected:src/test/java/com/legend/server/PureV1ApiTest.java	2
+
+own_corpus.rejected:src/test/java/com/legend/server/RightsCommandTest.java	1
 
 own_corpus.rejected:src/test/java/com/legend/server/ServerSourceFenceTest.java	1
 
