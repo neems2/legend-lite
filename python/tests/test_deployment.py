@@ -14,6 +14,7 @@ import unittest
 from pathlib import Path
 
 import duckdb
+
 import legend_lite as ll
 from legend_lite import _planned, _runs, compiler
 
