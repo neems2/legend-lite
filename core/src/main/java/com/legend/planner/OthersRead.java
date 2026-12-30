@@ -81,10 +81,8 @@ record OthersRead(String accessPoint, String deployment, String schema) {
     /** What refuses the deploy of {@code reader}, an access point that reads it, where its product says that it stands on
      *  that: no one team's model has to have the whole circle. */
     SqlSelect closes(String reader) {
-        SqlExpr stands = new SqlExpr.Exists(InSteps.select(theirs(), InSteps.and(
-                RefreshedView.ANOTHER, EqSame.ofThePlansOwn(InSteps.column("o", "access_point"), InSteps.text(reader))), List.of(InSteps.one())));
         return InSteps.select(new SqlSource.Dual(), null, List.of(InSteps.value("refused", SqlType.Scalar.VARCHAR,
-                new SqlExpr.Case(List.of(new SqlExpr.Case.When(stands, raised(RaiseKind.PRODUCT_CIRCLE, reader, accessPoint))),
+                new SqlExpr.Case(List.of(new SqlExpr.Case.When(standsOn(reader), raised(RaiseKind.PRODUCT_CIRCLE, reader, accessPoint))),
                         null, SqlExpr.Reason.RAISE))));
     }
 
@@ -226,17 +224,28 @@ record OthersRead(String accessPoint, String deployment, String schema) {
     }
 
     /** Why nothing lands: two views of this refresh, one of which may stand on the other, were read as it was in two states. */
-    Stream<SqlExpr.Case.When> refused(String ingest) {
+    SqlExpr.Case.When refused(String ingest) {
+        return new SqlExpr.Case.When(moved(), raised(RaiseKind.PRODUCT_MOVED, accessPoint, ingest));
+    }
+
+    /** {@link #refused} where what moved it is this refresh, by {@code shared}, an access point of this team that it stands on:
+     *  it would again each time. */
+    SqlExpr.Case.When movedWith(String shared, String ingest) {
+        return new SqlExpr.Case.When(InSteps.and(moved(), standsOn(shared)), raised(RaiseKind.PRODUCT_STANDS_ON, accessPoint, shared,
+                ingest));
+    }
+
+    private SqlExpr standsOn(String another) {
+        return new SqlExpr.Exists(InSteps.select(theirs(), InSteps.and(RefreshedView.ANOTHER, EqSame.ofThePlansOwn(InSteps.column("o",
+                "access_point"), InSteps.text(another))), List.of(InSteps.one())));
+    }
+
+    private SqlExpr moved() {
         SqlExpr other = InSteps.and(InSteps.and(its("q"), its("p")), InSteps.or(InSteps.not(EqSame.ofThePlansOwn(InSteps.column(
                 "q", "number"), InSteps.column("p", "number"))), InSteps.not(EqSame.ofThePlansOwn(InSteps.column("q", "digest"),
                         InSteps.column("p", "digest")))));
-        return Stream.of(when(InSteps.cross(InSteps.read(READ, "q"), InSteps.read(READ, "p")), other, RaiseKind.PRODUCT_MOVED,
-                        accessPoint, ingest));
-    }
-
-    private static SqlExpr.Case.When when(SqlSource from, SqlExpr where, RaiseKind kind, String... facts) {
-        return new SqlExpr.Case.When(new SqlExpr.Exists(InSteps.select(from, where, List.of(InSteps.one()))), raised(kind,
-                facts));
+        return new SqlExpr.Exists(InSteps.select(InSteps.cross(InSteps.read(READ, "q"), InSteps.read(READ, "p")), other, List.of(
+                InSteps.one())));
     }
 
     private static SqlExpr raised(RaiseKind kind, String... facts) {

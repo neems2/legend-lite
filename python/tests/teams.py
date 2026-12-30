@@ -169,6 +169,21 @@ Database {o}{t}::DB ( )
 RelationalDatabaseConnection {o}{t}::Db {{ store: {o}{t}::DB; {c} }}
 """
 
+# one of two teams that read each other, with nothing in a circle: its views, and its access points
+OF_TWO = """
+###Lakehouse
+Ingest {o}{t}::Feed Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned datasetGroup={g}
+[ {n}_ROWS( ID: Varchar(20)[1] ) pk=[ ID ]; ]
+Ingest {o}{t}::Views datasetGroup={g} [ {views} ]
+Deployment {o}{t}::Round {{ deploys: [ {o}{t}::Feed, {o}{t}::Views, {o}{t}::Out ]; history: {o}{t}::Db; }}
+###DataProduct
+DataProduct {o}{t}::Out {{ accessPoints: [ tables ('Its tables') [ {points} ] ] }}
+###Relational
+Database {o}{t}::DB ( )
+###Connection
+RelationalDatabaseConnection {o}{t}::Db {{ store: {o}{t}::DB; {c} }}
+"""
+
 
 class Teams(unittest.TestCase):
     """The story. A database says how each team signs in (``session``) and how one gives another its product (``give``)."""
@@ -585,3 +600,71 @@ class Teams(unittest.TestCase):
             desk, f"|#P{{{self.own}desk::Out.held}}#", f"{self.own}desk::Round", **self.session("desk")
         )
         self.assertEqual(sorted(row["ID"] for row in still), ["a", "b"])
+
+    def of_two(self, team, views, points):
+        """``team``'s part, each view and access point of what its text reads: a feed, a view or an access point, by its path."""
+        name = f"{team.upper()}_ROWS"
+
+        def read(of):
+            each = [
+                f"#P{{{self.own}{path}}}#" if "::Out." in path else f"#I{{{self.own}{path}}}#->latest()" for path in of
+            ]
+            first, *more = (f"{rows}->select(~[ID])" for rows in each)
+            return first + "".join(f"->concatenate({rows})" for rows in more) + "->distinct()"
+
+        return OF_TWO.format(
+            o=self.own,
+            t=team,
+            n=name.removesuffix("_ROWS"),
+            g=self.schemas[team[0]],
+            c=self.connection(),
+            views=" ".join(f"{k}( |{read(of)} ) pk=[ ID ] writeMode=BatchMilestoned;" for k, of in views.items()),
+            points=", ".join(f"{p}: LH(|{read(of)})" for p, of in points.items()),
+        )
+
+    def test_a_refresh_by_a_text_older_than_what_the_other_team_deployed(self):
+        """The desk has come to read a view of RISK's, and RISK's model does not say so yet."""
+        feeds = {team: f"{team}::Feed.{team.upper()}_ROWS" for team in ("desk", "risk")}
+        for theirs, stuck in (([feeds["risk"]], False), ([feeds["risk"], "desk::Out.other"], True)):
+            with self.subTest(stuck=stuck):
+                views = {"FIRST": ["desk::Out.one"], "OWN": theirs, "THIRD": ["desk::Out.other"]}
+                risk = self.of_two("risk", views, {"own": ["risk::Views.OWN"]})
+                kept = {"HELD": [feeds["desk"]]}
+                points = {"one": [feeds["desk"]], "other": [feeds["desk"]]}
+                older = risk + self.of_two("desk", kept, points)
+                newer = risk + self.of_two("desk", kept, points | {"one": [feeds["desk"], "risk::Out.own"]})
+                given = {
+                    "desk": ("risk", ["one", "one_refreshed", "other", "other_refreshed"]),
+                    "risk": ("desk", ["own", "own_refreshed"]),
+                }
+
+                def deployed(team, model, given=given):
+                    self.deploy(team, model, "Round")
+                    self.give(team, f"{team}::Out", given[team][1], [], to=given[team][0])
+
+                def loaded(team, *rows, model=older):
+                    self.files += 1
+                    path = self.folder / f"two{self.files}.csv"
+                    path.write_text("\n".join(["ID", *rows, ""]), encoding="utf-8")
+                    its = {f"{team.upper()}_ROWS": path}
+                    ll.load(model, f"{self.own}{team}::Round", f"{self.own}{team}::Feed", its, **self.session(team))
+
+                def refreshed(model):
+                    place = f"{self.own}risk::Round", f"{self.own}risk::Views"
+                    return {row["already_landed"] for row in ll.refresh(model, *place, **self.session("risk"))}
+
+                deployed("desk", older)
+                deployed("risk", older)
+                loaded("desk", "a", "b")
+                loaded("risk", f"x{stuck}")
+                self.assertEqual(refreshed(older), {False})
+                deployed("desk", newer)
+                loaded("risk", f"y{stuck}")
+                if stuck:
+                    words = ["@desk::Out.one stands on @risk::Out.own as it is deployed", "refresh @risk::Views by a model"]
+                    self.refused(words, refreshed, older)
+                by = newer if stuck else older
+                self.assertEqual(refreshed(by), {False})
+                rows = self.sql("risk", f"SELECT ID FROM {self.schemas['r']}.FIRST WHERE LAKE_OUT_ID = 999999999")
+                self.assertEqual(sorted(row[0] for row in rows), ["a", "b", f"y{stuck}"])
+                self.assertEqual(refreshed(by), {True})

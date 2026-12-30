@@ -88,10 +88,15 @@ two views that read each other, which every database refuses: tests/graphs.py fo
 
 - **Behind** is a number or a digest that differs, not one that is lower: a change of the desk's logic that loads nothing
   counts too. A batch that changed no row does not: the views of one ingest land together, so two teams whose views read each
-  other's would each have been behind for ever.
+  other's would each have been behind for ever. A view that says `OverwriteOnSnapshot` compares nothing, so each of its
+  batches counts: where one of two such views overwrites, both land again at every refresh, with the same rows.
 - **A refresh reads the state in the statement that reads the rows**, and each view's statement asks again for what the views
   before it read, so that the whole refresh is of one state of the others. Where one has moved nothing lands, and the
   refresh runs again by itself, a few times; so does a command that Postgres takes back for a deadlock.
+  What moved it can be this refresh, where the desk has deployed since that it reads a view of RISK's and RISK's model does not
+  say so. The views that read no other team land first, so that such a model mostly goes on working; where one cannot, the
+  refusal says what the desk's product stands on, and that a newer model is needed.
+- **What the state views cost** grows as the products' own do: each names another team's once, whatever it says of it.
 - **What a kept view stands on further back is named without a number**: only its state now is known, not the one RISK read.
 - **A circle** is refused by the deploy that would close it, by what the other products say they stand on, from their deploy on
   and before any refresh: no model has to have it whole. A refresh asks the same, of a text that is not deployed. On Postgres

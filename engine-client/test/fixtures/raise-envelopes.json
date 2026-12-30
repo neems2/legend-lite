@@ -482,7 +482,7 @@
       "name": "a refusal of a statement that reads something else too",
       "message": "function t__desk.trades() does not exist",
       "sqlstate": "42883",
-      "words": "the database refused a statement that reads t::Desk.trades (t__desk.trades) and something else: one of them is not there as this model has it (deploy t::Prod first), or this account may not use it (ask for access to it). The database says: function t__desk.trades() does not exist",
+      "words": "the database refused a statement that reads t::Desk.trades (t__desk.trades) and something else: one of them is not there as this model has it (deploy t::Prod first, and read what its answer says of it), or this account may not use it (ask for access to it). The database says: function t__desk.trades() does not exist",
       "kind": "PRODUCT_AMONG_OTHERS"
     },
     {

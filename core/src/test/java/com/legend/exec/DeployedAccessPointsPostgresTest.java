@@ -350,7 +350,7 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
         refused(view + notThere + "relation \"t__desk.trades\" does not exist", () -> p.query(trades));
         refused(function + notThere + "schema \"t__desk\" does not exist", () -> p.query(at));
         refused("the database refused a statement that reads " + view + " and something else: one of them is not there as this model has it (deploy "
-                + p.deployment() + " first), or this account may not use it (ask for access to it). The database says: ERROR: ",
+                + p.deployment() + " first, and read what its answer says of it), or this account may not use it (ask for access to it). The database says: ERROR: ",
                 () -> p.query("|#P{t::Desk.trades}#->select(~[ID])->concatenate(#I{t::Trades.TRADE}#->latest()->select(~[ID]))"));
         p.deploy();
         assertEquals(List.of("3"), p.query(trades));

@@ -192,6 +192,26 @@ class AnotherTeamsProductTest {
         }
     }
 
+    /** However it is read: a state view names those of the teams before it in turn, so each that named one twice would make
+     *  what a chain of teams costs double with every team. */
+    @Test
+    void aStateViewReadsEachOtherTeamsOnce() {
+        for (String database : List.of(FILE, SERVER, ACCOUNT)) {
+            String its = text(database.replace("%s", "R"), database.replace("%s", "R")).replace("deploys: [ risk::Limits, risk::Product ]",
+                    "deploys: [ risk::Limits, risk::Views, risk::Product ]").replace("theirs: LH(|#P{desk::Book.trades}#->select(~[ID]))",
+                            "theirs: LH(|#P{desk::Book.trades}#->select(~[ID])->concatenate(#P{desk::Book.above(5)}#->select(~[ID]))"
+                                    + "->concatenate(#I{risk::Views.KEPT}#->latest()->select(~[ID])))");
+            String view = statements(AccessPointPlanner.deploy(Compiler.compileModel(its), "risk::On")).stream().map(s -> s.toLowerCase(
+                    Locale.ROOT).replace("\"", "")).filter(s -> s.contains("create or replace view risk__product.theirs_refreshed "))
+                    .findFirst().orElseThrow();
+            for (String other : List.of("trades", "above")) {
+                // Postgres is sent the same text twice, the second for where the first may not take the place of what is there
+                int texts = database.equals(SERVER) ? 2 : 1;
+                assertEquals(1 + texts, view.split("desk__book." + other + "_refreshed ", -1).length, other + " in " + view);
+            }
+        }
+    }
+
     /** Rows kept of it are staged by the statement that asks which state of it they are of. */
     @Test
     void whatIsKeptOfItSaysWhichStateItIsOf() {

@@ -68,7 +68,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -651,18 +653,28 @@ public final class HistoryPlanner {
         List<Landing> ordered = new ArrayList<>();
         List<Integer> follows = new ArrayList<>();
         Set<String> placed = new LinkedHashSet<>();
+        Predicate<String> next = name -> !placed.contains(name) && placed.containsAll(Objects.requireNonNull(
+                after.get(name)));
+        BiConsumer<String, Landing> place = (name, view) -> {
+            placed.add(name);
+            // what two views read of other teams is held to one state, so of those each waits for the one before it
+            follows.add(Stream.concat(Objects.requireNonNull(after.get(name)).stream().map(made::get), view.others().isEmpty()
+                    ? Stream.of() : ordered.stream().filter(l -> !l.others().isEmpty())).mapToInt(l -> ordered.indexOf(l) + 1)
+                    .max().orElse(0));
+            ordered.add(view);
+        };
         while (placed.size() < made.size()) {
             int before = placed.size();
+            // one that reads another team waits for every view that does not: what that team has deployed since may stand on one
             made.forEach((name, view) -> {
-                if (!placed.contains(name) && placed.containsAll(Objects.requireNonNull(after.get(name)))) {
-                    placed.add(name);
-                    // what two views read of other teams is held to one state, so of those each waits for the one before it
-                    follows.add(Stream.concat(Objects.requireNonNull(after.get(name)).stream().map(made::get), view.others()
-                            .isEmpty() ? Stream.of() : ordered.stream().filter(l -> !l.others().isEmpty())).mapToInt(l ->
-                                    ordered.indexOf(l) + 1).max().orElse(0));
-                    ordered.add(view);
+                if (view.others().isEmpty() && next.test(name)) {
+                    place.accept(name, view);
                 }
             });
+            if (placed.size() == before) {
+                made.entrySet().stream().filter(e -> next.test(e.getKey())).findFirst().ifPresent(e -> place.accept(e.getKey(), e
+                        .getValue()));
+            }
             if (placed.size() == before) {
                 throw new IllegalStateException("the views of " + ingest + " read each other in a loop, which is refused"
                         + " before they are landed: " + after);
@@ -698,7 +710,8 @@ public final class HistoryPlanner {
         }
         Asked.Refresh refresh = new Asked.Refresh(deployment, ingest, ordered, follows, BatchDocument.of(ctx, ingest, attributes,
                 "a refresh"), barrier, ignored, List.copyOf(reads.held.values()), List.copyOf(reads.read.values()), others(ctx,
-                        deployment, ordered));
+                        deployment, ordered), ordered.stream().filter(l -> !l.others().isEmpty()).count() < 2 ? Map.of()
+                                : AccessPointPlanner.over(ctx, deployment, ingest));
         return switch (on) {
             case LandingInSteps steps -> new InSteps(refresh, steps, dialect, target);
             case LandingInOneText text -> new InOneText(refresh, text, dialect, target, names);
@@ -1999,10 +2012,11 @@ public final class HistoryPlanner {
          *  landings} it is to follow. {@code held}: the other ingests they read,
          *  each one's last batch held for the whole refresh. {@code barrier}: what is asked before any lands, or null where
          *  the ingest has none or the refresh {@code ignoresItsBarrier}. {@code read}: the tables they read beside the views';
-         *  {@code others}: what is asked first of what they read of other teams. */
+         *  {@code others}: what is asked first of what they read of other teams. {@code shared}: the views each access point of
+         *  this team stands on, where another team that a view reads may stand on it. */
         record Refresh(String deployment, String ingest, List<Landing> landings, List<Integer> after, @Nullable BatchDocument document,
-                @Nullable IngestBarrier barrier, boolean ignoresItsBarrier, List<Held> held, List<Kept> read, List<SqlSelect> others)
-                implements Asked {
+                @Nullable IngestBarrier barrier, boolean ignoresItsBarrier, List<Held> held, List<Kept> read, List<SqlSelect> others,
+                Map<String, Set<String>> shared) implements Asked {
         }
     }
 
@@ -2144,8 +2158,18 @@ public final class HistoryPlanner {
             List<OthersRead> others = askedOf(l);
             if (!others.isEmpty()) {
                 OthersRead.kept(l.name(), table, others).forEach(this::write);
-                refuse(others.stream().flatMap(o -> o.refused(ingest)).toList());
+                refuse(Stream.concat(others.stream().flatMap(o -> landedSince(l, o).map(shared -> o.movedWith(shared, ingest))), others
+                        .stream().map(o -> o.refused(ingest))).toList());
             }
+        }
+
+        /** This team's access points over a view that landed after {@code other} was read first: its model did not say that
+         *  {@code other} stands on one, or that view had come before. */
+        private Stream<String> landedSince(Landing l, OthersRead other) {
+            Set<String> since = landings.subList(0, landings.indexOf(l)).stream().dropWhile(before -> !before.others().contains(other))
+                    .skip(1).map(Landing::name).collect(Collectors.toCollection(LinkedHashSet::new));
+            return asked instanceof Asked.Refresh r ? r.shared().entrySet().stream().filter(e -> e.getValue().stream().anyMatch(
+                    since::contains)).map(Map.Entry::getKey) : Stream.of();
         }
 
         /** The state of what is asked for as {@code l}'s rows are read: what they are read from of other teams, and what the views
