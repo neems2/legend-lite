@@ -170,6 +170,8 @@ export interface ProjectReading {
   tables(model: string): Promise<readonly ProjectTable[]>;
   /** The properties of the class `objects` reads (`t::Order.all()`) that `mapping` maps, its queries run on `runtime`. */
   mapped(model: string, mapping: string, runtime: string, objects: Lambda): Promise<readonly string[]>;
+  /** The deployments `query`, which says no place, may be run on through `mapping`: those of the data products it reads. */
+  places(model: string, mapping: string, query: Lambda): Promise<readonly string[]>;
 }
 
 /** Where queries are planned and run, and where data comes in. */

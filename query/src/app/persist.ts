@@ -65,6 +65,10 @@ export function contextOf(project: LoadedProject, q: Query): QueryContext {
   const { dataSpaces, dataProducts } = project.graph;
   const context = readContext(q, (path) => dataSpaces.get(path), (path) => dataProducts.get(path));
   if ('table' in context) throw new Error(`the query reads ${tableSaid(context.table)}, a table with no model: open it in DataCube`);
+  if ('unplaced' in context) {
+    const { path, context: key } = context.unplaced.dataSpace;
+    throw new Error(`the query's data space ${path} has no runtime for its execution context '${key}': it runs where the data products it reads are deployed, and Query runs on a runtime: open it in DataCube`);
+  }
   return context;
 }
 

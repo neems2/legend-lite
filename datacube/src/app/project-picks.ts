@@ -3,9 +3,9 @@
 
 import { SNAPSHOT } from '../../../depot-client/src/wire.ts';
 import { lambda } from '../../../pure-protocol/src/index.ts';
-import { tableSaid, type TableRef } from '../../../query-store/src/context.ts';
-import { deploymentFor, modelShelf, tableShelf } from '../project-sources.ts';
+import { deploymentFor, deploymentsOf, modelShelf, tableShelf } from '../project-sources.ts';
 import { whereRuns } from '../roads.ts';
+import { unplacedSaid, type Unplaced } from '../saved-queries.ts';
 import { deploymentSection, projectSection, type ProjectSection } from '../ui/project-sections.ts';
 import type { PickerParts, pickSource } from '../ui/source-picker.ts';
 import { deploymentAsks } from './deployment-asks.ts';
@@ -52,7 +52,9 @@ export function projectPick<T>(kind: 'models' | 'tables', services: Services,
     shelf: async (project) => {
       const { text, elements } = await read(projects.get(project)!);
       const runs = whereRuns(elements, reading.roads);
-      return kind === 'models' ? modelShelf(elements, (...of) => model.mapped(text, ...of), runs) : tableShelf(elements, await model.tables(text), runs);
+      return kind === 'models'
+        ? modelShelf(elements, { mapped: (...of) => model.mapped(text, ...of), places: (...of) => model.places(text, ...of) }, runs)
+        : tableShelf(elements, await model.tables(text), runs);
     },
     open: async (project, place, offer, values) => {
       const { query, executionContext } = await offer.read(values, (text) => reading.parse(text));
@@ -68,18 +70,21 @@ export function projectPick<T>(kind: 'models' | 'tables', services: Services,
   });
 }
 
-/** The deployment the query `name` reads `table` on: the one that loads it and opens here, or of several the person's choice, asked in
+/** The deployment the query `name` runs on over `read`: the one that has it and opens here, or of several the person's choice, asked in
  *  the picker's `window` (handed in: imported here, it would leave the page's first chunk for one of its own), each with
  *  where it runs. */
-export async function deploymentPick(window: typeof pickSource, name: string, table: TableRef, reading: QueryReading, model: string): Promise<string> {
-  const said = tableSaid(table);
-  return deploymentFor(table, await reading.project!.tables(model), async (on) => {
+export async function deploymentPick(window: typeof pickSource, name: string, read: Unplaced, reading: QueryReading, model: string): Promise<string> {
+  const said = unplacedSaid(read);
+  const project = reading.project!;
+  const all = 'query' in read ? await project.places(model, read.mapping, read.query) : deploymentsOf(read, await project.tables(model));
+  if (all.length === 0) throw new Error(`${said} names no runtime, and “${name}” reads no data product through it: nothing says where it runs`);
+  return deploymentFor(said, all, async (on) => {
     const runs = whereRuns(await reading.elements(model), reading.roads);
     const opens = on.filter((id) => runs(id).why === undefined);
     if (opens.length === 1) return opens[0]!;
     if (opens.length === 0) throw new Error(`${said} cannot be read: ${on.map((id) => `${id}: ${runs(id).why}`).join('; ')}`);
     return window<string>(document, {
-      purpose: 'open', reason: `“${name}” reads ${said}, which ${on.length} deployments load.`,
+      purpose: 'open', reason: `“${name}” reads ${said}, which ${on.length} deployments ${'query' in read ? 'have the data of' : 'load'}.`,
       sections: { tables: () => Promise.resolve((p) => deploymentSection(p, said, on.map((id) => ({ id, ...runs(id) })))) },
     });
   });

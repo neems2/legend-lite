@@ -1499,6 +1499,14 @@ public final class PlanMaker {
                 : DeploymentPlanner.placeOf(query.context(), () -> ProductStatements.products(query));
     }
 
+    /** The deployments that a query which says no place may be run on, by the data products it reads: whoever asks it picks one where
+     *  they are in more than one database. None where it reads none; refused by name as {@link #runtimeOf} refuses it. */
+    public static List<String> placesOf(TypedQuery query) {
+        java.util.SequencedSet<String> products = ProductStatements.products(query);
+        return products.isEmpty() ? List.of() : DeploymentPlanner.placesOf(query.context(), products).stream().map(
+                com.legend.protocol.Protocol.PDeployment::qualifiedName).toList();
+    }
+
     /** The one runtime {@code query}'s {@code from()}s name; null where they name none, and refused where they name several. */
     static @Nullable String namedBy(TypedQuery query) {
         Set<String> named = new java.util.TreeSet<>();

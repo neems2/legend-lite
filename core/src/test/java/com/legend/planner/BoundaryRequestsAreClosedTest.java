@@ -166,6 +166,8 @@ class BoundaryRequestsAreClosedTest {
                 new Case("deephaven mapped", json -> planner.Boundary.deephaven("mapped", json), obj("model", TABLES
                         + PERSON, "lambda", com.legend.parser.SpecParser.lambdaJson("|x::Person.all()", false),
                         "mapping", "x::M", "runtime", "x::RT")),
+                new Case("deephaven places", json -> planner.Boundary.deephaven("places", json), obj("model", TABLES,
+                        "lambda", com.legend.parser.SpecParser.lambdaJson("|1", false))),
                 new Case("deephaven asksWho", json -> planner.Boundary.deephaven("asksWho", json), obj("model", TABLES,
                         "lambda", com.legend.parser.SpecParser.lambdaJson("|currentUserId()", false), "runtime",
                         "x::RT")));

@@ -126,6 +126,11 @@ class AskedThroughADataSpaceTest {
                 + " desk::Test: which one it runs on is the caller's to say";
         refused(which, two, TRADES + "->from(desk::Space)");
         refused(which, two, "|#P{desk::Book.trades}#");
+        // who asks is told them all, of a class's objects as of rows
+        for (String each : List.of("|#P{desk::Book.trades}#", TRADES + "->withMapping(desk::Map)", "|desk::Trade.all()->withMapping(desk::Map)")) {
+            assertEquals(List.of("desk::On", "desk::Test"), PlanMaker.placesOf(Compiler.query(two, each)), each);
+        }
+        assertEquals(List.of(), PlanMaker.placesOf(Compiler.query(two, TRADES + "->withMapping(desk::Held)")));
         // risk's is on one of the two alone, so a query on both runs there
         assertEquals("desk::On", Compiler.query(two, "|#P{desk::Book.trades}#->select(~[ID])->concatenate(#P{risk::Product.limits}#"
                 + "->select(~[ID]))").runtime(null));

@@ -110,8 +110,10 @@ function versionDates(elements: readonly ClassElement[], cls: string): readonly 
 /** The models: a place each data space's execution context, offering the classes its mapping maps. A class opens on the
  *  properties of it that are mapped, which `mapped`, the compiler, answers of its objects' query for a mapping whose
  *  queries run on a runtime: a query that read another would be refused. */
-export function modelShelf(elements: readonly unknown[],
-  mapped: (mapping: string, runtime: string, objects: Lambda) => Promise<readonly string[]>, runs: Runs = () => ({})): Shelf {
+export async function modelShelf(elements: readonly unknown[], compiler: {
+  readonly mapped: (mapping: string, runtime: string, objects: Lambda) => Promise<readonly string[]>;
+  readonly places: (mapping: string, objects: Lambda) => Promise<readonly string[]>;
+}, runs: Runs = () => ({})): Promise<Shelf> {
   const all = elements as readonly ProjectElement[];
   const found = (type: string) => {
     const byPath = new Map(all.filter((e) => e._type === type).map((e) => [pathOf(e), e]));
@@ -121,17 +123,38 @@ export function modelShelf(elements: readonly unknown[],
   const contexts = all.filter((e) => e._type === 'dataSpace').flatMap((space) => (space.executionContexts ?? []).map((context) => ({
     id: `${pathOf(space)} ${context.name}`, space, context,
   })));
+  /** The class `path`'s objects, on the dates given, else the latest. */
+  const objectsOf = (path: string, dates: readonly ValueSpecification[] = versionDates(all, path).map(() => lit.latestDate())): Lambda =>
+    lambda([], fn('getAll', element(path), ...dates));
+  /** Where a context that names no runtime runs: where the data products are deployed that its classes read. */
+  const deployed = async (context: (typeof contexts)[number]['context']): Promise<ReturnType<Runs>> => {
+    let why = 'it names no runtime';
+    try {
+      const mapping = contextMapping(context, model.dataProduct);
+      for (const path of mapping === undefined ? [] : mappedClasses(mapping, model)) {
+        const on = (await compiler.places(mapping!, objectsOf(path))).map((id) => ({ id, ...runs(id) }));
+        const opens = on.filter((at) => at.why === undefined);
+        if (opens.length > 0) return opens.length === 1 && opens[0]!.on !== undefined ? { on: opens[0]!.on } : {};
+        if (on.length > 0) why = on.map((at) => `${at.id}: ${at.why}`).join('; ');
+      }
+    } catch (e) {
+      why = e instanceof Error ? e.message : String(e);
+    }
+    return { why };
+  };
+  const places: Place[] = [];
+  for (const { id, space, context } of contexts) {
+    const at = context.defaultRuntime ? runs(context.defaultRuntime.path) : await deployed(context);
+    places.push({ id, title: titled(`${space.title ?? pathOf(space)}: ${(context as { title?: string }).title ?? context.name}`, at),
+      ...(at.why === undefined ? {} : { why: at.why }) });
+  }
   return {
-    places: contexts.map(({ id, space, context }) => {
-      const at = context.defaultRuntime ? runs(context.defaultRuntime.path) : { why: 'it names no runtime' };
-      return { id, title: titled(`${space.title ?? pathOf(space)}: ${(context as { title?: string }).title ?? context.name}`, at),
-        ...(at.why === undefined ? {} : { why: at.why }) };
-    }),
+    places,
     at: (place) => {
       const at = contexts.find((c) => c.id === place);
       const mapping = at && contextMapping(at.context, model.dataProduct);
       const runtime = at?.context.defaultRuntime?.path;
-      if (!at || mapping === undefined || runtime === undefined) return [];
+      if (!at || mapping === undefined) return [];
       const executionContext: QueryExecutionContext = {
         _type: 'dataSpaceExecutionContext', dataSpacePath: pathOf(at.space), executionKey: at.context.name,
       };
@@ -141,7 +164,10 @@ export function modelShelf(elements: readonly unknown[],
           name: className(path), of: path.slice(0, -className(path).length - 2), kind: 'class' as const, asks,
           read: async (values, parse) => {
             const dates = await Promise.all(asks.map((a, i) => valueOf(a, values[i]!, parse)));
-            const read = await mapped(mapping, runtime, lambda([], fn('getAll', element(path), ...dates)));
+            const objects = objectsOf(path, dates);
+            const on = runtime ?? (await compiler.places(mapping, objects))[0];
+            if (on === undefined) throw new Error(`${pathOf(at.space)} names no runtime for '${at.context.name}', and ${path} reads no data product through ${mapping}: nothing says where it runs`);
+            const read = await compiler.mapped(mapping, on, objects);
             const shown = classProperties(all, path, true).shown.filter((p) => read.includes(p));
             if (shown.length === 0) throw new Error(`${mapping} maps no property of ${path} a grid can show`);
             return { query: classRelation(path, shown, undefined, dates), executionContext };
@@ -179,13 +205,18 @@ export function tableShelf(elements: readonly unknown[], tables: readonly Projec
   };
 }
 
-/** The deployment a query over `table` runs on: the one that loads it, or the one `choose` answers where several do. */
-export async function deploymentFor(table: TableRef, tables: readonly ProjectTable[],
-  choose: (on: readonly string[]) => Promise<string | undefined>): Promise<string> {
+/** The deployments `table` is read on: those that load it. */
+export function deploymentsOf(table: TableRef, tables: readonly ProjectTable[]): readonly string[] {
   const found = tables.find((t) => t.of === table.of && t.name === table.name && t.accessPoint === table.accessPoint);
   if (found === undefined) throw new Error(`its project has no ${tableSaid(table).slice('the '.length)}`);
   if (found.on.length === 0) throw new Error(`${tableSaid(table)} cannot be read: ${found.why}`);
-  const on = found.on.length === 1 ? found.on[0] : await choose(found.on);
-  if (on === undefined) throw new Error(`no deployment was chosen to read ${tableSaid(table)} on`);
-  return on;
+  return found.on;
+}
+
+/** The deployment a query over `said` runs on: the one it is read on, or the one `choose` answers where there are several. */
+export async function deploymentFor(said: string, on: readonly string[],
+  choose: (on: readonly string[]) => Promise<string | undefined>): Promise<string> {
+  const one = on.length === 1 ? on[0] : await choose(on);
+  if (one === undefined) throw new Error(`no deployment was chosen to read ${said} on`);
+  return one;
 }

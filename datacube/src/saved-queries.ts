@@ -28,7 +28,7 @@ import {
   bindVariables, findAll, fn, isLambda, lambda, transform, type BoundValue, type ColSpec, type Lambda, type ValueSpecification,
 } from '../../pure-protocol/src/index.ts';
 import {
-  contextOf as readContext, projectOf, tableSaid, type QueryContext, type TableContext, type TableRef,
+  contextOf as readContext, projectOf, tableSaid, type QueryContext, type TableContext, type TableRef, type UnplacedContext,
 } from '../../query-store/src/context.ts';
 import type { Query } from '../../query-store/src/wire.ts';
 import type { ModelOptions } from './planner.ts';
@@ -65,7 +65,7 @@ export function enumerationsOf(elements: readonly ModelElement[]): ReadonlySet<s
 export function contextOf(
   q: Pick<Query, 'executionContext' | 'groupId' | 'artifactId' | 'versionId'>,
   elements: readonly ModelElement[],
-): QueryContext | TableContext {
+): QueryContext | UnplacedContext | TableContext {
   return readContext(q, (path) => elements.find((e) => e._type === 'dataSpace' && pathOf(e) === path),
     (path) => elements.find((e) => e._type === 'dataProduct' && pathOf(e) === path));
 }
@@ -154,12 +154,19 @@ export interface SavedQueryRead {
   readonly deployment?: string;
 }
 
-/** The deployment a query over a table runs on, as its reader says it. */
-export type DeploymentOf = (table: TableRef) => Promise<string>;
+/** What a query reads that names no place of its own: a table, or classes through the mapping of a data space whose context names
+ *  no runtime, where the data products behind them are deployed. */
+export type Unplaced = TableRef | (UnplacedContext['unplaced'] & { readonly query: Lambda });
 
-/** A host that reads no deployment: a query over a table is refused by name. */
-const noDeployment: DeploymentOf = (table) =>
-  Promise.reject(new Error(`the query reads ${tableSaid(table)}, which is read on a deployment that loads it: this host reads none`));
+/** What `read` is, as a refusal or a question names it. */
+export const unplacedSaid = (read: Unplaced): string => ('query' in read ? `the data space ${read.dataSpace.path}` : tableSaid(read));
+
+/** The deployment a query over such a one runs on, as its reader says it. */
+export type DeploymentOf = (read: Unplaced) => Promise<string>;
+
+/** A host that reads no deployment: such a query is refused by name. */
+const noDeployment: DeploymentOf = (read) =>
+  Promise.reject(new Error(`the query reads ${unplacedSaid(read)}, which is read on a deployment${'query' in read ? '' : ' that loads it'}: this host reads none`));
 
 /** A data space a saved query runs through: its path and title, the context the query runs on, and every context it
  *  has, each by its name and title, in the order the model declares them. */
@@ -210,18 +217,22 @@ export async function savedQueryRead(
     const deployment = await deploymentOf(context.table);
     return { runtime: deployment, how: { enumerations }, source, deployment };
   }
-  // its rows its project's own (C5): a host that plans and runs them reads them there, never its own tables (F28)
-  const how: ModelOptions = { mapping: context.mapping, enumerations, project: true };
-  const space = context.dataSpace === undefined ? undefined
-    : elements.find((e) => e._type === 'dataSpace' && pathOf(e) === context.dataSpace!.path);
-  const dataSpace: DataSpaceRead | undefined = context.dataSpace === undefined || space === undefined ? undefined : {
-    path: context.dataSpace.path,
-    title: space.title ?? context.dataSpace.path,
-    context: context.dataSpace.context,
-    defaultContext: space.defaultExecutionContext ?? context.dataSpace.context,
+  const { mapping, dataSpace: through } = 'unplaced' in context ? context.unplaced : context;
+  const space = through === undefined ? undefined : elements.find((e) => e._type === 'dataSpace' && pathOf(e) === through.path);
+  const dataSpace: DataSpaceRead | undefined = through === undefined || space === undefined ? undefined : {
+    path: through.path,
+    title: space.title ?? through.path,
+    context: through.context,
+    defaultContext: space.defaultExecutionContext ?? through.context,
     contexts: (space.executionContexts ?? []).map((c) => ({ name: c.name, title: c.title ?? c.name })),
   };
-  return { runtime: context.runtime, how, source, ...(dataSpace ? { dataSpace } : {}) };
+  const said = dataSpace ? { dataSpace } : {};
+  if ('unplaced' in context) {
+    const deployment = await deploymentOf({ ...context.unplaced, query: lambda([], source) });
+    return { runtime: deployment, how: { mapping, enumerations }, source, deployment, ...said };
+  }
+  // its rows its project's own (C5): a host that plans and runs them reads them there, never its own tables (F28)
+  return { runtime: context.runtime, how: { mapping, enumerations, project: true }, source, ...said };
 }
 
 /** Rule 4 of a saved query (savedQueryOpened), by the compiler (`typer`): an enumeration column read as its value's

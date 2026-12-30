@@ -54,6 +54,12 @@ export interface QueryContext {
   readonly dataSpace?: { readonly path: string; readonly context: string };
 }
 
+/** What a saved query asks through a data space whose context names no runtime: it runs where the data products it reads are
+ *  deployed, which its record does not name. */
+export interface UnplacedContext {
+  readonly unplaced: { readonly mapping: string; readonly dataSpace: { readonly path: string; readonly context: string } };
+}
+
 /** A table a query reads with no mapping: an ingest's dataset, or a data product's access point. */
 export interface TableRef {
   /** The ingest's path, or the data product's. */
@@ -78,13 +84,13 @@ export function projectOf(q: Pick<Query, 'groupId' | 'artifactId' | 'versionId'>
   return `${q.groupId}:${q.artifactId}:${q.versionId}`;
 }
 
-/** The mapping and runtime a saved query runs on, or the table it reads; `dataSpace` finds a data space of its project
+/** The mapping and runtime a saved query runs on, the mapping alone, or the table it reads; `dataSpace` finds a data space of its project
  *  by its path, and `dataProduct` a data product. */
 export function contextOf(
   q: Pick<Query, 'executionContext' | 'groupId' | 'artifactId' | 'versionId'>,
   dataSpace: (path: string) => DataSpaceContexts | undefined,
   dataProduct?: (path: string) => DataProductGroups | undefined,
-): QueryContext | TableContext {
+): QueryContext | UnplacedContext | TableContext {
   const ctx = q.executionContext;
   if (ctx?._type === 'explicitExecutionContext') {
     if (!ctx.mapping) throw new Error("the query's explicit execution context has no mapping");
@@ -98,10 +104,11 @@ export function contextOf(
     const key = ctx.executionKey ?? ds.defaultExecutionContext;
     const ec = ds.executionContexts?.find((c) => c.name === key);
     const mapping = ec && contextMapping(ec, dataProduct);
-    if (key === undefined || mapping === undefined || !ec?.defaultRuntime) {
-      throw new Error(`the query's data space has no execution context '${key ?? ''}' with a mapping and a runtime`);
+    if (key === undefined || mapping === undefined || ec === undefined) {
+      throw new Error(`the query's data space has no execution context '${key ?? ''}' with a mapping`);
     }
-    return { mapping, runtime: ec.defaultRuntime.path, dataSpace: { path, context: key } };
+    const at = { mapping, dataSpace: { path, context: key } };
+    return ec.defaultRuntime ? { ...at, runtime: ec.defaultRuntime.path } : { unplaced: at };
   }
   if (ctx?._type === 'dataProductModelAccessExecutionContext') {
     throw new Error(`the query reads the model of the data product ${ctx.dataProductPath} and names no runtime: open the model through a data space, whose execution context names one`);

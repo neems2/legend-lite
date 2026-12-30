@@ -814,15 +814,33 @@ public final class DeploymentPlanner {
      *  deploys one of them, where no one database holds them all, and where several do: which one is the caller's to say. */
     static @com.legend.base.Nullable String placeOf(ModelContext ctx,
             java.util.function.Supplier<java.util.SequencedSet<String>> products) {
-        List<Protocol.PDeployment> all = ctx.deployments().map(DeploymentDefinition::deployment)
-                .filter(d -> d.queried() != null).toList();
-        if (all.stream().flatMap(d -> d.deploys().stream()).noneMatch(n -> ctx.findDataProduct(n).isPresent())) {
+        if (queried(ctx).stream().flatMap(d -> d.deploys().stream()).noneMatch(n -> ctx.findDataProduct(n).isPresent())) {
             return null;
         }
         java.util.SequencedSet<String> read = products.get();
-        if (read.isEmpty()) {
+        List<Protocol.PDeployment> places = read.isEmpty() ? List.of() : placesOf(ctx, read);
+        if (places.isEmpty()) {
             return null;
         }
+        Protocol.PDeployment first = places.get(0);
+        if (!places.stream().allMatch(d -> onOneDatabase(ctx, first, d))) {
+            throw new com.legend.error.MappingResolutionException((read.size() == 1 ? "the data product " + read.getFirst()
+                    + ", which the query reads, is" : "the data products " + read + ", which the query reads, are")
+                    + " deployed in more than one database, by " + String.join(", ", places.stream()
+                            .map(Protocol.PDeployment::qualifiedName).toList()) + ": which one it runs on is the caller's to"
+                    + " say");
+        }
+        return first.qualifiedName();
+    }
+
+    private static List<Protocol.PDeployment> queried(ModelContext ctx) {
+        return ctx.deployments().map(DeploymentDefinition::deployment).filter(d -> d.queried() != null).toList();
+    }
+
+    /** The deployments of the {@code read} data products, of the first of them, on whose database the others are too. Refused by
+     *  name where none deploys one of them, and where no one database holds them all. */
+    static List<Protocol.PDeployment> placesOf(ModelContext ctx, java.util.SequencedSet<String> read) {
+        List<Protocol.PDeployment> all = queried(ctx);
         List<Protocol.PDeployment> places = all;
         for (String product : read) {
             List<Protocol.PDeployment> its = all.stream().filter(d -> d.deploys().contains(product)).toList();
@@ -837,15 +855,7 @@ public final class DeploymentPlanner {
             throw new com.legend.error.MappingResolutionException("the data products " + read
                     + ", which the query reads, are deployed in no one database");
         }
-        Protocol.PDeployment first = places.get(0);
-        if (!places.stream().allMatch(d -> onOneDatabase(ctx, first, d))) {
-            throw new com.legend.error.MappingResolutionException((read.size() == 1 ? "the data product " + read.getFirst()
-                    + ", which the query reads, is" : "the data products " + read + ", which the query reads, are")
-                    + " deployed in more than one database, by " + String.join(", ", places.stream()
-                            .map(Protocol.PDeployment::qualifiedName).toList()) + ": which one it runs on is the caller's to"
-                    + " say");
-        }
-        return first.qualifiedName();
+        return places;
     }
 
     private static boolean onOneDatabase(ModelContext ctx, Protocol.PDeployment one, Protocol.PDeployment other) {
