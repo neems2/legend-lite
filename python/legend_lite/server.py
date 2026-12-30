@@ -140,6 +140,10 @@ class LiteServer:
             for row in answer["rows"]
         ]
 
+    def rights(self, model: str, deployment: str) -> dict[str, Any]:
+        """The rights that each account of ``deployment`` needs (deployment.py's ``rights``): ``{says, accounts}``."""
+        return self._asked("deployment/rights", {"model": model, "deployment": deployment}, None)
+
     def rule_query(self, asked: Mapping[str, Any]) -> dict[str, Any]:
         """A data quality rule as a query for ``rows_of`` (rules.py): ``{query, runtime, rules, counts?}``."""
         return self._asked("rule/query", asked, None)

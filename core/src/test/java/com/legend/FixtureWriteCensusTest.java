@@ -184,8 +184,11 @@ class FixtureWriteCensusTest {
      *  (DeployedAccessPointsDuckDbIcebergTest, 1). 1010 -> 1011 (2026-12-29, a deployed data product only grows,
      *  docs/designs/2026-12-28-who-makes-and-who-loads.md): a deploy on Postgres is refused where everybody may call the
      *  functions that its account makes, which an administrator turns off once for the account and no model says
-     *  (testbackend.TestBackends, 1, for the deploy tests and the shared deployment cases). */
-    private static final int CEILING = 1011;
+     *  (testbackend.TestBackends, 1, for the deploy tests and the shared deployment cases). 1011 -> 1016 (2026-12-30, the
+     *  rights that lite prints, docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6): they are proved by accounts
+     *  that have nothing else, which an administrator makes on a database that gives everybody nothing, and by what each
+     *  may still not do; no row of it, and no model says it (AccountRightsPostgresTest, 5). */
+    private static final int CEILING = 1016;
 
     /** Each file's literal write sends (2026-11-11, B2c: the baseline as measured). */
     private static final Map<String, Integer> PINNED = Map.ofEntries(
@@ -193,6 +196,8 @@ class FixtureWriteCensusTest {
             Map.entry("core/src/test/java/com/legend/StoreTypesDuckDbTest.java", 2),
             Map.entry("core/src/test/java/com/legend/TabularFunctionTest.java", 3),
             Map.entry("core/src/test/java/com/legend/compiler/spec/UserCallInlinerTest.java", 2),
+            // 2026-12-30, the accounts of a deployment, each made with nothing (the CEILING's note)
+            Map.entry("core/src/test/java/com/legend/exec/AccountRightsPostgresTest.java", 5),
             Map.entry("core/src/test/java/com/legend/exec/CatalogTurnFailureTest.java", 6),
             Map.entry("core/src/test/java/com/legend/exec/ContainsOverloadTest.java", 2),
             Map.entry("core/src/test/java/com/legend/exec/DataLoadsTest.java", 6),

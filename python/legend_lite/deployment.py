@@ -16,6 +16,9 @@ refreshes each: their rows come after its own. One whose barrier does not hold w
     ll.deploy(model, "trades::OnPostgres", opens=lambda: psycopg.connect("host=lake.example dbname=lake"))
     ll.deploy(model, "trades::OnPostgres", server=lite)
 
+``rights`` lists what each account of a deployment needs a right to, for whoever gives rights in its database: it opens no
+connection, and nothing here runs what it lists.
+
 Given lite's server (server.py), a command is planned and run there instead, as whoever asks, and so is what follows it.
 """
 
@@ -120,6 +123,20 @@ def deploy(
     parameters, for any tool that speaks SQL: a row for each access point, for each materialized view to be refreshed, and
     for each table in its schemas that none of its ingests has."""
     return _run(model, deployment, {"deploy": {}}, {}, opens, server)
+
+
+def rights(model: str, deployment: str, *, server: LiteServer | None = None) -> dict[str, Any]:
+    """The rights that each account of ``deployment`` needs in its database, worked out from the model alone: nothing has
+    to be deployed, no database is asked, and no statement of these is run, by this or by a deploy, a load or a refresh.
+
+    ``says`` is what the lists are and who runs them, or why there are none: DuckDB has no accounts. ``accounts`` is a list
+    for each, in the order in which they are given: ``account``, what it does (``loads trades::Trades``), which stands
+    between ``<`` and ``>`` in a statement where the account's name goes; ``by``, who gives it its rights; ``when``; ``notes``;
+    and ``rights``, each with the ``object``, the ``right``, ``why`` the account needs it and the ``statement`` that gives it.
+    ``server`` is lite's server, which is asked in this program's place."""
+    if server is not None:
+        return server.rights(model, deployment)
+    return compiler.operation("deployment/rights", {"model": model, "deployment": deployment})
 
 
 def _run(

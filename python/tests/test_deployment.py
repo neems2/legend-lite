@@ -274,6 +274,36 @@ class ALoad(OnAFile):
         self.all_land_at_once(shared.cursor)
 
 
+class TheRights(OnAFile):
+    def test_they_are_listed_before_a_deploy_and_no_database_is_asked(self):
+        on_a_file = ll.rights(self.model(), DEPLOYMENT)
+        self.assertRegex(on_a_file["says"], "^DuckDB has no accounts")
+        self.assertEqual(on_a_file["accounts"], [])
+        self.assertFalse((self.folder / "history.duckdb").exists())
+        server = (
+            "type: Postgres; specification: Static { name: 'lake'; host: 'nowhere.invalid'; port: 5432; }; auth: Test;"
+        )
+        # Postgres reads no Parquet file, which one of the shared cases' ingests has
+        model = FIXTURE["model"].replace("{CONNECTION}", server).replace("Delta<Parquet>", "Delta<CSV>")
+        listed = {each["account"]: each for each in ll.rights(model, DEPLOYMENT)["accounts"]}
+        self.assertEqual(
+            list(listed)[:3], [f"gives rights on {DEPLOYMENT}", f"deploys {DEPLOYMENT}", "loads feed::Trades"]
+        )
+        loads = listed["loads feed::Trades"]
+        self.assertEqual(loads["by"], f"gives rights on {DEPLOYMENT}")
+        self.assertIn(
+            {
+                "object": "table public.trade",
+                "right": "SELECT, INSERT",
+                "why": "what it lands",
+                "statement": "GRANT SELECT, INSERT ON public.trade TO <loads feed::Trades>",
+            },
+            loads["rights"],
+        )
+        with self.assertRaisesRegex(ll.LegendError, "the model declares no Deployment feed::Off"):
+            ll.rights(model, "feed::Off")
+
+
 class AClash(OnAFile):
     """A change that DuckDB refuses only because another came first: the cases that every runner is held to
     (engine-client/test/fixtures/clashes.json)."""

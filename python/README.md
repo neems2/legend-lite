@@ -80,6 +80,18 @@ cannot, the load stands, and a Python warning says which table and why.
 
 Any other database is refused by name: the server's commands run those.
 
+What each account needs a right to is listed before anything is deployed, on Postgres and Snowflake, and no database is
+asked:
+
+```python
+for account in ll.rights(model_text, "trades::OnPostgres")["accounts"]:
+    account["account"], account["by"], account["when"]  # "loads trades::Trades", who gives it its rights, and when
+    [right["statement"] for right in account["rights"]]  # each with its "object", its "right" and "why"
+```
+
+An administrator or an entitlements service runs the statements: legend-lite never does. In a statement
+`<loads trades::Trades>` is where that account's name goes.
+
 ## Asking a database a query
 
 ```python
