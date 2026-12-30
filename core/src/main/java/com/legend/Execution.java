@@ -107,36 +107,12 @@ public final class Execution {
     /** {@code command} done on {@code deployment}: planned ({@code planner.DeploymentCommand#plan}: a delivery's files
      *  landed, its access points deployed), then run where its plan says, the database opened as {@code signIn} says.
      *  {@code stores}: where each file the command names is, by its digest. Answers what the plan's statements after its
-     *  changes, which stand, could not join. A load refused for what its files hold is run again, read by its rows, so that
-     *  the refusal says which row it is of. */
+     *  changes, which stand, could not join. */
     public static List<Unjoined> command(com.legend.compiler.element.ModelContext ctx, String deployment,
             com.legend.planner.DeploymentCommand command, com.legend.executionplan.DataStores stores,
             com.legend.caller.SignIn signIn, Output output, com.legend.base.RunControl control) throws IOException {
-        try {
-            return ProductRun.run(com.legend.planner.DeploymentCommand.plan(ctx, deployment, command), stores, signIn,
-                    output, java.util.UUID.randomUUID(), control);
-        } catch (com.legend.error.DataError refused) {
-            java.util.Set<String> byRow = com.legend.planner.DeploymentCommand.toldByRow(ctx, deployment, command);
-            if (byRow.isEmpty() || !mayBeOfARow(refused, byRow)) {
-                throw refused;
-            }
-            try {
-                return ProductRun.run(com.legend.planner.DeploymentCommand.plan(ctx, deployment, ((com.legend.planner
-                        .DeploymentCommand.Load) command).readByRow()), stores, signIn, output, java.util.UUID.randomUUID(), control);
-            } catch (com.legend.error.DataError told) {
-                throw isOfARow(told, byRow) ? told : refused;
-            }
-        }
-    }
-
-    private static boolean mayBeOfARow(com.legend.error.DataError refused, java.util.Set<String> byRow) {
-        // the database's own refusal of a file is said as the file's (exec.PlanRunner)
-        return refused.record() == null && String.valueOf(refused.getMessage()).startsWith("the file '") || isOfARow(refused, byRow);
-    }
-
-    private static boolean isOfARow(com.legend.error.DataError refused, java.util.Set<String> byRow) {
-        com.legend.error.ErrorKind kind = refused.kind();
-        return kind != null && byRow.contains(kind.name());
+        return ProductRun.run(com.legend.planner.DeploymentCommand.plan(ctx, deployment, command), stores, signIn,
+                output, java.util.UUID.randomUUID(), control);
     }
 
     /** {@link #run(TypedQuery, String, SessionSource, PlanSessions.Source, ProductRun.Establish, Output)} for a

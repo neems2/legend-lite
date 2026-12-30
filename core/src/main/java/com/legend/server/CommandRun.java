@@ -149,11 +149,36 @@ public final class CommandRun {
         }
     }
 
+    /** {@code command} done ({@link Execution#command}). A load refused for what its files hold is run again, read by its rows,
+     *  and the refusal then says which row it is of. */
+    private static List<Unjoined> landed(ModelContext ctx, String deployment, DeploymentCommand command, DataStores files,
+            SignIn signIn, Output output, RunControl control) throws IOException {
+        try {
+            return Execution.command(ctx, deployment, command, files, signIn, output, control);
+        } catch (DataError refused) {
+            Set<String> byRow = DeploymentCommand.toldByRow(ctx, deployment, command);
+            // what the database says of a file in its own words may be of a row too (exec.PlanRunner)
+            boolean ofAFile = refused.record() == null && String.valueOf(refused.getMessage()).startsWith("the file '");
+            if (!(command instanceof DeploymentCommand.Load load) || byRow.isEmpty() || !ofAFile && !byRow.contains(kind(refused))) {
+                throw refused;
+            }
+            try {
+                return Execution.command(ctx, deployment, load.readByRow(), files, signIn, output, control);
+            } catch (DataError told) {
+                throw byRow.contains(kind(told)) ? told : refused;
+            }
+        }
+    }
+
+    private static String kind(DataError refused) {
+        return refused.kind() == null ? "" : refused.kind().name();
+    }
+
     /** The members of an answer that say what {@code command} did: its {@code rows}, and the tables it left {@code unjoined}. */
     private static String rows(ModelContext ctx, String deployment, DeploymentCommand command, DataStores files,
             Caller who, RunControl control) throws IOException {
         StringWriter rows = new StringWriter();
-        List<Unjoined> unjoined = Execution.command(ctx, deployment, command, files, new SignIn.Asking(who),
+        List<Unjoined> unjoined = landed(ctx, deployment, command, files, new SignIn.Asking(who),
                 new Output.JsonRows(rows), control);
         return "\"rows\":" + rows + (unjoined.isEmpty() ? "" : ",\"unjoined\":" + Json.toCompact(unjoined.stream().map(u ->
                 new java.util.TreeMap<>(Map.of("table", u.table(), "why", u.why()))).toList()));
@@ -162,7 +187,7 @@ public final class CommandRun {
     private static void print(ModelContext ctx, String deployment, DeploymentCommand command, DataStores files,
             Map<String, String> environment, PrintStream out, PrintStream err) throws IOException {
         StringWriter answer = new StringWriter();
-        List<Unjoined> unjoined = Execution.command(ctx, deployment, command, files,
+        List<Unjoined> unjoined = landed(ctx, deployment, command, files,
                 new SignIn.Environment(environment), new Output.Csv(answer), new RunControl());
         out.print(answer);
         out.flush();
