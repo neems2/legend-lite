@@ -891,7 +891,7 @@ public final class Lowerer {
     boolean planGuard;
 
     /** What a plan's attempt may have changed, to put back where the old road writes the statement after all. */
-    record PlanMark(int alias, Map<String, List<String>> keys, Map<String, SqlQuery> swapped, java.util.Set<String> tied,
+    record PlanMark(int alias, int tds, Map<String, List<String>> keys, Map<String, SqlQuery> swapped, java.util.Set<String> tied,
             java.util.@com.legend.base.Nullable Set<TypedSpec> nodes,
             @com.legend.base.Nullable Map<TypedSpec, SqlSource.Cte> read,
             @com.legend.base.Nullable List<SqlWith.Cte> written, java.util.@com.legend.base.Nullable Set<String> said) {
@@ -900,16 +900,17 @@ public final class Lowerer {
     PlanMark planMark() {
         SharedRelations.Frame f = sharing;
         if (f == null || f.nodes.isEmpty()) {
-            return new PlanMark(aliasCounter, new HashMap<>(tableKeys), new HashMap<>(swappedScans),
+            return new PlanMark(aliasCounter, tdsCounter, new HashMap<>(tableKeys), new HashMap<>(swappedScans),
                     new java.util.HashSet<>(tied), null, null, null, null);
         }
-        return new PlanMark(aliasCounter, new HashMap<>(tableKeys), new HashMap<>(swappedScans),
+        return new PlanMark(aliasCounter, tdsCounter, new HashMap<>(tableKeys), new HashMap<>(swappedScans),
                 new java.util.HashSet<>(tied), new java.util.HashSet<>(f.nodes),
                 new java.util.IdentityHashMap<>(f.read), new ArrayList<>(f.written), new java.util.HashSet<>(f.said));
     }
 
     void planReset(PlanMark m) {
         aliasCounter = m.alias();
+        tdsCounter = m.tds();
         tableKeys.clear();
         tableKeys.putAll(m.keys());
         swappedScans.clear();
