@@ -38,6 +38,10 @@ public abstract class AccountRights {
         }
     }
 
+    private static Set<Use> inOrder(Set<Use> uses) {
+        return uses.isEmpty() ? Set.of() : java.util.Collections.unmodifiableSet(EnumSet.copyOf(uses));
+    }
+
     /** One right: what it is on, which it is, why the account needs it, and the statement that gives it. */
     public record Right(String object, String right, String why, String statement) {
     }
@@ -45,7 +49,7 @@ public abstract class AccountRights {
     /** A table that a load or a refresh asks for, what it does with the rows of it, none among that, and what it is to it. */
     public record Used(BatchLanding.Deployed table, Set<Use> uses, String what) {
         public Used {
-            uses = uses.isEmpty() ? Set.of() : java.util.Collections.unmodifiableSet(EnumSet.copyOf(uses));
+            uses = inOrder(uses);
         }
     }
 
@@ -57,7 +61,7 @@ public abstract class AccountRights {
         public Whole {
             tables = List.copyOf(tables);
             made = List.copyOf(made);
-            uses = Set.copyOf(uses);
+            uses = inOrder(uses);
         }
 
         /** What the account that gives rights does, by which a list is headed and its statements name it. */

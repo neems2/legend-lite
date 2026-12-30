@@ -9,7 +9,6 @@ import com.legend.compiler.element.ModelContext;
 import com.legend.database.Databases;
 import com.legend.error.ErrorKind;
 import com.legend.model.ConnectionDefinition;
-import com.legend.model.ConnectionSpecification;
 import com.legend.sql.dialect.AccountRights;
 import com.legend.sql.dialect.BatchLanding;
 import com.legend.sql.dialect.DeployedViews;
@@ -22,7 +21,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * THE RIGHTS THAT EACH ACCOUNT OF A DEPLOYMENT NEEDS (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6), worked out
@@ -81,11 +79,19 @@ public record NeededRights(String says, List<Account> accounts) {
             String ingest = t.kept().getFirst().ingest();
             landed.put(ingest, HistoryPlanner.uses(ctx, deployment, ingest));
         }
-        ConnectionSpecification place = connection.specification();
-        AccountRights.Whole whole = new AccountRights.Whole(deployment, database(connection, place),
-                place instanceof ConnectionSpecification.Snowflake s ? s.warehouseName() : null, on, kept.stream().flatMap(t ->
-                        Stream.concat(t.kept().stream().map(HistoryPlanner.Kept::deployed), t.own().stream())).distinct().toList(),
-                made, landed.values().stream().flatMap(List::stream).flatMap(u -> u.uses().stream()).collect(Collectors.toSet()));
+        String database = connection.specification().database();
+        if (database == null) {
+            throw new IllegalArgumentException("the connection " + connection.qualifiedName() + " does not say which database it"
+                    + " is of, so no right on it can be written");
+        }
+        Set<BatchLanding.Deployed> tables = new LinkedHashSet<>();
+        for (HistoryPlanner.Tables t : kept) {
+            t.kept().forEach(k -> tables.add(k.deployed()));
+            tables.addAll(t.own());
+        }
+        AccountRights.Whole whole = new AccountRights.Whole(deployment, database, connection.specification().runsOn(), on,
+                List.copyOf(tables), made, landed.values().stream().flatMap(List::stream).flatMap(u -> u.uses().stream()).collect(
+                        Collectors.toSet()));
         List<Account> accounts = new ArrayList<>();
         accounts.add(new Account(whole.giver(), AccountRights.ADMINISTRATOR, BEFORE, rights.giversNotes(whole), rights.gives(whole)));
         accounts.add(new Account(whole.deployer(), rights.givesTheDeployer() ? whole.giver() : AccountRights.ADMINISTRATOR, BEFORE,
@@ -97,9 +103,8 @@ public record NeededRights(String says, List<Account> accounts) {
             accounts.add(new Account(does, whole.giver(), AFTER, goesOn(ctx, deployment, ingest, computed), rights.lands(whole, does,
                     java.util.Objects.requireNonNull(landed.get(ingest)))));
         }
-        made.stream().collect(Collectors.groupingBy(m -> m.path().substring(0, m.path().lastIndexOf('.')), LinkedHashMap::new,
-                Collectors.toList())).forEach((product, its) -> accounts.add(new Account("reads " + product, whole.giver(), AFTER,
-                        List.of(), rights.reads(whole, "reads " + product, its))));
+        made.stream().collect(Collectors.groupingBy(NeededRights::reads, LinkedHashMap::new, Collectors.toList())).forEach((does,
+                its) -> accounts.add(new Account(does, whole.giver(), AFTER, List.of(), rights.reads(whole, does, its))));
         return new NeededRights("The rights that the accounts of " + deployment + " need on " + rights.place(whole) + ". legend-lite"
                 + " gives nobody a right: it runs none of these statements, not here and not in a deploy, a load or a refresh."
                 + " Whoever each list names runs it in that database, when it says, and may run it again. Where an account's"
@@ -112,13 +117,9 @@ public record NeededRights(String says, List<Account> accounts) {
                 .collect(Collectors.joining(", "))));
     }
 
-    private static String database(ConnectionDefinition connection, ConnectionSpecification place) {
-        return switch (place) {
-            case ConnectionSpecification.StaticDatasource s -> s.database();
-            case ConnectionSpecification.Snowflake s -> s.databaseName();
-            default -> throw new IllegalArgumentException("the connection " + connection.qualifiedName() + " does not say which"
-                    + " database it is of, so no right on it can be written");
-        };
+    /** What the account that may read {@code made} does. */
+    private static String reads(DeployedViews.Made made) {
+        return "reads " + made.path().substring(0, made.path().lastIndexOf('.'));
     }
 
     /** What a load of {@code ingest}, or a refresh of it, goes on to as the same account. */

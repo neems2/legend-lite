@@ -1149,8 +1149,9 @@ public class LegendHttpServer {
                                   None given, the file of that name beside the server's jar; with neither, a query on
                                   DuckDB is refused by name
             legend-lite load --help says how to land a delivery's files on a deployment's history target,
-            legend-lite refresh --help how to land an ingest's materialized views there, and legend-lite check --help how
-            to count what breaks a data quality rule: none of them starts a server.
+            legend-lite refresh --help how to land an ingest's materialized views there, legend-lite rights --help how to
+            print the rights that each account of a deployment needs, and legend-lite check --help how to count what breaks
+            a data quality rule: none of them starts a server.
             A DuckDB database file a connection names is kept open between requests, to read and write, until no
             request has used it for 10 minutes, more than 64 databases are kept (the one unused longest is let go
             first) or the process ends: while it is kept no other program can open it, and a file replaced on disk

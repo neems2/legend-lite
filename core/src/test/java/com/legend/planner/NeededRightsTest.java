@@ -49,11 +49,11 @@ class NeededRightsTest {
             RelationalDatabaseConnection desk::Lake { store: desk::DB; %s }
             """;
 
-    private static final String SNOWFLAKE = "type: Snowflake; specification: Snowflake { name: 'lake'; account: 'acme'; warehouse:"
+    private static final String ACCOUNT = "type: Snowflake; specification: Snowflake { name: 'lake'; account: 'acme'; warehouse:"
             + " 'desk_wh'; region: 'us-east-1'; }; auth: SnowflakePublic { publicUserName: 'u'; privateKeyVaultReference: 'K';"
             + " passPhraseVaultReference: 'P'; };";
 
-    private static final String POSTGRES = "type: Postgres; specification: Static { name: 'lake'; host: 'nowhere'; port: 1; };"
+    private static final String SERVER = "type: Postgres; specification: Static { name: 'lake'; host: 'nowhere'; port: 1; };"
             + " auth: Test;";
 
     private static final String MINE = ",\n mine: LH(|#I{desk::Views.HELD}#->latest()->filter(x|$x.BOOK == currentUserId())"
@@ -75,8 +75,8 @@ class NeededRightsTest {
     }
 
     @Test
-    void onPostgres() {
-        NeededRights rights = rights("", "", POSTGRES);
+    void onAServerWhoseOwnersGiveTheRights() {
+        NeededRights rights = rights("", "", SERVER);
         assertEquals("""
                 gives rights on desk::On, by an administrator of the database, before
                   GRANT CONNECT ON DATABASE lake TO <gives rights on desk::On> WITH GRANT OPTION
@@ -116,8 +116,8 @@ class NeededRightsTest {
 
     /** As a role is given rights there: in schemas that whoever gives them makes and owns, so that who deploys gives none. */
     @Test
-    void onSnowflake() {
-        NeededRights rights = rights("", MINE, SNOWFLAKE);
+    void onAnAccountOfRoles() {
+        NeededRights rights = rights("", MINE, ACCOUNT);
         String expected = """
                 gives rights on desk::On, by an administrator of the database, before
                   GRANT USAGE ON WAREHOUSE "DESK_WH" TO ROLE <gives rights on desk::On> WITH GRANT OPTION
@@ -158,30 +158,30 @@ class NeededRightsTest {
         // what a table is there is said of each, and what its loads take their turns at is an ordinary one
         assertEquals(expected.replaceAll("ON TABLE (\"LAKE\".\"DESK\".\"(TRADE|HELD|BATCH_METADATA)\")", "ON ICEBERG TABLE $1")
                 .replace("USAGE, CREATE TABLE ON", "USAGE, CREATE ICEBERG TABLE, CREATE TABLE ON"), listed(rights(" as Iceberg",
-                        MINE, SNOWFLAKE)));
+                        MINE, ACCOUNT)));
         // the account's own switch is told of where a view asks who reads it, as a deploy says that it is off, and is no line
         String told = "Where a deploy is refused with \"the database tells a view no user here, so an access point that asks who reads"
                 + " it would answer nobody's rows (desk::Book.mine): none is deployed\"";
         assertTrue(rights.accounts().get(1).notes().stream().anyMatch(n -> n.startsWith(told)), rights.script());
-        assertFalse(rights("", "", SNOWFLAKE).script().contains("READ SESSION"));
+        assertFalse(rights("", "", ACCOUNT).script().contains("READ SESSION"));
     }
 
     /** What an ingest lands may be refreshed from by the same account, which needs that list too: it is told so. */
     @Test
     void whatIsRefreshedAfterALoadNeedsItsOwnList() {
         NeededRights rights = NeededRights.of(Compiler.compileModel(DESK.replace("desk::Views datasetGroup", "desk::Views"
-                + " autoTrigger=true datasetGroup").formatted("", "", POSTGRES)), "desk::On");
+                + " autoTrigger=true datasetGroup").formatted("", "", SERVER)), "desk::On");
         assertEquals(List.of("What it lands is followed by a refresh of desk::Views, as the same account (autoTrigger=true): it needs"
                 + " the list of whoever refreshes that too, or the refresh is refused and what it landed stays"), rights.accounts()
                         .get(2).notes());
         assertEquals(List.of(), rights.accounts().get(3).notes());
-        assertEquals(List.of(), rights("", "", POSTGRES).accounts().get(2).notes());
+        assertEquals(List.of(), rights("", "", SERVER).accounts().get(2).notes());
     }
 
     /** One text is a script: every line of it a comment or a statement with why it is needed. */
     @Test
     void asAScript() {
-        List<String> lines = rights("", MINE, SNOWFLAKE).script().lines().toList();
+        List<String> lines = rights("", MINE, ACCOUNT).script().lines().toList();
         for (String line : lines) {
             assertTrue(line.isEmpty() || line.startsWith("-- ") && line.length() <= 120 || line.matches("(GRANT|CREATE SCHEMA|ALTER"
                     + " DEFAULT PRIVILEGES) [^;]*;  -- \\S.*"), line);
@@ -202,7 +202,7 @@ class NeededRightsTest {
                 + " specification: Databricks { hostname: 'h'; port: '443'; protocol: 'https'; httpPath: 'p'; }; auth: ApiToken {"
                 + " apiToken: 'T'; };").says());
         assertEquals(List.of(), rights("", "", file).accounts());
-        assertThrows(IllegalArgumentException.class, () -> NeededRights.of(model("", "", POSTGRES), "desk::Off"));
+        assertThrows(IllegalArgumentException.class, () -> NeededRights.of(model("", "", SERVER), "desk::Off"));
     }
 
     /** Nothing that lands gives or takes a right, as nothing of a deploy does (AccessPointPlannerTest). */
@@ -210,7 +210,7 @@ class NeededRightsTest {
     void noStatementOfALoadOrARefreshGivesOrTakesAccess() {
         DatasetFile file = new DatasetFile.Handed(new DataRef(DataRef.Namespace.HOST, "trades.csv", "0".repeat(64), 1, DataRef.Csv
                 .DEFAULT));
-        for (String on : List.of(POSTGRES, SNOWFLAKE)) {
+        for (String on : List.of(SERVER, ACCOUNT)) {
             ModelContext model = model("", "", on);
             for (DeploymentCommand command : List.of(new DeploymentCommand.Load("desk::Trades", Map.of("TRADE", file), Set.of(), null,
                     null), new DeploymentCommand.Refresh("desk::Views", Set.of(), null, DeploymentCommand.AtItsBarrier.REFUSED))) {

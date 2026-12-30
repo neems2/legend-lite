@@ -49,6 +49,17 @@ public sealed interface ConnectionSpecification
         return this;
     }
 
+    /** The database, of those its server has, that a connection's statements are in; null for a kind that lite asks for none:
+     *  it has one alone, or names it in another way. */
+    default @com.legend.base.Nullable String database() {
+        return null;
+    }
+
+    /** What its server runs a connection's statements on, where the connection says; else null. */
+    default @com.legend.base.Nullable String runsOn() {
+        return null;
+    }
+
     /** A specification's test data: CSV blocks to seed, and SQL statements written in the database its connection
      *  declares; either may be absent. */
     record TestData(@com.legend.base.Nullable String csv, java.util.@com.legend.base.Nullable List<String> sqls) {
@@ -153,6 +164,16 @@ public sealed interface ConnectionSpecification
         @Override
         public Object databaseIdentity() {
             return java.util.Arrays.asList(accountName, region, accountType, cloudType, organization, databaseName);
+        }
+
+        @Override
+        public String database() {
+            return databaseName;
+        }
+
+        @Override
+        public String runsOn() {
+            return warehouseName;
         }
     }
 
