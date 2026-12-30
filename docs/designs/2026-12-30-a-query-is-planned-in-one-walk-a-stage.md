@@ -39,10 +39,14 @@ Four causes, each measured:
    four places in the resolver and again in the lowering (`Lowerer.joined`). What decides which joins are needed (the
    properties read downstream, `FlattenOps.downstreamHeads`, `InnerDemand`) is not used to pick their columns. So a
    path's work and its SQL grow with the square of its length, and the lean rules spend 46% of the time on a long one.
+   An ordinary query pays by the width of its tables: one query through three associations, its SQL the same 370
+   characters, plans in 0.5 ms where the two tables have a few columns, 1.5 ms where they have 200, and 5.3 ms where
+   they have 800.
 3. **A question is answered by reading again.** Three kinds:
    - *About the model:* 14% of an ordinary query asks the mapping what no query changes. Which set answers a class
      walks the mapping's includes at every lookup (`ClassSources.answer`, 8.5%); whether a mapping can reach a set
-     written in Pure reads every set of the mapping and its includes (`mayLeadToPure`, 4%).
+     written in Pure reads every set of the mapping and its includes (`mayLeadToPure`, 4%). It grows with the
+     model: 4,000 more sets, or 500 included mappings, add 0.1 to 0.2 ms to a query of 0.3 to 0.5 ms.
    - *About a piece of the query:* a pass at a node walks everything under the node to learn a fact, at every level.
      By a search of the code, the SQL tree has about fifteen such facts, asked at some 200 places, and the
      resolver about fifty such walks.
@@ -104,6 +108,15 @@ lean rules, render). Four rules follow, one a cause.
    every road. The JVM plans and runs on a thread whose stack is set for the limit; the limit is below what a cold
    browser and each database take, measured.
 
+What is tried, and what is not:
+
+| Rule | Its cause | Its fix |
+|---|---|---|
+| 1 | measured | half: the name kept, as above; the lowering writing the value once is not tried |
+| 2 | measured, on paths and on wide tables | not tried: its first trial is how the properties read pick a join's columns |
+| 3 | measured | five places built (#762, #763); the mapping's record and the checks on one walk are not tried |
+| 4 | measured | not tried; a limit is what databases have (DuckDB's own is 1,000); lists are a trial first |
+
 ## What it will not do
 
 - Change an answer, or a refusal's words. Rule 4's refusal is new, and its number and words go to the user before it
@@ -136,11 +149,12 @@ Tier 2 (`core/`). In order, each a PR with its review, each timed alone:
 | 0 | #762 and #763, as built | 3 | built; five of rule 3's places |
 | 1 | The limit and its refusal; the JVM's thread | 4 | small |
 | 2 | A value keeps its name: a query's lets, a row's, a table's | 1 | three PRs |
-| 3 | The mapping's record answers what no query changes | 3 | one PR |
-| 4 | A join is built for what is read; a hop's short names | 2 | two PRs, after a spike |
+| 3 | A join is built for what is read; a hop's short names | 2 | two PRs, after a trial |
+| 4 | The mapping's record answers what no query changes | 3 | one PR |
 | 5 | The facts on the piece; the checks on the one walk; what the guard still finds | 3 | by the guard |
-| 6 | Operators and chains as lists | 4 | a spike first: its size is not known |
+| 6 | Operators and chains as lists | 4 | a trial first: its size is not known |
 
-The sizes are estimates from reading the code, not measurements. This page takes the place of
+The sizes are estimates from reading the code, not measurements. A trial that shows a step must differ, or is not
+worth its cost, comes back to the user before the step is built. This page takes the place of
 `2026-12-29-a-value-read-twice-keeps-its-name.md` (#761), which is rule 1. Any answer that moves, and any step that
 must differ from this page, goes to the user before its PR lands.
