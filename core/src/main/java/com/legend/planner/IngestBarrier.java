@@ -236,7 +236,17 @@ record IngestBarrier(String ingest, DeploymentCommand.AtItsBarrier atItsBarrier,
     /** The refusal of a refresh where {@code waits}. */
     SqlExpr.Case.When refused(SqlExpr waits) {
         return new SqlExpr.Case.When(waits, SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(
-                RaiseKind.BARRIER_DOES_NOT_HOLD, List.of(text(ingest), text(String.join(" and ", feeds.stream().map(Fed::name).toList()))))));
+                RaiseKind.BARRIER_DOES_NOT_HOLD, List.of(text(ingest), text(waitedFor())))));
+    }
+
+    /** What it is asked of, as its refusal names them. One of another team's that stands on the ingest's own views is given
+     *  as those were before the refresh, which alone moves them: whoever waits for it to say what they will say is told. */
+    private String waitedFor() {
+        String all = String.join(" and ", feeds.stream().map(Fed::name).toList());
+        List<String> onItsViews = theirs().stream().filter(Theirs::onItsViews).map(Theirs::name).toList();
+        return onItsViews.isEmpty() ? all : all + "; " + String.join(" and ", onItsViews) + (onItsViews.size() == 1 ? " stands"
+                : " stand") + " on these views, and " + (onItsViews.size() == 1 ? "is" : "are") + " given as they were before this"
+                + " refresh";
     }
 
     /** {@code landed}, a refresh's answer, with {@link #WAITS_FOR} after its columns; or, where the refresh {@code waits},

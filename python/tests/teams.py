@@ -899,10 +899,47 @@ class Teams(unittest.TestCase):
         """The same, where RISK's view reads the desk's product too."""
         self.by_an_older_text(["risk::Feed.RISK_ROWS", "desk::Out.other"], stuck=True)
 
-    def by_an_older_text(self, theirs, stuck):
+    def test_a_refresh_by_an_older_text_whose_barrier_was_asked_of_what_then_moved(self):
+        """The same, where RISK's views have a barrier: it is asked of the desk's product before RISK's own view lands, on which
+        that product now stands."""
+        landed = "$latest->filter(r | $r.batch_id->isEmpty())->size() == 0"
+        self.by_an_older_text(["risk::Feed.RISK_ROWS"], stuck=True, barrier=landed)
+
+    def test_a_barrier_over_a_product_that_stands_on_its_own_views_is_told_so(self):
+        """RISK waits for the day of the desk's product, which reads a view of the same ingest: only this refresh moves that view,
+        so the product cannot say the day before it."""
+        feeds = {team: f"{team}::Feed.{team.upper()}_ROWS" for team in ("desk", "risk")}
+        its = f"$latest->extend(~DAY: r | $r.batch_attributes->to(@{self.own}shared::Day).businessDate)"
+        same = f"$latest->filter(r | $r.batch_id->isEmpty())->size() == 0 && {its}->distinct(~[DAY])->size() == 1"
+        views = {"OWN": [feeds["risk"]], "OVER": ["desk::Out.one"]}
+        day = f"\n###Pure\nClass {self.own}shared::Day {{ businessDate: StrictDate[1]; }}\n"
+        risk = self.of_two("risk", views, {"own": ["risk::Views.OWN"]}, same, "shared::Day")
+        first = (
+            day + self.of_two("desk", {"HELD": [feeds["desk"]]}, {"one": [feeds["desk"]]}, says="shared::Day") + risk
+        )
+        one = {"one": [feeds["desk"], "risk::Out.own"]}
+        model = day + self.of_two("desk", {"HELD": [feeds["desk"]]}, one, says="shared::Day") + risk
+        self.deploy("desk", first, "Round")
+        self.give("desk", "desk::Out", ["one", "one_refreshed"], [], to="risk")
+        self.deploy("risk", first, "Round")
+        self.give("risk", "risk::Out", ["own", "own_refreshed"], [], to="desk")
+        self.deploy("desk", model, "Round")
+        self.load_two("desk", model, "a", **MONDAY)
+        self.load_two("risk", model, "x", **MONDAY)
+        self.assertIsNone(self.day_of("desk", "one"))
+        words = [
+            "the views of @risk::Views wait",
+            "@desk::Out.one stands on these views",
+            "as they were before this refresh",
+        ]
+        self.refused(words, self.refresh_two, model)
+        self.assertEqual(self.refresh_two(model, ignore_barrier=True), {False})
+        self.assertEqual(self.day_of("desk", "one"), "2026-11-23")
+
+    def by_an_older_text(self, theirs, stuck, barrier=""):
         feed = "desk::Feed.DESK_ROWS"
         views = {"FIRST": ["desk::Out.one"], "OWN": theirs, "THIRD": ["desk::Out.other"]}
-        risk = self.of_two("risk", views, {"own": ["risk::Views.OWN"]})
+        risk = self.of_two("risk", views, {"own": ["risk::Views.OWN"]}, barrier)
         points = {"one": [feed], "other": [feed]}
         older = risk + self.of_two("desk", {"HELD": [feed]}, points)
         newer = risk + self.of_two("desk", {"HELD": [feed]}, points | {"one": [feed, "risk::Out.own"]})
