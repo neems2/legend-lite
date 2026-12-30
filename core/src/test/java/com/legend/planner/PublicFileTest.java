@@ -306,6 +306,20 @@ class PublicFileTest {
                 + " risk::OutPublished.sameEachRead, risk::OutPublished.latestRows>>"), both);
     }
 
+    /** A query text beside the team's own product reaches no more than the text reads: what the product is made of stays out. */
+    @Test
+    void aQueryTextBesideAProductIsGiven() {
+        String read = "{ #P{desk::Book.positions}# }";
+        String desk = DESK.formatted(FILE);
+        assertEquals(1, desk.split(java.util.regex.Pattern.quote(read), -1).length - 1);
+        desk = desk.replace(read, "{ #P{desk::Book.positions}#->join(#SQL{ select 1 as ONE }#, meta::pure::functions::relation::JoinKind.INNER,"
+                + " {x, y|$x.QTY > $y.ONE})->select(~[SYMBOL, QTY]) }");
+        String file = published(desk, "desk::Positions");
+        assertFalse(file.contains("desk::Trades"), file);
+        String asked = "|desk::Position.all()->project(~[s: p|$p.symbol])->from(desk::Positions)";
+        assertEquals(sql(beside(RISK.formatted(FILE), desk), asked, null), sql(beside(RISK.formatted(FILE), file), asked, null));
+    }
+
     /** The warehouse is in it, and neither who the desk signs in as nor by which role. */
     @Test
     void itSaysWhereAndNotAsWhom() {

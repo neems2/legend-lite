@@ -9,6 +9,10 @@ import com.legend.compiler.DataSpaceIncludes;
 import com.legend.compiler.NameResolver;
 import com.legend.compiler.NameUniverse;
 import com.legend.compiler.element.ModelContext;
+import com.legend.compiler.spec.typed.TypedAccessPointRead;
+import com.legend.compiler.spec.typed.TypedGetAll;
+import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.compiler.spec.typed.TypedTableReference;
 import com.legend.error.LegendCompileException;
 import com.legend.error.ModelException;
 import com.legend.model.AssociationDefinition;
@@ -196,23 +200,34 @@ public final class PublicFile {
         }
     }
 
-    /** What {@code function} reads by a query text of another language, whose names the type-checker alone reads: its stores
-     *  and its classes. */
+    /** What {@code function} reads by a query text of another language, whose names the type-checker alone reads: its stores,
+     *  its classes and its products. */
     private List<String> inTexts(FunctionDefinition function) {
         List<String> its = new ArrayList<>();
         com.legend.model.FunctionId id = com.legend.model.FunctionId.of(function);
         for (com.legend.compiler.element.TypedFunction f : ctx.findFunction(function.qualifiedName())) {
             if (id.equals(f.id())) {
-                new com.legend.compiler.spec.SpecCompiler(ctx).compile(f).body().forEach(statement -> statement.eachNode(n -> {
-                    if (n instanceof com.legend.compiler.spec.typed.TypedTableReference table) {
-                        its.add(table.store());
-                    } else if (n instanceof com.legend.compiler.spec.typed.TypedGetAll all) {
-                        its.add(all.classFqn());
-                    }
-                }));
+                new com.legend.compiler.spec.SpecCompiler(ctx).compile(f).body().forEach(statement -> read(statement, its));
             }
         }
         return its;
+    }
+
+    /** What {@code node} reads, added to {@code its}: of an access point, the product and what it is given, never what is
+     *  behind it. */
+    private static void read(TypedSpec node, List<String> its) {
+        switch (node) {
+            case TypedTableReference table -> its.add(table.store());
+            case TypedGetAll all -> its.add(all.classFqn());
+            case TypedAccessPointRead product -> {
+                its.add(product.product());
+                product.values().forEach(value -> read(value, its));
+                return;
+            }
+            default -> {
+            }
+        }
+        node.children().forEach(child -> read(child, its));
     }
 
     /** The classes, the enumerations and the associations of the packages that {@code space} lists, and all else it lists by
