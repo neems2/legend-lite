@@ -3,15 +3,18 @@
 
 package com.legend.resolver;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -19,6 +22,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * of the source's class, and of the classes it leads to, are not read. So a model with such a constraint and the
  * model without it give the same SQL, whatever the constraint reads: a join to many that would repeat the row, a line
  * or a function lite does not read, a value that may not be there.
+ *
+ * <p>The source is written over its object's row, so it reads no rows of its own: rows cut before the fetch are read
+ * once, as with no source.
  */
 class SourceIsNotCheckedTest {
 
@@ -132,6 +138,22 @@ class SourceIsNotCheckedTest {
     private static final List<String> OF_THE_LAYER_BETWEEN = List.of(
             "$this.toString() != 'a'",
             "$this.n->length() > 1");
+
+    private static final String FIRST = "t::P.all()->limit(1)->graphFetchChecked(#{t::P{k}}#)->serialize(#{t::P{k}}#)";
+    private static final String REST = "t::P.all()->drop(1)->graphFetchChecked(#{t::P{k}}#)->serialize(#{t::P{k}}#)";
+
+    /** A relation the statement reads twice, bound once at its head: the fetches here read none twice. */
+    private static final Pattern READ_TWICE = Pattern.compile("__let\\d");
+
+    @Test
+    void theRowsCutBeforeTheFetchAreReadOnce() {
+        for (String[] asked : new String[][] {{TABLES, FIRST}, {TABLES, REST}, {RECORDS, FIRST}, {RECORDS, REST},
+                {LAYERS, FIRST}}) {
+            String sql = sql(asked[0], asked[1]);
+            assertTrue(sql.contains("'source'"), () -> "the fetch writes no source: " + sql);
+            assertFalse(READ_TWICE.matcher(sql).find(), () -> "the cut rows are bound as if read twice: " + sql);
+        }
+    }
 
     private static String with(String model, String cls, String constraint) {
         String head = "Class " + cls + " {";

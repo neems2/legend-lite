@@ -23,6 +23,9 @@ refuses them: an object its own row holds, of a class with a rule (embedded), ob
 (onlyrule), an object two of its objects may share, read by their rule (shared), an object of its own class, read
 by its rule (again), and rules that read what the source's mapping leaves out: a required value, an object, a list
 and a value of an object its row holds (unmapped).
+Of some of the objects, the rows cut before the fetch: the first (cut), all but the first (rest), the first of those a
+filter keeps (filteredcut), of records and of rows, through two layers too; and the same cut on a fetch that is not
+checked, of an object that holds one over the same source (plaincut). The rows are read once, as with no cut.
 @@model plainJ
 ###Pure
 Class s::P { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*]; full() {$this.first + ' ' + $this.last}: String[1]; }
@@ -1447,3 +1450,45 @@ t::P.all()->graphFetchChecked(#{t::P{k}}#)->serialize(#{t::P{k}}#)
 [{"defects":[],"source":{"defects":[],"value":{"id":1}},"value":{"k":1}}]
 [{"defects":[],"source":{"defects":[],"value":{"id":2}},"value":{"k":2}}]
 [{"defects":[],"source":{"defects":[],"value":{"id":3}},"value":{"k":3}}]
+@@q plainJ cut t::RT
+t::P.all()->limit(1)->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"age\":30,\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"item\":\"pen\",\"qty\":2},{\"item\":\"ink\",\"qty\":1}]}"},"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}}]
+@@q plainJ rest t::RT
+t::P.all()->drop(1)->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"age\":12,\"orders\":[{\"item\":\"cup\",\"qty\":30}]}"},"value":{"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}}]
+@@q plainJ filteredcut t::RT
+t::P.all()->filter(p|$p.k > 1)->take(1)->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[]}"},"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}}]
+@@q plainT cut t::RT
+t::P.all()->limit(1)->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}}]
+@@q plainT rest t::RT
+t::P.all()->drop(1)->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}}]
+@@q layersJ cut t::RT
+w::P.all()->limit(1)->graphFetchChecked(#{w::P{a,b}}#)->serialize(#{w::P{a,b}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"age\":30,\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"item\":\"pen\",\"qty\":2},{\"item\":\"ink\",\"qty\":1}]}"},"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}},"value":{"a":1,"b":"Ann!"}}]
+@@q layersT cut t::RT
+w::P.all()->limit(1)->graphFetchChecked(#{w::P{a,b}}#)->serialize(#{w::P{a,b}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}},"value":{"a":1,"b":"Ann!"}}]
+@@q itselfJ plaincut t::RT
+t::P.all()->limit(1)->graphFetch(#{t::P{k,own{n}}}#)->serialize(#{t::P{k,own{n}}}#)
+@@a
+[{"k":1,"own":{"n":"Ann"}}]
+@@q itselfT plaincut t::RT
+t::P.all()->limit(1)->graphFetch(#{t::P{k,own{n}}}#)->serialize(#{t::P{k,own{n}}}#)
+@@a
+[{"k":1,"own":{"n":"Ann"}}]
+@@q itselfJ cut t::RT
+t::P.all()->limit(1)->graphFetchChecked(#{t::P{k,own{n}}}#)->serialize(#{t::P{k,own{n}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"age\":30,\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"item\":\"pen\",\"qty\":2},{\"item\":\"ink\",\"qty\":1}]}"},"value":{"first":"Ann","id":1}},"value":{"k":1,"own":{"n":"Ann"}}}]

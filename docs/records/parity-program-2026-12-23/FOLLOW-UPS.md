@@ -164,6 +164,12 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
   object once for each row (the fourth review; `manyruleT`). Two tests that pass while the rules are not read have a
   source's rule that calls `isDistinct` and `isEqual` by a tree, step 6's. `SourceIsNotCheckedTest` goes with the switch:
   it holds that a source's rules change nothing.
+- **A raw database error on H2, `main`'s, not met in a fetch any more:** a column of a relation that the statement
+  reads twice, bound at its head (`WITH __let0 AS (…)`), is read there without its quotes where the relation is a
+  connection's records, and H2 does not find it (`Column "t1.U_FRAME_ORD__" not found`). A cut fetch reached it, for an
+  object written over its owner's row counted as a second read of the rows (`me: $src` on `main`; every source of a
+  checked fetch, the fifth review of pull request 766): it is no read now (`SharedRelations`; `mapped-checked`, `cut`,
+  `rest`, `plaincut`). Records that a statement really reads twice still would; the one join the review tried did not.
 - **Raises, `main`'s, in any query:** `&&` and `||` read as a value (a column, a rule's verdict) work out both sides. A rule
   that guards an optional property (`$this.age->isNotEmpty() && ($this.age->toOne() > 18)`, the usual way to write such a
   rule) raises "Cannot cast a collection of size 0 to multiplicity [1]" for a record with no `age`, in a checked fetch of
