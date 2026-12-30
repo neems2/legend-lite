@@ -73,6 +73,9 @@ IMPORTS = {
     # account's too. 2026-12-26 (docs/designs/2026-12-26-query-from-anywhere.md, step 1): moved whole out of deployment.py,
     # since a query's own session is opened by it too
     "_sessions.py": {"Database", "Postgres", "Snowflake", "connect"},
+    # 2026-12-30 (docs/designs/2026-12-29-getting-data-in.md, step 4): the plan's type alone, named: a refused load's second
+    # plan is run as its first, by the run side (_runs.py)
+    "deployment.py": {"PlanText"},
     # 2026-11-15 (C5-P): send gone -- execute's plan read here, then run by the run side (_reads.py)
     # 2026-11-18 (the edge program's H5, 943f5b5e6): from_plan gone -- execute's plan half is legend-engine's route,
     # read by legend_lite.edge now, never the product engine
