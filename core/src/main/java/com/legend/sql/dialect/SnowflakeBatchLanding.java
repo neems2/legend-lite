@@ -731,7 +731,7 @@ class SnowflakeBatchLanding extends LandingInOneText {
     private List<String> values(Delivered file, List<SqlDdl.Column> columns, String cell) {
         List<String> values = new ArrayList<>();
         // a COPY's own table refuses a value that is not there; only a query says which row's
-        boolean must = file.name().row() != null;
+        boolean must = isByRow(file);
         for (int i = 1; i <= columns.size(); i++) {
             SqlDdl.Column c = columns.get(i - 1);
             switch (file) {
@@ -1002,7 +1002,7 @@ class SnowflakeBatchLanding extends LandingInOneText {
     /** {@code text} as {@code c}'s value: what its conversion takes that the file should not hold is refused first. */
     private String value(SqlDdl.Column c, String text, Delivered.Csv file) {
         return switch (c.type()) {
-            case SqlDdl.ColumnType.Sized s -> file.name().row() == null ? text : either(text + " IS NULL OR LENGTH(" + text + ") <= "
+            case SqlDdl.ColumnType.Sized s -> !isByRow(file) ? text : either(text + " IS NULL OR LENGTH(" + text + ") <= "
                     + s.size(), text, c, file, RaiseKind.FILE_TEXT_TOO_LONG, String.valueOf(s.size()));
             case SqlDdl.ColumnType.Scaled s -> converted(c, text, file, BatchLanding.NUMBER);
             case SqlDdl.ColumnType.Plain p -> switch (p.kind()) {
@@ -1024,7 +1024,7 @@ class SnowflakeBatchLanding extends LandingInOneText {
     /** {@link #converted(SqlDdl.Column, String)}, which refuses a text that is no value by words of the database's own; by
      *  lite's, where the row is told, which a query alone does: a {@code COPY} has no conversion that refuses nothing. */
     private String converted(SqlDdl.Column c, String text, Delivered.Csv file, String words) {
-        return file.name().row() == null ? converted(c, text) : either(text + " IS NULL OR TRY_CAST(" + text + " AS "
+        return !isByRow(file) ? converted(c, text) : either(text + " IS NULL OR TRY_CAST(" + text + " AS "
                 + dialect.ddlType(c.type()) + ") IS NOT NULL", converted(c, text), c, file, RaiseKind.FILE_DATE_WRITTEN_OTHERWISE,
                 words);
     }

@@ -107,12 +107,35 @@ public final class Execution {
     /** {@code command} done on {@code deployment}: planned ({@code planner.DeploymentCommand#plan}: a delivery's files
      *  landed, its access points deployed), then run where its plan says, the database opened as {@code signIn} says.
      *  {@code stores}: where each file the command names is, by its digest. Answers what the plan's statements after its
-     *  changes, which stand, could not join. */
+     *  changes, which stand, could not join. A load refused for what its files hold is run again, read by its rows, so that
+     *  the refusal says which row it is of. */
     public static List<Unjoined> command(com.legend.compiler.element.ModelContext ctx, String deployment,
             com.legend.planner.DeploymentCommand command, com.legend.executionplan.DataStores stores,
             com.legend.caller.SignIn signIn, Output output, com.legend.base.RunControl control) throws IOException {
-        return ProductRun.run(com.legend.planner.DeploymentCommand.plan(ctx, deployment, command), stores, signIn,
-                output, java.util.UUID.randomUUID(), control);
+        try {
+            return ProductRun.run(com.legend.planner.DeploymentCommand.plan(ctx, deployment, command), stores, signIn,
+                    output, java.util.UUID.randomUUID(), control);
+        } catch (com.legend.error.DataError refused) {
+            java.util.Set<com.legend.sql.RaiseKind> byRow = com.legend.planner.DeploymentCommand.toldByRow(ctx, deployment, command);
+            if (byRow.isEmpty() || !mayBeOfARow(refused, byRow)) {
+                throw refused;
+            }
+            try {
+                return ProductRun.run(com.legend.planner.DeploymentCommand.plan(ctx, deployment, ((com.legend.planner
+                        .DeploymentCommand.Load) command).readByRow()), stores, signIn, output, java.util.UUID.randomUUID(), control);
+            } catch (com.legend.error.DataError told) {
+                throw isOfARow(told, byRow) ? told : refused;
+            }
+        }
+    }
+
+    private static boolean mayBeOfARow(com.legend.error.DataError refused, java.util.Set<com.legend.sql.RaiseKind> byRow) {
+        return refused.kind() == null || refused.kind() == com.legend.error.ErrorKind.DATABASE_ERROR || isOfARow(refused, byRow);
+    }
+
+    private static boolean isOfARow(com.legend.error.DataError refused, java.util.Set<com.legend.sql.RaiseKind> byRow) {
+        com.legend.error.ErrorKind kind = refused.kind();
+        return kind != null && byRow.stream().anyMatch(k -> k.name().equals(kind.name()));
     }
 
     /** {@link #run(TypedQuery, String, SessionSource, PlanSessions.Source, ProductRun.Establish, Output)} for a

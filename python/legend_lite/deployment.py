@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from . import compiler
+from ._planned import PlanText
 from ._runs import command_connection, run_command
 from ._sessions import one_road, session
 from .server import LiteServer
@@ -203,12 +204,34 @@ def _landed(
     opens: Callable[[], Any] | None,
 ) -> tuple[Rows, dict[str, Any], Unjoined]:
     """One command planned and run on a session of its own: its rows, what follows it, and each table whose small files are
-    not joined, though it has landed, and why."""
+    not joined, though it has landed, and why. A load refused for what its files hold is run again, read by its rows, and
+    the refusal then says which row it is of."""
     plan, following = compiler.command_plan(model, deployment, command)
+    try:
+        rows, unjoined = _run_plan(plan, files, opens)
+    except Exception as refused:
+        by_row = following.get("byRow", ())
+        # a refusal of lite's of another kind is of no row; what the database says by itself may be
+        if not by_row or isinstance(refused, compiler.LegendError) and _raised(refused) not in by_row:
+            raise
+        again, _ = compiler.command_plan(model, deployment, {"load": {**command["load"], "byRow": True}})
+        try:
+            rows, unjoined = _run_plan(again, files, opens)
+        except Exception as told:
+            if isinstance(told, compiler.LegendError) and _raised(told) in by_row:
+                raise told from told.__cause__
+            raise refused from refused.__cause__
+    return rows, following, unjoined
+
+
+def _raised(refused: compiler.LegendError) -> str | None:
+    return getattr(refused.__cause__, "raise_kind", None)
+
+
+def _run_plan(plan: PlanText, files: Mapping[str, Path], opens: Callable[[], Any] | None) -> tuple[Rows, Unjoined]:
     connection = command_connection(plan)
     with session(connection, opens) as database:
-        rows, unjoined = run_command(plan, database, files, compiler.file_lines(connection["databaseType"]))
-    return rows, following, unjoined
+        return run_command(plan, database, files, compiler.file_lines(connection["databaseType"]))
 
 
 def _each(given: OneOrMore) -> Sequence[str | os.PathLike[str]]:

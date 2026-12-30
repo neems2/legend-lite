@@ -273,8 +273,14 @@ abstract class HistoryLoads {
                 named.computeIfAbsent(delivery[i], d -> new ArrayList<>()).add(given(this, file, ref));
                 delivered.put(ref.digest(), file);
             }
-            return toLand(ctx -> DeploymentCommand.plan(ctx, "t::Deployed", new DeploymentCommand.Load(ingest, named, rows,
-                    mayBeEmpty, mayBeMissing, request, null)), delivered);
+            DeploymentCommand.Load load = new DeploymentCommand.Load(ingest, named, rows, mayBeEmpty, mayBeMissing, request, null);
+            return ofLoad(load, delivered);
+        }
+
+        private Planned ofLoad(DeploymentCommand.Load load, Map<String, Path> delivered) throws IOException {
+            Planned planned = toLand(ctx -> DeploymentCommand.plan(ctx, "t::Deployed", load), delivered);
+            return DeploymentCommand.toldByRow(loads, "t::Deployed", load).isEmpty() ? planned : planned.toldBy(toLand(ctx ->
+                    DeploymentCommand.plan(ctx, "t::Deployed", load.readByRow()), delivered));
         }
 
         /** {@link #load}, whose files may lack {@code columns}. */
@@ -361,9 +367,9 @@ abstract class HistoryLoads {
             Path file = Files.writeString(dir.resolve(dataset + "-" + ++files + ".csv"), rows, encoding);
             DataRef ref = DataStores.reference(file, DataRef.Csv.DEFAULT);
             DatasetFile given = given(this, file, ref);
-            return toLand(ctx -> DeploymentCommand.plan(ctx, "t::Deployed", new DeploymentCommand.Load(ingest, Map.of(dataset,
-                    List.of(given)), Map.of(), Set.of(mayBeEmpty), request, attributes == null ? null
-                            : com.legend.json.Json.parseObject(attributes))), Map.of(ref.digest(), file)).run(new RunControl());
+            return ofLoad(new DeploymentCommand.Load(ingest, Map.of(dataset, List.of(given)), Map.of(), Set.of(mayBeEmpty), request,
+                    attributes == null ? null : com.legend.json.Json.parseObject(attributes)), Map.of(ref.digest(), file)).run(
+                            new RunControl());
         }
 
         /** What a refresh of {@code ingest}'s views says it did, a line for each view. */
@@ -618,7 +624,18 @@ abstract class HistoryLoads {
     /** A load's plan, and what it runs with. {@code own}: what opens it a session of its own, where no program of lite's
      *  signs in to the database; else null. {@code lasting}: what the database holds that the plan makes nothing more of. */
     record Planned(ExecutionPlan plan, Map<String, Path> files, Map<String, String> environment,
-            @com.legend.base.Nullable Supplier<Sessions.Session> own, Supplier<List<String>> lasting) {
+            @com.legend.base.Nullable Supplier<Sessions.Session> own, Supplier<List<String>> lasting,
+            @com.legend.base.Nullable Planned byRow) {
+
+        Planned(ExecutionPlan plan, Map<String, Path> files, Map<String, String> environment,
+                @com.legend.base.Nullable Supplier<Sessions.Session> own, Supplier<List<String>> lasting) {
+            this(plan, files, environment, own, lasting, null);
+        }
+
+        /** This one; and where it is refused, {@code byRow} asked which row it is, as a command's run does. */
+        Planned toldBy(Planned byRow) {
+            return new Planned(plan, files, environment, own, lasting, byRow);
+        }
 
         Planned(ExecutionPlan plan, Map<String, Path> files, Map<String, String> environment,
                 @com.legend.base.Nullable Supplier<Sessions.Session> own) {
@@ -631,7 +648,7 @@ abstract class HistoryLoads {
 
         /** This one where a deploy may make or change what lasts meanwhile. */
         Planned besideADeploy() {
-            return new Planned(plan, files, environment, own);
+            return new Planned(plan, files, environment, own, List::of, byRow == null ? null : byRow.besideADeploy());
         }
 
         List<String> run(RunControl control) throws IOException {
@@ -642,6 +659,18 @@ abstract class HistoryLoads {
             List<String> before = lasting.get();
             try {
                 return sent(control, environment);
+            } catch (com.legend.error.DataError refused) {
+                if (byRow != null) {
+                    try {
+                        return byRow.sent(control, environment);
+                    } catch (com.legend.error.DataError told) {
+                        if (told.kind() != null && Arrays.stream(com.legend.sql.RaiseKind.values()).anyMatch(k -> k.ofARow()
+                                && k.name().equals(told.kind().name()))) {
+                            throw told;
+                        }
+                    }
+                }
+                throw refused;
             } finally {
                 assertEquals(before, lasting.get());
             }

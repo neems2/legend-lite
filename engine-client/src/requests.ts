@@ -199,6 +199,8 @@ export type DeploymentCommand =
       /** The delivery's id: made of its files' digests where none is said, and needed where one has none. */
       readonly request?: string;
       readonly attributes?: BatchAttributes;
+      /** Its files read so that a refusal of a row says which it is, which takes longer: asked once it was refused. */
+      readonly byRow?: boolean;
     };
   }
   | { readonly refresh: { readonly ingest: string; readonly mayBeEmpty?: readonly string[]; readonly attributes?: BatchAttributes;
@@ -212,10 +214,11 @@ export interface PlannedCommand {
   /** PlanJson's text: its steps in one transaction, which the hosts' runner runs (runPlanRows). */
   readonly plan: PlanText;
   /** The commands that follow, in their turn, each asked for again as it stands: one whose `after` names a command that
-   *  failed or was passed by is passed by. Or `refused`, why the run goes on to none and ends as failed. */
-  readonly next:
+   *  failed or was passed by is passed by. Or `refused`, why the run goes on to none and ends as failed. `byRow`: a load that
+   *  one of these raises refused, or the database in words of its own, is asked for again with its own `byRow`. */
+  readonly next: { readonly byRow?: readonly string[] } & (
     | { readonly commands: readonly { readonly name: string; readonly command: DeploymentCommand; readonly after: readonly string[] }[] }
-    | { readonly refused: string };
+    | { readonly refused: string });
 }
 
 /** A data quality rule asked for by its name. `deployment`: the one that holds what the rule's query reads, where that query

@@ -235,10 +235,14 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
     /** Which of its file's rows a row is, in what reads it there. */
     static final String ROW = "__row";
 
-    /** {@code file}, as what is read with {@link #ROW} beside each of its rows is refused. */
-    @SuppressWarnings("unchecked")
-    static <D extends Delivered> D byRow(D file) {
-        return (D) file.named(file.name().at(SqlExpr.Column.physical(null, ROW, true)));
+    /** {@code file}, read with {@link #ROW} beside each of its rows, so that a refusal of one says which it is. */
+    public static Delivered byRow(Delivered file) {
+        return file.named(file.name().at(SqlExpr.Column.physical(null, ROW, true)));
+    }
+
+    /** Whether {@code file} is read so. */
+    static boolean isByRow(Delivered file) {
+        return file.name().row() != null;
     }
 
     /** How a JSON file's lines are read where the database's reader of text reads them: each whole, as one value. A
@@ -493,7 +497,7 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
     /** {@link #raise(RaiseKind, String...)} of {@code file}, its first fact. */
     final String raise(RaiseKind kind, Named file, String... facts) {
         return raise(kind, Stream.of(file.place() == null ? new SqlExpr.StringLit(file.only()) : file.place()),
-                file.place() == null ? Map.of() : Map.of(0, file.names()), file.row() == null ? Stream.empty() : Stream.of(file.row()), facts);
+                file.place() == null ? Map.of() : Map.of(0, file.names()), file.row() == null || !kind.ofARow() ? Stream.empty() : Stream.of(file.row()), facts);
     }
 
     private String raise(RaiseKind kind, Stream<SqlExpr> first, Map<Integer, List<String>> among, Stream<SqlExpr> last,
@@ -518,6 +522,17 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
      *  database's own words for it name neither the file nor the row. */
     final String must(SqlDdl.Column c, String cell, String value, Delivered file) {
         return c.primaryKey() || c.notNull() ? either(cell + " IS NOT NULL", value, c, file, RaiseKind.FILE_VALUE_MISSING) : value;
+    }
+
+    /** Whether {@code c}'s value is a text as its file writes it, a document's too. */
+    static boolean isText(SqlDdl.Column c) {
+        return c.type() instanceof SqlDdl.ColumnType.Sized || c.type() instanceof SqlDdl.ColumnType.Plain p
+                && (p.kind() == SqlDdl.ColumnType.Kind.VARCHAR || p.kind() == SqlDdl.ColumnType.Kind.JSON);
+    }
+
+    /** What a value of {@code c}, a column of numbers or of truths, is refused for not being. */
+    static String words(SqlDdl.Column c) {
+        return c.type() instanceof SqlDdl.ColumnType.Plain p && p.kind() == SqlDdl.ColumnType.Kind.BIT ? TRUTH : NUMBER;
     }
 
     /** The value of {@code c} in a file that has no such column. */

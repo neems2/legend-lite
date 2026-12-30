@@ -5,6 +5,7 @@
 import type { PlanRows } from '../plan-runner.ts';
 import type { PlanText } from '../planned-sql.ts';
 import type { DeploymentSource } from '../planner-sources.ts';
+import type { DatabaseError } from '../raised.ts';
 import type { DeploymentCommand } from '../requests.ts';
 
 /** A command that followed another: its name and itself, with what it answered or why it failed (`cause`, what was thrown);
@@ -20,12 +21,25 @@ export type RunAnswer<A> = A & {
   readonly next: readonly Followed<A>[];
 };
 
+const DATABASE: DatabaseError['kind'] = 'DATABASE_ERROR';
+
+const kindOf = (e: unknown): string | undefined => (e as { readonly kind?: string } | undefined)?.kind;
+
 /** `command` on `deployment` of `model`, planned by `planner` and run by `run`; then what follows it, each command the same
- *  way. One of these that fails undoes nothing: what reads its views is passed by, and the rest run. */
+ *  way. One of these that fails undoes nothing: what reads its views is passed by, and the rest run. A load refused for what its
+ *  files hold is run again, read by its rows, and the refusal then says which row it is of. */
 export async function commandRun<A extends PlanRows>(planner: DeploymentSource, model: string, deployment: string, command: DeploymentCommand,
   run: (plan: PlanText, command: DeploymentCommand) => Promise<A>): Promise<RunAnswer<A>> {
   const { plan, next } = await planner.deploymentPlan(model, deployment, command);
-  const landed = await run(plan, command);
+  const landed = await run(plan, command).catch(async (refused: unknown) => {
+    const { byRow } = next;
+    // a raise of another kind is of no row
+    if (byRow === undefined || !('load' in command) || ![...byRow, DATABASE, undefined].includes(kindOf(refused))) throw refused;
+    const again: DeploymentCommand = { load: { ...command.load, byRow: true } };
+    return run((await planner.deploymentPlan(model, deployment, again)).plan, again).catch((told: unknown) => {
+      throw byRow.includes(kindOf(told) ?? '') ? told : refused;
+    });
+  });
   if ('refused' in next) return { ...landed, next: [{ failed: next.refused }] };
   const went: Followed<A>[] = [];
   const behind = new Set<string>();

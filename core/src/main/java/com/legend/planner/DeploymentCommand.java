@@ -8,11 +8,15 @@ import com.legend.compiler.element.ModelContext;
 import com.legend.executionplan.DataRef;
 import com.legend.executionplan.ExecutionPlan;
 import com.legend.json.Json;
+import com.legend.sql.RaiseKind;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 /**
  * A COMMAND ON A DEPLOYMENT: what a person asks a deployment to do beside answering queries
@@ -77,9 +81,21 @@ public sealed interface DeploymentCommand {
     /** A delivery's {@code files}, those of each dataset by its name, landed as {@code ingest}'s next batch, as {@link
      *  HistoryPlanner#load} reads them; {@code rows}: how many rows a dataset's were sent with, where the sender says it;
      *  {@code mayBeMissing}: the columns that a file may lack, which is then null in each of its rows; {@code attributes}:
-     *  what the batch says of itself ({@link BatchDocument}), or null. */
+     *  what the batch says of itself ({@link BatchDocument}), or null; {@code byRow}: its files are read so that a refusal of
+     *  a row says which it is, which takes longer: asked once the load was refused ({@link #toldByRow}). */
     record Load(String ingest, Map<String, List<DatasetFile>> files, Map<String, Long> rows, Set<String> mayBeEmpty,
-            Set<String> mayBeMissing, @Nullable String request, Json.@Nullable Obj attributes) implements DeploymentCommand {
+            Set<String> mayBeMissing, @Nullable String request, Json.@Nullable Obj attributes, boolean byRow)
+            implements DeploymentCommand {
+        public Load(String ingest, Map<String, List<DatasetFile>> files, Map<String, Long> rows, Set<String> mayBeEmpty,
+                Set<String> mayBeMissing, @Nullable String request, Json.@Nullable Obj attributes) {
+            this(ingest, files, rows, mayBeEmpty, mayBeMissing, request, attributes, false);
+        }
+
+        /** This load, its files read by their rows. */
+        public Load readByRow() {
+            return new Load(ingest, files, rows, mayBeEmpty, mayBeMissing, request, attributes, true);
+        }
+
         public Load(String ingest, Map<String, List<DatasetFile>> files, Map<String, Long> rows, Set<String> mayBeEmpty,
                 @Nullable String request, Json.@Nullable Obj attributes) {
             this(ingest, files, rows, mayBeEmpty, Set.of(), request, attributes);
@@ -115,6 +131,14 @@ public sealed interface DeploymentCommand {
             case Refresh r -> HistoryPlanner.refresh(ctx, deployment, r.ingest(), r.mayBeEmpty(), r.attributes(),
                     r.barrier());
         };
+    }
+
+    /** What a refused run of {@code command} on {@code deployment} is asked again for, its files read by their rows ({@link
+     *  Load#byRow}): these refusals of lite's, and any of the database's own, which may be of a row too. None where the plan
+     *  says the row at once, or reads no file: a batch is then planned once. */
+    static Set<RaiseKind> toldByRow(ModelContext ctx, String deployment, DeploymentCommand command) {
+        return command instanceof Load l && !l.byRow() && HistoryPlanner.readsByRow(ctx, deployment) ? Arrays.stream(
+                RaiseKind.values()).filter(RaiseKind::ofARow).collect(Collectors.toCollection(TreeSet::new)) : Set.of();
     }
 
     /** What a run goes on to once {@code command} has landed on {@code deployment}: the refreshes of the ingests marked

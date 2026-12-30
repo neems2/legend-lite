@@ -160,6 +160,11 @@ public final class HistoryPlanner {
         return load(ctx, deployment, new DeploymentCommand.Load(ingest, files, rows, mayBeEmpty, request, null));
     }
 
+    /** Whether {@code deployment}'s database reads a delivery faster where no row's place is told. */
+    static boolean readsByRow(ModelContext ctx, String deployment) {
+        return landing(ctx, deployment) instanceof LandingInSteps;
+    }
+
     /** {@link #load(ModelContext, String, String, Map, Map, Set, String)}, its batch saying {@code attributes} of itself
      *  ({@link BatchDocument}): the same request again with others is refused. */
     static ExecutionPlan load(ModelContext ctx, String deployment, DeploymentCommand.Load load) {
@@ -262,7 +267,7 @@ public final class HistoryPlanner {
                 .stream()).map(l -> Objects.requireNonNull(l.sha256()) + " " + l.name() + (l.day() == null ? "" : " " + l.day())
                         + FileColumns.notRead(l).stream().map(c -> " -" + c).collect(Collectors.joining())).sorted().toList())).hex();
         Asked.Delivery delivery = new Asked.Delivery(deployment, ingest, landings, document,
-                WrittenTimes.zones(declared), id, request != null, declared.ingest().batchAttributesType() != null);
+                WrittenTimes.zones(declared), id, request != null, declared.ingest().batchAttributesType() != null, load.byRow());
         ExecutionPlan.Target target = Targets.landing(new ExecutionPlan.Database.Declared(ConnectionPlans.ofHistory(ctx,
                 deployment), null), dialect);
         Batch batch = switch (on) {
@@ -1805,9 +1810,10 @@ public final class HistoryPlanner {
         @Nullable BatchDocument document();
 
         /** A delivery: the clocks its files are written by, the request they come with, the caller's own or not, and whether
-         *  its ingest {@code documents} its batches: the request again is then held to the document it landed with. */
+         *  its ingest {@code documents} its batches: the request again is then held to the document it landed with. {@code
+         *  byRow}: a refusal of a row says which it is. */
         record Delivery(String deployment, String ingest, List<Landing> landings, @Nullable BatchDocument document,
-                List<String> zones, String request, boolean callersId, boolean documents) implements Asked {
+                List<String> zones, String request, boolean callersId, boolean documents, boolean byRow) implements Asked {
         }
 
         /** A refresh of the ingest's views, each after the views it reads: {@code after}, how many of the first {@code
@@ -3319,7 +3325,8 @@ public final class HistoryPlanner {
             // no database that is sent a batch in steps reads a file by itself
             DataRef file = ((DatasetFile.Handed) l.file()).ref();
             steps.add(LoadPlanner.load(ExecutionPlan.Load.Cadence.AT_STEP, LoadSteps.delivered(file, landing.staging(
-                    temporary(l.arrived(), columns), l.change().compares() ? l.digest() : null, l.delivered())), target));
+                    temporary(l.arrived(), columns), l.change().compares() ? l.digest() : null, asked instanceof Asked.Delivery d && d.byRow()
+                            ? BatchLanding.byRow(l.delivered()) : l.delivered())), target));
             if (l.cleaning().ofRows() && l.place() == null) {
                 waiting(l);
             }

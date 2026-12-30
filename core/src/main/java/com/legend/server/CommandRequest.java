@@ -14,6 +14,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * A COMMAND ON A DEPLOYMENT, as {@code deployment/plan} is asked for it: an object of one key, the command's name, over
@@ -50,11 +51,18 @@ final class CommandRequest {
     }
 
     /** What follows a command, as {@code deployment/plan} answers it: {@code {commands}}, each its name, the command a
-     *  runner sends back as it stands ({@link #read}) and the names it is after; or {@code {refused}}, why none does. */
-    static String write(DeploymentCommand.Next next) {
+     *  runner sends back as it stands ({@link #read}) and the names it is after; or {@code {refused}}, why none does. Beside
+     *  either is {@code byRow} where it is not empty, the refusals {@code toldByRow}: a load refused by one of these, or by the
+     *  database's own words, is asked again with {@code "byRow": true}, and what that says tells the row. */
+    static String write(DeploymentCommand.Next next, Set<com.legend.sql.RaiseKind> toldByRow) {
+        Map<String, Object> all = new TreeMap<>();
+        if (!toldByRow.isEmpty()) {
+            all.put("byRow", toldByRow.stream().map(Enum::name).toList());
+        }
         String refused = next.refused();
         if (refused != null) {
-            return Json.toCompact(Map.of("refused", refused));
+            all.put("refused", refused);
+            return Json.toCompact(all);
         }
         List<Object> commands = new ArrayList<>();
         for (DeploymentCommand.Follower f : next.commands()) {
@@ -72,12 +80,13 @@ final class CommandRequest {
             follower.put("after", f.after());
             commands.add(follower);
         }
-        return Json.toCompact(Map.of("commands", commands));
+        all.put("commands", commands);
+        return Json.toCompact(all);
     }
 
     private static DeploymentCommand load(Json.Obj load) {
         only(load, "a load", "ingest", "files", "rows", "mayBeEmpty", "mayBeMissing", "request",
-                "attributes");
+                "attributes", "byRow");
         Map<String, List<DeploymentCommand.DatasetFile>> files = new LinkedHashMap<>();
         for (Json.Node each : list(load, "a load", "files")) {
             Json.Obj file = object(each, "a load's file");
@@ -86,7 +95,14 @@ final class CommandRequest {
         }
         return new DeploymentCommand.Load(text(load, "a load", "ingest"), files, rows(load), mayBeEmpty(load, "a load"),
                 named(load, "a load", "mayBeMissing", "columns'"),
-                load.has("request") ? text(load, "a load", "request") : null, attributes(load, "a load"));
+                load.has("request") ? text(load, "a load", "request") : null, attributes(load, "a load"), byRow(load));
+    }
+
+    private static boolean byRow(Json.Obj load) {
+        if (load.has("byRow") && !(load.get("byRow") instanceof Json.Bool)) {
+            throw new LiteV1Api.MalformedRequest("a load says whether it is read by its rows by true or false");
+        }
+        return load.getOr("byRow", null) instanceof Json.Bool said && said.value();
     }
 
     /** How many rows each dataset's files were sent with, where {@code load} says it. */

@@ -258,6 +258,11 @@ public enum RaiseKind {
         return facts != null ? Math.max(0, operands - facts) : this == FILES_ROWS_DIFFER ? 1 : this == SNAPSHOT_TOO_SMALL ? 2 : 0;
     }
 
+    /** Whether it is a refusal of one row of a file. */
+    public boolean ofARow() {
+        return OF_A_ROW.containsKey(this);
+    }
+
     /** How many facts a refusal of one row of a file has, but which row it is. */
     private static final java.util.Map<RaiseKind, Integer> OF_A_ROW = java.util.Map.of(FILE_ROW_WIDTH_DIFFERS, 1,
             FILE_LINE_NOT_AN_OBJECT, 1, FILE_VALUE_MISSING, 2, FILE_NUMBER_NOT_WHOLE, 2, FILE_DOCUMENT_NOT_KEPT, 2,
