@@ -13,11 +13,13 @@ import java.util.List;
  * <p>Pure reads the sides in order and stops at the one that decides. A database does so only where the AND or the OR
  * is a test (a filter's, a join's, a CASE's WHEN); as a value (a column, an argument, under a NOT, a lambda's body) it
  * may work out every side, so a side that can raise raises for a row an earlier side had refused. SQL promises an
- * order in one place, a CASE's tests: such an AND or OR is written as one. Where no later side can raise it stays as
- * it is.
+ * order in one place, a CASE's tests: such an AND is written {@code CASE WHEN a THEN b ELSE FALSE END} and such an OR
+ * {@code CASE WHEN a THEN TRUE ELSE b END}, as an {@code if} is, each side once. Where no later side can raise it
+ * stays as it is.
  *
- * <p>The CASE gives what the AND or the OR gives on every row, a side that is NULL included: only when a side is
- * worked out changes.
+ * <p>A CASE's test reads a guard that is NULL as not true, as an {@code if}'s and a filter's do: the AND gives FALSE
+ * there and the OR its later sides, where SQL's own AND and OR may give NULL. Pure has no such value: a side is a
+ * Boolean.
  */
 final class SidesInOrder implements LetBinding.Walk {
 
@@ -113,35 +115,19 @@ final class SidesInOrder implements LetBinding.Walk {
             while (from > 0 && !LetBinding.canRaise(sides.get(from)) && !LetBinding.canRaise(sides.get(from - 1))) {
                 from--;
             }
-            SqlExpr guard = join(fn, sides.subList(from, i + 1));
-            rest = neverNull(guard) ? decided(fn, guard, rest) : new SqlExpr.Case(List.of(new SqlExpr.Case.When(
-                    fn == SqlFn.AND ? SqlExpr.Call.of(SqlFn.NOT, guard) : guard, new SqlExpr.BoolLit(fn == SqlFn.OR))),
-                    join(fn, List.of(guard, rest)), SqlExpr.Reason.OPERATOR);
+            rest = decided(fn, join(fn, sides.subList(from, i + 1)), rest);
             i = from - 1;
         }
         return rest;
     }
 
-    /** {@code guard}, which is never NULL, read once: the rest where it does not decide. */
+    /** {@code guard} read once: the rest where it does not decide. */
     private static SqlExpr decided(SqlFn fn, SqlExpr guard, SqlExpr rest) {
         return fn == SqlFn.AND
                 ? new SqlExpr.Case(List.of(new SqlExpr.Case.When(guard, rest)), new SqlExpr.BoolLit(false),
                         SqlExpr.Reason.OPERATOR)
                 : new SqlExpr.Case(List.of(new SqlExpr.Case.When(guard, new SqlExpr.BoolLit(true))), rest,
                         SqlExpr.Reason.OPERATOR);
-    }
-
-    /** Whether {@code e} is TRUE or FALSE on every row by its own form: a test of a NULL, and an AND, an OR or a NOT
-     *  of such tests. */
-    private static boolean neverNull(SqlExpr e) {
-        return switch (e) {
-            case SqlExpr.Group g -> neverNull(g.inner());
-            case SqlExpr.BoolLit b -> true;
-            case SqlExpr.Call c when c.fn() == SqlFn.IS_NULL || c.fn() == SqlFn.IS_NOT_NULL -> true;
-            case SqlExpr.Call c when c.fn() == SqlFn.AND || c.fn() == SqlFn.OR || c.fn() == SqlFn.NOT ->
-                    c.args().stream().allMatch(SidesInOrder::neverNull);
-            default -> false;
-        };
     }
 
     private static SqlExpr join(SqlFn fn, List<SqlExpr> sides) {

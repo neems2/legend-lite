@@ -3,8 +3,10 @@
 **Signed off:** the user, 2026-12-30: "Yes" (asked: "Do you sign off the `&&` / `||` design, including the size
 pins rising by the amounts above?").
 
-**Since then, 2026-12-30** (the last section says what and why): a reading of a group's key is written as the key is;
-a form that wrote each side once was tried and withdrawn.
+**Amended 2026-12-30, signed off:** the user, 2026-12-30: "Okay your recommendations for both" (asked: "Which form
+should land for `&&` and `||` on pull request #769: the single CASE (my recommendation), accepting that a NULL left
+side counts as false and that this is recorded as a difference from legend-engine, or the doubled guard as it stands,
+accepting its size pins?"). This page is the amended design; its last section says what changed and why.
 
 ## The problem
 
@@ -57,19 +59,29 @@ sides of a column, and of an AND under a NOT even inside a WHERE.
 
 ## The approach
 
-One rule: **an AND or an OR that is read as a value, with a side after the first that can raise, is written as a CASE
-whose test is the sides before it.**
+One rule: **an AND or an OR that is read as a value, with a side after the first that can raise, is written as the
+`if` it is,** a CASE whose test is the sides before it.
 
-    a AND b   is written   CASE WHEN NOT a THEN FALSE ELSE a AND b END
-    a OR b    is written   CASE WHEN a THEN TRUE ELSE a OR b END
+    a AND b   is written   CASE WHEN a THEN b ELSE FALSE END
+    a OR b    is written   CASE WHEN a THEN TRUE ELSE b END
 
-- **No answer moves but a raise that becomes Pure's answer.** On every row where nothing raises the CASE gives what the
-  AND gave, a NULL side included (`a` NULL still gives `NULL AND b`).
-- **A guard that is TRUE or FALSE by its form is written once** (`IS NULL`, `IS NOT NULL`: `isEmpty()` and
-  `isNotEmpty()`): `CASE WHEN a THEN b ELSE FALSE END`.
-- **A chain is one list of sides, however its pairs are nested.** `a && b && c` has three sides, so a guard is written
-  twice and never more. (Found when it was built: read a pair at a time, each pair wrote the pair inside it twice, and
-  one recorded statement of five sides grew from 12,000 characters to 56,000.)
+- **Each side is written once,** at any depth: `(a && b) || (c && d)` is two CASEs inside a third. It costs 26
+  characters an operator, and never more.
+- **It is Pure's own reading.** `and` and `or` take `Boolean[1]`
+  (`platform/pure/grammar/functions/boolean/operation/and.pure:24`, `or.pure:24`): a side is true or false, and
+  `a && b` is `if(a, b, false)`. A CASE is where SQL promises to test in order.
+- **Two kinds of answer move:** a raise that becomes Pure's answer, and a guard that is NULL.
+- **A guard that is NULL counts as FALSE.** Pure has no such side, but a database does: a property the model calls
+  `[1]` over a column that holds NULL, or a comparison of a number computed from one (`($x.age + 1) > 5` is written
+  `AGE + 1 > 5`). SQL's `NULL AND b` is NULL where `b` is true; the CASE is FALSE, as an `if`'s condition and a
+  filter's read a NULL. So where the CASE is written, over a row whose age is NULL:
+
+      filter(x | !((($x.age + 1) > 5) && ((100 / $x.id) > 20)))     keeps the row, which SQL's AND leaves out
+
+  and the same `&&` as a column is `false` on that row, where SQL's is NULL. Legend-engine writes SQL's AND there:
+  register `and-or-missing-guard-counts-as-false`. Keeping SQL's NULL as well needs the guard's value twice, which
+  SQL can only write twice (the last section).
+- **A chain is one list of sides, however its pairs are nested.** `a && b && c` has three sides.
 - **"Can raise" is the laziness rule's own test,** `LetBinding.canRaise`. No second list.
 - **Where no later side can raise, nothing is written differently.** The text of every such query stays as it is.
 - **A test stays an AND:** a filter's, a HAVING's, a QUALIFY's, a join's condition and a CASE's WHEN, and each side of
@@ -102,27 +114,23 @@ whose test is the sides before it.**
   and their defects, recorded again here (the file landed with pull request #766). The table above: every row answers
   on DuckDB, SQLite and H2 alike (22 questions, three databases).
   A test's answer moving to the right one (the user, 2026-12-29: "moving to correctly answered always good").
-- **Size: pins rise, which is the user's to agree.** A value that gets the CASE grows by its guard written a second
-  time (the price of changing nothing where a guard is NULL). Measured on the trial:
+- **Answers where a guard is NULL** (above): none of the 3,952 recorded questions held one. Six new ones do
+  (`sides-in-order`, model `n`), with lite's answers and SQL's own beside them in the register's row.
+- **Size: pins rise, which is the user's to agree** (agreed with the form, 2026-12-30). Each AND or OR that gets the
+  CASE grows by 26 characters. Measured on the code as built, every pin (2026-12-30):
 
   | Pin | Grows by |
   |---|---|
   | the size baseline (`lean-sql/baseline.tsv`), a filter's family: the usual guard in a list's filter | 26 to 52 characters, 0.2% to 0.5%, on each database |
-  | the size baseline, a select's family | 52 characters, 0.2% |
-  | the size baseline, `size`: objects compared inside a list's lambda, their values read by a cast that can raise | 2.8% on DuckDB, 3.2% on SQLite |
-  | the pricing model's four statements (`PricingValuesTest`): two date tests whose later side holds a cast | 280 to 288 characters each on DuckDB, 0.3% to 0.5%. **Measured when it was built:** 326 to 334 on SQLite (0.2% to 0.3%) and 404 to 412 on Postgres (0.3% to 0.6%), whose text for the same guards is longer |
-  | **found when it was built, and not in the page the user signed:** the census of casts and cases (`lean-sql/cast-case-census.tsv`), the cases an operator writes | 70 to 72 on each of the 11 databases: the two CASEs of the size baseline's filter, counted there as characters |
-  | **found when it was built:** the corpus's size baseline (`rcorpus/lean-sql-baseline.tsv`), one family of 184 statements, `meta::relational::testDataGeneration::tests` | DuckDB: 4,928 characters, 0.57% (repeated characters 1.58%, the plan 1.43%); H2: 5,520 characters, 0.64% (repeated 1.75%, the plan 1.43%). No other family of the corpus moves |
-  | **found when it was built:** the PCT relation suite's judge statements (`channelb/ratchets.tsv`) | 52 characters of 1,162,907; the plan 390 of 21.3 million |
+  | the size baseline, a select's family, and `size` (objects compared inside a list's lambda) | 52 characters, 0.2%, on DuckDB; `size` 88, 0.2%, on SQLite |
+  | the pricing model's four statements (`PricingValuesTest`): date tests whose later side holds a cast | 104 characters each on DuckDB and Postgres (0.07% to 0.2%), 90 on SQLite (0.05% to 0.07%) |
+  | the census of casts and cases (`lean-sql/cast-case-census.tsv`), the cases an operator writes | 70 to 72 on each of the 11 databases: the two CASEs of the size baseline's filter |
+  | the corpus's size baseline (`rcorpus/lean-sql-baseline.tsv`), one family of 184 statements, `meta::relational::testDataGeneration::tests` | 416 characters, 0.05%, on DuckDB and on H2. No other family of the corpus moves |
+  | the PCT relation suite's judge statements (`channelb/ratchets.tsv`) | 52 characters of 1,162,907 |
 
-  **Two more files move that are no size pin** (found when it was built):
-  - `SqlFnSortedTest`'s list of who reads `IS_NULL` gains `SidesInOrder`, with its dated note: the rule reads a guard
-    that is a test of a NULL to write it once, and writes none.
-  - The edge corpus's H2 record (`edge/corpus_h2_host_judge-host.tsv`) holds two tests that fail before and after, for
-    a statement H2 does not parse; their rows record the statement, whose text changes. Its condition is the worst
-    case measured: `(a AND b AND c AND d) OR (e AND f AND g)`, every side a comparison of two results, grows from about
-    6,000 characters to about 15,700. **A guard that is itself an AND or an OR with the CASE is written four times:**
-    the growth doubles with each level of one inside another's guard, and never with a chain's length.
+  One more file moves that is no size pin: the edge corpus's H2 record (`edge/corpus_h2_host_judge-host.tsv`) holds
+  two tests that fail before and after, for a statement H2 does not parse; their rows record the statement, whose
+  text changes (a condition of seven sides, `(a AND b AND c AND d) OR (e AND f AND g)`: 156 characters more).
 
   Each rises with a dated note that names this design (2026-12-30, in the commit that moves it: the files hold no
   notes). No statement with no such value changes by a character.
@@ -131,9 +139,8 @@ whose test is the sides before it.**
 
 - **A focused test per placement** (`SidesInOrderTest`): a column, an argument, under a NOT, a lambda's body, a rule's
   verdict are a CASE; a filter, a join's condition, an `if`'s test and an AND with no raising later side are the AND
-  they were; a guard that is TRUE or FALSE by its form is written once; a chain is one list of sides however its
-  pairs are nested; a group's key read by its HAVING, its QUALIFY or an `if` is the key's own CASE, and its filter is
-  not.
+  they were; every side is written once; a chain is one list of sides however its pairs are nested; a group's key
+  read by its HAVING, its QUALIFY or an `if` is the key's own CASE, and its filter is not.
 - **The three pinned tests of the rules that stand** keep their pins (they pass on the trial, with the lowering's
   other 311 tests):
   `ScaleCostsDuckDbTest.aGuardKeptForARootsCheckIsLeftOutWhenTheCheckIs`,
@@ -141,8 +148,8 @@ whose test is the sides before it.**
   `OncePerRowTest.aConditionsAndIsNeverAColumn`.
 - **Recorded answers** (`sides-in-order`, on DuckDB, H2 and SQLite): 20 of the table's 22 questions (the two whose
   first side raises are left out, raising before and after); six of a group's key read again, by a filter, by a filter
-  with a second condition, by an `if`, by a sort; six over a table that leaves an age and a flag NULL, whose answers
-  are `main`'s. Eight are on H2's floor: four for a list that lite's H2 dialect does not write yet, four where H2 does
+  with a second condition, by an `if`, by a sort; six over a table that leaves an age and a flag NULL. Eight are on
+  H2's floor: four for a list that lite's H2 dialect does not write yet, four where H2 does
   not know a key's reading beside a second condition or under an `if`, as on `main`.
 - **The cloud databases:** `run-cloud` on the final commit.
 
@@ -151,26 +158,27 @@ whose test is the sides before it.**
 Tier 2 (`core/`). One pull request, with its review. Then the next piece of the model to model plan's order: a rule
 that raises is written as a defect, and the source's own rules are switched on.
 
-## Since the sign-off (2026-12-30)
+## Since the first sign-off (2026-12-30)
 
-The review of the pull request found two faults. Both are fixed in it.
-
-**A group's key and its readings were written differently.** The key, a value, got the CASE; its copy in the HAVING or
-in an `if`'s test, a test, did not. Six queries that answer on `main` failed on DuckDB, for one:
+**A group's key and its readings were written differently** (found by the pull request's review). The key, a value,
+got the CASE; its copy in the HAVING or in an `if`'s test, a test, did not. Six queries that answer on `main` failed
+on DuckDB, for one:
 
     ->extend(~k: r|($r.id > 1) && ((100 / $r.id) > 30))->groupBy(~[k], ~n: r|$r.id : c|$c->count())->filter(r|$r.k->toOne())
 
 The rule is "The approach"'s: a reading of a key is written as the key is.
 
-**A form that wrote each side once was tried, and is withdrawn.** After the sign-off the CASE was made the plain one
-for every guard:
+**The form.** The page first signed wrote the guard twice, so that a guard that is NULL kept SQL's answer:
 
-    a AND b   was written   CASE WHEN a THEN b ELSE FALSE END
+    a AND b   was written   CASE WHEN NOT a THEN FALSE ELSE a AND b END
 
-on the claim that lite's SQL holds every side TRUE or FALSE. It does not: a comparison of a computed value is NULL
-where its input is missing (`($x.age + 1) > 5` is written `AGE + 1 > 5`), and so is a Boolean column with no value.
-There the plain form answers FALSE where the AND answers NULL, and under a `!` a filter kept rows it had dropped
-(`filter(x|!((($x.age + 1) > 5) && ((100 / $x.id) > 20)))` over five rows: 2 and 5 on `main`, 2, 4 and 5 with it),
-and which rows depended on whether the later side can raise. It never landed. The form is the one signed: it changes
-when a side is worked out and never what the AND or the OR answers, and its price is the size table above.
+It was built and passed its review. Its price: the pricing statements grew by 280 to 412 characters where they now
+grow by 90 to 104, the corpus's family by 0.6% where it now grows by 0.05%, and a condition inside another's guard
+was written four times, doubling at each level. Inside a list's lambda, where no rule shares a value's copies, four
+operators measured 2,461 characters (582 on `main`), twelve 643,000, and fourteen took 12 seconds on DuckDB. The one
+CASE that reads a guard once and keeps its NULL tests a value against TRUE and FALSE in turn, a kind the SQL data
+does not hold.
 
+Between the two, the plain form was put in on the claim that no guard is ever NULL. That claim was wrong (the review
+showed the filter above moving), and the change was taken back. The user, shown both forms with what each costs
+(2026-12-30), chose each side once, with the register's row for a guard that is NULL.
