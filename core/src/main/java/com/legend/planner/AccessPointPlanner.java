@@ -147,7 +147,7 @@ public final class AccessPointPlanner {
         List<TypedSpec> rows = onItsTables.getFirst();
         TypedQuery asked = read(onHistory, its);
         boolean asksItsReader = !DeployedViews.askingTheirReader(List.of(new DeployedViews.Made(path, text))).isEmpty();
-        return new Deployed(text.schema(), text.name(), asksItsReader, DatedReads.asKnownNow(onHistory, PlanMaker.inlined(asked)),
+        return new Deployed(text.schema(), text.name(), asksItsReader, DatedReads.asKnownNow(onHistory, rows),
                 DatedReads.periods(onHistory, rows), DatedReads.days(onHistory, rows), DatedReads.asksOneDay(rows), taken(text),
                 columns(text), asOf == null ? AccessPointReads.noSecondForm(java.util.Objects.requireNonNull(second.none()))
                         : AccessPointReads.secondForm(asOf.name(), taken(asOf), columns(asOf)), order(asked, text.body()).shown());
