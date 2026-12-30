@@ -50,6 +50,8 @@ public final class OtherTeams {
     private final Map<String, PackageableElement> theirs;
     /** The query texts of other languages that they wrote, each by its identity: this team may write the same. */
     private final Set<SqlIsland> texts;
+    /** Those that the project's own elements hold: what it builds, held as its elements are. */
+    private final Set<SqlIsland> built = Collections.newSetFromMap(new IdentityHashMap<>());
 
     private OtherTeams(Map<String, PackageableElement> theirs, Set<SqlIsland> texts) {
         this.theirs = theirs;
@@ -97,6 +99,7 @@ public final class OtherTeams {
             if (why != null) {
                 throw refusal(why, el.qualifiedName());
             }
+            built.addAll(NameResolver.islands(el));
         }
     }
 
@@ -121,21 +124,24 @@ public final class OtherTeams {
     /** Refuses {@code query}, resolved, where it names what is another team's own. The place it runs on is its asker's to
      *  pick, and so is a data product that they have a right on. */
     public void refuse(ValueSpecification query) {
-        refuse(query, "the query");
+        refuse(query, "the query", false);
     }
 
     /** {@link #refuse(ValueSpecification)} of {@code meant}, what {@code text}, written {@code at} its place, means, names
-     *  resolved: the text itself tells no name. What another team wrote is theirs to say. */
+     *  resolved: the text itself tells no name. What another team wrote is theirs to say; a text of the project's own
+     *  elements builds on what it reads, so a data product that no data space publishes is refused there as in the
+     *  element. */
     public void refuse(SqlIsland text, ValueSpecification meant, String at) {
         if (!texts.contains(text)) {
-            refuse(meant, text.opening() + "...}# at " + at);
+            refuse(meant, text.opening() + "...}# at " + at, built.contains(text));
         }
     }
 
-    private void refuse(ValueSpecification asked, String what) {
+    private void refuse(ValueSpecification asked, String what, boolean builds) {
         for (String name : theirs.isEmpty() ? List.<String>of() : List.copyOf(NameResolver.named(asked))) {
             PackageableElement its = theirs.get(name);
-            String why = its == null || isAPlace(its) || its instanceof DataProductDefinition ? null : whyNot(its);
+            String why = its == null || isAPlace(its) || !builds && its instanceof DataProductDefinition ? null
+                    : whyNot(its);
             if (why != null) {
                 throw new MappingResolutionException(what + " " + why, name);
             }

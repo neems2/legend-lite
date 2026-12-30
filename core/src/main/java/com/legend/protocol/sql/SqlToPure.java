@@ -164,6 +164,8 @@ public final class SqlToPure {
 
     /** The one table function this step reads: {@code tb('pkg::Database.schema.table')}, upstream's dynamic source. */
     private static final String TABLE_FUNCTION = "tb";
+    /** A data product's access point, {@code p('pkg::Product.accessPoint')}: legend-studio's spelling. */
+    private static final String ACCESS_POINT_FUNCTION = "p";
 
     private static final String NULL_ORDER = "meta::pure::functions::relation::NullOrder";
     private static final String JOIN_KIND = "meta::pure::functions::relation::JoinKind";
@@ -396,6 +398,10 @@ public final class SqlToPure {
                     + " write " + TABLE_FUNCTION + "('pkg::Database.schema.table')", item.pos());
         }
         ValueSpecification table = tableFunction(f);
+        if (!(table instanceof AppliedFunction)) {
+            throw SqlTranslationException.invalid(statement + " writes a table; a data product's access point is only"
+                    + " read", f.pos());
+        }
         List<OutCol> columns = new ArrayList<>();
         List<String> pureTypes = new ArrayList<>();
         List<@com.legend.base.Nullable String> storeTypes = new ArrayList<>();
@@ -2455,25 +2461,42 @@ public final class SqlToPure {
         return new Rel(vs, cols);
     }
 
-    /** {@code tb('pkg::Database.schema.table')}: the table as {@code #>{pkg::Database.schema.table}#}. */
+    /** {@code tb('pkg::Database.schema.table')}: the table as {@code #>{pkg::Database.schema.table}#};
+     *  {@code p('pkg::Product.accessPoint(5)')}: the access point as {@code #P{pkg::Product.accessPoint(5)}#}. */
     private static ValueSpecification tableFunction(SqlAst.TableFunction f) {
-        if (f.name().size() != 1 || !TABLE_FUNCTION.equals(functionName(f.name().get(0)))) {
+        if (!isSourceFunction(f)) {
             throw SqlTranslationException.unsupported("function \"" + f.name().get(f.name().size() - 1).text()
-                    + "\" in FROM is not supported yet; the source function is " + TABLE_FUNCTION + "(...)", f.pos());
+                    + "\" in FROM is not supported yet; the source functions are " + TABLE_FUNCTION + "(...) and "
+                    + ACCESS_POINT_FUNCTION + "(...)", f.pos());
         }
+        boolean table = TABLE_FUNCTION.equals(functionName(f.name().get(0)));
+        String fn = table ? TABLE_FUNCTION : ACCESS_POINT_FUNCTION;
         if (f.args().size() != 1 || f.args().get(0).name() != null
                 || !(f.args().get(0).value() instanceof SqlAst.StringLit path)) {
-            throw SqlTranslationException.invalid(TABLE_FUNCTION + "(...) takes one string: " + TABLE_FUNCTION
-                    + "('pkg::Database.schema.table')", f.pos());
+            throw SqlTranslationException.invalid(fn + "(...) takes one string: " + fn
+                    + (table ? "('pkg::Database.schema.table')" : "('pkg::Product.accessPoint')"), f.pos());
         }
-        // the database's path holds no '.', so the first one ends it
+        // an element's path holds no '.', so the first one ends it
         String p = path.value();
         int dot = p.indexOf('.');
         if (dot <= 0 || dot == p.length() - 1) {
-            throw SqlTranslationException.invalid("a table is named 'pkg::Database.schema.table' or"
-                    + " 'pkg::Database.table', not '" + p + "'", path.pos());
+            throw SqlTranslationException.invalid((table ? "a table is named 'pkg::Database.schema.table' or"
+                    + " 'pkg::Database.table'" : "an access point is named 'pkg::Product.accessPoint'") + ", not '" + p
+                    + "'", path.pos());
         }
-        return AppliedFunction.tableReference(p.substring(0, dot), p.substring(dot + 1), null);
+        String of = p.substring(0, dot);
+        String name = p.substring(dot + 1);
+        if (table) {
+            return AppliedFunction.tableReference(of, name, null);
+        }
+        int values = name.endsWith(")") ? name.indexOf('(') : -1;
+        try {
+            return values < 0 ? new com.legend.protocol.spec.DataProductAccessor(of, name, List.of(), null)
+                    : new com.legend.protocol.spec.DataProductAccessor(of, name.substring(0, values).strip(),
+                            com.legend.protocol.AccessPointValues.list(name.substring(values + 1, name.length() - 1)), null);
+        } catch (IllegalArgumentException e) {
+            throw SqlTranslationException.invalid("the access point read '" + p + "': " + e.getMessage(), path.pos());
+        }
     }
 
     /** {@code right} with its columns renamed apart from {@code left}'s (a Pure relation's column names are
@@ -2629,9 +2652,11 @@ public final class SqlToPure {
                 || item instanceof SqlAst.SubqueryFrom q && q.lateral();
     }
 
-    /** Whether {@code f} is the island's source function, {@code tb('pkg::Database.table')}. */
+    /** Whether {@code f} is one of the island's source functions, {@code tb('pkg::Database.table')} and
+     *  {@code p('pkg::Product.accessPoint')}. */
     static boolean isSourceFunction(SqlAst.TableFunction f) {
-        return f.name().size() == 1 && TABLE_FUNCTION.equals(functionName(f.name().get(0)));
+        return f.name().size() == 1 && (TABLE_FUNCTION.equals(functionName(f.name().get(0)))
+                || ACCESS_POINT_FUNCTION.equals(functionName(f.name().get(0))));
     }
 
     /** A set-returning function in FROM, under its alias: its one column named by the column alias, else the table

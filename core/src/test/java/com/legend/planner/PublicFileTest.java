@@ -318,6 +318,11 @@ class PublicFileTest {
         assertFalse(file.contains("desk::Trades"), file);
         String asked = "|desk::Position.all()->project(~[s: p|$p.symbol])->from(desk::Positions)";
         assertEquals(sql(beside(RISK.formatted(FILE), desk), asked, null), sql(beside(RISK.formatted(FILE), file), asked, null));
+        // the product named in the text itself
+        String inSql = DESK.formatted(FILE).replace(read, "{ #SQL{ select \"SYMBOL\", \"QTY\" from p('desk::Book.positions') }# }");
+        String named = published(inSql, "desk::Positions");
+        assertFalse(named.contains("desk::Trades"), named);
+        assertEquals(sql(beside(RISK.formatted(FILE), inSql), asked, null), sql(beside(RISK.formatted(FILE), named), asked, null));
     }
 
     /** The warehouse is in it, and neither who the desk signs in as nor by which role. */

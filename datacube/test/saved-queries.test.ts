@@ -54,7 +54,7 @@ after(async () => {
 /** The page's steps: parse, bind the saved values, read through the context, enumerations as names. */
 async function opened(q: Query): Promise<{ source: ValueSpecification; planner: LitePlanner }> {
   const context = contextOf(q, elements);
-  if ('table' in context) throw new Error('these fixtures read models');
+  if ('table' in context || 'unplaced' in context) throw new Error('these fixtures read models');
   const values = new Map<string, BoundValue>();
   for (const v of q.defaultParameterValues ?? []) {
     values.set(v.name, { node: (await parser.parse(`|${v.content}`)).body[0]!, text: v.content });

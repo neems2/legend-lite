@@ -17,6 +17,7 @@ const SPACES = {
     defaultExecutionContext: 'live',
     executionContexts: [{ name: 'other', mapping: { path: 'other::Mapping' } }, { name: 'live', ...provided('risk::Risk', 'model') }],
   },
+  'desk::Shared': { defaultExecutionContext: 'product', executionContexts: [{ name: 'product', ...provided('desk::Desk', 'model') }] },
   'desk::Space': {
     defaultExecutionContext: 'live',
     executionContexts: [
@@ -47,6 +48,11 @@ describe('what a saved query runs on', () => {
     const at = (executionKey: string) => () => read({ _type: 'dataSpaceExecutionContext', dataSpacePath: 'desk::Space', executionKey });
     assert.throws(at('tables'), /desk::Desk has no model access group 'tables'/);
     assert.throws(at('gone'), /mapping provider desk::Gone is no data product of its project/);
+  });
+
+  it('a data space whose context names no runtime runs where the data products it reads are deployed', () => {
+    assert.deepEqual(read({ _type: 'dataSpaceExecutionContext', dataSpacePath: 'desk::Shared' }),
+      { unplaced: { mapping: 'desk::Mapping', dataSpace: { path: 'desk::Shared', context: 'product' } } });
   });
 
   it('an access point and a dataset are tables, read with no mapping', () => {

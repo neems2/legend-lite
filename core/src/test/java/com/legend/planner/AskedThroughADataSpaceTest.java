@@ -117,6 +117,29 @@ class AskedThroughADataSpaceTest {
     }
 
     @Test
+    void anAccessPointIsNamedInSqlText() {
+        for (String each : List.of("desk::Book.trades", "desk::Book.above(5)")) {
+            assertEquals(sql(CTX, "|#P{" + each + "}#->filter(t|$t.ID > 1)->select(~[ID])", "desk::On"), sql(CTX,
+                    "|#SQL{ select \"ID\" from p('" + each + "') where \"ID\" > 1 }#", null), each);
+        }
+        assertEquals("risk::On", Compiler.query(CTX, "|#SQL{ select l.\"ID\" from p('risk::Product.limits') l join"
+                + " p('desk::Book.trades') t on l.\"ID\" = t.\"ID\" }#").runtime(null));
+        assertEquals(sql(CTX, "{n: Integer[1]|#P{desk::Book.above($n)}#->select(~[ID])}", null), sql(CTX,
+                "{n: Integer[1]|#SQL{ select \"ID\" from p('desk::Book.above($n)') }#}", null));
+        for (String[] each : List.of(new String[] {"desk::Book", "an access point is named 'pkg::Product.accessPoint', not 'desk::Book'"},
+                new String[] {"desk::Book.none", "the data product desk::Book has no access point 'none': its access points are [trades, above]"},
+                new String[] {"desk::Book.above", "the access point desk::Book.above takes 1 value (n), and it is read with no values:"
+                        + " write a value for each parameter, in brackets after its name"})) {
+            String why = assertThrows(LegendCompileException.class, () -> sql(CTX, "|#SQL{ select \"ID\" from p('" + each[0]
+                    + "') }#", null)).getMessage();
+            assertTrue(why.endsWith(each[1]), why);
+        }
+        String why = assertThrows(LegendCompileException.class, () -> sql(CTX, "|#SQL{ insert into p('desk::Book.trades') (\"ID\")"
+                + " values (1) }#", "desk::On")).getMessage();
+        assertTrue(why.endsWith("INSERT writes a table; a data product's access point is only read"), why);
+    }
+
+    @Test
     void whereItIsDeployedInMoreThanOnePlaceTheCallerSaysWhich() {
         String more = MODEL.replace("###DataProduct\n", "Deployment desk::Test { deploys: [ desk::Trades, desk::Book ]; history: desk::%s; }\n"
                 + "\n###DataProduct\n") + "\n###Connection\nRelationalDatabaseConnection desk::TestDb { store: any::DB; type: DuckDB;"
