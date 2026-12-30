@@ -757,6 +757,8 @@ class Teams(unittest.TestCase):
             first, *more = (f"{rows}->select(~[ID])" for rows in each)
             return first + "".join(f"->concatenate({rows})" for rows in more) + "->distinct()"
 
+        # a product keeps its columns' types, whatever it comes to read: a text of any length
+        as_text = "->extend(~T: r|$r.ID + '')->select(~[T])->rename(~T, ~ID)"
         return OF_TWO.format(
             o=self.own,
             t=team,
@@ -764,7 +766,7 @@ class Teams(unittest.TestCase):
             g=self.schemas[team[0]],
             c=self.connection(),
             views=" ".join(f"{k}( |{read(of)} ) pk=[ ID ] writeMode=BatchMilestoned;" for k, of in views.items()),
-            points=", ".join(f"{p}: LH(|{read(of)})" for p, of in points.items()),
+            points=", ".join(f"{p}: LH(|{read(of)}{as_text})" for p, of in points.items()),
         )
 
     def test_a_refresh_by_a_text_older_than_what_the_other_team_deployed(self):
