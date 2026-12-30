@@ -551,7 +551,8 @@ final class IngestReads {
         }
     }
 
-    /** The columns of {@code table}, a dataset's or a view's, that its ingest takes a row's business dates from. */
+    /** The columns of {@code table}, a dataset's or a view's, that say its rows' business dates: when one starts, and from {@code
+     *  LAKE_THRU} on when it ends; the columns its ingest takes them from among them. */
     static List<String> daysOf(ModelContext model, TypedTableReference table) {
         IngestDefinition.View view = model.findIngestView(table.store(), table.table()).orElse(null);
         IngestDefinition ingest = view != null ? view.ingest() : model.findDatasetOwner(table.store(), table.table()).flatMap(
@@ -559,11 +560,15 @@ final class IngestReads {
         Protocol.PIngestDataset dataset = view != null ? view.dataset() : ingest == null ? null : ingest.dataset(table.table())
                 .orElse(null);
         if (ingest == null || dataset == null) {
-            return List.of();
+            return IngestWords.HOLDS;
         }
         IngestDefinition.BusinessDates days = ingest.businessDates(dataset);
-        return Type.requireRelationSchema(table.info().type()).columns().stream().map(Type.Column::name).filter(days::names)
-                .toList();
+        List<String> its = new ArrayList<>(List.of(IngestWords.LAKE_FROM, days.from(), IngestWords.LAKE_THRU));
+        if (days.thru() != null) {
+            its.add(days.thru());
+        }
+        its.retainAll(Type.requireRelationSchema(table.info().type()).columns().stream().map(Type.Column::name).toList());
+        return its;
     }
 
     private static boolean isAnd(TypedSpec n) {

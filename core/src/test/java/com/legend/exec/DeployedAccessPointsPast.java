@@ -470,7 +470,6 @@ abstract class DeployedAccessPointsPast extends DeployedAccessPoints {
 
     /** Between two days is no day to ask {@code asOf} for. */
     private static final String ONE_DAY = "(it asks asOf(%latest)): ask for one date";
-    private static final String NOT_SAID = " joins rows by the days they hold on, and does not say whose day is asked";
     private static final String NO_DAYS = " keeps none: it keeps when each row was known";
 
     static {
@@ -547,9 +546,10 @@ abstract class DeployedAccessPointsPast extends DeployedAccessPoints {
         // the function asks asOf(%latest) of what it ranked first
         JOINED.put("ranked_and_asked", asked(holding + "->latest()->extend(over(~QTY->descending()), ~OTHER: {p, w, r|$p->rank($w, $r)})"
                 + "->asOf(%%latest)", List.of("AAA,120,2 BBB,11,4", "AAA,150,1 BBB,11,4", ONE_DAY, "AAA,120,1 BBB,11,3")));
-        // a price looked up by the days, whose day no word says
+        // the price when it began to be held, looked up
         JOINED.put("looked_up", asked("<periods>->extend(~OTHER: r|<prices>->filter(p|($p.ID == $r.ID) && ($p.LAKE_FROM <= $r.LAKE_FROM)"
-                + " && ($p.LAKE_THRU > $r.LAKE_FROM))->map(p|$p.QTY)->toOne())", List.of(NOT_SAID, NOT_SAID, NOT_SAID, NOT_SAID)));
+                + " && ($p.LAKE_THRU > $r.LAKE_FROM))->map(p|$p.QTY)->toOne())", List.of("AAA,120,10 BBB,11,", "AAA,150,12 BBB,11,",
+                        "AAA,100,10 AAA,120,10 BBB,11, CCC,7,", "AAA,120,10 BBB,11,")));
         // a filter that a person writes is asked beside the day
         JOINED.put("no_end", asked("<periods>->extend(~OTHER: r|0)->filter(r|$r.LAKE_THRU == %%9999-12-31T23:59:59)", List.of("BBB,11,0",
                 "AAA,150,0 BBB,11,0", "BBB,11,0", "AAA,120,0 BBB,11,0")));
@@ -620,7 +620,7 @@ abstract class DeployedAccessPointsPast extends DeployedAccessPoints {
                 for (int i = 0; i < asks.size(); i++) {
                     String asked = asks.get(i).formatted(form + name);
                     String said = refusal(p, ofTheJoined(p, asked));
-                    String expected = its.get(i + 1);
+                    String expected = name.equals("looked_up") && !looksUpByOrder() ? " subquery type cannot be evaluated" : its.get(i + 1);
                     if (expected.startsWith("(") || expected.startsWith(" ") ? !said.contains(expected) : !said.equals("the answer "
                             + expected)) {
                         wrong.add(asked + "\n  is " + said + "\n  not " + expected);
@@ -638,6 +638,11 @@ abstract class DeployedAccessPointsPast extends DeployedAccessPoints {
             }
         }
         assertEquals("", String.join("\n", wrong));
+    }
+
+    /** Whether the database answers a lookup that compares by order with the row it is for. */
+    boolean looksUpByOrder() {
+        return true;
     }
 
     private static String ofTheJoined(Project p, String asked) {

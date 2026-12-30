@@ -69,6 +69,11 @@ class DeployedAccessPointsSnowflakeTest extends DeployedAccessPointsPast {
         return true;
     }
 
+    @Override
+    boolean looksUpByOrder() {
+        return false;
+    }
+
     /** {@inheritDoc} Each question takes a second here. */
     @Override
     <T> List<T> some(List<T> all) {

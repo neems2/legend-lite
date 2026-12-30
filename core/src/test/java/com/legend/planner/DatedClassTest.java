@@ -311,8 +311,8 @@ class DatedClassTest {
         assertTrue(over(join.formatted("INNER"), asked).contains("LAKE_FROM"));
         String said = String.valueOf(assertThrows(com.legend.error.NotImplementedException.class, () -> over(join.formatted(
                 "LEFT"), asked)).getMessage());
-        assertTrue(said.startsWith("'t::Held' is asked with a business date, and what it is mapped to joins rows by the days they"
-                + " hold on, LAKE_FROM and LAKE_THRU, to rows that keep none"), said);
+        assertTrue(said.startsWith("'t::Held' is asked with a business date, and what it is mapped to shows LAKE_FROM and LAKE_THRU of"
+                + " rows that a join may leave out, and picks those by their days"), said);
     }
 
     /** The statement of a trade beside what was held on its own day, by a class that {@code function} is mapped to. */
