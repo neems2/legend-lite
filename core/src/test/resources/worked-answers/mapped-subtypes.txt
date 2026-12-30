@@ -7,9 +7,12 @@ under the record's own have one name (B: s::Street and o::Street), a record says
 alone says neither: the record is refused in legend-engine's words where its class is asked (BothByName), and read
 where none is (ZipByName). A cast with no test raises where the object is of another class (Cast). A list of a
 record's objects kept where they are of a subclass, and one such object, are handed to the subclass's set (L). The
-same mappings over tables (T), an inheritance of two tables, which answered before. Refused, by name: a checked fetch
-whose record is asked its class (its source would lack what it
-holds as the subclass); typeName (Named).
+same mappings over tables (T), an inheritance of two tables, which answered before. A checked fetch shows, as each
+object's source, what was read of its record, as legend-engine's does: what the record's own class holds, of every
+record, though it was read as a class under it (BaseChecked); what a class under it adds, of a record of the class it
+was read as (Checked, TwoChecked, MatchChecked, ListChecked), so a street read as a Lane's is no plain Street's
+(LowChecked); and nothing more for a class that is only asked (FlagsChecked). The same over tables. Refused, by name:
+typeName (Named).
 
 @@model J
 ###Pure
@@ -28,6 +31,8 @@ Class t::Kept { zip: String[1]; }
 function s::said(loc: s::Loc[1]): String[1] { $loc->match([s: s::Street[1]|$s.street, r: s::Road[1]|$r.road, l: s::Loc[1]|$l.coord]) }
 Class t::Deep { zip: String[1]; addr: String[1]; lane: String[1]; }
 Class t::Named { zip: String[1]; type: String[0..1]; }
+Class t::Low { zip: String[1]; addr: String[1]; }
+Class t::Base { zip: String[1]; addr: String[1]; }
 
 ###Relational
 Database t::DB ()
@@ -44,6 +49,8 @@ Mapping t::M
   *t::Kept: Pure { ~src s::Loc ~filter $src->instanceOf(s::Street) zip: $src.zip }
   *t::Deep: Pure { ~src s::Loc zip: $src.zip, addr: if($src->instanceOf(s::Street), |$src->cast(@s::Street).street, |'unknown'), lane: if($src->instanceOf(s::Lane), |'a lane', |'none') }
   *t::Named: Pure { ~src s::Loc zip: $src.zip, type: $src->typeName() }
+  *t::Low: Pure { ~src s::Loc zip: $src.zip, addr: if($src->instanceOf(s::Lane), |$src->cast(@s::Lane).street, |'none') }
+  *t::Base: Pure { ~src s::Loc zip: $src.zip, addr: if($src->instanceOf(s::Street), |$src->cast(@s::Street).coord, |'none') }
 )
 ###Connection
 RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
@@ -51,6 +58,7 @@ RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: D
 Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Loc; url: 'data:application/json,[{"zip":"1","coord":"c1"},{"zip":"2","coord":"c2","street":"High St","@type":"s::Street"},{"zip":"3","coord":"c3","road":"Ring Rd","@type":"s::Road"}]'; } }# ] ]; }
 Runtime t::RTN { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Loc; url: 'data:application/json,[{"zip":"1","coord":"c1"},{"zip":"2","coord":"c2","street":"High St","@type":"Street"},{"zip":"3","coord":"c3","road":"Ring Rd","@type":"Road"}]'; } }# ] ]; }
 Runtime t::RTO { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Loc; url: 'data:application/json,[{"zip":"1","coord":"c1","@type":"s::Nothing"},{"zip":"2","coord":"c2","@type":null},{"zip":"3","coord":"c3","@type":"s::Loc"},{"zip":"4","coord":"c4","street":"Mill Ln","lane":"narrow","@type":"s::Lane"},{"zip":"5","coord":"c5","street":"Elm Ln","@type":"Lane"}]'; } }# ] ]; }
+Runtime t::RTL { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Loc; url: 'data:application/json,[{"zip":"1","coord":"c1"},{"zip":"2","coord":"c2","street":"High St","@type":"s::Street"},{"zip":"3","coord":"c3","street":"Mill Ln","lane":"narrow","@type":"s::Lane"},{"zip":"4","coord":"c4","road":"Ring Rd","@type":"s::Road"}]'; } }# ] ]; }
 @@q J One t::RT
 t::One.all()->graphFetch(#{t::One{zip,addr}}#)->serialize(#{t::One{zip,addr}}#)
 @@a
@@ -164,7 +172,44 @@ t::Cast.all()->filter(x|$x.zip == '2')->graphFetch(#{t::Cast{zip,addr}}#)->seria
 @@q J Checked t::RT
 t::One.all()->graphFetchChecked(#{t::One{zip,addr}}#)->serialize(#{t::One{zip,addr}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 't::One', reads the source of an object whose record is asked its class, in a checked fetch, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"coord\":\"c1\"}"},"value":{"zip":"1"}},"value":{"zip":"1","addr":"unknown"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"coord\":\"c2\",\"street\":\"High St\",\"@type\":\"s::Street\"}"},"value":{"zip":"2","street":"High St"}},"value":{"zip":"2","addr":"High St"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"coord\":\"c3\",\"road\":\"Ring Rd\",\"@type\":\"s::Road\"}"},"value":{"zip":"3"}},"value":{"zip":"3","addr":"unknown"}}]
+@@q J TwoChecked t::RTL
+t::Two.all()->graphFetchChecked(#{t::Two{zip,addr}}#)->serialize(#{t::Two{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"coord\":\"c1\"}"},"value":{"coord":"c1","zip":"1"}},"value":{"zip":"1","addr":"c1"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"coord\":\"c2\",\"street\":\"High St\",\"@type\":\"s::Street\"}"},"value":{"coord":"c2","zip":"2","street":"High St"}},"value":{"zip":"2","addr":"High St"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"coord\":\"c3\",\"street\":\"Mill Ln\",\"lane\":\"narrow\",\"@type\":\"s::Lane\"}"},"value":{"coord":"c3","zip":"3","street":"Mill Ln"}},"value":{"zip":"3","addr":"Mill Ln"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"zip\":\"4\",\"coord\":\"c4\",\"road\":\"Ring Rd\",\"@type\":\"s::Road\"}"},"value":{"coord":"c4","zip":"4","road":"Ring Rd"}},"value":{"zip":"4","addr":"Ring Rd"}}]
+@@q J MatchChecked t::RTL
+t::Match.all()->graphFetchChecked(#{t::Match{zip,addr}}#)->serialize(#{t::Match{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"coord\":\"c1\"}"},"value":{"coord":"c1","zip":"1"}},"value":{"zip":"1","addr":"c1"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"coord\":\"c2\",\"street\":\"High St\",\"@type\":\"s::Street\"}"},"value":{"coord":"c2","zip":"2","street":"High St"}},"value":{"zip":"2","addr":"High St"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"coord\":\"c3\",\"street\":\"Mill Ln\",\"lane\":\"narrow\",\"@type\":\"s::Lane\"}"},"value":{"coord":"c3","zip":"3","street":"Mill Ln"}},"value":{"zip":"3","addr":"Mill Ln"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"zip\":\"4\",\"coord\":\"c4\",\"road\":\"Ring Rd\",\"@type\":\"s::Road\"}"},"value":{"coord":"c4","zip":"4","road":"Ring Rd"}},"value":{"zip":"4","addr":"Ring Rd"}}]
+@@q J FlagsChecked t::RTL
+t::Flags.all()->graphFetchChecked(#{t::Flags{zip,isLoc,isRoad,isStreet}}#)->serialize(#{t::Flags{zip,isLoc,isRoad,isStreet}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"coord\":\"c1\"}"},"value":{"zip":"1"}},"value":{"zip":"1","isLoc":true,"isRoad":false,"isStreet":false}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"coord\":\"c2\",\"street\":\"High St\",\"@type\":\"s::Street\"}"},"value":{"zip":"2"}},"value":{"zip":"2","isLoc":true,"isRoad":false,"isStreet":true}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"coord\":\"c3\",\"street\":\"Mill Ln\",\"lane\":\"narrow\",\"@type\":\"s::Lane\"}"},"value":{"zip":"3"}},"value":{"zip":"3","isLoc":true,"isRoad":false,"isStreet":true}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"zip\":\"4\",\"coord\":\"c4\",\"road\":\"Ring Rd\",\"@type\":\"s::Road\"}"},"value":{"zip":"4"}},"value":{"zip":"4","isLoc":true,"isRoad":true,"isStreet":false}}]
+@@q J LowChecked t::RTL
+t::Low.all()->graphFetchChecked(#{t::Low{zip,addr}}#)->serialize(#{t::Low{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"coord\":\"c1\"}"},"value":{"zip":"1"}},"value":{"zip":"1","addr":"none"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"coord\":\"c2\",\"street\":\"High St\",\"@type\":\"s::Street\"}"},"value":{"zip":"2"}},"value":{"zip":"2","addr":"none"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"coord\":\"c3\",\"street\":\"Mill Ln\",\"lane\":\"narrow\",\"@type\":\"s::Lane\"}"},"value":{"zip":"3","street":"Mill Ln"}},"value":{"zip":"3","addr":"Mill Ln"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"zip\":\"4\",\"coord\":\"c4\",\"road\":\"Ring Rd\",\"@type\":\"s::Road\"}"},"value":{"zip":"4"}},"value":{"zip":"4","addr":"none"}}]
+@@q J BaseChecked t::RTL
+t::Base.all()->graphFetchChecked(#{t::Base{zip,addr}}#)->serialize(#{t::Base{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"coord\":\"c1\"}"},"value":{"coord":"c1","zip":"1"}},"value":{"zip":"1","addr":"none"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"coord\":\"c2\",\"street\":\"High St\",\"@type\":\"s::Street\"}"},"value":{"coord":"c2","zip":"2"}},"value":{"zip":"2","addr":"c2"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"coord\":\"c3\",\"street\":\"Mill Ln\",\"lane\":\"narrow\",\"@type\":\"s::Lane\"}"},"value":{"coord":"c3","zip":"3"}},"value":{"zip":"3","addr":"c3"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"zip\":\"4\",\"coord\":\"c4\",\"road\":\"Ring Rd\",\"@type\":\"s::Road\"}"},"value":{"coord":"c4","zip":"4"}},"value":{"zip":"4","addr":"none"}}]
 @@q J Named t::RT
 t::Named.all()->graphFetch(#{t::Named{zip,type}}#)->serialize(#{t::Named{zip,type}}#)
 @@a
@@ -237,7 +282,8 @@ t::Firm.all()->graphFetch(#{t::Firm{legalName,lead{name}}}#)->serialize(#{t::Fir
 @@q L ListChecked t::RT
 t::Firm.all()->graphFetchChecked(#{t::Firm{legalName,as{name}}}#)->serialize(#{t::Firm{legalName,as{name}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 't::Firm', reads the source of an object whose record is asked its class, in a checked fetch, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"name\":\"GS\",\"lead\":{\"fullName\":\"Ann Lee\",\"aName\":\"A1\",\"@type\":\"s::PA\"},\"staff\":[{\"fullName\":\"Rob T\",\"aName\":\"A2\",\"@type\":\"s::PA\"},{\"fullName\":\"Den T\",\"bName\":\"B\",\"@type\":\"s::PB\"},{\"fullName\":\"Jo T\",\"aName\":\"A3\",\"@type\":\"PA\"},{\"fullName\":\"Di T\"}]}"},"value":{"name":"GS","staff":[{"fullName":"Rob T","aName":"A2"},{"fullName":"Den T"},{"fullName":"Jo T","aName":"A3"},{"fullName":"Di T"}]}},"value":{"legalName":"GS","as":[{"name":"Rob T A2"},{"name":"Jo T A3"}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"name\":\"MS\",\"lead\":{\"fullName\":\"Bo Ray\",\"aName\":\"A4\",\"@type\":\"s::PA\"},\"staff\":[]}"},"value":{"name":"MS","staff":[]}},"value":{"legalName":"MS","as":[]}}]
 
 @@seed T
 STREET|2|c2|High St
@@ -312,3 +358,23 @@ t::ByAFunction.all()->graphFetch(#{t::ByAFunction{zip,addr}}#)->serialize(#{t::B
 @@a
 [{"zip":"2","addr":"High St"}]
 [{"zip":"3","addr":"Ring Rd"}]
+@@q T OneChecked t::RT
+t::One.all()->graphFetchChecked(#{t::One{zip,addr}}#)->serialize(#{t::One{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2","street":"High St"}},"value":{"zip":"2","addr":"High St"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"unknown"}}]
+@@q T TwoChecked t::RT
+t::Two.all()->graphFetchChecked(#{t::Two{zip,addr}}#)->serialize(#{t::Two{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"coord":"c2","zip":"2","street":"High St"}},"value":{"zip":"2","addr":"High St"}}]
+[{"defects":[],"source":{"defects":[],"value":{"coord":"c3","zip":"3","road":"Ring Rd"}},"value":{"zip":"3","addr":"Ring Rd"}}]
+@@q T MatchChecked t::RT
+t::Match.all()->graphFetchChecked(#{t::Match{zip,addr}}#)->serialize(#{t::Match{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"coord":"c2","zip":"2","street":"High St"}},"value":{"zip":"2","addr":"High St"}}]
+[{"defects":[],"source":{"defects":[],"value":{"coord":"c3","zip":"3","road":"Ring Rd"}},"value":{"zip":"3","addr":"Ring Rd"}}]
+@@q T FlagsChecked t::RT
+t::Flags.all()->graphFetchChecked(#{t::Flags{zip,isLoc,isRoad,isStreet}}#)->serialize(#{t::Flags{zip,isLoc,isRoad,isStreet}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","isLoc":true,"isRoad":false,"isStreet":true}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","isLoc":true,"isRoad":true,"isStreet":false}}]

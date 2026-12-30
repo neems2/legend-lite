@@ -37,23 +37,17 @@
 4	one object for each item of a list	simple::testCartesianOnAssociation
 4	one object for each item of a list	simple::testCartesianOnAssociationMultiProperty
 4	one object for each item of a list	simple::testCartesianOnAssociationMultiPropertyOptional
-5	a checked fetch of a record that is asked its class	alloy::match::checkMatchReturnMultiplicity
-5	a checked fetch of a record that is asked its class	alloy::simple::simpleSerializeOfOneObjectWithSubTypeChecked
-5	a checked fetch of a record that is asked its class	alloy::simple::simpleSerializeOfOneObjectWithSubTypeNameOnlyTypeReferenceChecked
-5	a checked fetch of a record that is asked its class	alloy::simple::simpleSerializeOfOneObjectWithSubTypeNameOnlyTypeReferenceHasDefectsIfMultipleClassesMatch
-5	a checked fetch of a record that is asked its class	alloy::simple::simpleSerializeOfOneObjectWithSubTypeSameNameFullyQualifiedSerialize
-5	a checked fetch of a record that is asked its class	alloy::simple::simpleSerializeOfOneObjectWithSubTypeWithNestedAssosiationChecked
-5	a checked fetch of a record that is asked its class	alloy::simple::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_instanceOf_Checked
-5	a checked fetch of a record that is asked its class	alloy::simple::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_noPropertyAccess_instanceOf_checked
-5	a checked fetch of a record that is asked its class	alloy::simple::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_noPropertyAccess_match_functionCall_checked
-5	a checked fetch of a record that is asked its class	alloy::simple::withSubType::rootLevel::sourceRoot::testSingleSubType_Checked
 5	a list led to the sets of several subtypes	alloy::simple::simpleSerializeOfOneObjectWithMultipleSubTypes
 5	a list led to the sets of several subtypes	alloy::simple::withSubType::mostSpecific::testAbstractPropertyRoutes
 5	a list led to the sets of several subtypes	alloy::simple::withSubType::mostSpecific::testMostSpecificWins
 5	a name alone that two classes of the whole test model share (legend-engine's harness cuts the model)	alloy::simple::simpleSerializeOfOneObjectWithSubTypeNameOnlyTypeReference
+5	a name alone that two classes of the whole test model share (legend-engine's harness cuts the model)	alloy::simple::simpleSerializeOfOneObjectWithSubTypeNameOnlyTypeReferenceChecked
+5	a name alone that two classes of the whole test model share (legend-engine's harness cuts the model)	alloy::simple::simpleSerializeOfOneObjectWithSubTypeNameOnlyTypeReferenceHasDefectsIfMultipleClassesMatch
+5	a property of a subtype	alloy::simple::simpleSerializeOfOneObjectWithSubTypeWithNestedAssosiationChecked
 5	a property of a subtype	alloy::simple::simpleSerializeOfOneObjectWithSubTypeWithoutAssoc
 5	a union read from a subtype of its source	alloy::union::testUnionSubTypeSource
 5	a union read from a subtype of its source	alloy::union::testUnionSubTypeSourceWithType
+5	match	alloy::match::checkMatchReturnMultiplicity
 5	match	alloy::simple::testMatchInMapping
 5	typeName	alloy::simple::testMappingWithTypeNameAndTypePath
 5	typeName	alloy::simple::testMappingWithTypeNameAndTypePathAtPropertyLevel
@@ -100,6 +94,10 @@ out	XML	xmlStore::simple::xmlSerializeOneObjectReverse
 out	XML	xmlStore::simple::xmlSupportForEmptyValues
 out	XML	xmlStore::simple::xmlSupportForPrimitivesAndEnumerations
 out	XML	xmlStore::simple::xmlSupportForReplacementUnsupportedCharactersInNames
+out	its expected answer is not JSON (legend-engine's own test lacks a comma or a quote)	alloy::simple::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_instanceOf_Checked
+out	its expected answer is not JSON (legend-engine's own test lacks a comma or a quote)	alloy::simple::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_noPropertyAccess_instanceOf_checked
+out	its expected answer is not JSON (legend-engine's own test lacks a comma or a quote)	alloy::simple::withSubType::rootLevel::sourceRoot::testMultipleSubTypes_noPropertyAccess_match_functionCall_checked
+out	its expected answer is not JSON (legend-engine's own test lacks a comma or a quote)	alloy::simple::withSubType::rootLevel::sourceRoot::testSingleSubType_Checked
 out	objects held in memory, or a list with no stated order	createInstances::testCreateInstances
 out	objects held in memory, or a list with no stated order	createInstances::testCreateInstancesWithExtendedPrimitives
 out	objects held in memory, or a list with no stated order	delta::testSimpleDelta

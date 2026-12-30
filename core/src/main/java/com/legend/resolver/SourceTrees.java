@@ -35,10 +35,14 @@ import com.legend.resolver.SourceQueries.NotHere;
 import com.legend.resolver.SourceQueries.Plain;
 import com.legend.resolver.SourceQueries.Val;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * The tree of a graph fetch of a class mapped in Pure, written over the class its set maps from, as
@@ -161,28 +165,11 @@ final class SourceTrees {
         });
         TypedVariable v = one(of);
         SourceRows rows = queries.rowsOf(of);
-        if (rows instanceof SourceRows.One one && JsonSourceFrame.ofADocument(one.rows().pipeline())
-                && asksAClass(tree.nodes())) {
-            throw new Cannot("the source of an object whose record is asked its class, in a checked fetch");
-        }
         List<TypedGraphTree> nodes = new ArrayList<>(tree.nodes());
         nodes.add(TypedGraphTree.of("source", over(v, v), null, asked(reads, from).stream()
                 .map(t -> isInAColumn(rows, t.property()) ? ofAColumn(t, of) : t).toList())
                 .written(null, null, Place.SOURCE));
         return new Tree(nodes, tree.rules());
-    }
-
-    /** Whether a value of {@code nodes} asks an object its class: a source shows what its object holds as the class its
-     *  rows are read as, and nothing of a class under it. */
-    private static boolean asksAClass(List<TypedGraphTree> nodes) {
-        return nodes.stream().anyMatch(t -> t.value() != null && t.value().body().get(0).anyNode(n ->
-                n instanceof com.legend.compiler.spec.typed.TypedMatchRuntime
-                        || n instanceof com.legend.compiler.spec.typed.TypedCast c
-                                && Type.asClassType(c.target()) instanceof Type.ClassType to
-                                && !to.equals(Type.asClassType(c.source().info().type()))
-                        || n instanceof com.legend.compiler.spec.typed.TypedNativeCall c
-                                && com.legend.builtin.NativeFn.SubtypeForm.of(c.callee().id()).isPresent())
-                || asksAClass(t.children()));
     }
 
     /** Whether {@code rows}, a table's, hold what {@code property} of their objects leads to as a document in a
@@ -240,22 +227,60 @@ final class SourceTrees {
     }
 
     /** What is read of an object of {@code classFqn}, as a tree of the properties it holds: {@code reads}, by their
-     *  names. */
+     *  names. What the class does not hold, and a class under it that the object was read as does, is under that
+     *  class's node: an object shows it where it is of that class, as legend-engine's source does. */
     private List<TypedGraphTree> asked(ConstraintReads reads, String classFqn) {
         List<TypedGraphTree> out = new ArrayList<>();
+        Map<String, Set<String>> under = new TreeMap<>();
         for (String property : reads.children().keySet()) {
-            boolean held = sources.ctx().findProperty(classFqn, property).orElse(null) instanceof Property.Stored;
-            if (!held || reads.dated(property)) {
+            if (reads.dated(property)) {
                 continue;
             }
-            String target = ConstraintReads.targetOf(classFqn, property, sources.ctx());
-            List<TypedGraphTree> below = target == null ? List.of() : asked(reads.childOrNone(property), target);
-            // no fetch writes an object with nothing in it, as legend-engine writes one that nothing is read of
-            if (target == null || !below.isEmpty()) {
-                out.add(new TypedGraphTree(property, below));
+            if (sources.ctx().findProperty(classFqn, property).isPresent()) {
+                held(reads, classFqn, property, out);
+                continue;
+            }
+            for (String as : reads.readAs(property)) {
+                if (sources.ctx().subtree(classFqn).contains(as)) {
+                    under.computeIfAbsent(as, c -> new TreeSet<>()).add(property);
+                }
+            }
+        }
+        // an object of a class is of every class above it: the lowest class it is of says all it shows
+        List<String> lowestFirst = under.keySet().stream().sorted(Comparator.comparingLong((String c) ->
+                under.keySet().stream().filter(above -> sources.ctx().isSubtype(c, above)).count()).reversed()).toList();
+        for (String as : lowestFirst) {
+            for (String other : lowestFirst) {
+                if (!sources.ctx().isSubtype(as, other) && !sources.ctx().isSubtype(other, as)
+                        && sources.ctx().subtree(as).stream().anyMatch(sources.ctx().subtree(other)::contains)) {
+                    throw new Cannot("the source of an object read as two classes that one class is under both of, in a"
+                            + " checked fetch");
+                }
+            }
+            List<TypedGraphTree> shown = new ArrayList<>();
+            under.forEach((above, properties) -> {
+                if (sources.ctx().isSubtype(as, above)) {
+                    properties.forEach(property -> held(reads, as, property, shown));
+                }
+            });
+            if (!shown.isEmpty()) {
+                out.add(new TypedGraphTree("->subType", shown, null, List.of(), false, as));
             }
         }
         return out;
+    }
+
+    /** Adds to {@code out} the node of {@code property}, one that an object of {@code classFqn} holds. */
+    private void held(ConstraintReads reads, String classFqn, String property, List<TypedGraphTree> out) {
+        if (!(sources.ctx().findProperty(classFqn, property).orElse(null) instanceof Property.Stored)) {
+            return;
+        }
+        String target = ConstraintReads.targetOf(classFqn, property, sources.ctx());
+        List<TypedGraphTree> below = target == null ? List.of() : asked(reads.childOrNone(property), target);
+        // no fetch writes an object with nothing in it, as legend-engine writes one that nothing is read of
+        if ((target == null || !below.isEmpty()) && out.stream().noneMatch(t -> t.property().equals(property))) {
+            out.add(new TypedGraphTree(property, below));
+        }
     }
 
     /** The objects only the constraints read: their defects are answered, their values are not. */

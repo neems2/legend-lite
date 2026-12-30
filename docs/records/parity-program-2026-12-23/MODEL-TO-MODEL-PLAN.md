@@ -43,10 +43,11 @@ into the same query over its source, and the ordinary planner answers it.
 - **`^Class` is built (step 8's first part, pull request #777):** an object made in a line of a mapping written in Pure
   is fetched as Pure makes it (`docs/designs/2026-12-30-an-object-made-in-a-line.md`, signed 2026-12-30). What keeps
   projects from moving off Pure is listed, asked of both engines, in `model-to-model/step-8/ANSWERS.md`.
-- **Subtypes' first piece is built (step 5; the pull request of `claude/optimistic-clarke-4jpkaz`, stacked on #777):** a
-  JSON record says its class by its `"@type"`, read as legend-engine's reader reads it, for `instanceOf`, a cast and
-  `match` in a mapping's line. Legend-engine's model to model tests: 76 to 85 of 231, none lost. Next of the step: a
-  checked fetch of such a record (10 of its tests), then the rest under "Step 5".
+- **Subtypes' first two pieces are built (step 5; pull request #780, of `claude/optimistic-clarke-4jpkaz`, stacked on
+  #777):** a JSON record says its class by its `"@type"`, read as legend-engine's reader reads it, for `instanceOf`, a
+  cast and `match` in a mapping's line; and a checked fetch of such a record shows, as its source, what the record
+  holds as the class it was read as. Legend-engine's model to model tests: 76 to 87 of 231, none lost. Next: the rest
+  under "Step 5".
 - **Then, as "The order" below has them:** the rest of subtypes; a rule that raises written as a defect, and the
   source's rules; the other ways to fill an object (step 4); the small gaps (step 6); the edge cases and typed values
   last.
@@ -105,7 +106,7 @@ steps keep their numbers, which other pages cite; this is the order they are don
 | 3 | **3.** A checked fetch says where each object came from | landed 2026-12-30 (#766); the source's own rules wait for rows 4 and 7 |
 | 4 | `&&` and `||` read as a value work out only what Pure reads | landed 2026-12-30 (#769). A bug in today's product, in any query: the usual guarded rule raised |
 | 5 | **8.** What only Pure's mappings do, `^Class` first | `^Class` built 2026-12-30 (#777): its first part; what is left of it is in `FOLLOW-UPS.md`. "the big chunky important use cases are still in Pure and cannot move to engine bc it doesn't support ^Class and possibly other things but I know new ^Class was a big part of not being able to migrate" |
-| 6 | **5.** Subtypes | The first piece built 2026-12-30: a JSON record says its class (9 of legend-engine's model to model tests). Left: 21 of those tests, 10 of them a checked fetch of such a record, and about 40 of its JSON column tests |
+| 6 | **5.** Subtypes | Two pieces built 2026-12-30: a JSON record says its class, and its checked fetch (11 of legend-engine's model to model tests). Left: 15 of those tests, and about 40 of its JSON column tests |
 | 7 | A rule that raises is written as a defect, not a failed fetch; then the source's own rules are worked out | legend-engine's way; six of its tests wait |
 | 8 | **4.** The other ways to fill an object: a merge, several lines, one object for each item of a list | a fresh trial first |
 | 9 | **6.** The small gaps, then **7.** the edge cases | "then when we have the big pieces that users actually care about we can go for crazy edge cases" |
@@ -129,7 +130,7 @@ steps keep their numbers, which other pages cite; this is the order they are don
 | A checked fetch: the source record | yes (with step 3) | yes (with step 3) | yes (with step 3) |
 | An object made in a line, `^Firm(…)`, when it is fetched | yes (with step 8's first part), but one made only for some rows | yes (with step 8's first part) | yes (with step 8's first part) |
 | One list filled by several lines; one object for each item of a list (`name*:`); two sources merged into one object | no: step 4 | no: step 4 | no: step 4 |
-| Subtypes: `instanceOf`, `match`, a cast | yes, over an inheritance of tables | yes (with step 5's first piece), but in a checked fetch, `typeName()` and a `match` over a list | no: step 5 |
+| Subtypes: `instanceOf`, `match`, a cast | yes, over an inheritance of tables | yes (with step 5's first two pieces), but `typeName()` and a `match` over a list | no: step 5 |
 | `Firm.all().people->…`, where `people` are mapped objects, as the query's rows | no: step 7 | no: step 7 | no: step 7 |
 
 DuckDB is the database all of this is measured on. H2 answers objects inside JSON, not lists inside JSON; SQLite answers
@@ -146,6 +147,7 @@ nearly all.
 | **Step 3: built on `claude/sleepy-cray-7wgmr2`, measured 2026-12-30** | 86 | 86 | 80 | 232 | **75** |
 | **Step 8, `^Class`: built on `claude/sleepy-cray-7wgmr2`, measured 2026-12-30** | **88** (87 on `main` that day) | **88** (87) | 81: the one recorded answer that turned | not measured again | **76** |
 | **Step 5's first piece, a JSON record's class: built on `claude/optimistic-clarke-4jpkaz`, measured 2026-12-30** | not measured again | not measured again | not measured again | not measured again | **85** |
+| **Step 5's second piece, its checked fetch: built on the same branch, measured 2026-12-30** | not measured again | not measured again | not measured again | not measured again | **87** |
 
 What each later step adds, in the order they are done:
 
@@ -154,7 +156,7 @@ What each later step adds, in the order they are done:
 | 2d | | its JSON column tests: 33 of 156 before it, 58 with its first piece built and the tests' data read (2026-12-29, on `main`), **67 with its second** (rows of a relation function, 2026-12-30), 85 if all of the step's own answer (`model-to-model/step-2d/PLAN.md`) |
 | 8 | **1, measured 2026-12-30** (2 were planned): its own test of an `if` that makes an object on both sides | the features' questions about an object made in a line: 2, both right now |
 | 3 | **31, measured 2026-12-30** (36 were planned); 5 more when the source's own rules are worked out | |
-| 5 | **9 with its first piece, measured 2026-12-30** (about 12 were planned for the whole step); 10 more are a checked fetch of a record that is asked its class | 40 of its JSON column tests wait for it (counted 2026-12-30: `match` 14, `typeName` 12, a subclass's property 14); none moved with the first piece (67 of 156) |
+| 5 | **9 with its first piece and 2 with its second, measured 2026-12-30** (about 12 were planned for the whole step); 4 more answer as legend-engine's runner does and cannot be judged, their expected answer being no JSON | 40 of its JSON column tests wait for it (counted 2026-12-30: `match` 14, `typeName` 12, a subclass's property 14); none moved with the first piece (67 of 156) |
 | 4 | about 9 | with step 8, 3 features from tables and 5 from JSON |
 | 6 | about 17 | 2 nested JSON stress tests |
 
@@ -343,16 +345,36 @@ set's own source, and an object or a list of a subclass handed to the subclass's
 - **Measured.** Legend-engine's model to model tests: 76 to 85 of 231, none lost. 33 questions recorded
   (`worked-answers/mapped-subtypes`), 28 answered on DuckDB, each asked of legend-engine where it runs it.
 
-**What is left of the step,** by legend-engine's tests (21):
+**The second piece is built** (2026-12-30, on the same pull request): a checked fetch of a record that is asked its
+class, which the first piece refused by name.
+
+- **What a source shows,** asked of legend-engine itself (`model-to-model/step-5/answers-checked.txt`): what the
+  record's own class holds, of every record, though the mapping read it through a cast; what a class under it adds, of
+  a record of the class the mapping read it as. `$src->cast(@Lane).street` shows the street of a Lane, and not of a
+  plain Street.
+- **How.** What a mapping's lines read of the source is now recorded with the class each property was read as
+  (`ConstraintReads`, which also reads a `match`'s arms). The source's tree gets a node for each class under the
+  record's own that added something (`SourceTrees.asked`), and the fetch writes such a node as it writes one a query's
+  tree has: one CASE over "the record is of this class", lowest class first. Over a JSON record the node's values and
+  its test are the first piece's (`JsonSourceFrame.as`).
+- **Measured.** Legend-engine's model to model tests: 85 to 87 of 231, none lost. Of the ten tests it aimed at: 2 pass;
+  4 (`sourceRoot::*_Checked`) answer as legend-engine's own runner does, and their expected answer is not JSON, a comma
+  or a quote missing in legend-engine's test, so nothing judges them; 2 are the name alone below; 1 reads an object a
+  subclass holds; 1 is a `match` that gives a list. 42 questions recorded, 39 answered on DuckDB.
+- **Over an inheritance of tables too:** a checked fetch there answered before, its source showing only what the
+  declared class holds. It now shows what was read of the subclass as well, by the same rule.
+
+**What is left of the step,** by legend-engine's tests (15, and 4 that nothing judges):
 
 | | Tests | |
 |---|---|---|
-| A checked fetch of a record that is asked its class | 10 | next: the source's value must show what the record holds as its subclass. Refused by name until then |
 | A list led to the sets of several subtypes; the most specific winning | 3 | step 4's several sets for one property, with a subtype's tree |
 | `typeName()` | 3 | a read of `"@type"`; the platform does not carry the function yet |
+| A name alone that two classes of legend-engine's whole test model share | 3 | its harness hands legend-engine only what the mapping needs, so there the name is one class's; lite's corpus loads the whole model, where it is two (`FOLLOW-UPS.md`) |
+| A property of a subtype: an object the subclass holds | 2 | |
 | A union read from a subtype of its source | 2 | |
-| A property of a subtype; a `match` that gives a list | 2 | |
-| A name alone that two classes of legend-engine's whole test model share | 1 | its harness hands legend-engine only what the mapping needs, so there the name is one class's; lite's corpus loads the whole model, where it is two (`FOLLOW-UPS.md`) |
+| A `match` that gives a list | 2 | |
+| Their expected answer is not JSON | 4, out | lite answers them as legend-engine's runner does (`step-5/answers-checked.txt`: `one`, `two`, `flags`, `match`) |
 
 Also left: the class asked of an object held in a property or handed to a function, a `match` over a list, and the
 same over a JSON column (about 40 of legend-engine's JSON column tests).

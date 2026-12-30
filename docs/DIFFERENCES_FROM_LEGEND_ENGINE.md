@@ -973,8 +973,10 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   legend-engine refuses the record on reading it, whatever is asked: `multiple class matches [o::Street, s::Street]
   for Street`. Lite refuses it in the same words where the query asks the object's class, and answers a query that
   asks none.
-- **Refused by name, for now:** `typeName()`; a checked fetch whose record is asked its class; a `match` over a
-  list; a set whose source is a subclass of another set's.
+- **A checked fetch's source,** where the record was read as a subclass: the same keys and values, the record's own
+  class's keys first where legend-engine writes all of them by name.
+- **Refused by name, for now:** `typeName()`; a checked fetch whose mapping reads an object that a subclass holds; a
+  `match` over a list; a set whose source is a subclass of another set's.
 - **Measured:** legend-engine 4.145.0, 2026-12-30
   (`docs/records/parity-program-2026-12-23/model-to-model/step-5/answers.txt`).
 

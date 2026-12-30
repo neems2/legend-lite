@@ -515,9 +515,18 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
 
 The step's own list is in the plan ("Step 5"). Found with its first piece:
 
-- **A checked fetch of a record that is asked its class** is refused by name (`SourceTrees.withSource`). The source's
-  value legend-engine shows holds what the record has as its subclass; the value lite writes is the declared class's.
-  Ten of legend-engine's tests; the step's next piece.
+- **A source's keys, in a checked fetch of a record read as a subclass,** are written the record's own class's first
+  and the subclass's after (`{"zip":"2","street":"High St"}`), where legend-engine writes them by name
+  (`{"street":"High St","zip":"2"}`). The same object; a comparison of JSON does not see it.
+- **A checked fetch whose mapping reads an object that a subclass holds** (`$src->cast(@Sub).lead.name`) is refused by
+  name: the source's tree would hold an object under a subclass's node, which the fetch does not write yet. One of
+  legend-engine's tests (`simpleSerializeOfOneObjectWithSubTypeWithNestedAssosiationChecked`), which also reads the
+  object through an association.
+- **A checked fetch of a record read as two classes that one class is under both of** is refused by name: which of
+  the two nodes such a record shows is not asked of legend-engine yet. No test of legend-engine's has it.
+- **Four of legend-engine's checked tests cannot be judged** (`rootLevel::sourceRoot::*_Checked`, `*_checked`): their
+  expected answer is not JSON (a comma or a quote missing in legend-engine's test). Lite answers their questions as
+  legend-engine's own runner does (`model-to-model/step-5/answers-checked.txt`).
 - **Legend-engine's test of a name alone**
   (`alloy::simple::simpleSerializeOfOneObjectWithSubTypeNameOnlyTypeReference`) is refused: `multiple class matches`
   for `_S_PersonB`. Its whole test model has two classes of that name under the record's class

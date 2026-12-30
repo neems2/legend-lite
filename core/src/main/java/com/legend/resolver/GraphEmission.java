@@ -3187,6 +3187,11 @@ final class GraphEmission {
             Type.RelationType rowType,
             java.util.function.Function<@com.legend.base.Nullable TypedSpec, TypedSpec> toRow,
             CheckedObject.@com.legend.base.Nullable Checks checks) {
+        String asked = java.util.Objects.requireNonNull(node.subTypeFqn(), "subtype node without a class");
+        if (JsonSourceFrame.as(ctx, cs, asked, com.legend.model.ClassMapping.memberWitness())
+                instanceof Map<String, TypedSpec> said) {
+            return ofARecord(node, asked, said, cs.rowVar(), rowVar, rowType);
+        }
         List<TypedFuncCol> patch = new ArrayList<>();
         List<TypedSerializeGraph.Child> patchChildren = new ArrayList<>();
         for (TypedGraphTree sub : node.children()) {
@@ -3280,6 +3285,27 @@ final class GraphEmission {
         return new TypedSerializeGraph.SubTypePatch(
                 java.util.Objects.requireNonNull(node.subTypeFqn(), "node.subTypeFqn()"),
                 patch, member, patchChildren);
+    }
+
+    /** {@code node}, the node of {@code asked}, a class under its record's own, over a JSON record: the values in
+     *  {@code said}, what the record holds as the class, where it says it is of the class. They are read of
+     *  {@code saidOf}, the record's row. */
+    private TypedSerializeGraph.SubTypePatch ofARecord(TypedGraphTree node, String asked,
+            Map<String, TypedSpec> said, String saidOf, String rowVar, Type.RelationType rowType) {
+        List<TypedFuncCol> leaves = new ArrayList<>();
+        for (TypedGraphTree sub : node.children()) {
+            TypedSpec value = sub.children().isEmpty() && sub.args().isEmpty() ? said.get(sub.property()) : null;
+            if (value == null) {
+                throw new NotImplementedException(CatalogFeature.GRAPH_FETCH, "'" + sub.property() + "' of a JSON"
+                        + " record read as '" + asked + "', a class under its own, in a fetch's tree is not supported"
+                        + " yet");
+            }
+            leaves.add(rowFnCol(keyOf(sub), renamed(value, saidOf, rowVar), rowVar, rowType));
+        }
+        String witness = com.legend.model.ClassMapping.memberWitness();
+        return new TypedSerializeGraph.SubTypePatch(asked, leaves, rowFnCol(witness,
+                renamed(java.util.Objects.requireNonNull(said.get(witness)), saidOf, rowVar), rowVar, rowType),
+                List.of());
     }
 
     /** The supported serialize-config surface: includeType (+ typeKeyName,
