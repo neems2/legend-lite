@@ -1,0 +1,8 @@
+###Lakehouse
+Ingest desk::Trades Delta<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned datasetGroup=GROUP
+[ TRADE( ID: Varchar(20)[1], DAY: StrictDate[1], BOOK: Varchar(12), QTY: BigInt[1] ) pk=[ ID ]; ]
+Deployment desk::D { deploys: [ desk::Trades ]; history: desk::H; }
+###Relational
+Database desk::DB ( )
+###Connection
+RelationalDatabaseConnection desk::H { store: desk::DB; CONNECTION }
