@@ -387,10 +387,10 @@ class Graphs(unittest.TestCase):
                 brings = f"Delta<{csv}> deleteIndicator=DeleteIndicator(deleteField='GONE', deleteValues=['1'])"
                 gone = ", GONE: Varchar(1)[1]"
             of_a_day = f"batchAttributesType={self.own}shared::Day "
-            says, told = (of_a_day if team in those else "" for those in (world.dated, world.told))
+            dated, told = (of_a_day if team in those else "" for those in (world.dated, world.told))
             parts.append(
                 f"###Lakehouse\nIngest {at}::Feed {brings} "
-                f"{says}writeMode=BatchMilestoned datasetGroup={self.group.format(letter.lower())}\n"
+                f"{dated}writeMode=BatchMilestoned datasetGroup={self.group.format(letter.lower())}\n"
                 f"[ ROWS_{letter}( ID: Varchar(20)[1], N: BigInt[1]{gone} ) pk=[ ID ]; ]\n"
             )
             if views:

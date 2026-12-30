@@ -895,6 +895,11 @@ class JavaEvalLedgerTest {
                     // product's access points were refreshed and from what, and what a kept view reads of another team's -- the
                     // model's names in, statements' trees out, no row and no value: the database adds, compares and records
                     "RefreshedView.java", "OthersRead.java",
+                    // 2026-12-30 (docs/designs/2026-12-29-data-products-are-the-public-interface.md, rule 4, signed by the
+                    // user the day before): what a view's rows say of themselves where nobody said it, the batch attributes
+                    // of all its feeds where they agree -- the model's names in, a statement's tree out, no row and no
+                    // value: the database reads each feed's record, compares them and keeps the answer
+                    "FeedsSay.java",
                     // 2026-12-24 (the same step; the lead's word that day, "build option B, one door for commands"): a
                     // command on a deployment, a load or a deploy, as data, and the one switch that hands each to its
                     // planner -- names and file digests in, no row and no value
