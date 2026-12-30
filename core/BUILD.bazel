@@ -826,6 +826,8 @@ legend_java_library(
             # embedded Postgres, one a Snowflake account
             "src/test/java/com/legend/exec/DeployedAccessPoints*.java",
             "src/test/java/com/legend/exec/HistorySnapshots.java",
+            # each account with its own rights is :account_rights_postgres_test's alone: the embedded Postgres
+            "src/test/java/com/legend/exec/AccountRightsPostgresTest.java",
             # a server database's pool on Postgres is :server_pool_postgres_test's alone (the serving path's step 6,
             # pooling, 2026-12-13): the embedded Postgres in its runfiles
             "src/test/java/com/legend/exec/ServerPoolPostgresTest.java",
