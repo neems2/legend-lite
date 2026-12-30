@@ -42,6 +42,7 @@ class PlanGeneratedTest {
 
     private static final int QUERIES = 3000;
     private static final int JOINS = 2000;
+    private static final int ORDERS = 2000;
 
     private final Random random = new Random(20261230L);
 
@@ -303,6 +304,120 @@ class PlanGeneratedTest {
             }
         }
         assertEquals(JOINS, planned, "every made join is a plan");
+    }
+
+    // ------------------------------------------------------------------ a select's last parts
+
+    /** Some of {@code of}, at least one, in an order of their own. */
+    private List<String> some(List<String> of) {
+        List<String> names = new ArrayList<>(of);
+        Collections.shuffle(names, random);
+        return new ArrayList<>(names.subList(0, 1 + random.nextInt(names.size())));
+    }
+
+    /**
+     * A table, now and then with another joined to it, a list of columns or none, and then a select's last parts in
+     * a select's own order: each different row once, an order by columns of the tables, the rows cut.
+     */
+    private String orderedQuery() {
+        StringBuilder q = new StringBuilder("#>{gen::DB.T}#");
+        for (int filters = random.nextInt(3); filters > 0; filters--) {
+            q.append("->filter(x|").append(truth(1 + random.nextInt(2))).append(")");
+        }
+        // the row's columns that are a table's own, by the names the row has them under
+        List<String> keys = new ArrayList<>(COLUMNS);
+        if (random.nextInt(3) == 0) {
+            Side side = U.under("u_");
+            q.append("->join(").append(U.table()).append(random.nextBoolean() ? "->filter(s|" + sideTruth("s", U) + ")" : "")
+                    .append(", JoinKind.").append(one(List.of("LEFT", "INNER"))).append(", {a, b|$a.ID == $b.T_ID}, 'u_')");
+            keys.addAll(side.all());
+            // a condition no absent column passes, now and then: the column is there in every row left
+            switch (random.nextInt(4)) {
+                case 0 -> q.append("->filter(x|$x.u_RANK == ").append(random.nextInt(5)).append(")");
+                case 1 -> q.append("->filter(x|").append(sideTruth("x", side)).append(")");
+                default -> { }
+            }
+        }
+        boolean listed = true;
+        switch (random.nextInt(5)) {
+            case 0 -> {
+                List<String> parts = new ArrayList<>();
+                List<String> renamed = new ArrayList<>();
+                for (String key : some(keys).subList(0, 1)) {
+                    parts.add("k0: x|$x." + key);
+                    renamed.add("k0");
+                }
+                for (int i = 1 + random.nextInt(3); i > 0; i--) {
+                    if (random.nextBoolean()) {
+                        parts.add("k" + i + ": x|$x." + one(keys));
+                        renamed.add("k" + i);
+                    } else {
+                        parts.add("c" + i + ": x|" + value());
+                    }
+                }
+                Collections.shuffle(parts, random);
+                q.append("->project(~[").append(String.join(", ", parts)).append("])");
+                keys = renamed;
+            }
+            case 1 -> q.append("->extend(~made: x|").append(value()).append(")");
+            case 2 -> {
+                keys = some(keys);
+                q.append("->select(~[").append(String.join(", ", keys)).append("])");
+            }
+            default -> listed = false;
+        }
+        switch (random.nextInt(4)) {
+            case 0 -> q.append("->distinct()");
+            case 1 -> {
+                if (!listed) {
+                    keys = some(keys);
+                    q.append("->distinct(~[").append(String.join(", ", keys)).append("])");
+                }
+            }
+            default -> { }
+        }
+        if (random.nextInt(4) != 0) {
+            List<String> by = some(keys);
+            by = by.subList(0, Math.min(by.size(), 1 + random.nextInt(3)));
+            List<String> sorts = by.stream().map(k -> "~" + k + (random.nextBoolean() ? "->ascending()" : "->descending()")).toList();
+            q.append("->sort(").append(sorts.size() == 1 ? sorts.get(0) : "[" + String.join(", ", sorts) + "]").append(")");
+        }
+        int n = random.nextInt(20);
+        switch (random.nextInt(6)) {
+            case 0 -> q.append("->limit(").append(n).append(")");
+            case 1 -> q.append("->drop(").append(n).append(")");
+            case 2 -> q.append("->drop(").append(n).append(")->limit(").append(1 + random.nextInt(9)).append(")");
+            case 3 -> q.append("->slice(").append(n).append(", ").append(n + random.nextInt(9)).append(")");
+            case 4 -> q.append("->slice(0, ").append(n).append(")");
+            default -> { }
+        }
+        return q.toString();
+    }
+
+    @Test
+    @DisplayName("two thousand made queries that end as a select ends, with each different row once, an order and a "
+            + "cut: each is a plan, and its statement is the fold rules' statement")
+    void madeOrdersAreWrittenAlike() {
+        assertTrue(BothRoads.COMPARED, "-Dlegend.plan.bothroads=true is every test lane's (tools/junit/defs.bzl)");
+        ModelContext model = Compiler.compileModel(MODEL);
+        for (int i = 0; i < ORDERS; i++) {
+            String query = orderedQuery();
+            TypedSpec typed;
+            try {
+                typed = Compiler.query(model, query).expression();
+            } catch (RuntimeException e) {
+                fail("order " + i + " does not compile: " + query + "\n" + e.getMessage(), e);
+                return;
+            }
+            if (Plan.of(lowerer(), typed) == null) {
+                fail("order " + i + " is no plan: " + query);
+            }
+            try {
+                lowerer().lower(List.of(typed));
+            } catch (RuntimeException e) {
+                fail("order " + i + ": " + query + "\n" + e.getMessage(), e);
+            }
+        }
     }
 
     @Test

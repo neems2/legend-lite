@@ -289,6 +289,121 @@ class PlanTest {
     }
 
     @ParameterizedTest
+    @DisplayName("a select's last parts are steps: each different row once, the rows in an order, the rows cut")
+    @ValueSource(strings = {
+        PERSON + "->sort(~AGE->ascending())",
+        PERSON + "->filter(x|$x.AGE > 30)->sort([~FIRM->ascending(), ~AGE->descending()])->limit(2)",
+        PERSON + "->project(~[name: x|$x.NAME, age: x|$x.AGE])->sort(~age->descending())",
+        PERSON + "->project(~[name: x|$x.NAME, older: x|$x.AGE + 1])->sort(~name->ascending())->drop(1)->limit(2)",
+        PERSON + "->select(~[NAME, AGE])->slice(1, 3)",
+        PERSON + "->limit(2)",
+        PERSON + "->drop(2)",
+        PERSON + "->slice(0, 2)",
+        PERSON + "->distinct()",
+        PERSON + "->distinct(~[FIRM])",
+        PERSON + "->distinct(~[FIRM, NAME])->sort(~NAME->ascending())",
+        PERSON + "->project(~[firm: x|$x.FIRM])->distinct()->sort(~firm->ascending())->limit(3)",
+        PERSON + "->project(~[FIRM: x|$x.FIRM, older: x|$x.AGE + 1])->distinct()",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->sort(~AGE->ascending())",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->distinct()",
+        // over joined rows: a key of the other side, which may be absent, and one a condition says is there
+        PERSON + EMPLOYED + "->sort(~f_CITY->ascending())->limit(5)",
+        PERSON + EMPLOYED + "->filter(x|$x.f_CITY == 'Oslo')->sort([~f_CITY->descending(), ~NAME->ascending()])",
+        PERSON + EMPLOYED + "->project(~[name: x|$x.NAME, city: x|$x.f_CITY])->distinct()->sort(~city->ascending())",
+    })
+    void ordered(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @Test
+    @DisplayName("the last parts are steps in a select's own order, after the list of columns")
+    void theLastPartsAreSteps() {
+        Plan plan = planOf(PERSON + "->project(~[firm: x|$x.FIRM])->distinct()->sort(~firm->ascending())->drop(1)->limit(3)");
+        assertNotNull(plan);
+        assertEquals(List.of(Plan.Read.class, Plan.Compute.class, Plan.Distinct.class, Plan.Order.class, Plan.Cut.class),
+                plan.steps.stream().map(Object::getClass).toList());
+        Plan.Cut cut = (Plan.Cut) plan.steps.get(4);
+        assertEquals(List.of(1L, 3L), List.of(cut.skip, cut.keep));
+        Plan.Order order = (Plan.Order) plan.steps.get(3);
+        assertEquals("firm", plan.nameOf(order.reads[0]), "the key is the column the project made");
+    }
+
+    @Test
+    @DisplayName("a sort's key is its table's column under whatever name the row has it, an absent value last going "
+            + "up and first going down")
+    void aKeyIsItsTablesColumn() {
+        SqlSelect sorted = written(PERSON + "->project(~[name: x|$x.NAME, age: x|$x.AGE])"
+                + "->sort([~age->descending(), ~name->ascending()])");
+        assertEquals(2, sorted.orderBy().size());
+        SqlSelect.SortKey first = sorted.orderBy().get(0);
+        assertEquals("AGE", assertInstanceOf(SqlExpr.Column.class, first.expr()).name());
+        assertEquals("age", first.outputName());
+        assertTrue(!first.ascending() && first.nullOrder() == SqlSelect.SortKey.NullOrder.NULLS_FIRST);
+        SqlSelect.SortKey second = sorted.orderBy().get(1);
+        assertEquals("NAME", assertInstanceOf(SqlExpr.Column.class, second.expr()).name());
+        assertTrue(second.ascending() && second.nullOrder() == SqlSelect.SortKey.NullOrder.NULLS_LAST);
+    }
+
+    @Test
+    @DisplayName("rows are cut by what the query wrote: a drop passes rows over, a limit keeps so many, a slice does "
+            + "both and passes none over from the first row")
+    void rowsAreCut() {
+        SqlSelect both = written(PERSON + "->drop(4)->limit(2)");
+        assertEquals(List.of(4L, 2L), List.of(both.offset(), both.limit()));
+        SqlSelect slice = written(PERSON + "->slice(4, 6)");
+        assertEquals(List.of(4L, 2L), List.of(slice.offset(), slice.limit()));
+        SqlSelect fromTheFirst = written(PERSON + "->slice(0, 6)");
+        assertNull(fromTheFirst.offset());
+        assertEquals(6L, fromTheFirst.limit());
+        SqlSelect dropped = written(PERSON + "->drop(0)");
+        assertEquals(0L, dropped.offset());
+        assertNull(dropped.limit());
+    }
+
+    @Test
+    @DisplayName("a distinct lists the columns it names, a table's own column as itself whatever step read it")
+    void aDistinctListsItsColumns() {
+        SqlSelect whole = written(PERSON + "->distinct()");
+        assertTrue(whole.distinct());
+        assertEquals(3, whole.projections().size());
+        assertTrue(whole.projections().stream().allMatch(p -> p.alias() == null && p.expr() instanceof SqlExpr.Column));
+        SqlSelect made = written(PERSON + "->project(~[FIRM: x|$x.FIRM, firm: x|$x.FIRM])->distinct()");
+        assertTrue(made.distinct());
+        assertEquals(java.util.Arrays.asList(null, "firm"),
+                made.projections().stream().map(SqlSelect.Projection::alias).toList());
+    }
+
+    @ParameterizedTest
+    @DisplayName("a step after a select's last parts, or a last part the plan does not have yet, is left to the fold "
+            + "rules")
+    @ValueSource(strings = {
+        // a list of columns or a condition over rows in an order or cut
+        PERSON + "->sort(~AGE->ascending())->project(~[name: x|$x.NAME])",
+        PERSON + "->sort(~AGE->ascending())->filter(x|$x.AGE > 30)",
+        PERSON + "->limit(2)->filter(x|$x.AGE > 30)",
+        PERSON + "->limit(2)->select(~[NAME])",
+        // rows cut, then ordered or cut again
+        PERSON + "->limit(5)->sort(~AGE->ascending())",
+        PERSON + "->limit(5)->limit(2)",
+        PERSON + "->limit(5)->drop(2)",
+        PERSON + "->slice(1, 5)->limit(2)",
+        // an order over an order, and each different row of rows in an order
+        PERSON + "->sort(~AGE->ascending())->sort(~NAME->ascending())",
+        PERSON + "->sort(~AGE->ascending())->distinct()",
+        // a key that is worked out
+        PERSON + "->project(~[name: x|$x.NAME, older: x|$x.AGE + 1])->sort(~older->ascending())",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->sort(~older->ascending())",
+        // a count that is worked out
+        PERSON + "->limit(1 + 1)",
+    })
+    void lastPartsLeftToTheFolds(String query) {
+        assertNull(planOf(query), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @ParameterizedTest
     @DisplayName("a query with a step the plan does not have yet is left to the fold rules")
     @ValueSource(strings = {
         // a step over a list of columns
@@ -296,9 +411,6 @@ class PlanTest {
         PERSON + "->extend(~older: x|$x.AGE + 1)->extend(~oldest: x|$x.older + 1)",
         PERSON + "->select(~[NAME, AGE])->select(~[NAME])",
         // steps of other kinds
-        PERSON + "->sort(~AGE->ascending())",
-        PERSON + "->limit(2)",
-        PERSON + "->distinct()",
         PERSON + "->groupBy(~FIRM, ~n: x|$x.AGE: y|$y->sum())",
         // a table query inside a value
         PERSON + "->filter(x|#>{test::DB.T_FIRM}#->filter(f|$f.F_NAME == $x.FIRM)->isNotEmpty())",

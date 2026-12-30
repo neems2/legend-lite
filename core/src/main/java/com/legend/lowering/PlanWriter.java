@@ -49,10 +49,31 @@ final class PlanWriter {
     /** {@code plan} as a select giving the columns of {@code asked}, the query's own type. */
     static SqlSelect write(Lowerer lowerer, Plan plan, ExprType asked) {
         PlanWriter writer = new PlanWriter(lowerer, plan);
-        return writer.listed(writer.rowsOf(plan.steps), asked);
+        return writer.finished(writer.listed(writer.rowsOf(plan.steps), asked));
     }
 
-    /** The select of {@code steps}' rows, every column of them still its table's. */
+    /** {@code select} with its last parts: each different row once, the rows in their order, the rows cut. */
+    private SqlSelect finished(SqlSelect select) {
+        SqlSelect out = select;
+        for (Plan.Step step : plan.steps) {
+            if (step instanceof Plan.Distinct) {
+                out = out.withDistinct();
+            } else if (step instanceof Plan.Order order) {
+                List<SqlSelect.SortKey> keys = new ArrayList<>(order.reads.length);
+                for (int i = 0; i < order.reads.length; i++) {
+                    com.legend.compiler.spec.typed.TypedSort.TypedSortKey k = order.keys.get(i);
+                    keys.add(new SqlSelect.SortKey(at(order.reads[i]), k.ascending(), Sorts.nullsOf(k, true), k.column()));
+                }
+                out = out.withOrderBy(keys);
+            } else if (step instanceof Plan.Cut cut) {
+                out = cut.skip < 0 ? out : out.withOffset(cut.skip);
+                out = cut.keep < 0 ? out : out.withLimit(cut.keep);
+            }
+        }
+        return out;
+    }
+
+    /** The select of {@code steps}' rows, every column of them still its table's, without its last parts. */
     private SqlSelect rowsOf(List<Plan.Step> steps) {
         SqlSelect select = null;
         List<SqlExpr> held = new ArrayList<>();
@@ -73,6 +94,10 @@ final class PlanWriter {
                         placed[c.makes[i]] = lowerer.scalar(v.body, reader(v));
                     }
                 }
+                // a select's last parts are written once its columns are listed
+                case Plan.Distinct d -> { }
+                case Plan.Order o -> { }
+                case Plan.Cut c -> { }
             }
         }
         return where(select, held);
@@ -179,8 +204,11 @@ final class PlanWriter {
         for (int i = whole; i < answer.length; i++) {
             OutputCol c = asked.get(i);
             int id = answer[i];
-            boolean itself = plan.ofATable(id) && plan.nameOf(id).equals(c.name());
-            columns.add(new SqlSelect.Projection(at(id), itself ? null : c.name(), c));
+            SqlExpr e = at(id);
+            // a column picked by name keeps its own name unsaid; one a step read of a table is named by the step
+            boolean itself = plan.named() ? e instanceof SqlExpr.Column column && column.name().equals(c.name())
+                    : plan.ofATable(id) && plan.nameOf(id).equals(c.name());
+            columns.add(new SqlSelect.Projection(e, itself ? null : c.name(), c));
         }
         return select.withProjections(columns);
     }

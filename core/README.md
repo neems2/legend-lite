@@ -172,8 +172,8 @@ core/src/main/java/com/legend/
 │   ├── Lowerer.java                         per-node dispatch; three authorities:
 │   ├── Fold.java                            every fold-vs-isolate decision
 │   ├── Plan.java + PlanWriter.java          a query as steps over numbered columns, and its one statement
-│   │                                        (tables, their joins and conditions, one column list; the folds write
-│   │                                        the rest)
+│   │                                        (tables, their joins and conditions, one column list, then distinct,
+│   │                                        order and cut; the folds write the rest)
 │   ├── BothRoads.java                       test lanes: a planned statement is the fold rules' statement too
 │   ├── Scalars.java                         natives by resolved-overload key
 │   ├── Aggregates.java + Windows.java       reducers / window functions

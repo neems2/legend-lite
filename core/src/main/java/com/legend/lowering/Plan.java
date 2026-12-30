@@ -3,6 +3,7 @@
 
 package com.legend.lowering;
 
+import com.legend.builtin.Pure;
 import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedCBoolean;
@@ -14,6 +15,8 @@ import com.legend.compiler.spec.typed.TypedCString;
 import com.legend.compiler.spec.typed.TypedCTime;
 import com.legend.compiler.spec.typed.TypedCast;
 import com.legend.compiler.spec.typed.TypedCollection;
+import com.legend.compiler.spec.typed.TypedDistinct;
+import com.legend.compiler.spec.typed.TypedDrop;
 import com.legend.compiler.spec.typed.TypedEnumValue;
 import com.legend.compiler.spec.typed.TypedExtend;
 import com.legend.compiler.spec.typed.TypedFilter;
@@ -22,10 +25,13 @@ import com.legend.compiler.spec.typed.TypedFuncCol;
 import com.legend.compiler.spec.typed.TypedIf;
 import com.legend.compiler.spec.typed.TypedJoin;
 import com.legend.compiler.spec.typed.TypedLambda;
+import com.legend.compiler.spec.typed.TypedLimit;
 import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedProject;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
 import com.legend.compiler.spec.typed.TypedSelect;
+import com.legend.compiler.spec.typed.TypedSlice;
+import com.legend.compiler.spec.typed.TypedSort;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedTableReference;
 import com.legend.compiler.spec.typed.TypedTypeRef;
@@ -33,6 +39,7 @@ import com.legend.compiler.spec.typed.TypedVariable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -47,7 +54,7 @@ import java.util.Map;
 final class Plan {
 
     /** One step of a plan. */
-    sealed interface Step permits Read, Filter, Compute, Join {
+    sealed interface Step permits Read, Filter, Compute, Join, Distinct, Order, Cut {
     }
 
     /** A table's rows; {@code number} says which of the plan's reads it is, the first being 0. */
@@ -126,6 +133,32 @@ final class Plan {
         }
     }
 
+    /** Each different row once. */
+    static final class Distinct implements Step {
+    }
+
+    /** The rows in the order of its keys, the first key deciding first; {@code reads} is each key's column. */
+    static final class Order implements Step {
+        final List<TypedSort.TypedSortKey> keys;
+        final int[] reads;
+
+        Order(List<TypedSort.TypedSortKey> keys, int[] reads) {
+            this.keys = keys;
+            this.reads = reads;
+        }
+    }
+
+    /** The rows after the first {@code skip}, and at most {@code keep} of those; -1 where the step says neither. */
+    static final class Cut implements Step {
+        final long skip;
+        final long keep;
+
+        Cut(long skip, long keep) {
+            this.skip = skip;
+            this.keep = keep;
+        }
+    }
+
     /**
      * A value in its typed form, the variables it reads rows through with each one's row, and the columns it reads
      * of them. A step's value reads one row; a join's condition reads its two sides'.
@@ -167,20 +200,13 @@ final class Plan {
         private final int read;
         private final List<Type.Column> declared;
         private final HashMap<String, Integer> given = new HashMap<>();
-        private final @com.legend.base.Nullable Map<String, Integer> slots;
+        /** Where each column stands, by name: filled once a wide table is read widely, empty until then. */
+        private final HashMap<String, Integer> slots = new HashMap<>();
 
         TableRow(Draft draft, int read, List<Type.Column> declared) {
             this.draft = draft;
             this.read = read;
             this.declared = declared;
-            Map<String, Integer> wide = null;
-            if (declared.size() > WIDE) {
-                wide = new HashMap<>();
-                for (int i = 0; i < declared.size(); i++) {
-                    wide.putIfAbsent(declared.get(i).name(), i);
-                }
-            }
-            this.slots = wide;
         }
 
         @Override
@@ -203,6 +229,19 @@ final class Plan {
             return declared.size();
         }
 
+        /** Whether {@code rows} begin with this table's columns, in its order. */
+        boolean leads(Type.RelationType rows) {
+            if (rows.columns().size() < declared.size()) {
+                return false;
+            }
+            for (int i = 0; i < declared.size(); i++) {
+                if (!rows.columns().get(i).name().equals(declared.get(i).name())) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         @Override
         int list(String prefix, String[] names, int[] ids, int at) {
             for (int i = 0; i < declared.size(); i++) {
@@ -214,7 +253,12 @@ final class Plan {
         }
 
         private int slot(String name) {
-            if (slots != null) {
+            if (declared.size() > WIDE && given.size() >= WIDE) {
+                if (slots.isEmpty()) {
+                    for (int i = 0; i < declared.size(); i++) {
+                        slots.putIfAbsent(declared.get(i).name(), i);
+                    }
+                }
                 Integer slot = slots.get(name);
                 return slot == null ? -1 : slot;
             }
@@ -286,7 +330,7 @@ final class Plan {
         }
     }
 
-    /** A table with more columns than this is read through an index of their names. */
+    /** A table with more columns than this, once as many of them are read, is read through an index of their names. */
     private static final int WIDE = 12;
 
     final List<Step> steps;
@@ -296,8 +340,9 @@ final class Plan {
     private final int reads;
     private final int[] answer;
     private final int whole;
+    private final boolean named;
 
-    private Plan(Draft draft, int[] answer, int whole) {
+    private Plan(Draft draft, int[] answer, int whole, boolean named) {
         this.steps = List.copyOf(draft.steps);
         this.names = Arrays.copyOf(draft.names, draft.columns);
         this.from = Arrays.copyOf(draft.from, draft.columns);
@@ -305,6 +350,7 @@ final class Plan {
         this.reads = draft.reads;
         this.answer = answer;
         this.whole = whole;
+        this.named = named;
     }
 
     /** How many tables the plan reads. */
@@ -337,7 +383,7 @@ final class Plan {
         return slots[id];
     }
 
-    /** The answer's columns, in the order of the query's type. */
+    /** The answer's columns, in the order of the query's type; those of {@link #whole} have no number here. */
     int[] answer() {
         return answer;
     }
@@ -347,12 +393,18 @@ final class Plan {
         return whole;
     }
 
+    /** Whether the answer's columns were picked by name from rows that had them, and not made by a step. */
+    boolean named() {
+        return named;
+    }
+
     // ------------------------------------------------------------------ the plan of a query
 
     /**
      * {@code query} as a plan, or null where it has a step the plan does not have yet. Today's plan is what one
-     * select holds: a table, the tables joined to it one after another, the conditions on the rows, and one list of
-     * columns over them last. Nothing is lowered and no name is taken here, so a null costs the query nothing.
+     * select holds, in a select's own order: a table, the tables joined to it one after another, the conditions on
+     * the rows, one list of columns over them, each different row once, the rows in an order, the rows cut. Nothing
+     * is lowered and no name is taken here, so a null costs the query nothing.
      */
     static @com.legend.base.Nullable Plan of(Lowerer lowerer, TypedSpec query) {
         TypedSpec root = query;
@@ -363,33 +415,98 @@ final class Plan {
         if (asked == null || nests(asked)) {
             return null;
         }
-        // the one list of columns, where the query has one, is its last step
-        TypedSpec rows = switch (root) {
+        // a select's last parts, read from its end: the rows cut, in an order, each different row once
+        TypedSpec node = root;
+        Cut cut = null;
+        if (node instanceof TypedLimit limit) {
+            long keep = count(limit.count());
+            if (keep < 0) {
+                return null;
+            }
+            cut = new Cut(-1, keep);
+            node = limit.source();
+        }
+        if (node instanceof TypedDrop drop) {
+            long skip = count(drop.count());
+            if (skip < 0) {
+                return null;
+            }
+            cut = new Cut(skip, cut == null ? -1 : cut.keep);
+            node = drop.source();
+        } else if (cut == null && node instanceof TypedSlice slice) {
+            long start = count(slice.start());
+            long stop = count(slice.stop());
+            if (start < 0 || stop < start) {
+                return null;
+            }
+            cut = new Cut(start == 0 ? -1 : start, stop - start);
+            node = slice.source();
+        }
+        TypedSort sort = node instanceof TypedSort s ? s : null;
+        if (sort != null) {
+            node = sort.source();
+        }
+        TypedDistinct distinct = node instanceof TypedDistinct d ? d : null;
+        if (distinct != null) {
+            node = distinct.source();
+        }
+        // the one list of columns, where the query has one, is under those
+        TypedSpec rows = switch (node) {
             case TypedProject p -> p.source();
             case TypedExtend e -> e.source();
             case TypedSelect sel when Fold.restrictOverWholeRowDistinct(sel) == null -> sel.source();
-            default -> root;
+            default -> node;
         };
         Draft draft = new Draft(lowerer);
         Row row = draft.chain(rows, draft.steps);
-        if (row != null && rows != root) {
-            row = draft.listing(root, row);
+        if (row != null && rows != node) {
+            row = draft.listing(node, row);
+        }
+        boolean named = node instanceof TypedSelect && rows != node;
+        // a distinct that names its columns lists them, each one the rows under it have
+        if (row != null && distinct != null && !distinct.columns().isEmpty()) {
+            row = draft.narrowed(distinct.columns(), row);
+            named = true;
         }
         if (row == null) {
             return null;
         }
-        int[] answer = new int[asked.columns().size()];
-        for (int i = 0; i < answer.length; i++) {
-            answer[i] = row.find(asked.columns().get(i).name());
-            if (answer[i] < 0) {
+        if (distinct != null) {
+            draft.steps.add(new Distinct());
+        }
+        if (sort != null) {
+            Order order = draft.order(sort, row);
+            if (order == null) {
                 return null;
             }
+            draft.steps.add(order);
+        }
+        if (cut != null) {
+            draft.steps.add(cut);
         }
         Row passed = row instanceof Extended x ? x.under : row;
         while (passed instanceof Joined j) {
             passed = j.left;
         }
-        return new Plan(draft, answer, passed instanceof TableRow t ? t.declared.size() : 0);
+        // the first table's whole row, where no step listed it, is given as it is: none of it is numbered for that
+        int whole = passed instanceof TableRow t && t.leads(asked) ? t.declared.size() : 0;
+        int[] answer = new int[asked.columns().size()];
+        Arrays.fill(answer, 0, whole, -1);
+        for (int i = whole; i < answer.length; i++) {
+            answer[i] = row.find(asked.columns().get(i).name());
+            if (answer[i] < 0) {
+                return null;
+            }
+        }
+        return new Plan(draft, answer, whole, named);
+    }
+
+    /** A count the query wrote as a whole number, or -1: a count that is worked out is not the plan's yet. */
+    private static long count(TypedSpec count) {
+        if (count instanceof TypedCInteger c && !(c.value() instanceof java.math.BigInteger)) {
+            return Math.max(-1, c.value().longValue());
+        }
+        return -1;
     }
 
     /** Whether a column of {@code rows} is itself a row, which a statement gives as several columns. */
@@ -411,6 +528,8 @@ final class Plan {
         int[] slots = new int[16];
         int columns;
         int reads;
+        /** The made columns that are another column under a new name: a value that is one read of its row. */
+        final BitSet renames = new BitSet();
 
         Draft(Lowerer lowerer) {
             this.lowerer = lowerer;
@@ -485,19 +604,38 @@ final class Plan {
             return switch (node) {
                 case TypedProject p -> compute(p.columns(), row, new Listed());
                 case TypedExtend e -> compute(e.columns(), row, new Extended(row));
-                case TypedSelect sel -> {
-                    Listed out = new Listed();
-                    for (String name : sel.columns()) {
-                        int id = row.find(name);
-                        if (id < 0) {
-                            yield null;
-                        }
-                        out.columns.put(name, id);
-                    }
-                    yield out;
-                }
+                case TypedSelect sel -> narrowed(sel.columns(), row);
                 default -> throw new IllegalStateException("not a list of columns: " + node.getClass().getSimpleName());
             };
+        }
+
+        /** {@code row} narrowed to {@code columns}, in their order. */
+        @com.legend.base.Nullable Row narrowed(List<String> columns, Row row) {
+            Listed out = new Listed();
+            for (String name : columns) {
+                int id = row.find(name);
+                if (id < 0) {
+                    return null;
+                }
+                out.columns.put(name, id);
+            }
+            return out;
+        }
+
+        /**
+         * {@code sort} as the step over {@code row}. A key is a column of a table, under whatever name the row has
+         * it: such a key is written where the rows are made, which a key that is worked out may not be.
+         */
+        @com.legend.base.Nullable Order order(TypedSort sort, Row row) {
+            int[] keys = new int[sort.keys().size()];
+            for (int i = 0; i < keys.length; i++) {
+                int id = row.find(sort.keys().get(i).column());
+                if (id < 0 || (from[id] < 0 && !renames.get(id))) {
+                    return null;
+                }
+                keys[i] = id;
+            }
+            return new Order(sort.keys(), keys);
         }
 
         private @com.legend.base.Nullable Filter held(TypedFilter f, Row row) {
@@ -551,12 +689,17 @@ final class Plan {
                 if (Fold.isManyScalarCol(c)) {
                     return null;
                 }
-                Value v = value(c.fn(), CastPolicy.cellRootUnwrapWire(LambdaBinding.last(c.fn())), List.of(row));
+                TypedSpec body = CastPolicy.cellRootUnwrapWire(LambdaBinding.last(c.fn()));
+                Value v = value(c.fn(), body, List.of(row));
                 if (v == null) {
                     return null;
                 }
                 values.add(v);
                 makes[i] = column(c.name(), -1, -1);
+                if (oneRead(body) instanceof TypedPropertyAccess read && read.source() instanceof TypedVariable through
+                        && v.through.contains(through.name()) && v.reads.length == 1 && from[v.reads[0]] >= 0) {
+                    renames.set(makes[i]);
+                }
             }
             // a step's values read the row under it, never each other: its columns are named once all are made
             for (int i = 0; i < makes.length; i++) {
@@ -564,6 +707,16 @@ final class Plan {
             }
             steps.add(new Compute(List.copyOf(values), makes));
             return out;
+        }
+
+        /** {@code body} past the marks that say its value is one and write nothing themselves. */
+        private static TypedSpec oneRead(TypedSpec body) {
+            TypedSpec s = body;
+            while (s instanceof TypedNativeCall c && c.args().size() == 1
+                    && Pure.Lite.TRUST_ONE.equals(c.callee().qualifiedName())) {
+                s = c.args().get(0);
+            }
+            return s;
         }
 
         /** {@code fn}'s one statement as a value, each of its parameters reading the row of {@code rows} it stands at. */
