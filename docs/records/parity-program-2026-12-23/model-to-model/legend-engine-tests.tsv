@@ -2,45 +2,9 @@
 3	a rule reads a required property the mapping leaves out	alloy::constraints::constraintOnUnmappedRequiredFieldCanSucceed
 3	a rule reads a required property the mapping leaves out	alloy::dataQuality::unmappedConstraintPropertiesCauseDefects
 3	a rule reads a required property the mapping leaves out	alloy::dataQuality::unmappedConstraintPropertiesViaQualifierCauseDefects
-3	lacks only the source record	alloy::chain::dataQuality::constraintFailureAtNestedPropertyChain
-3	lacks only the source record	alloy::chain::dataQuality::constraintFailureAtRootChain
-3	lacks only the source record	alloy::chain::filter::filterOnBothMappings
-3	lacks only the source record	alloy::chain::filter::filterOnBridgeToDestMapping
-3	lacks only the source record	alloy::chain::filter::filterOnSourceToBridgeMapping
-3	lacks only the source record	alloy::chain::parameters::qualifiedPropertyAccessWithConstantParameter
-3	lacks only the source record	alloy::chain::parameters::qualifiedPropertyAccessWithVariableParameter
-3	lacks only the source record	alloy::chain::simple::simpleChainSerializeFlatChecked
-3	lacks only the source record	alloy::chain::simple::simpleChainSerializeNestedChecked
-3	lacks only the source record	alloy::chain::simple::simpleChainSerializeNestedCheckedMultiObject
-3	lacks only the source record	alloy::constraints::constraintOnOptionalFieldCanFail
-3	lacks only the source record	alloy::constraints::constraintOnOptionalFieldCanSucceed
-3	lacks only the source record	alloy::constraints::constraintOnUnmappedRequiredComplexTypeFieldCanFail
-3	lacks only the source record	alloy::constraints::constraintOnUnmappedRequiredComplexTypeFieldCanSucceed
-3	lacks only the source record	alloy::constraints::constraintOnUnmappedRequiredComplexTypeViaQualifiedPropertyCanCompile
-3	lacks only the source record	alloy::constraints::testGraphFetchWithPackageConflictingPropertyName
-3	lacks only the source record	alloy::constraints::testIsDistinctConstraint
-3	lacks only the source record	alloy::constraints::testIsDistinctConstraintWithPrimitiveValues
-3	lacks only the source record	alloy::constraints::testIsEqualConstraint
-3	lacks only the source record	alloy::constraints::testSourceConstraintsWhenRelatedTargetPropertiesAreNotSpecifiedOnGraphFetchTree
-3	lacks only the source record	alloy::constraints::testSourceConstraintsWithNew
-3	lacks only the source record	alloy::constraints::testTargetConstraintsWhenRequiredPropertiesAreNotSpecifiedOnGraphFetchTree
-3	lacks only the source record	alloy::dataQuality::canDefineConstraintAndInheritFromAClassThatDoesNotDefineConstraintsAndFailForInvalidData
-3	lacks only the source record	alloy::dataQuality::canDefineConstraintAndInheritFromAClassThatDoesNotDefineConstraintsAndPassForValidData
-3	lacks only the source record	alloy::dataQuality::canUseGraphFetchCheckedWhenNoConstraints
-3	lacks only the source record	alloy::dataQuality::canUseGraphFetchCheckedWhenNoConstraintsInherited
-3	lacks only the source record	alloy::dataQuality::checkEqualsOnPropertyReturningNull
-3	lacks only the source record	alloy::dataQuality::constraintsAreInheritedAndFailForInvalidData
-3	lacks only the source record	alloy::dataQuality::constraintsAreInheritedAndPassForValidData
-3	lacks only the source record	alloy::dataQuality::constraintsFailForInvalidDataOneDefect
-3	lacks only the source record	alloy::dataQuality::constraintsFailForInvalidDataTwoDefects
-3	lacks only the source record	alloy::dataQuality::constraintsPassForValidData
-3	lacks only the source record	alloy::dataQuality::fetchGraphIsExpandedToAccomodateImplicitConstraintPropertiesOnSource
-3	lacks only the source record	alloy::dataQuality::fetchGraphIsExpandedToAccomodateImplicitConstraintPropertiesOnTarget
-3	lacks only the source record	alloy::dataQuality::fetchGraphIsExpandedfForInheritedConstraintWithQualifier
-3	lacks only the source record	alloy::dataQuality::returnCheckResultWithDefectForConstraintViolationOnSource
-3	lacks only the source record	alloy::dataQuality::returnCheckResultWithDefectForConstraintViolationOnTarget
-3	lacks only the source record	alloy::filter::canFilterInAMappingChecked
-3	lacks only the source record	alloy::simple::canMapBetweenClassesWithTheSameNameChecked
+3, left	a source's rule that reads through a list of the record	alloy::constraints::testSourceConstraintsWhenRelatedTargetPropertiesAreNotSpecifiedOnGraphFetchTree
+3, left	an object of the source written with nothing read of it	alloy::constraints::testGraphFetchWithPackageConflictingPropertyName
+3, left	an object of the source written with nothing read of it	alloy::constraints::testTargetConstraintsWhenRequiredPropertiesAreNotSpecifiedOnGraphFetchTree
 3, not solved	a record that cannot be read	alloy::dataQuality::returnCheckResultWithDefectForAParsingErrorWhichCausesMultiplicityConstructionViolationOnSource
 3, not solved	a record that cannot be read	alloy::dataQuality::returnCheckResultWithDefectForMultiplicityConstructionViolationOnSource
 3, not solved	a rule on a child through an association	alloy::constraints::testSourceConstraintsWithNewPropertyAssociation
@@ -73,6 +37,8 @@
 5	a list led to the sets of several subtypes	alloy::simple::withSubType::mostSpecific::testMostSpecificWins
 5	a property of a subtype	alloy::simple::simpleSerializeOfOneObjectWithSubTypeWithNestedAssosiationChecked
 5	a property of a subtype	alloy::simple::simpleSerializeOfOneObjectWithSubTypeWithoutAssoc
+5	a union read from a subtype of its source	alloy::union::testUnionSubTypeSource
+5	a union read from a subtype of its source	alloy::union::testUnionSubTypeSourceWithType
 5	instanceOf	alloy::simple::simpleSerializeOfOneObjectWithMultiLevelInheritance
 5	instanceOf	alloy::simple::simpleSerializeOfOneObjectWithSubType
 5	instanceOf	alloy::simple::simpleSerializeOfOneObjectWithSubTypeChecked
@@ -97,8 +63,6 @@
 5	typeName	alloy::simple::testMappingWithTypeNameAndTypePath
 5	typeName	alloy::simple::testMappingWithTypeNameAndTypePathAtPropertyLevel
 5	typeName	alloy::simple::testMappingWithTypeNameAndTypePathOnEnum
-5	typeName	alloy::union::testUnionSubTypeSource
-5	typeName	alloy::union::testUnionSubTypeSourceWithType
 6	a DateTime written with nine digits, where three are wanted	alloy::simple::supportForPrimitivesAndEnumerations
 6	a DateTime written with nine digits, where three are wanted	alloy::simple::supportForPrimitivesAndEnumerationsChecked
 6	a date from microseconds	alloy::simple::simpleM2MMappingEpochDateInMicrosecondsToDate
@@ -118,6 +82,8 @@
 6	dated classes over JSON	alloy::milestoning::model::testM2MMappingWithNestedOptionalMilestonedTargetAndNonMilestonedSource
 6	dated classes over JSON	alloy::milestoning::model::testM2MMappingWithNonMilestonedTargetAndMilestonedSource
 6	defaultIfEmpty	alloy::simple::testDefaultIfEmptyFunctionUsageInMapping
+6	isDistinct and isEqual by a tree	alloy::constraints::testIsDistinctConstraint
+6	isDistinct and isEqual by a tree	alloy::constraints::testIsEqualConstraint
 6	isNoShorterThan	alloy::simple::simpleM2MMappingUsingExplicitAssert
 6	isNoShorterThan	alloy::simple::simpleM2MMappingUsingImplicitAssert
 6	primitive types with a rule of their own	alloy::simple::testPrimitiveTypeMapping
@@ -129,6 +95,7 @@
 6	removePropertiesWithNullValues	alloy::simple::supportForDateTimeTimezone
 6	removePropertiesWithNullValues	alloy::simple::supportForDateTimeTimezoneWithNanoseconds
 6	removePropertiesWithNullValues	alloy::simple::supportForDateTimeWithDifferentTimezone
+8	an object made in a rule	alloy::constraints::testSourceConstraintsWithNew
 out	XML	xmlStore::simple::xmlDeserializeComplexObject
 out	XML	xmlStore::simple::xmlDeserializeComplexObjectChecked
 out	XML	xmlStore::simple::xmlDeserializeValueWithoutTagObject

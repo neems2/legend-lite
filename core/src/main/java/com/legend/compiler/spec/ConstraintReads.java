@@ -53,6 +53,23 @@ public final class ConstraintReads {
         return out;
     }
 
+    /** These reads, each property read as the properties that lead to it, which {@code steps} tells of its name. */
+    public ConstraintReads byProperties(java.util.function.Function<String, List<String>> steps) {
+        ConstraintReads out = new ConstraintReads();
+        children.forEach((name, below) -> {
+            ConstraintReads at = out;
+            List<String> path = steps.apply(name);
+            for (int i = 0; i < path.size(); i++) {
+                if (i == path.size() - 1 && dated.contains(name)) {
+                    at.dated.add(path.get(i));
+                }
+                at = at.child(path.get(i));
+            }
+            at.add(below.byProperties(steps));
+        });
+        return out;
+    }
+
     public boolean contains(ConstraintReads need) {
         return need.children.entrySet().stream().allMatch(e -> {
             ConstraintReads here = children.get(e.getKey());
@@ -90,6 +107,12 @@ public final class ConstraintReads {
         ConstraintReads out = new ConstraintReads();
         values.forEach(v -> collect(v, Map.of(self, List.of(out))));
         return out;
+    }
+
+    /** Record in each of {@code of} what {@code value} reads of the object {@code self}, which they tell of, and answer
+     *  the objects that the value may be. */
+    public static List<ConstraintReads> read(String self, TypedSpec value, List<ConstraintReads> of) {
+        return collect(value, Map.of(self, of));
     }
 
     /** Record what {@code n} reads, and answer the objects it may be. */

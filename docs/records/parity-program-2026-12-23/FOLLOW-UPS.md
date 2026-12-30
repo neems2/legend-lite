@@ -147,11 +147,31 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
   second in words that name no feature.
 - Refused, over the class of the tables too: a fetch of what a step leads to whose tree goes on through a join
   (`S.all().ws->graphFetch(#{W{lab,zs{zz}}}#)`), so a line of two steps (`ws: $src.next.ws`) whose objects are fetched with such a list.
-- Refused, and step 3's, with the checked fetches: a checked fetch of the object itself (`view: $src`), or of an embedded one, whose
+- Refused, and left of step 3: a checked fetch of the object itself (`view: $src`), or of an embedded one, whose
   class has constraints, and of a list of one (`views: $src`) with constraints below it. legend-engine reports them, the path of a list's with
   its index, 0. The place is `GraphEmission.ofTheRow`; `CheckedDefectsToLists.prefixed` writes no index but a path's last.
 - A computed property of a class over tables that gives a list (`$this.tags->map(…)`): refused; with `first()`, `sort()` or
   `distinct()` an internal error; `$this.pets.pn` a raw database error. Over a class mapped in Pure the same lines answer.
+
+**A checked fetch.** Left of step 3 (2026-12-30), the first of them `main`'s before it:
+
+- **Raises, and the first to fix:** a rule that guards an optional property of a record with `&&` or `||`
+  (`$this.age->isNotEmpty() && ($this.age->toOne() > 18)`, the usual way to write such a rule) raises "Cannot cast a collection
+  of size 0 to multiplicity [1]" for a record with no `age`, in a checked fetch of the class and of a class made of it. The
+  rule's SQL is `x IS NOT NULL AND CASE WHEN x IS NULL THEN error(…) …`, and DuckDB works out both sides of an `AND` in a select
+  list. Written with `if(…)` it answers, and so it does in a filter and over a table's column.
+- An object of the source with nothing read of it (a rule reads `$this.employees->size()`, the tree asks nothing below it):
+  legend-engine writes it empty in the source (`"employees":[]`), lite leaves it out. Two of legend-engine's tests.
+- Refused: a source's rule that reads through a list of the record (`$this.employees.address.street`), "derived graph leaf
+  'constraint$0' … not inlinable yet". One test.
+- Refused, where legend-engine reports a defect ("Unable to evaluate constraint [0]: No mapping for property 'expected'"): a
+  rule that reads a required property the mapping leaves out. Four tests.
+- An internal error, where the fetch answered without its source: a source class whose rule makes an object
+  (`$this.make->in(^CurrentCarData(allowed=[…]).allowed)`), "MULTIPLICITY-STAMP INVARIANT VIOLATED"; a checked fetch of that
+  class itself gave it before. Step 8's (`^Class`). One test.
+- A graph fetch of a table's class that asks the object of its JSON column (`s::Row{doc{id,first}}`) is refused ("'doc' used as
+  a whole value is read through a Binding"); a checked fetch's source writes such an object, as the graph of the document's
+  object, so the way is there.
 
 **Dates.** Asked again the same day:
 

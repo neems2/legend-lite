@@ -30,24 +30,26 @@ into the same query over its source, and the ordinary planner answers it.
   landed 2026-12-30) and step 2c with the first piece of step 2d (JSON columns, the user's "big big feature ask", pull request
   #760, landed 2026-12-30): a column's document read under a class mapped in Pure, 80 of its 94 questions right as planned, and
   read by a query's own code over the table's class. From tables, from a JSON document and from a JSON column the basics work.
-- **Step 2d's second piece is built, on `claude/sleepy-cray-7wgmr2`:** a JSON column of rows that a relation function makes
-  (`~func`), and of a table with no key, read as a table's is. Legend-engine's JSON column tests: 58 to 67 of 156. Of the 89 left,
-  40 read an object's class from the document (step 5) and 17 want `explodeSemiStructured`; 18 are the rest of this step.
+  Step 2d's second piece (pull request #765, landed 2026-12-30): a JSON column of rows that a relation function makes
+  (`~func`), and of a table with no key, read as a table's is. Legend-engine's JSON column tests: 67 of 156. Of the 89 left,
+  40 read an object's class from the document (step 5) and 17 want `explodeSemiStructured`; 18 are the rest of step 2d.
+- **Step 3 is built, on `claude/sleepy-cray-7wgmr2`:** a checked fetch says where each object came from, from tables, from
+  JSON and from a JSON column. Legend-engine's model to model tests: 44 to 77 of 231, none lost.
 - **Then what only Pure's mappings do, `^Class` first** (step 8): what keeps projects from moving off Pure. The list of those things
   is made, asked of both engines (`model-to-model/step-8/ANSWERS.md`), and the one-page design is drafted for the user to sign
   (`model-to-model/step-8/DESIGN-DRAFT.md`; it becomes a page of `docs/designs/` when it is signed).
-- **Then the rest of legend-engine's level:** step 3 (nothing open: the answers are recorded, the code is planned, the user has agreed to
-  the answers that change), step 5, step 4, step 6; the edge cases last. "The order" below.
+- **Then the rest of legend-engine's level:** step 5, step 4, step 6; the edge cases last. "The order" below.
 
 ## Start here
 
 1. Read this page, then `MODEL-TO-MODEL-WORKING.md` (the tools, the measures, the code, what went wrong before). Rare things that are still
    wrong or refused are in `FOLLOW-UPS.md`.
-2. **Land step 2d's second piece if it has not merged** (the pull request of `claude/sleepy-cray-7wgmr2`: rows of a relation
-   function).
+2. **Land step 3 if it has not merged** (the pull request of `claude/sleepy-cray-7wgmr2`: a checked fetch's source).
 3. **Then the big pieces, in "The order",** each from the latest `main` (the user, 2026-12-30: the big pieces first, no edge cases
-   before them): step 8 once its design is signed, step 3 while it waits, step 5 (40 of legend-engine's JSON column tests wait for
-   it). The rest of step 2d (`model-to-model/step-2d/PLAN.md`: one item by its place, a filter over a list, a value behind two
+   before them): step 8 once its design is signed, step 5 while it waits (31 of legend-engine's model to model tests and 40 of
+   its JSON column tests wait for it; it needs its own design page first). A rule that guards an optional property of a record
+   with `&&` raises in a checked fetch (`FOLLOW-UPS.md`, "A checked fetch"): the usual way to write such a rule, so it comes
+   before the edge cases. The rest of step 2d (`model-to-model/step-2d/PLAN.md`: one item by its place, a filter over a list, a value behind two
    joins; 18 tests) and the two wrong answers on DuckDB that came with #727 (`FOLLOW-UPS.md`, "Wrong on DuckDB": equal keys of a
    sorted list, `distinct()` after a `filter` or a `map`) come after them.
 
@@ -85,7 +87,7 @@ The user's, 2026-12-29. The steps keep their numbers, which other pages cite; th
 | 1 | **2b.** Nested JSON | landed 2026-12-30 (#727) |
 | 2 | **2c, 2d.** JSON columns: under a mapping in Pure, and in a table's own mapping | "people really want to be able to read json columns , this was just not very well supported in legend until recently but it is a big big feature ask" |
 | 3 | **8.** What only Pure's mappings do, `^Class` first | "the big chunky important use cases are still in Pure and cannot move to engine bc it doesn't support ^Class and possibly other things but I know new ^Class was a big part of not being able to migrate" |
-| 4 | **3.** A checked fetch says where each object came from | agreed and planned: it fills the time a design page waits for its signature |
+| 4 | **3.** A checked fetch says where each object came from | built 2026-12-30, while step 8's design page waits for its signature |
 | 5 | **5.** Subtypes | 31 of legend-engine's model to model tests, and about 39 of its JSON column tests |
 | 6 | **4.** The other ways to fill an object: a merge, several lines, one object for each item of a list | |
 | 7 | **6.** The small gaps, then **7.** the edge cases | "then when we have the big pieces that users actually care about we can go for crazy edge cases" |
@@ -106,7 +108,7 @@ The user's, 2026-12-29. The steps keep their numbers, which other pages cite; th
 | The first object of a list, as a column (`$src.orders->sortBy(…)->first()`) | no: step 7 | no: step 7 | no: step 7 |
 | Dated classes | yes | in part: step 6 | not asked |
 | A checked fetch: broken rules | yes | yes | yes (a child's rules with step 2c) |
-| A checked fetch: the source record | no: step 3 | no: step 3 | no: step 3 |
+| A checked fetch: the source record | yes (with step 3) | yes (with step 3) | yes (with step 3) |
 | An object made in a line, `^Firm(…)`, when it is fetched | no: step 8 | no: step 8 | no: step 8 |
 | One list filled by several lines; one object for each item of a list (`name*:`); two sources merged into one object | no: step 4 | no: step 4 | no: step 4 |
 | Subtypes: `instanceOf`, `match`, a cast | no: step 5 | no: step 5 | no: step 5 |
@@ -123,6 +125,7 @@ nearly all.
 | Step 2a: `main` on 2026-12-27 | 86 | 45 | | 42 | 31 |
 | **Step 2b: #727, measured again on its merge with `main` of 2026-12-29** | **86** | **86** | **44** | **232** | **44** |
 | **Step 2c: built on `claude/sleepy-cray-7wgmr2`, measured 2026-12-29** | **86** | **86** | **80** | 232 | 44 |
+| **Step 3: built on `claude/sleepy-cray-7wgmr2`, measured 2026-12-30** | 86 | 86 | 80 | 232 | **77** |
 
 What each later step adds, in the order they are done:
 
@@ -130,7 +133,7 @@ What each later step adds, in the order they are done:
 |---|---|---|
 | 2d | | its JSON column tests: 33 of 156 before it, 58 with its first piece built and the tests' data read (2026-12-29, on `main`), **67 with its second** (rows of a relation function, 2026-12-30), 85 if all of the step's own answer (`model-to-model/step-2d/PLAN.md`) |
 | 8 | 2 | the features' questions about an object made in a line |
-| 3 | 36 | |
+| 3 | **33, measured 2026-12-30** (36 were planned) | |
 | 5 | about 12 | 40 of its JSON column tests wait for it (counted 2026-12-30: `match` 14, `typeName` 12, a subclass's property 14) |
 | 4 | about 9 | with step 8, 3 features from tables and 5 from JSON |
 | 6 | about 17 | 2 nested JSON stress tests |
@@ -231,25 +234,34 @@ lite's reader refuses by name. `FOLLOW-UPS.md`.
 
 ### Step 3. A checked fetch says where each object came from
 
-**Gives:** `graphFetchChecked` returns, beside each object and its broken rules, the object it was made from; from JSON also the
+**Built, 2026-12-30:** `graphFetchChecked` returns, beside each object and its broken rules, the object it was made from; from JSON also the
 record itself.
 
-    today: {"defects":[],"value":{"k":1}}
-    then:  {"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,…}"},"value":{"id":1}},"value":{"k":1}}
+    before: {"defects":[],"value":{"k":1}}
+    now:    {"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,…}"},"value":{"id":1}},"value":{"k":1}}
 
-**Done when:** 80 of legend-engine's 231. (39 of its tests lack only this record.)
+**Measured:** 77 of legend-engine's 231 (44 before, none lost). The line was 80. Of the 39 tests that lacked only this record 33
+pass; the other six fail for a cause of their own, named below and in `model-to-model/legend-engine-tests.tsv`.
 
-- **The right answers are known.** 26 basic checked fetches were asked of legend-engine; `model-to-model/step-3/` holds the questions,
-  the answers, the rule they follow and a plan of the code. Pure has no body for `graphFetchChecked`, so legend-engine's is
-  the only answer there is.
-- **Tables too.** Legend-engine writes the source over tables as well (without a record). So 15 answers in lite's own tests gain their
-  `source`, and two from JSON. The user, 2026-12-27: "Agreed on step 3".
-- **Four more tests:** a rule that reads a required property the mapping leaves out is reported as a defect, not refused.
-- **Also here:** the checked fetches of the object itself that `FOLLOW-UPS.md` lists ("In a graph fetch", the last but one).
+- **The rule,** read in legend-engine's code and asked of it (26 basic checked fetches, `model-to-model/step-3/`; Pure has no
+  body for `graphFetchChecked`, so legend-engine's is the only answer there is): a source holds what the tree's lines and
+  rules read of it and what its set's `~filter` reads, by their names, then what its own class's rules read; its defects are
+  its own class's rules'; a class made of one that another mapping makes has that layer's object as its source, and so on
+  down; the record (`number`, `record`) is written only from JSON. A query's own filter adds what it reads to a record's
+  source and not to a table row's, as legend-engine has both.
+- **How it is written:** a node of a fetch's tree says where it is written (`TypedGraphTree.Place`: in the value, its defects
+  only, or as the object's source). A source is one more node, an own object over the same source, and each mapping layer
+  carries it down as it does any other; a property that a table's JSON column holds is written as the graph of the document's
+  object.
+- **Tables too, and a JSON column.** 19 recorded answers of lite's own tests gain their `source` and change in nothing else:
+  15 over tables (the user, 2026-12-27: "Agreed on step 3"), two from JSON, and the two of a JSON column recorded since. Core's
+  worked answers `mapped-checked` hold the 26 questions.
+- **Left of the step** (`FOLLOW-UPS.md`, "A checked fetch"): an object of the source with nothing read of it, which
+  legend-engine writes empty (2 tests); a source's rule that reads through a list of the record (1); a rule that reads a
+  required property the mapping leaves out, reported as a defect and not refused (4); the checked fetches of the object itself.
+  Two more of the 39 are step 6's (`isDistinct` and `isEqual` by a tree) and one is step 8's (an object made in a rule).
 - **Not solved, and left out:** a record that cannot be read (2 tests), a rule on a child through an association (2), rules switched off by an
   option (2).
-- **The prototype** `9df492a0b3` (8 files, about 210 lines) shows what is read of a source; the plan in `step-3/` has a simpler shape for the
-  rest.
 
 ### Step 4. The other ways to fill an object
 
@@ -450,3 +462,5 @@ is planned; and a mapping's old-style tests (`MappingTests [...]`), which lite r
 | Step 1 | merged classes, links between mapped classes | #696 |
 | Step 2a | a property with no line takes the source's own of the same name | #716 |
 | Step 2b | nested JSON: the objects and lists of a document, read under a class mapped in Pure | #727 |
+| Step 2c, and step 2d's first piece | a JSON column of a table: under a class mapped in Pure, and read by a query over the table's class | #760 |
+| Step 2d's second piece | a JSON column of rows that a relation function makes, and of a table with no key | #765 |

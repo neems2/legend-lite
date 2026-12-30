@@ -17,6 +17,12 @@ def step(t, why):
     if 'semantically same' in why and only_source(why): return '3','lacks only the source record'
     if n in ('constraintOnUnmappedRequiredFieldCanFail','constraintOnUnmappedRequiredFieldCanSucceed','unmappedConstraintPropertiesCauseDefects','unmappedConstraintPropertiesViaQualifierCauseDefects'):
         return '3','a rule reads a required property the mapping leaves out'
+    if n in ('testGraphFetchWithPackageConflictingPropertyName','testTargetConstraintsWhenRequiredPropertiesAreNotSpecifiedOnGraphFetchTree'):
+        return '3, left','an object of the source written with nothing read of it'
+    if n=='testSourceConstraintsWhenRelatedTargetPropertiesAreNotSpecifiedOnGraphFetchTree':
+        return '3, left',"a source's rule that reads through a list of the record"
+    if n=='testSourceConstraintsWithNew': return '8','an object made in a rule'
+    if n in ('testIsDistinctConstraint','testIsEqualConstraint'): return '6','isDistinct and isEqual by a tree'
     if n in ('returnCheckResultWithDefectForAParsingErrorWhichCausesMultiplicityConstructionViolationOnSource','returnCheckResultWithDefectForMultiplicityConstructionViolationOnSource'):
         return '3, not solved','a record that cannot be read'
     if n.endswith('ConstraintsSuppressed'): return '3, not solved','rules switched off by an option'
@@ -33,6 +39,7 @@ def step(t, why):
     if 'isNoShorterThan' in why: return '6','isNoShorterThan'
     if n.startswith('testCartesianOnAssociation'): return '4','one object for each item of a list'
     if 'kept where a condition holds' in why: return '4','an object of its owner that may be left out, fetched'
+    if n.startswith('testUnionSubTypeSource'): return '5','a union read from a subtype of its source'
     if n in ('testAbstractPropertyRoutes','testMostSpecificWins','simpleSerializeOfOneObjectWithMultipleSubTypes'): return '5','a list led to the sets of several subtypes'
     if n in ('simpleSerializeOfOneObjectWithSubTypeWithNestedAssosiationChecked','simpleSerializeOfOneObjectWithSubTypeWithoutAssoc'): return '5','a property of a subtype'
     if n=='testSourceConstraintsWithNewPropertyAssociation': return '3, not solved','a rule on a child through an association'

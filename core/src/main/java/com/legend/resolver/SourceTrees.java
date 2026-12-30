@@ -13,8 +13,10 @@ import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.ConstraintReads;
 import com.legend.compiler.spec.typed.TypedCDate;
 import com.legend.compiler.spec.typed.TypedCollection;
+import com.legend.compiler.spec.typed.TypedFilter;
 import com.legend.compiler.spec.typed.TypedGraphFetch;
 import com.legend.compiler.spec.typed.TypedGraphTree;
+import com.legend.compiler.spec.typed.TypedGraphTree.Place;
 import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedNewInstance;
@@ -69,6 +71,9 @@ final class SourceTrees {
             throw new NotHere();
         }
         Tree tree = tree(s.tree(), of, checked && of instanceof Mapped ? CheckedObject.root() : null, given);
+        if (checked && given == null && of instanceof Mapped made) {
+            tree = withSource(tree, made, filtered(StoreResolver.serializedChain(s), made));
+        }
         String as = fetch != null && fetch.as() != null ? fetch.as() : of instanceof Mapped m ? m.set().classFqn() : null;
         return new TypedSerialize(new TypedGraphFetch(objects, tree.nodes(), objects.info(), checked, as, tree.rules()),
                 tree.nodes(), s.config(), s.info(), s.readThroughExecuteValues());
@@ -112,6 +117,133 @@ final class SourceTrees {
         return new Tree(out, checks.own().stream().map(c -> rule(c, m)).toList());
     }
 
+    /** What the filters of {@code objects}, the query's own, read of the objects {@code of}, written over what those
+     *  are made of. Nothing where that is no record: legend-engine makes every object of a record before it filters
+     *  them, and so reads what a filter reads of a record, and filters a table's rows where they are. */
+    private List<TypedGraphTree> filtered(TypedSpec objects, Mapped of) {
+        if (!isOfRecords(queries.rowsOf(of))) {
+            return List.of();
+        }
+        ConstraintReads reads = new ConstraintReads();
+        for (TypedSpec at = objects; !at.children().isEmpty(); at = at.children().get(0)) {
+            if (at instanceof TypedFilter f) {
+                ConstraintReads.read(f.predicate().parameters().get(0), f.predicate().body().get(0), List.of(reads));
+            }
+        }
+        return tree(asked(reads, new ConstraintReads(), of.set().classFqn()), of, null, null).nodes();
+    }
+
+    /** Whether the objects that {@code rows} hold are, under every set that makes them, records of a JSON
+     *  connection. */
+    private static boolean isOfRecords(@com.legend.base.Nullable SourceRows rows) {
+        return rows instanceof SourceRows.Made made ? isOfRecords(made.from())
+                : rows instanceof SourceRows.One one && JsonSourceFrame.ofADocument(one.rows().pipeline());
+    }
+
+    /** {@code tree}, written over the objects a set makes its own of, with each one's source: the object it was made of,
+     *  holding what the tree's nodes and rules read of it, what {@code more} reads and what the set's filter reads, by
+     *  their names, and after those what the constraints of its own class read. */
+    private Tree withSource(Tree tree, Mapped of, List<TypedGraphTree> more) {
+        String from = of.set().from().fqn();
+        ConstraintReads read = new ConstraintReads();
+        read(tree.nodes(), tree.rules(), List.of(read));
+        read(more, null, List.of(read));
+        for (TypedSpec rows = of.set().extent(); rows instanceof TypedFilter f; rows = f.source()) {
+            ConstraintReads.read(f.predicate().parameters().get(0), f.predicate().body().get(0), List.of(read));
+        }
+        // a line reads what a record holds along a path as one value of its own name
+        ConstraintReads reads = read.byProperties(name -> {
+            List<RowReads.Step> path = RowReads.heldAt(name);
+            return path == null ? List.of(name) : path.stream().map(RowReads.Step::property).toList();
+        });
+        ConstraintReads own = CheckedObject.root().checks(from, List.of(), sources.ctx(), sources::constraintBodies)
+                .read();
+        TypedVariable v = one(of);
+        SourceRows rows = queries.rowsOf(of);
+        List<TypedGraphTree> nodes = new ArrayList<>(tree.nodes());
+        nodes.add(TypedGraphTree.of("source", over(v, v), null, asked(reads, own, from).stream()
+                .map(t -> isInAColumn(rows, t.property()) ? ofAColumn(t, of) : t).toList())
+                .written(null, null, Place.SOURCE));
+        return new Tree(nodes, tree.rules());
+    }
+
+    /** Whether {@code rows}, a table's, hold what {@code property} of their objects leads to as a document in a
+     *  column: a record's own rows hold all it has. */
+    private static boolean isInAColumn(@com.legend.base.Nullable SourceRows rows, String property) {
+        return rows instanceof SourceRows.One one && !JsonSourceFrame.ofADocument(one.rows().pipeline())
+                && one.rows().bindings().containsKey(document(property));
+    }
+
+    private static String document(String property) {
+        return RowReads.held(List.of(new RowReads.Step(property, false)));
+    }
+
+    /** {@code t}, a node of the objects {@code of} are made of, whose property a document in a column of their rows
+     *  holds: the document's object is a step from the row, and the node holds the graph of what that step leads to. */
+    private TypedGraphTree ofAColumn(TypedGraphTree t, Mapped of) {
+        Property property = sources.ctx().findProperty(of.set().from().fqn(), t.property()).orElseThrow();
+        TypedVariable v = one(of);
+        TypedSpec objects = new TypedPropertyAccess(v, document(t.property()),
+                new ExprType(property.type(), property.multiplicity()));
+        return TypedGraphTree.of(t.property(), over(v, new TypedSerialize(new TypedGraphFetch(objects, t.children(),
+                objects.info(), false, null, null), t.children(), Optional.empty(),
+                new ExprType(Type.Primitive.STRING, property.multiplicity()))), null, List.of());
+    }
+
+    /** Record in each of {@code of} what {@code nodes} and {@code rules}, written over the objects they tell of, read
+     *  of them. */
+    private static void read(List<TypedGraphTree> nodes, @com.legend.base.Nullable List<TypedGraphTree.Rule> rules,
+            List<ConstraintReads> of) {
+        for (TypedGraphTree.Rule r : rules == null ? List.<TypedGraphTree.Rule>of() : rules) {
+            read(r.predicate(), of);
+            if (r.message() != null) {
+                read(r.message(), of);
+            }
+        }
+        for (TypedGraphTree t : nodes) {
+            TypedLambda value = t.value();
+            if (t.place() == Place.SOURCE) {
+                continue;
+            }
+            if (value == null) {
+                read(t.children(), t.rules(), of.stream().map(o -> o.child(t.property())).toList());
+            } else if (GraphEmission.ownObject(value)) {
+                read(t.children(), t.rules(), of);
+            } else if (value.body().get(0) instanceof TypedSerialize s && s.source() instanceof TypedGraphFetch f) {
+                read(f.tree(), f.rules(), ConstraintReads.read(value.parameters().get(0), f.source(), of));
+            } else {
+                read(t.children(), t.rules(), read(value, of));
+            }
+        }
+    }
+
+    private static List<ConstraintReads> read(TypedLambda value, List<ConstraintReads> of) {
+        return ConstraintReads.read(value.parameters().get(0), value.body().get(0), of);
+    }
+
+    /** What is read of an object of {@code classFqn}, as a tree of the properties it holds: {@code reads} by their
+     *  names, then what {@code after} adds to them. */
+    private List<TypedGraphTree> asked(ConstraintReads reads, ConstraintReads after, String classFqn) {
+        List<TypedGraphTree> out = new ArrayList<>();
+        for (ConstraintReads from : List.of(reads, after)) {
+            for (String property : from.children().keySet()) {
+                boolean held = sources.ctx().findProperty(classFqn, property).orElse(null) instanceof Property.Stored;
+                if (!held || from == after && reads.children().containsKey(property) || reads.dated(property)
+                        || after.dated(property)) {
+                    continue;
+                }
+                String target = ConstraintReads.targetOf(classFqn, property, sources.ctx());
+                List<TypedGraphTree> below = target == null ? List.of()
+                        : asked(reads.childOrNone(property), after.childOrNone(property), target);
+                // no fetch writes an object with nothing in it, as legend-engine writes one that nothing is read of
+                if (target == null || !below.isEmpty()) {
+                    out.add(new TypedGraphTree(property, below));
+                }
+            }
+        }
+        return out;
+    }
+
     /** The objects only the constraints read: their defects are answered, their values are not. */
     private List<TypedGraphTree> onlyChecked(List<TypedGraphTree> nodes, Mapped of, CheckedObject object,
             CheckedObject.Checks checks) {
@@ -139,7 +271,7 @@ final class SourceTrees {
                         "a checked graph fetch whose constraints read '" + property + "' of '" + set.classFqn()
                                 + "', where two objects may have the same one");
             }
-            out.add(built.written(built.valueClass(), built.rules(), true));
+            out.add(built.written(built.valueClass(), built.rules(), Place.DEFECTS));
         }
         return out;
     }
@@ -192,13 +324,17 @@ final class SourceTrees {
         return over(v, queries.plain(l.body().get(0), Env.LAYER.with(l.parameters().get(0), of.seen(v))));
     }
 
-    /** A node an earlier layer wrote: its value, read through the next mapping. */
+    /** A node an earlier layer wrote: its value, read through the next mapping. A source that this mapping makes is
+     *  checked as an object of its class is, and has a source of its own. */
     private TypedGraphTree again(TypedGraphTree t, Val of) {
         TypedLambda l = Objects.requireNonNull(t.value());
         TypedVariable v = one(of);
         Val value = queries.eval(l.body().get(0), Env.LAYER.with(l.parameters().get(0), of.seen(v)));
-        return written(t.property(), v, value, t.valueClass(), tree(t.children(), value, null, t.rules()),
-                t.defectsOnly(), l.functionType().result().multiplicity());
+        Tree below = t.place() == Place.SOURCE && t.rules() == null && value instanceof Mapped made
+                ? withSource(tree(t.children(), made, CheckedObject.root(), null), made, List.of())
+                : tree(t.children(), value, null, t.rules());
+        return written(t.property(), v, value, t.valueClass(), below, t.place(),
+                l.functionType().result().multiplicity());
     }
 
     /** {@code t}, a node of a set's class, of the source's object. {@code under}: what its objects are checked as, null
@@ -237,7 +373,7 @@ final class SourceTrees {
             List<TypedGraphTree> below = own == null ? t.children() : tree(t.children(), of.seen(new TypedPropertyAccess(v,
                     t.property(), new ExprType(own.type(), own.multiplicity()))), null, null).nodes();
             return new TypedGraphTree(t.property(), below, t.alias(), t.args(), t.sweep(), null, null, t.valueClass(),
-                    t.rules(), t.defectsOnly());
+                    t.rules(), t.place());
         });
         if (led != null && t.subTypeFqn() != null) {
             throw new Cannot("a subtype's tree");
@@ -264,7 +400,7 @@ final class SourceTrees {
         if (value instanceof Mapped own) {
             Mapped m = own.seen(queries.apart(own.base()));
             return written(key, v, m, t.valueClass() != null ? t.valueClass() : m.set().classFqn(),
-                    tree(t.children().isEmpty() ? values(m.set()) : t.children(), m, under, t.rules()), t.defectsOnly(), as);
+                    tree(t.children().isEmpty() ? values(m.set()) : t.children(), m, under, t.rules()), t.place(), as);
         }
         TypedSpec n = SourceQueries.base(value);
         if (Pipelines.unwrapToOne(n) instanceof TypedNewInstance) {
@@ -272,12 +408,12 @@ final class SourceTrees {
                     + "' builds");
         }
         if (Type.asClassType(n.info().type()) instanceof Type.ClassType) {
-            return written(key, v, value, t.valueClass(), tree(t.children(), value, null, t.rules()), t.defectsOnly(), as);
+            return written(key, v, value, t.valueClass(), tree(t.children(), value, null, t.rules()), t.place(), as);
         }
         if (!t.children().isEmpty()) {
             throw new Cannot("a tree below a value of no class");
         }
-        return written(key, v, new Plain(ofNone(n)), t.valueClass(), new Tree(List.of(), t.rules()), t.defectsOnly(), as);
+        return written(key, v, new Plain(ofNone(n)), t.valueClass(), new Tree(List.of(), t.rules()), t.place(), as);
     }
 
     /** What the node {@code t} holds, of {@code of}, one object of its set's; where it names no date, at {@code passed},
@@ -353,7 +489,7 @@ final class SourceTrees {
      *  node of the object itself; else one that holds the value. {@code as}: how many values the node is declared to
      *  hold. */
     private TypedGraphTree written(String key, TypedVariable v, Val value, @com.legend.base.Nullable String cls,
-            Tree below, boolean defects, Multiplicity as) {
+            Tree below, Place at, Multiplicity as) {
         TypedSpec n = SourceQueries.base(value);
         TypedSpec read = Pipelines.unwrapToOne(n);
         List<TypedGraphTree> kids = below.nodes();
@@ -363,21 +499,21 @@ final class SourceTrees {
                 && (rules == null || rules.isEmpty())
                 && SourceQueries.toOne(n) == one && SourceQueries.toOne(read) == one && declaresOne(pa) == one
                 && kids.stream().allMatch(k -> isReadOffItsRows(k, value instanceof Mapped m ? m.rows() : null))) {
-            return new TypedGraphTree(pa.property(), kids, key, List.of(), false, null, null, cls, rules, defects);
+            return new TypedGraphTree(pa.property(), kids, key, List.of(), false, null, null, cls, rules, at);
         }
         if (read == v) {
-            return TypedGraphTree.of(key, over(v, v, as), cls, kids).written(cls, rules, defects);
+            return TypedGraphTree.of(key, over(v, v, as), cls, kids).written(cls, rules, at);
         }
         ExprType text = new ExprType(Type.Primitive.STRING, as);
         if (!(Type.asClassType(n.info().type()) instanceof Type.ClassType)) {
             // (an earlier layer has written a list as one already)
             TypedSpec held = one || SourceQueries.toOne(n) || n instanceof TypedSerialize ? n
                     : new TypedSerialize(n, List.of(), Optional.empty(), text);
-            return TypedGraphTree.of(key, over(v, held, as), cls, kids).written(cls, rules, defects);
+            return TypedGraphTree.of(key, over(v, held, as), cls, kids).written(cls, rules, at);
         }
         TypedSpec objects = new TypedSerialize(new TypedGraphFetch(n, kids, n.info(), false, cls, rules), kids,
                 Optional.empty(), text);
-        return TypedGraphTree.of(key, over(v, objects), cls, List.of()).written(cls, null, defects);
+        return TypedGraphTree.of(key, over(v, objects), cls, List.of()).written(cls, null, at);
     }
 
     private static boolean isOne(Multiplicity m) {
