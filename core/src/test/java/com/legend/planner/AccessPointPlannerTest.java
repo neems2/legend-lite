@@ -102,7 +102,7 @@ class AccessPointPlannerTest {
 
     private static String made(String history, String begins) {
         List<String> made = statements(AccessPointPlanner.deploy(model(history, POINTS), "t::On")).stream().filter(s ->
-                s.contains(begins) && !s.contains(".at_as_of")).toList();
+                s.contains(begins) && !s.contains(".at_as_of") && !s.contains("_refreshed")).toList();
         assertEquals(1, made.size(), begins);
         return made.getFirst();
     }
@@ -465,7 +465,7 @@ class AccessPointPlannerTest {
                     assertTrue(asked.stream().noneMatch(s -> s.matches("(?is).*\\b(IF NOT EXISTS|ALTER TABLE)\\b.*")), asked.toString());
                     says(asked.get(0), "'(access point t::Desk.trades, deployed by legend-lite)'");
                     assertEquals(tables.getFirst(), asked.get(1));
-                    says(asked.get(2), "{'TRADES': 0, 'REFRESHED': 1, 'REFRESHED_FROM': 2}");
+                    says(asked.get(2), "{'TRADES': 0, 'TRADES_REFRESHED': 1, 'AT_REFRESHED': 2, 'REFRESHED': 3, 'REFRESHED_FROM': 4}");
                     says(whole.get(3), "CREATE SCHEMA IF NOT EXISTS \"T__DESK\"");
                     assertEquals(tables.subList(1, tables.size()), whole.subList(4, last + 1));
                 } else {
@@ -554,6 +554,8 @@ class AccessPointPlannerTest {
         List<String> begins = List.of("CREATE OR REPLACE VIEW t__Desk.trades ", "COMMENT ON VIEW t__Desk.trades IS",
                 "CREATE OR REPLACE MACRO t__Desk.\"at\"", "COMMENT ON MACRO TABLE t__Desk.\"at\" IS",
                 "CREATE OR REPLACE MACRO t__Desk.at_as_of(", "COMMENT ON MACRO TABLE t__Desk.at_as_of IS",
+                "CREATE OR REPLACE VIEW t__Desk.trades_refreshed ", "COMMENT ON VIEW t__Desk.trades_refreshed IS",
+                "CREATE OR REPLACE VIEW t__Desk.at_refreshed ", "COMMENT ON VIEW t__Desk.at_refreshed IS",
                 "CREATE OR REPLACE VIEW t__Desk.refreshed ", "COMMENT ON VIEW t__Desk.refreshed IS",
                 "CREATE OR REPLACE VIEW t__Desk.refreshed_from ", "COMMENT ON VIEW t__Desk.refreshed_from IS",
                 "SET VARIABLE legend_lite_asking", "SET VARIABLE legend_lite_after", "SELECT CASE f.which ");
@@ -566,7 +568,8 @@ class AccessPointPlannerTest {
                 "SELECT 1 AS ord, 't::Desk.at' AS access_point, 't__Desk.at' AS name, 'function' AS kind, 't__Desk.at_as_of' AS past",
                 "SELECT 2 AS ord, 't::Desk.refreshed' AS access_point, 't__Desk.refreshed' AS name, 'view' AS kind",
                 "SELECT 4 AS ord, 't::Desk.gone' AS access_point, NULL AS name, 'left out: its target is Deephaven' AS kind, NULL AS past",
-                "'left over ' || o.k", "NOT IN ('t::Desk.trades', 't::Desk.at', 't::Desk.at_as_of', 't::Desk.refreshed', 't::Desk.refreshed_from')");
+                "'left over ' || o.k", "NOT IN ('t::Desk.trades', 't::Desk.at', 't::Desk.at_as_of', 't::Desk.trades_refreshed', 't::Desk.at_refreshed',"
+                        + " 't::Desk.refreshed', 't::Desk.refreshed_from')");
     }
 
     /** A deployment's query runs on its live target where it has one; its access points are deployed where its history

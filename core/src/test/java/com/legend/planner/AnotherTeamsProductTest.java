@@ -183,11 +183,11 @@ class AnotherTeamsProductTest {
     void aProductOverItStandsOnWhatIsDeployed() {
         for (String database : List.of(FILE, SERVER, ACCOUNT)) {
             List<String> sent = statements(AccessPointPlanner.deploy(model(database.replace("%s", "R"), database.replace("%s", "R")), "risk::On"));
-            String view = sent.stream().filter(s -> s.contains("CREATE OR REPLACE VIEW") && s.toLowerCase(Locale.ROOT).contains(
-                    "theirs")).findFirst().orElseThrow().toLowerCase(Locale.ROOT).replace("\"", "");
+            String view = sent.stream().filter(s -> s.contains("CREATE OR REPLACE VIEW") && s.toLowerCase(Locale.ROOT).replace("\"", "").contains(
+                    "risk__product.theirs ")).findFirst().orElseThrow().toLowerCase(Locale.ROOT).replace("\"", "");
             assertTrue(view.contains("from desk__book.trades as") && !view.contains("lake_out_id"), view);
             assertTrue(sent.stream().filter(s -> s.toLowerCase(Locale.ROOT).replace("\"", "").contains(
-                    "from desk__book.refreshed as")).findFirst().orElseThrow().startsWith("SELECT"), sent.toString());
+                    "from desk__book.trades_refreshed as")).findFirst().orElseThrow().startsWith("SELECT"), sent.toString());
         }
     }
 
@@ -197,8 +197,8 @@ class AnotherTeamsProductTest {
         for (String database : List.of(FILE, SERVER, ACCOUNT)) {
             List<String> sent = statements(HistoryPlanner.refresh(model(database.replace("%s", "R"), database.replace("%s", "R")), "risk::Keeps", "risk::Views", Set.of()));
             String staged = sent.stream().map(s -> s.toLowerCase(Locale.ROOT).replace("\"", "")).filter(s -> s.contains(
-                    "from desk__book.trades as")).findFirst().orElseThrow();
-            assertTrue(staged.contains("from desk__book.refreshed as") && staged.contains("__number_1"), staged);
+                    "from desk__book.trades as") && s.contains("create")).findFirst().orElseThrow();
+            assertTrue(staged.contains("from desk__book.trades_refreshed as") && staged.contains("__number_1"), staged);
         }
     }
 

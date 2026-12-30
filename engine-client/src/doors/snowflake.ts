@@ -76,6 +76,9 @@ async function queried(on: SnowflakePerson, planner: QuerySource, model: string,
   return { shape, columns: columns.map((c) => ({ name: c.name, type: c.type })), rows: exactCells(columns, rows) };
 }
 
+/** How often a refresh runs again where what it reads of another team moves under it. */
+const MOVING = 5;
+
 async function commanded(on: PageSnowflake, planner: PagePlanner, model: string, deployment: string, command: SnowflakeCommand,
   signal?: AbortSignal): Promise<RunAnswer<PlanRows>> {
   const files = 'load' in command ? await Promise.all(command.load.files.map((f) => ('bytes' in f ? chosen(on, f) : f))) : [];
@@ -98,8 +101,16 @@ async function commanded(on: PageSnowflake, planner: PagePlanner, model: string,
           sent.push(as.away);
           await write(by, { name, size, as, text }, plan.connection, signal);
         }
-        const rows = await whole(by, plan, (why, cause) =>
+        const once = (): Promise<Scalar[][]> => whole(by, plan, (why, cause) =>
           outcomeUnknown(`How the command ended is not known (${why}): it may still be running, or have landed. The same command again lands nothing twice.`, cause), signal);
+        // what it read of another team moved, so nothing landed: it may pass at once
+        let rows: Scalar[][] | undefined;
+        for (let left = MOVING; rows === undefined; left--) {
+          rows = await once().catch((e: unknown) => {
+            if (left === 0 || (e as { readonly kind?: unknown }).kind !== 'PRODUCT_MOVED') throw e;
+            return undefined;
+          });
+        }
         return { columns: plan.columns, rows };
       } catch (e) {
         // a load that may be running reads them; and nobody is asked to sign in for this

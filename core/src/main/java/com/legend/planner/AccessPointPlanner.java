@@ -177,7 +177,7 @@ public final class AccessPointPlanner {
                 DatedReads.periods(onHistory, rows), DatedReads.days(onHistory, rows), DatedReads.asksOneDay(rows), taken(text),
                 columns(text), asOf == null ? AccessPointReads.noSecondForm(java.util.Objects.requireNonNull(second.none()))
                         : AccessPointReads.secondForm(asOf.name(), taken(asOf), columns(asOf)), order(asked, text.body()).shown()), new Asks(
-                        HistoryPlanner.asks(text.body()), OthersRead.of(text.body())));
+                        HistoryPlanner.asks(text.body()), OthersRead.of(onHistory, text.body())));
     }
 
     /** The types of the parameters {@code text} takes: none where it is a view's. */
@@ -356,10 +356,22 @@ public final class AccessPointPlanner {
                 List<DeployedViews.Made> its = made.stream().filter(m -> m.text().schema().equals(schema)
                         && m.now() == null).toList();
                 if (!its.isEmpty()) {
+                    Map<String, String> none = new LinkedHashMap<>();
+                    for (DeployedViews.Made point : its) {
+                        String id = point.path().substring(name.length() + 1);
+                        String why = noState(product, id, names);
+                        if (why != null) {
+                            none.put(id, why);
+                            unmade.add(new DeployedViews.Unmade(point.path() + RefreshedView.STATE, null, why + ", so no other"
+                                    + " team keeps or shares what it works out over " + point.path()));
+                        }
+                    }
                     for (DeployedViews.Made record : RefreshedView.of(onHistory, deployment, dialect, product, schema, its,
-                            new Names(names.longest, names.database)::schema)) {
+                            new Names(names.longest, names.database)::schema, none)) {
                         made.add(record);
-                        noPast.put(record.path(), "it says how the access points stand now");
+                        if (record.told()) {
+                            noPast.put(record.path(), "it says how the access points stand now");
+                        }
                     }
                 }
             }
@@ -380,9 +392,10 @@ public final class AccessPointPlanner {
             steps.add(answering(PlanMaker.sql(leftOut(unmade), dialect, target)));
             return planned(alone, steps);
         }
-        others(ctx, deployment, new Names(names.longest, names.database)).forEach((other, readers) -> Stream.concat(Stream.of(
-                other.asked()), readers.stream().map(other::closes)).forEach(q -> asking.add(new ExecutionPlan.Check(
-                        PlanMaker.sql(q, dialect, target)))));
+        Stream.concat(Stream.concat(made.stream().map(its -> its.text().body()).flatMap(text -> OthersRead.tried(text).stream()),
+                HistoryPlanner.readsOfOthers(ctx, deployment).stream()).distinct(), others(ctx, deployment, names).entrySet().stream()
+                        .flatMap(its -> Stream.concat(Stream.of(its.getKey().asked()), its.getValue().stream().map(its.getKey()
+                                ::closes)))).forEach(q -> asking.add(new ExecutionPlan.Check(PlanMaker.sql(q, dialect, target))));
         if (tables.undone()) {
             // what is deployed is asked once a second deploy has waited for the first
             steps.addAll(tables.made());
@@ -421,6 +434,23 @@ public final class AccessPointPlanner {
 
     /** What {@code deployment}'s access points and its materialized views read of other teams, each with the access points that
      *  stand on it. */
+    static Map<OthersRead, List<String>> others(ModelContext ctx, String deployment) {
+        ConnectionDefinition.DatabaseType on = ctx.findConnection(java.util.Objects.requireNonNull(ctx.findDeployment(deployment)
+                .orElseThrow().deployment().history()).connection()).orElseThrow().databaseType();
+        return others(ctx, deployment, new Names(java.util.Objects.requireNonNull(Databases.dialect(on).batchLanding())
+                .longestName(), on.name()));
+    }
+
+    /** Why no view says which state the access point {@code id} of {@code product} is in, as a deploy makes one of its name and
+     *  {@link RefreshedView#STATE} beside each; null where one does. */
+    private static @Nullable String noState(DataProductDefinition product, String id, Names names) {
+        String name = id + RefreshedView.STATE;
+        return product.dataProduct().accessPointGroups().stream().flatMap(g -> g.accessPoints().stream()).anyMatch(ap -> ap.id()
+                .equalsIgnoreCase(name)) ? "the data product has an access point of its own named " + name : names.isLonger(name)
+                        ? "its name, " + name + ", would be longer than " + names.database + " keeps (" + names.longest + " bytes)"
+                        : null;
+    }
+
     private static Map<OthersRead, List<String>> others(ModelContext ctx, String deployment, Names names) {
         Map<String, List<String>> readers = new java.util.LinkedHashMap<>();
         for (String name : ctx.findDeployment(deployment).orElseThrow().deployment().deploys()) {
@@ -439,8 +469,14 @@ public final class AccessPointPlanner {
         Map<OthersRead, List<String>> all = new java.util.LinkedHashMap<>();
         readers.forEach((path, by) -> {
             String product = path.substring(0, path.lastIndexOf('.'));
+            String none = noState(ctx.findDataProduct(product).orElseThrow(), path.substring(product.length() + 1), names);
+            if (none != null) {
+                throw new NotImplementedException(LakehouseFeature.VIEWS_AND_FUNCTIONS, "what is worked out over " + path + " of another"
+                        + " team is not kept or shared, for nothing there says which state that is in: " + none + ". Its team can"
+                        + " give it another name");
+            }
             all.put(new OthersRead(path, java.util.Objects.requireNonNull(DeploymentPlanner.deployerOf(ctx, product, deployment)),
-                    names.schema(product)), by);
+                    new Names(names.longest, names.database).schema(product)), by);
         });
         return all;
     }

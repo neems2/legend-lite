@@ -511,6 +511,8 @@ test_suite(
         "//python:server_kerberos_test",
         "//python:server_test",
         # teams that use each other's data through data products, on a DuckDB file and on the embedded Postgres 16
+        "//python:graphs_postgres_test",
+        "//python:graphs_test",
         "//python:teams_postgres_test",
         "//python:teams_test",
         "//python:tools_build_test",

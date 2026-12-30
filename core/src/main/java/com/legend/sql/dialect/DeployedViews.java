@@ -45,8 +45,13 @@ public abstract class DeployedViews {
     }
 
     /** One the model makes: its access point's path, and its text, whose names are bare ones; {@code now}: of the function that
-     *  gives an access point's past, the view or the function that gives its rows now. */
-    public record Made(String path, SqlDdl.Kept text, @Nullable Made now) {
+     *  gives an access point's past, the view or the function that gives its rows now; {@code told}: whether the answer has a row
+     *  for it, where it is no past. */
+    public record Made(String path, SqlDdl.Kept text, @Nullable Made now, boolean told) {
+        public Made(String path, SqlDdl.Kept text, @Nullable Made now) {
+            this(path, text, now, true);
+        }
+
         public Made(String path, SqlDdl.Kept text) {
             this(path, text, null);
         }
@@ -353,7 +358,7 @@ public abstract class DeployedViews {
             java.util.function.UnaryOperator<String> column) {
         List<String> rows = new ArrayList<>();
         for (Made m : made) {
-            if (m.now() == null) {
+            if (m.now() == null && m.told()) {
                 Made past = m.past(made);
                 rows.add(row(Integer.toString(rows.size()), literal(m.path()), literal(heldName(m)), literal(m.kind()), past == null ? literal(NONE
                         + noPast.get(m.path())) : pastSaid(past), column));

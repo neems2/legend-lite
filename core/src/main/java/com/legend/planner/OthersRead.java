@@ -3,6 +3,9 @@
 
 package com.legend.planner;
 
+import com.legend.base.Nullable;
+import com.legend.compiler.element.ModelContext;
+import com.legend.compiler.spec.AccessPointReads;
 import com.legend.compiler.spec.typed.TypedDeployedRead;
 import com.legend.lowering.EqSame;
 import com.legend.planner.HistoryPlanner.InSteps;
@@ -19,15 +22,22 @@ import com.legend.sql.SqlSource;
 import com.legend.sql.SqlType;
 import com.legend.sql.NameQuoting;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Stream;
 
 /**
  * AN ACCESS POINT OF ANOTHER TEAM'S PRODUCT THAT A MATERIALIZED VIEW READS: which state of it the view's rows are of, by the
- * row of the product's {@link RefreshedView#REFRESHED} (docs/designs/2026-12-29-teams-use-each-others-models.md). What the
+ * row of the view of its state ({@link RefreshedView#STATE}) (docs/designs/2026-12-29-teams-use-each-others-models.md). What the
  * other team lands meanwhile is not this refresh's to hold back, so that row is read by the one statement that reads the
  * rows, and a database answers one statement of one moment. {@code schema}: what the product is deployed in.
  */
@@ -45,18 +55,18 @@ record OthersRead(String accessPoint, String deployment, String schema) {
     /** Whether a row is the function's: where it gives none, one stands for what was read all the same. */
     private static final String GIVEN = "__given";
 
-    static OthersRead of(TypedDeployedRead read) {
-        return new OthersRead(read.accessPoint(), read.deployment(), read.schema());
+    static OthersRead of(ModelContext ctx, TypedDeployedRead read) {
+        return new OthersRead(AccessPointReads.point(ctx, read.accessPoint()), read.deployment(), read.schema());
     }
 
     /** Those that {@code text} reads. */
-    static List<OthersRead> of(SqlQuery text) {
+    static List<OthersRead> of(ModelContext ctx, SqlQuery text) {
         List<OthersRead> all = new ArrayList<>();
         new SqlRewriter() {
             @Override
             protected SqlSource source(SqlSource s) {
                 if (s instanceof SqlSource.Deployed d) {
-                    all.add(new OthersRead(d.accessPoint(), d.deployment(), d.schema()));
+                    all.add(new OthersRead(AccessPointReads.point(ctx, d.accessPoint()), d.deployment(), d.schema()));
                 }
                 return s;
             }
@@ -75,24 +85,88 @@ record OthersRead(String accessPoint, String deployment, String schema) {
     /** What refuses the deploy of {@code reader}, an access point that reads it, where its product says that it stands on
      *  that: no one team's model has to have the whole circle. */
     SqlSelect closes(String reader) {
-        SqlExpr stands = new SqlExpr.Exists(InSteps.select(theirs(RefreshedView.BEHIND, RefreshedView.OF_OTHERS), InSteps.and(
-                its("o"), EqSame.ofThePlansOwn(InSteps.column("o", "reads"), InSteps.text(reader))), List.of(InSteps.one())));
+        SqlExpr stands = new SqlExpr.Exists(InSteps.select(theirs(), InSteps.and(
+                RefreshedView.ANOTHER, EqSame.ofThePlansOwn(InSteps.column("o", "access_point"), InSteps.text(reader))), List.of(InSteps.one())));
         return InSteps.select(new SqlSource.Dual(), null, List.of(InSteps.value("refused", SqlType.Scalar.VARCHAR,
                 new SqlExpr.Case(List.of(new SqlExpr.Case.When(stands, raised(RaiseKind.PRODUCT_CIRCLE, reader, accessPoint))),
                         null, SqlExpr.Reason.RAISE))));
     }
 
-    private SqlSource theirs(String view, List<RefreshedView.Column> columns) {
-        return new SqlSource.Deployed(accessPoint.substring(0, accessPoint.lastIndexOf('.')) + "." + view, deployment, schema,
-                view, false, List.of(), "o", columns.stream().map(c -> new OutputCol(c.name(), c.type(), true,
-                        OutputCol.Origin.PHYSICAL)).toList());
+    /** Its state, as its team deployed that beside it. */
+    private SqlSource theirs() {
+        String name = accessPoint.substring(accessPoint.lastIndexOf('.') + 1) + RefreshedView.STATE;
+        return new SqlSource.Deployed(accessPoint + RefreshedView.STATE, deployment, schema, name, false, List.of(), "o",
+                RefreshedView.OF_ONE.stream().map(c -> new OutputCol(c.name(), c.type(), true, OutputCol.Origin.PHYSICAL)).toList());
     }
 
-    /** What its team's view of it says now in {@code column}. */
+    /** What its team says of it now in {@code column}. */
     SqlExpr now(String column) {
-        SqlSource theirs = theirs(RefreshedView.REFRESHED, RefreshedView.OF_ITSELF);
-        return new SqlExpr.ScalarSubquery(InSteps.select(theirs, EqSame.ofThePlansOwn(InSteps.column("o", "access_point"),
-                InSteps.text(accessPoint)), List.of(InSteps.value(column, typeOf(column), InSteps.column("o", column)))));
+        return new SqlExpr.ScalarSubquery(InSteps.select(theirs(), RefreshedView.ITSELF, List.of(InSteps.value(column,
+                RefreshedView.typeOf(column), InSteps.column("o", column)))));
+    }
+
+    /** What {@code text} reads of other teams, each asked for the columns it is read for and for no row, so that what is not there
+     *  or may not be read is refused by its name before anything is worked out. */
+    static List<SqlSelect> tried(SqlQuery text) {
+        Map<List<String>, SqlSelect> all = new LinkedHashMap<>();
+        Map<SqlSource.Deployed, Set<String>> read = new IdentityHashMap<>();
+        List<SqlSource.Deployed> met = new ArrayList<>();
+        new SqlRewriter() {
+            private final Deque<Map<String, SqlSource.Deployed>> reach = new ArrayDeque<>();
+
+            @Override
+            protected SqlSelect enter(SqlSelect s) {
+                Map<String, SqlSource.Deployed> here = new HashMap<>();
+                named(s.from(), here);
+                reach.push(here);
+                return s;
+            }
+
+            @Override
+            protected SqlQuery select(SqlSelect s) {
+                reach.pop();
+                return s;
+            }
+
+            private void named(SqlSource of, Map<String, SqlSource.Deployed> here) {
+                if (of instanceof SqlSource.Join j) {
+                    named(j.left(), here);
+                    named(j.right(), here);
+                } else if (of instanceof SqlSource.Deployed d) {
+                    here.put(d.alias(), d);
+                    read.put(d, new TreeSet<>());
+                    met.add(d);
+                }
+            }
+
+            @Override
+            protected SqlExpr expr(SqlExpr e) {
+                if (e instanceof SqlExpr.Column c) {
+                    reach.stream().map(here -> here.get(c.table())).filter(Objects::nonNull).findFirst().map(read::get)
+                            .ifPresent(its -> its.add(c.name()));
+                } else if (e instanceof SqlExpr.Star star) {
+                    whole(star.table(), List.of());
+                } else if (e instanceof SqlExpr.StarExcept star) {
+                    whole(star.table(), star.except());
+                }
+                return e;
+            }
+
+            private void whole(@Nullable String alias, List<String> except) {
+                reach.stream().flatMap(here -> here.values().stream()).filter(d -> alias == null || alias.equals(d.alias())).forEach(
+                        d -> d.outputs().stream().map(OutputCol::name).filter(c -> !except.contains(c)).forEach(c ->
+                                Objects.requireNonNull(read.get(d)).add(c)));
+            }
+        }.rewrite(text);
+        for (SqlSource.Deployed d : met) {
+            List<OutputCol> columns = d.outputs().stream().filter(o -> Objects.requireNonNull(read.get(d)).contains(o.name())).toList();
+            SqlSource its = new SqlSource.Deployed(d.accessPoint(), d.deployment(), d.schema(), d.name(), d.asksItsReader(), d.arguments()
+                    .stream().map(a -> new SqlSource.Deployed.Argument(new SqlExpr.NullLit(), a.type())).toList(), "o", d.outputs());
+            all.putIfAbsent(Stream.concat(Stream.of(d.schema(), d.name()), columns.stream().map(OutputCol::name)).toList(),
+                    InSteps.select(its, null, columns.isEmpty() ? List.of(InSteps.one()) : columns.stream().map(o -> InSteps.value(o
+                            .name(), o.type(), InSteps.column("o", o.name()))).toList()).withLimit(0L));
+        }
+        return List.copyOf(all.values());
     }
 
     /** {@code rows}, whose columns are {@code own}, each with what its {@code others} say then: {@link #beside}'s columns
@@ -151,7 +225,7 @@ record OthersRead(String accessPoint, String deployment, String schema) {
     /** What the rows of {@code view} were read with, as {@link #READ} says it. */
     SqlExpr read(String view, String column) {
         return new SqlExpr.ScalarSubquery(InSteps.select(InSteps.read(READ, "q"), InSteps.and(EqSame.ofThePlansOwn(InSteps.column(
-                "q", "view_name"), InSteps.text(view)), its("q")), List.of(InSteps.value(column, typeOf(column),
+                "q", "view_name"), InSteps.text(view)), its("q")), List.of(InSteps.value(column, RefreshedView.typeOf(column),
                         InSteps.column("q", column)))));
     }
 
@@ -178,10 +252,6 @@ record OthersRead(String accessPoint, String deployment, String schema) {
 
     private SqlExpr its(String alias) {
         return EqSame.ofThePlansOwn(InSteps.column(alias, "access_point"), InSteps.text(accessPoint));
-    }
-
-    private static SqlType typeOf(String column) {
-        return RefreshedView.OF_ITSELF.stream().filter(c -> c.name().equals(column)).findFirst().orElseThrow().type();
     }
 
     private static String number(int i) {

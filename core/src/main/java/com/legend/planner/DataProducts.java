@@ -186,7 +186,7 @@ public final class DataProducts {
                     if (enters(ctx, deployment).test(read.product())) {
                         return null;
                     }
-                    reads.products().add(read.product() + "." + read.accessPoint());
+                    reads.products().add(AccessPointReads.point(ctx, read.product() + "." + read.accessPoint()));
                     return another(ctx, read, java.util.Objects.requireNonNull(deployment));
                 }));
                 for (TypedTableReference t : CrossStoreGuard.tables(planned.body())) {
@@ -217,6 +217,39 @@ public final class DataProducts {
         }
         return entered.add(view.name()) ? planned(ctx, deployment, view).map(read -> loop(ctx, deployment, read, on, entered))
                 .orElse(null) : null;
+    }
+
+    /** The views of {@code view}'s own ingest that it stands on through other teams' products, by their datasets' names. */
+    static Set<String> throughOthers(ModelContext ctx, String deployment, IngestDefinition.View view) {
+        Set<String> found = new LinkedHashSet<>();
+        throughOthers(ctx, deployment, whole(ctx, deployment, view), view.ingest().qualifiedName(), false, found, new HashSet<>());
+        return found;
+    }
+
+    private static void throughOthers(ModelContext ctx, String deployment, Read read, String ingest, boolean through,
+            Set<String> found, Set<String> entered) {
+        for (Dataset dataset : read.datasets()) {
+            IngestDefinition.View its = ctx.findIngestView(dataset.ingest(), dataset.name()).orElse(null);
+            if (its == null) {
+                continue;
+            }
+            if (through && dataset.ingest().equals(ingest)) {
+                found.add(dataset.name());
+            }
+            if (entered.add(through + its.name())) {
+                throughOthers(ctx, deployment, whole(ctx, deployment, its), ingest, through, found, entered);
+            }
+        }
+        for (String other : read.products()) {
+            int at = other.lastIndexOf('.');
+            String by = DeploymentPlanner.deployerOf(ctx, other.substring(0, at), deployment);
+            if (by != null && entered.add(other)) {
+                DataProductDefinition product = ctx.findDataProduct(other.substring(0, at)).orElseThrow();
+                throughOthers(ctx, by, whole(ctx, by, product, product.dataProduct().accessPointGroups().stream().flatMap(g ->
+                        g.accessPoints().stream()).filter(ap -> ap.id().equals(other.substring(at + 1))).findFirst().orElseThrow()),
+                        ingest, true, found, entered);
+            }
+        }
     }
 
     /** {@link #loop} of what {@code read}, by the last of {@code path} on {@code deployment}, stands on. */
@@ -374,7 +407,8 @@ public final class DataProducts {
                     into.unlanded().add(what);
                 }
             } else if (!walk.enters().test(read.product())) {
-                into.products().add(name);
+                // the past of one is in the state that one is in
+                into.products().add(read.product() + "." + point.id());
             } else if (walk.entered().add(name)) {
                 scan(ctx, point.func(), out, walk, into);
             }

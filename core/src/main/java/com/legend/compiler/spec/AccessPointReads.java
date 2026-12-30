@@ -109,6 +109,16 @@ public final class AccessPointReads {
                 ? "an " : "a ") + what + "'s function cannot read its own " + what;
     }
 
+    /** The access point that {@code path} is of: itself, or the one whose second form that is ({@link DataProductAccessor#AS_OF}). */
+    public static String point(ModelContext ctx, String path) {
+        int at = path.lastIndexOf('.');
+        String id = path.substring(at + 1);
+        boolean declared = ctx.findDataProduct(path.substring(0, at)).orElseThrow().dataProduct().accessPointGroups().stream().flatMap(
+                g -> g.accessPoints().stream()).anyMatch(ap -> ap.id().equals(id));
+        return declared || !id.endsWith(DataProductAccessor.AS_OF) ? path : path.substring(0, path.length()
+                - DataProductAccessor.AS_OF.length());
+    }
+
     /** What {@link #lookup} found: the access point, or the problem that names why there is none; {@code asOf}: whether its
      *  second form is what was named ({@link DataProductAccessor#AS_OF}). */
     public record Found(Protocol.@com.legend.base.Nullable PLakehouseAccessPoint point, boolean asOf,

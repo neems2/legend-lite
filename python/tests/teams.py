@@ -239,7 +239,10 @@ class Teams(unittest.TestCase):
         """What each access point of ``product`` reads of other teams: whether itself, and the number it did."""
         schema = (self.own + product).replace("::", "__")
         rows = self.sql(team, f"SELECT DISTINCT access_point, reads, direct, number FROM {schema}.refreshed_from")
-        said = {(str(a).rpartition(".")[2], str(r).removeprefix(self.own)): (d, n if n is None else int(n)) for a, r, d, n in rows}
+        said = {
+            (str(a).rpartition(".")[2], str(r).removeprefix(self.own)): (d, n if n is None else int(n))
+            for a, r, d, n in rows
+        }
         self.assertEqual(len(said), len(rows), rows)
         return said
 
@@ -342,15 +345,16 @@ class Teams(unittest.TestCase):
     def shared(self):
         """The desk's product is RISK's to read, and RISK's is FINANCE's, each with what says when it was refreshed."""
         records = ["refreshed", "refreshed_from"]
+        states = ["positions_refreshed", "trades_of_refreshed"]
         self.all_there()
-        self.give("desk", "desk::Book", ["positions", *records], ["trades_of"], to="risk")
+        self.give("desk", "desk::Book", ["positions", *states], ["trades_of"], to="risk")
         # the desk gave its rows and not their past, which keeps nobody from a deploy
         made = [row for row in self.deploy("risk", deployment="Shares") if row["access_point"]]
         past = {row["access_point"].rpartition(".")[2]: row["past"] for row in made}
         theirs = f"none: it reads {self.own}desk::Book.positions of another team"
         self.assertTrue(past["worth"].startswith(theirs), past)
         self.assertTrue(past["kept"].lower().endswith("kept_as_of"), past)
-        self.give("risk", "risk::Over", ["worth", "kept", *records], [], to="fin")
+        self.give("risk", "risk::Over", ["worth", "kept", "worth_refreshed", "kept_refreshed", *records], [], to="fin")
         self.deploy("fin", deployment="Shares")
 
     def held(self):
@@ -360,9 +364,13 @@ class Teams(unittest.TestCase):
     def test_a_team_keeps_and_shares_what_it_works_out_over_anothers_product(self):
         self.all_there()
         if self.accounts:
-            words = ["@desk::Book.refreshed", "ask for access to it"]
-            self.refused(words, self.deploy, "risk", deployment="Shares")
-            self.give("desk", "desk::Book", ["positions"], [], to="risk")
+            # what is read first, then what says its state: each is asked for before anything is made
+            views, functions = [], []
+            for each, given in (("positions", views), ("trades_of", functions), ("positions_refreshed", views)):
+                self.refused([f"@desk::Book.{each}", "ask for access to it"], self.deploy, "risk", deployment="Shares")
+                given.append(each)
+                self.give("desk", "desk::Book", views, functions, to="risk")
+            words = ["@desk::Book.trades_of_refreshed", "ask for access to it"]
             self.refused(words, self.deploy, "risk", deployment="Shares")
         self.shared()
         self.assertEqual(self.held(), {})
@@ -379,7 +387,9 @@ class Teams(unittest.TestCase):
         self.load("desk", "Prices", "PRICE", PRICES.replace("400", "401"))
         self.assertEqual(self.held(), worth)
         # what is counted is of the positions and of the trades
-        self.assertEqual({k: n for k, (n, _) in self.refreshed("risk", "risk::Over").items()}, {"worth": 3, "kept": 1, "counted": 4})
+        self.assertEqual(
+            {k: n for k, (n, _) in self.refreshed("risk", "risk::Over").items()}, {"worth": 3, "kept": 1, "counted": 4}
+        )
         seen = {
             ("worth", "risk::Over.worth"): (True, 3),
             ("worth", "desk::Book.positions"): (False, 3),
@@ -400,7 +410,9 @@ class Teams(unittest.TestCase):
         self.assertEqual({done for done, _ in self.refresh(twice).values()}, {False})
         self.assertEqual(self.held()["MSFT"], (Decimal(40100), 50))
         # no row at all is of a state too
-        none = self.model(("->select(~[SYMBOL, QTY, VALUE]))", "->select(~[SYMBOL, QTY, VALUE])->filter(r|$r.QTY > 100))"))
+        none = self.model(
+            ("->select(~[SYMBOL, QTY, VALUE]))", "->select(~[SYMBOL, QTY, VALUE])->filter(r|$r.QTY > 100))")
+        )
         self.deploy("desk", none)
         self.refused(["the snapshot of WORTH is empty"], self.refresh, none)
         empty = ["WORTH", "HELD"]
@@ -426,7 +438,7 @@ class Teams(unittest.TestCase):
             for _ in range(6):
                 try:
                     read = self.refresh()["WORTH"][1]
-                except Exception as moved:
+                except Exception as moved:  # noqa: BLE001 -- the database's own, of no one class
                     self.assertIn(f"changed while {self.own}risk::Kept was refreshed", str(moved))
                     continue
                 # number 2 is the price of 400, and each load after it one more
@@ -438,6 +450,42 @@ class Teams(unittest.TestCase):
         self.refresh()
         self.assertEqual(self.held()["MSFT"], (Decimal(50 * price), 50))
 
+    def test_a_view_of_anothers_past_and_of_a_column_that_is_not_deployed(self):
+        self.all_there()
+        text = self.model()
+        kept = text[text.index("[\n  WORTH(") : text.index(f"Deployment {self.own}risk::On")]
+        past = f"#P{{{self.own}desk::Book.known_as_of(%2026-12-01T00:00:00)}}#->select(~[ID, QTY])"
+        dated = f"{self.own}desk::Shown.all(%2026-12-01)->project(~[ID: t|$t.id, QTY: t|$t.qty])"
+        dated += f"->withMapping({self.own}desk::Known)"
+        now = f"#P{{{self.own}desk::Book.known}}#->select(~[ID, QTY])"
+        views = ("PAST", past), ("DATED", dated), ("NOW", now)
+        said = "".join(f"  {name}( |{rows} ) pk=[ ID ] writeMode=BatchMilestoned;\n" for name, rows in views)
+        model = text.replace(kept, f"[\n{said}]\n").replace(
+            f"{self.own}risk::Kept, {self.own}risk::Over", f"{self.own}risk::Kept"
+        )
+        self.give("desk", "desk::Book", ["known", "known_refreshed"], [], to="risk")
+        if self.accounts:
+            words = ["@desk::Book.known", "ask for access to it"]
+            self.refused(words, self.deploy, "risk", model, "Shares")
+            self.give_past("desk", "desk::Book", "known_as_of", to="risk")
+        self.deploy("risk", model, "Shares")
+        landed = {name: done for name, (done, _) in self.refresh(model, may_be_empty=["PAST", "DATED"]).items()}
+        self.assertEqual(landed, {"PAST": False, "DATED": False, "NOW": False})
+        counted = {
+            name: self.sql("risk", f"SELECT COUNT(*) FROM {self.schemas['r']}.{name}")[0][0] for name, _ in views
+        }
+        self.assertEqual(counted, {"PAST": 0, "DATED": 0, "NOW": 4})
+        self.assertEqual({done for done, _ in self.refresh(model, may_be_empty=["PAST", "DATED"]).values()}, {True})
+        # the desk's text has a column that it has not deployed
+        its = f"QTY: t|$t.qty])->withMapping({self.own}desk::Loaded"
+        self.assertIn(its, model)
+        newer = model.replace(its, its.replace("])", ", TWICE: t|$t.qty * 2])"))
+        newer = newer.replace(now, now.replace("QTY]", "QTY, TWICE]"))
+        words = ["@desk::Book.known", "is not there as this model has it", "deploy @desk::On first", "TWICE"]
+        self.refused(words, self.deploy, "risk", newer, "Shares")
+        self.refused(words, self.refresh, newer)
+        self.assertEqual({done for done, _ in self.refresh(model, may_be_empty=["PAST", "DATED"]).values()}, {True})
+
     def one(self, team, of=None):
         """``team``'s part of the round, its rows those of ``of``'s product, or of its own feed."""
         name, group = team.upper(), self.schemas[team[0]]
@@ -447,7 +495,7 @@ class Teams(unittest.TestCase):
         return ONE.format(o=self.own, t=team, n=name, g=group, of=rows, c=self.connection())
 
     def test_a_round_of_three_that_no_model_has_whole_is_refused_by_the_deploy_that_closes_it(self):
-        shared = ["held", "refreshed", "refreshed_from"]
+        shared = ["held", "held_refreshed", "refreshed_from"]
         desk = self.one("desk")
         for team, model, to in (
             ("desk", desk, "risk"),
@@ -465,10 +513,17 @@ class Teams(unittest.TestCase):
             (kept,) = ll.refresh(model, f"{self.own}{team}::Round", views, **self.session(team))
             self.assertEqual((kept["already_landed"], kept["inserted"]), (False, 2))
         # FINANCE read a state of RISK's, and of the desk behind that it says the name alone
-        rows = self.sql("fin", f"SELECT reads, direct, number FROM {self.own}fin__Out.refreshed_from ORDER BY direct DESC")
-        self.assertEqual([tuple(r) for r in rows], [(f"{self.own}risk::Out.held", True, 1), (f"{self.own}desk::Out.held", False, None)])
+        rows = self.sql(
+            "fin", f"SELECT reads, direct, number FROM {self.own}fin__Out.refreshed_from ORDER BY direct DESC"
+        )
+        self.assertEqual(
+            [tuple(r) for r in rows],
+            [(f"{self.own}risk::Out.held", True, 1), (f"{self.own}desk::Out.held", False, None)],
+        )
         closes = self.one("desk", "fin") + self.one("fin")
         words = ["@desk::Out.held reads @fin::Out.held, which stands on @desk::Out.held itself"]
         self.refused(words, self.deploy, "desk", closes, "Round")
-        still = ll.run_query(desk, f"|#P{{{self.own}desk::Out.held}}#", f"{self.own}desk::Round", **self.session("desk"))
+        still = ll.run_query(
+            desk, f"|#P{{{self.own}desk::Out.held}}#", f"{self.own}desk::Round", **self.session("desk")
+        )
         self.assertEqual(sorted(row["ID"] for row in still), ["a", "b"])

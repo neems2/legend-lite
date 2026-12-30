@@ -719,6 +719,65 @@ py_test(
     ],
 )
 
+# teams whose products stand on each other's by graphs and orders that are made up (tests/graphs.py): what each view must hold
+# and who is behind worked out apart from lite, and compared after every step
+py_test(
+    name = "graphs_test",
+    size = "medium",
+    timeout = "long",
+    srcs = [
+        "tests/graphs.py",
+        "tests/main.py",
+        "tests/test_graphs.py",
+    ],
+    args = ["test_graphs"],
+    data = ["//native:compiler"],
+    env = _ENV | {"PYTHONTZPATH": ""},
+    main = "tests/main.py",
+    shard_count = 4,
+    target_compatible_with = _PLATFORMS,
+    deps = [
+        ":legend_lite",
+        "@pypi//duckdb",
+        "@pypi//tzdata",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+# and on the embedded Postgres 16, where another team lands in the middle of a refresh too
+py_test(
+    name = "graphs_postgres_test",
+    size = "medium",
+    timeout = "long",
+    srcs = [
+        "tests/graphs.py",
+        "tests/main.py",
+        "tests/postgres_server.py",
+        "tests/test_graphs_postgres.py",
+    ],
+    args = ["test_graphs_postgres"],
+    data = [
+        "//native:compiler",
+        "@embedded_postgres//:pg/PG_ROOT",
+        "@embedded_postgres//:postgres",
+    ],
+    env = _ENV | {
+        "LEGEND_LITE_POSTGRES_ROOT": "$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+        "PYTHONTZPATH": "",
+    },
+    main = "tests/main.py",
+    shard_count = 4,
+    # not on Windows, where Postgres runs under an administrator by pg_ctl alone
+    target_compatible_with = LINUX_AND_MACOS,
+    deps = [
+        ":legend_lite",
+        "@pypi//psycopg",
+        "@pypi//psycopg_binary",
+        "@pypi//tzdata",
+        "@rules_python//python/runfiles",
+    ],
+)
+
 # and on a Snowflake account, by two of its user's roles. Manual, in //gates:heavy: a run needs the account and costs money
 py_test(
     name = "teams_snowflake_live_test",
@@ -1545,6 +1604,8 @@ _PYTHON_TARGETS = [
     ":engine_package",
     ":engine_test",
     ":frames_test",
+    ":graphs_postgres_test",
+    ":graphs_test",
     ":headless",
     ":headless_test",
     ":host",

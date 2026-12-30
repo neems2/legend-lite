@@ -489,6 +489,8 @@ public final class HistoryPlanner {
                 IngestDefinition.View view = new IngestDefinition.View(declared, d);
                 readsNoRowsOfItsOwn(ctx, deployment, view);
                 made.put(d.name(), reads.landing(view, STAGED + (made.size() + 1), mayBeEmpty.contains(d.name()), read));
+                // one that this refresh lands moves what another team works out over it
+                read.addAll(DataProducts.throughOthers(ctx, deployment, view));
                 after.put(d.name(), read);
             }
         }
@@ -538,12 +540,26 @@ public final class HistoryPlanner {
                     Batch.metadata(ordered.getFirst()), ordered.stream().map(Landing::name).toList());
         }
         Asked.Refresh refresh = new Asked.Refresh(deployment, ingest, ordered, BatchDocument.of(ctx, ingest, attributes,
-                "a refresh"), barrier, ignored, List.copyOf(reads.held.values()), List.copyOf(reads.read.values()));
+                "a refresh"), barrier, ignored, List.copyOf(reads.held.values()), List.copyOf(reads.read.values()), others(ctx,
+                        deployment, ordered));
         Batch batch = switch (on) {
             case LandingInSteps steps -> new InSteps(refresh, steps, dialect, target);
             case LandingInOneText text -> new InOneText(refresh, text, dialect, target, names);
         };
         return ExecutionPlan.writing(List.of(), batch.sequence());
+    }
+
+    /** What is asked before a refresh of {@code views} works anything out: whether what they read of other teams is there and may be
+     *  read, says its state, and stands on nothing that stands on them. */
+    private static List<SqlSelect> others(ModelContext ctx, String deployment, List<Landing> views) {
+        Set<OthersRead> read = views.stream().flatMap(l -> l.others().stream()).collect(Collectors.toCollection(LinkedHashSet::new));
+        if (read.isEmpty()) {
+            return List.of();
+        }
+        Map<OthersRead, List<String>> readers = AccessPointPlanner.others(ctx, deployment);
+        return Stream.concat(views.stream().flatMap(l -> OthersRead.tried(((Source.View) l.from()).rows()).stream()).distinct(), read
+                .stream().flatMap(o -> Stream.concat(Stream.of(o.asked()), readers.getOrDefault(o, List.of()).stream().map(
+                        o::closes)))).toList();
     }
 
     /** Refuses {@code view} where its rows would be computed from rows of its own, on any target ({@link
@@ -608,6 +624,20 @@ public final class HistoryPlanner {
             }
         }
         return null;
+    }
+
+    /** What asks whether what {@code deployment}'s views read of other teams is there and may be read ({@link OthersRead#tried}). */
+    static List<SqlSelect> readsOfOthers(ModelContext ctx, String deployment) {
+        List<SqlSelect> all = new ArrayList<>();
+        ConnectionDefinition connection = DeploymentPlanner.history(ctx, deployment);
+        for (DataProducts.Dataset landed : DeploymentPlanner.landed(ctx, deployment).views()) {
+            IngestDefinition.View view = ctx.findIngestView(landed.ingest(), landed.name()).orElseThrow();
+            if (!DataProducts.whole(ctx, deployment, view).products().isEmpty()) {
+                all.addAll(OthersRead.tried(new Reads(ctx.onHistoryOf(deployment), deployment, landed.ingest(), connection, Databases
+                        .dialect(connection.databaseType())).answer(view, table -> { }).rows()));
+            }
+        }
+        return all;
     }
 
     /** The refusal of what {@code view} asks of its database afresh, itself or in what it reads of another team, as a deploy of
@@ -739,7 +769,8 @@ public final class HistoryPlanner {
                     if (n instanceof TypedTableReference table) {
                         reading.accept(table);
                     } else if (n instanceof TypedDeployedRead product) {
-                        others.putIfAbsent(product.accessPoint(), OthersRead.of(product));
+                        OthersRead its = OthersRead.of(ctx, product);
+                        others.putIfAbsent(its.accessPoint(), its);
                     }
                 });
                 return List.of(asOf);
@@ -1613,9 +1644,10 @@ public final class HistoryPlanner {
 
         /** A refresh of the ingest's views, each after the views it reads. {@code held}: the other ingests they read,
          *  each one's last batch held for the whole refresh. {@code barrier}: what is asked before any lands, or null where
-         *  the ingest has none or the refresh {@code ignoresItsBarrier}. {@code read}: the tables they read beside the views'. */
+         *  the ingest has none or the refresh {@code ignoresItsBarrier}. {@code read}: the tables they read beside the views';
+         *  {@code others}: what is asked first of what they read of other teams. */
         record Refresh(String deployment, String ingest, List<Landing> landings, @Nullable BatchDocument document,
-                @Nullable IngestBarrier barrier, boolean ignoresItsBarrier, List<Held> held, List<Kept> read)
+                @Nullable IngestBarrier barrier, boolean ignoresItsBarrier, List<Held> held, List<Kept> read, List<SqlSelect> others)
                 implements Asked {
         }
     }
@@ -1738,8 +1770,9 @@ public final class HistoryPlanner {
         /** Its plan. */
         final ExecutionPlan.Sequence sequence() {
             List<ExecutionPlan.Node> steps = new ArrayList<>();
-            landings.stream().flatMap(l -> l.others().stream()).collect(Collectors.toCollection(LinkedHashSet::new)).forEach(o ->
-                    steps.add(new ExecutionPlan.Check(PlanMaker.sql(o.asked(), dialect, target))));
+            if (asked instanceof Asked.Refresh r) {
+                r.others().forEach(q -> steps.add(new ExecutionPlan.Check(PlanMaker.sql(q, dialect, target))));
+            }
             steps.addAll(steps());
             return new ExecutionPlan.Sequence(List.of(), steps, after);
         }
@@ -1752,10 +1785,18 @@ public final class HistoryPlanner {
         /** What {@code l}'s rows, staged in {@code table}, say of what they were read from of other teams put by, and
          *  nothing landed where that is two states of one thing. */
         final void sayOthers(Landing l, String table) {
-            if (!l.others().isEmpty()) {
-                OthersRead.kept(l.name(), table, l.others()).forEach(this::write);
-                refuse(l.others().stream().flatMap(o -> o.refused(ingest)).toList());
+            List<OthersRead> others = askedOf(l);
+            if (!others.isEmpty()) {
+                OthersRead.kept(l.name(), table, others).forEach(this::write);
+                refuse(others.stream().flatMap(o -> o.refused(ingest)).toList());
             }
+        }
+
+        /** The state of what is asked for as {@code l}'s rows are read: what they are read from of other teams, and what the views
+         *  before it were, so that all of a refresh is of one state of them all. */
+        final List<OthersRead> askedOf(Landing l) {
+            return l.others().isEmpty() ? List.of() : Stream.concat(l.others().stream(), landings.subList(0, landings.indexOf(l))
+                    .stream().flatMap(before -> before.others().stream())).distinct().toList();
         }
 
         /** The tables it needs, each once, which a deploy makes: the datasets' and the views' first, since one of those is
@@ -2861,7 +2902,7 @@ public final class HistoryPlanner {
 
         /** {@code l}'s function's rows staged, as a file's are read: none where the refresh lands nothing. */
         private void compute(Landing l, Source.View view) {
-            List<OthersRead> others = view.others();
+            List<OthersRead> others = askedOf(l);
             SqlQuery rows = others.isEmpty() ? view.rows() : OthersRead.staged(view.rows(), l.own(), others);
             write(new SqlDml.CreateTempTableAs(ROWS, SqlSelect.starOf(new SqlSource.Subselect(rows, "f", null))
                     .withWhere(numbered()), Stream.concat(l.own().stream(), others.isEmpty() ? Stream.of()
@@ -3208,8 +3249,8 @@ public final class HistoryPlanner {
         }
 
         /** The table of the session's own that {@code l}'s rows wait in, each column named as it is written. */
-        private static SqlDdl.CreateTable waitingFor(Landing l) {
-            List<OthersRead> others = l.others();
+        private SqlDdl.CreateTable waitingFor(Landing l) {
+            List<OthersRead> others = askedOf(l);
             // the row that stands for none has nothing in any of them
             return temporary(l.staged(), Stream.concat(l.brought().stream().map(c -> new SqlDdl.Column(c.name(), true, c.type(),
                     others.isEmpty() && (c.primaryKey() || c.notNull()), false)), others.isEmpty() ? Stream.of()
@@ -3273,7 +3314,7 @@ public final class HistoryPlanner {
                 if (l.from() instanceof Source.View view) {
                     SqlDdl.CreateTable waiting = waitingFor(l);
                     acts.add(new LandingInOneText.Act.Computed(l.table().table(), l.others().isEmpty() ? view.rows()
-                            : OthersRead.staged(view.rows(), l.own(), l.others()), waiting, waiting.columns(), l.digest(),
+                            : OthersRead.staged(view.rows(), l.own(), askedOf(l)), waiting, waiting.columns(), l.digest(),
                             List.of()));
                     sayOthers(l, l.staged());
                     refuse(Stream.concat(twice(l), empty(l)).toList());

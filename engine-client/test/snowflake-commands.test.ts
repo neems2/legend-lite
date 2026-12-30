@@ -332,6 +332,37 @@ describe("a page's commands on Snowflake", () => {
     }
   });
 
+  it('refresh again where what they read of another team moved, and give up in the end', async () => {
+    const model = `${MODEL}\n###Lakehouse\nIngest feed::Kept [ OVER( |#P{feed::desk.trades}#->select(~[ID]) ) pk=[ ID ] writeMode=BatchMilestoned; ]\nDeployment feed::Keeps { deploys: [ feed::Kept ]; history: feed::History; }\n`;
+    const command = { refresh: { ingest: 'feed::Kept' } } as const;
+    const plan = JSON.parse((await planner.deploymentPlan(model, 'feed::Keeps', command)).plan) as { root: { steps: { sql?: { sites: { n: number; kind: string }[] } }[] } };
+    const site = plan.root.steps.at(-1)!.sql!.sites.find((s) => s.kind === 'PRODUCT_MOVED')!.n;
+    const moved = (sent: string): string => among(`Uncaught exception of type 'STATEMENT_ERROR' on line 4 at position 6 : Numeric value '${RAISE.SENTINEL}${RAISE.TOKEN}${site}${RAISE.SENTINEL}' is not recognized`,
+      sent.slice(0, sent.lastIndexOf('\n;\n') + 3).split('\n').length);
+    const after = (times: number): { readonly on: PageSnowflake; readonly ran: () => number } => {
+      let ran = 0;
+      let sent = '';
+      return { ran: () => ran, on: {
+        signIn: async () => ({ token: 't', kind: 'OAUTH' }),
+        fetch: async (input, init) => {
+          if (init!.method === 'POST') {
+            sent = (JSON.parse(String(init!.body)) as { readonly statement: string }).statement;
+            return new Response(JSON.stringify({ statementHandle: `whole${++ran}` }), { status: 202 });
+          }
+          if (String(input).includes('last')) return new Response(JSON.stringify({ data: [['OVER']], resultSetMetaData: AS_A_LOAD }));
+          return ran > times ? new Response(JSON.stringify({ statementHandles: ['last'] })) : new Response(JSON.stringify({ message: moved(sent) }), { status: 422 });
+        },
+      } };
+    };
+    const twice = after(2);
+    assert.equal((await runsOnSnowflake(twice.on, planner).deploymentRun(model, 'feed::Keeps', command)).rows[0]![0], 'OVER');
+    assert.equal(twice.ran(), 3);
+    const always = after(100);
+    await assert.rejects(runsOnSnowflake(always.on, planner).deploymentRun(model, 'feed::Keeps', command),
+      { message: 'feed::desk.trades changed while feed::Kept was refreshed, so nothing landed: refresh it again' });
+    assert.equal(always.ran(), 6);
+  });
+
   it('go on to what follows them, each a request of its own, until one is stopped', async () => {
     const moved: DeploymentCommand = { load: { ingest: 'feed::Moves', request: 'moves-1', files: [{ dataset: 'MOVE', address: '@LANDING/moves.csv' }] } };
     // each request answers its number, but for those `ends` says

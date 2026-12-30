@@ -210,7 +210,8 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPointsPast {
         views.load(TRADES);
         assertEquals(List.of(("t::Desk.one,t__desk.one,view,\"none: everybody may call each new function of the account that deploys"
                 + " here, so t__desk.one_as_of is not made: an administrator runs ALTER DEFAULT PRIVILEGES FOR ROLE <that account>"
-                + " REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC in this database, once, before the next deploy\"").toLowerCase(Locale.ROOT)),
+                + " REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC in this database, once, before the next deploy\"").toLowerCase(Locale.ROOT),
+                record("refreshed").formatted("t"), record("refreshed_from").formatted("t")),
                 views.deploy());
         assertEquals(List.of("1", "2", "3"), views.read(UTC, "ID", p.deployed("one")));
         assertEquals(List.of("0"), read(p, UTC, "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE"
@@ -220,11 +221,11 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPointsPast {
                 + " and read what its answer says of it. The database says: ERROR: function t__desk.one_as_of(timestamp"
                 + " without time zone) does not exist", () -> views.query(asked));
         p.change("ALTER DEFAULT PRIVILEGES IN SCHEMA t__desk REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC");
-        assertEquals(views.lines(dated("one", "view")), views.deploy());
+        assertEquals(views.lines(dated("one", "view"), record("refreshed"), record("refreshed_from")), views.deploy());
         assertEquals(3, views.query(asked).size());
         p.change(opened.getFirst().getFirst());
         Project more = new Project(database, "one: LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID, VENUE]))");
-        assertEquals(views.lines(dated("one", "view")), more.deploy());
+        assertEquals(views.lines(dated("one", "view"), record("refreshed"), record("refreshed_from")), more.deploy());
         assertEquals(List.of("1,XLON", "2,XNYS", "3,"), inOrder(more.query("|#P{t::Desk.one_as_of(%latest)}#")));
         assertEquals(List.of("0"), read(p, UTC, "SELECT count(*) FROM pg_proc p CROSS JOIN aclexplode(coalesce(p.proacl, acldefault("
                 + "'f', p.proowner))) a WHERE p.proname = 'one_as_of' AND a.grantee = 0"));
@@ -285,7 +286,7 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPointsPast {
         assertEquals("DROP FUNCTION t__desk.one; DROP TYPE IF EXISTS t__desk.one; DROP FUNCTION IF EXISTS t__desk.one_as_of; DROP"
                 + " TYPE IF EXISTS t__desk.one_as_of", droppedBy(said));
         p.change(droppedBy(said));
-        assertEquals(p.lines(dated("one", "view")), p.deploy());
+        assertEquals(p.lines(dated("one", "view"), record("refreshed"), record("refreshed_from")), p.deploy());
         assertEquals(List.of("1", "2", "3"), p.read(UTC, "ID", p.deployed("one")));
     }
 
@@ -306,14 +307,18 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPointsPast {
             p.change("DROP " + theirs.substring(0, theirs.indexOf(' ')) + " t__desk.at");
         }
         p.deploy();
-        assertEquals(List.of("one"), read(p, UTC, "SELECT table_name FROM information_schema.tables WHERE table_schema = 't__desk'"));
+        assertEquals(List.of("one"), read(p, UTC, "SELECT table_name FROM information_schema.tables WHERE table_schema = 't__desk'"
+                + " AND table_name NOT LIKE '%refreshed%'"));
         Project fewer = new Project(database, one);
         String past = "t::desk.at_as_of,t__desk.at_as_of,left over function,";
-        assertEquals(p.lines(dated("one", "view"), "t::desk.at,t__desk.at,left over function,", past), fewer.deploy());
+        String state = "t::desk.at_refreshed,t__desk.at_refreshed,left over view,";
+        assertEquals(p.lines(dated("one", "view"), record("refreshed"), record("refreshed_from"),
+                "t::desk.at,t__desk.at,left over function,", past, state), fewer.deploy());
         p.change("DROP FUNCTION t__desk.at");
-        assertEquals(p.lines(dated("one", "view"), "t::desk.at,t__desk.at,left over type,", past), fewer.deploy());
+        assertEquals(p.lines(dated("one", "view"), record("refreshed"), record("refreshed_from"),
+                "t::desk.at,t__desk.at,left over type,", past, state), fewer.deploy());
         p.change("DROP TYPE t__desk.at", "DROP FUNCTION t__desk.at_as_of", "DROP TYPE t__desk.at_as_of");
-        assertEquals(p.lines(dated("one", "view")), fewer.deploy());
+        assertEquals(p.lines(dated("one", "view"), record("refreshed"), record("refreshed_from"), state), fewer.deploy());
     }
 
     /** A person given the product and nothing else reads each kind of its access points through lite, whatever a query does

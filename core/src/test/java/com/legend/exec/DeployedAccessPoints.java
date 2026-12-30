@@ -1379,7 +1379,8 @@ abstract class DeployedAccessPoints {
         assertEquals(p.lines(FIRST_SAID[0], dated("at", "function"), dated("every", "function"), dated("plain", "view"),
                 record("refreshed"), record("refreshed_from"),
                 "%1$s::desk.ticking,,left out: its target is deephaven,", "%1$s::desk.old,%1$s__desk.old,left over view,",
-                "%1$s::desk.old_as_of,%1$s__desk.old_as_of,left over function,"), p.deploy());
+                "%1$s::desk.old_as_of,%1$s__desk.old_as_of,left over function,",
+                "%1$s::desk.old_refreshed,%1$s__desk.old_refreshed,left over view,"), p.deploy());
         // a view of one more column
         assertEquals(List.of("1,XLON,1"), p.read(UTC, "ID, VENUE, CASE WHEN TWICE = 5 THEN 1 END", p.deployed("trades")
                 + " WHERE ID = 1"));
@@ -1709,6 +1710,7 @@ abstract class DeployedAccessPoints {
                 "%1$s::side.only,,left out: its target is deephaven,",
                 "%1$s::side.only,%1$s__side.only,left over view,",
                 "%1$s::side.only_as_of,%1$s__side.only_as_of,left over function,",
+                "%1$s::side.only_refreshed,%1$s__side.only_refreshed,left over view,",
                 "%1$s::side.refreshed,%1$s__side.refreshed,left over view,",
                 "%1$s::side.refreshed_from,%1$s__side.refreshed_from,left over view,"), p.deploy());
         assertEquals(List.of("1,XLON"), p.read(UTC, "ID, VENUE", database.own() + "__side.only WHERE ID = 1"));

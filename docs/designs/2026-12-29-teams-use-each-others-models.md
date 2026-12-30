@@ -70,25 +70,37 @@ Each deploy records which products it reads, beside the team's own product, from
 
 ### As built (step 2, 2026-12-29)
 
-A deploy makes two views beside a product's access points. A team that gives its product to another gives these with it; a
-deploy gives no right by itself.
+A deploy makes a view beside each access point, `positions_refreshed` beside `positions`. A team that gives an access point to
+one that builds on it gives this with it; a deploy gives no right by itself. A row for the access point, then one for each
+other team's access point behind it:
 
-| View | A row for | Columns |
+| Column | Of the access point itself | Of one behind it |
 |---|---|---|
-| `<product>.refreshed` | each access point of the product, and no other | `access_point`; `number`: the sum of the last batch of each dataset it reads and of the number of each other team's access point it reads; `refreshed_at`; `digest`: of its logic, with that of theirs |
-| `<product>.refreshed_from` | each other team's access point behind one | `access_point`, `reads`, `direct`, `number`, `digest`, `read_at` (empty where it is read as it is asked) |
+| `access_point` | its path | that one's path |
+| `direct` | empty | whether it is read by the access point itself, or by a view of its team's |
+| `number` | the sum of the last batch that changed a row of each dataset it reads and of the number of each other team's access point | the one it is of; empty where that is not known, or no refresh has read it yet |
+| `digest` | of its logic, with that of theirs | the one it is of |
+| `refreshed_at` | its last batch | when a view read it; empty where it is read as it is asked |
+
+`<product>.refreshed` and `<product>.refreshed_from` say the same of the whole product, for people; no other team's plan reads
+them. The first build had those two alone. Two teams that read each other, with no circle between their access points, then had
+two views that read each other, which every database refuses: tests/graphs.py found it.
 
 - **Behind** is a number or a digest that differs, not one that is lower: a change of the desk's logic that loads nothing
-  counts too.
-- **A refresh reads the number in the statement that reads the rows**, and records both, so that what the desk lands meanwhile
-  is in it whole or not at all. Where two views of one refresh meet two states of one access point, nothing lands, and the
+  counts too. A batch that changed no row does not: the views of one ingest land together, so two teams whose views read each
+  other's would each have been behind for ever.
+- **A refresh reads the state in the statement that reads the rows**, and each view's statement asks again for what the views
+  before it read, so that the whole refresh is of one state of the others. Where one has moved nothing lands, and the
   refresh runs again by itself, a few times.
 - **What a kept view stands on further back is named without a number**: only its state now is known, not the one RISK read.
-- **A circle** is refused by the deploy that would close it, by what the other products say they stand on: no model has to
-  have it whole.
+- **A circle** is refused by the deploy that would close it, by what the other products say they stand on, from their deploy on
+  and before any refresh: no model has to have it whole. A refresh asks the same, of a text that is not deployed. Two deploys
+  at one moment can still close one between them; each database then refuses to read the state views of either.
+- **What is not there, or may not be read, is refused by the deploy and by the refresh** before anything is made: each access
+  point with the columns that are read, then its state. A column that the desk has not deployed is refused so too.
 - **Refused of a kept view:** another team's access point that asks for the time, for its reader or for a random value.
-- `refreshed`, `refreshed_from` and `refreshes` are names no access point may have.
-- A deploy or a refresh without the right to `refreshed` is refused by that name before anything is worked out.
+- `refreshed`, `refreshed_from` and `refreshes` are names no access point may have. Where a product has an access point named
+  `x_refreshed` beside `x`, or the name is longer than its database keeps, the deploy says that nobody can build on `x`.
 - **An access point that reads another team's directly has no past of its own** (no `_as_of` beside it), and the deploy's answer
   says whose it is to ask for. The past of a product is given apart from its rows, so an owner may give the one and not the
   other, and what a deploy makes should not turn on that. What a team keeps in a view of its own has its past.
