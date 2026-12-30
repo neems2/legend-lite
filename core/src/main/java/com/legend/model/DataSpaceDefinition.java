@@ -36,7 +36,8 @@ public record DataSpaceDefinition(
         List<Diagram> diagrams,
         @com.legend.base.Nullable String supportInfoSource,
         List<String> elements,
-        List<StereotypeApplication> stereotypes) implements PackageableElement {
+        List<StereotypeApplication> stereotypes,
+        List<TaggedValue> taggedValues) implements PackageableElement {
 
     public DataSpaceDefinition {
         Objects.requireNonNull(qualifiedName, "Qualified name cannot be null");
@@ -45,6 +46,7 @@ public record DataSpaceDefinition(
         diagrams = List.copyOf(diagrams);
         elements = List.copyOf(elements);
         stereotypes = List.copyOf(stereotypes);
+        taggedValues = List.copyOf(taggedValues);
     }
 
     /** One {@code executionContexts:} entry; {@code testDataSource} carries

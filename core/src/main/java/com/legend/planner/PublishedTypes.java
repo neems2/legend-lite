@@ -31,18 +31,22 @@ final class PublishedTypes {
     private static final String PRECISE = "meta::pure::precisePrimitives::";
     private static final String VARIANT = "meta::pure::metamodel::variant::Variant";
 
-    /** One column to write: the type that its database holds and the one it is read as, as Pure writes them, and whether it
-     *  always holds a value. */
-    record Written(String name, String held, String type, boolean always) {
+    /** One column to write: the type that its database holds and the one it is read as, as Pure writes them, and of each
+     *  whether it always has a value: a sum over no value is one to Pure, and none to its database. */
+    record Written(String name, String held, boolean filled, String type, boolean always) {
+        private boolean readOtherwise() {
+            return !held.equals(type) || filled != always;
+        }
     }
 
     /** {@code point} of {@code product} with its function's {@code columns} in the place of it, and what is said beside them. */
     static Protocol.PLakehouseAccessPoint written(String product, Protocol.PLakehouseAccessPoint point,
             List<Written> columns, List<PublishedColumns.Sorted> order,
             Map<PublishedColumns.Fact, Boolean> facts) {
-        StringBuilder text = new StringBuilder("|[]").append(cast(columns, Written::held)).append("->toOne()");
-        if (columns.stream().anyMatch(c -> !c.held().equals(c.type()))) {
-            text.append(cast(columns, Written::type));
+        StringBuilder text = new StringBuilder("|[]").append(cast(columns, Written::held, Written::filled)).append(
+                "->toOne()");
+        if (columns.stream().anyMatch(Written::readOtherwise)) {
+            text.append(cast(columns, Written::type, Written::always));
         }
         if (!order.isEmpty()) {
             text.append("->sort([").append(order.stream().map(s -> (s.ascending() ? "ascending(~" : "descending(~")
@@ -58,9 +62,10 @@ final class PublishedTypes {
         return point.withNames(said, point.func().withBody(function.body()));
     }
 
-    private static String cast(List<Written> columns, java.util.function.Function<Written, String> type) {
+    private static String cast(List<Written> columns, java.util.function.Function<Written, String> type,
+            java.util.function.Predicate<Written> always) {
         return "->cast(@meta::pure::metamodel::relation::Relation<(" + columns.stream().map(c -> PureComposer
-                .convertIdentifier(c.name()) + ": " + type.apply(c) + (c.always() ? "[1]" : "[0..1]")).collect(
+                .convertIdentifier(c.name()) + ": " + type.apply(c) + (always.test(c) ? "[1]" : "[0..1]")).collect(
                         Collectors.joining(", ")) + ")>)";
     }
 

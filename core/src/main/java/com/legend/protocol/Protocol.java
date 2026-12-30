@@ -2197,7 +2197,13 @@ public final class Protocol {
             return pkg.isEmpty() ? name : pkg + "::" + name;
         }
 
-        /** This product with {@code groups} in place of its own (the name resolver's rewrite). */
+        /** This product with its names resolved: of the profiles it is decorated with, and in its {@code groups}. */
+        public PDataProduct withNames(List<PStereotype> stereotypes, List<PTaggedValue> taggedValues,
+                List<PAccessPointGroup> groups) {
+            return new PDataProduct(pkg, name, stereotypes, taggedValues, title, description, groups, sourceInformation);
+        }
+
+        /** This product with {@code groups} in place of its own. */
         public PDataProduct withGroups(List<PAccessPointGroup> groups) {
             return new PDataProduct(pkg, name, stereotypes, taggedValues, title, description, groups,
                     sourceInformation);
@@ -2222,6 +2228,11 @@ public final class Protocol {
 
         /** This group with its mapping and access points in place of its own (the name resolver's rewrite). */
         public PAccessPointGroup withNames(@com.legend.base.Nullable String mapping,
+                List<PLakehouseAccessPoint> accessPoints) {
+            return withNames(stereotypes, mapping, accessPoints);
+        }
+
+        public PAccessPointGroup withNames(List<PStereotype> stereotypes, @com.legend.base.Nullable String mapping,
                 List<PLakehouseAccessPoint> accessPoints) {
             return new PAccessPointGroup(id, description, stereotypes, mapping, accessPoints);
         }

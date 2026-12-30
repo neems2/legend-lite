@@ -707,23 +707,24 @@ class Teams(unittest.TestCase):
         theirs = ll.publish(text, [f"{o}Positions", f"{o}Dated"])
         dated = "|@desk::Shown.all(%latest)->project(~[id: x|$x.id])->sort(ascending(~id))"
         product = "|#P{@desk::Book.positions}#->select(~[SYMBOL, QTY])->sort(ascending(~SYMBOL))"
+        worth = "|@desk::Position.all()->project(~[s: x|$x.symbol, v: x|$x.value])->sort(ascending(~s))"
         asked = (
-            (product, "Positions"),
-            (product.replace("QTY", "FEE"), "Positions"),
-            ("|@desk::Position.all()->project(~[s: x|$x.symbol, v: x|$x.value])->sort(ascending(~s))", "Positions"),
-            ("|#P{@desk::Book.trades_of('MSFT')}#", "Positions"),
-            ("|#P{@desk::Book.trades_of}#", "Positions"),
-            ("|#P{@desk::Book.trades}#", "Positions"),
-            ("|#P{@desk::Book.numbers}#", "Positions"),
-            (dated, "Dated"),
-            (dated.replace("%latest", "%2026-12-01"), "Dated"),
+            product,
+            product.replace("QTY", "FEE"),
+            worth + "->from(@desk::Positions)",
+            "|#P{@desk::Book.trades_of('MSFT')}#",
+            "|#P{@desk::Book.trades_of}#",
+            "|#P{@desk::Book.trades}#",
+            "|#P{@desk::Book.numbers}#",
+            dated + "->from(@desk::Dated)",
+            dated.replace("%latest", "%2026-12-01") + "->from(@desk::Dated)",
         )
         told = [theirs]
 
         def ask_all():
-            for query, at in asked:
+            for query in asked:
                 try:
-                    said = self.ask("risk", query, model="", at=f"desk::{at}", dependencies=[theirs])
+                    said = self.rows("risk", query, "", dependencies=[theirs])
                 except Exception as refused:  # noqa: BLE001 -- whatever the database or lite says is what is read here
                     said = refused
                 told.append(str(said))

@@ -23,11 +23,14 @@ import com.legend.model.PackageableElement;
 import com.legend.model.ParsedModel;
 import com.legend.model.RuntimeDefinition;
 import com.legend.model.SignatureMangle;
+import com.legend.protocol.spec.SqlIsland;
 import com.legend.protocol.spec.ValueSpecification;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -42,24 +45,29 @@ import java.util.Set;
 public final class OtherTeams {
 
     /** Of a model that depends on none. */
-    public static final OtherTeams NONE = new OtherTeams(Map.of());
+    public static final OtherTeams NONE = new OtherTeams(Map.of(), Set.of());
 
     private final Map<String, PackageableElement> theirs;
+    /** The query texts of other languages that they wrote, each by its identity: this team may write the same. */
+    private final Set<SqlIsland> texts;
 
-    private OtherTeams(Map<String, PackageableElement> theirs) {
+    private OtherTeams(Map<String, PackageableElement> theirs, Set<SqlIsland> texts) {
         this.theirs = theirs;
+        this.texts = texts;
     }
 
     /** {@code theirs}: the elements of the models a project depends on, resolved. */
     public static OtherTeams of(Collection<PackageableElement> theirs) {
         Map<String, PackageableElement> byName = new HashMap<>();
+        Set<SqlIsland> texts = Collections.newSetFromMap(new IdentityHashMap<>());
         for (PackageableElement el : theirs) {
+            texts.addAll(NameResolver.islands(el));
             byName.put(el.qualifiedName(), el);
             if (el instanceof Function f) {
                 byName.put(SignatureMangle.mangle(f), el);
             }
         }
-        return new OtherTeams(byName);
+        return new OtherTeams(byName, texts);
     }
 
     /** Whether {@code name}, an element's path or a function's signature, is another team's. */
@@ -113,11 +121,23 @@ public final class OtherTeams {
     /** Refuses {@code query}, resolved, where it names what is another team's own. The place it runs on is its asker's to
      *  pick, and so is a data product that they have a right on. */
     public void refuse(ValueSpecification query) {
-        for (String name : theirs.isEmpty() ? List.<String>of() : List.copyOf(NameResolver.named(query))) {
+        refuse(query, "the query");
+    }
+
+    /** {@link #refuse(ValueSpecification)} of {@code meant}, what {@code text}, written {@code at} its place, means, names
+     *  resolved: the text itself tells no name. What another team wrote is theirs to say. */
+    public void refuse(SqlIsland text, ValueSpecification meant, String at) {
+        if (!texts.contains(text)) {
+            refuse(meant, text.opening() + "...}# at " + at);
+        }
+    }
+
+    private void refuse(ValueSpecification asked, String what) {
+        for (String name : theirs.isEmpty() ? List.<String>of() : List.copyOf(NameResolver.named(asked))) {
             PackageableElement its = theirs.get(name);
             String why = its == null || isAPlace(its) || its instanceof DataProductDefinition ? null : whyNot(its);
             if (why != null) {
-                throw new MappingResolutionException("the query " + why, name);
+                throw new MappingResolutionException(what + " " + why, name);
             }
         }
     }

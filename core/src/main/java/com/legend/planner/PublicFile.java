@@ -174,6 +174,9 @@ public final class PublicFile {
         for (String name : NameResolver.named(held.resolved())) {
             reach(name, held.name());
         }
+        if (held.resolved() instanceof FunctionDefinition f && !NameResolver.islands(f).isEmpty()) {
+            inTexts(f).forEach(name -> reach(name, held.name()));
+        }
         switch (held.resolved()) {
             case DataSpaceDefinition space -> {
                 for (DataSpaceDefinition.ExecutionContext c : space.executionContexts()) {
@@ -185,13 +188,31 @@ public final class PublicFile {
                     }
                 }
                 listed(space).forEach(e -> reach(e, space.qualifiedName()));
-                space.stereotypes().forEach(s -> reach(s.profileName(), space.qualifiedName()));
             }
             case DataProductDefinition product -> products.put(product.qualifiedName(), columns(product.qualifiedName(),
                     (Protocol.PDataProduct) held.printed(), deployed));
             default -> {
             }
         }
+    }
+
+    /** What {@code function} reads by a query text of another language, whose names the type-checker alone reads: its stores
+     *  and its classes. */
+    private List<String> inTexts(FunctionDefinition function) {
+        List<String> its = new ArrayList<>();
+        com.legend.model.FunctionId id = com.legend.model.FunctionId.of(function);
+        for (com.legend.compiler.element.TypedFunction f : ctx.findFunction(function.qualifiedName())) {
+            if (id.equals(f.id())) {
+                new com.legend.compiler.spec.SpecCompiler(ctx).compile(f).body().forEach(statement -> statement.eachNode(n -> {
+                    if (n instanceof com.legend.compiler.spec.typed.TypedTableReference table) {
+                        its.add(table.store());
+                    } else if (n instanceof com.legend.compiler.spec.typed.TypedGetAll all) {
+                        its.add(all.classFqn());
+                    }
+                }));
+            }
+        }
+        return its;
     }
 
     /** The classes, the enumerations and the associations of the packages that {@code space} lists, and all else it lists by
@@ -215,7 +236,6 @@ public final class PublicFile {
     private void reach(String name, String by) {
         if (ctx.otherTeams().have(name)) {
             theirs.add(name);
-            return;
         }
         for (Held held : byName.getOrDefault(name, List.of())) {
             if (reachedBy.containsKey(held)) {
@@ -365,7 +385,7 @@ public final class PublicFile {
     }
 
     private static String said(PublishedColumns its) {
-        return its.columns().stream().map(c -> c.name() + ": " + c.held() + c.multiplicity()).collect(Collectors.joining(", "))
+        return its.columns().stream().map(c -> c.name() + ": " + c.held() + c.filled()).collect(Collectors.joining(", "))
                 + its.facts().entrySet().stream().map(f -> " " + f.getKey().said(f.getValue())).collect(Collectors.joining());
     }
 

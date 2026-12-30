@@ -166,6 +166,27 @@ class OtherTeamsTest {
                         "#P{desk::Unseen.trades}#"), whole)));
     }
 
+    /** What a query text of another language reads, the type-checker alone knows. */
+    @Test
+    void aQueryTextIsHeldToTheSame() {
+        String whole = DESK.formatted(FILE) + "###Pure\nfunction desk::busy(): meta::pure::metamodel::relation::Relation<Any>[1] {"
+                + " #SQL{ select ID from tb('desk::Trades.TRADE') }# }\n";
+        String limits = "#I{risk::Limits.LIMIT_OF}#->latest()";
+        for (String[] each : List.of(new String[] {"#SQL{ select ID as SYM, 1 as MOST from tb('desk::Trades.TRADE') }#",
+                "the ingest desk::Trades"}, new String[] {"#SQL{ select ID as SYM, 1 as MOST from tb('desk::DB.T') }#",
+                        "the store desk::DB"})) {
+            ModelContext ctx = beside(RISKS.replace(limits, each[0]), whole);
+            for (String asked : List.of("|" + each[0], "|risk::limits()")) {
+                String why = said(() -> sql(ctx, asked, "desk::On"));
+                assertTrue(why.contains("#SQL{...}# at line ") && why.contains(" reads " + each[1] + " of another team's, which may"
+                        + " change as that team likes: read its data product instead, desk::Book"), why);
+            }
+            assertTrue(Compiler.compileAllBodies(ctx).toString().contains(each[1] + " of another team's"), each[0]);
+        }
+        // the other team's own text is its to write
+        assertTrue(sql(beside(RISKS, whole), "|desk::busy()", "desk::On").contains("FROM TRADE"));
+    }
+
     @Test
     void anElementIsOneTeams() {
         assertEquals("desk::Book is in risk.pure and in theirs.pure, which the project depends on: it is one team's, so"

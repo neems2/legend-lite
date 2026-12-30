@@ -28,7 +28,8 @@ import java.util.Map;
  * from columns, its stereotypes say ({@link Fact}).
  *
  * @param columns a column's type is written as the database holds it ({@code BigInt}, {@code Numeric(38,4)}); where one is
- *                read as another, a second cast says which ({@code Decimal}: a number whose digits are none of its type)
+ *                read as another, a second cast says which ({@code Decimal}: a number whose digits are none of its type), and
+ *                so where the one always has a value and the other may have none
  * @param facts   whether each is so; one that the file does not say is not here
  */
 public record PublishedColumns(List<Column> columns, List<Sorted> order, Map<Fact, Boolean> facts) {
@@ -39,8 +40,8 @@ public record PublishedColumns(List<Column> columns, List<Sorted> order, Map<Fac
         facts = java.util.Collections.unmodifiableMap(facts.isEmpty() ? new EnumMap<>(Fact.class) : new EnumMap<>(facts));
     }
 
-    /** One column: what its database holds, and what it is read as. */
-    public record Column(String name, TypeExpression held, TypeExpression type, Multiplicity multiplicity) {
+    /** One column: what its database holds, {@code filled} where each row has a value, and what it is read as. */
+    public record Column(String name, TypeExpression held, Multiplicity filled, TypeExpression type, Multiplicity multiplicity) {
         /** The digits in all and after the point that the type it is read as says; none where it says none. */
         public List<Integer> digits() {
             return type instanceof TypeExpression.Generic g && g.arguments().isEmpty() && g.typeVariableValues().size() == 2
@@ -121,7 +122,8 @@ public record PublishedColumns(List<Column> columns, List<Sorted> order, Map<Fac
         }
         List<Column> columns = new ArrayList<>();
         for (int i = 0; i < held.size(); i++) {
-            columns.add(new Column(held.get(i).name(), held.get(i).held(), read.get(i).type(), held.get(i).multiplicity()));
+            columns.add(new Column(held.get(i).name(), held.get(i).held(), held.get(i).filled(), read.get(i).type(),
+                    read.get(i).multiplicity()));
         }
         return columns;
     }
@@ -135,7 +137,7 @@ public record PublishedColumns(List<Column> columns, List<Sorted> order, Map<Fac
             if (c.name() == null || !(c.type() instanceof TypeAnnotation.Named its)) {
                 return null;
             }
-            columns.add(new Column(c.name(), its.type(), its.type(), c.multiplicity()));
+            columns.add(new Column(c.name(), its.type(), c.multiplicity(), its.type(), c.multiplicity()));
         }
         return columns;
     }

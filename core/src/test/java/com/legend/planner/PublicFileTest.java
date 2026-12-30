@@ -258,6 +258,54 @@ class PublicFileTest {
         }
     }
 
+    /** A sum over no value is one to Pure and none to its database: the file says both, and is read by each where it counts. */
+    @Test
+    void whatADatabaseMayLeaveEmptyIsReadAsTheWholeModelReadsIt() {
+        String risk = RISK.formatted(FILE);
+        String desk = DESK.formatted(FILE).replace("QTY: BigInt[1]", "QTY: BigInt[1], MAYBE: BigInt[0..1]")
+                .replace("~[QTY: t|$t.QTY : y|", "~[QTY: t|$t.MAYBE : y|");
+        String file = published(desk, "desk::Positions");
+        assertTrue(file.contains("Relation<(SYMBOL:String[1], QTY:Integer)>)->toOne()->cast(@meta::pure::metamodel::relation::Relation<"
+                + "(SYMBOL:String[1], QTY:Integer[1])>)"), file);
+        ModelContext whole = Compiler.compileModel(desk + risk);
+        ModelContext beside = beside(risk, file);
+        for (String query : List.of("|#P{desk::Book.positions}#", "|#P{desk::Book.positions}#->filter(r|!($r.QTY > 5))",
+                "|#P{desk::Book.positions}#->extend(~[Z: r|$r.QTY + 1])",
+                "|desk::Position.all()->project(~[s: p|$p.symbol, q: p|$p.qty + 1])->withMapping(desk::Held)")) {
+            String through = query.replace("->withMapping(desk::Held)", "->from(desk::Positions)");
+            assertEquals(sql(whole, query, "risk::On"), sql(beside, through, "risk::On"), query);
+            assertEquals(Compiler.query(whole, query).resultType(), Compiler.query(beside, through).resultType(), query);
+        }
+    }
+
+    /** What decorates it is given with it, what another team wrote under the same name leaves this team's in, and rows that
+     *  are those known now stay so through a second team's product. */
+    @Test
+    void whatIsGivenIsWhole() {
+        String marks = "###Pure\nProfile desk::marks::%s { stereotypes: [ s ]; tags: [ t ]; }\n";
+        String desk = DESK.formatted(FILE).replace("DataProduct desk::Book\n", "DataProduct <<A.s>> {B.t = 'x'} desk::Book\n")
+                .replace("###DataProduct\n", "###DataProduct\nimport desk::marks::*;\n")
+                .replace("DataSpace desk::Positions\n", "DataSpace <<desk::marks::C.s>> {desk::marks::D.t = 'x'} desk::Positions\n")
+                + marks.formatted("A") + marks.formatted("B") + marks.formatted("C") + marks.formatted("D") + marks.formatted("E");
+        String file = published(desk, "desk::Positions");
+        for (String its : List.of("A", "B", "C", "D")) {
+            assertTrue(file.contains("Profile desk::marks::" + its), its + " in " + file);
+        }
+        assertFalse(file.contains("desk::marks::E"), file);
+        String risk = RISK.formatted(FILE).replace("deploys: [ risk::Limits ]", "deploys: [ risk::Limits, risk::Out ]")
+                .replace("{ #I{risk::Limits.LIMIT_OF}#->latest() }", "{ #P{risk::Out.limits}# }")
+                .replace("desk::Position[1], limit: risk::Limit[1]|$position.symbol == $limit.symbol",
+                        "desk::Position[1], limit: risk::Limit[1]|$position.symbol->desk::help() == $limit.symbol")
+                + "###Pure\nfunction desk::help(s: String[1]): String[1] { $s->toUpper() }\n###DataProduct\nDataProduct risk::Out {"
+                + " accessPoints: [ model ('m') Model { mapping: risk::Joined; } [ ], its [ limits:"
+                + " LH(|#I{risk::Limits.LIMIT_OF}#->latest()), held: LH(|#P{desk::Book.positions}#->select(~[SYMBOL, QTY])) ] ] }\n###DataSpace\nDataSpace risk::Space {"
+                + " executionContexts: [ { name: 'm'; mappingProvider: risk::Out.model; } ]; defaultExecutionContext: 'm'; }";
+        String helped = file + "###Pure\nfunction desk::help(n: Integer[1]): Integer[1] { $n + 1 }\n";
+        String both = PublicFile.of(List.of(source("risk.pure", risk)), List.of(source("desk.pure", helped)), List.of("risk::Space"));
+        assertTrue(both.contains("function desk::help(s: String[1])") && both.contains("held <<risk::OutPublished.sameForEveryReader, risk::OutPublished.sameAtEveryTime,"
+                + " risk::OutPublished.sameEachRead, risk::OutPublished.latestRows>>"), both);
+    }
+
     /** The warehouse is in it, and neither who the desk signs in as nor by which role. */
     @Test
     void itSaysWhereAndNotAsWhom() {
@@ -292,6 +340,10 @@ class PublicFileTest {
         refused(desk.replace(positions, positions.replace("#P{desk::Book.positions}#", "#I{desk::Views.BUSY}#->extend(~[QTY: r|1])")),
                 "desk::Positions is not published: it reaches, by desk::Book and desk::Held and desk::positions, the ingest"
                         + " desk::Views, which is this team's own:" + product);
+        refused(desk.replace(positions, positions.replace("#P{desk::Book.positions}#", "#SQL{ select ID as SYMBOL, 1 as QTY from"
+                + " tb('desk::DB.T') }#")),
+                "desk::Positions is not published: it reaches, by desk::Book and desk::Held and desk::positions, the store desk::DB,"
+                        + " which is this team's own:" + product);
         refused(desk.replace("Mapping desk::Held (", "Mapping desk::Held ( desk::Position[old]: Relational { ~mainTable [desk::DB]T"
                 + " symbol: [desk::DB]T.ID }"),
                 "desk::Positions is not published: it reaches, by desk::Book and desk::Held, the store desk::DB, which is this"
@@ -312,6 +364,12 @@ class PublicFileTest {
                 + "$t.QTY * 0.5 : y|$y->sum()])->extend(~[B: r|$r.H > 1])), " + number), "the access point desk::Book.half is not published: its column H is of Float, which"
                         + " Snowflake holds as DECIMAL(38,1), and no column's type says both. Make it a Float there in its function,"
                         + " by ->toFloat()");
+        String month = "month: LH(|#I{desk::Trades.TRADE}#->latest()->extend(~[M: t|today()->firstDayOfMonth()%s])->select(~[M])), ";
+        refused(desk.replace(number, month.formatted("") + number), "the access point desk::Book.month is not published: its"
+                + " column M is of Date, which DuckDB holds as DATE, and no column's type says both. Say that it is a day in its"
+                + " function, by ->cast(@StrictDate)");
+        assertTrue(published(desk.replace(number, month.formatted("->cast(@StrictDate)") + number), "desk::Positions").contains(
+                "(M:StrictDate[1])"));
     }
 
     private static void refused(String project, String message) {

@@ -94,11 +94,6 @@ class LegacyReachbackCensusTest {
             // the mapping" (#44, feature map §14.1) — join-NAME vocabulary
             // exists only on the authored surface (SCAN-1 reclassified)
             "core/src/main/java/com/legend/lineage/ScanRelations.java", 2,
-            // SURFACE CONTRACT (2026-12-29, docs/designs/2026-12-29-teams-use-each-others-models.md): which data
-            // products a data space's mapping names, so that it runs where they are deployed. NAMES the authored text
-            // says, no row and no meaning; a mapping's lifted functions are written when a query first needs them, and
-            // naming the place must not type them
-            "core/src/main/java/com/legend/compiler/spec/DataSpaceContext.java", 1,
             // REGISTRY PLUMBING: declaration, O(1) impl, overlay
             // existence checks across both registries
             "core/src/main/java/com/legend/compiler/element/ModelContext.java", 1,

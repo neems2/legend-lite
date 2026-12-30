@@ -268,21 +268,31 @@ public final class NameResolver {
     /** The names that {@code element}, resolved, writes: of other elements, a function's by its path or its signature's id,
      *  and of the platform's. Whatever resolves a name reads it, so none is missed. */
     public static Set<String> named(PackageableElement element) {
-        Set<String> names = new java.util.LinkedHashSet<>();
-        resolveElement(element, naming(names));
-        return names;
+        return told(element).names();
+    }
+
+    /** The query texts of other languages in {@code element}, whose names only the type-checker reads ({@code
+     *  compiler.spec.SqlIslands}), so that {@link #named(PackageableElement)} does not have them. */
+    public static List<com.legend.protocol.spec.SqlIsland> islands(PackageableElement element) {
+        return told(element).islands();
+    }
+
+    private static Told told(PackageableElement element) {
+        Told told = new Told(new java.util.LinkedHashSet<>(), new ArrayList<>());
+        resolveElement(element, naming(told));
+        return told;
     }
 
     /** {@link #named(PackageableElement)} of an expression, resolved. */
     public static Set<String> named(ValueSpecification expression) {
-        Set<String> names = new java.util.LinkedHashSet<>();
-        resolveVs(expression, naming(names));
-        return names;
+        Told told = new Told(new java.util.LinkedHashSet<>(), new ArrayList<>());
+        resolveVs(expression, naming(told));
+        return told.names();
     }
 
-    private static Scope naming(Set<String> names) {
+    private static Scope naming(Told told) {
         return new Scope(new ImportScope.Builder().build(), NameUniverse.EMPTY, Set.of(), null, false, NameUniverse.EMPTY,
-                names);
+                told);
     }
 
     /** The platform's own type universe (native classes and enums, the
@@ -1793,22 +1803,30 @@ public final class NameResolver {
             Scope scope) {
         com.legend.protocol.Protocol.PDataProduct p = dp.dataProduct();
         List<com.legend.protocol.Protocol.PAccessPointGroup> groups = new java.util.ArrayList<>();
-        boolean changed = false;
+        List<com.legend.protocol.Protocol.PStereotype> its = resolveApplied(p.stereotypes(), scope);
+        List<com.legend.protocol.Protocol.PTaggedValue> tagged = resolveList(p.taggedValues(), (tv, at) ->
+                tv.withProfile(resolveProfile(tv.tag().profile(), at)), scope);
+        boolean changed = its != p.stereotypes() || tagged != p.taggedValues();
         for (com.legend.protocol.Protocol.PAccessPointGroup g : p.accessPointGroups()) {
             List<com.legend.protocol.Protocol.PLakehouseAccessPoint> points = new java.util.ArrayList<>();
             for (com.legend.protocol.Protocol.PLakehouseAccessPoint ap : g.accessPoints()) {
                 LambdaFunction r = resolveLambda(ap.func(), scope);
-                List<com.legend.protocol.Protocol.PStereotype> stereotypes = resolveList(ap.stereotypes(), (st, its) ->
-                        st.withProfile(resolveProfile(st.profile(), its)), scope);
-                boolean its = r != ap.func() || stereotypes != ap.stereotypes();
-                changed |= its;
-                points.add(its ? ap.withNames(stereotypes, r) : ap);
+                List<com.legend.protocol.Protocol.PStereotype> stereotypes = resolveApplied(ap.stereotypes(), scope);
+                boolean other = r != ap.func() || stereotypes != ap.stereotypes();
+                changed |= other;
+                points.add(other ? ap.withNames(stereotypes, r) : ap);
             }
             String mapping = g.mapping() == null ? null : resolveName(g.mapping(), scope);
-            changed |= !java.util.Objects.equals(mapping, g.mapping());
-            groups.add(g.withNames(mapping, points));
+            List<com.legend.protocol.Protocol.PStereotype> of = resolveApplied(g.stereotypes(), scope);
+            changed |= !java.util.Objects.equals(mapping, g.mapping()) || of != g.stereotypes();
+            groups.add(g.withNames(of, mapping, points));
         }
-        return !changed ? dp : new com.legend.model.DataProductDefinition(dp.qualifiedName(), p.withGroups(groups));
+        return !changed ? dp : new com.legend.model.DataProductDefinition(dp.qualifiedName(), p.withNames(its, tagged, groups));
+    }
+
+    private static List<com.legend.protocol.Protocol.PStereotype> resolveApplied(
+            List<com.legend.protocol.Protocol.PStereotype> stereotypes, Scope scope) {
+        return resolveList(stereotypes, (st, its) -> st.withProfile(resolveProfile(st.profile(), its)), scope);
     }
 
     /** A deployment names ingests, connections and stores: each to its full path. */
@@ -1873,10 +1891,13 @@ public final class NameResolver {
             diagrams.add(new com.legend.model.DataSpaceDefinition
                     .Diagram(g.title(), g.description(), d));
         }
+        List<StereotypeApplication> stereotypes = resolveStereotypes(ds.stereotypes(), scope);
+        List<TaggedValue> taggedValues = resolveTaggedValues(ds.taggedValues(), scope);
+        changed |= stereotypes != ds.stereotypes() || taggedValues != ds.taggedValues();
         return changed ? new com.legend.model.DataSpaceDefinition(
                 ds.qualifiedName(), contexts, ds.defaultExecutionContext(),
                 ds.title(), ds.description(), executables, diagrams,
-                ds.supportInfoSource(), ds.elements(), ds.stereotypes()) : ds;
+                ds.supportInfoSource(), ds.elements(), stereotypes, taggedValues) : ds;
     }
 
     private static ConnectionDefinition resolveConnection(
@@ -2147,7 +2168,12 @@ public final class NameResolver {
             case com.legend.protocol.spec.CByteArray b -> b;   // literal
             // an inline SQL island has no Pure names yet: the typer translates it and resolves the result
             // (compiler/spec/SqlIslands)
-            case com.legend.protocol.spec.SqlIsland si -> si;
+            case com.legend.protocol.spec.SqlIsland si -> {
+                if (scope.told() != null) {
+                    scope.told().islands().add(si);
+                }
+                yield si;
+            }
             case com.legend.protocol.spec.GqlIsland gi -> gi;
             // an access point's read: its product's name resolves as any element's (as a store's name in #>{db.t}#),
             // and so do the names in its values
@@ -2479,6 +2505,11 @@ public final class NameResolver {
     // Scope
     // =================================================================
 
+    /** What is read, told where that is asked ({@link NameResolver#named}): every name, and every query text of another
+     *  language. */
+    public record Told(Set<String> names, List<com.legend.protocol.spec.SqlIsland> islands) {
+    }
+
     /**
      * Threaded context for resolution: the user's
      * {@link ImportScope}, the universe of known FQNs, and the set of
@@ -2508,8 +2539,8 @@ public final class NameResolver {
             boolean prelude,
             /** the profiles a stereotype's or tag's name may mean (an element scope's; none in a query's) */
             NameUniverse profileFqns,
-            /** told every name that is read, where that is asked ({@link NameResolver#named}); null elsewhere */
-            @com.legend.base.Nullable Set<String> named) {
+            /** what is told of all that is read ({@link NameResolver#named}); null where nobody asks */
+            @com.legend.base.Nullable Told told) {
 
         public Scope {
             Objects.requireNonNull(imports, "imports");
@@ -2543,13 +2574,13 @@ public final class NameResolver {
             HashSet<String> merged = new HashSet<>(typeParams);
             merged.addAll(params);
             return new Scope(imports, knownFqns, java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(merged)), ownPackage,
-                    prelude, profileFqns, named);
+                    prelude, profileFqns, told);
         }
 
         /** {@code name}, read where a name can be written: told to whoever asks which ones are. */
         private String naming(String name) {
-            if (named != null) {
-                named.add(name);
+            if (told != null) {
+                told.names().add(name);
             }
             return name;
         }

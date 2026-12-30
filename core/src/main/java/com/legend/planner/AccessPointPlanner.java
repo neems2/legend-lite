@@ -195,11 +195,11 @@ public final class AccessPointPlanner {
                         + held.name() + " is of " + pure.get(i).type().typeName() + ", which " + connection.databaseType().name()
                         + " holds as " + PublishedTypes.said(held.type()) + ", and no column's type says both. "
                         + (pure.get(i).type() == Type.Primitive.FLOAT ? "Make it a Float there in its function, by ->toFloat()"
+                                : held.type() == SqlType.Scalar.DATE ? "Say that it is a day in its function, by ->cast(@StrictDate)"
                                 : "Give it another type in its function"), path);
             }
-            columns.add(new PublishedTypes.Written(held.name(), type, PublishedTypes.readAs(pure.get(i).type(), type),
-                    !held.nullable() && pure.get(i).multiplicity().equals(
-                            com.legend.compiler.element.type.Multiplicity.Bounded.ONE)));
+            columns.add(new PublishedTypes.Written(held.name(), type, !held.nullable(), PublishedTypes.readAs(pure.get(i).type(),
+                    type), pure.get(i).multiplicity().equals(com.legend.compiler.element.type.Multiplicity.Bounded.ONE)));
         }
         Set<PublishedColumns.Fact> not = differs(ctx, deployment, dialect, product, point);
         Map<PublishedColumns.Fact, Boolean> facts = new java.util.EnumMap<>(PublishedColumns.Fact.class);
@@ -357,7 +357,7 @@ public final class AccessPointPlanner {
                 throw new MappingResolutionException("the access point " + path + " is here by its columns alone, and the type"
                         + " of " + c.name() + " is none that a published column has: have its team publish it again", path);
             }
-            columns.add(new OutputCol(c.name(), held, !(c.multiplicity() instanceof com.legend.protocol.Multiplicity.Concrete m
+            columns.add(new OutputCol(c.name(), held, !(c.filled() instanceof com.legend.protocol.Multiplicity.Concrete m
                     && m.lowerBound() == 1), OutputCol.Origin.PHYSICAL));
         }
         boolean anyTime = said(path, its, PublishedColumns.Fact.ANY_TIME);
