@@ -23,7 +23,9 @@ import com.legend.compiler.spec.typed.TypedNewInstance;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
 import com.legend.compiler.spec.typed.TypedSerialize;
 import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.compiler.spec.typed.TypedSubst;
 import com.legend.compiler.spec.typed.TypedVariable;
+import com.legend.compiler.spec.typed.VarUse;
 import com.legend.error.CatalogFeature;
 import com.legend.error.NotImplementedException;
 import com.legend.resolver.SourceQueries.Cannot;
@@ -34,6 +36,7 @@ import com.legend.resolver.SourceQueries.Plain;
 import com.legend.resolver.SourceQueries.Val;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -392,16 +395,23 @@ final class SourceTrees {
         // a property of many holds a list, whatever its line gives
         Multiplicity as = !isStated(t) && property != null ? property.multiplicity()
                 : SourceQueries.base(value).info().multiplicity();
+        if (SourceQueries.madeIn(SourceQueries.base(value)) instanceof SourceQueries.Made each) {
+            if (under != null || t.rules() != null && !t.rules().isEmpty()) {
+                throw new Cannot(CatalogFeature.M2M_TARGET_INSTANTIATION, "the rules of the object that the line of '"
+                        + t.property() + "' makes");
+            }
+            return made(t, key, v, value, each, as);
+        }
+        if (SourceQueries.makes(SourceQueries.base(value))) {
+            throw new Cannot(CatalogFeature.M2M_TARGET_INSTANTIATION, "the object that the line of '" + t.property()
+                    + "' builds");
+        }
         if (value instanceof Mapped own) {
             Mapped m = own.seen(queries.apart(own.base()));
             return written(key, v, m, t.valueClass() != null ? t.valueClass() : m.set().classFqn(),
                     tree(t.children().isEmpty() ? values(m.set()) : t.children(), m, under, t.rules()), t.place(), as);
         }
         TypedSpec n = SourceQueries.base(value);
-        if (Pipelines.unwrapToOne(n) instanceof TypedNewInstance) {
-            throw new Cannot(CatalogFeature.M2M_TARGET_INSTANTIATION, "the object that the line of '" + t.property()
-                    + "' builds");
-        }
         if (Type.asClassType(n.info().type()) instanceof Type.ClassType) {
             return written(key, v, value, t.valueClass(), tree(t.children(), value, null, t.rules()), t.place(), as);
         }
@@ -409,6 +419,61 @@ final class SourceTrees {
             throw new Cannot("a tree below a value of no class");
         }
         return written(key, v, new Plain(ofNone(n)), t.valueClass(), new Tree(List.of(), t.rules()), t.place(), as);
+    }
+
+    /** {@code t}, the node of the objects a line makes in place, {@code each}: one of each object they are made of,
+     *  holding what it was given, read through the set that maps from its class where {@code value} is seen through
+     *  one, and as it is where no set maps its class. */
+    private TypedGraphTree made(TypedGraphTree t, String key, TypedVariable v, Val value, SourceQueries.Made each,
+            Multiplicity as) {
+        TypedSpec objects = v;
+        TypedVariable x = v;
+        TypedSpec made = each.made();
+        TypedSpec where = each.where();
+        if (each.objects() != null) {
+            if (VarUse.reads(made, v.name()) || where != null && VarUse.reads(where, v.name())) {
+                // a list's own node reads the list's objects alone
+                throw new Cannot(CatalogFeature.M2M_TARGET_INSTANTIATION, "the objects that the line of '"
+                        + t.property() + "' makes of a list and of the list's owner together");
+            }
+            objects = each.objects();
+            x = new TypedVariable(Objects.requireNonNull(each.x()), ExprType.one(objects.info().type()));
+        } else if (where != null) {
+            x = new TypedVariable(queries.unused(), v.info());
+            made = TypedSubst.apply(made, Map.of(v.name(), x));
+            where = TypedSubst.apply(where, Map.of(v.name(), x));
+        }
+        if (where != null) {
+            objects = new TypedFilter(objects, over(x, where), new ExprType(objects.info().type(),
+                    each.objects() == null ? Multiplicity.Bounded.ZERO_ONE : Multiplicity.Bounded.ZERO_MANY),
+                    each.objects() == null ? TypedFilter.Stamp.OF_A_SET : TypedFilter.Stamp.NONE);
+        }
+        objects = queries.apart(objects);
+        if (x != v) {
+            queries.isOneOf(x, objects);
+        }
+        List<TypedGraphTree> kids = new ArrayList<>();
+        String cls = t.valueClass();
+        if (value instanceof Mapped own) {
+            Mapped one = own.seen(made);
+            cls = cls != null ? cls : own.set().classFqn();
+            for (TypedGraphTree c : t.children().isEmpty() ? values(own.set()) : t.children()) {
+                List<TypedSpec> at = isStated(c) ? List.of() : queries.passed(own.set(), own.at(), c.property());
+                kids.add(held(c, x, property(c, one, at), own.set().classFqn(), at, null));
+            }
+        } else {
+            String of = ((Type.ClassType) Objects.requireNonNull(Type.asClassType(made.info().type()))).fqn();
+            Plain one = new Plain(made);
+            for (TypedGraphTree c : t.children()) {
+                ClassSources.Derived computed = sources.derived(of, c.property(), c.args().size());
+                Property declared = computed != null ? null
+                        : sources.ctx().findProperty(of, c.property()).orElseThrow();
+                kids.add(held(c, x, declared == null ? derived(Objects.requireNonNull(computed), c, one)
+                        : queries.madeWith(one, new TypedPropertyAccess(made, c.property(),
+                                new ExprType(declared.type(), declared.multiplicity()))), of, List.of(), null));
+            }
+        }
+        return written(key, v, new Plain(objects), cls, new Tree(kids, null), t.place(), as);
     }
 
     /** What the node {@code t} holds, of {@code of}, one object of its set's; where it names no date, at {@code passed},

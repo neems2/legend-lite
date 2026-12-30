@@ -1,0 +1,133 @@
+# An object made in a mapping's line (2026-12-30)
+
+**Signed off:** the user, 2026-12-30: "Okay your recommendations for both" (asked: "do you sign off the `^Class`
+design page, and should a made object whose class has no mapping at all be handed on as it is (my recommendation) or
+refused as Pure does?").
+
+**In one line:** `^Class(…)` in a line of a mapping written in Pure is read as Pure reads it: the object is handed to the
+set that maps from its class, and that set reads what the object was given. Lite never builds the object: the database
+works out its values.
+
+    *t::Person: Pure { ~src s::Row   id: $src.id,   firm: ^s::RawFirm(name = $src.firmName, city = $src.city) }
+    *t::Firm:   Pure { ~src s::RawFirm   name: $src.name,   city: $src.city->toUpper() }
+
+## The problem
+
+The user, 2026-12-29: "the big chunky important use cases are still in Pure and cannot move to engine bc it doesn't
+support ^Class". Lite refuses it too: every fetch of a made object is refused by name.
+
+Measured on `main` (655488251f), from a JSON document, against legend-pure 5.99.0 and legend-engine 4.145.0
+(`model-to-model/step-8/ANSWERS.md`):
+
+| | Pure | Legend-engine | Lite today | The trial |
+|---|---|---|---|---|
+| 19 ways to make an object in a line | 17 right; 2 mappings it refuses | 10 right, 4 wrong with no error, 4 fail inside | 2 | 18 |
+| Upstream's own 8 mappings that do it (legend-engine's Pure sources) | | | 1 | 5 |
+
+Legend-engine's wrong answers: a value inside the object worked out with an operator keeps its first operand
+(`^O(n = $src.first + ' ' + $src.last)` gives `Ann` for `Ann Lee`), with no error.
+
+## What is right: Pure's answers
+
+How Pure does it (`inMemory.pure`): it runs the line, which makes a real object; finds the set the property points to;
+checks the object is of the class that set maps from; and feeds the object in as that set's source.
+
+1. **A made object is handed on like any object a line gives:** to the set of the property's class that maps from the
+   made object's class. `$src.name` in that set is the value `name = …` was given.
+2. **One for each.** `$src.orders->map(o | ^Item(…))` makes one an order, in the list's order; `[^A(…), ^A(…)]` makes
+   them in the order written; `if(c, |^A(…), |[])` makes none where `c` is false.
+3. **Objects inside it** are handed on in turn, made ones and the source's own alike.
+4. **A function of the project that makes the object** is the object written in the line.
+5. **A copy,** `^$x(city = 'moved')`, is `$x` with those values in place of its own.
+6. **A made object whose class no set maps from is refused,** as Pure refuses the mapping, where the property's class
+   has a set. The message names the fix: a set for the property's class that maps from the made object's class.
+
+**One answer is not Pure's, by the user's choice (2026-12-30):** a made object of the property's own class, where
+that class has no set at all, is handed on as it is, with the values it was given. Lite hands on a source's own
+object of a class with no set that way today (legend-engine answers it too; Pure refuses the mapping), and a made
+object gets the same. A register row.
+
+## The approach
+
+The user's two constraints (2026-12-29): "reuse all the stuff we have for Mapping Normalizer and not reinvent new
+concepts or mechanisms - and make sure everything gets pushed down to database".
+
+**One form.** Every way to make objects in a line is read as one thing: *for each of some objects, an object made of
+it.*
+
+| The line | For each of | The object |
+|---|---|---|
+| `^A(…)` | the row | `^A(…)` |
+| `if(c, \|^A(…), \|[])` | the row, where `c` | `^A(…)` |
+| `if(c, \|^A(p = x), \|^A(p = y))` | the row | `^A(p = if(c, \|x, \|y))` |
+| `$src.orders->map(o \| ^A(…))` | the orders | `^A(…)` |
+| `[^A(p = x), ^A(p = y)]` | the places 1 and 2 | `^A(p = …)` by its place |
+| a function that returns one of these | as its body | |
+
+- **Nothing new.** That form is the one the normalizer already gives every set (for each object of its source, an
+  object made of its lines), and the rewrite already has the notion that reads it: objects seen through a set
+  (`SourceQueries.Mapped`). A made object is given to its set as any object a line gives is. No kind of node, no
+  second reader, no new SQL form.
+- **A read of the object's property is the value it was given.** `^A(n = e).n` is `e`, as lite has it today for a
+  value read at once. So `firm.city` above is `upper(CITY)` in the query's own SELECT.
+- **Nothing is built.** The object is never a value in the database: only its values are. Fetched, its JSON is put
+  together by the database as any fetch's is: no join, no query of its own, nothing in Java.
+- **One place.** One function turns a line into the form, and one branch of the fetch's tree builder reads it. The
+  trial had a branch a shape; the build does not.
+
+## The build, in two parts
+
+1. **What the trial shows** (80 lines in `SourceQueries` and `SourceTrees`, on today's `main`): the first, second and
+   fourth rows of the table, objects inside objects, a source's object held, a function, a copy, values worked out. 18 of
+   the 19 shapes, 5 of upstream's 8. Of the features' 188 questions two more are right (174 to 176), and no other answer
+   moves.
+2. **What the trial does not show, each tried before it is built:**
+   - an `if` that makes an object on both sides (legend-engine's own test `canHandleNilInNewInComplexProperty`);
+   - a list of made objects written out (legend-engine answers it; upstream's tests use it);
+   - a function's list of made objects read through a lambda inside a line: an internal error in lite today, in a
+     mapping only (the same code answers in a plain query);
+   - an object made only for some rows, over tables (from JSON it answers).
+
+   If one of these turns out to need something new, it comes back to the user before it is built.
+
+## Where lite will differ from legend-engine
+
+| | Pure | Legend-engine | Lite |
+|---|---|---|---|
+| A value inside the object worked out with an operator | the value | its first operand, no error | Pure's, in every edition (the user, 2026-12-30: "Yes we should fix wrong answers like #2"). A register row |
+| A made object that holds a source's object; a copy; a set whose line reads a made object | the answer | fails inside | Pure's. A register row |
+| A made object of a class no set maps from, where the property's class has a set | refuses the mapping | fails when it runs | refuses the mapping, as Pure |
+| A made object of the property's class, where that class has no set at all | refuses the mapping | fails inside | the object as it was made, as a source's own object of such a class is handed on today (the user, 2026-12-30). A register row |
+| A made object of a subclass of the class its set maps from | refuses the mapping | the object | the rule a source's object has today (the register's `m2m-narrowing-refused`): Pure's on the `pure` edition, else the object |
+
+## Not in it
+
+- A function that calls itself to build objects to any depth: refused by name, as such a function is today.
+- `^` of a class with type parameters (`Pair`, `List`); a checked fetch's rules on a made object.
+- A mapping written in the query (`Row.all()->map(r | ^Person(…))`): later, by the user's word of 2026-12-29.
+- The five other kinds of line lite refuses and Pure answers: their own piece. `fold`, `match` on a value and an
+  enumeration's value by its name are each a case the rewrite of `$src` does not pass through yet; `at()` needs the
+  list's order (the rest of step 2d); a function that calls itself cannot be written as one statement, and stays refused.
+
+## Done when
+
+- The 19 shapes answer as Pure does (17), or are refused as Pure refuses them (2). Upstream's 8 answer. From JSON and
+  from tables, fetched and as columns, on DuckDB; on H2 and SQLite as far as their lists go. Each is a recorded answer.
+- Legend-engine's test `canHandleNilInNewInComplexProperty` passes.
+- Nothing `main` answers right is lost, and no SQL size pin rises. Every guard and pin is measured before the first
+  push (the lesson of the `&&` fix).
+
+## Built, 2026-12-30
+
+Part 1, and the first shape of part 2 (an `if` that makes an object on both sides: it is one more line of the one
+function, and needed nothing new). `SourceQueries.madeIn` reads a line as the form; `SourceTrees.made` is the tree
+builder's one branch. 116 recorded questions (`core/src/test/resources/worked-answers/mapped-made.txt`): 30 ways, from
+JSON and from tables, fetched and as columns. `main` refused 102 of them; 13 are refused now, each by name:
+
+- an object made only for some rows **of a table**, fetched (from JSON it answers, and as columns from both);
+- one for each of a list whose values also read the list's owner, fetched (as columns it answers);
+- a list of made objects written out, fetched;
+- a checked fetch of a made object (its rules: not in this design);
+- a made object of a class that no set of the property's class maps from: the mapping does not compile, as in Pure.
+
+The first three are part 2's, each still to be tried before it is built.

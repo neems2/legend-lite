@@ -116,7 +116,7 @@ steps keep their numbers, which other pages cite; this is the order they are don
 | Dated classes | yes | in part: step 6 | not asked |
 | A checked fetch: broken rules | yes | yes | yes (a child's rules with step 2c) |
 | A checked fetch: the source record | yes (with step 3) | yes (with step 3) | yes (with step 3) |
-| An object made in a line, `^Firm(…)`, when it is fetched | no: step 8 | no: step 8 | no: step 8 |
+| An object made in a line, `^Firm(…)`, when it is fetched | yes (with step 8's first part), but one made only for some rows | yes (with step 8's first part) | yes (with step 8's first part) |
 | One list filled by several lines; one object for each item of a list (`name*:`); two sources merged into one object | no: step 4 | no: step 4 | no: step 4 |
 | Subtypes: `instanceOf`, `match`, a cast | no: step 5 | no: step 5 | no: step 5 |
 | `Firm.all().people->…`, where `people` are mapped objects, as the query's rows | no: step 7 | no: step 7 | no: step 7 |
@@ -133,13 +133,14 @@ nearly all.
 | **Step 2b: #727, measured again on its merge with `main` of 2026-12-29** | **86** | **86** | **44** | **232** | **44** |
 | **Step 2c: built on `claude/sleepy-cray-7wgmr2`, measured 2026-12-29** | **86** | **86** | **80** | 232 | 44 |
 | **Step 3: built on `claude/sleepy-cray-7wgmr2`, measured 2026-12-30** | 86 | 86 | 80 | 232 | **75** |
+| **Step 8, `^Class`: built on `claude/sleepy-cray-7wgmr2`, measured 2026-12-30** | **88** (87 on `main` that day) | **88** (87) | 81: the one recorded answer that turned | not measured again | **76** |
 
 What each later step adds, in the order they are done:
 
 | Step | Legend-engine's own model to model tests (of 231) | And |
 |---|---|---|
 | 2d | | its JSON column tests: 33 of 156 before it, 58 with its first piece built and the tests' data read (2026-12-29, on `main`), **67 with its second** (rows of a relation function, 2026-12-30), 85 if all of the step's own answer (`model-to-model/step-2d/PLAN.md`) |
-| 8 | 2 | the features' questions about an object made in a line |
+| 8 | **1, measured 2026-12-30** (2 were planned): its own test of an `if` that makes an object on both sides | the features' questions about an object made in a line: 2, both right now |
 | 3 | **31, measured 2026-12-30** (36 were planned); 5 more when the source's own rules are worked out | |
 | 5 | about 12 | 40 of its JSON column tests wait for it (counted 2026-12-30: `match` 14, `typeName` 12, a subclass's property 14) |
 | 4 | about 9 | with step 8, 3 features from tables and 5 from JSON |
@@ -349,17 +350,22 @@ project on Pure.
 **Gives, first:** a line that makes an object, `firm: ^Firm(name = $src.firmName)`, answered when the object is fetched as it is when
 it is read as columns.
 
-- **Today:** read as columns it works; fetched, it is refused by name (`SourceTrees`: "the object that the line of 'firm' builds").
-- **The right answer is known,** and legend-engine does not have it. 19 ways to make an object in a line were asked of
+- **Built, 2026-12-30** (`claude/sleepy-cray-7wgmr2`; the design, signed by the user that day:
+  `docs/designs/2026-12-30-an-object-made-in-a-line.md`). A made object is handed to the set that maps from its class,
+  and that set reads what the object was given; nothing is built, the database works out its values. One function reads
+  a line as "for each of some objects, an object made of it" (`SourceQueries.madeIn`), and one branch of the fetch's
+  tree builder writes it (`SourceTrees.made`).
+- **Measured:** 116 recorded questions (`worked-answers/mapped-made`: 30 ways, from JSON and from tables, fetched and
+  as columns): `main` refused 102, 13 are refused now, each by name, and no answer `main` gave moved. Four recorded
+  refusals elsewhere turned into right answers. Legend-engine's own tests: 75 to 76, none lost.
+- **Left of it, each tried before it is built:** fetched, an object made only for some rows of a table (from JSON it
+  answers); a list of made objects written out; one for each of a list whose values also read the list's owner. A
+  checked fetch of a made object waits for the rules (row 7 of the order).
+- **The right answer was known,** and legend-engine does not have it. 19 ways to make an object in a line were asked of
   legend-pure, legend-engine and lite (`model-to-model/step-8/ANSWERS.md`, 2026-12-29, with 23 other shapes): Pure answers 17 and
   refuses 2 when the mapping is compiled; legend-engine has 10 right, gives a wrong value with no error for 4 (a value inside the
   object worked out with an operator keeps its first operand: `Ann` for `Ann Lee`), fails inside on 4 (a made object holding a
-  source's object, a copy, a set whose line reads a made object, a class no set maps) and answers 1 that Pure refuses; lite
-  answers 2 and refuses 17 by name.
-- **The design is drafted, not signed:** `model-to-model/step-8/DESIGN-DRAFT.md`. A made object is a set written
-  in place: it is given to its set as any object a line gives is, and written in a fetch's tree as the row's own object is. A trial
-  of 80 lines (`model-to-model/step-8/spike.patch`, on #727's code) answers 18 of the 19 fetched from JSON, 5 of 6 over tables, and
-  moves no other answer of the features' 188. Two questions for the user are at its end.
+  source's object, a copy, a set whose line reads a made object, a class no set maps) and answers 1 that Pure refuses.
 - **It should fit what is there:** a set written in Pure is held as a `^Target(…)` already (`ClassSources.PureSet.ctor`), so an object
   made in a line is the kind of thing a set's own object is. The design page says whether that holds for an object of a class with no
   set, an object inside an object, and a list of them (`$src.items->map(i | ^Item(…))`).

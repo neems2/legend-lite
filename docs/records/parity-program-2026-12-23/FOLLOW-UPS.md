@@ -468,6 +468,21 @@ property with no line, which Pure's own `T.all()` takes from its source as it do
 `null`, or refuses), and whatever else legend-pure's own reference and executor (`core/store/m2m/inMemory.pure`) allow, still
 to be read through for it.
 
+### What is left of an object made in a line (step 8)
+
+Each is refused by name, and recorded so (`worked-answers/mapped-made`). Each is tried before it is built; one that
+needs something new goes back to the user (the design, `docs/designs/2026-12-30-an-object-made-in-a-line.md`).
+
+- **An object made only for some rows of a table, fetched:** `o: if($src.age->isEmpty(), |[], |^O(n = $src.first))`. From
+  JSON it answers, and as columns from both. Over tables the fetch's node is the row's own object kept where a
+  condition holds, which a fetch does not write yet (`GraphValues.inPlace`).
+- **A list of made objects written out, fetched:** `l: [^O(n = $src.first), ^O(n = $src.last)]`. Read as columns it
+  answers one row with the list in a cell (`[1, [Ann, Lee]]`), on `main` too, where a list of a class's objects gives a
+  row for each: to be looked at with it.
+- **One for each of a list, from values of the list's owner too, fetched:** `l: $src.orders->map(x|^O(n = $src.first +
+  ':' + $x.item))`. As columns it answers. A list's node reads the list's objects alone.
+- **A checked fetch of a made object:** its rules, with the rules' own piece.
+
 ## 5. Typed objects in place of JSON text
 
 The user, 2026-12-24: "we want to see if makes sense to return typed objects from the database like structs instead of

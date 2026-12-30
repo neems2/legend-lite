@@ -1086,3 +1086,16 @@ WorkedAnswersTest#answers[#3946]	measured 2026-12-30 (a new test): mapped-checke
 WorkedAnswersTest#answers[#3947]	measured 2026-12-30 (a new test): mapped-checked: listruleC/q answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
 BindingMappingIntegrationTest#readsItsLists	measured 2026-12-29 (a new test): a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 BindingMappingIntegrationTest#aPropertyDeclaredAgainIsTheSubclasss	measured 2026-12-29 (it answers on DuckDB, where it was refused): a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+WorkedAnswersTest#answers[#3996]	measured 2026-12-30 (a new test): mapped-made: EachJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+WorkedAnswersTest#answers[#3997]	measured 2026-12-30 (a new test): mapped-made: EachJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
+WorkedAnswersTest#answers[#4000]	measured 2026-12-30 (a new test): mapped-made: EachNoSetJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4001]	measured 2026-12-30 (a new test): mapped-made: EachNoSetJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4005]	measured 2026-12-30 (a new test): mapped-made: EachOfBothJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4008]	measured 2026-12-30 (a new test): mapped-made: EachForSomeJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+WorkedAnswersTest#answers[#4009]	measured 2026-12-30 (a new test): mapped-made: EachForSomeJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+WorkedAnswersTest#answers[#4020]	measured 2026-12-30 (a new test): mapped-made: HoldsListJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4021]	measured 2026-12-30 (a new test): mapped-made: HoldsListJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4056]	measured 2026-12-30 (a new test): mapped-made: NumberJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+WorkedAnswersTest#answers[#4057]	measured 2026-12-30 (a new test): mapped-made: NumberJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+WorkedAnswersTest#answers[#4060]	measured 2026-12-30 (a new test): mapped-made: ListInsideJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+WorkedAnswersTest#answers[#4061]	measured 2026-12-30 (a new test): mapped-made: ListInsideJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
