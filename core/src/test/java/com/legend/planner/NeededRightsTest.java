@@ -232,7 +232,7 @@ class NeededRightsTest {
                 .DEFAULT));
         for (String on : List.of(SERVER, ACCOUNT)) {
             ModelContext model = model("", "", on);
-            for (DeploymentCommand command : List.of(new DeploymentCommand.Load("desk::Trades", Map.of("TRADE", file), Set.of(), null,
+            for (DeploymentCommand command : List.of(new DeploymentCommand.Load("desk::Trades", Map.of("TRADE", List.of(file)), Map.of(), Set.of(), null,
                     null), new DeploymentCommand.Refresh("desk::Views", Set.of(), null, DeploymentCommand.AtItsBarrier.REFUSED))) {
                 String plan = PlanJson.write(DeploymentCommand.plan(model, "desk::On", command));
                 assertFalse(Pattern.compile("(?i)\\b(GRANT|REVOKE|DEFAULT PRIVILEGES|OWNERSHIP|OWNER TO)\\b").matcher(plan).find(),

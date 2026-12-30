@@ -61,7 +61,7 @@ public record LoadSteps(List<ExecutionPlan.LoadStep> steps, Map<String, String> 
 
     private static List<ExecutionPlan.Site> sites(List<com.legend.sql.dialect.RaiseSite> written) {
         return written.stream().map(w -> new ExecutionPlan.Site(w.n(), w.kind(),
-                w.operands().stream().map(com.legend.executionplan.Operand::of).toList())).toList();
+                com.legend.executionplan.Operand.all(w.operands(), w.among()))).toList();
     }
 
     /** {@code file} read into the table {@code staging} makes for it: by its database's own reader from a copy the

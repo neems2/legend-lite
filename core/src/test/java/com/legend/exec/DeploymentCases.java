@@ -195,8 +195,13 @@ abstract class DeploymentCases {
                     : Base64.getDecoder().decode(file.getString("base64"))), DataRef.Csv.DEFAULT);
             handed.put(ref.digest(), !file.has("handed") ? in.resolve(ref.name())
                     : Files.writeString(in.resolve("handed"), file.getString("handed")));
-            all.add(Map.of("dataset", file.getString("dataset"), "name", ref.name(), "size", ref.size(), "digest",
-                    ref.digest()));
+            Map<String, Object> its = new LinkedHashMap<>(Map.of("dataset", file.getString("dataset"), "name", ref.name(), "size",
+                    ref.size(), "digest", ref.digest()));
+            String line = DataStores.firstLine(in.resolve(ref.name()));
+            if (line != null) {
+                its.put("firstLine", line);
+            }
+            all.add(its);
         }
         said.put("files", all);
         return said;

@@ -521,7 +521,7 @@ class HistoryPlannerTest {
         refused.put("{latest | $latest->filter(r|$r.ingest_completed_ts_utc < now())->size() == 0}",
                 "the barrier of t::Views reads the clock");
         refused.put("{latest | $latest->filter(r|$r.batch_attributes->get('day')->to(@StrictDate) == today())->size() == 1}",
-                "A day it waits for is one they say (--attributes)");
+                "A day it waits for is one they say (attributes)");
         refused.put("{latest | #I{t::Trades.TRADES}#->size() == $latest->size()}", "reads the table 'TRADES' of t::Trades");
         refused.put("{latest | true}", "is not asked by one statement of the batches it is given");
         refused.forEach((barrier, words) -> {
@@ -535,7 +535,7 @@ class HistoryPlannerTest {
         assertTrue(String.valueOf(assertThrows(RuntimeException.class, () -> model(appended(TRADES).replace(" [",
                 " barrier={latest | $latest->size() == 1} ["), "t::Trades", "t::File")).getMessage()).contains(
                         "has a barrier, and no materialized view that waits for it"));
-        assertEquals("a refresh of t::Views was told to ignore its barrier (--ignore-barrier), and it has none",
+        assertEquals("a refresh of t::Views was told to ignore its barrier, and it has none",
                 assertThrows(IllegalArgumentException.class, () -> HistoryPlanner.refresh(model(feeds.formatted(""),
                         "t::Trades, t::Views", "t::File"), "t::D", "t::Views", Set.of(), null,
                         DeploymentCommand.AtItsBarrier.IGNORES)).getMessage());
@@ -699,23 +699,23 @@ class HistoryPlannerTest {
     void aFormatThatSaysNothingOfItsLayoutHasNoHeaderAndNoQuote() {
         Map<String, DatasetFile> files = Map.of("TRADES", file("a.csv", "a"));
         for (String on : KEEPING) {
-            String plain = PlanJson.write(HistoryPlanner.load(model(snapshots(TRADES), "t::Trades", on), "t::D", "t::Trades",
+            String plain = PlanJson.write(planned(model(snapshots(TRADES), "t::Trades", on), "t::D", "t::Trades",
                     files, Set.of(), null));
             assertTrue(plain.contains("\"format\":{\"_type\":\"csv\",\"delimiter\":\",\",\"header\":false}"), plain);
             assertEquals(plain, PlanJson.write(PlanJson.read(plain)));
             for (String said : List.of("CSV(fieldDelimiter=',')", "CSV(fieldDelimiter=',', recordDelimiter='\\n',"
                     + " headerRowsToSkipCount=0, parseHeader=false, replaceInvalidCharacters=false)")) {
-                assertEquals(plain, PlanJson.write(HistoryPlanner.load(model(snapshots(TRADES).replace("CSV", said), "t::Trades",
+                assertEquals(plain, PlanJson.write(planned(model(snapshots(TRADES).replace("CSV", said), "t::Trades",
                         on), "t::D", "t::Trades", files, Set.of(), null)), said);
             }
-            String headed = PlanJson.write(HistoryPlanner.load(model(snapshots(TRADES).replace("CSV", "CSV(parseHeader=true,"
+            String headed = PlanJson.write(planned(model(snapshots(TRADES).replace("CSV", "CSV(parseHeader=true,"
                     + " quoteCharacter='\"')"), "t::Trades", on), "t::D", "t::Trades", files, Set.of(), null));
             assertTrue(headed.contains("\"format\":{\"_type\":\"csv\",\"delimiter\":\",\",\"quote\":\"\\\"\",\"header\":true}"),
                     headed);
-            assertEquals(headed, PlanJson.write(HistoryPlanner.load(model(snapshots(TRADES).replace("CSV", "CSV(fieldDelimiter=',',"
+            assertEquals(headed, PlanJson.write(planned(model(snapshots(TRADES).replace("CSV", "CSV(fieldDelimiter=',',"
                     + " recordDelimiter='\\n', headerRowsToSkipCount=1, parseHeader=true, quoteCharacter='\"', escapeCharacter='\"')"),
                     "t::Trades", on), "t::D", "t::Trades", files, Set.of(), null)));
-            String bars = PlanJson.write(HistoryPlanner.load(model(snapshots(TRADES).replace("CSV", "CSV(fieldDelimiter='|')"),
+            String bars = PlanJson.write(planned(model(snapshots(TRADES).replace("CSV", "CSV(fieldDelimiter='|')"),
                     "t::Trades", on), "t::D", "t::Trades", files, Set.of(), null));
             assertTrue(bars.contains("\"format\":{\"_type\":\"csv\",\"delimiter\":\"|\",\"header\":false}"), bars);
             assertEquals(bars, PlanJson.write(PlanJson.read(bars)));
@@ -723,13 +723,23 @@ class HistoryPlannerTest {
                 // its reader reads no escape character: whatAFormatOfALayoutCannotSayIsRefusedByName
                 continue;
             }
-            String escaped = PlanJson.write(HistoryPlanner.load(model(snapshots(TRADES).replace("CSV", "CSV(quoteCharacter='\\'',"
+            String escaped = PlanJson.write(planned(model(snapshots(TRADES).replace("CSV", "CSV(quoteCharacter='\\'',"
                     + " escapeCharacter='\\\\', headerRowsToSkipCount=1)"), "t::Trades", on), "t::D", "t::Trades", files, Set.of(),
                     null));
             assertTrue(escaped.contains("\"delimiter\":\",\",\"quote\":\"'\",\"escape\":\"\\\\\",\"header\":false,\"skipped\":1}"),
                     escaped);
             assertEquals(escaped, PlanJson.write(PlanJson.read(escaped)));
         }
+    }
+
+    /** The plan that lands one file for each dataset. */
+    private static ExecutionPlan planned(ModelContext ctx, String deployment, String ingest, Map<String, DatasetFile> files,
+            Set<String> mayBeEmpty, @com.legend.base.Nullable String request) {
+        return HistoryPlanner.load(ctx, deployment, ingest, each(files), Map.of(), mayBeEmpty, request);
+    }
+
+    private static Map<String, List<DatasetFile>> each(Map<String, DatasetFile> files) {
+        return files.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, f -> List.of(f.getValue())));
     }
 
     private static DatasetFile file(String name, String digest) {
@@ -819,7 +829,7 @@ class HistoryPlannerTest {
         ModelContext ctx = model(appended(TRADES).replace("<CSV>", "<JSON>"), "t::Trades", "t::File");
         refusedLoad(ctx, "t::Trades", Map.of("TRADES", handed("a.parquet", "a", DataRef.Parquet.PARQUET)), null,
                 "the file a.parquet is Parquet: its ingest's files are JSON ones");
-        ExecutionPlan plan = HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", file("a", "a")), Set.of(), null);
+        ExecutionPlan plan = planned(ctx, "t::D", "t::Trades", Map.of("TRADES", file("a", "a")), Set.of(), null);
         assertTrue(PlanJson.write(plan).contains("\"format\":{\"_type\":\"csv\",\"delimiter\":\"\\u0001\",\"header\":false}"),
                 "the file's bytes are sent as lines of one value");
     }
@@ -847,7 +857,7 @@ class HistoryPlannerTest {
                             + " them is replaced");
         }
         for (DatasetFile file : List.of(handed("a.parquet", "a", DataRef.Parquet.PARQUET), file("a", "a"))) {
-            ExecutionPlan plan = HistoryPlanner.load(model(appended(TRADES).replace("<CSV>", "<Parquet>"), "t::Trades",
+            ExecutionPlan plan = planned(model(appended(TRADES).replace("<CSV>", "<Parquet>"), "t::Trades",
                     "t::File"), "t::D", "t::Trades", Map.of("TRADES", file), Set.of(), null);
             assertTrue(PlanJson.write(plan).contains("\"format\":{\"_type\":\"parquet\"}"), "the file is read as its ingest"
                     + " says, whatever its reference calls it");
@@ -861,7 +871,7 @@ class HistoryPlannerTest {
 
     private static void refusedLoad(ModelContext ctx, String ingest, Map<String, DatasetFile> files, Set<String> mayBeEmpty,
             String request, String words) {
-        String said = String.valueOf(assertThrows(IllegalArgumentException.class, () -> HistoryPlanner.load(ctx, "t::D",
+        String said = String.valueOf(assertThrows(IllegalArgumentException.class, () -> planned(ctx, "t::D",
                 ingest, files, mayBeEmpty, request)).getMessage());
         assertTrue(said.contains(words), words + " in: " + said);
     }
@@ -872,7 +882,7 @@ class HistoryPlannerTest {
         DatasetFile a = file("a.csv", "a");
         Map<String, DatasetFile> both = Map.of("TRADES", a, "NOTES", file("b.csv", "b"));
         refusedLoad(ctx, "t::Trades", Map.of("TRADES", a), null,
-                "one file for each dataset the deployment t::D lands of it, [TRADES, NOTES], and was given [TRADES]");
+                "a file, or more, for each dataset the deployment t::D lands of it, [TRADES, NOTES], and was given [TRADES]");
         refusedLoad(ctx, "t::Other", both, null, "the deployment t::D lands no dataset of t::Other");
         refusedLoad(ctx, "t::Trades", both, Set.of("NOTE"), null, "a load of t::Trades lands [TRADES, NOTES], and was told"
                 + " that [NOTE] may be empty");
@@ -880,6 +890,14 @@ class HistoryPlannerTest {
         refusedLoad(ctx, "t::Trades", both, "x".repeat(65), "a load's request id is 1 to 64 characters");
         refusedLoad(ctx, "t::Trades", Map.of("TRADES", a, "NOTES", handed("b.parquet", "b", DataRef.Parquet.PARQUET)), null,
                 "the file b.parquet is Parquet");
+        Map<String, List<DatasetFile>> three = Map.of("TRADES", List.of(a, file("c.csv", "c"), file("d.csv", "d")));
+        ModelContext one = model(appended(TRADES), "t::Trades", "t::Billed");
+        assertEquals("a load was given 3 files of TRADES, which lite does not land together on a BigQuery database yet: give it"
+                + " one", assertThrows(IllegalArgumentException.class, () -> HistoryPlanner.load(one, "t::D", "t::Trades", three,
+                        Map.of(), Set.of(), null)).getMessage());
+        assertEquals("a load of t::Trades lands [TRADES], and was told how many rows [NOTES] have", assertThrows(
+                IllegalArgumentException.class, () -> HistoryPlanner.load(one, "t::D", "t::Trades", each(Map.of("TRADES", a)),
+                        Map.of("NOTES", 3L), Set.of(), null)).getMessage());
         ModelContext parquet = model(appended(TRADES).replace("<CSV>", "<Parquet>"), "t::Trades", "t::File");
         refusedLoad(parquet, "t::Trades", Map.of("TRADES", new DatasetFile.Handed(new DataRef(DataRef.Namespace.HOST, "p.parquet",
                 "a".repeat(64), 0, DataRef.Csv.DEFAULT))), Set.of("TRADES"), null, "the file 'p.parquet' is not a whole Parquet"
@@ -890,6 +908,33 @@ class HistoryPlannerTest {
         refusedLoad(live, "t::Trades", Map.of("TRADES", a), null, "the deployment t::D has no history target");
     }
 
+    /** A delivery's id is made of all its files, in whatever order they are given, and one file's is what it was. */
+    @Test
+    void severalFilesMakeOneId() {
+        DatasetFile a = file("a.csv", "a");
+        DatasetFile b = file("b.csv", "b");
+        for (String on : KEEPING) {
+            ModelContext ctx = model(snapshots(TRADES), "t::Trades", on);
+            if (on.equals("t::Billed")) {
+                assertEquals("a load was given 2 files of TRADES, which lite does not land together on a BigQuery database yet:"
+                        + " give it one", assertThrows(IllegalArgumentException.class, () -> HistoryPlanner.load(ctx, "t::D",
+                                "t::Trades", Map.of("TRADES", List.of(a, b)), Map.of(), Set.of(), null)).getMessage());
+                continue;
+            }
+            java.util.function.Function<List<DatasetFile>, String> id = files -> {
+                String text = statements(HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", files), Map.of(),
+                        Set.of(), null));
+                java.util.regex.Matcher said = Pattern.compile("ingest_request_id\"? = '([0-9a-f]{64})'",
+                        Pattern.CASE_INSENSITIVE).matcher(text);
+                assertTrue(said.find(), text);
+                return said.group(1);
+            };
+            assertEquals(id.apply(List.of(a, b)), id.apply(List.of(b, a)));
+            assertNotEquals(id.apply(List.of(a)), id.apply(List.of(a, b)));
+            assertEquals(com.legend.cache.Hash.ofUtf8("a".repeat(64) + " trades").hex(), id.apply(List.of(a)));
+        }
+    }
+
     /** What a batch says of itself is read by its ingest, so once the ingest is known to be one that the deployment lands. */
     @Test
     void aLoadThatSaysSomethingOfItselfIsFirstOneOfWhatItsDeploymentLands() {
@@ -897,8 +942,8 @@ class HistoryPlannerTest {
                 "t::Trades", "t::File");
         for (String ingest : List.of("t::Other", "t::Elsewhere")) {
             assertEquals("the deployment t::D lands no dataset of " + ingest, assertThrows(IllegalArgumentException.class,
-                    () -> HistoryPlanner.load(ctx, "t::D", ingest, Map.of("TRADES", file("a.csv", "a")), Set.of(), null,
-                            com.legend.json.Json.parseObject("{\"day\": \"2026-12-24\"}"))).getMessage());
+                    () -> HistoryPlanner.load(ctx, "t::D", new DeploymentCommand.Load(ingest, Map.of("TRADES", List.of(file("a.csv", "a"))),
+                            Map.of(), Set.of(), null, com.legend.json.Json.parseObject("{\"day\": \"2026-12-24\"}")))).getMessage());
         }
     }
 
@@ -932,14 +977,14 @@ class HistoryPlannerTest {
         for (String on : KEEPING) {
             for (String ingest : List.of(appended(headed), snapshots(headed), deltas(headed).replace("<CSV>",
                     "<CSV(parseHeader=true)>"))) {
-                String plan = PlanJson.write(HistoryPlanner.load(model(ingest, "t::Trades", on), "t::D", "t::Trades", Map.of(
+                String plan = PlanJson.write(planned(model(ingest, "t::Trades", on), "t::D", "t::Trades", Map.of(
                         "TRADES", new DatasetFile.Handed(nothing), "NOTES", file("b.csv", "b")), Set.of(), null));
                 assertTrue(plan.contains("FILE_EMPTY"), plan);
                 assertFalse(plan.contains("\"name\":\"a.csv\""), plan);
                 assertTrue(plan.contains("\"name\":\"b.csv\""), plan);
             }
             // a delivery of nothing else sends no file at all
-            String alone = PlanJson.write(HistoryPlanner.load(model(deltas(TRADES), "t::Trades", on), "t::D", "t::Trades", Map.of(
+            String alone = PlanJson.write(planned(model(deltas(TRADES), "t::Trades", on), "t::D", "t::Trades", Map.of(
                     "TRADES", new DatasetFile.Handed(nothing)), Set.of("TRADES"), null));
             assertFalse(alone.contains("\"name\":\"a.csv\""), alone);
         }
@@ -996,7 +1041,7 @@ class HistoryPlannerTest {
         for (String ingest : List.of(appended(two), snapshots(two.replace(";", " preprocessors=[ OverwriteOnSnapshot ];")),
                 snapshots(two), deltas(two))) {
             boolean compares = !ingest.contains("AppendOnly") && !ingest.contains("Overwrite");
-            ExecutionPlan plan = HistoryPlanner.load(model(ingest, "t::Trades", "t::Cloud"), "t::D", "t::Trades", Map.of(
+            ExecutionPlan plan = planned(model(ingest, "t::Trades", "t::Cloud"), "t::D", "t::Trades", Map.of(
                     "TRADES", file("a.csv", "a"), "NOTES", file("b.csv", "b")), Set.of(), null);
             List<ExecutionPlan.Node> steps = ((ExecutionPlan.Sequence) plan.root()).steps();
             assertEquals(2, steps.size());
@@ -1013,6 +1058,75 @@ class HistoryPlannerTest {
         }
     }
 
+    /** Whether {@code batch} says {@code part}, itself or in the text of one of its lanes. */
+    private static boolean says(String batch, String part) {
+        return batch.contains(part) || batch.contains(part.replace("\\", "\\\\").replace("'", "''"));
+    }
+
+    /** Which row of a file is wrong is asked only once its load was refused: numbering the rows takes longer. Snowflake is asked it
+     *  by the load's own text. */
+    @Test
+    void aRowsPlaceIsAskedOnceALoadIsRefused() {
+        for (String history : List.of("t::Server", "t::Cloud")) {
+            ModelContext ctx = model(snapshots(TRADES), "t::Trades", history);
+            DeploymentCommand.Load load = new DeploymentCommand.Load("t::Trades", Map.of("TRADES", List.of(file("a.csv", "a"))),
+                    Map.of(), Set.of(), null, null);
+            boolean again = history.equals("t::Server");
+            assertEquals(again, DeploymentCommand.toldByRow(ctx, "t::D", load).contains("FILE_NUMBER_NOT_WHOLE"));
+            assertEquals(Set.of(), DeploymentCommand.toldByRow(ctx, "t::D", load.readByRow()));
+            assertEquals(Set.of(), DeploymentCommand.toldByRow(ctx, "t::D", new DeploymentCommand.Deploy()));
+            assertEquals(!again, PlanJson.write(DeploymentCommand.plan(ctx, "t::D", load)).contains("__line_number"));
+            assertTrue(PlanJson.write(DeploymentCommand.plan(ctx, "t::D", load.readByRow())).contains("__line_number"));
+        }
+    }
+
+    /** On Snowflake each dataset's part of a batch runs beside the others', no more than eight at once, and is waited for in the
+     *  ingest's order; what they share is written once, after them; and a view waits for the ones it reads. */
+    @Test
+    void aBatchsDatasetsLandSideBySide() {
+        List<String> names = java.util.stream.IntStream.range(0, 10).mapToObj(i -> "D" + i).toList();
+        String ten = names.stream().map(n -> n + "( ID: Varchar(20)[1], N: BigInt ) pk=[ ID ]").collect(Collectors.joining("; "))
+                + ";";
+        ModelContext ctx = model(snapshots(ten), "t::Trades", "t::Cloud");
+        String load = text(planned(ctx, "t::D", "t::Trades", names.stream().collect(Collectors.toMap(n -> n, n -> file(n + ".csv",
+                n.substring(1)))), Set.of(), null));
+        String landed = load.substring(load.indexOf("IF (n IS NOT NULL)"));
+        assertEquals(10, times("ASYNC (", landed), landed);
+        assertTrue(landed.indexOf("AWAIT landed0; ") < landed.indexOf("LET landed8 "), landed);
+        assertTrue(landed.indexOf("LET landed7 ") < landed.indexOf("AWAIT landed0; "), landed);
+        assertTrue(landed.indexOf("AWAIT landed9; ") < landed.indexOf("INSERT INTO \"BATCH_METADATA\""), landed);
+        assertEquals(1, times("INSERT INTO \"BATCH_METADATA\"", load), load);
+
+        String reads = "( |#I{%s}#->latest()->select(~[ID, QTY]) ) pk=[ ID ] writeMode=BatchMilestoned; ";
+        String views = " Ingest t::Views [ A" + reads.formatted("t::Trades.TRADES") + "B" + reads.formatted("t::Views.C") + "C"
+                + reads.formatted("t::Trades.TRADES") + "]";
+        String refresh = text(HistoryPlanner.refresh(model(snapshots(TRADES) + views, "t::Trades, t::Views", "t::Cloud"), "t::D",
+                "t::Views", Set.of()));
+        // of A, C and B, the last reads the one before it
+        assertTrue(refresh.indexOf("LET landed1 ") < refresh.indexOf("AWAIT landed0; AWAIT landed1; "), refresh);
+        assertTrue(refresh.indexOf("AWAIT landed0; AWAIT landed1; ") < refresh.indexOf("LET landed2 "), refresh);
+    }
+
+    /** A dataset's files are read side by side there, by one statement for each place they are at. */
+    @Test
+    void severalFilesAreReadByOneStatementWhereEachIsATrip() {
+        List<DatasetFile> sent = List.of(file("a.csv", "a"), file("b.csv", "b"), file("c.csv", "c"));
+        List<DatasetFile> there = List.of(at("@LANDING/day/a.csv", null), at("@LANDING/day/b.csv", null), at("@OTHER/c.csv",
+                null));
+        for (String format : List.of("CSV(parseHeader=true)", "CSV", "JSON")) {
+            ModelContext ctx = model(deltas(TRADES).replace("<CSV>", "<" + format + ">"), "t::Trades", "t::Cloud");
+            String all = text(HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", sent), Map.of("TRADES", 3L), Set.of(),
+                    null));
+            assertEquals(1, times("COPY INTO ", all), format);
+            // which row is wrong is asked of them where it failed alone
+            assertTrue(all.indexOf("__line_number") > all.indexOf("COPY INTO "), all);
+            String located = text(HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", there), Map.of(), Set.of(),
+                    "day"));
+            assertEquals(2, times("COPY INTO ", located), format);
+            assertTrue(says(located, "FILES = ('a.csv', 'b.csv')"), located);
+        }
+    }
+
     /** On Databricks nothing undoes a statement when a later one fails: every command there is refused by its one door, by
      *  name. What a load would send, which lite's own tests do, reads each file and asks all that may refuse it before it
      *  changes a row, then changes each table by one statement, records them by one, and takes its number last. A deploy
@@ -1025,7 +1139,7 @@ class HistoryPlannerTest {
         for (String ingest : List.of(appended(two), snapshots(two), deltas(two), snapshots(two.replace(";",
                 " preprocessors=[ OverwriteOnSnapshot ];")))) {
             ModelContext ctx = model(ingest, "t::Trades", "t::Bricks");
-            for (DeploymentCommand asked : List.of(new DeploymentCommand.Load("t::Trades", files, Set.of(), null, null),
+            for (DeploymentCommand asked : List.of(new DeploymentCommand.Load("t::Trades", each(files), Map.of(), Set.of(), null, null),
                     new DeploymentCommand.Refresh("t::Trades", Set.of(), null,
                             DeploymentCommand.AtItsBarrier.REFUSED), new DeploymentCommand.Deploy())) {
                 assertEquals("the deployment t::D cannot be landed: the deployment t::D's history target t::Bricks is a Databricks connection, on which lite keeps no"
@@ -1038,7 +1152,7 @@ class HistoryPlannerTest {
             String said = String.valueOf(assertThrows(com.legend.error.MappingResolutionException.class, () -> Compiler.query(ctx,
                     "|#I{t::Trades.TRADES}#").executionPlan("t::D")).getMessage());
             assertTrue(said.contains("on which lite keeps no history yet"), said);
-            String text = text(HistoryPlanner.load(ctx, "t::D", "t::Trades", files, Set.of(), null));
+            String text = text(planned(ctx, "t::D", "t::Trades", files, Set.of(), null));
             boolean appends = ingest.equals(appended(two));
             String trades = (appends ? "INSERT INTO `TRADES`" : "MERGE INTO `TRADES`");
             int last = -1;
@@ -1080,7 +1194,7 @@ class HistoryPlannerTest {
             String partitioned = by.isEmpty() ? table + ";" : table + " ingestPartitionColumns=[ " + String.join(", ", by) + " ];";
             for (String ingest : List.of(deltas(partitioned), snapshots(partitioned))) {
                 ModelContext ctx = model(ingest, "t::Trades", "t::Cloud");
-                String text = text(HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("PRICES", file("a.csv", "a")), Set.of(),
+                String text = text(planned(ctx, "t::D", "t::Trades", Map.of("PRICES", file("a.csv", "a")), Set.of(),
                         null));
                 String makes = statements(AccessPointPlanner.deploy(ctx, "t::D"));
                 assertTrue(makes.contains(" CLUSTER BY (" + Stream.concat(by.stream(), Stream.of("LAKE_OUT_ID")).map(c -> "\"" + c
@@ -1109,7 +1223,7 @@ class HistoryPlannerTest {
                 // a key its file no longer has may be of any day, in its partition
                 snapshots(table + desks), List.of(1, 1)).entrySet()) {
             ModelContext ctx = model(of.getKey(), "t::Trades", "t::Cloud");
-            String text = text(HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TICKS", file("a.csv", "a")), Set.of(), null));
+            String text = text(planned(ctx, "t::D", "t::Trades", Map.of("TICKS", file("a.csv", "a")), Set.of(), null));
             String makes = statements(AccessPointPlanner.deploy(ctx, "t::D"));
             assertTrue(makes.contains(" CLUSTER BY (CAST(\"TS\" AS DATE), \"SYMBOL\");"), makes);
             assertTrue(text.contains("ORDER BY CAST(\"s\".\"TS\" AS DATE) NULLS LAST, \"s\".\"SYMBOL\" NULLS LAST, \"s\".\"TS\""
@@ -1117,8 +1231,8 @@ class HistoryPlannerTest {
             assertEquals(of.getValue(), Stream.of(day, symbol).map(n -> text.split(Pattern.quote(n), -1).length - 1).toList(), text);
         }
         for (String on : List.of("t::File", "t::Server")) {
-            assertEquals(HistoryPlanner.load(model(deltas(table + ";"), "t::Trades", on), "t::D", "t::Trades", Map.of("TICKS",
-                    file("a.csv", "a")), Set.of(), null), HistoryPlanner.load(model(deltas(table.replace(
+            assertEquals(planned(model(deltas(table + ";"), "t::Trades", on), "t::D", "t::Trades", Map.of("TICKS",
+                    file("a.csv", "a")), Set.of(), null), planned(model(deltas(table.replace(
                             " storageLayoutClusterColumns=[ TS, SYMBOL ]", "") + ";"), "t::Trades", on), "t::D", "t::Trades",
                     Map.of("TICKS", file("a.csv", "a")), Set.of(), null));
         }
@@ -1138,7 +1252,7 @@ class HistoryPlannerTest {
                 snapshots(byDay), " CLUSTER BY `DAY`, `LAKE_OUT_ID`;", deltas(byDay), " CLUSTER BY `DAY`, `LAKE_OUT_ID`;");
         lies.forEach((ingest, by) -> {
             ModelContext ctx = model(ingest, "t::Trades", "t::Billed");
-            ExecutionPlan plan = HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("PRICES", file("a.csv", "a")), Set.of(), null);
+            ExecutionPlan plan = planned(ctx, "t::D", "t::Trades", Map.of("PRICES", file("a.csv", "a")), Set.of(), null);
             assertEquals(List.of("Statement", "File"), ((ExecutionPlan.Load) ((ExecutionPlan.Sequence) plan.root()).steps()
                     .get(0)).steps().stream().map(s -> s.getClass().getSimpleName()).toList());
             String text = text(plan);
@@ -1162,9 +1276,9 @@ class HistoryPlannerTest {
         });
         // a header that is read is told by its values, its loader keeping no order of lines: found once, and left out of
         // the rows; a file with none has every line for a row
-        String headed = text(HistoryPlanner.load(model(appended(table + ";").replace("CSV", "CSV(parseHeader=true)"),
+        String headed = text(planned(model(appended(table + ";").replace("CSV", "CSV(parseHeader=true)"),
                 "t::Trades", "t::Billed"), "t::D", "t::Trades", Map.of("PRICES", file("a.csv", "a")), Set.of(), null));
-        String every = text(HistoryPlanner.load(model(appended(table + ";"), "t::Trades", "t::Billed"), "t::D", "t::Trades",
+        String every = text(planned(model(appended(table + ";"), "t::Trades", "t::Billed"), "t::D", "t::Trades",
                 Map.of("PRICES", file("a.csv", "a")), Set.of(), null));
         String header = "`SERIES` = 'SERIES' AND `DAY` = 'DAY' AND `PX` = 'PX'";
         assertTrue(headed.contains("WHEN (SELECT COUNTIF(" + header + ") FROM "), headed);
@@ -1173,13 +1287,13 @@ class HistoryPlannerTest {
         // a time's day by the first and the last of the file's, where the table lies by the time itself
         ModelContext sorted = model(deltas("TICKS( TS: Timestamp[1], SYMBOL: Varchar(20)[1], PX: Double )"
                 + " pk=[ TS, SYMBOL ] storageLayoutClusterColumns=[ TS, SYMBOL ];"), "t::Trades", "t::Billed");
-        String ticks = text(HistoryPlanner.load(sorted, "t::D", "t::Trades", Map.of("TICKS", file("a.csv", "a")), Set.of(), null));
+        String ticks = text(planned(sorted, "t::D", "t::Trades", Map.of("TICKS", file("a.csv", "a")), Set.of(), null));
         assertTrue(statements(AccessPointPlanner.deploy(sorted, "t::D")).contains(" CLUSTER BY `TS`, `SYMBOL`;"));
         assertTrue(ticks.contains("`__t`.`TS` BETWEEN __among.a1 AND __among.a2 AND (__among.a3.many OR `__t`.`SYMBOL` IN"
                 + " UNNEST(__among.a3.few))"), ticks);
         assertFalse(ticks.contains(" ORDER BY `__s`"), "the table sorts what is written to it: " + ticks);
         // all a text's lists share the room one variable has, so that no file is refused for what is told of it
-        String two = text(HistoryPlanner.load(model(deltas("POSITIONS( DAY: StrictDate[1], BOOK: Varchar(20)[1], QTY: BigInt )"
+        String two = text(planned(model(deltas("POSITIONS( DAY: StrictDate[1], BOOK: Varchar(20)[1], QTY: BigInt )"
                 + " pk=[ DAY, BOOK ] ingestPartitionColumns=[ DAY, BOOK ];"), "t::Trades", "t::Billed"), "t::D", "t::Trades",
                 Map.of("POSITIONS", file("a.csv", "a")), Set.of(), null));
         assertEquals(2, two.split(Pattern.quote(" + 64) <= 262144) AS many"), -1).length - 1, two);
@@ -1236,7 +1350,7 @@ class HistoryPlannerTest {
                     + " (s3://bucket/2026-12-22/fills.csv)");
         }
         refusedLoad(ctx, "t::Trades", Map.of("TRADES", at("@LANDING/a.csv", null)), null, "the file of TRADES is at"
-                + " @LANDING/a.csv, which legend-lite does not read itself: the load needs an id of its own (--request), since"
+                + " @LANDING/a.csv, which legend-lite does not read itself: the load needs an id of its own (request), since"
                 + " nothing else tells one delivery from another");
         for (Map.Entry<String, String> layout : Map.of("quoteCharacter='\"', escapeCharacter='\\\\'",
                 "names an escape character (escapeCharacter)", "headerRowsToSkipCount=2",
@@ -1246,7 +1360,7 @@ class HistoryPlannerTest {
                     + layout.getValue() + ": legend-lite checks the lines of such a file itself, so the load is given the file,"
                     + " not its address");
             // whoever sent it for this load has checked its lines
-            HistoryPlanner.load(unlike, "t::D", "t::Trades", Map.of("TRADES", DatasetFile.Located.of("@LANDING/a.csv",
+            planned(unlike, "t::D", "t::Trades", Map.of("TRADES", DatasetFile.Located.of("@LANDING/a.csv",
                     "a".repeat(64), true)), Set.of(), null);
         }
     }
@@ -1257,14 +1371,14 @@ class HistoryPlannerTest {
     void aFileSentForOneLoadIsTakenAwayAsTheLoadEnds() {
         ModelContext ctx = model(snapshots(TRADES), "t::Trades", "t::Cloud");
         String digest = "a".repeat(64);
-        String sent = text(HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", DatasetFile.Located.of(
+        String sent = text(planned(ctx, "t::D", "t::Trades", Map.of("TRADES", DatasetFile.Located.of(
                 "@LANDING/lite/3f/day's (1).csv", digest, true)), Set.of(), null));
         String gone = "BEGIN REMOVE '@LANDING/lite/3f/day''s (1).csv' PATTERN = '.*day.s..1..csv'; EXCEPTION WHEN OTHER THEN"
                 + " NULL; END; ";
         assertTrue(sent.contains("COMMIT; ELSE ROLLBACK; END IF; " + gone + "answer := ("), sent);
         assertTrue(sent.endsWith(" EXCEPTION WHEN OTHER THEN ROLLBACK; " + gone + "RAISE; END"), sent);
         assertTrue(sent.contains("TYPE = CSV COMPRESSION = NONE "), sent);
-        String there = text(HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", at("@LANDING/lite/3f/day's (1).csv",
+        String there = text(planned(ctx, "t::D", "t::Trades", Map.of("TRADES", at("@LANDING/lite/3f/day's (1).csv",
                 digest)), Set.of(), null));
         assertFalse(there.contains("REMOVE"), there);
         assertEquals("a file sent for one load names its digest: @LANDING/a.csv", assertThrows(IllegalArgumentException.class,
@@ -1280,7 +1394,7 @@ class HistoryPlannerTest {
         String its = "@~/legend-lite/" + folder + "/";
         for (String kind : List.of("CSV(parseHeader=true)", "JSON")) {
             ModelContext ctx = model(snapshots(TRADES).replace("CSV", kind), "t::Trades", "t::Cloud");
-            ExecutionPlan plan = HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", asText("day's (1).csv", 2,
+            ExecutionPlan plan = planned(ctx, "t::D", "t::Trades", Map.of("TRADES", asText("day's (1).csv", 2,
                     folder)), Set.of(), null);
             PlanJson.requireRoundTrip(plan);
             List<ExecutionPlan.LoadStep> steps = ((ExecutionPlan.Load) ((ExecutionPlan.Sequence) plan.root()).steps()
@@ -1301,12 +1415,12 @@ class HistoryPlannerTest {
                     + " FALSE) SINGLE = TRUE OVERWRITE = TRUE MAX_FILE_SIZE = 1073741824", "REMOVE '" + its + "'"),
                     sent.delivery());
             String text = text(plan);
-            assertTrue(text.contains(" FROM '" + its + "') FILES = ('day_s (1).csv') FILE_FORMAT = ("), text);
+            assertTrue(says(text, " FROM '" + its + "') FILES = ('day_s (1).csv') FILE_FORMAT = ("), text);
             assertTrue(text.endsWith(" EXCEPTION WHEN OTHER THEN ROLLBACK; BEGIN REMOVE '" + its + "day_s (1).csv' PATTERN ="
                     + " '.*day_s..1..csv'; EXCEPTION WHEN OTHER THEN NULL; END; RAISE; END"), text);
-            assertTrue(text.contains("'day''s (1).csv'") && text.contains("'file_digest', '" + "a".repeat(64) + "'"), text);
+            assertTrue(says(text, "'day''s (1).csv'") && text.contains("'file_digest', '" + "a".repeat(64) + "'"), text);
             // the load's id is made of its files and not of where they are written
-            String id = text(HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", file("a.csv", "a")), Set.of(), null))
+            String id = text(planned(ctx, "t::D", "t::Trades", Map.of("TRADES", file("a.csv", "a")), Set.of(), null))
                     .replaceAll("(?s).*('[0-9a-f]{64}' AS \"ingest_request_id\").*", "$1");
             assertTrue(text.contains(id), id + " in: " + text);
         }
@@ -1319,7 +1433,7 @@ class HistoryPlannerTest {
             refusedLoad(ctx, "t::Trades", Map.of("TRADES", asText("a.csv", size.getKey(), folder)), null, "the file a.csv "
                     + size.getValue() + otherwise);
         }
-        HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", asText("a.csv", 134_217_728L, folder)), Set.of(), null);
+        planned(ctx, "t::D", "t::Trades", Map.of("TRADES", asText("a.csv", 134_217_728L, folder)), Set.of(), null);
         refusedLoad(model(snapshots(TRADES).replace("CSV", "Parquet"), "t::Trades", "t::Cloud"), "t::Trades", Map.of("TRADES",
                 asText("a.parquet", 9, folder)), null, "the file a.parquet is a Parquet file, whose bytes are no text" + otherwise);
         for (Map.Entry<String, String> on : Map.of("t::File", "DuckDB", "t::Server", "Postgres", "t::Billed", "BigQuery")
@@ -1335,7 +1449,7 @@ class HistoryPlannerTest {
     }
 
     private static DatasetFile asText(String name, long size, String folder) {
-        return new DatasetFile.AsText(new DataRef(DataRef.Namespace.HOST, name, "a".repeat(64), size, DataRef.Csv.DEFAULT), folder);
+        return new DatasetFile.AsText(new DataRef(DataRef.Namespace.HOST, name, "a".repeat(64), size, DataRef.Csv.DEFAULT), folder, null);
     }
 
     /** A file at its address is a step that nothing is sent for, and every read of it in the batch's text is held to the one
@@ -1348,7 +1462,7 @@ class HistoryPlannerTest {
             for (String ingest : List.of(appended(TRADES), snapshots(TRADES))) {
                 for (String place : List.of("@LANDING/a day/", "s3://bucket/a day/")) {
                     ModelContext ctx = model(ingest.replace("CSV", kind), "t::Trades", "t::Cloud");
-                    ExecutionPlan plan = HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", at(place + "x's.csv",
+                    ExecutionPlan plan = planned(ctx, "t::D", "t::Trades", Map.of("TRADES", at(place + "x's.csv",
                             null)), Set.of(), "eod");
                     PlanJson.requireRoundTrip(plan);
                     List<ExecutionPlan.LoadStep> steps = ((ExecutionPlan.Load) ((ExecutionPlan.Sequence) plan.root()).steps()
@@ -1364,25 +1478,25 @@ class HistoryPlannerTest {
                     String text = text(plan);
                     String folder = onAStage ? place : "@\"__LANDED_1\"/";
                     String listed = "LIST '" + folder + "x''s.csv'; ";
-                    String its = "(SELECT \"md5\" FROM TABLE(RESULT_SCAN(LAST_QUERY_ID())) WHERE \"name\" = 'x''s.csv' OR"
+                    String its = "(SELECT \"md5\" FROM TABLE(RESULT_SCAN(:SQLID)) WHERE \"name\" = 'x''s.csv' OR"
                             + " ENDSWITH(\"name\", '/x''s.csv') ORDER BY LENGTH(\"name\") LIMIT 1)";
-                    assertTrue(text.contains(listed + "__landed_1_checksum := " + its + "; "), text);
-                    assertTrue(text.contains(" FROM '" + folder + "') FILES = ('x''s.csv') FILE_FORMAT = ("), text);
-                    assertTrue(text.contains(" FORCE = TRUE; " + listed + "SELECT CASE WHEN " + its + " IS DISTINCT FROM"
+                    assertTrue(says(text, listed + "__landed_1_checksum := " + its + "; "), text);
+                    assertTrue(says(text, " FROM '" + folder + "') FILES = ('x''s.csv') FILE_FORMAT = ("), text);
+                    assertTrue(says(text, " END IF; END; RAISE; END; " + listed + "SELECT CASE WHEN " + its + " IS DISTINCT FROM"
                             + " :__landed_1_checksum THEN "), text);
-                    assertEquals(kind.startsWith("CSV"), text.contains(" FROM '" + folder + "x''s.csv' (FILE_FORMAT =>"
+                    assertEquals(kind.startsWith("CSV"), says(text, " FROM '" + folder + "x''s.csv' (FILE_FORMAT =>"
                             + " '\"__LANDED_1\"') WHERE METADATA$FILE_ROW_NUMBER = 1 AND METADATA$FILE_CONTENT_KEY ="
                             + " :__landed_1_checksum LIMIT 1)"), text);
-                    assertEquals(kind.equals("Parquet"), text.contains("INFER_SCHEMA(LOCATION => '" + folder + "', FILES =>"
+                    assertEquals(kind.equals("Parquet"), says(text, "INFER_SCHEMA(LOCATION => '" + folder + "', FILES =>"
                             + " ('x''s.csv'), "), text);
-                    assertTrue(text.contains("'file_checksum', :__landed_1_checksum"), text);
+                    assertTrue(says(text, "'file_checksum', :__landed_1_checksum"), text);
                     assertFalse(text.contains("file_digest"), text);
                 }
             }
         }
         ModelContext ctx = model(snapshots(TRADES), "t::Trades", "t::Cloud");
         String known = "a".repeat(64);
-        String pinned = text(HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", at("@LANDING/a.csv", known)),
+        String pinned = text(planned(ctx, "t::D", "t::Trades", Map.of("TRADES", at("@LANDING/a.csv", known)),
                 Set.of(), null));
         assertTrue(pinned.contains("'file_digest', '" + known + "'"), pinned);
         assertFalse(pinned.contains("file_checksum"), pinned);
@@ -1410,12 +1524,12 @@ class HistoryPlannerTest {
         for (String on : KEEPING) {
             ModelContext says = model(written + "\n" + views, "t::Trades, t::Views", on);
             assertEquals(List.of(), DeploymentPlanner.validate(says, "t::D"), on);
-            HistoryPlanner.load(says, "t::D", "t::Trades", Map.of("TRADES", file("a.csv", "a")), Set.of(), null);
+            planned(says, "t::D", "t::Trades", Map.of("TRADES", file("a.csv", "a")), Set.of(), null);
             ModelContext ctx = model(mixed + "\n" + views, "t::Trades, t::Views", on);
             assertEquals(List.of(), DeploymentPlanner.validate(ctx, "t::D"), on);
-            HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", file("a.csv", "a")), Set.of(), null);
+            planned(ctx, "t::D", "t::Trades", Map.of("TRADES", file("a.csv", "a")), Set.of(), null);
             refusedLoad(ctx, "t::Trades", Map.of("TRADES", file("a.csv", "a"), "TOTAL", file("b.csv", "b")), null,
-                    "takes one file for each dataset the deployment t::D lands of it, [TRADES]");
+                    "takes a file, or more, for each dataset the deployment t::D lands of it, [TRADES]");
             refusedLoad(ctx, "t::Views", Map.of("BIG", file("a.csv", "a")), null,
                     "the deployment t::D lands no dataset of t::Views");
             Compiler.query(ctx, "|#I{t::Trades.TRADES}#").executionPlan("t::D");
@@ -1476,7 +1590,7 @@ class HistoryPlannerTest {
             return List.of(PlanJson.write(plan), text(plan), statements(AccessPointPlanner.deploy(ctx, "t::D")));
         };
         // the feed's load keeps its tables where a name with no schema is read
-        assertTrue(PlanJson.write(HistoryPlanner.load(model(appended(TRADES), "t::Trades", "t::Cloud"), "t::D", "t::Trades",
+        assertTrue(PlanJson.write(planned(model(appended(TRADES), "t::Trades", "t::Cloud"), "t::D", "t::Trades",
                 Map.of("TRADES", file("a.csv", "a")), Set.of(), null)).contains("BEGIN USE SCHEMA \\\"PUBLIC\\\";"));
         // the views in a dataset group of their own, the feed in none: the session is where the feed's tables are, which the
         // text names with no schema, as the deploy's is that makes them, and the views' schema with them
@@ -1564,7 +1678,7 @@ class HistoryPlannerTest {
     }
 
     private static ExecutionPlan load(ModelContext ctx, String digest, Set<String> mayBeEmpty) {
-        return HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", file("a.csv", digest)), mayBeEmpty, null);
+        return planned(ctx, "t::D", "t::Trades", Map.of("TRADES", file("a.csv", digest)), mayBeEmpty, null);
     }
 
     private static final String KEPT = "Ingest t::Log Delta<CSV> writeMode=AppendOnly [ LOG( ID: BigInt[1], NOTE: Varchar(8) )"

@@ -317,7 +317,7 @@ public abstract class SqlRewriter {
                     cs.add(x);
                 }
                 // its kind kept, its operands rewritten (its words as data went with B2b's S7a, 2026-11-25)
-                yield same ? r : new SqlExpr.RaiseText(r.kind(), cs);
+                yield same ? r : new SqlExpr.RaiseText(r.kind(), cs, r.among());
             }
             case SqlExpr.Tagged t -> {
                 java.util.List<SqlExpr> cs = new java.util.ArrayList<>();

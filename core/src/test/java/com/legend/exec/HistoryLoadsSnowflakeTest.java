@@ -319,7 +319,7 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
         }
         for (String file : List.of(JSON_EXPONENT, JSON_FRACTION)) {
             String said = String.valueOf(assertThrows(DataError.class, () -> jsonReadersOwn(file), file).getMessage());
-            assertTrue(said.contains(": a value in its column N is not a whole number the column holds"), said);
+            assertTrue(withoutItsRow(said).contains(": a value in its column N is not a whole number the column holds"), said);
         }
         // a number nearer nothing than any a double holds is nothing to its reader
         for (String file : JSON_TINY) {
@@ -330,7 +330,7 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
         // a decimal it has kept as a double has not its digits: none lands, a whole one neither
         for (String file : JSON_DECIMALS_NO_DOUBLE_KEEPS.keySet()) {
             String said = String.valueOf(assertThrows(DataError.class, () -> jsonDecimals(file), file).getMessage());
-            assertTrue(said.matches("(?s).*: a value in its column [PM] is not written as a number the column holds.*"), said);
+            assertTrue(withoutItsRow(said).matches("(?s).*: a value in its column [PM] is not written as a number the column holds.*"), said);
         }
         assertEquals(1, jsonReadersOwn(JSON_NOTHING_IN_A_TEXT).size());
     }
@@ -353,8 +353,7 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
         assertEquals(List.of("3,3,3"), aColumnsNameTwice(database, 1, "Parquet(useVectorizedScanner=false)", "twice"));
         // no name of its reader's own making: the column the dataset names is not in the file
         String said = refused("a name another reader gives", this::aColumnNamedAsAReaderNamesAnother);
-        assertTrue(said.contains("the file 'renamed.parquet' has no column n_1 that holds a whole number, which the model"
-                + " declares"), said);
+        assertTrue(said.contains("the file 'renamed.parquet' has no column n_1: say that it may be missing"), said);
     }
 
     /** A table its owner has given a cluster key takes what another does, and refuses what it does. */
@@ -369,7 +368,7 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
         p.change("ALTER " + kinds().getLast() + " t CLUSTER BY (day)");
         assertEquals(List.of("T,2,false,2,2,0,0"), p.load("2", "T", file));
         String said = refused("clustered", () -> p.load("3", "T", file.replace(",7,", ",1.7,")));
-        assertTrue(said.contains("a value in its column N is not a whole number"), said);
+        assertTrue(withoutItsRow(said).contains("a value in its column N is not a whole number"), said);
         assertEquals(List.of("a,7,1.50,0.1,2026-12-22 09:00:00.5,2026-07-04 17:05:09,2026-12-22,TRUE,2"), p.rows("SELECT id, n, px, d, at,"
                 + " here, day, ok, count(*) FROM t WHERE id = 'a' GROUP BY ALL"));
     }
@@ -386,10 +385,11 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
         assertEquals(List.of("T,1,false," + rows + "," + rows + ",0,0"), p.load(null, "T", file.toString()));
         assertEquals(List.of(rows + "," + rows + ",0," + (rows - 1) + "," + (rows + 1) / 2), p.rows("SELECT count(*), count(DISTINCT id),"
                 + " min(id), max(id), count(CASE WHEN name = 'two\nlines, a comma and a \"quote\"' THEN 1 END) FROM t"));
-        String said = refused("its last line", () -> p.load(null, "T", file + ",x\n"));
-        Matcher line = Pattern.compile("File 'T-2\\.csv-after-line-(\\d+)', line (\\d+), character 1\\s").matcher(said);
-        assertTrue(line.find(), said);
-        assertEquals(file.chars().filter(c -> c == '\n').count() + 1, Long.parseLong(line.group(1)) + Long.parseLong(line.group(2)));
+        String last = "the file 'T-%d.csv', line " + (file.chars().filter(c -> c == '\n').count() + 1) + ": ";
+        String said = refused("its last line", () -> p.load(null, "T", file + "1.5,x\n"));
+        assertTrue(said.contains(last.formatted(2) + "its column ID is not a whole number the column holds"), said);
+        said = refused("its last line", () -> p.load(null, "T", file + ",x\n"));
+        assertTrue(said.contains(last.formatted(3) + "it has no value in its column ID, which must have one"), said);
         assertEquals(List.of("1"), p.rows("SELECT DISTINCT lake_in_id FROM t"));
     }
 
@@ -429,7 +429,7 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
                 + " ID, N"), said);
         put(p, Files.writeString(dir.resolve("t.csv"), "ID,N\nd,1.7\n"), "day/");
         said = refused("no whole number", () -> p.loadAt("three", "T", at));
-        assertTrue(said.contains("the file '@LANDING/day/t.csv': a value in its column N is not a whole number the column holds"),
+        assertTrue(withoutItsRow(said).contains("the file '@LANDING/day/t.csv': a value in its column N is not a whole number the column holds"),
                 said);
         assertEquals(List.of("a,1", "a,2", "b,1", "b,2", "c,2"), p.rows("SELECT id, lake_in_id FROM t ORDER BY 1, 2"));
         // at the root of the user's own stage the database lists a file by its name alone
@@ -480,11 +480,19 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
             String n = kind.equals("PARQUET") ? "Last, First" : "N";
             Project p = new Project(database, "t::" + kind, "Snapshot<" + file.getValue() + "> writeMode=BatchMilestoned", "[ T_"
                     + kind + "( ID: BigInt[1], '" + n + "': BigInt ) pk=[ ID ]; ]", "");
+            // and it has one more, which the load says it does not read
+            String unread = kind.equals("PARQUET") ? ",\"ID, x\"" : "";
             String at = put(p, file.getKey(), "alice=40LITE.TEST/a day's/");
-            assertEquals(List.of("T_" + kind + ",1,false,2,2,0,0"), p.loadAt("one", "T_" + kind, at), at);
-            assertEquals(List.of("T_" + kind + ",2,false,2,0,0,0"), p.loadAt("two", "T_" + kind, at), at);
+            assertEquals(List.of("T_" + kind + ",1,false,2,2,0,0" + unread), p.loadAt("one", "T_" + kind, at), at);
+            assertEquals(List.of("T_" + kind + ",2,false,2,0,0,0" + unread), p.loadAt("two", "T_" + kind, at), at);
             assertEquals(List.of("1,10,1", "2,20,1"), p.rows("SELECT id, \"" + n.toUpperCase(Locale.ROOT)
                     + "\", lake_in_id FROM t_" + kind + " ORDER BY 1"), at);
+            if (kind.equals("PARQUET")) {
+                byte[] whole = Files.readAllBytes(file.getKey());
+                String cut = put(p, Files.write(dir.resolve("cut.parquet"), Arrays.copyOf(whole, whole.length / 2)), "");
+                String said = refused("cut short", () -> p.loadAt("cut", "T_" + kind, cut));
+                assertTrue(said.contains("cut.parquet' is not a whole Parquet file"), said);
+            }
         }
     }
 
@@ -506,7 +514,7 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
         parquet.loadAt("one", "P", day + "comma.parquet");
         csv.loadAt("one", "C", day + "one.csv");
         toAWriter(parquet);
-        assertEquals(List.of("P,2,false,2,0,0,0"), parquet.loadAt("two", "P", day + "comma.parquet"));
+        assertEquals(List.of("P,2,false,2,0,0,0,\"ID, x\""), parquet.loadAt("two", "P", day + "comma.parquet"));
         assertEquals(List.of("C,2,false,2,0,1,0"), csv.loadAt("two", "C", day + "two.csv"));
     }
 
@@ -559,6 +567,35 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
         assertEquals(List.of("1,1", "2,2", "3,2", "4,3"), p.rows("SELECT id, lake_in_id FROM t ORDER BY id"));
     }
 
+    /** A load whose text is ended while its datasets land side by side leaves nothing of any, and the next run lands it. */
+    @Test
+    void aLoadEndedWhileItsDatasetsLandLeavesNothing() throws Exception {
+        List<String> names = List.of("D0", "D1", "D2", "D3");
+        Project p = many("Delta", names);
+        String[] first = many(names, "ID,N\na,1\n", names);
+        String[] second = many(names, "ID,N\na,2\n", names);
+        p.load(null, first);
+        Planned load = p.planned(null, second);
+        List<String> before = p.everything();
+        Fixture holds = holding(p.database.own() + ".d2", "n");
+        CompletableFuture<List<String>> running = CompletableFuture.supplyAsync(() -> {
+            try {
+                return load.run(new RunControl());
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+        String transaction = untilOneWaits(holds, p.database);
+        Fixture ends = account();
+        String session = ends.texts("SHOW TRANSACTIONS").stream().filter(t -> t.contains(transaction)).findFirst().orElseThrow()
+                .get(2);
+        ends.texts("SELECT SYSTEM$CANCEL_ALL_QUERIES(" + session + ")");
+        assertThrows(ExecutionException.class, () -> running.get(60, TimeUnit.SECONDS));
+        holds.execute("ROLLBACK");
+        assertEquals(before, p.everything());
+        assertEquals(names.stream().map(n -> n + ",2,false,1,0,1,0").toList(), p.load(null, second));
+    }
+
     /** A program that runs the plan its first argument's file holds, of the file its second names. */
     static final class Loads {
         public static void main(String[] args) throws IOException {
@@ -570,16 +607,26 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
 
     /** The suite's session, in the middle of a batch of the ingest t::One. */
     private static Fixture landing(Db database) {
-        Fixture landing = account();
-        landing.execute("BEGIN");
-        landing.execute("UPDATE " + database.own() + ".batch_lock_t__one SET batch_id = batch_id");
-        return landing;
+        return holding(database.own() + ".batch_lock_t__one", "batch_id");
     }
 
-    private static void untilOneWaits(Fixture landing, Db database) throws InterruptedException {
+    /** The suite's session, in a transaction that has written {@code table}'s rows as they are. */
+    private static Fixture holding(String table, String column) {
+        Fixture holds = account();
+        holds.execute("BEGIN");
+        holds.execute("UPDATE " + table + " SET " + column + " = " + column);
+        return holds;
+    }
+
+    /** The transaction of the first load of {@code database}'s that waits for another. */
+    private static String untilOneWaits(Fixture landing, Db database) throws InterruptedException {
         long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
-        while (landing.texts("SHOW LOCKS").stream().noneMatch(lock -> lock.getFirst().contains("." + database.own() + ".")
-                && lock.contains("WAITING"))) {
+        while (true) {
+            for (List<String> lock : landing.texts("SHOW LOCKS")) {
+                if (lock.getFirst().contains("." + database.own() + ".") && lock.contains("WAITING")) {
+                    return lock.get(2);
+                }
+            }
             assertTrue(System.nanoTime() < limit, "no load waits");
             Thread.sleep(200);
         }

@@ -423,8 +423,9 @@ final class BigQueryBatchLanding extends LandingInOneText {
         return dialect.collectingRaises(() -> {
             String before = before(batch);
             String number = dialect.renderInline(batch.number());
-            String asked = acts(batch.asked());
-            String landed = acts(batch.landed());
+            String asked = acts(Lane.all(batch.asked()));
+            String landed = acts(Lane.all(batch.landed())) + batch.recorded().stream().map(dialect::render).collect(
+                    Collectors.joining(" "));
             String answer = dialect.renderInline(batch.answer());
             return new RenderedStatement("BEGIN DECLARE " + NUMBER + ", " + ASKED + " INT64; DECLARE " + SAID + " STRING; " + before
                     + "BEGIN " + text.worked()
@@ -442,7 +443,7 @@ final class BigQueryBatchLanding extends LandingInOneText {
         List<String> refused = new ArrayList<>();
         List<String> declared = new ArrayList<>();
         List<Act> rest = new ArrayList<>();
-        for (Act act : batch.before()) {
+        for (Act act : Lane.all(batch.before())) {
             switch (act) {
                 case Act.Zones z -> z.zones().forEach(zone -> refused.add("WHEN SAFE.DATETIME(TIMESTAMP '2000-01-01"
                         + " 00:00:00+00', " + literal(zone) + ") IS NULL THEN " + raise(RaiseKind.TIME_ZONE_NOT_KNOWN, zone)));
@@ -457,6 +458,7 @@ final class BigQueryBatchLanding extends LandingInOneText {
                 }
                 case Act.Own o -> rest.add(o);
                 case Act.Staged s -> rest.add(s);
+                case Act.Together t -> throw new IllegalStateException("several files of a dataset are refused as they are planned");
                 case Act.Asked a -> rest.add(a);
                 case Act.Copied c -> rest.add(c);
                 case Act.Found f -> throw new IllegalStateException("no load reads a file where it is on BigQuery");
@@ -469,7 +471,7 @@ final class BigQueryBatchLanding extends LandingInOneText {
         // every one is asked: a list's members are all worked out
         String asked = "SET " + ASKED + " = (SELECT CASE " + String.join(" ", refused) + " WHEN (SELECT LOGICAL_OR(" + OWN
                 + "m) FROM UNNEST([" + String.join(", ", declared) + "]) AS " + OWN + "m) THEN 1 END); ";
-        return batch.before().stream().filter(Act.There.class::isInstance).map(t -> ((Act.There) t).needed()).filter(n ->
+        return Lane.all(batch.before()).stream().filter(Act.There.class::isInstance).map(t -> ((Act.There) t).needed()).filter(n ->
                 n.what().table().schema() != null).findFirst().map(n -> namedWhereNoDataset(asked, n)).orElse(asked) + acts(rest);
     }
 
@@ -507,6 +509,7 @@ final class BigQueryBatchLanding extends LandingInOneText {
             }
             all.append(oneQuestion(asked)).append(switch (act) {
                 case Act.Staged s -> staged(s);
+                case Act.Together t -> throw new IllegalStateException("several files of a dataset are refused as they are planned");
                 case Act.Changed c -> dialect.render(c.rows()) + " ";
                 case Act.Copied c -> throw new IllegalStateException("BigQuery reads no file straight into a table it keeps");
                 case Act.Zones z -> throw new IllegalStateException("a zone is asked for before a batch's transaction");
@@ -562,7 +565,7 @@ final class BigQueryBatchLanding extends LandingInOneText {
                 + ") AS SELECT " + OWN + "v.*" + (digest == null ? "" : ", " + digest)
                 + " FROM (SELECT " + values + " FROM " + named(read(sent)) + (file.layout().named()
                         ? " WHERE NOT COALESCE(" + header(sent) + ", FALSE)" : "") + ") AS " + OWN + "v; EXCEPTION WHEN ERROR THEN IF STRPOS(@@error.message, CHR(31)) > 0 THEN RAISE;"
-                + " ELSE RAISE USING MESSAGE = CONCAT(" + literal("the file '" + sent.file().name() + "': ")
+                + " ELSE RAISE USING MESSAGE = CONCAT(" + literal("the file '" + sent.file().name().only() + "': ")
                 + ", @@error.message); END IF; END; ";
     }
 

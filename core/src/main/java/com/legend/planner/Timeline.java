@@ -195,7 +195,7 @@ record Timeline(SqlDdl.CreateTable kept, String name, SqlSource file, List<SqlDd
     }
 
     /** The days the file says something for that no row may show, added to {@link #SAID}; null where there are none. */
-    @Nullable SqlDml says(java.util.function.UnaryOperator<SqlSource> beside, SqlExpr number) {
+    @Nullable SqlDml.InsertSelect says(java.util.function.UnaryOperator<SqlSource> beside, SqlExpr number) {
         SqlDdl.CreateTable said = this.said;
         if (said == null || says == Says.CHANGES && deletes == null && !holds.joined()) {
             return null;
@@ -207,7 +207,7 @@ record Timeline(SqlDdl.CreateTable kept, String name, SqlSource file, List<SqlDd
 
     /** The day {@code on} of {@code whom} each of {@code rows} is about, where {@code where}, added to {@code said} where it
      *  is not there. */
-    private SqlDml said(SqlDdl.CreateTable said, SqlSource rows, SqlExpr whom, SqlExpr on, @Nullable SqlExpr where,
+    private SqlDml.InsertSelect said(SqlDdl.CreateTable said, SqlSource rows, SqlExpr whom, SqlExpr on, @Nullable SqlExpr where,
             SqlExpr number) {
         SqlExpr there = new SqlExpr.Exists(select(read(said, "k"), and(ofThis(), and(EqSame.ofThePlansOwn(column("k", ABOUT),
                 whom), EqSame.ofThePlansOwn(column("k", DAY), on))), List.of(one())));

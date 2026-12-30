@@ -35,6 +35,15 @@ ll.load(model_text, "trades::OnDuckDb", "trades::Trades", {"TRADES": "trades.csv
 ll.refresh(model_text, "trades::OnDuckDb", "trades::Views")  # its materialized views, from what has landed
 ```
 
+A dataset's files are given as a list, and are one delivery: it lands whole or not at all, and one that is empty, or holds
+a key that another has, is refused by its name. `rows=` says how many rows were sent, which the database counts and compares;
+`may_be_empty=` that a file with no rows is meant:
+
+```python
+ll.load(model_text, "trades::OnDuckDb", "trades::Evening", {"TRADES": ["emea.csv", "amer.csv", "apac.csv"], "PRICES": "prices.csv"},
+        rows={"TRADES": 240}, may_be_empty=["PRICES"])
+```
+
 Each runs the plan that the server's `deploy`, `load` and `refresh` commands run, all of it or nothing, and answers a
 row for each access point, dataset or view. A deploy comes first: it makes each table that is missing, and the other two
 make none. A load or a refresh then refreshes the ingests marked `autoTrigger=true`

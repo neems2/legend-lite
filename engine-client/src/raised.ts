@@ -14,7 +14,7 @@
 
 import { QueryError } from './engine.ts';
 import { declaredSites } from './declared-raises.ts';
-import { RAISE, RAISE_COUNTS, RAISE_FORMS } from './generated/lite-raise.ts';
+import { RAISE, RAISE_COUNTS, RAISE_FORMS, type RaiseForm } from './generated/lite-raise.ts';
 
 /** A product raise a plan's statement made: its kind, and its words, worded from its site, as its message. A
  *  QueryError, as every failure of a send is. (Its `where`, a site's fixed text, went with PlanJson v60, stage B's BE,
@@ -71,25 +71,41 @@ export function failure(message: string, sql: string, options: { cause?: unknown
     return new PlanRaise(told.kind, sentence({ ...told, operands }), sql, options, operands);
   }
   if (raise.site === undefined) return new QueryError(raise.text, sql, options);
-  const [n, ...counts] = raise.site;
+  const [n, ...numbers] = raise.site;
   const site = sites?.[n - 1];
-  if (!site || counts.length !== (RAISE_COUNTS[site.kind] ?? 0)) {
+  const planned = site?.operands ?? [];
+  const counts = site ? RAISE_COUNTS[site.kind]?.[planned.length] ?? 0 : 0;
+  if (!site || numbers.length !== planned.filter((o) => 'oneOf' in o).length + counts) {
     return new QueryError(`the database raised ${raise.text}, which the statement does not declare`, sql, options);
   }
-  // the counts a raise sent are its site's last operands
-  const planned = site.operands ?? [];
-  const operands = [...planned.slice(0, planned.length - counts.length), ...counts.map((integer) => ({ integer }))];
+  // the numbers a raise sent: the place of each operand that is one of several, then the counts, its site's last operands
+  const told = planned.slice(0, planned.length - counts).map((o) => ('oneOf' in o ? { string: (o['oneOf'] as readonly string[])[Number(numbers.shift()) - 1] } : o));
+  const operands = [...told, ...numbers.map((integer) => ({ integer }))];
   return new PlanRaise(site.kind, sentence({ ...site, operands }), sql, options, operands);
 }
 
 /** A site of a plan's statement as the tab reads it (PlanJson v60): its kind and its operands, each one key -- a literal
- *  by its Pure kind (string, integer, float, decimal, boolean, date, dateTime) or computed. */
+ *  by its Pure kind (string, integer, float, decimal, boolean, date, dateTime), oneOf several texts, or computed. */
 export interface RaiseSiteFacts {
   readonly kind: string;
   readonly operands?: readonly Readonly<Record<string, unknown>>[];
   /** Where the statement raises no token for it: what the database refuses the statement with then, a code or how its words
    *  begin; its last operand is then the database's words. */
   readonly codes?: readonly string[];
+}
+
+/** What goes on in spite of a refusal, as a command's document has it (error.Way.member). */
+const WAYS: Readonly<Record<NonNullable<RaiseForm['way']>, (of: string) => string>> = {
+  MAY_BE_EMPTY: (of) => `"mayBeEmpty": ["${of}"]`,
+  MAY_BE_MISSING: (of) => `"mayBeMissing": ["${of.replaceAll(', ', '", "')}"]`,
+  REQUEST: () => '"request"',
+  IGNORE_BARRIER: () => '"barrier": "ignore"',
+};
+
+/** `form`'s template over its values alone: what goes on in spite of it, which it names past them, spelled of the value it
+ *  is about. */
+export function asSaid({ template, arity, way, of = 0 }: RaiseForm): string {
+  return way === undefined ? template : template.replace(`%${arity + 1}$s`, () => WAYS[way](`%${of + 1}$s`));
 }
 
 /** A site's sentence, the one catalog's (error.ErrorKind's forms, generated: RAISE_FORMS): the first form that takes
@@ -102,11 +118,11 @@ export function sentence(site: RaiseSiteFacts): string {
   const empty = (i: number): boolean => ops[i]?.string === '';
   // a form takes the operands its sentence names, at least (result.RaiseWords refuses fewer by name, as here)
   const named = (t: string): number => Math.max(0, ...[...t.matchAll(/%(\d+)\$s/g)].map((m) => Number(m[1])));
-  const form = forms.find((f) => (f.arity < 0 || f.arity === ops.length) && ops.length >= named(f.template)
+  const form = forms.find((f) => (f.arity < 0 || f.arity === ops.length) && ops.length >= named(asSaid(f))
       && (f.emptySlot < 0 || (f.emptySlot < ops.length && empty(f.emptySlot))));
   if (form === undefined) throw new Error(`no sentence of ${site.kind} says ${ops.length} values`);
   const values = ops.map((o, i) => print(o, form.slots[i] ?? 'TEXT'));
-  return form.template.replace(/%(\d+)\$s/g, (_, n: string) => {
+  return asSaid(form).replace(/%(\d+)\$s/g, (_, n: string) => {
     const v = values[Number(n) - 1];
     if (v === undefined) throw new Error(`a sentence of ${site.kind} names value ${n}, which its site lacks`);
     return v;

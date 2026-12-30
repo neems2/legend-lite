@@ -97,7 +97,7 @@ class AutoTriggerTest {
             views("Undeployed", MARKED, "Feed.D"));
 
     private static DeploymentCommand load(String ingest) {
-        return new DeploymentCommand.Load("t::" + ingest, Map.of(), Set.of(), null, null);
+        return new DeploymentCommand.Load("t::" + ingest, Map.of(), Map.of(), Set.of(), null, null);
     }
 
     private static DeploymentCommand refresh(String ingest) {
@@ -191,7 +191,7 @@ class AutoTriggerTest {
                         + views("Other", MARKED + " batchAttributesType=t::Else", "Feed.D")
                         + views("Last", MARKED + said, "None.V0")));
         Json.Obj day = Json.parseObject("{\"day\": \"2026-12-24\"}");
-        for (DeploymentCommand command : List.of(new DeploymentCommand.Load("t::Feed", Map.of(), Set.of(), null, day),
+        for (DeploymentCommand command : List.of(new DeploymentCommand.Load("t::Feed", Map.of(), Map.of(), Set.of(), null, day),
                 new DeploymentCommand.Refresh("t::Same", Set.of(), day, HAND))) {
             for (DeploymentCommand.Follower f : DeploymentCommand.next(ctx, "t::On", command).commands()) {
                 assertEquals(f.name().equals("t::Same") || f.name().equals("t::Last") ? day : null,

@@ -178,8 +178,12 @@ try {
   same('the same delivery again', await load('ID,SYMBOL,QTY\na,AAPL,10\nb,MSFT,5\n', 'eod-1'), ['TRADE had landed already, as batch 1: nothing changed.', KEPT]);
   same('its id with another file is refused', await load('ID,SYMBOL,QTY\na,AAPL,11\n', 'eod-1'),
     ['Nothing landed: the request eod-1 has landed with other files: another delivery needs an id of its own']);
-  const wrong = await load('ID,QTY,SYMBOL\na,11,AAPL\n');
-  said.check("a file of other columns is refused, in lite's words", wrong.length === 1 && wrong[0].startsWith("Nothing landed: the file 'trades.csv': its header is not the columns the model declares"), wrong.join(' '));
+  same('a file that lacks a column is refused, by its name', (await load('ID,QTY\na,11\n')).map((line) => line.replace('Load it anyway', '')),
+    ["Nothing landed: the file 'trades.csv' has no column SYMBOL, which the model says every row has"]);
+  const many = Array.from({ length: 199 }, (_, i) => `t${i + 1},AAPL,${i === 116 ? '1.5' : i}`);
+  same('a wrong value is told by its line, as an editor counts lines', await load(`ID,SYMBOL,QTY\n${many.join('\n')}\n`),
+    ["Nothing landed: the file 'trades.csv', line 118: its column QTY is not a whole number the column holds"]);
+  same('a file with no rows is refused, and may be landed all the same', await load('ID,SYMBOL,QTY\n'), ["Nothing landed: the file 'trades.csv' is emptyLoad it anyway"]);
   same('both views are refreshed', await refresh(), ['BY_SYMBOL: batch 1 landed. Rows: 2 read, 2 added, 0 changed, 0 ended.', 'SEEN: batch 1 landed. Rows: 2 read, 2 added, 0 changed, 0 ended.', KEPT]);
   same('file 2 corrects file 1', await load('ID,SYMBOL,QTY\na,AAPL,15\n'), ['TRADE: batch 2 landed. Rows: 1 read, 0 added, 1 changed, 0 ended.', KEPT]);
   await until(async () => JSON.stringify(await rowsOf(empty, EVERY)) === JSON.stringify(VERSIONS), 'the open grid read again');
@@ -232,7 +236,7 @@ try {
     await button('Load').isDisabled() && (await page.locator('.dc-picker-list').textContent()).includes("This window cannot ask for all that a Legs must say: legs holds many values. Give it with the command line's --attributes, or from Python."));
   await page.locator('.dc-picker-list select').first().selectOption('desk::Stock');
   same('a field for each value, by its type', await page.locator('.dc-picker-list .dc-picker-field-label').allTextContents(),
-    ['Ingest', 'File for STOCK', 'Delivery id', 'shift (Shift, optional)', 'prices (Integer, optional)', 'day (StrictDate)', 'note (String, optional)', 'final (Boolean, optional)']);
+    ['Ingest', 'File for STOCK', 'Rows sent for STOCK', 'Delivery id', 'shift (Shift, optional)', 'prices (Integer, optional)', 'day (StrictDate)', 'note (String, optional)', 'final (Boolean, optional)']);
   const file = (text) => page.locator('.dc-picker-list input[type=file]').setInputFiles({ name: 'stock.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
   await file('ID,N\na,1\nb,2\nc,3\nd,4\n');
   await button('Load').click();
@@ -271,6 +275,16 @@ try {
   await button('Refresh them anyway').click();
   await until(async () => (await notes.first().textContent()).startsWith('WAITED'), 'refreshed');
   same('and lands where the person says so', await answered('by-hand-anyway'), ['WAITED: batch 2 landed. Rows: 1 read, 0 added, 0 changed, 3 ended.', KEPT_HERE]);
+  await button('Load a file…').click();
+  await page.locator('.dc-picker-list select').first().selectOption('desk::Stock');
+  await page.locator('.dc-picker-list input[type=file]').setInputFiles(['b,5', 'c,6'].map((row, i) => ({ name: `region${i + 1}.csv`, mimeType: 'text/csv', buffer: Buffer.from(`ID,N\n${row}\n`) })));
+  await field('day').fill('2026-12-26');
+  await field('Rows sent for STOCK').fill('3');
+  await button('Load').click();
+  same('several files are one delivery, refused where it has fewer rows than were sent', await answered('fewer'), ['Nothing landed: the files of STOCK have 2 rows, and 3 were sent']);
+  await field('Rows sent for STOCK').fill('2');
+  await button('Load').click();
+  same('and lands whole', (await answered('several')).slice(0, 1), ['STOCK: batch 3 landed. Rows: 2 read, 2 added, 0 changed, 1 ended.']);
   await page.keyboard.press('Escape');
 
   await savedAndOpened('The history');
