@@ -111,6 +111,11 @@ final class PostgresAccountRights extends AccountRights {
         return List.of();
     }
 
+    @Override
+    public List<String> loadersNotes() {
+        return List.of();
+    }
+
     /** {@inheritDoc} One that is only asked for is looked up in the catalog, which everybody may read. */
     @Override
     public List<Right> lands(Whole of, String does, List<Used> tables) {

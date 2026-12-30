@@ -102,6 +102,9 @@ public abstract class AccountRights {
      *  where none asks who reads it. */
     public abstract List<String> deployersNotes(Whole of, @Nullable String untold);
 
+    /** And of {@link #lands}, where that account loads files. */
+    public abstract List<String> loadersNotes();
+
     /** What the account that {@code does} land an ingest needs, once a deploy has made {@code tables}. */
     public abstract List<Right> lands(Whole of, String does, List<Used> tables);
 

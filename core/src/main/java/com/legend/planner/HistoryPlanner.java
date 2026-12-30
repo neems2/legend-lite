@@ -150,12 +150,13 @@ public final class HistoryPlanner {
      *  BatchDocument}): the same request again with others is refused. */
     static ExecutionPlan load(ModelContext ctx, String deployment, String ingest, Map<String, DatasetFile> files,
             Set<String> mayBeEmpty, @Nullable String request, Json.@Nullable Obj attributes) {
-        return ExecutionPlan.writing(List.of(), loading(ctx, deployment, ingest, files, mayBeEmpty, request, BatchDocument.of(ctx,
-                ingest, attributes, "a load")).sequence());
+        return ExecutionPlan.writing(List.of(), loading(ctx, deployment, ingest, files, mayBeEmpty, request, () ->
+                BatchDocument.of(ctx, ingest, attributes, "a load")).sequence());
     }
 
+    /** {@code says}: what the batch says of itself, asked for once the deployment is known to land the ingest. */
     private static Batch loading(ModelContext ctx, String deployment, String ingest, Map<String, DatasetFile> files,
-            Set<String> mayBeEmpty, @Nullable String request, @Nullable BatchDocument document) {
+            Set<String> mayBeEmpty, @Nullable String request, java.util.function.Supplier<@Nullable BatchDocument> says) {
         ConnectionDefinition connection = DeploymentPlanner.history(ctx, deployment);
         List<String> datasets = DeploymentPlanner.landed(ctx, deployment).datasets().stream()
                 .filter(d -> d.ingest().equals(ingest)).map(DataProducts.Dataset::name).toList();
@@ -180,6 +181,7 @@ public final class HistoryPlanner {
         boolean straight = !(on instanceof LandingInOneText text) || text.readsIntoATable();
         String kind = Objects.requireNonNull(Objects.requireNonNull(declared.ingest().readMode()).formatType());
         BatchLanding.Layout layout = kind.equals("CSV") ? WrittenLayout.of(declared) : null;
+        BatchDocument document = says.get();
         List<Landing> landings = new ArrayList<>();
         for (Protocol.PIngestDataset d : declared.ingest().datasets()) {
             if (datasets.contains(d.name())) {
@@ -556,8 +558,8 @@ public final class HistoryPlanner {
             }
         }
         if (!files.isEmpty()) {
-            batches.add(loading(ctx, deployment, ingest, files, Set.of(), null, days.isEmpty() ? null : new BatchDocument(
-                    Json.toCompact(days))));
+            batches.add(loading(ctx, deployment, ingest, files, Set.of(), null, () -> days.isEmpty() ? null
+                    : new BatchDocument(Json.toCompact(days))));
         }
         if (landed.views().stream().anyMatch(v -> v.ingest().equals(ingest))) {
             batches.add(refreshing(ctx, deployment, ingest, Set.of(), null, DeploymentCommand.AtItsBarrier.REFUSED));

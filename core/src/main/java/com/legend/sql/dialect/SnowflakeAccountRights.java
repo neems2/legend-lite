@@ -100,6 +100,15 @@ final class SnowflakeAccountRights extends AccountRights {
         return all;
     }
 
+    /** {@inheritDoc} A model names no stage: a load is told of one, by the address of its file. */
+    @Override
+    public List<String> loadersNotes() {
+        return List.of("A load that is told where a file is (--address, addresses= in Python, a page's link) has Snowflake read it"
+                + " there as this account. Where that is on a stage, whoever gives rights on the stage gives this account USAGE on"
+                + " an external one or READ on an internal one, and USAGE on its schema and its database where they are not"
+                + " those below");
+    }
+
     /** {@inheritDoc} One that is only asked for is described, which takes some right on it: the one that shows no row. */
     @Override
     public List<Right> lands(Whole of, String does, List<Used> tables) {

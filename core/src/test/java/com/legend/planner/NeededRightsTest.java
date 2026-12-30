@@ -178,6 +178,17 @@ class NeededRightsTest {
         assertEquals(List.of(), rights("", "", SERVER).accounts().get(2).notes());
     }
 
+    /** A file's address is no part of the model, so what reading it there takes is said and is no line. */
+    @Test
+    void whoeverLoadsIsToldWhatAFileOnAStageTakes() {
+        NeededRights rights = rights("", "", ACCOUNT);
+        assertEquals(List.of("A load that is told where a file is (--address, addresses= in Python, a page's link) has Snowflake"
+                + " read it there as this account. Where that is on a stage, whoever gives rights on the stage gives this account"
+                + " USAGE on an external one or READ on an internal one, and USAGE on its schema and its database where they are"
+                + " not those below"), rights.accounts().get(2).notes());
+        assertEquals(List.of(), rights.accounts().get(3).notes(), "a refresh reads no file");
+    }
+
     /** One text is a script: every line of it a comment or a statement with why it is needed. */
     @Test
     void asAScript() {

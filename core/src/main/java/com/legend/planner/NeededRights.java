@@ -100,8 +100,12 @@ public record NeededRights(String says, List<Account> accounts) {
             String ingest = t.kept().getFirst().ingest();
             Set<Boolean> computed = t.kept().stream().map(HistoryPlanner.Kept::computed).collect(Collectors.toSet());
             String does = (computed.size() > 1 ? "loads and refreshes " : computed.contains(true) ? "refreshes " : "loads ") + ingest;
-            accounts.add(new Account(does, whole.giver(), AFTER, goesOn(ctx, deployment, ingest, computed), rights.lands(whole, does,
-                    java.util.Objects.requireNonNull(landed.get(ingest)))));
+            List<String> notes = new ArrayList<>(goesOn(ctx, deployment, ingest, computed));
+            if (computed.contains(false)) {
+                notes.addAll(rights.loadersNotes());
+            }
+            accounts.add(new Account(does, whole.giver(), AFTER, notes, rights.lands(whole, does, java.util.Objects.requireNonNull(
+                    landed.get(ingest)))));
         }
         made.stream().collect(Collectors.groupingBy(NeededRights::reads, LinkedHashMap::new, Collectors.toList())).forEach((does,
                 its) -> accounts.add(new Account(does, whole.giver(), AFTER, List.of(), rights.reads(whole, does, its))));
