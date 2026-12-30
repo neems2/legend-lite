@@ -6,7 +6,12 @@ derived_fetch), a line of a class mapped in Pure, fetched, as a column and in a 
 mapped_filter), a rule's verdict in a checked fetch (rule), a lambda over a list (list_map, list_filter,
 list_exists), a sort's key (sort_key) and a group's value (group_count). Read as a test, where every database stops
 by itself: an if's (and_in_if_column), a filter's of a class (and_filter, or_filter) and of a relation
-(and_relation_filter).
+(and_relation_filter). A group's key, read again by a filter (key_filter; with a second condition: key_filter_or,
+key_filter_and, key_of_classes), by an if (key_if) and by a sort (key_sorted): each reading is written as the key is,
+so the database knows it for the key. Where a guard is missing (n: an age and a flag that the table leaves NULL) the
+answer is the "&&"'s and the "||"'s own, a filter's rows and a column's NULL alike (missing_and_filter,
+missing_and_filter_passes, missing_flag_filter, missing_and_column, missing_or_column; no side that can raise:
+missing_no_raise).
 @@seed d
 PT|1|Ann|30
 PT|2|Bob|0
@@ -144,3 +149,87 @@ s::P.all()->project([x|$x.id, x|$x.age], ['id','age'])->extend(~ok: r|($r.age !=
 s::P.all()->project([x|$x.id, x|$x.age], ['id','age'])->groupBy(~[], ~n: r|($r.age != 0) && ((100 / $r.age->toOne()) > 5) : c|$c->filter(v|$v)->size())
 @@a
 [1]
+@@q d key_filter t::RT
+s::P.all()->project([x|$x.id, x|$x.age], ['id','age'])->extend(~k: r|($r.age != 0) && ((100 / $r.age->toOne()) > 5))->groupBy(~[k], ~n: r|$r.id : c|$c->count())->filter(r|$r.k->toOne())
+@@a
+[true, 1]
+@@q d key_filter_or t::RT
+s::P.all()->project([x|$x.id, x|$x.age], ['id','age'])->extend(~k: r|($r.age != 0) && ((100 / $r.age->toOne()) > 5))->groupBy(~[k], ~n: r|$r.id : c|$c->count())->filter(r|$r.k->toOne() || ($r.n > 1))
+@@a
+[false, 2]
+[true, 1]
+@@q d key_filter_and t::RT
+s::P.all()->project([x|$x.id, x|$x.age], ['id','age'])->extend(~k: r|($r.age == 0) || ((100 / $r.age->toOne()) > 5))->groupBy(~[k], ~n: r|$r.id : c|$c->count())->filter(r|$r.k->toOne() && ($r.n > 0))
+@@a
+[true, 2]
+@@q d key_if t::RT
+s::P.all()->project([x|$x.id, x|$x.age], ['id','age'])->extend(~k: r|($r.age != 0) && ((100 / $r.age->toOne()) > 5))->groupBy(~[k], ~n: r|$r.id : c|$c->count())->extend(~z: r|if($r.k->toOne(), |'y', |'n'))->select(~[z, n])
+@@a
+[n, 2]
+[y, 1]
+@@q d key_of_classes t::RT
+s::P.all()->groupBy([x|($x.age != 0) && ((100 / $x.age) > 5)], [agg(x|$x.id, y|$y->count())], ['k','n'])->filter(r|$r.getBoolean('k') || ($r.getInteger('n') > 1))
+@@a
+[false, 2]
+[true, 1]
+@@q d key_sorted t::RT
+s::P.all()->project([x|$x.id, x|$x.age], ['id','age'])->extend(~k: r|($r.age != 0) && ((100 / $r.age->toOne()) > 5))->groupBy(~[k], ~n: r|$r.id : c|$c->count())->sort(~k->descending())
+@@a in order
+[true, 1]
+[false, 2]
+@@seed n
+PT|1|30|true
+PT|2|0|true
+PT|3|12|null
+PT|4|null|false
+PT|5|12|null
+@@model n
+###Pure
+Class s::P { id: Integer[1]; age: Integer[1]; flag: Boolean[1]; }
+###Relational
+Database t::DB ( Table PT (ID INTEGER PRIMARY KEY, AGE INTEGER, FLAG BIT) )
+###Mapping
+Mapping t::M
+(
+  *s::P: Relational { ~mainTable [t::DB]PT id: [t::DB]PT.ID, age: [t::DB]PT.AGE, flag: [t::DB]PT.FLAG }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q n missing_and_filter t::RT
+s::P.all()->filter(x|!((($x.age + 1) > 5) && ((100 / $x.id) > 20)))->project([x|$x.id], ['id'])
+@@a
+[2]
+[5]
+@@q n missing_and_filter_passes t::RT
+s::P.all()->filter(x|!((($x.age + 1) > 5) && ((100 / $x.id) < 90)))->project([x|$x.id], ['id'])
+@@a
+[1]
+[2]
+@@q n missing_flag_filter t::RT
+s::P.all()->filter(x|!($x.flag && ((100 / $x.id) > 20)))->project([x|$x.id], ['id'])
+@@a
+[4]
+[5]
+@@q n missing_and_column t::RT
+s::P.all()->project([x|$x.id, x|(($x.age + 1) > 5) && ((100 / $x.id) > 20), x|$x.flag && ((100 / $x.id) > 20)], ['id','a','f'])
+@@a
+[1, true, true]
+[2, false, true]
+[3, true, null]
+[4, null, false]
+[5, false, false]
+@@q n missing_or_column t::RT
+s::P.all()->project([x|$x.id, x|(($x.age + 1) > 5) || ((100 / $x.id) > 20), x|$x.flag || ((100 / $x.id) > 20)], ['id','a','f'])
+@@a
+[1, true, true]
+[2, true, true]
+[3, true, true]
+[4, true, true]
+[5, true, null]
+@@q n missing_no_raise t::RT
+s::P.all()->filter(x|!((($x.age + 1) > 5) && ($x.id > 1)))->project([x|$x.id], ['id'])
+@@a
+[1]
+[2]

@@ -192,6 +192,12 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
   does not write yet ("a list's places over a list that is no literal reached H2"); the line alone needs one element.
   DuckDB and SQLite answer, with the source. Found by the second look of pull request 766's last review; it goes with the
   H2 dialect's lists. No recorded question holds it yet.
+- **A group's key read again beside a second condition, `main`'s** (found 2026-12-30 by the review of the `&&` fix,
+  pull request #769): a relation grouped by a condition, then filtered by that key and something more
+  (`->groupBy(~[k], …)->filter(r|$r.k->toOne() || ($r.n > 1))`), or read by an `if`. H2 answers "Column "t0.AGE" must
+  be in the GROUP BY list": it knows a key's reading only where the reading is the whole test. DuckDB does the same
+  where the key is an AND and the filter adds an `&&` (the two are written as one AND of three sides, which is no
+  reading of the key). Four questions of `sides-in-order` are on H2's floor for it.
 - A property that a line reads at a date (`$src.w(%2020-06-01).lab`) is left out of the source. What legend-engine writes
   there was not asked.
 - An object of the source with nothing read of it (a rule reads `$this.employees->size()`, the tree asks nothing below it):

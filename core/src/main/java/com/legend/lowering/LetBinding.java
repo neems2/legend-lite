@@ -513,74 +513,94 @@ final class LetBinding {
 
     // ── the walk: f answers a node's replacement, or null to keep it and walk its children ──
 
-    static SqlQuery map(SqlQuery q, Replace f) {
-        return map(q, f, asValues(f));
+    /** How a walk reads the expressions of a select. */
+    interface Walk {
+        /** A value's replacement, or null to keep it and walk its children. */
+        @com.legend.base.Nullable SqlExpr value(SqlExpr e);
+
+        /** A test as it is to be written: a select's filter, its HAVING, its QUALIFY, a join's condition. */
+        SqlExpr test(SqlExpr e);
+
+        /** The walk of what a select reads of its groups, whose keys are {@code keys}: its columns, its HAVING, its
+         *  QUALIFY, its sort keys. Its source and its filter are read before it groups, with no keys. */
+        default Walk grouped(List<SqlExpr> keys) {
+            return this;
+        }
     }
 
-    /** A test read as any value is. */
-    private static java.util.function.UnaryOperator<SqlExpr> asValues(Replace f) {
-        return new java.util.function.UnaryOperator<>() {
+    static SqlQuery map(SqlQuery q, Replace f) {
+        return map(q, valuesAlone(f));
+    }
+
+    /** A walk whose tests are read as any value is. */
+    private static Walk valuesAlone(Replace f) {
+        return new Walk() {
             @Override
-            public SqlExpr apply(SqlExpr e) {
-                return mapExpr(e, f, this);
+            public @com.legend.base.Nullable SqlExpr value(SqlExpr e) {
+                return f.apply(e);
+            }
+
+            @Override
+            public SqlExpr test(SqlExpr e) {
+                return mapExpr(e, this);
             }
         };
     }
 
-    /** {@link #map(SqlQuery, Replace)} with each test of a select (its filter, its HAVING, its QUALIFY, a join's
-     *  condition) as {@code test} answers it. */
-    static SqlQuery map(SqlQuery q, Replace f, java.util.function.UnaryOperator<SqlExpr> test) {
+    static SqlQuery map(SqlQuery q, Walk walk) {
         return switch (q) {
-            case SqlSelect s -> mapSelect(s, f, test);
-            case SqlUnion u -> new SqlUnion(u.branches().stream().map(b -> map(b, f, test)).toList(), u.all(),
+            case SqlSelect s -> mapSelect(s, walk);
+            case SqlUnion u -> new SqlUnion(u.branches().stream().map(b -> map(b, walk)).toList(), u.all(),
                     u.outputs());
             case SqlWith w -> w.with(w.ctes().stream()
-                    .map(c -> new SqlWith.Cte(c.name(), map(c.query(), f, test), c.materialized())).toList(),
-                    map(w.body(), f, test));
+                    .map(c -> new SqlWith.Cte(c.name(), map(c.query(), walk), c.materialized())).toList(),
+                    map(w.body(), walk));
         };
     }
 
-    private static SqlSelect mapSelect(SqlSelect s, Replace f, java.util.function.UnaryOperator<SqlExpr> test) {
+    private static SqlSelect mapSelect(SqlSelect s, Walk outer) {
+        Walk rows = outer.grouped(List.of());
+        Walk walk = outer.grouped(s.groupBy());
         List<SqlSelect.Projection> ps = s.projections().stream()
-                .map(p -> new SqlSelect.Projection(mapExpr(p.expr(), f, test), p.alias(), p.out())).toList();
+                .map(p -> new SqlSelect.Projection(mapExpr(p.expr(), walk), p.alias(), p.out())).toList();
         List<SqlSelect.SortKey> order = s.orderBy().stream()
-                .map(k -> new SqlSelect.SortKey(mapExpr(k.expr(), f, test), k.ascending(), k.nullOrder(), k.outputName()))
+                .map(k -> new SqlSelect.SortKey(mapExpr(k.expr(), walk), k.ascending(), k.nullOrder(), k.outputName()))
                 .toList();
-        return new SqlSelect(ps, s.distinct(), mapSource(s.from(), f, test), opt(s.where(), test),
-                s.groupBy().stream().map(g -> mapExpr(g, f, test)).toList(), opt(s.having(), test), opt(s.qualify(), test),
+        return new SqlSelect(ps, s.distinct(), mapSource(s.from(), rows), opt(s.where(), rows),
+                s.groupBy().stream().map(g -> mapExpr(g, walk)).toList(), opt(s.having(), walk), opt(s.qualify(), walk),
                 order, s.limit(), s.offset(), s.outputs());
     }
 
     private static @com.legend.base.Nullable SqlExpr opt(@com.legend.base.Nullable SqlExpr e,
-            java.util.function.UnaryOperator<SqlExpr> test) {
-        return e == null ? null : test.apply(e);
+            Walk walk) {
+        return e == null ? null : walk.test(e);
     }
 
-    private static SqlSource mapSource(SqlSource src, Replace f, java.util.function.UnaryOperator<SqlExpr> test) {
+    private static SqlSource mapSource(SqlSource src, Walk walk) {
         return switch (src) {
             case SqlSource.Dual d -> d;
             case SqlSource.Table t -> t;
             case SqlSource.Cte c -> c;
             case SqlSource.Held h -> h;
-            case SqlSource.Deployed d -> d.with(e -> mapExpr(e, f, test));
+            case SqlSource.Deployed d -> d.with(e -> mapExpr(e, walk));
             case SqlSource.SourceUrl u -> u;
             case SqlSource.RawSql r -> r;
             case SqlSource.Catalog c -> c;
-            case SqlSource.GridReport g -> new SqlSource.GridReport(map(g.grid(), f, test), g.part(), g.alias(), g.outputs());
-            case SqlSource.Subselect sub -> new SqlSource.Subselect(map(sub.inner(), f, test), sub.alias(), sub.frameName());
-            case SqlSource.Unpivot up -> new SqlSource.Unpivot(map(up.rows(), f, test), up.column(), up.value(), up.name(),
+            case SqlSource.GridReport g -> new SqlSource.GridReport(map(g.grid(), walk), g.part(), g.alias(), g.outputs());
+            case SqlSource.Subselect sub -> new SqlSource.Subselect(map(sub.inner(), walk), sub.alias(), sub.frameName());
+            case SqlSource.Unpivot up -> new SqlSource.Unpivot(map(up.rows(), walk), up.column(), up.value(), up.name(),
                     up.alias());
-            case SqlSource.Join j -> new SqlSource.Join(mapSource(j.left(), f, test),
-                    mapSource(j.right(), f, test), j.kind(), opt(j.on(), test), j.outputs());
+            case SqlSource.Join j -> new SqlSource.Join(mapSource(j.left(), walk),
+                    mapSource(j.right(), walk), j.kind(), opt(j.on(), walk), j.outputs());
             case SqlSource.Values v -> new SqlSource.Values(v.rows().stream()
-                    .map(row -> row.stream().map(e -> mapExpr(e, f, test)).toList()).toList(), v.columns(), v.alias(),
+                    .map(row -> row.stream().map(e -> mapExpr(e, walk)).toList()).toList(), v.columns(), v.alias(),
                     v.outputs(), v.payload());
-            case SqlSource.ListElements le -> new SqlSource.ListElements(mapExpr(le.list(), f, test), le.alias(), le.element(),
+            case SqlSource.ListElements le -> new SqlSource.ListElements(mapExpr(le.list(), walk), le.alias(), le.element(),
                     le.ordinal());
-            case SqlSource.Pivot p -> new SqlSource.Pivot(mapSource(p.source(), f, test),
-                    p.on().stream().map(e -> mapExpr(e, f, test)).toList(), p.in().stream().map(e -> mapExpr(e, f, test)).toList(),
-                    p.named().stream().map(e -> mapExpr(e, f, test)).toList(),
-                    p.usings().stream().map(u -> new SqlSource.Pivot.Using(reducer(mapExpr(u.agg(), f, test)), u.alias(),
+            case SqlSource.Pivot p -> new SqlSource.Pivot(mapSource(p.source(), walk),
+                    p.on().stream().map(e -> mapExpr(e, walk)).toList(), p.in().stream().map(e -> mapExpr(e, walk)).toList(),
+                    p.named().stream().map(e -> mapExpr(e, walk)).toList(),
+                    p.usings().stream().map(u -> new SqlSource.Pivot.Using(reducer(mapExpr(u.agg(), walk)), u.alias(),
                             u.type())).toList(), p.alias(), p.outputs());
         };
     }
@@ -596,24 +616,22 @@ final class LetBinding {
     /** {@code e} mapped: {@code f}'s replacement where it gives one, else its children mapped -- the four expressions
      *  that carry a query mapping their query too (the children contract leaves those to their owner). */
     static SqlExpr mapExpr(SqlExpr e, Replace f) {
-        return mapExpr(e, f, asValues(f));
+        return mapExpr(e, valuesAlone(f));
     }
 
-    /** {@link #mapExpr(SqlExpr, Replace)} with each test of a query that {@code e} carries as {@code test} answers
-     *  it. */
-    static SqlExpr mapExpr(SqlExpr e, Replace f, java.util.function.UnaryOperator<SqlExpr> test) {
-        SqlExpr replaced = f.apply(e);
+    static SqlExpr mapExpr(SqlExpr e, Walk walk) {
+        SqlExpr replaced = walk.value(e);
         if (replaced != null) {
             return replaced;
         }
         SqlExpr withQuery = switch (e) {
-            case SqlExpr.ScalarSubquery s -> new SqlExpr.ScalarSubquery(map(s.subquery(), f, test), s.type());
-            case SqlExpr.Exists x -> new SqlExpr.Exists(map(x.subquery(), f, test), x.type());
-            case SqlExpr.InSubquery i -> new SqlExpr.InSubquery(i.value(), map(i.subquery(), f, test), i.type());
+            case SqlExpr.ScalarSubquery s -> new SqlExpr.ScalarSubquery(map(s.subquery(), walk), s.type());
+            case SqlExpr.Exists x -> new SqlExpr.Exists(map(x.subquery(), walk), x.type());
+            case SqlExpr.InSubquery i -> new SqlExpr.InSubquery(i.value(), map(i.subquery(), walk), i.type());
             case SqlExpr.Quantified q -> new SqlExpr.Quantified(q.value(), q.comparison(), q.quantifier(),
-                    map(q.subquery(), f, test), q.type());
+                    map(q.subquery(), walk), q.type());
             default -> e;
         };
-        return withQuery.mapChildren(c -> mapExpr(c, f, test));
+        return withQuery.mapChildren(c -> mapExpr(c, walk));
     }
 }
