@@ -59,7 +59,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -223,7 +222,7 @@ public final class AccessPointPlanner {
         Set<String> theirs = DataProducts.whole(ctx, deployment, product, its.stream().filter(ap -> ap.id().equals(point.id()))
                 .findFirst().orElseThrow()).products();
         if (!theirs.isEmpty()) {
-            return Dates.none("it reads " + String.join(" and ", new TreeSet<>(theirs)) + " of another team, whose past is"
+            return Dates.none("it reads " + String.join(" and ", theirs) + " of another team, whose past is"
                     + " that team's to give: ask it of that product");
         }
         if (!java.util.Objects.requireNonNull(dialect.batchLanding()).readsAtADate()) {
