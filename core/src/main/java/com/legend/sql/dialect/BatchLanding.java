@@ -10,9 +10,11 @@ import com.legend.sql.SqlDdl;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlFn;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -45,10 +47,21 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
         SqlDdl.CreateTable table();
 
         /** A dataset's or a view's, refused where it is there with other columns. {@code sorted}: what it is kept sorted by,
-         *  or none. {@code open}: how one that keeps a key's every version tells the current ones, or null. */
-        record Rows(SqlDdl.CreateTable table, List<Part> sorted, @Nullable OpenRows open) implements Deployed {
+         *  or none. {@code open}: how one that keeps a key's every version tells the current ones, or null. {@code computed}:
+         *  whether its rows are a view's. {@code ours}: each column that lite adds beside the declared ones, by any write
+         *  mode. */
+        record Rows(SqlDdl.CreateTable table, List<Part> sorted, @Nullable OpenRows open, boolean computed, List<String> ours)
+                implements Deployed {
             public Rows {
                 sorted = List.copyOf(sorted);
+                ours = List.copyOf(ours);
+            }
+
+            /** The columns that a deploy adds where the table lacks them, the rows there with nothing in them: an optional
+             *  one; and any of a view's, whose rows its next refresh works out again. */
+            public List<SqlDdl.Column> grows() {
+                return table.columns().stream().filter(c -> !c.primaryKey() && !ours.contains(c.name()) && (computed
+                        || !c.notNull())).toList();
             }
         }
 
@@ -289,28 +302,82 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
     public abstract int longestName();
 
     /** The query of {@code table}'s columns as the catalog holds them: each one's {@code name}, its {@code type} as
-     *  the database writes it, with a mark where the column is of the table's key, and its {@code place} from 1. */
+     *  the database writes it, whether it is of the table's key as {@code keyed}, a text that is the same for them all where
+     *  that is not asked, and its {@code place} from 1. */
     abstract String columnsOf(SqlDdl.CreateTable table);
 
-    /** The statement that raises where {@code table}'s columns are not {@code made}'s, in name, in type or in being of
-     *  its key: {@code made} is a temporary table of the model's own columns. A table is made once, so one whose key the
-     *  model has since changed is refused as one whose columns it has changed is. */
-    public final RenderedStatement asDeclared(SqlDdl.CreateTable table, SqlDdl.CreateTable made) {
-        String name = told(table);
+    /** The statement that raises where {@code kept}'s table is not as the model declares it, in a column's name or its type or
+     *  in its key: {@code made} is a temporary table of the model's own columns. {@code deployment}: the one that a load or a
+     *  refresh is of, whose deploy adds what the table lacks and can be given; or null in that deploy, which goes on to add
+     *  it. */
+    public final RenderedStatement asDeclared(Deployed.Rows kept, SqlDdl.CreateTable made, @Nullable String deployment) {
+        String name = told(kept.table());
+        List<SqlDdl.Column> columns = kept.table().columns();
+        List<SqlDdl.Column> grows = kept.grows();
+        int all = columns.size();
+        // what is told of is the first of these: what no change of the model's columns mends, then what one would, then what a
+        // deploy does; a column's own number is its place added to what comes before
+        int otherwise = 1;
+        int types = otherwise;
+        int required = types + all;
+        int keyed = required + all + 1;
+        int more = keyed + 1;
+        int lacks = more;
+        List<Integer> ours = new ArrayList<>();
+        List<Integer> keys = new ArrayList<>();
+        List<Integer> musts = new ArrayList<>();
+        List<Integer> able = new ArrayList<>();
+        for (int place = 1; place <= all; place++) {
+            SqlDdl.Column c = columns.get(place - 1);
+            (kept.ours().contains(c.name()) ? ours : c.primaryKey() ? keys : grows.contains(c) ? able : musts).add(place);
+        }
         return dialect.collectingRaises(() -> {
-            int past = made.columns().size() + 1;
-            StringBuilder sql = new StringBuilder("SELECT CASE min(CASE WHEN t.name IS NULL THEN m.place WHEN m.name IS NULL"
-                    + " THEN ").append(past).append(" END)");
-            for (int i = 1; i < past; i++) {
-                SqlDdl.Column c = made.columns().get(i - 1);
-                sql.append(" WHEN ").append(i).append(" THEN ").append(raise(RaiseKind.TABLE_NOT_AS_DECLARED, name, c.name(),
-                        dialect.ddlType(c.type()) + (c.primaryKey() ? " in its key" : "")));
+            StringBuilder raises = new StringBuilder(when(otherwise, raise(RaiseKind.TABLE_KEPT_OTHERWISE, name)));
+            for (int place = 1; place <= all; place++) {
+                SqlDdl.Column c = columns.get(place - 1);
+                raises.append(when(types + place, raise(RaiseKind.TABLE_COLUMN_OF_ANOTHER_TYPE, name, c.name(), dialect.ddlType(
+                        c.type()))));
             }
-            return new RenderedStatement(sql.append(" WHEN ").append(past).append(" THEN ")
-                    .append(raise(RaiseKind.TABLE_NOT_AS_DECLARED, name)).append(" ELSE NULL END FROM (")
-                    .append(columnsOf(made)).append(") m FULL JOIN (").append(columnsOf(table))
-                    .append(") t ON m.name = t.name AND m.type = t.type").toString(), List.of());
+            musts.forEach(place -> raises.append(when(required + place, raise(RaiseKind.TABLE_WITHOUT_A_COLUMN, name, columns.get(
+                    place - 1).name()))));
+            String key = keys.stream().map(place -> columns.get(place - 1).name()).collect(Collectors.joining(", "));
+            raises.append(when(keyed, key.isEmpty() ? raise(RaiseKind.TABLE_KEYED_OTHERWISE, name) : raise(
+                    RaiseKind.TABLE_KEYED_OTHERWISE, name, key))).append(when(more, raise(RaiseKind.TABLE_NOT_AS_DECLARED, name)));
+            if (deployment != null) {
+                able.forEach(place -> raises.append(when(lacks + place, raise(RaiseKind.TABLE_WITHOUT_A_COLUMN, name, columns.get(
+                        place - 1).name(), deployment))));
+            }
+            String missing = among(ours, String.valueOf(otherwise)) + among(musts, required + " + m.place") + among(keys, String
+                    .valueOf(keyed)) + (deployment == null ? "" : among(able, lacks + " + m.place"));
+            String anothers = kept.ours().stream().map(o -> literal(o.toLowerCase(Locale.ROOT))).collect(Collectors.joining(", "));
+            // the first of them is a column of its own: a CASE may write what it compares again for each it is compared with
+            return new RenderedStatement("SELECT CASE f.which" + raises + " ELSE NULL END FROM (SELECT min(CASE WHEN t.name IS NULL THEN"
+                    + " CASE" + missing + " END WHEN m.name IS NULL THEN CASE WHEN lower(t.name) IN (" + anothers + ") THEN "
+                    + otherwise + " ELSE " + more + " END WHEN m.type <> t.type THEN " + types + " + m.place WHEN m.keyed <> t.keyed"
+                    + " THEN " + keyed + " END) AS which FROM (" + columnsOf(made) + ") m FULL JOIN (" + columnsOf(kept.table())
+                    + ") t ON m.name = t.name) f", List.of());
         });
+    }
+
+    private static String among(List<Integer> places, String then) {
+        return places.isEmpty() ? "" : " WHEN m.place IN (" + places.stream().map(String::valueOf).collect(Collectors.joining(", "))
+                + ") THEN " + then;
+    }
+
+    /** The query of no rows whose columns are {@code table}'s, each of the type its table keeps it in: what reads that table has
+     *  the types it will have once a deploy has made the table or given it what it lacks. */
+    public final String asEmpty(SqlDdl.CreateTable table) {
+        return "SELECT " + table.columns().stream().map(c -> "CAST(NULL AS " + kept(c.type()) + ") AS " + dialect.ddlIdentifier(
+                c.name(), c.declaredQuoted())).collect(Collectors.joining(", ")) + " WHERE FALSE";
+    }
+
+    /** The type a table keeps a column of {@code type} in, as the database writes it. */
+    String kept(SqlDdl.ColumnType type) {
+        return dialect.ddlType(type);
+    }
+
+    private static String when(int is, String then) {
+        return " WHEN " + is + " THEN " + then;
     }
 
     /** A raise of {@code kind}, its {@code facts} the model's own words. */
@@ -322,11 +389,6 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
     /** {@code table}'s name as its statements write it. */
     final String named(SqlDdl.CreateTable table) {
         return dialect.ddlQualified(table.schema(), table.table(), table.quoting());
-    }
-
-    /** The type of {@code c} as its table's making writes it. */
-    public final String typeOf(SqlDdl.Column c) {
-        return dialect.ddlType(c.type());
     }
 
     final String literal(String text) {

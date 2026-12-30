@@ -82,10 +82,11 @@ class KerberosDeploymentPostgresTest {
         return made;
     }
 
-    /** An empty database of alice's own. */
+    /** An empty database of alice's own, where not everybody may call a function that she makes. */
     private static String database() throws Exception {
         String name = "d" + ++databases;
         realm.change("CREATE DATABASE " + name + " OWNER alice");
+        realm.changeIn(name, "ALTER DEFAULT PRIVILEGES FOR ROLE alice REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC");
         return name;
     }
 

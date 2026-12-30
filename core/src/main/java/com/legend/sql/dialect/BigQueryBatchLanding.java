@@ -357,10 +357,10 @@ final class BigQueryBatchLanding extends LandingInOneText {
                     + ";").collect(Collectors.joining(" "))));
         }
         all.add(dialect.collectingRaises(() -> plain("BEGIN DECLARE " + ASKED + " INT64; SET " + ASKED + " = (SELECT CASE "
-                + tables.stream().filter(Deployed.Rows.class::isInstance).map(t -> "WHEN " + differs((Deployed.Rows) t) + " THEN 1")
-                        .collect(Collectors.joining(" "))
-                + " END); " + tables.stream().map(t -> "IF " + isMissing(t.table()) + " THEN " + made(t) + "END IF; ")
-                        .collect(Collectors.joining()) + "END")));
+                + tables.stream().filter(Deployed.Rows.class::isInstance).map(t -> "WHEN " + differs((Deployed.Rows) t, null)
+                        + " THEN 1").collect(Collectors.joining(" "))
+                + " END); " + tables.stream().map(t -> "IF " + isMissing(t.table()) + " THEN " + made(t) + (t instanceof Deployed
+                        .Rows r ? grown(r) : "") + "END IF; ").collect(Collectors.joining()) + "END")));
         return all;
     }
 
@@ -378,10 +378,21 @@ final class BigQueryBatchLanding extends LandingInOneText {
         };
     }
 
-    /** False, or a raise where {@code rows}' table is there with other columns than its model's. */
-    private String differs(Deployed.Rows rows) {
-        return "IF(" + isMissing(rows.table()) + ", FALSE, (" + asDeclared(rows.table(), new SqlDdl.CreateTable(null, rows.table()
-                .table(), NameQuoting.BARE, rows.table().columns(), true)).sql() + ") IS NOT NULL)";
+    /** What follows the making of {@code rows}' table, for one that is there and lacks a column it can be given: BigQuery counts
+     *  such a change among a table's few as well. */
+    private String grown(Deployed.Rows rows) {
+        List<SqlDdl.Column> grows = rows.grows();
+        return grows.isEmpty() ? "" : "ELSEIF (SELECT COUNT(*) FROM (" + columnsOf(rows.table()) + ") WHERE name IN (" + grows.stream()
+                .map(c -> literal(c.name().toLowerCase(Locale.ROOT))).collect(Collectors.joining(", ")) + ")) < " + grows.size()
+                + " THEN ALTER TABLE " + named(rows.table()) + " " + grows.stream().map(c -> "ADD COLUMN IF NOT EXISTS "
+                        + dialect.ddlIdentifier(c.name(), c.declaredQuoted()) + " " + dialect.ddlType(c.type())).collect(
+                                Collectors.joining(", ")) + "; ";
+    }
+
+    /** False, or a raise where {@code rows}' table is there and is not as its model declares it ({@link #asDeclared}). */
+    private String differs(Deployed.Rows rows, @Nullable String deployment) {
+        return "IF(" + isMissing(rows.table()) + ", FALSE, (" + asDeclared(rows, new SqlDdl.CreateTable(null, rows.table()
+                .table(), NameQuoting.BARE, rows.table().columns(), true), deployment).sql() + ") IS NOT NULL)";
     }
 
     /** {@inheritDoc} The table's name, among the session's own. */
@@ -434,7 +445,7 @@ final class BigQueryBatchLanding extends LandingInOneText {
                 case Act.There t -> {
                     refused.add("WHEN " + isMissing(t.needed().what().table()) + " THEN " + undeployed(t.needed()));
                     if (t.needed().what() instanceof Deployed.Rows r) {
-                        declared.add(differs(r));
+                        declared.add(differs(r, t.needed().deployment()));
                     }
                 }
                 case Act.Own o -> rest.add(o);
@@ -487,7 +498,7 @@ final class BigQueryBatchLanding extends LandingInOneText {
                 asked.add("WHEN (" + dialect.renderInline(a.query()) + ") IS NOT NULL THEN 1");
                 continue;
             }
-            all.append(asking(asked)).append(switch (act) {
+            all.append(oneQuestion(asked)).append(switch (act) {
                 case Act.Staged s -> staged(s);
                 case Act.Changed c -> dialect.render(c.rows()) + " ";
                 case Act.Copied c -> throw new IllegalStateException("BigQuery reads no file straight into a table it keeps");
@@ -502,11 +513,11 @@ final class BigQueryBatchLanding extends LandingInOneText {
                 case Act.Computed c -> throw noViews();
             });
         }
-        return all.append(asking(asked)).toString();
+        return all.append(oneQuestion(asked)).toString();
     }
 
     /** The one statement that asks each of {@code asked}, in order, which it empties. */
-    private static String asking(List<String> asked) {
+    private static String oneQuestion(List<String> asked) {
         if (asked.isEmpty()) {
             return "";
         }
@@ -601,12 +612,12 @@ final class BigQueryBatchLanding extends LandingInOneText {
     String columnsOf(SqlDdl.CreateTable table) {
         if (table.temporary()) {
             List<SqlDdl.Column> columns = table.columns();
-            return "SELECT c.name, c.type, c.place FROM UNNEST([" + IntStream.range(0, columns.size()).mapToObj(i -> "STRUCT("
+            return "SELECT c.name, c.type, '' AS keyed, c.place FROM UNNEST([" + IntStream.range(0, columns.size()).mapToObj(i -> "STRUCT("
                     + literal(columns.get(i).name().toLowerCase(Locale.ROOT)) + " AS name, "
                     + literal(dialect.ddlType(columns.get(i).type())) + " AS type, " + (i + 1) + " AS place)")
                     .collect(Collectors.joining(", ")) + "]) AS c";
         }
-        return "SELECT LOWER(column_name) AS name, data_type AS type, ordinal_position AS place FROM " + (table.schema() == null
+        return "SELECT LOWER(column_name) AS name, data_type AS type, '' AS keyed, ordinal_position AS place FROM " + (table.schema() == null
                 ? "" : dialect.storedName(table.schema(), table.quoting().schema()) + ".")
                 + "INFORMATION_SCHEMA.COLUMNS WHERE LOWER(table_name) = LOWER(" + literal(table.table())
                 + ") QUALIFY RANK() OVER (ORDER BY table_name = " + literal(table.table()) + " DESC) = 1";

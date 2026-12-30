@@ -201,6 +201,12 @@ class HistoryLoadsBigQueryTest extends HistoryLoads {
                 .collect(Collectors.joining(" UNION ALL ")) + " ORDER BY 1");
     }
 
+    /** {@inheritDoc} A text's column has no length here. */
+    @Override
+    boolean tellsALongerTextApart() {
+        return false;
+    }
+
     /** {@inheritDoc} Not yet: a batch is one text here, and a view's has not been written. */
     @Override
     boolean landsViews() {

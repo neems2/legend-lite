@@ -47,6 +47,8 @@ class ThroughTheServer(test_deployment.TheSharedCases):
         self.database = f"python{ThroughTheServer.databases}"
         with self.admin() as admin:
             admin.execute(SQL("CREATE DATABASE {} OWNER alice").format(Identifier(self.database)))
+        with self.admin(self.database) as admin:
+            admin.execute("ALTER DEFAULT PRIVILEGES FOR ROLE alice REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC")
 
     def connection(self):
         at = f"name: '{self.database}'; host: 'localhost'; port: {PORT};"

@@ -152,6 +152,14 @@ public final class TestBackends {
         }
     }
 
+    /** A session on a Postgres database of its own that a deploy can make functions in: an administrator has said that not
+     *  everybody may call each new one of this account's. */
+    public static Sessions.Session postgresToDeployOn() {
+        Sessions.Session session = of(DatabaseType.Postgres).openWorkspaceSession();
+        Fixture.on(session).execute("ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC");
+        return session;
+    }
+
     /** A session on the bare in-memory H2 database {@code name} ({@link #bare}, as the engine comes): every session
      *  opened by the same name is on the same database while one of them is open, so a test can hold two sessions
      *  on one database (what one's transaction shows the other). */

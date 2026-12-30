@@ -28,6 +28,12 @@ class DeployedAccessPointsDuckDbTest extends DeployedAccessPoints {
         return false;
     }
 
+    /** {@inheritDoc} No statement of DuckDB's makes a view of a text that the database works out. */
+    @Override
+    boolean keepsPlaces() {
+        return false;
+    }
+
     @Override
     Db database() throws Exception {
         Path file = dir.resolve("deployed-" + ++databases + ".duckdb");

@@ -167,7 +167,7 @@ describe('the tab\'s warehouse driver makes the corpus\'s calls', () => {
 describe('what a Postgres behind DuckDB refuses, whose code DuckDB does not keep', () => {
   const site = (kind: string, ...codes: string[]): Site => ({ n: 1, kind, codes,
     operands: [{ string: 'p::Desk.big (p__desk.big)' }, { string: 'p::On' }, { string: '' }] });
-  const SITES = [site('PRODUCT_NOT_DEPLOYED', '42P01', '42883', '3F000'), site('PRODUCT_NOT_ALLOWED', '42501')];
+  const SITES = [site('PRODUCT_NOT_DEPLOYED', '42P01', '42883', '3F000', '42703'), site('PRODUCT_NOT_ALLOWED', '42501')];
   const refused = async (code: string, message: string, sites?: readonly Site[]): Promise<Error & { kind?: string }> => {
     globalThis.fetch = (async () => new Response('{}')) as typeof fetch;
     const failing = new WarehouseBinding({ exports: { call: () => JSON.stringify({ method: 'POST', path: '/', headers: {}, body: null }),
@@ -183,6 +183,7 @@ describe('what a Postgres behind DuckDB refuses, whose code DuckDB does not keep
     [gone, 'SQL_BIND', 'Binder Error: Failed to prepare query', 'relation "p__desk.big" does not exist'],
     [gone, 'SQL_BIND', 'Binder Error: Failed to prepare query', 'function p__desk.big(bigint) does not exist'],
     [gone, 'SQL_BIND', 'Binder Error: Failed to prepare query', 'schema "p__desk" does not exist'],
+    [gone, 'SQL_BIND', 'Binder Error: Failed to prepare query', 'column t0.venue does not exist'],
     [shut, 'SQL_BIND', 'Binder Error: Failed to prepare query', 'permission denied for schema p__desk'],
     [shut, 'SQL_EXECUTE', 'Failed to prepare COPY', 'permission denied for view big'],
     [shut, 'SQL_EXECUTE', 'Failed to prepare COPY', 'permission denied for function big'],

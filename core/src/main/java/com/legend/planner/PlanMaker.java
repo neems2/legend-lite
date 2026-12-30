@@ -233,8 +233,8 @@ public final class PlanMaker {
                 projectDatabase);
         SqlQuery lowered = DataSources.read(EnumValueTables.apply(l.plan()), dialect);
         Staged staged = stagedShared(dialect, lowered, target, 0);
-        ExecutionPlan.Node answer = stampedIfRead(typed(l.root(), staged.statement(), dialect, target),
-                st.reads().ownStamp());
+        ExecutionPlan.Node answer = deployedFirst(stampedIfRead(typed(l.root(), staged.statement(), dialect, target),
+                st.reads().ownStamp()), AccessPointPlanner.columnMissing(l.ctx(), st.accessPoints(), runtime, dialect));
         if (staged.tables().isEmpty()) {
             if (made.isEmpty()) {
                 // the tree typed() handed the dialect for a relation's rows or a value
@@ -440,6 +440,17 @@ public final class PlanMaker {
             }
             default -> throw new IllegalStateException("a stamped " + step.getClass().getSimpleName()
                     + ": only a query's or a check's statement reads its own stamp");
+        };
+    }
+
+    /** {@code answer}, refused as {@code by} says where a column that it reads is not there; as it is where {@code by} is null. */
+    private static ExecutionPlan.Node deployedFirst(ExecutionPlan.Node answer,
+            AccessPointPlanner.@Nullable ColumnMissing by) {
+        return by == null ? answer : switch (answer) {
+            case ExecutionPlan.TdsResult t -> new ExecutionPlan.TdsResult(t.shape(), t.columns(), by.of(t.sql()));
+            case ExecutionPlan.Keyed k -> new ExecutionPlan.Keyed(by.of(k.keys()), k.keysOf(), k.admitted(), k.keyFields(),
+                    k.outputs(), k.perKeyAt(), by.of(k.body()), k.snapshot(), k.maxColumns(), k.shape());
+            default -> answer;
         };
     }
 
@@ -1088,6 +1099,22 @@ public final class PlanMaker {
     static ExecutionPlan.Sql dropping(SqlDialect dialect, String table, ExecutionPlan.Target target) {
         return text("a staged table's drop", dialect.render(new SqlDdl.DropTable(null, table, NameQuoting.BARE, true)),
                 target);
+    }
+
+    /** {@code statements} as one script in {@code dialect}'s bracket: all of them or none. */
+    static ExecutionPlan.Effect script(String what, List<String> statements, SqlDialect dialect, ExecutionPlan.Target target) {
+        return script(what, statements, dialect.script(statements), dialect, target);
+    }
+
+    /** {@code bracketed}, a script that brackets itself. */
+    static ExecutionPlan.Effect script(String what, String bracketed, SqlDialect dialect, ExecutionPlan.Target target) {
+        return script(what, List.of(bracketed), bracketed, dialect, target);
+    }
+
+    private static ExecutionPlan.Effect script(String what, List<String> statements, String bracketed, SqlDialect dialect,
+            ExecutionPlan.Target target) {
+        return new ExecutionPlan.Effect(text(what, String.join("\n", statements), target), new ExecutionPlan.Effect.Script(statements,
+                bracketed, dialect.scriptAbort()));
     }
 
     /** The statement that makes {@code table} of {@code staged}: a temporary table of the session holding its rows. */

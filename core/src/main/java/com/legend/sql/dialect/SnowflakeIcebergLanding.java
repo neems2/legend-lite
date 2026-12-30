@@ -6,6 +6,7 @@ package com.legend.sql.dialect;
 import com.legend.sql.RaiseKind;
 import com.legend.sql.SqlDdl;
 
+import java.util.List;
 import java.util.Set;
 
 /** A batch landed on Snowflake in Iceberg tables of its own catalog (docs/designs/2026-12-27-iceberg-tables.md): every
@@ -19,8 +20,6 @@ final class SnowflakeIcebergLanding extends SnowflakeBatchLanding {
     /** The times a nanosecond column of Iceberg's keeps: those a whole number of 64 bits counts from 1970. */
     private static final String FIRST = "1677-09-21 00:12:43.145224193";
     private static final String LAST = "2262-04-11 23:47:16.854775807";
-
-    private static final String IN_ITS_KEY = " in its key";
 
     private final Snowflake iceberg = new Snowflake() {
         @Override
@@ -56,14 +55,19 @@ final class SnowflakeIcebergLanding extends SnowflakeBatchLanding {
     }
 
     @Override
-    String described(SqlDdl.CreateTable table, String otherwise) {
-        return super.described(table, "IF (SQLCODE = " + NO_ICEBERG_TABLE + ") THEN SELECT " + raise(RaiseKind.TABLE_NOT_ICEBERG,
-                told(table)) + "; ELSE " + otherwise + "END IF; ");
+    String undescribed(SqlDdl.CreateTable table, String otherwise) {
+        return "IF (SQLCODE = " + NO_ICEBERG_TABLE + ") THEN SELECT " + raise(RaiseKind.TABLE_NOT_ICEBERG, told(table))
+                + "; ELSE " + otherwise + "END IF; ";
     }
 
     @Override
     String making(SqlDdl.CreateTable table, String sorted) {
         return made(statement(iceberg.render(table)) + sorted);
+    }
+
+    @Override
+    String adding(SqlDdl.CreateTable table, List<SqlDdl.Column> columns) {
+        return adding("ALTER ICEBERG TABLE ", iceberg, table, columns);
     }
 
     @Override
@@ -111,15 +115,15 @@ final class SnowflakeIcebergLanding extends SnowflakeBatchLanding {
                         + holdsTime(c, kept) + ")" : same;
     }
 
-    /** {@inheritDoc} Whether the column is of the table's key is read there too. */
+    /** {@inheritDoc} Here it is read. */
     @Override
-    String describedType() {
-        return super.describedType() + " || IFF(\"primary key\" = 'Y', '" + IN_ITS_KEY + "', '')";
+    String describedKey() {
+        return "\"primary key\"";
     }
 
     @Override
-    String described(SqlDdl.Column c) {
-        return super.described(c) + (c.primaryKey() ? IN_ITS_KEY : "");
+    String described(boolean keyed) {
+        return keyed ? "Y" : "N";
     }
 
     @Override

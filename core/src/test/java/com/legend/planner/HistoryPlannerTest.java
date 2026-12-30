@@ -167,8 +167,8 @@ class HistoryPlannerTest {
     }
 
     /** A DuckDB target keeps its tables in a catalog it names, and no other database's does: each table is made before a
-     *  deploy's transaction, by a commit of its own, the ingest's own lock and record among them, and each plan says where the
-     *  catalog is and what signs in, by names alone. */
+     *  deploy's transaction, by a commit of its own, the ingest's own lock and record among them, once each that is there is
+     *  held to the model; and each plan says where the catalog is and what signs in, by names alone. */
     @Test
     void whoKeepsTablesInACatalog() {
         String in = " as Iceberg(catalog=t::Lake, namespace='trades')";
@@ -193,9 +193,12 @@ class HistoryPlannerTest {
         assertEquals(List.of(), steps.first());
         String at = "\"desk's at catalog.test:8181\".\"trades\".";
         String made = "CREATE TABLE IF NOT EXISTS " + at;
-        assertEquals(List.of(made + "\"batch_lock_t__trades\"", made + "\"batch_metadata_t__trades\"", made + "\"trades\"",
-                "Create Schema if not exists \"desk's at catalog.test:8181\".\"trades\";"), makes.first().stream().map(e ->
-                        e.sql().statement().replaceAll("\\(.*", "")).sorted().toList());
+        String grow = "ALTER TABLE " + at + "\"trades\" ADD COLUMN IF NOT EXISTS ";
+        assertEquals(List.of("CREATE OR REPLACE TEMPORARY TABLE __made", "SET VARIABLE legend_lite_asks = CASE WHEN EXISTS ",
+                "FROM query", "Drop table if exists __made;", "SET VARIABLE legend_lite_asks = CASE WHEN EXISTS ", "FROM query",
+                "Create Schema if not exists \"desk's at catalog.test:8181\".\"trades\";", made + "\"batch_lock_t__trades\"",
+                made + "\"batch_metadata_t__trades\"", made + "\"trades\"", grow + "QTY INTEGER; " + grow + "SEEN TIMESTAMP; " + grow
+                        + "DOC VARCHAR;"), makes.first().stream().map(e -> e.sql().statement().replaceAll("(?s)\\(.*", "")).toList());
         String trades = makes.first().stream().map(e -> e.sql().statement()).filter(s -> s.startsWith(made + "\"trades\""))
                 .findFirst().orElseThrow();
         assertEquals(made + "\"trades\"(ID VARCHAR(20) NOT NULL, QTY INTEGER, SEEN TIMESTAMP, DOC VARCHAR,"
@@ -1442,9 +1445,12 @@ class HistoryPlannerTest {
         assertTrue(mixed.getFirst().contains("BEGIN USE SCHEMA \\\"PUBLIC\\\"; END"), mixed.getFirst());
         assertTrue(mixed.getLast().contains("BEGIN " + entered.formatted("\"VIEWS\"") + "USE SCHEMA \"PUBLIC\"; "), mixed.getLast());
         String made = "BEGIN DESC TABLE %1$s; EXCEPTION WHEN OTHER THEN ";
+        // one that may be given a column says how many of those it can be given it lacks
+        String grown = "BEGIN LET ask VARCHAR := 'DESC TABLE %1$s'; LET found RESULTSET; LET lacks INTEGER := 1; BEGIN found :="
+                + " (EXECUTE IMMEDIATE :ask); EXCEPTION WHEN OTHER THEN ";
         for (String table : List.of("\"TRADES\"", "\"BATCH_LOCK_T__TRADES\"", "\"VIEWS\".\"BATCH_METADATA\"", "\"VIEWS\".\"BIG\"")) {
-            String making = made.formatted(table) + (table.contains("LOCK") ? "BEGIN " : "") + "Create Table if not exists " + table
-                    + "(";
+            String making = (table.contains("BATCH_") ? made : grown).formatted(table) + (table.contains("LOCK") ? "BEGIN " : "")
+                    + "Create Table if not exists " + table + "(";
             assertTrue(mixed.getLast().contains(making), making + " in " + mixed.getLast());
             assertTrue(mixed.get(1).contains(made.formatted(table) + "SELECT "), table + " asked for in " + mixed.get(1));
         }

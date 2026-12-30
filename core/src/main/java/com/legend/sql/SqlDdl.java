@@ -19,8 +19,7 @@ import java.util.List;
  * model's type onto it; the SQL layer never sees the store model.
  */
 public sealed interface SqlDdl
-        permits SqlDdl.CreateTable, SqlDdl.DropTable, SqlDdl.CreateSchema, SqlDdl.DropSchema, SqlDdl.CreateView,
-        SqlDdl.CreateFunction {
+        permits SqlDdl.CreateTable, SqlDdl.DropTable, SqlDdl.CreateSchema, SqlDdl.DropSchema, SqlDdl.Kept {
 
     /** A declared column type, as the relational grammar spells it. */
     sealed interface ColumnType permits ColumnType.Plain, ColumnType.Sized, ColumnType.Scaled {
@@ -137,14 +136,33 @@ public sealed interface SqlDdl
     record Returned(String name, SqlType type) {
     }
 
+    /** A view or a function the database keeps, whose text any session reads. */
+    sealed interface Kept extends SqlDdl permits CreateView, CreateFunction {
+        String schema();
+
+        String name();
+
+        String comment();
+
+        SqlQuery body();
+
+        /** The names of the columns it answers, in their order. */
+        List<String> answers();
+    }
+
     /** A view the database keeps, made or put in place of the one of its name: {@code body}'s rows under
      *  {@code columns}. Its names are bare, each written as the database writes a store's bare name. Any session reads
      *  it, so its text follows no session's settings; {@code raises} words each raise {@code body} writes. */
     record CreateView(String schema, String name, List<String> columns, String comment, SqlQuery body,
-            List<Worded> raises) implements SqlDdl {
+            List<Worded> raises) implements Kept {
         public CreateView {
             columns = List.copyOf(columns);
             raises = List.copyOf(raises);
+        }
+
+        @Override
+        public List<String> answers() {
+            return columns;
         }
     }
 
@@ -152,11 +170,16 @@ public sealed interface SqlDdl
      *  types: {@code body}'s rows, each {@link SqlExpr.PlanParam} of it the argument of that name. Names, the text and
      *  {@code raises} as {@link CreateView}'s. */
     record CreateFunction(String schema, String name, List<Parameter> parameters, List<Returned> returns, String comment,
-            SqlQuery body, List<Worded> raises) implements SqlDdl {
+            SqlQuery body, List<Worded> raises) implements Kept {
         public CreateFunction {
             parameters = List.copyOf(parameters);
             returns = List.copyOf(returns);
             raises = List.copyOf(raises);
+        }
+
+        @Override
+        public List<String> answers() {
+            return returns.stream().map(Returned::name).toList();
         }
     }
 }
