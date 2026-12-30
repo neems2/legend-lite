@@ -198,9 +198,11 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
   raise, writes `a` 16 times. As a column the copies are shared (compute once). In a list's lambda nothing shares them:
   on DuckDB 4 operators are 2,461 characters (582 on `main`), 8 are 40,100, 12 are 643,000, 14 are 2.6 million and take
   12 seconds, and 20 ran out of memory. Hand-written conditions rarely nest past a few levels; derived properties
-  that read one another can. No form of SQL's searched CASE reads a guard once and keeps its NULL: the way is a
-  CASE that reads its operand once (`CASE g WHEN FALSE THEN FALSE WHEN TRUE THEN r ELSE NULL AND r END`), which the
-  SQL data does not have, writing whichever of the two sides is smaller twice. The size is pinned at each depth by
+  that read one another can. No form of SQL's searched CASE reads a guard once and keeps its NULL (the form
+  that drops the NULL was tried and withdrawn: a NULL guard is also an object that is not there, the design page's
+  last section): the way is a CASE that reads its operand once (`CASE g WHEN TRUE THEN r WHEN FALSE THEN FALSE END`,
+  NULL where the guard is; or exact, with `ELSE NULL AND r`, the smaller side written twice), a kind the SQL data
+  does not have and that 26 files of the core would read. The size is pinned at each depth by
   `SidesInOrderTest.aGuardThatIsItselfSuchACaseDoublesAtEachLevel`.
 - **A group's key read again beside a second condition, `main`'s** (found 2026-12-30 by the review of the `&&` fix,
   pull request #769): a relation grouped by a condition, then filtered by that key and something more

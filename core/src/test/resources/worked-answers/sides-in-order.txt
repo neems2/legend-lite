@@ -11,7 +11,11 @@ key_filter_and, key_of_classes), by an if (key_if) and by a sort (key_sorted): e
 so the database knows it for the key. Where a guard is missing (n: an age and a flag that the table leaves NULL) the
 answer is the "&&"'s and the "||"'s own, a filter's rows and a column's NULL alike (missing_and_filter,
 missing_and_filter_passes, missing_flag_filter, missing_and_column, missing_or_column; no side that can raise:
-missing_no_raise).
+missing_no_raise). An object that is not there (o: two persons have no firm) has no value for a derived property that
+holds such an "&&" or "||", read through the link as a column, by isEmpty, by "== false", under a "!", by an if, as a
+group's key and by a count (gone_column, gone_empty, gone_false, gone_not, gone_if, gone_group, gone_count); a
+mapping's own and(...) and or(...) of a property that may be missing keep the database's NULL (mapped_and,
+mapped_and_empty).
 @@seed d
 PT|1|Ann|30
 PT|2|Bob|0
@@ -233,3 +237,86 @@ s::P.all()->filter(x|!((($x.age + 1) > 5) && ($x.id > 1)))->project([x|$x.id], [
 @@a
 [1]
 [2]
+@@seed o
+FT|10|Acme|20
+FT|11|Bobco|25
+FT|12|Cyco|50
+PT|1|30|10
+PT|2|0|11
+PT|3|12|12
+PT|4|null|null
+PT|5|12|null
+@@model o
+###Pure
+Class s::F { id: Integer[1]; name: String[1]; size: Integer[1];
+  good() { $this.name->startsWith('A') && ((100 / $this.id) > 3) }: Boolean[1];
+  either() { $this.name->startsWith('B') || ((100 / $this.id) > 9) }: Boolean[1];
+}
+Class s::P { id: Integer[1]; both: Boolean[0..1]; one: Boolean[0..1]; firm: s::F[0..1]; }
+###Relational
+Database t::DB ( Table PT (ID INTEGER PRIMARY KEY, AGE INTEGER, FID INTEGER) Table FT (ID INTEGER PRIMARY KEY, NAME VARCHAR(20), SIZE INTEGER) Join PF(PT.FID = FT.ID) )
+###Mapping
+Mapping t::M
+(
+  *s::F[sf]: Relational { ~mainTable [t::DB]FT id: [t::DB]FT.ID, name: [t::DB]FT.NAME, size: [t::DB]FT.SIZE }
+  *s::P[sp]: Relational { ~mainTable [t::DB]PT id: [t::DB]PT.ID,
+    both: and(greaterThan([t::DB]PT.AGE, 5), greaterThan(divide(100, [t::DB]PT.ID), 20)),
+    one: or(greaterThan([t::DB]PT.AGE, 20), greaterThan(divide(100, [t::DB]PT.ID), 90)), firm[sf]: [t::DB]@PF }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q o gone_column t::RT
+s::P.all()->project([x|$x.id, x|$x.firm.good, x|$x.firm.either], ['id','g','e'])
+@@a
+[1, true, true]
+[2, false, true]
+[3, false, false]
+[4, null, null]
+[5, null, null]
+@@q o gone_empty t::RT
+s::P.all()->filter(x|$x.firm.good->isEmpty())->project([x|$x.id], ['id'])
+@@a
+[4]
+[5]
+@@q o gone_false t::RT
+s::P.all()->filter(x|$x.firm.good == false)->project([x|$x.id], ['id'])
+@@a
+[2]
+[3]
+@@q o gone_not t::RT
+s::P.all()->filter(x|!$x.firm.good->toOne())->project([x|$x.id], ['id'])
+@@a
+[2]
+[3]
+@@q o gone_if t::RT
+s::P.all()->project([x|$x.id, x|if($x.firm.good->isEmpty(), |'no firm', |'firm')], ['id','k'])
+@@a
+[1, firm]
+[2, firm]
+[3, firm]
+[4, no firm]
+[5, no firm]
+@@q o gone_group t::RT
+s::P.all()->groupBy([x|$x.firm.good], [agg(x|$x.id, y|$y->count())], ['k','n'])
+@@a
+[false, 2]
+[null, 2]
+[true, 1]
+@@q o gone_count t::RT
+s::P.all()->groupBy([], [agg(x|$x.firm.good, y|$y->count())], ['n'])
+@@a
+[3]
+@@q o mapped_and t::RT
+s::P.all()->project([x|$x.id, x|$x.both, x|$x.one], ['id','b','o'])
+@@a
+[1, true, true]
+[2, false, false]
+[3, true, false]
+[4, null, null]
+[5, false, false]
+@@q o mapped_and_empty t::RT
+s::P.all()->filter(x|$x.both->isEmpty())->project([x|$x.id], ['id'])
+@@a
+[4]

@@ -4,7 +4,7 @@
 pins rising by the amounts above?").
 
 **Since then, 2026-12-30** (the last section says what and why): a reading of a group's key is written as the key is;
-a form that wrote each side once was tried and withdrawn.
+a form that wrote each side once was tried twice and withdrawn twice.
 
 ## The problem
 
@@ -141,8 +141,9 @@ whose test is the sides before it.**
   `OncePerRowTest.aConditionsAndIsNeverAColumn`.
 - **Recorded answers** (`sides-in-order`, on DuckDB, H2 and SQLite): 20 of the table's 22 questions (the two whose
   first side raises are left out, raising before and after); six of a group's key read again, by a filter, by a filter
-  with a second condition, by an `if`, by a sort; six over a table that leaves an age and a flag NULL, whose answers
-  are `main`'s. Eight are on H2's floor: four for a list that lite's H2 dialect does not write yet, four where H2 does
+  with a second condition, by an `if`, by a sort; six over a table that leaves an age and a flag NULL, and nine of an
+  object that is not there and of a mapping's own `and(...)` and `or(...)`, all fifteen answering as `main` does.
+  Eight are on H2's floor: four for a list that lite's H2 dialect does not write yet, four where H2 does
   not know a key's reading beside a second condition or under an `if`, as on `main`.
 - **The cloud databases:** `run-cloud` on the final commit.
 
@@ -162,15 +163,26 @@ in an `if`'s test, a test, did not. Six queries that answer on `main` failed on 
 
 The rule is "The approach"'s: a reading of a key is written as the key is.
 
-**A form that wrote each side once was tried, and is withdrawn.** After the sign-off the CASE was made the plain one
-for every guard:
+**A form that wrote each side once was tried twice, and is withdrawn.**
 
     a AND b   was written   CASE WHEN a THEN b ELSE FALSE END
 
-on the claim that lite's SQL holds every side TRUE or FALSE. It does not: a comparison of a computed value is NULL
-where its input is missing (`($x.age + 1) > 5` is written `AGE + 1 > 5`), and so is a Boolean column with no value.
-There the plain form answers FALSE where the AND answers NULL, and under a `!` a filter kept rows it had dropped
-(`filter(x|!((($x.age + 1) > 5) && ((100 / $x.id) > 20)))` over five rows: 2 and 5 on `main`, 2, 4 and 5 with it),
-and which rows depended on whether the later side can raise. It never landed. The form is the one signed: it changes
-when a side is worked out and never what the AND or the OR answers, and its price is the size table above.
+A CASE's test reads a guard that is NULL as not true, so this form answers FALSE where the AND answers NULL. In
+lite's SQL a NULL is how a value is not there, and an `&&` has to pass it on:
 
+- **First,** it was put in on the claim that lite's SQL holds every side TRUE or FALSE. It does not: a comparison of a
+  computed value is NULL where its input is missing (`($x.age + 1) > 5` is written `AGE + 1 > 5`), and so is a Boolean
+  column with no value. Under a `!` a filter kept rows it had dropped
+  (`filter(x|!((($x.age + 1) > 5) && ((100 / $x.id) > 20)))` over five rows: 2 and 5 on `main`, 2, 4 and 5 with it).
+- **Then** the user was shown that cost as one of rows whose data breaks the model's `[1]`, and chose the form for
+  its size (2026-12-30: "Okay your recommendations for both"). What they were shown was not all of it, and the review
+  of that commit found the rest: **a NULL guard is also an object that is not there.** `$x.firm.good`, a derived
+  property that holds such an `&&`, read for a person with no firm, answered `false` where `main` and Pure answer
+  nothing; `->isEmpty()` of it kept no row where it had kept that person, and a count of it gave 5 for 3; a mapping's
+  own `and(...)` of a property that may be missing did the same. On data that keeps its model, on DuckDB, H2 and
+  SQLite. The commit is reverted, and nine recorded questions hold these answers (`sides-in-order`, model `o`).
+
+The form is the one signed: it changes when a side is worked out and never what the AND or the OR answers, and its
+price is the size table above. To read the guard once and keep its NULL, SQL has one form, a CASE over an operand
+(`CASE a WHEN TRUE THEN b WHEN FALSE THEN FALSE END`), which lite's SQL data does not hold: a piece of its own, if the
+size ever calls for it (`docs/records/parity-program-2026-12-23/FOLLOW-UPS.md`).
