@@ -28,7 +28,9 @@ export function deploymentAsks(model: string, deployment: string, elements: read
       try {
         const answer = await runs.deploymentRun(model, deployment, await given(command, document));
         landed();
-        return { lines: commandSaid(answer) };
+        // lite's server says no columns of an answer that has no rows: what was asked for says whose it is
+        const made = 'deploy' in command && answer.rows.length === 0 ? [{ text: 'Its tables are made.' }] : [];
+        return { lines: [...made, ...commandSaid(answer)] };
       } catch (e) {
         if ((e as { readonly kind?: string }).kind === 'OUTCOME_UNKNOWN') {
           landed();
@@ -105,7 +107,6 @@ function waiting({ name, command, answer: { columns, rows } }: Extract<Answer['n
 
 function rowsSaid({ columns, rows }: Rows): SaidLine[] {
   const deployed = columns.some((c) => c.name === 'access_point');
-  if (deployed && rows.length === 0) return [{ text: 'Its tables are made.' }];
   return rows.map((row) => {
     const of = Object.fromEntries(columns.map((c, i) => [c.name, row[i]]));
     if (deployed) {

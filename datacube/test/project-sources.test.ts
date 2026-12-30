@@ -320,7 +320,8 @@ describe('a command given to a deployment', () => {
 describe('a deploy of a deployment', () => {
   it('is offered whatever it deploys, and says each access point, each table that none of its ingests has, or that its tables are made', async () => {
     const said = async (rows: (string | null)[][]): Promise<string[]> => {
-      const answer = { columns: ['access_point', 'name', 'kind'].map((name) => ({ name, type: 'String' })), rows, next: [] };
+      // an answer with no rows says no columns where lite's server gives it
+      const answer = { columns: (rows.length === 0 ? [] : ['access_point', 'name', 'kind']).map((name) => ({ name, type: 'String' })), rows, next: [] };
       const asks = deploymentAsks('m', 't::D', [], [], { queryRun: () => Promise.reject(new Error('unasked')), deploymentRun: () => Promise.resolve(answer) } as never, () => undefined);
       return (await asks.run({ deploy: {} })).lines.map((l) => l.text);
     };
