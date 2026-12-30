@@ -1513,7 +1513,7 @@ public final class PlanMaker {
      *  what answers it is asked where the statement is planned, on a runtime. */
     static List<TypedSpec> inlined(TypedQuery query) {
         com.legend.compiler.spec.UserCallInliner inliner = new com.legend.compiler.spec.UserCallInliner(query.specs(),
-                null, read -> null);
+                null, (read, dated) -> null);
         List<TypedSpec> body = query.body();
         List<TypedSpec> lets = new java.util.ArrayList<>();
         List<TypedSpec> inlined = new java.util.ArrayList<>();

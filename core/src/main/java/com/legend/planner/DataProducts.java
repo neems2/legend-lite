@@ -154,7 +154,7 @@ public final class DataProducts {
             try {
                 planned = new Read();
                 for (TypedTableReference t : CrossStoreGuard.tables(ProductStatements.resolved(Compiler.queryResolved(
-                        ctx, function), read -> enters(ctx, deployment).test(read.product()) ? null
+                        ctx, function), (read, dated) -> enters(ctx, deployment).test(read.product()) ? null
                                 : AccessPointReads.elsewhere(read)))) {
                     land(ctx, t.connectedStore(), t.historyOf() != null ? t.historyOf() : t.table(), planned);
                 }
@@ -359,7 +359,7 @@ public final class DataProducts {
      * query runs. A query on no runtime is refused where one is asked for.
      */
     public static @Nullable TypedSpec served(ModelContext ctx, com.legend.compiler.spec.typed.TypedAccessPointRead read,
-            @Nullable String runtime) {
+            boolean dated, @Nullable String runtime) {
         if (runtime == null) {
             return null;
         }
@@ -370,6 +370,6 @@ public final class DataProducts {
                     + DeploymentPlanner.place(ctx, runtime) + " runs on " + database,
                     runtime);
         }
-        return AccessPointPlanner.asDeployed(ctx, read, runtime);
+        return AccessPointPlanner.asDeployed(ctx, read, dated, runtime);
     }
 }

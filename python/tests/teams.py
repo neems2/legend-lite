@@ -261,6 +261,11 @@ class Teams(unittest.TestCase):
         shown = "|@desk::Shown.all(%latest)->project(~[id: x|$x.id, qty: x|$x.qty])->sort(ascending(~id))"
         shown += "->withMapping(@desk::Known)"
         for team in ("desk", "risk"):
-            self.assertEqual(self.ask(team, shown), [("t1", 60), ("t2", -30), ("t3", 50), ("t5", 7)])
             past = shown.replace("%latest", f"%{datetime.date(2026, 12, 1)}")
+            if team == "desk" and not self.accounts:
+                # a file's own product is worked out from its tables for a class with dates
+                for asked in (shown, past):
+                    self.refused(["asked with a processing date", "what it is mapped to reads"], self.ask, team, asked)
+                continue
+            self.assertEqual(self.ask(team, shown), [("t1", 60), ("t2", -30), ("t3", 50), ("t5", 7)])
             self.refused(["a class with a date is not read yet from @desk::Book.known"], self.ask, team, past)

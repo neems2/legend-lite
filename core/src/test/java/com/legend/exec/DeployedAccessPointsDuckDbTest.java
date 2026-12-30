@@ -26,6 +26,12 @@ class DeployedAccessPointsDuckDbTest extends DeployedAccessPoints {
         return DatabaseType.DuckDB;
     }
 
+    /** {@inheritDoc} A file has no accounts, and nobody to keep its tables from. */
+    @Override
+    boolean datedClassesReadWhatIsDeployed() {
+        return false;
+    }
+
     /** {@inheritDoc} No statement of DuckDB's makes a view of a text that the database works out. */
     @Override
     boolean keepsPlaces() {

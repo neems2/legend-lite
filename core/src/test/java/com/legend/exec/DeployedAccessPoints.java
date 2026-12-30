@@ -91,6 +91,11 @@ abstract class DeployedAccessPoints {
         return true;
     }
 
+    /** Whether the rows of a class with dates are read here from a product as it is deployed, and not from its tables. */
+    boolean datedClassesReadWhatIsDeployed() {
+        return true;
+    }
+
     /** The whole number {@code value} as lite writes it where a deployed function works it out from a Decimal it is given. */
     String worked(String value) {
         return value;
@@ -882,6 +887,11 @@ abstract class DeployedAccessPoints {
         assertEquals(List.of("1,XPAR", "2,XNYS"), inOrder(p.onItsTables(now)));
         String versions = "|" + own + "::VersionOn.all(%latest" + asked;
         assertEquals(List.of("1,XPAR", "2,XNYS"), inOrder(p.onItsTables(versions)));
+        if (!datedClassesReadWhatIsDeployed()) {
+            assertEquals(List.of("1,XPAR", "2,XNYS"), inOrder(p.query(versions)));
+            assertEquals(List.of(), p.query(now.replace("%latest", "%2026-12-01")));
+            return;
+        }
         for (String refused : List.of(versions, now.replace("%latest", "%2026-12-24"), now.replace("%latest", "%2026-12-01, %2026-12-24"))) {
             String said = String.valueOf(assertThrows(com.legend.error.NotImplementedException.class, () -> p.query(refused), refused)
                     .getMessage());
@@ -940,6 +950,9 @@ abstract class DeployedAccessPoints {
             }
         });
         assertEquals("", String.join("\n", wrong));
+        if (!datedClassesReadWhatIsDeployed()) {
+            return;
+        }
         for (String every : List.of("allVersions()->project(~[key: x|$x.key])",
                 "all(%latest)->project(~[key: x|$x.key, qty: x|$x.partsAllVersions.qty])",
                 "all(%latest)->filter(x|$x.partsAllVersions->exists(y|$y.qty == 10))->project(~[key: x|$x.key])",

@@ -53,6 +53,12 @@ final class DuckDbDeployedViews extends DeployedViews {
         super(dialect);
     }
 
+    /** {@inheritDoc} DuckDB has no accounts: whoever opens the file reads it all. */
+    @Override
+    public boolean ownersRights() {
+        return false;
+    }
+
     /** {@inheritDoc} DuckDB gives no code, and has no accounts, so nobody is told that they may not read one. */
     @Override
     List<Refusal> refusals(SqlSource.Deployed read) {

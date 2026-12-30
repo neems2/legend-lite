@@ -59,7 +59,7 @@ public record PlanEnv(ModelContext ctx, @Nullable String runtimeFqn,
                 // spelling until its layouts converge on the product's (the plan's M5)
                 new ObjectSites("i"), new LinkedHashMap<>(), List.of(), null,
                 features, Set.of(), new java.util.ArrayList<>(),
-                read -> DataProducts.served(ctx, read, runtimeFqn));
+                (read, dated) -> DataProducts.served(ctx, read, dated, runtimeFqn));
     }
 
     /** This environment reading and registering the plan rows {@code rows} (a program's, shared by its statements:
@@ -86,8 +86,8 @@ public record PlanEnv(ModelContext ctx, @Nullable String runtimeFqn,
     /** What answers a data product's access point that a statement planned on this environment reads, on its runtime
      *  ({@link DataProducts#served}): what every inliner and resolver of the statement is made with. */
     public com.legend.compiler.spec.typed.@com.legend.base.Nullable TypedSpec served(
-            com.legend.compiler.spec.typed.TypedAccessPointRead read) {
-        return answers.served(read);
+            com.legend.compiler.spec.typed.TypedAccessPointRead read, boolean dated) {
+        return answers.served(read, dated);
     }
 
     /** This environment with {@code by} saying what stands in an access point's place. */

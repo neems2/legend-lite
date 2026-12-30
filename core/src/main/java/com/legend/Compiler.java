@@ -1084,7 +1084,7 @@ public final class Compiler {
         // seed's one entry refuse it: this lowers on its own (the follow-up audit's G1, 2026-11-14)
         com.legend.planner.QueryDoor.refuseRawSql(body, specs);
         com.legend.compiler.spec.AccessPointReads.Served served =
-                read -> com.legend.planner.DataProducts.served(ctx, read, runtimeFqn);
+                (read, dated) -> com.legend.planner.DataProducts.served(ctx, read, dated, runtimeFqn);
         body = new com.legend.compiler.spec.UserCallInliner(specs, null, served).inlineBody(body);
         body = new com.legend.resolver.StoreResolver(ctx, specs, com.legend.resolver.StampedCode.NONE, served)
                 .resolve(body, runtimeFqn, explicitMappingFqn);

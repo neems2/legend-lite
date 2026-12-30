@@ -85,9 +85,10 @@ public final class AccessPointPlanner {
     /** {@code read} as it is deployed: its view, or its function called with the read's values. A product that {@code
      *  deployment} does not deploy is another team's, read as the deployment that does deploys it on the same database. Null
      *  where it is worked out from the tables behind it: on a runtime that is no deployment, or that has live tables; on a
-     *  database with no such views; and {@code deployment}'s own, in what it lands and makes. Whether it was deployed only
+     *  database with no such views; and {@code deployment}'s own, in what it lands and makes; and, for the rows of a class with dates ({@code
+     *  dated}), on a database that gives nobody rights, but for another team's. Whether it was deployed only
      *  the database knows, which refuses one that was not. */
-    static @Nullable TypedSpec asDeployed(ModelContext ctx, TypedAccessPointRead read, String deployment) {
+    static @Nullable TypedSpec asDeployed(ModelContext ctx, TypedAccessPointRead read, boolean dated, String deployment) {
         Protocol.PDeployment on = ctx.findDeployment(deployment).map(DeploymentDefinition::deployment).orElse(null);
         if (on == null || on.live() != null || on.history() == null) {
             return null;
@@ -98,6 +99,11 @@ public final class AccessPointPlanner {
             return null;
         }
         String by = own ? deployment : DeploymentPlanner.deployerOf(ctx, read.product(), deployment);
+        // no date can be asked of a view's rows, and where a database keeps nobody from the tables behind it the date is
+        // asked of those
+        if (dated && (own || by == null) && !dialect.deployedViews().ownersRights()) {
+            return null;
+        }
         if (by == null) {
             throw new MappingResolutionException("the query reads the data product " + read.product() + ", which no deployment"
                     + " of this model deploys on the database of " + deployment + ": a product is read as it is deployed, so put"
@@ -147,7 +153,7 @@ public final class AccessPointPlanner {
         }
         boolean asksItsReader = !DeployedViews.askingTheirReader(List.of(new DeployedViews.Made(path, text))).isEmpty();
         return new Deployed(text.schema(), text.name(), asksItsReader, DatedReads.asKnownNow(onHistory,
-                ProductStatements.resolved(its, own -> null)),
+                ProductStatements.resolved(its, (own, dated) -> null)),
                 text instanceof SqlDdl.CreateFunction f ? f.parameters().stream().map(SqlDdl.Parameter::type).toList()
                         : List.of(), columns, order(its, text.body()).shown(),
                 AccessPointReads.rows(its.specs(), its.body().getLast()));

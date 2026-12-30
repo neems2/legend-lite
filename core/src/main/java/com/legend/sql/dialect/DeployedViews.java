@@ -102,6 +102,10 @@ public abstract class DeployedViews {
         return List.of();
     }
 
+    /** Whether a view and a function read what is behind them with the rights of whoever made them, so that a reader
+     *  needs a right on the one alone. */
+    public abstract boolean ownersRights();
+
     /** Codes the database refuses a statement with, each a SQLSTATE, a number of its own or how its words begin where it gives
      *  neither, and what they say of a view or a function that the statement reads. */
     public record Refusal(RaiseKind kind, List<String> codes) {

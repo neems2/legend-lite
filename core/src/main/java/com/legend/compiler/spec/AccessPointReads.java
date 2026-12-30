@@ -37,8 +37,9 @@ public final class AccessPointReads {
     @FunctionalInterface
     public interface Served {
         /** What stands in {@code read}'s place: a read of what is deployed for it; null: its function, inlined. One that
-         *  the statement's runtime does not serve is refused by name. */
-        @com.legend.base.Nullable TypedSpec served(TypedAccessPointRead read);
+         *  the statement's runtime does not serve is refused by name. {@code dated}: its rows are those of a class with
+         *  dates. */
+        @com.legend.base.Nullable TypedSpec served(TypedAccessPointRead read, boolean dated);
     }
 
     /**
@@ -197,7 +198,7 @@ public final class AccessPointReads {
 
     /** {@code body} with each call in it inlined, and in the place of each access point it reads that one's function. */
     static List<TypedSpec> inlined(SpecCompiler specs, List<TypedSpec> body) {
-        return new UserCallInliner(specs, null, inner -> null).inlineBody(body);
+        return new UserCallInliner(specs, null, (inner, dated) -> null).inlineBody(body);
     }
 
     /** The read of {@code point}: its {@code function} applied to {@code values}. */
