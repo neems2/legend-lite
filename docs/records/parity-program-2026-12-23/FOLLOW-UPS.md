@@ -153,13 +153,23 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
 - A computed property of a class over tables that gives a list (`$this.tags->map(…)`): refused; with `first()`, `sort()` or
   `distinct()` an internal error; `$this.pets.pn` a raw database error. Over a class mapped in Pure the same lines answer.
 
-**A checked fetch.** Left of step 3 (2026-12-30), the first of them `main`'s before it:
+**A checked fetch.** Left of step 3 (2026-12-30):
 
-- **Raises, and the first to fix:** a rule that guards an optional property of a record with `&&` or `||`
-  (`$this.age->isNotEmpty() && ($this.age->toOne() > 18)`, the usual way to write such a rule) raises "Cannot cast a collection
-  of size 0 to multiplicity [1]" for a record with no `age`, in a checked fetch of the class and of a class made of it. The
-  rule's SQL is `x IS NOT NULL AND CASE WHEN x IS NULL THEN error(…) …`, and DuckDB works out both sides of an `AND` in a select
-  list. Written with `if(…)` it answers, and so it does in a filter and over a table's column.
+- A rule reads an optional value that it holds to one as its row holds it (`CheckedObject.asItsRowHolds`), a record's as a
+  table's, so the usual guard (`$this.age->isNotEmpty() && ($this.age->toOne() > 18)`) answers. With no guard and no value
+  the rule has no verdict, and lite's defect is "Unable to evaluate constraint [adult]: data not available - check your
+  mappings"; what legend-engine words there was not asked. Any other error in a rule (a division by zero, a `toOne()` of
+  several) still fails the fetch, where legend-engine writes a defect.
+- **Raises, `main`'s, in any query:** a guard before a division by zero, in a column or in a rule
+  (`($x.age != 0) && ((100 / $x.age) > 5)`), raises "Division by zero" for the row whose `age` is 0: DuckDB works out both
+  sides of an `AND` in a select list. In a filter it answers. Pure does not read the right side where the left is false.
+  Not model to model's: the lowering's `&&` and `||` over a side that can raise.
+- Refused: a checked fetch of a class made of a table's row that holds a document in a JSON column, where the document's
+  class, or a class the source writes below it, has a constraint ("the constraints of 's::Person' are not checked there
+  yet"). The document is written as it is held, and none of its objects is a row to check. A rule of the row's own class
+  is checked.
+- A property that a line reads at a date (`$src.w(%2020-06-01).lab`) is left out of the source. What legend-engine writes
+  there was not asked.
 - An object of the source with nothing read of it (a rule reads `$this.employees->size()`, the tree asks nothing below it):
   legend-engine writes it empty in the source (`"employees":[]`), lite leaves it out. Two of legend-engine's tests.
 - Refused: a source's rule that reads through a list of the record (`$this.employees.address.street`), "derived graph leaf

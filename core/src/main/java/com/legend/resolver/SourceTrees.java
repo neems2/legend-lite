@@ -182,12 +182,31 @@ final class SourceTrees {
      *  holds: the document's object is a step from the row, and the node holds the graph of what that step leads to. */
     private TypedGraphTree ofAColumn(TypedGraphTree t, Mapped of) {
         Property property = sources.ctx().findProperty(of.set().from().fqn(), t.property()).orElseThrow();
+        if (Type.asClassType(property.type()) instanceof Type.ClassType held) {
+            notChecked(held.fqn(), t, of.set().from().fqn());
+        }
         TypedVariable v = one(of);
         TypedSpec objects = new TypedPropertyAccess(v, document(t.property()),
                 new ExprType(property.type(), property.multiplicity()));
         return TypedGraphTree.of(t.property(), over(v, new TypedSerialize(new TypedGraphFetch(objects, t.children(),
                 objects.info(), false, null, null), t.children(), Optional.empty(),
                 new ExprType(Type.Primitive.STRING, property.multiplicity()))), null, List.of());
+    }
+
+    /** Refuses a document whose class, or one that {@code t} writes below it, has a constraint: a document in a
+     *  column is written as it is held, with no object of it checked. */
+    private void notChecked(String classFqn, TypedGraphTree t, String holder) {
+        if (!HeldConstraint.of(classFqn, sources.ctx()).isEmpty()) {
+            throw new NotImplementedException(CatalogFeature.GRAPH_FETCH, "a checked graph fetch of what is made of '"
+                    + holder + "', which holds '" + classFqn + "' in a JSON column: the constraints of '" + classFqn
+                    + "' are not checked there yet");
+        }
+        for (TypedGraphTree below : t.children()) {
+            String target = ConstraintReads.targetOf(classFqn, below.property(), sources.ctx());
+            if (target != null) {
+                notChecked(target, below, holder);
+            }
+        }
     }
 
     /** Record in each of {@code of} what {@code nodes} and {@code rules}, written over the objects they tell of, read
@@ -308,8 +327,8 @@ final class SourceTrees {
         ClassSources.Derived d = sources.constraintBody(constraint);
         TypedVariable v = one(of);
         boolean versions = of.at() != null && of.at().isEmpty() && queries.datesOf(of.set().classFqn()) != null;
-        return over(v, queries.plain(d.body(), Env.MAPPING.with(d.thisVar(),
-                new Mapped(v, of.set(), versions ? null : of.at(), of.rows()))));
+        return over(v, queries.plain(CheckedObject.asItsRowHolds(d.body(), d.thisVar(), sources.ctx()),
+                Env.MAPPING.with(d.thisVar(), new Mapped(v, of.set(), versions ? null : of.at(), of.rows()))));
     }
 
     /** A rule an earlier layer wrote, read through the next mapping. */

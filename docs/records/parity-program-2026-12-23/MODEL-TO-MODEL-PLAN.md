@@ -47,9 +47,7 @@ into the same query over its source, and the ordinary planner answers it.
 2. **Land step 3 if it has not merged** (the pull request of `claude/sleepy-cray-7wgmr2`: a checked fetch's source).
 3. **Then the big pieces, in "The order",** each from the latest `main` (the user, 2026-12-30: the big pieces first, no edge cases
    before them): step 8 once its design is signed, step 5 while it waits (31 of legend-engine's model to model tests and 40 of
-   its JSON column tests wait for it; it needs its own design page first). A rule that guards an optional property of a record
-   with `&&` raises in a checked fetch (`FOLLOW-UPS.md`, "A checked fetch"): the usual way to write such a rule, so it comes
-   before the edge cases. The rest of step 2d (`model-to-model/step-2d/PLAN.md`: one item by its place, a filter over a list, a value behind two
+   its JSON column tests wait for it; it needs its own design page first). The rest of step 2d (`model-to-model/step-2d/PLAN.md`: one item by its place, a filter over a list, a value behind two
    joins; 18 tests) and the two wrong answers on DuckDB that came with #727 (`FOLLOW-UPS.md`, "Wrong on DuckDB": equal keys of a
    sorted list, `distinct()` after a `filter` or a `map`) come after them.
 

@@ -742,7 +742,7 @@ final class GraphEmission {
             StoreResolver.Context context, java.util.function.Function<@com.legend.base.Nullable TypedSpec, TypedSpec> toRow) {
         var cf = sources.compileConstraintFn(bodyFqn);
         String thisVar = cf.signature().parameters().get(0).name();
-        TypedSpec body = inlineThis(cf.body().get(cf.body().size() - 1),
+        TypedSpec body = inlineThis(CheckedObject.asItsRowHolds(cf.body().get(cf.body().size() - 1), thisVar, ctx),
                 thisVar, java.util.Map.of(), read(cs, cs.classFqn()), cs.classFqn(),
                 name, frame(cs, cs.classFqn(), context, rowVar, rowType));
         body = Pipelines.rewriteRowReads(body, cs.rowVar(), slotPrefixes,

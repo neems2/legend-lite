@@ -8,7 +8,12 @@ import com.legend.compiler.element.TypedConstraint;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.CompiledFunction;
 import com.legend.compiler.spec.ConstraintReads;
+import com.legend.builtin.Pure;
 import com.legend.compiler.spec.typed.TypedGraphTree;
+import com.legend.compiler.spec.typed.TypedNativeCall;
+import com.legend.compiler.spec.typed.TypedPropertyAccess;
+import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.compiler.spec.typed.TypedVariable;
 import com.legend.error.CatalogFeature;
 import com.legend.error.NotImplementedException;
 import java.util.ArrayList;
@@ -43,6 +48,21 @@ record CheckedObject(Set<String> above, ConstraintReads added, boolean written, 
 
     static CheckedObject root() {
         return new CheckedObject(Set.of(), new ConstraintReads(), true, false, false, false);
+    }
+
+    /** {@code rule}, a constraint's function of {@code thisVar}, with each optional value of its object that it holds
+     *  to one read as the object's row holds it, whatever holds the row: where there is none the rule has no verdict,
+     *  which is a defect of its own, and the fetch answers. A table's column is read so by the lowering; a record's
+     *  value, or one a mapping's line works out, is no column to it. */
+    static TypedSpec asItsRowHolds(TypedSpec rule, String thisVar, ModelContext ctx) {
+        if (rule instanceof TypedNativeCall held && held.args().size() == 1
+                && Pure.AT_MULTIPLICITY_TO_ONE.contains(held.callee().id())
+                && held.args().get(0) instanceof TypedPropertyAccess read
+                && read.source() instanceof TypedVariable of && of.name().equals(thisVar)
+                && !read.info().multiplicity().isMany() && Type.asClassType(read.info().type()) == null) {
+            return new TypedNativeCall(new Callees(ctx).of(Pure.TRUST_ONE__T_MANY), List.of(read), held.info());
+        }
+        return rule.mapChildren(k -> asItsRowHolds(k, thisVar, ctx));
     }
 
     Checks checks(ClassSource cs, List<TypedGraphTree> tree, ModelContext ctx,

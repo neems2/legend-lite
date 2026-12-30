@@ -1,7 +1,8 @@
 # Step 3: a checked fetch says where each object came from (built 2026-12-30)
 
 `questions.py` writes the 26 questions, `answers.txt` holds what legend-engine 4.145.0 gave; core's worked answers
-`mapped-checked` hold the same 26 with lite's answers. **Agreed:** the user, 2026-12-27, to the 15 recorded answers over
+`mapped-checked` hold the same 26 with lite's answers, and 9 more that legend-engine was not asked (a rule's guard, a JSON
+column's rules). **Agreed:** the user, 2026-12-27, to the 15 recorded answers over
 tables that gain their `source`: "Agreed on step 3".
 
 **Measured:** 77 of legend-engine's 231 (44 before, none lost); the line was 80. What is left: the last section.
@@ -53,6 +54,12 @@ A property given the source's object as it is (no set): the target's tree below 
   connection's record adds `number` and `record` (`JsonSourceFrame.ofItself`) as its own source.
 - `Lowerer.sourceOf`: a SOURCE child is written with its own hoisted defects; `CheckedEnvelope.wrap` writes
   `{"defects","source","value"}`.
+- A source's rules are now checked in every checked fetch, so a rule must not fail it: a rule reads an optional value
+  that it holds to one as its row holds it (`CheckedObject.asItsRowHolds`, for a class's own rules and for those of
+  what it is made of), a record's as a table's column. Guarded (`isNotEmpty() && toOne() > 18`) it is false where there
+  is no value; with no guard it has no verdict, which is the defect "Unable to evaluate constraint".
+- A document in a JSON column whose class, or one written below it, has a constraint is refused by name
+  (`SourceTrees.notChecked`): its objects are not checked there, and no empty `defects` is written for them.
 
 ## Where lite's text differs from the recorded answers
 None in what is said. In how it is written: lite writes an object's plain values before its objects (`{"id":1,"firm":{…}}`
@@ -72,6 +79,8 @@ json-column (checkedC g0, checkedchildC g0).
 - A source's rule that reads through a list of the record (`$this.employees.address.street`): refused. 1 test.
 - A rule that reads a required property the mapping leaves out: legend-engine reports the defect "Unable to evaluate
   constraint [0]: No mapping for property 'expected'", lite refuses the fetch. 4 tests.
+- A rule of a class held in a table's JSON column: refused (above). A property a line reads at a date: left out of the
+  source. Any error in a rule but a value that is not there still fails the fetch. `FOLLOW-UPS.md`, "A checked fetch".
 - The checked fetches of the object itself (`view: $src`) with rules below: `FOLLOW-UPS.md`, "In a graph fetch".
 - Not solved, stay out: a record that cannot be read (2), rules switched off by an option (2), a rule on a child through an
   association (2).

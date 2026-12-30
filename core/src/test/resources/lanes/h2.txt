@@ -1083,5 +1083,12 @@ WorkedAnswersTest#answers[#3925]	measured 2026-12-30 (a new test): mapped-checke
 WorkedAnswersTest#answers[#3926]	measured 2026-12-30 (a new test): mapped-checked: childruleT/q answers !! DialectCapability: nested checked defects reached a dialect without list lambdas
 WorkedAnswersTest#answers[#3937]	measured 2026-12-30 (a new test): mapped-checked: layersJ/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to w::P.al
 WorkedAnswersTest#answers[#3938]	measured 2026-12-30 (a new test): mapped-checked: layersT/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to w::P.al
+WorkedAnswersTest#answers[#3939]	measured 2026-12-30 (a new test): mapped-checked: orguardJ/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::P.a
+WorkedAnswersTest#answers[#3940]	measured 2026-12-30 (a new test): mapped-checked: orguardT/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::P.a
+WorkedAnswersTest#answers[#3941]	measured 2026-12-30 (a new test): mapped-checked: unheldJ/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::P.al
+WorkedAnswersTest#answers[#3942]	measured 2026-12-30 (a new test): mapped-checked: unheldT/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::P.al
+WorkedAnswersTest#answers[#3943]	measured 2026-12-30 (a new test): mapped-checked: ownguardJ/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::P.
+WorkedAnswersTest#answers[#3944]	measured 2026-12-30 (a new test): mapped-checked: ownguardT/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::P.
+WorkedAnswersTest#answers[#3945]	measured 2026-12-30 (a new test): mapped-checked: rowruleC/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::P.a
 BindingMappingIntegrationTest#readsItsLists	measured 2026-12-29 (a new test): a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 BindingMappingIntegrationTest#aPropertyDeclaredAgainIsTheSubclasss	measured 2026-12-29 (it answers on DuckDB, where it was refused): a list's places over a list that is no literal reached H2, which writes a literal's places alone here
