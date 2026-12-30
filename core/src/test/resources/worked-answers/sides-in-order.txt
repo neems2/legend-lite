@@ -8,11 +8,10 @@ list_exists), a sort's key (sort_key) and a group's value (group_count). Read as
 by itself: an if's (and_in_if_column), a filter's of a class (and_filter, or_filter) and of a relation
 (and_relation_filter). A group's key, read again by a filter (key_filter; with a second condition: key_filter_or,
 key_filter_and, key_of_classes), by an if (key_if) and by a sort (key_sorted): each reading is written as the key is,
-so the database knows it for the key. Where a guard is missing (n: an age and a flag that the table leaves NULL,
-which the model says are always there) and a later side can raise, the guard counts as false, as an if's condition
-does: the "&&" is false and the "||" is its later sides, in a filter and as a column (missing_and_filter,
-missing_and_filter_passes, missing_flag_filter, missing_and_column, missing_or_column). With no side that can raise
-the "&&" is the database's own (missing_no_raise).
+so the database knows it for the key. Where a guard is missing (n: an age and a flag that the table leaves NULL) the
+answer is the "&&"'s and the "||"'s own, a filter's rows and a column's NULL alike (missing_and_filter,
+missing_and_filter_passes, missing_flag_filter, missing_and_column, missing_or_column; no side that can raise:
+missing_no_raise).
 @@seed d
 PT|1|Ann|30
 PT|2|Bob|0
@@ -202,18 +201,15 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
 s::P.all()->filter(x|!((($x.age + 1) > 5) && ((100 / $x.id) > 20)))->project([x|$x.id], ['id'])
 @@a
 [2]
-[4]
 [5]
 @@q n missing_and_filter_passes t::RT
 s::P.all()->filter(x|!((($x.age + 1) > 5) && ((100 / $x.id) < 90)))->project([x|$x.id], ['id'])
 @@a
 [1]
 [2]
-[4]
 @@q n missing_flag_filter t::RT
 s::P.all()->filter(x|!($x.flag && ((100 / $x.id) > 20)))->project([x|$x.id], ['id'])
 @@a
-[3]
 [4]
 [5]
 @@q n missing_and_column t::RT
@@ -221,8 +217,8 @@ s::P.all()->project([x|$x.id, x|(($x.age + 1) > 5) && ((100 / $x.id) > 20), x|$x
 @@a
 [1, true, true]
 [2, false, true]
-[3, true, false]
-[4, false, false]
+[3, true, null]
+[4, null, false]
 [5, false, false]
 @@q n missing_or_column t::RT
 s::P.all()->project([x|$x.id, x|(($x.age + 1) > 5) || ((100 / $x.id) > 20), x|$x.flag || ((100 / $x.id) > 20)], ['id','a','f'])
@@ -231,7 +227,7 @@ s::P.all()->project([x|$x.id, x|(($x.age + 1) > 5) || ((100 / $x.id) > 20), x|$x
 [2, true, true]
 [3, true, true]
 [4, true, true]
-[5, true, false]
+[5, true, null]
 @@q n missing_no_raise t::RT
 s::P.all()->filter(x|!((($x.age + 1) > 5) && ($x.id > 1)))->project([x|$x.id], ['id'])
 @@a

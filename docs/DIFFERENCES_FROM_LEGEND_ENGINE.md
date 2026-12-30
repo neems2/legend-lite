@@ -944,20 +944,6 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **Measured:** three of legend-engine's own tests, named in the row. Its test of the first of such a list
   (`->filter(…)->first()`) keeps every person.
 
-### 79. An `&&` or `||` whose guard is missing, where a later side can raise (ruled by the user, 2026-12-30; register `and-or-missing-guard-counts-as-false`)
-- **You write** a guard before a side that can raise, somewhere other than a filter's own test: as a column, under a
-  `!`, in a derived property, a mapping's line or a rule:
-  `Person.all()->filter(x|!((($x.age + 1) > 5) && ((100 / $x.id) > 20)))`.
-- **legend-engine** writes SQL's `AND`, which promises no order (on some databases the guarded side raises for the row
-  the guard refused), and which is NULL where the guard is: a person whose `AGE` is NULL is left out.
-- **Lite** stops at the side that decides, as Pure does, on every database. Where the guard is NULL (a property the
-  model calls `[1]` over a column that holds NULL, or a number computed from one) it counts as false, as an `if`'s
-  condition does: that person is kept, and the `&&` as a column is `false` there, not empty.
-- **What to do:** nothing where the data keeps the model's `[1]`. Where a column can be NULL, say what a missing value
-  means: `$x.age->isNotEmpty() && …`, with the property `[0..1]`.
-- **Measured:** six recorded questions over a table that leaves an age and a flag NULL
-  (`worked-answers/sides-in-order.txt`, model `n`).
-
 ## Gaps lite has today (not differences by design)
 
 - **H2 functions lite does not write yet** are refused by name, never answered wrongly: `greatest`, `least`, `mode`,

@@ -3510,7 +3510,7 @@ core	DuckDB	meta::pure::functions::collection::pair_U_1__V_1__Pair_1_	1	43	2960	
 core	DuckDB	meta::pure::functions::collection::removeDuplicatesBy_T_MANY__Function_1__T_MANY_	1	1229	25864	2	262	0
 core	DuckDB	meta::pure::functions::collection::removeDuplicates_T_MANY__Function_1__T_MANY_	2	1568	35987	2	278	0
 core	DuckDB	meta::pure::functions::collection::removeDuplicates_T_MANY__T_MANY_	4	1860	41753	2	278	0
-core	DuckDB	meta::pure::functions::collection::size_Any_MANY__Integer_1_	27	21855	1433656	9	5455	0
+core	DuckDB	meta::pure::functions::collection::size_Any_MANY__Integer_1_	27	22413	1441210	9	5757	0
 core	DuckDB	meta::pure::functions::collection::sort_T_m__Function_$0_1$__Function_$0_1$__T_m_	1	486	9740	0	72	0
 core	DuckDB	meta::pure::functions::collection::sort_T_m__Function_$0_1$__T_m_	1	108	2086	0	0	0
 core	DuckDB	meta::pure::functions::collection::sort_T_m__T_m_	2	2332	56500	4	511	0
@@ -3736,7 +3736,7 @@ core	SQLite	meta::pure::functions::collection::isDistinct_T_MANY__Boolean_1_	2	7
 core	SQLite	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	68	381176	1	0	0
 core	SQLite	meta::pure::functions::collection::removeDuplicates_T_MANY__Function_1__T_MANY_	1	14942	45082	91	7245	0
 core	SQLite	meta::pure::functions::collection::removeDuplicates_T_MANY__T_MANY_	1	14942	45082	91	7245	0
-core	SQLite	meta::pure::functions::collection::size_Any_MANY__Integer_1_	17	38123	241047	337	9842	0
+core	SQLite	meta::pure::functions::collection::size_Any_MANY__Integer_1_	17	39239	249159	337	10922	0
 core	SQLite	meta::pure::functions::collection::sort_T_m__T_m_	2	21961	75790	126	13031	0
 core	SQLite	meta::pure::functions::date::date_Integer_1__Integer_1__Integer_1__Integer_1__Integer_1__Number_1__DateTime_1_	1	1076	6533	1	375	0
 core	SQLite	meta::pure::functions::math::plus_Integer_MANY__Integer_1_	1	21	2408	0	0	0
