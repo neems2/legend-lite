@@ -293,8 +293,7 @@ abstract class HistoryLoads {
         Planned plannedFile(String dataset, Path file) throws IOException {
             DataRef ref = DataStores.reference(file, DataRef.Csv.DEFAULT);
             DatasetFile given = given(this, file, ref);
-            return toLand(ctx -> HistoryPlanner.load(ctx, "t::Deployed", ingest, Map.of(dataset, List.of(given)), Map.of(),
-                    Set.of(), null),
+            return ofLoad(new DeploymentCommand.Load(ingest, Map.of(dataset, List.of(given)), Map.of(), Set.of(), null, null),
                     Map.of(ref.digest(), file));
         }
 
@@ -596,9 +595,9 @@ abstract class HistoryLoads {
 
     /** {@code said} of a row of a file as it is said where the row is not told ({@link #tellsARow}). */
     static String withoutItsRow(String said) {
-        return said.replaceAll("', row \\d+: its column", "': a value in its column").replaceAll("', row \\d+: the text in", "': a text in")
-                .replaceAll("', row \\d+: it (has no value|is not one JSON)", "': one of its lines $1").replaceAll(
-                        "', row \\d+: it has more values than the header", "': one of its rows has more values than its header");
+        return said.replaceAll("', (?:line|row) \\d+: its column", "': a value in its column").replaceAll("', (?:line|row) \\d+: the text in", "': a text in")
+                .replaceAll("', (?:line|row) \\d+: it (has no value|is not one JSON)", "': one of its lines $1").replaceAll(
+                        "', (?:line|row) \\d+: it has more values than the header", "': one of its rows has more values than its header");
     }
 
     /** Whether a number or a truth that is none is refused by its row in lite's words, and not in the database's own. */
@@ -1932,8 +1931,8 @@ abstract class HistoryLoads {
         return java.util.Objects.requireNonNull(Databases.dialect(type()).batchLanding()).noParquet() == null;
     }
 
-    /** A value that its column does not hold is refused by its row, the first after the header 1, whatever lines the cells
-     *  before it take; and, of several files, by the file it is in. */
+    /** A value that its column does not hold is refused by the line its row begins on, as an editor numbers it, whatever lines
+     *  the cells before it take; and, of several files, by the file it is in. */
     @Test
     void aRowThatIsWrongIsToldByItsPlaceInItsFile() throws Exception {
         if (!tellsARow()) {
@@ -1961,11 +1960,17 @@ abstract class HistoryLoads {
             String good = (named ? "\"a\n1\"" : "a1") + ",1,2026-12-22,1.25,1e3,true\nb,,,,,\n";
             for (Map.Entry<String, String> row : wrong.entrySet()) {
                 String said = refused(row.getKey(), () -> p.load(null, "T", top + good + row.getKey() + "\nd,1,,,,\n"));
-                assertTrue(said.contains(".csv', row 3: " + row.getValue()), said);
+                assertTrue(said.contains(".csv', line " + (named ? 5 : 3) + ": " + row.getValue()), said);
             }
             String said = refused("in the second file", () -> p.load(null, "T", top + good, "T", top + "e,1,,,,\nabcd,,,,,\n"));
-            assertTrue(said.contains("the file 'T-" + files + ".csv', row 2: the text in its column ID has more than 3"), said);
+            assertTrue(said.contains("the file 'T-" + files + ".csv', line " + (named ? 3 : 2) + ": the text in its column ID has more than 3"), said);
             assertEquals(List.of(), p.everything());
+        }
+        if (readsParquet()) {
+            // which has no lines, and no header
+            Project parquet = new Project(database(), "t::Every", "Parquet", EVERY);
+            String said = refused("too large", () -> parquet.loadFile("EVERY", parquet("too-large")));
+            assertTrue(said.contains("the file 'too-large.parquet', row 1: its column I is not a whole number"), said);
         }
         Project json = new Project(database(), "t::One", "Delta<JSON> writeMode=BatchMilestoned",
                 "[ T( ID: Varchar(3)[1], N: BigInt, DAY: StrictDate ) pk=[ ID ]; ]", "");
@@ -1976,7 +1981,7 @@ abstract class HistoryLoads {
         for (Map.Entry<String, String> row : wrong.entrySet()) {
             String said = refused(row.getKey(), () -> json.load(null, "T", "{\"ID\": \"a\", \"N\": 1, \"DAY\": null}\n"
                     + "{\"ID\": \"b\"}\n" + row.getKey() + "\n"));
-            assertTrue(said.contains("', row 3: " + row.getValue()), said);
+            assertTrue(said.contains("', line 3: " + row.getValue()), said);
         }
     }
 

@@ -127,7 +127,7 @@ class OnSnowflake(test_deployment.OnAFile):
         top = "ID,SYMBOL,QTY,PX,AT\n"
         self.load(on, ("TRADE", "large.csv", top + "".join(rows)))
         parts = {
-            int(to.partition("-after-row-")[2] or 0): zlib.decompress(sent).decode() for to, sent in on.files.items()
+            int(to.partition("-after-line-")[2] or 0): zlib.decompress(sent).decode() for to, sent in on.files.items()
         }
         self.assertGreater(len(parts), 1)
         self.assertEqual({to.partition("-after")[0] for to in on.files}, {'@"__LANDED_1"/large.csv'})

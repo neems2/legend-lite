@@ -25,9 +25,10 @@ class CsvPartsTest {
     Path dir;
 
     /** {@code text}'s parts, cut at the first record's end past {@code size} bytes: together the file, each after the first
-     *  with the file's header, whose lines are {@code above}, before it. */
+     *  with the file's header, whose lines are {@code above}, before it, and each line told by the file's own number. */
     private List<String> cut(String text, DataRef.Csv csv, int above, long size) throws IOException {
         Path file = Files.writeString(dir.resolve("file.csv"), text);
+        List<String> lines = text.lines().toList();
         String header = text.lines().limit(above).reduce("", (a, b) -> a + b + "\n");
         List<String> all = new ArrayList<>();
         StringBuilder together = new StringBuilder();
@@ -35,6 +36,10 @@ class CsvPartsTest {
             for (CsvParts.Part part : parts.all()) {
                 try (InputStream in = parts.open(part)) {
                     all.add(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+                }
+                List<String> own = all.getLast().lines().toList();
+                for (int i = above; i < own.size(); i++) {
+                    assertEquals(lines.get((int) part.after() + i), own.get(i), "line " + (i + 1) + " of " + part);
                 }
                 assertTrue(all.getLast().startsWith(header), all.getLast());
                 assertEquals(parts.all().size() == 1 ? 0 : header.getBytes(StandardCharsets.UTF_8).length, parts.top());
@@ -58,25 +63,6 @@ class CsvPartsTest {
                 cut("ID,N\na\"b,1\nb\"\"c,2\n \"c,3\nd,4\n", csv, 1, 6));
         assertEquals(List.of("\"I\nD\",N\na,1\n", "\"I\nD\",N\nb,2\n"), cut("\"I\nD\",N\na,1\nb,2\n", csv, 2, 9));
         assertEquals(List.of("ID|N\n'a\nb'|1\n", "ID|N\nb|2\n"), cut("ID|N\n'a\nb'|1\nb|2\n", new DataRef.Csv('|', '\''), 1, 6));
-    }
-
-    /** Each part says how many of the file's rows its own come after: a row is one whatever lines its cells hold, and no line
-     *  above the rows is one. */
-    @Test
-    void aPartSaysHowManyRowsItComesAfter() throws IOException {
-        assertEquals(List.of(0L, 1L, 3L), after("ID,N\na,1\nb,2\nc,3\nd,4\n", DataRef.Csv.DEFAULT, 8));
-        assertEquals(List.of(0L, 1L, 2L), after("ID,N\n\"a\nb\",1\n\"x\"\"\n,\n\",2\nc,3\n", DataRef.Csv.DEFAULT, 6));
-        assertEquals(List.of(0L, 1L), after("\"I\nD\",N\na,1\nb,2\n", DataRef.Csv.DEFAULT, 9));
-        assertEquals(List.of(0L, 2L), after("a|1\nb|2\nc|3\nd|4\n", new DataRef.Csv('|', null, null, false, 0), 5));
-        assertEquals(List.of(0L, 1L), after("made by\nID,N\na,1\nb,2\n", new DataRef.Csv(',', '"', null, false, 2), 4));
-        assertEquals(List.of(0L, 1L, 2L), after("\"a\\\"\nb\",1\n\"c\\\\\",2\nd,3\n", new DataRef.Csv(',', '"', '\\', false, 0),
-                4));
-    }
-
-    private List<Long> after(String text, DataRef.Csv csv, long size) throws IOException {
-        try (CsvParts parts = CsvParts.of(Files.writeString(dir.resolve("file.csv"), text), csv, size)) {
-            return parts.all().stream().map(CsvParts.Part::after).toList();
-        }
     }
 
     /** As the file's format lays it out: no header, or lines left out at its top; no quote; and an escape character, after

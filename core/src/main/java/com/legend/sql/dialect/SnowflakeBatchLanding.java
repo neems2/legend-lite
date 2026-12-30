@@ -23,6 +23,7 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /** Snowflake's {@link BatchLanding}: each file is sent to a stage of the session's own, and one {@code COPY} reads it from
  *  there, checks each of its values and writes it. A {@code COPY} takes only some functions, and no query but over its
@@ -240,7 +241,10 @@ class SnowflakeBatchLanding extends LandingInOneText {
     public List<RenderedStatement> enters(@Nullable Needed in, List<Sent> files) {
         String made = files.stream().map(Sent::file).filter(Delivered.Parquet.class::isInstance).findFirst().map(f ->
                 "CREATE OR REPLACE TEMPORARY FILE FORMAT " + PARQUET_NAMED + " " + parquet((Delivered.Parquet) f) + "; ")
-                .orElse("") + files.stream().map(this::made).distinct().collect(Collectors.joining());
+                .orElse("") + files.stream().filter(f -> f.file() instanceof Delivered.Json).findFirst().map(f ->
+                        "CREATE OR REPLACE TEMPORARY FILE FORMAT " + LINES_NAMED + " TYPE = CSV" + compressed(f) + " FIELD_DELIMITER = NONE"
+                                + " EMPTY_FIELD_AS_NULL = FALSE NULL_IF = () SKIP_BLANK_LINES = FALSE; ").orElse("")
+                + files.stream().map(this::made).distinct().collect(Collectors.joining());
         RenderedStatement enters = dialect.collectingRaises(() -> new RenderedStatement("BEGIN " + (in == null ? usesTheDefault()
                 : unless(uses(in.what().table()), "SELECT " + undeployed(in) + "; ")) + made + "END", List.of()));
         return files.stream().anyMatch(f -> f.at() != null && f.at().url().startsWith("@~/" + OWN_FOLDER + "/"))
@@ -379,11 +383,15 @@ class SnowflakeBatchLanding extends LandingInOneText {
         return at.url().substring(nameAt(at));
     }
 
+    /** What lite sends is sent in parts of its own, each deflated; what another sent for it, as the bytes it has read. */
+    private static String compressed(Sent sent) {
+        return " COMPRESSION = " + (sent.at() == null ? "DEFLATE" : sent.own() ? "NONE" : "AUTO");
+    }
+
     /** How the file is written, its first {@code header} lines left out: an empty cell is an empty text, so that a value
      *  its line does not have is told from it, as NULL. */
     private String format(Sent sent, int header) {
-        // what lite sends is sent in parts of its own, each deflated; what another sent for it, as the bytes it has read
-        String compressed = " COMPRESSION = " + (sent.at() == null ? "DEFLATE" : sent.own() ? "NONE" : "AUTO");
+        String compressed = compressed(sent);
         if (sent.file() instanceof Delivered.Parquet parquet) {
             return parquet(parquet);
         }
@@ -808,34 +816,72 @@ class SnowflakeBatchLanding extends LandingInOneText {
                 + RaiseKind.TOKEN + "')) THEN RAISE; END IF; END; RAISE; END; ";
     }
 
+    /** {@inheritDoc} Its reader of JSON takes one value after another, whatever lines they are on. */
+    @Override
+    Told told(Delivered file) {
+        return file instanceof Delivered.Json ? Told.EITHER : super.told(file);
+    }
+
     /** What refuses the first value that is found, of {@code files} called {@code as}, that its column does not hold: those
      *  that were sent are read together, and any other by itself. {@code all}: whether they are all that lie at their place. */
     private String asked(List<Sent> files, Delivered as, boolean all) {
         Sent one = files.getFirst();
         List<SqlDdl.Column> columns = one.columns();
-        boolean csv = one.file() instanceof Delivered.Csv;
-        int cells = one.file() instanceof Delivered.Csv its ? its.names(columns).size() + 1 : 1;
-        int header = as instanceof Delivered.Csv its ? its.layout().header() : 0;
-        String row = dialect.ddlIdentifier("r", true);
-        String read = " FROM (SELECT " + IntStream.rangeClosed(1, cells).mapToObj(i -> "$" + i + " AS C" + i).collect(
-                Collectors.joining(", ")) + ", METADATA$FILE_ROW_NUMBER - " + header + (csv && one.at() == null
-                        ? " + COALESCE(TO_NUMBER(REGEXP_SUBSTR(METADATA$FILENAME, " + literal(AFTER + "([0-9]+)$") + ", 1, 1, 'e')), 0)"
-                        : "") + " AS " + dialect.ddlIdentifier(ROW, true) + ", ";
-        String rows = " WHERE METADATA$FILE_ROW_NUMBER > " + header;
-        String values = "SELECT " + values(byRow(one.file().named(as.name())), columns, row + ".C").stream().map(v -> "COUNT(" + v
-                + ")").collect(Collectors.joining(", ")) + read;
-        String file = " AS " + dialect.ddlIdentifier("__file", true) + " FROM ";
-        return one.at() == null ? values + (one.place() == null ? "1" : which(files)) + file + (all ? "@" + stage(one) : "@" + stage(one)
-                + " (PATTERN => " + literal(folders(files)) + ")") + rows + ") " + row + "; "
-                : files.stream().map(s -> values + (s.place() == null ? "1" : s.place()) + file + literal(place(s) + name(Objects
-                        .requireNonNull(s.at()))) + " (FILE_FORMAT => " + literal(s.file() instanceof Delivered.Parquet
-                                ? PARQUET_NAMED : stage(s)) + ")" + rows + " AND METADATA$FILE_CONTENT_KEY = :" + s.checksum().name()
-                                + ") " + row + "; ").collect(Collectors.joining());
+        List<String> values = values(byRow(one.file().named(as.name())), columns, dialect.ddlIdentifier("r", true) + ".C");
+        String asks = "SELECT " + values.stream().map(v -> "COUNT(" + v + ")").collect(Collectors.joining(", ")) + " FROM (";
+        if (one.at() == null) {
+            String pattern = all ? "" : "PATTERN => " + literal(folders(files));
+            return asks + placed(one, one.place() == null ? "1" : which(files), "@" + stage(one), pattern, "") + ") "
+                    + dialect.ddlIdentifier("r", true) + "; ";
+        }
+        return files.stream().map(s -> asks + placed(s, s.place() == null ? "1" : String.valueOf(s.place()), literal(place(s) + name(
+                Objects.requireNonNull(s.at()))), "", "METADATA$FILE_CONTENT_KEY = :" + s.checksum().name()) + ") "
+                        + dialect.ddlIdentifier("r", true) + "; ").collect(Collectors.joining());
     }
 
-    /** What stands in the name of a file's part before how many of the file's rows its own come after
+    /** The cells of {@code sent}'s rows as they are written, and of the others' that lie {@code from} there too, each with
+     *  {@code which} file it is of and where in it. */
+    private String placed(Sent sent, String which, String from, String pattern, String only) {
+        String n = "METADATA$FILE_ROW_NUMBER";
+        String filed = " AS " + dialect.ddlIdentifier("__file", true) + ", ";
+        String line = " AS " + dialect.ddlIdentifier(LINE, true);
+        String row = n + " AS " + dialect.ddlIdentifier(ROW, true);
+        String read = " FROM " + from + reading(sent.file() instanceof Delivered.Parquet ? PARQUET_NAMED : sent.at() == null ? null
+                : stage(sent), pattern);
+        String where = only.isEmpty() ? "" : " WHERE " + only;
+        return switch (sent.file()) {
+            case Delivered.Parquet parquet -> "SELECT $1 AS C1, " + which + filed + row + read + where;
+            // a line of the file for each of its values, and none more: then a value's place is its line
+            case Delivered.Json json -> "SELECT $1 AS C1, " + which + filed + "CASE WHEN COUNT(*) OVER () = (SELECT COUNT(*) FROM "
+                    + from + reading(LINES_NAMED, pattern) + where + ") THEN " + n + " END" + line + ", " + row + read + where;
+            case Delivered.Csv csv -> {
+                List<String> names = csv.names(sent.columns());
+                int cells = names.size() + 1;
+                String breaks = IntStream.rangeClosed(1, cells).mapToObj(i -> "COALESCE(REGEXP_COUNT($" + i + ", '\\n'), 0)").collect(
+                        Collectors.joining(" + "));
+                yield "SELECT " + IntStream.rangeClosed(1, cells).mapToObj(i -> "$" + i + " AS C" + i).collect(Collectors.joining(
+                        ", ")) + ", " + which + filed + n + " + " + (headerLines(csv, names) - csv.layout().header()) + (sent.at() != null
+                                ? "" : " + COALESCE(TO_NUMBER(REGEXP_SUBSTR(METADATA$FILENAME, " + literal(AFTER + "([0-9]+)$")
+                                        + ", 1, 1, 'e')), 0)") + " + COALESCE(SUM(" + breaks + ") OVER (PARTITION BY METADATA$FILENAME ORDER"
+                        + " BY " + n + " ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0)" + line + read + " WHERE " + n + " > "
+                        + csv.layout().header() + (only.isEmpty() ? "" : " AND " + only);
+            }
+        };
+    }
+
+    /** How a query of a stage's files is told {@code format}, a name, or none where the stage says it, and {@code pattern}. */
+    private String reading(@Nullable String format, String pattern) {
+        String options = Stream.of(format == null ? "" : "FILE_FORMAT => " + literal(format), pattern).filter(o -> !o.isEmpty())
+                .collect(Collectors.joining(", "));
+        return options.isEmpty() ? "" : " (" + options + ")";
+    }
+
+    /** What stands in the name of a file's part before how many of the file's lines its own come after
      *  ({@code exec.SnowflakeCells}, and Python's runner). */
-    private static final String AFTER = "-after-row-";
+    private static final String AFTER = "-after-line-";
+
+    /** The session's format by which a JSON file is a text a line. */
+    private static final String LINES_NAMED = "\"__lines\"";
 
     /** The end of a {@code COPY} of the files that lie {@code there}, but their first {@code header} lines. */
     private String read(Act.Together t, List<Sent> there, int header) {

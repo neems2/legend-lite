@@ -686,8 +686,8 @@ class Snowflake(Database):
 
     def copy_in(self, statement: Any, ref: Mapping[str, Any], path: str) -> None:
         """The file sent to the stage that ``statement`` is, a CSV file compressed as the plan says the stage holds one, any
-        other as it is. Each part is named by the file and by how many of its rows it comes after, from which its load tells
-        which row it refuses."""
+        other as it is. Each part is named by the file and by the line it comes after, from which its load tells the line of
+        one it refuses."""
         stage = require(statement, "the database")
         _framed("a file sent")
         if not hasattr(self._con.cursor(), "upload_stream"):
@@ -704,7 +704,7 @@ class Snowflake(Database):
         with ThreadPoolExecutor(self.at_once) as threads:
             sent = []
             for start, stop, after in parts:
-                to = f"{stage}/{name}-after-row-{after}" if after else f"{stage}/{name}"
+                to = f"{stage}/{name}-after-line-{after}" if after else f"{stage}/{name}"
                 sent.append(threads.submit(self._send_part, to, path, top if start else 0, start, stop))
             try:
                 for part in sent:

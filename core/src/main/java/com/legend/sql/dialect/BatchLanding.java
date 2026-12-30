@@ -202,9 +202,9 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
                             SqlDdl.ColumnType.Kind.INTEGER), false, false));
 
     /** What a file is called in a refusal of it: its one name; or, of rows read of several files at once, the name of
-     *  {@code names} at the {@code place}, from 1, that each row says it came from. {@code row}: which of the file's rows a
-     *  row is, the first after its header 1, where what reads them knows it. */
-    public record Named(List<String> names, @Nullable SqlExpr place, @Nullable SqlExpr row) {
+     *  {@code names} at the {@code place}, from 1, that each row says it came from. {@code row}: how
+     *  what reads the file says where in it a row is, or null where that is not asked. */
+    public record Named(List<String> names, @Nullable SqlExpr place, @Nullable At row) {
         public Named {
             names = List.copyOf(names);
         }
@@ -217,8 +217,8 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
             return new Named(List.of(name), null);
         }
 
-        /** This, in a refusal of a row that says by {@code row} which it is. */
-        Named at(SqlExpr row) {
+        /** This, in a refusal of a row that says where it is. */
+        Named at(At row) {
             return new Named(names, place, row);
         }
 
@@ -232,12 +232,34 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
 
     }
 
-    /** Which of its file's rows a row is, in what reads it there. */
-    static final String ROW = "__row";
+    /** The line of its file that a row begins on, the first 1, in what reads it there. */
+    static final String LINE = "__line_number";
 
-    /** {@code file}, read with {@link #ROW} beside each of its rows, so that a refusal of one says which it is. */
-    public static Delivered byRow(Delivered file) {
-        return file.named(file.name().at(SqlExpr.Column.physical(null, ROW, true)));
+    /** Which of its file's rows a row is, its header counted, in what reads it there. */
+    static final String ROW = "__row_number";
+
+    /** How a refusal of a row says where it is: by its {@link #LINE}, by its {@link #ROW}, or by its line where that is known. */
+    enum Told { LINE, ROW, EITHER }
+
+    /** That, of a file whose header is {@code header} lines. */
+    public record At(Told told, int header) {
+    }
+
+    /** {@code file}, read so that a refusal of one of its rows says where it is ({@link #told}). */
+    public final Delivered byRow(Delivered file) {
+        return file.named(file.name().at(new At(told(file), file instanceof Delivered.Csv csv ? csv.layout().header()
+                : 0)));
+    }
+
+    /** What is known of where a row of {@code file} is as it is read so: a Parquet file has no lines. */
+    Told told(Delivered file) {
+        return file instanceof Delivered.Parquet ? Told.ROW : Told.LINE;
+    }
+
+    /** How many lines the header of {@code file} is, whose cells are {@code names}: a name may have a line's end in it. */
+    static long headerLines(Delivered.Csv file, List<String> names) {
+        return file.layout().header() + (file.layout().named() ? names.stream().flatMapToInt(String::chars).filter(c -> c == '\n')
+                .count() : 0);
     }
 
     /** Whether {@code file} is read so. */
@@ -496,8 +518,24 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
 
     /** {@link #raise(RaiseKind, String...)} of {@code file}, its first fact. */
     final String raise(RaiseKind kind, Named file, String... facts) {
+        At where = kind.ofARow() ? file.row() : null;
+        if (where == null) {
+            return raise(kind, file, Stream.empty(), facts);
+        }
+        Told told = where.told();
+        String line = told == Told.ROW ? "" : raise(kind, file, Stream.of(at(LINE)), facts);
+        String row = told == Told.LINE ? "" : raise(kind, file, Stream.of(new SqlExpr.StringLit(where.header() == 0 ? "" : String.valueOf(where.header())), at(ROW)), facts);
+        return told == Told.LINE ? line : told == Told.ROW ? row : "CASE WHEN " + dialect.ddlIdentifier(LINE, true)
+                + " IS NOT NULL THEN " + line + " ELSE " + row + " END";
+    }
+
+    private static SqlExpr at(String column) {
+        return SqlExpr.Column.physical(null, column, true);
+    }
+
+    private String raise(RaiseKind kind, Named file, Stream<SqlExpr> last, String... facts) {
         return raise(kind, Stream.of(file.place() == null ? new SqlExpr.StringLit(file.only()) : file.place()),
-                file.place() == null ? Map.of() : Map.of(0, file.names()), file.row() == null || !kind.ofARow() ? Stream.empty() : Stream.of(file.row()), facts);
+                file.place() == null ? Map.of() : Map.of(0, file.names()), last, facts);
     }
 
     private String raise(RaiseKind kind, Stream<SqlExpr> first, Map<Integer, List<String>> among, Stream<SqlExpr> last,

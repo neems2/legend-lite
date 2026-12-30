@@ -190,6 +190,14 @@ final class PostgresBatchLanding extends LandingInSteps {
         return isByRow(file) ? ", " + ROW + " BIGINT GENERATED ALWAYS AS IDENTITY" : "";
     }
 
+    /** {@link #READ}'s rows, texts, each with the line it begins on: no line of the file is passed by. */
+    private static String byLine(Delivered.Csv file, List<SqlDdl.Column> columns, List<String> cells) {
+        String breaks = cells.stream().map(c -> "coalesce(length(" + c + ") - length(replace(" + c + ", chr(10), '')), 0)").collect(
+                Collectors.joining(" + "));
+        return "(SELECT *, " + headerLines(file, file.names(columns)) + " + " + ROW + " + coalesce(sum(" + breaks + ") OVER (ORDER BY "
+                + ROW + " ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS " + LINE + " FROM " + READ + ") r";
+    }
+
     /** {@code c}'s number or truth of the text {@code file} has for it: its {@code COPY} refuses one that is none in words of
      *  its own. */
     private String number(SqlDdl.Column c, Delivered.Csv file) {
@@ -250,7 +258,7 @@ final class PostgresBatchLanding extends LandingInSteps {
             }
             List<String> then = new ArrayList<>(List.of("INSERT INTO " + named(staged) + " SELECT v.*"
                     + (digest == null ? "" : ", " + md5(digest.of())) + " FROM (SELECT " + String.join(", ", values)
-                    + " FROM " + READ + " OFFSET 0) v"));
+                    + " FROM " + (isByRow(file) ? byLine(file, columns, cells) : READ) + " OFFSET 0) v"));
             String key = columns.stream().filter(SqlDdl.Column::primaryKey).map(this::name)
                     .collect(Collectors.joining(", "));
             if (!key.isEmpty()) {
@@ -323,7 +331,7 @@ final class PostgresBatchLanding extends LandingInSteps {
             }
             then.add("INSERT INTO " + named(staged) + " SELECT v.*"
                     + (digest == null ? "" : ", " + md5(digest.of())) + " FROM (SELECT " + String.join(", ", values)
-                    + " FROM (SELECT line, " + (isByRow(file) ? ROW + ", " : "") + "CASE WHEN pg_input_is_valid(line, 'jsonb') THEN CAST(line AS JSONB) END AS j FROM "
+                    + " FROM (SELECT line, " + (isByRow(file) ? ROW + " AS " + LINE + ", " : "") + "CASE WHEN pg_input_is_valid(line, 'jsonb') THEN CAST(line AS JSONB) END AS j FROM "
                     + READ + " WHERE line ~ '[^ \\t\\r\\n]' OFFSET 0) r OFFSET 0) v");
             String key = columns.stream().filter(SqlDdl.Column::primaryKey).map(this::name)
                     .collect(Collectors.joining(", "));

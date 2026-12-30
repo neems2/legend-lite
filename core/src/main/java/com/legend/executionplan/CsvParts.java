@@ -22,7 +22,7 @@ public final class CsvParts implements java.io.Closeable {
     /** The fewest bytes of a file that a part holds, but for the last. */
     private static final long SIZE = 16_000_000;
 
-    /** The file's bytes from {@code from} to {@code to}: the part's row {@code n} is the file's {@code after + n}, its header no row. */
+    /** The file's bytes from {@code from} to {@code to}: the part's line {@code n} is the file's {@code after + n}. */
     public record Part(long from, long to, long after) {
     }
 
@@ -62,8 +62,9 @@ public final class CsvParts implements java.io.Closeable {
     private static CsvParts headed(Path file, char delimiter, char quote, long length, long size) throws IOException {
         List<Part> all = new ArrayList<>();
         long at = 0;
-        long rows = 0;
+        long lines = 0;
         long header = 0;
+        long headerLines = 0;
         Part next = new Part(0, length, 0);
         boolean quoted = false;
         boolean plain = false;   // a quote in a cell that did not begin with one is of its text
@@ -73,6 +74,9 @@ public final class CsvParts implements java.io.Closeable {
                 for (int i = 0; i < n; i++) {
                     byte b = read[i];
                     at++;
+                    if (b == '\n') {
+                        lines++;
+                    }
                     if (quoted) {
                         quoted = b != quote;   // one doubled closes the cell and opens it again
                     } else if (b == quote) {
@@ -83,12 +87,10 @@ public final class CsvParts implements java.io.Closeable {
                         plain = false;
                         if (header == 0) {
                             header = at;
-                            continue;
-                        }
-                        rows++;
-                        if (at - next.from() >= size && at < length) {
+                            headerLines = lines;
+                        } else if (at - next.from() >= size && at < length) {
                             all.add(new Part(next.from(), at, next.after()));
-                            next = new Part(at, length, rows);
+                            next = new Part(at, length, lines - headerLines);
                         }
                     }
                 }
@@ -106,8 +108,9 @@ public final class CsvParts implements java.io.Closeable {
         int escape = csv.escape() == null ? NONE : csv.escape();
         List<Part> all = new ArrayList<>();
         long at = 0;
-        long rows = 0;
+        long lines = 0;
         long header = 0;
+        long headerLines = 0;
         int leftOut = csv.skipped();
         boolean headed = !csv.header();
         Part next = new Part(0, length, 0);
@@ -124,16 +127,20 @@ public final class CsvParts implements java.io.Closeable {
                     at = 3;
                 }
                 // a line left out ends where its line does, as the database counts them
-                for (; i < n && leftOut > 0; i++) {
+                for (; i < n && headerLines < leftOut; i++) {
                     at++;
                     if (read[i] == '\n') {
-                        leftOut--;
+                        lines++;
+                        headerLines++;
                         header = at;
                     }
                 }
                 for (; i < n; i++) {
                     byte b = read[i];
                     at++;
+                    if (b == '\n') {
+                        lines++;
+                    }
                     if (escaped) {
                         escaped = false;
                     } else if (quoted) {
@@ -148,12 +155,10 @@ public final class CsvParts implements java.io.Closeable {
                         if (!headed) {
                             headed = true;
                             header = at;
-                            continue;
-                        }
-                        rows++;
-                        if (at - next.from() >= size && at < length) {
+                            headerLines = lines;
+                        } else if (at - next.from() >= size && at < length) {
                             all.add(new Part(next.from(), at, next.after()));
-                            next = new Part(at, length, rows);
+                            next = new Part(at, length, lines - headerLines);
                         }
                     }
                 }

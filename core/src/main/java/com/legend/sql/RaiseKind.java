@@ -251,11 +251,11 @@ public enum RaiseKind {
     }
 
     /** How many of a raise's {@code operands}, its last ones, the database counts as it raises and sends behind its site's
-     *  token: whole numbers, no row's data; how many rows there are, or which of its file's rows one is, where what reads the
+     *  token: whole numbers, no row's data; how many rows there are, or where in its file one is, where what reads the
      *  file knows it. A raise sends no other value the database computed (register S389), and no other kind sends any. */
     public int counts(int operands) {
         Integer facts = OF_A_ROW.get(this);
-        return facts != null ? Math.max(0, operands - facts) : this == FILES_ROWS_DIFFER ? 1 : this == SNAPSHOT_TOO_SMALL ? 2 : 0;
+        return facts != null ? operands > facts ? 1 : 0 : this == FILES_ROWS_DIFFER ? 1 : this == SNAPSHOT_TOO_SMALL ? 2 : 0;
     }
 
     /** Whether it is a refusal of one row of a file. */
@@ -263,7 +263,7 @@ public enum RaiseKind {
         return OF_A_ROW.containsKey(this);
     }
 
-    /** How many facts a refusal of one row of a file has, but which row it is. */
+    /** How many facts a refusal of one row of a file has, but where it is. */
     private static final java.util.Map<RaiseKind, Integer> OF_A_ROW = java.util.Map.of(FILE_ROW_WIDTH_DIFFERS, 1,
             FILE_LINE_NOT_AN_OBJECT, 1, FILE_VALUE_MISSING, 2, FILE_NUMBER_NOT_WHOLE, 2, FILE_DOCUMENT_NOT_KEPT, 2,
             FILE_DATE_WRITTEN_OTHERWISE, 3, FILE_TEXT_TOO_LONG, 3);

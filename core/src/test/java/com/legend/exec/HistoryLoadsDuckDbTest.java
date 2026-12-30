@@ -167,6 +167,20 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
         assertEquals(1, jsonReadersOwn(JSON_NOTHING_IN_A_TEXT).size());
     }
 
+    /** Its reader of CSV passes by an empty line without a word: the line of a row of such a file is not known, so its row is
+     *  told, and called that. */
+    @Test
+    void aRowOfAFileWithAnEmptyLineIsToldByItsRow() throws Exception {
+        for (String headed : List.of("CSV(parseHeader=true)", "CSV")) {
+            Project p = new Project(database(), "t::One", "Delta<" + headed + "> writeMode=AppendOnly", "[ T( ID: Varchar(3)[1], N:"
+                    + " BigInt ); ]", "");
+            String said = refused("after an empty line", () -> p.load(null, "T", (headed.equals("CSV") ? "" : "ID,N\n")
+                    + "a,1\n\nb,x\n"));
+            assertTrue(said.contains(headed.equals("CSV") ? ".csv', row 2: its column N" : ".csv', row 3, its header counted: its"
+                    + " column N"), said);
+        }
+    }
+
     /** Its reader of Parquet files takes two columns whose names differ only in their case for one name, and gives the
      *  second another: a file whose column of the dataset's name comes second has not that column, to it. */
     @Test

@@ -3326,7 +3326,7 @@ public final class HistoryPlanner {
             DataRef file = ((DatasetFile.Handed) l.file()).ref();
             steps.add(LoadPlanner.load(ExecutionPlan.Load.Cadence.AT_STEP, LoadSteps.delivered(file, landing.staging(
                     temporary(l.arrived(), columns), l.change().compares() ? l.digest() : null, asked instanceof Asked.Delivery d && d.byRow()
-                            ? BatchLanding.byRow(l.delivered()) : l.delivered())), target));
+                            ? landing.byRow(l.delivered()) : l.delivered())), target));
             if (l.cleaning().ofRows() && l.place() == null) {
                 waiting(l);
             }

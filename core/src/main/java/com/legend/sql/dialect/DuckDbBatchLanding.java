@@ -185,10 +185,36 @@ class DuckDbBatchLanding extends LandingInSteps {
         };
     }
 
-    /** {@code rows}, those of {@code file}; each with its place among them where that is told: numbered, they are read by one
-     *  thread. */
+    /** {@inheritDoc} Its reader of CSV passes by an empty line without a word, so that a file with one has rows whose lines are
+     *  not known. */
+    @Override
+    Told told(Delivered file) {
+        return file instanceof Delivered.Csv ? Told.EITHER : super.told(file);
+    }
+
+    /** {@code rows}, those of {@code file}, whose every row is one of a line or has none; each with its place among them where
+     *  that is told: numbered, they are read by one thread. */
     private static String numbered(String rows, Delivered file) {
-        return isByRow(file) ? "(SELECT *, row_number() OVER () AS " + ROW + " FROM " + rows + ")" : rows;
+        return isByRow(file) ? "(SELECT *, row_number() OVER () AS " + (file instanceof Delivered.Parquet ? ROW : LINE) + " FROM "
+                + rows + ")" : rows;
+    }
+
+    /** The variable of the session's that says how many lines a file has. */
+    private static final String LINES_THERE = "lite_lines";
+
+    /** {@code rows}, those of a CSV {@code file} whose cells are {@code cells}, texts, each with the line it begins on where
+     *  the file has as many lines as its rows take. */
+    private String numbered(String rows, Delivered.Csv file, List<String> names, List<String> cells) {
+        if (!isByRow(file)) {
+            return rows;
+        }
+        String breaks = cells.stream().map(c -> dialect.delimited(c)).map(c -> "coalesce(length(" + c + ") - length(replace(" + c
+                + ", chr(10), '')), 0)").collect(Collectors.joining(" + "));
+        long header = headerLines(file, names);
+        return "(SELECT *, CASE WHEN getvariable('" + LINES_THERE + "') = " + header + " + count(*) OVER () + sum(__breaks) OVER ()"
+                + " THEN CAST(" + header + " + row_number() OVER () + coalesce(sum(__breaks) OVER (ROWS BETWEEN UNBOUNDED"
+                + " PRECEDING AND 1 PRECEDING), 0) AS BIGINT) END AS " + LINE + ", " + file.layout().header()
+                + " + row_number() OVER () AS " + ROW + " FROM (SELECT *, " + breaks + " AS __breaks FROM " + rows + "))";
     }
 
     /** What checks that a Parquet {@code file} has each of {@code staged}'s columns, by its name and by what it holds,
@@ -393,7 +419,7 @@ class DuckDbBatchLanding extends LandingInSteps {
             values.add(value + " AS " + name(c));
             shape.add(quoted(c.name()) + ":" + quoted(type));
         }
-        String row = isByRow(file) ? ROW + ", " : "";
+        String row = isByRow(file) ? LINE + ", " : "";
         String paths = columns.stream().map(c -> literal("$." + quoted(c.name()))).collect(Collectors.joining(", "));
         String lines = " FROM read_csv(?, header = false" + options(LINES) + "'line': 'VARCHAR'})";
         StringBuilder named = new StringBuilder("SELECT CASE WHEN count(*) = 0 THEN NULL");
@@ -422,7 +448,7 @@ class DuckDbBatchLanding extends LandingInSteps {
                 + (whole.isEmpty() ? "" : ", json_extract_string(__line, [" + String.join(", ", whole) + "]) AS __w")
                 + (documents.isEmpty() ? "" : ", json_extract(" + tagged("__line") + ", [" + String.join(", ", documents)
                         + "]) AS __d")
-                + " FROM (SELECT CASE WHEN json_valid(line) THEN line END AS __line" + (row.isEmpty() ? "" : ", " + ROW) + " FROM "
+                + " FROM (SELECT CASE WHEN json_valid(line) THEN line END AS __line" + (row.isEmpty() ? "" : ", " + LINE) + " FROM "
                 + numbered("read_csv(?, header = false" + options(LINES) + "'line': 'VARCHAR'})", file) + " WHERE regexp_matches(line, '[^ \\t\\r\\n]')))");
         return statements;
     }
@@ -457,6 +483,10 @@ class DuckDbBatchLanding extends LandingInSteps {
                     + raise(RaiseKind.FILE_HEADER_DIFFERS, file.name(), String.join(", ", names))
                     + " END FROM (SELECT * FROM read_csv(?, header = false" + options + IntStream.range(0, names.size())
                             .mapToObj(i -> "'c" + i + "': 'VARCHAR'").collect(Collectors.joining(", ")) + "}) LIMIT 1)");
+        }
+        if (isByRow(file)) {
+            statements.add("SET VARIABLE " + LINES_THERE + " = (SELECT count(*) FROM read_csv(?, header = false" + options(LINES)
+                    + "'line': 'VARCHAR'}))");
         }
         List<String> values = new ArrayList<>();
         List<String> types = new ArrayList<>(Collections.nCopies(names.size(), "VARCHAR"));
@@ -496,7 +526,7 @@ class DuckDbBatchLanding extends LandingInSteps {
         List<String> cells = file.cells(columns);
         statements.add("SELECT " + String.join(", ", values) + " FROM " + numbered("read_csv(?, " + (layout.named() ? "header = true"
                 : "header = false, skip = " + layout.header()) + options + IntStream.range(0, cells.size()).mapToObj(i -> literal(cells.get(i)) + ": "
-                        + literal(types.get(i))).collect(Collectors.joining(", ")) + "})", file));
+                        + literal(types.get(i))).collect(Collectors.joining(", ")) + "})", file, names, cells));
         return statements;
     }
 

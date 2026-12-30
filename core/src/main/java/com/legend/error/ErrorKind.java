@@ -167,29 +167,27 @@ public enum ErrorKind implements ErrorCode {
     FILE_NOT_WHOLE(Form.of(1, "the file '%1$s' is not a whole Parquet file")),
     /** [the file, the column]: lite's own. */
     FILE_COLUMN_TWICE(Form.of(2, "the file '%1$s' has two columns named %2$s")),
-    /** [the file], or [the file, the row], the first after its header 1: lite's own. */
-    FILE_ROW_WIDTH_DIFFERS(Form.of(1, "the file '%1$s': one of its rows has more values than its header, or fewer"),
-            Form.of(2, "the file '%1$s', row %2$s: it has more values than the header, or fewer")),
-    /** [the file], or [the file, the row]: lite's own. */
-    FILE_LINE_NOT_AN_OBJECT(Form.of(1, "the file '%1$s': one of its lines is not one JSON object, or has a name twice"),
-            Form.of(2, "the file '%1$s', row %2$s: it is not one JSON object, or has a name twice")),
-    /** [the file, the column], or [the file, the column, the row]: lite's own. */
-    FILE_VALUE_MISSING(Form.of(2, "the file '%1$s': one of its lines has no value in its column %2$s, which must have one"),
-            Form.of(3, "the file '%1$s', row %3$s: it has no value in its column %2$s, which must have one")),
-    /** [the file, the column], or [the file, the column, the row]: lite's own. */
-    FILE_NUMBER_NOT_WHOLE(Form.of(2, "the file '%1$s': a value in its column %2$s is not a whole number the column holds"),
-            Form.of(3, "the file '%1$s', row %3$s: its column %2$s is not a whole number the column holds")),
-    /** [the file, the column, the format], or [the file, the column, the format, the row]: lite's own. */
-    FILE_DATE_WRITTEN_OTHERWISE(Form.of(3, "the file '%1$s': a value in its column %2$s is not written as %3$s"),
-            Form.of(4, "the file '%1$s', row %4$s: its column %2$s is not written as %3$s")),
-    /** [the file, the column, the characters], or [the file, the column, the characters, the row]: lite's own. */
-    FILE_TEXT_TOO_LONG(Form.of(3, "the file '%1$s': a text in its column %2$s has more than %3$s characters"),
-            Form.of(4, "the file '%1$s', row %4$s: the text in its column %2$s has more than %3$s characters")),
-    /** [the file, the column], or [the file, the column, the row]: lite's own. */
-    FILE_DOCUMENT_NOT_KEPT(Form.of(2, "the file '%1$s': a value in its column %2$s is not JSON, or has a number of more"
-            + " digits than a double keeps"),
-            Form.of(3, "the file '%1$s', row %3$s: its column %2$s is not JSON, or has a number of more digits than a double"
-                    + " keeps")),
+    /** [the file]; of a row whose place is known, the forms of {@link #ofARow} too: lite's own, as of the six after it. */
+    FILE_ROW_WIDTH_DIFFERS(ofARow(1, "one of its rows has more values than its header, or fewer",
+            "it has more values than the header, or fewer")),
+    /** [the file]. */
+    FILE_LINE_NOT_AN_OBJECT(ofARow(1, "one of its lines is not one JSON object, or has a name twice",
+            "it is not one JSON object, or has a name twice")),
+    /** [the file, the column]. */
+    FILE_VALUE_MISSING(ofARow(2, "one of its lines has no value in its column %2$s, which must have one",
+            "it has no value in its column %2$s, which must have one")),
+    /** [the file, the column]. */
+    FILE_NUMBER_NOT_WHOLE(ofARow(2, "a value in its column %2$s is not a whole number the column holds",
+            "its column %2$s is not a whole number the column holds")),
+    /** [the file, the column, the format]. */
+    FILE_DATE_WRITTEN_OTHERWISE(ofARow(3, "a value in its column %2$s is not written as %3$s",
+            "its column %2$s is not written as %3$s")),
+    /** [the file, the column, the characters]. */
+    FILE_TEXT_TOO_LONG(ofARow(3, "a text in its column %2$s has more than %3$s characters",
+            "the text in its column %2$s has more than %3$s characters")),
+    /** [the file, the column]. */
+    FILE_DOCUMENT_NOT_KEPT(ofARow(2, "a value in its column %2$s is not JSON, or has a number of more digits than a double keeps",
+            "its column %2$s is not JSON, or has a number of more digits than a double keeps")),
     /** [the file, the key's columns]: lite's own. */
     FILE_KEY_TWICE(Form.of(2, "the file '%1$s': two of its rows have the same %2$s")),
     /** [the file, the key's columns]: lite's own. */
@@ -458,6 +456,19 @@ public enum ErrorKind implements ErrorCode {
 
     /** A value the database computed and no plan holds, as every audience prints it (D1, register S389). */
     public static final String COMPUTED = "<computed>";
+
+    /** The forms of a refusal of one row of a file, of {@code facts} values, the file first: {@code some}, where its place is not
+     *  known; and {@code its} with the place after them. The place is the line of the file it begins on, the first 1; or, where a
+     *  line is not known, how many lines the file's header is, nothing where it has none, and then which row it is, the header
+     *  counted. */
+    private static Form[] ofARow(int facts, String some, String its) {
+        String file = "the file '%1$s'";
+        return new Form[] {Form.of(facts, file + ": " + some),
+                Form.of(facts + 1, file + ", line %" + (facts + 1) + "$s: " + its),
+                new Form(facts + 2, facts, file + ", row %" + (facts + 2) + "$s: " + its, java.util.List.of(), Form.Shape.TEMPLATE,
+                        null, 0),
+                Form.of(facts + 2, file + ", row %" + (facts + 2) + "$s, its header counted: " + its)};
+    }
 
     private final java.util.List<Form> forms;
 

@@ -1063,8 +1063,8 @@ class HistoryPlannerTest {
             assertEquals(again, DeploymentCommand.toldByRow(ctx, "t::D", load).contains("FILE_NUMBER_NOT_WHOLE"));
             assertEquals(Set.of(), DeploymentCommand.toldByRow(ctx, "t::D", load.readByRow()));
             assertEquals(Set.of(), DeploymentCommand.toldByRow(ctx, "t::D", new DeploymentCommand.Deploy()));
-            assertEquals(!again, PlanJson.write(DeploymentCommand.plan(ctx, "t::D", load)).contains("__row"));
-            assertTrue(PlanJson.write(DeploymentCommand.plan(ctx, "t::D", load.readByRow())).contains("__row"));
+            assertEquals(!again, PlanJson.write(DeploymentCommand.plan(ctx, "t::D", load)).contains("__row_number"));
+            assertTrue(PlanJson.write(DeploymentCommand.plan(ctx, "t::D", load.readByRow())).contains("__row_number"));
         }
     }
 
