@@ -892,9 +892,8 @@ public final class Compiler {
             ParsedModel resolved = NameResolver.resolveAlongside(module.model(), bootFqns(), null);
             resolved.elements().forEach(el -> byTeam.computeIfAbsent(keys.contains(ParsedModel.keyOf(el)), k ->
                     new java.util.ArrayList<>()).add(el));
-            com.legend.compiler.OtherTeams others = com.legend.compiler.OtherTeams.of(byTeam.getOrDefault(false, List.of()));
-            others.check(byTeam.getOrDefault(true, List.of()));
-            return buildResolved(resolved, others);
+            return buildResolved(resolved, com.legend.compiler.OtherTeams.of(byTeam.getOrDefault(false, List.of()),
+                    byTeam.getOrDefault(true, List.of())));
         } catch (com.legend.error.ModelException e) {
             String fqn = e.element();
             String srcName = fqn == null ? null

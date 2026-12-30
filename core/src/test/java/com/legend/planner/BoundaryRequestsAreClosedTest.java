@@ -245,7 +245,8 @@ class BoundaryRequestsAreClosedTest {
         // the format they are in. 60 -> 62 (the same day, its step 9): a file's parts, and its format.
         // 62 -> 63 (2026-12-26, a history in a page's own DuckDB): the host operation that makes, uses or drops a database
         // of its own. 63 -> 64 (the same day, step 5 of docs/designs/2026-12-26-query-from-anywhere.md): whether a query
-        // asks who is querying
-        assertEquals(64, refused, "the objects walked");
+        // asks who is querying. 64 -> 65 (2026-12-30, item 4 of docs/designs/2026-12-29-teams-use-each-others-models.md):
+        // the places where a query that names none may run
+        assertEquals(65, refused, "the objects walked");
     }
 }
