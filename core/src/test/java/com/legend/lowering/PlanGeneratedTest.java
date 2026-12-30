@@ -338,7 +338,8 @@ class PlanGeneratedTest {
                 default -> { }
             }
         }
-        boolean listed = true;
+        // the row's columns that a step made
+        List<String> made = new ArrayList<>();
         switch (random.nextInt(5)) {
             case 0 -> {
                 List<String> parts = new ArrayList<>();
@@ -353,30 +354,36 @@ class PlanGeneratedTest {
                         renamed.add("k" + i);
                     } else {
                         parts.add("c" + i + ": x|" + value());
+                        made.add("c" + i);
                     }
                 }
                 Collections.shuffle(parts, random);
                 q.append("->project(~[").append(String.join(", ", parts)).append("])");
                 keys = renamed;
             }
-            case 1 -> q.append("->extend(~made: x|").append(value()).append(")");
+            case 1 -> {
+                q.append("->extend(~made: x|").append(value()).append(")");
+                made.add("made");
+            }
             case 2 -> {
                 keys = some(keys);
                 q.append("->select(~[").append(String.join(", ", keys)).append("])");
             }
-            default -> listed = false;
+            default -> { }
         }
         switch (random.nextInt(4)) {
             case 0 -> q.append("->distinct()");
             case 1 -> {
-                if (!listed) {
-                    keys = some(keys);
-                    q.append("->distinct(~[").append(String.join(", ", keys)).append("])");
-                }
+                // the columns it names, made ones among them: the keys left are those it names
+                List<String> all = new ArrayList<>(keys);
+                all.addAll(made);
+                List<String> named = some(all);
+                q.append("->distinct(~[").append(String.join(", ", named)).append("])");
+                keys = keys.stream().filter(named::contains).toList();
             }
             default -> { }
         }
-        if (random.nextInt(4) != 0) {
+        if (random.nextInt(4) != 0 && !keys.isEmpty()) {
             List<String> by = some(keys);
             by = by.subList(0, Math.min(by.size(), 1 + random.nextInt(3)));
             List<String> sorts = by.stream().map(k -> "~" + k + (random.nextBoolean() ? "->ascending()" : "->descending()")).toList();

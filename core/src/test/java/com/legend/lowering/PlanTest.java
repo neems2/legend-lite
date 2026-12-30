@@ -306,6 +306,11 @@ class PlanTest {
         PERSON + "->project(~[FIRM: x|$x.FIRM, older: x|$x.AGE + 1])->distinct()",
         PERSON + "->extend(~older: x|$x.AGE + 1)->sort(~AGE->ascending())",
         PERSON + "->extend(~older: x|$x.AGE + 1)->distinct()",
+        // a distinct that names columns of a list, made ones among them
+        PERSON + "->project(~[name: x|$x.NAME, older: x|$x.AGE + 1])->distinct(~[older])",
+        PERSON + "->project(~[name: x|$x.NAME, firm: x|$x.FIRM, older: x|$x.AGE + 1])->distinct(~[older, firm])"
+                + "->sort(~firm->ascending())",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->distinct(~[older, NAME])->sort(~NAME->ascending())",
         // over joined rows: a key of the other side, which may be absent, and one a condition says is there
         PERSON + EMPLOYED + "->sort(~f_CITY->ascending())->limit(5)",
         PERSON + EMPLOYED + "->filter(x|$x.f_CITY == 'Oslo')->sort([~f_CITY->descending(), ~NAME->ascending()])",
