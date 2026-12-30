@@ -311,9 +311,11 @@ class SqlFnSortedTest {
             // IS_NULL: + lowering.AsWritten (2026-11-28, step 6B's slice 7, as EQUAL above): a door's equality against
             // the written [] is the other side's absence, a line that stood in the shared equality rule
             Map.entry("IS_NULL", Set.of(
-                    // 2026-12-29 (docs/designs/2026-12-29-teams-use-each-others-models.md, step 2): what a kept view read of
-                    // another team's that its product says no state of, and the row that stands for none
+                    // 2026-12-29 (docs/designs/2026-12-29-teams-use-each-others-models.md, step 2): the row that stands for none
+                    // of a kept view's
                     "com.legend.planner.OthersRead",
+                    // 2026-12-30 (the same page): the row of an access point's state that is its own, and not of one behind it
+                    "com.legend.planner.RefreshedView",
                     // 2026-12-27, as CONCAT above: a reader, never a writer of one
                     "com.legend.sql.dialect.SnowflakeLoneStatements",
                     // 2026-12-26 (docs/designs/2026-12-26-bitemporal-milestoning.md, step 2): a day of a file that no kept
