@@ -292,6 +292,9 @@ public enum ErrorKind implements ErrorCode {
             + " (ask for access to it). The database says: %3$s")),
     /** [the access point, the ingest]: lite's own. */
     PRODUCT_MOVED(Form.of(2, "%1$s changed while %2$s was refreshed: refresh it again")),
+    /** [the access point, this team's own that it stands on, the ingest]: lite's own. */
+    PRODUCT_STANDS_ON(Form.of(3, "%1$s stands on %2$s as it is deployed, and this model does not say so: refresh %3$s by a model that"
+            + " has %1$s as it is deployed")),
     /** [the access point, the one of another team it reads]: lite's own. */
     PRODUCT_CIRCLE(Form.of(2, "%1$s reads %2$s, which stands on %1$s")),
     /** [the access points]: lite's own. */

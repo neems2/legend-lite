@@ -208,6 +208,9 @@ public enum RaiseKind {
     PRODUCT_AMONG_OTHERS,
     /** A refresh whose views read two states of another team's access point. Operands: the access point, the ingest. */
     PRODUCT_MOVED,
+    /** The same, moved by the refresh itself. Operands: the access point, this team's own that it stands on as it is deployed,
+     *  the ingest. */
+    PRODUCT_STANDS_ON,
     /** A deploy that would have an access point stand on itself, through other teams' products. Operands: the access point,
      *  the one of another team it reads. */
     PRODUCT_CIRCLE,

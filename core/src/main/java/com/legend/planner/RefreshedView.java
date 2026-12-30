@@ -27,9 +27,13 @@ import com.legend.sql.dialect.SqlDialect;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
@@ -71,19 +75,16 @@ final class RefreshedView {
                     .filter(ap -> ap.id().equals(id)).map(ap -> DataProducts.whole(ctx, deployment, product, ap)).findFirst()
                     .orElseThrow();
             List<SqlQuery> rows = new ArrayList<>();
-            rows.add(itself(ctx, deployment, dialect, its, read, elsewhere));
-            for (String other : read.products()) {
-                rows.add(direct(other, elsewhere));
-                rows.add(behind(other, elsewhere));
-            }
+            Set<String> throughViews = new LinkedHashSet<>();
             for (IngestDefinition.View view : views(ctx, deployment, read)) {
                 HistoryPlanner.Recorded in = HistoryPlanner.recorded(ctx, deployment, new DataProducts.Dataset(view.ingest()
                         .qualifiedName(), view.dataset().name()));
                 for (String other : DataProducts.whole(ctx, deployment, view).products()) {
                     rows.add(kept(other, in));
-                    rows.add(beyond(other, elsewhere));
+                    throughViews.add(other);
                 }
             }
+            rows.addFirst(now(ctx, deployment, dialect, its, read, throughViews, elsewhere));
             SqlQuery state = rows.size() == 1 ? rows.getFirst() : SqlUnion.ofBranches(rows, true);
             if (!none.containsKey(id)) {
                 all.add(view(product, schema, id + STATE, "When " + id + " was refreshed last, and what it stands on", OF_ONE.stream()
@@ -154,12 +155,6 @@ final class RefreshedView {
                                 InSteps.inner("r", "at"))), null, SqlExpr.Reason.CARRIER)));
     }
 
-    /** The rows of what {@code other}'s team says is behind that now, of which a view's kept rows do not say the state. */
-    private static SqlQuery beyond(String other, UnaryOperator<String> elsewhere) {
-        return row(theirs(other, elsewhere), ANOTHER, List.of(InSteps.column("o", "access_point"), new SqlExpr.BoolLit(false),
-                new SqlExpr.NullLit(), new SqlExpr.NullLit(), new SqlExpr.NullLit()));
-    }
-
     private static DeployedViews.Made view(DataProductDefinition product, String schema, String name, String says,
             List<String> columns, SqlQuery rows, boolean told) {
         String path = product.qualifiedName() + "." + name;
@@ -167,46 +162,125 @@ final class RefreshedView {
                 List.of()), told);
     }
 
-    private static SqlQuery itself(ModelContext ctx, String deployment, SqlDialect dialect, DeployedViews.Made its,
-            DataProducts.Read read, UnaryOperator<String> elsewhere) {
+    /** What a state view says of the rows it reads: of all of them together, of each as it is now, and of each that is behind
+     *  what a view of the team's kept. */
+    private enum Said {
+        OF_ITSELF, AS_ASKED, BEHIND_A_VIEW;
+
+        SqlExpr is() {
+            return EqSame.ofThePlansOwn(InSteps.inner("k", "said"), new SqlExpr.IntLit(ordinal()));
+        }
+    }
+
+    /** The access point's own row, and those of what it stands on as other teams say it now. Each other team's state view is
+     *  named once, whatever is said of its rows: it names those before it in turn, so naming one twice would double what it
+     *  costs with every team of a chain. {@code throughViews}: those that views of this team read. */
+    private static SqlQuery now(ModelContext ctx, String deployment, SqlDialect dialect, DeployedViews.Made its,
+            DataProducts.Read read, Set<String> throughViews, UnaryOperator<String> elsewhere) {
+        SqlExpr none = new SqlExpr.NullLit();
         List<SqlQuery> of = new ArrayList<>();
         for (DataProducts.Dataset dataset : read.datasets()) {
             HistoryPlanner.Recorded in = HistoryPlanner.recorded(ctx, deployment, dataset);
-            of.add(InSteps.select(InSteps.read(in.records(), "m"), InSteps.is("table_name", in.name()), List.of(
-                    InSteps.value("n", SqlType.Scalar.BIGINT, reduced(SqlAgg.Fn.MAX, reads(its.text().body(), in
-                            .records()) ? InSteps.column("m", "table_batch_id") : changed())),
-                    InSteps.value("at", SqlType.Scalar.TIMESTAMP, reduced(SqlAgg.Fn.MAX, InSteps.column("m",
-                            "batch_end_ts_utc"))))));
+            of.add(part(0, InSteps.read(in.records(), "m"), InSteps.is("table_name", in.name()), none, none, reduced(SqlAgg.Fn.MAX,
+                    reads(its.text().body(), in.records()) ? InSteps.column("m", "table_batch_id") : changed()), none, reduced(
+                            SqlAgg.Fn.MAX, InSteps.column("m", "batch_end_ts_utc"))));
         }
-        for (String other : read.products()) {
-            of.add(InSteps.select(theirs(other, elsewhere), ITSELF, List.of(InSteps.value("n", SqlType.Scalar.BIGINT,
-                    InSteps.column("o", "number")), InSteps.value("at", SqlType.Scalar.TIMESTAMP, InSteps.column("o",
-                            "refreshed_at")))));
+        // those it reads itself come first, so that a place tells which one is
+        List<String> others = new ArrayList<>(Stream.concat(read.products().stream(), throughViews.stream()).collect(
+                Collectors.toCollection(LinkedHashSet::new)));
+        for (int i = 0; i < others.size(); i++) {
+            of.add(part(i + 1, theirs(others.get(i), elsewhere), null, InSteps.column("o", "access_point"), ITSELF, InSteps.column("o",
+                    "number"), InSteps.column("o", "digest"), InSteps.column("o", "refreshed_at")));
         }
-        SqlSource all = of.isEmpty() ? new SqlSource.Dual() : new SqlSource.Subselect(of.size() == 1 ? of.getFirst()
-                : SqlUnion.ofBranches(of, true), "r", null);
-        SqlExpr number = of.isEmpty() ? new SqlExpr.IntLit(0) : SqlExpr.Call.of(SqlFn.COALESCE, reduced(SqlAgg.Fn.SUM,
-                InSteps.inner("r", "n")), new SqlExpr.IntLit(0));
-        List<SqlExpr> logic = new ArrayList<>(List.of(InSteps.text(Hash.ofUtf8(dialect.ofAFunction().renderStatement(its.text()
-                .body()).sql()).hex())));
-        // what theirs works out is this one's logic too, and its own text does not say it
-        read.products().forEach(other -> logic.add(new SqlExpr.ScalarSubquery(InSteps.select(theirs(other, elsewhere),
-                ITSELF, List.of(InSteps.value("digest", SqlType.Scalar.VARCHAR, InSteps.column("o", "digest")))))));
-        return row(all, null, List.of(InSteps.text(its.path()), new SqlExpr.NullLit(), number, logic.size() == 1 ? logic.getFirst()
-                : SqlExpr.Call.of(SqlFn.SHA256, SqlExpr.Call.of(SqlFn.CONCAT, logic.toArray(SqlExpr[]::new))), of.isEmpty()
-                        ? new SqlExpr.NullLit() : reduced(SqlAgg.Fn.MAX, InSteps.inner("r", "at"))));
+        if (of.isEmpty()) {
+            of.add(part(0, new SqlSource.Dual(), null, none, none, none, none, none));
+        }
+        SqlSource parts = new SqlSource.Subselect(of.size() == 1 ? of.getFirst() : SqlUnion.ofBranches(of, true), "r", null);
+        String logic = Hash.ofUtf8(dialect.ofAFunction().renderStatement(its.text().body()).sql()).hex();
+        SqlExpr path = InSteps.text(its.path());
+        if (others.isEmpty()) {
+            return row(parts, null, List.of(path, none, number("r"), digest("r", logic, 0), last("r")));
+        }
+        int direct = read.products().size();
+        SqlExpr one = InSteps.inner("r", "one");
+        SqlExpr itself = Said.OF_ITSELF.is();
+        SqlExpr asked = Said.AS_ASKED.is();
+        SqlExpr which = InSteps.and(itself, InSteps.or(at("r", 0), InSteps.and(one, upTo(direct))));
+        if (direct > 0) {
+            which = InSteps.or(which, InSteps.and(asked, InSteps.and(InSteps.not(at("r", 0)), upTo(direct))));
+        }
+        if (!throughViews.isEmpty()) {
+            which = InSteps.or(which, InSteps.and(Said.BEHIND_A_VIEW.is(), InSteps.and(InSteps.not(one), IntStream.range(0, others.size())
+                    .filter(i -> throughViews.contains(others.get(i))).mapToObj(i -> at("r", i + 1)).reduce(InSteps::or)
+                    .orElseThrow())));
+        }
+        SqlSource all = new SqlSource.Subselect(SqlUnion.ofBranches(Stream.of(Said.values()).<SqlQuery>map(s -> InSteps.select(
+                new SqlSource.Dual(), null, List.of(InSteps.value("said", SqlType.Scalar.BIGINT, new SqlExpr.IntLit(s.ordinal())))))
+                .toList(), true), "k", null);
+        List<SqlSelect.Projection> each = new ArrayList<>(List.of(
+                InSteps.value("said", SqlType.Scalar.BIGINT, InSteps.inner("k", "said")),
+                InSteps.value("access_point", typeOf("access_point"), either(itself, path, InSteps.inner("r", "access_point"))),
+                InSteps.value("direct", typeOf("direct"), new SqlExpr.Case(List.of(new SqlExpr.Case.When(asked, one),
+                        new SqlExpr.Case.When(Said.BEHIND_A_VIEW.is(), new SqlExpr.BoolLit(false))), null, SqlExpr.Reason.OPERATOR)),
+                InSteps.value("number", typeOf("number"), either(asked, InSteps.inner("r", "n"), null)),
+                InSteps.value("digest", typeOf("digest"), either(asked, InSteps.inner("r", "d"), null)),
+                InSteps.value("refreshed_at", typeOf("refreshed_at"), either(InSteps.and(asked, InSteps.not(one)), InSteps.inner("r",
+                        "at"), null))));
+        for (Column column : List.of(new Column("place", SqlType.Scalar.BIGINT), new Column("n", typeOf("number")), new Column("d",
+                typeOf("digest")), new Column("at", typeOf("refreshed_at")))) {
+            each.add(InSteps.value(column.name(), column.type(), InSteps.inner("r", column.name())));
+        }
+        // of itself they are added up; each of the others is a row, one where two ways lead to it in one state
+        SqlSource said = new SqlSource.Subselect(InSteps.select(InSteps.cross(parts, all), which, each), "g", null);
+        SqlExpr own = EqSame.ofThePlansOwn(InSteps.inner("g", "said"), new SqlExpr.IntLit(Said.OF_ITSELF.ordinal()));
+        return row(said, null, List.of(InSteps.inner("g", "access_point"), InSteps.inner("g", "direct"), either(own, number("g"), InSteps
+                .inner("g", "number")), either(own, digest("g", logic, direct), InSteps.inner("g", "digest")), either(own, last("g"),
+                        InSteps.inner("g", "refreshed_at")))).withGroupBy(Stream.of("said", "access_point", "direct", "number", "digest",
+                                "refreshed_at").map(c -> InSteps.inner("g", c)).toList());
     }
 
-    /** The row that says that {@code other} is read: whenever the access point is asked itself, so at no time of its own. */
-    private static SqlQuery direct(String other, UnaryOperator<String> elsewhere) {
-        return row(theirs(other, elsewhere), ITSELF, List.of(InSteps.text(other), new SqlExpr.BoolLit(true), InSteps.column("o",
-                "number"), InSteps.column("o", "digest"), new SqlExpr.NullLit()));
+    /** What is read, all of one shape: {@code place} is 0 for the team's own datasets, and else which other team's access point it
+     *  is of; {@code one}, whether that one's own row. */
+    private static SqlQuery part(int place, SqlSource from, @com.legend.base.Nullable SqlExpr where, SqlExpr path, SqlExpr one,
+            SqlExpr number, SqlExpr digest, SqlExpr at) {
+        List<SqlSelect.Projection> row = new ArrayList<>(List.of(InSteps.value("place", SqlType.Scalar.BIGINT, new SqlExpr.IntLit(
+                place))));
+        List<String> names = List.of("access_point", "one", "n", "d", "at");
+        List<SqlExpr> values = List.of(path, one, number, digest, at);
+        for (int i = 0; i < names.size(); i++) {
+            SqlType type = OF_ONE.get(i).type();
+            row.add(InSteps.value(names.get(i), type, new SqlExpr.Cast(values.get(i), type, SqlExpr.Reason.CARRIER)));
+        }
+        return InSteps.select(from, where, row);
     }
 
-    /** The rows of what {@code other}'s team says is behind that. */
-    private static SqlQuery behind(String other, UnaryOperator<String> elsewhere) {
-        return row(theirs(other, elsewhere), ANOTHER, List.of(InSteps.column("o", "access_point"), new SqlExpr.BoolLit(false),
-                InSteps.column("o", "number"), InSteps.column("o", "digest"), InSteps.column("o", "refreshed_at")));
+    private static SqlExpr number(String of) {
+        return SqlExpr.Call.of(SqlFn.COALESCE, reduced(SqlAgg.Fn.SUM, InSteps.inner(of, "n")), new SqlExpr.IntLit(0));
+    }
+
+    private static SqlExpr last(String of) {
+        return reduced(SqlAgg.Fn.MAX, InSteps.inner(of, "at"));
+    }
+
+    /** That of {@code logic}, the access point's own text, with that of each of the {@code direct} it reads: what theirs works out is
+     *  this one's logic too, and its own text does not say it. */
+    private static SqlExpr digest(String of, String logic, int direct) {
+        SqlExpr its = InSteps.text(logic);
+        return direct == 0 ? its : SqlExpr.Call.of(SqlFn.SHA256, SqlExpr.Call.of(SqlFn.CONCAT, Stream.concat(Stream.of(its), IntStream
+                .rangeClosed(1, direct).mapToObj(i -> reduced(SqlAgg.Fn.MAX, either(at(of, i), InSteps.inner(of, "d"), null)))).toArray(
+                        SqlExpr[]::new)));
+    }
+
+    private static SqlExpr at(String of, int place) {
+        return EqSame.ofThePlansOwn(InSteps.inner(of, "place"), new SqlExpr.IntLit(place));
+    }
+
+    private static SqlExpr upTo(int place) {
+        return SqlExpr.Call.of(SqlFn.LESS_EQUAL, InSteps.inner("r", "place"), new SqlExpr.IntLit(place));
+    }
+
+    private static SqlExpr either(SqlExpr holds, SqlExpr value, @com.legend.base.Nullable SqlExpr other) {
+        return new SqlExpr.Case(List.of(new SqlExpr.Case.When(holds, value)), other, SqlExpr.Reason.OPERATOR);
     }
 
     private static SqlSource theirs(String accessPoint, UnaryOperator<String> elsewhere) {

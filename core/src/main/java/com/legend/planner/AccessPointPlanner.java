@@ -520,6 +520,24 @@ public final class AccessPointPlanner {
                 .longestName(), on.name()));
     }
 
+    /** The views of {@code ingest} that each access point of {@code deployment}'s own products stands on, those that stand on
+     *  one. */
+    static Map<String, Set<String>> over(ModelContext ctx, String deployment, String ingest) {
+        Map<String, Set<String>> all = new java.util.LinkedHashMap<>();
+        for (String name : ctx.findDeployment(deployment).orElseThrow().deployment().deploys()) {
+            ctx.findDataProduct(name).ifPresent(product -> product.dataProduct().accessPointGroups().stream().flatMap(g ->
+                    g.accessPoints().stream()).forEach(ap -> {
+                        Set<String> views = RefreshedView.views(ctx, deployment, DataProducts.whole(ctx, deployment, product, ap)).stream()
+                                .filter(v -> v.ingest().qualifiedName().equals(ingest)).map(v -> v.dataset().name()).collect(
+                                        Collectors.toCollection(LinkedHashSet::new));
+                        if (!views.isEmpty()) {
+                            all.put(name + "." + ap.id(), views);
+                        }
+                    }));
+        }
+        return all;
+    }
+
     /** Why no view says which state the access point {@code id} is in, as a deploy makes one of its name and {@link
      *  RefreshedView#STATE} beside each; null where one does. */
     private static @Nullable String noState(String id, Names names) {
