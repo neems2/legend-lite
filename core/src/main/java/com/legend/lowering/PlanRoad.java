@@ -483,6 +483,11 @@ final class PlanRoad {
         if (!bare(sel) && (sel.qualify() != null || windowed(sel))) {
             ordered = true;
         }
+        // a union's rows keep their order for what reads them in order (a joined text's ORDER BY): another meaning the
+        // old road's shapes carry, left to it
+        if (sel.from() instanceof SqlSource.Subselect sub && sub.inner() instanceof com.legend.sql.SqlUnion) {
+            ordered = true;
+        }
         if (opaqueHere && !bare(sel)) {
             // the old road folds the next step into such a part; wrapped, it is a sub-query more
             notPlain = true;
