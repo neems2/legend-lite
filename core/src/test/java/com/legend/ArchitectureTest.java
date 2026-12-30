@@ -1201,6 +1201,11 @@ final class ArchitectureTest {
             // page)
             "planner.DeploymentPlanner#place(com.legend.compiler.element.ModelContext, java.lang.String)",
             "com.legend.Compiler",
+            // what a view asks of its database, as its deploy lands it, which the compile check refuses it by (2026-12-29, the
+            // review of #753's S1, docs/designs/2026-12-28-who-makes-and-who-loads.md: the deploy's judgement and no second
+            // one; no entry gave it, a deploy's plan being the whole deployment's and a query's not what is landed)
+            "planner.HistoryPlanner#viewAsks(com.legend.compiler.element.ModelContext, java.lang.String, "
+                    + "com.legend.model.IngestDefinition$View)", "com.legend.Compiler",
             // (planner.HistoryPlanner#load(ModelContext, String, String, Map, Set, String) from com.legend.Execution, the
             // `load` command's one planning call since 2026-12-22, step 2 of the same page: an entry no longer since
             // 2026-12-24, step 3 of the same page, docs/designs/2026-12-23-access-points-as-views.md -- the `deploy`
@@ -1283,6 +1288,21 @@ final class ArchitectureTest {
             "planner.RuleCheck#counts()", "com.legend.server.CheckCommand com.legend.server.LiteV1Planning",
             "planner.RuleCheck#rules()", "com.legend.server.CheckCommand com.legend.server.LiteV1Planning",
             "planner.RuleCheck#runtime()", "com.legend.server.CheckCommand com.legend.server.LiteV1Planning",
+            // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6, signed by the user the day before): the
+            // rights that a deployment's accounts need, asked by the server program's `rights` and by the API's
+            // deployment/rights; it answers text for whoever gives rights, told from the deploy's and the loads' own
+            // statements, and no plan (no entry gave it: a plan is a statement for a database, and these are never sent); the
+            // API writes its parts
+            "planner.NeededRights#of(com.legend.compiler.element.ModelContext, java.lang.String)",
+            "com.legend.server.LiteV1Planning com.legend.server.RightsCommand",
+            "planner.NeededRights#script()", "com.legend.server.RightsCommand",
+            "planner.NeededRights#accounts()", "com.legend.server.LiteV1Planning",
+            "planner.NeededRights#says()", "com.legend.server.LiteV1Planning",
+            "planner.NeededRights$Account#by()", "com.legend.server.LiteV1Planning",
+            "planner.NeededRights$Account#does()", "com.legend.server.LiteV1Planning",
+            "planner.NeededRights$Account#notes()", "com.legend.server.LiteV1Planning",
+            "planner.NeededRights$Account#rights()", "com.legend.server.LiteV1Planning",
+            "planner.NeededRights$Account#when()", "com.legend.server.LiteV1Planning",
             // (planner.ProgramFacts#of and #effects(), from com.legend.Compiler: gone 2026-11-30, step 9's S9 -- the record
             // is the test planner's, and Compiler.hasStatementEffects asks the compiler's effect scan itself)
             "planner.QueryDoor#refuseRawSql(java.util.List, com.legend.compiler.spec.SpecCompiler)",

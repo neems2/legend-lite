@@ -143,6 +143,11 @@ public final class Boundary {
         return operate("deployment/plan", request);
     }
 
+    /** {@code deployment/rights {model, deployment}}: {@code {says, accounts}}, the rights that each of its accounts needs. */
+    public static String deploymentRights(String request) {
+        return operate("deployment/rights", request);
+    }
+
     /** {@code rule/query {model, rule, rows?, deployment?}}: {@code {query, runtime, rules}}, a data quality rule as a
      *  query. */
     public static String ruleQuery(String request) {

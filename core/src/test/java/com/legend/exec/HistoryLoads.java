@@ -45,6 +45,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -584,6 +585,11 @@ abstract class HistoryLoads {
             this(plan, files, environment, null);
         }
 
+        /** This one where a deploy may make or change what lasts meanwhile. */
+        Planned besideADeploy() {
+            return new Planned(plan, files, environment, own);
+        }
+
         List<String> run(RunControl control) throws IOException {
             return run(control, environment);
         }
@@ -700,6 +706,16 @@ abstract class HistoryLoads {
         return true;
     }
 
+    /** Whether a column of texts of another length is one of another type. */
+    boolean tellsALongerTextApart() {
+        return true;
+    }
+
+    /** Whether a connection by itself, with no deployment, finds the tables of a history. */
+    boolean aConnectionFindsItsTables() {
+        return true;
+    }
+
     /** Whether a table is held to its key as it is to its columns. */
     boolean holdsATableToItsKey() {
         return true;
@@ -771,8 +787,8 @@ abstract class HistoryLoads {
         assertEquals(List.of("T,3,false,1,0,1,0"), p.load(null, "T", "ID,P,N\nb,x,4\n"));
     }
 
-    /** A table that is there with other columns than its model's, or another key, refuses the deploy, in the words a load is
-     *  refused in, and stays as it is. */
+    /** A table that is there with a column of another type than its model's, or one its model has not, or another key, refuses
+     *  the deploy, in the words a load is refused in, and stays as it is. */
     @Test
     void aDeployOverATableOfOtherColumnsOrAnotherKeyIsRefused() throws Exception {
         Db database = database();
@@ -781,11 +797,12 @@ abstract class HistoryLoads {
         List<String> rows = p.everything();
         List<String> lasting = lasting(p);
         Map<String, String> others = new java.util.LinkedHashMap<>(Map.of(KEYED.replace("N: BigInt", "N: Double"),
-                "ID,P,N\na,x,1\n", KEYED.replace("N: BigInt", "N: BigInt, M: BigInt"), "ID,P,N,M\na,x,1,2\n"));
+                "ID,P,N\na,x,1\n", KEYED.replace("N: BigInt", "M: BigInt"), "ID,P,M\na,x,2\n"));
         if (holdsATableToItsKey()) {
             others.put(KEYED.replace("pk=[ ID ]", "pk=[ ID, P ]"), "ID,P,N\na,x,1\n");
         }
-        java.util.regex.Pattern words = java.util.regex.Pattern.compile("the table T has no column [^,]*");
+        java.util.regex.Pattern words = java.util.regex.Pattern.compile("the table T has (a column|another"
+                + " key) [^:]*: a (table|column) keeps [^,]*, so declare [^,]*, or [a-z ,]*");
         for (Map.Entry<String, String> other : others.entrySet()) {
             Project its = new Project(database, "t::Feed", MILESTONED, other.getKey(), "");
             String load = refused("a load of " + other.getKey(), () -> its.undeployed().load(null, "T", other.getValue()));
@@ -802,6 +819,155 @@ abstract class HistoryLoads {
             }
         }
         assertEquals(List.of("T,2,false,1,1,0,0"), p.load(null, "T", "ID,P,N\nb,x,1\n"));
+    }
+
+    /** A column that the model declares and a table that holds rows lacks: a load says to deploy first and changes nothing, a
+     *  deploy adds it wherever the model writes it, and the rows that were there have nothing in it, whatever kind they are of.
+     *  A load of the model before that is refused from then on. */
+    @Test
+    void aDeployAddsTheColumnsThatATableLacks() throws Exception {
+        Db database = database();
+        String adds = "Delta<" + HEADED + "> writeMode=AppendOnly";
+        Project p = new Project(database, List.of(new Declared("t::Feed", MILESTONED, KEYED), new Declared("t::Adds", adds,
+                "datasetGroup=adds [ A( ID: BigInt[1] ); ]")), "");
+        p.load(null, "T", "ID,P,N\na,x,1\nb,y,2\n");
+        p.load(null, "T", "ID,P,N\nb,y,3\n");
+        p.loadOf("t::Adds", "A", "ID\n1\n");
+        Project more = new Project(database, List.of(new Declared("t::Feed", MILESTONED, "[ T( 'A-Note': Varchar(10), ID: Varchar(8)[1],"
+                + " DAY: StrictDate, P: Varchar(8)[1], PX: Decimal(10,2), N: BigInt, SEEN: Timestamp, OK: Boolean, D: Double, LONGER:"
+                + " String, SMALL: SmallInt ) pk=[ ID ]; ]"), new Declared("t::Adds", adds,
+                        "datasetGroup=adds [ A( VENUE: Varchar(10), ID: BigInt[1] ); ]")), "").undeployed();
+        String header = "A-Note,ID,DAY,P,PX,N,SEEN,OK,D,LONGER,SMALL\n";
+        String file = header + "new,a,2026-12-29,x,1.50,1,2026-12-29 10:00:00,true,0.5,long,7\n";
+        List<String> before = p.everything();
+        List<String> lasting = lasting(p);
+        String said = refused("a load before the deploy", () -> more.load(null, "T", file));
+        assertTrue(said.contains("the table T has no column A-Note, which the model declares: deploy t::Deployed first"), said);
+        said = refused("a load before the deploy", () -> more.loadOf("t::Adds", "A", "VENUE,ID\nXLON,2\n"));
+        assertTrue(said.contains("A has no column VENUE, which the model declares: deploy t::Deployed first"), said);
+        assertEquals(before, p.everything());
+        assertEquals(lasting, lasting(p));
+
+        assertEquals(List.of(), more.deploy());
+        String others = "day, px, seen, ok, d, longer, small";
+        String kept = "SELECT id, p, n, lake_in_id, lake_out_id FROM t ORDER BY id, lake_in_id";
+        assertEquals(List.of("a,x,1,1,999999999", "b,y,2,1,1", "b,y,3,2,999999999"), p.rows(kept));
+        assertEquals(List.of("3,0,0,0,0,0,0,0"), p.rows("SELECT count(*), " + java.util.Arrays.stream(others.split(", ")).map(c ->
+                "count(" + c + ")").collect(Collectors.joining(", ")) + " FROM t"));
+        List<String> deployed = lasting(p);
+        for (Map.Entry<String, Callable<?>> older : Map.<String, Callable<?>>of("T", () -> p.load(null, "T", "ID,P,N\nc,x,1\n"), "A",
+                () -> p.loadOf("t::Adds", "A", "ID\n2\n")).entrySet()) {
+            said = refused("a load of the model before", older.getValue());
+            assertTrue(said.contains(older.getKey() + " has a column the model does not declare"), said);
+        }
+        assertEquals(List.of(), more.deploy());
+        assertEquals(deployed, lasting(p));
+
+        assertEquals(List.of("T,3,false,1,0,1,0"), more.load(null, "T", file));
+        assertEquals(List.of("A,2,false,1,1,0,0"), more.loadOf("t::Adds", "A", "VENUE,ID\nXLON,2\n"));
+        assertEquals(List.of("a,x,1,1,2", "a,x,1,3,999999999", "b,y,2,1,1", "b,y,3,2,999999999"), p.rows(kept));
+        assertEquals(List.of("4,1,1,1,1,1,1,1"), p.rows("SELECT count(*), " + java.util.Arrays.stream(others.split(", ")).map(c ->
+                "count(" + c + ")").collect(Collectors.joining(", ")) + " FROM t"));
+        if (answersQueries()) {
+            assertEquals(List.of("ID,A-Note,SMALL,PX", "a,new,7,1.50", "b,,,"), more.query("|#I{t::Feed.T}#->latest()"
+                    + "->select(~[ID, 'A-Note', SMALL, PX])->sort(~ID->ascending())"));
+            assertEquals(List.of("ID,VENUE", "1,", "2,XLON"), more.query("|#I{t::Adds.A}#->select(~[ID, VENUE])"
+                    + "->sort(~ID->ascending())"));
+        }
+    }
+
+    /** What a table that holds rows cannot take refuses the whole deploy, in words that say what the model declares and what
+     *  to do, before it has added a column or made a table for anything beside it; a load is refused in the same words. */
+    @Test
+    void aDeployThatIsRefusedHasAddedNothing() throws Exception {
+        Db database = database();
+        String appended = "Delta<" + HEADED + "> writeMode=AppendOnly";
+        String table = "[ T( ID: Varchar(8)[1], SYMBOL: %s, N: BigInt%s )%s; ]";
+        Declared other = new Declared("t::Other", MILESTONED, KEYED.replace("T(", "OTHER("));
+        Project p = new Project(database, List.of(other, new Declared("t::Feed", MILESTONED, table.formatted("Varchar(8)", "",
+                " pk=[ ID ]"))), "");
+        p.loadOf("t::Other", "OTHER", "ID,P,N\na,x,1\n");
+        p.loadOf("t::Feed", "T", "ID,SYMBOL,N\na,IBM,1\n");
+        List<String> rows = p.everything();
+        List<String> lasting = lasting(p);
+        String another = ", or give the dataset another name, which makes a new table";
+        Map<Declared, String> cases = new java.util.LinkedHashMap<>();
+        cases.put(new Declared("t::Feed", MILESTONED, table.formatted("Varchar(8)", ", VENUE: Varchar(4)[1]", " pk=[ ID ]")),
+                "the table T has no column VENUE, which the model declares required: declare it optional ([0..1]), since the"
+                        + " rows already there have nothing in it");
+        cases.put(new Declared("t::Feed", MILESTONED, "[ T( ID: Varchar(8)[1], SYMBOL: Varchar(8), VENUE: Varchar(4) ) pk=[ ID ]; ]"),
+                "the table T has a column the model does not declare: a table keeps every column, so declare it again" + another);
+        cases.put(new Declared("t::Feed", MILESTONED, table.formatted("BigInt", ", VENUE: Varchar(4)", " pk=[ ID ]")),
+                "the table T has a column SYMBOL of another type than %s, which the model declares: a column keeps its type, so"
+                        + " declare that one, or a new column");
+        if (tellsALongerTextApart()) {
+            cases.put(new Declared("t::Feed", MILESTONED, table.formatted("Varchar(40)", "", " pk=[ ID ]")), "the table T has a"
+                    + " column SYMBOL of another type than %s, which the model declares: a column keeps its type");
+        }
+        if (holdsATableToItsKey()) {
+            cases.put(new Declared("t::Feed", MILESTONED, table.formatted("Varchar(8)[1]", ", VENUE: Varchar(4)",
+                    " pk=[ ID, SYMBOL ]")), "the table T has another key than ID, SYMBOL, which the model declares: a table keeps"
+                            + " its key, so declare that one" + another);
+        }
+        cases.put(new Declared("t::Feed", appended, table.formatted("Varchar(8)", ", VENUE: Varchar(4)", "")), "the table T is kept"
+                + " by another write mode than the one the model declares: a table keeps its write mode, so declare that one"
+                + another);
+        for (Map.Entry<Declared, String> one : cases.entrySet()) {
+            // a table that would take a column, and one that is missing, each before and after it
+            Project its = new Project(database, List.of(new Declared("t::Other", MILESTONED, KEYED.replace("T( ID", "OTHER( NEW:"
+                    + " BigInt, ID")), one.getKey(), new Declared("t::New", appended, "[ NEW( ID: BigInt ); ]")), "");
+            java.util.regex.Pattern words = java.util.regex.Pattern.compile(java.util.Arrays.stream(one.getValue().split("%s", -1))
+                    .map(java.util.regex.Pattern::quote).collect(Collectors.joining("[A-Za-z0-9() ]+")));
+            String deploy = refused("a deploy of " + one.getKey(), its::deploy);
+            assertTrue(words.matcher(deploy).find(), words + " in: " + deploy);
+            if (refusesADeployFirst()) {
+                assertEquals(lasting, lasting(p), one.getValue());
+            }
+            String header = one.getKey().datasets().replaceAll("(?s)^.*?\\( | \\).*$", "").replaceAll(": [^,]*(,\\d+\\))?", "");
+            String load = refused("a load of " + one.getKey(), () -> its.undeployed().loadOf("t::Feed", "T", header.replace(" ", "")
+                    + "\n"));
+            assertTrue(words.matcher(load).find(), words + " in: " + load);
+            assertEquals(rows, p.everything());
+        }
+        assertEquals(List.of("OTHER,2,false,1,1,0,0"), p.undeployed().loadOf("t::Other", "OTHER", "ID,P,N\nb,x,1\n"));
+    }
+
+    /** Loads under way while a deploy adds a column to their table: each lands whole or is refused by name, and nothing of one
+     *  that is refused is there. */
+    @Test
+    void aLoadUnderWayAsAColumnIsAddedLandsWholeOrNotAtAll() throws Exception {
+        if (!landsAtOnce()) {
+            return;
+        }
+        Db database = database();
+        Project p = new Project(database, "t::Feed", MILESTONED, KEYED, "");
+        p.deploy();
+        Project more = new Project(database, "t::Feed", MILESTONED, KEYED.replace("N: BigInt", "N: BigInt, M: BigInt"), "");
+        int rows = 500;
+        java.util.function.IntFunction<String> file = batch -> "ID,P,N\n" + java.util.stream.IntStream.range(0, rows).mapToObj(i ->
+                batch + "-" + i + ",x," + i + "\n").collect(Collectors.joining());
+        java.util.concurrent.CountDownLatch landed = new java.util.concurrent.CountDownLatch(1);
+        CompletableFuture<Integer> loads = CompletableFuture.supplyAsync(() -> {
+            for (int batch = 0; ; batch++) {
+                int its = batch;
+                try {
+                    p.planned(null, "T", file.apply(its)).besideADeploy().run(new RunControl());
+                    landed.countDown();
+                } catch (IOException | RuntimeException e) {
+                    landed.countDown();
+                    assertTrue(said(String.valueOf(e.getMessage())).contains("the table T has a column the model does not declare"),
+                            String.valueOf(e.getMessage()));
+                    return its;
+                }
+            }
+        });
+        landed.await();
+        more.deploy();
+        int whole = loads.get(5, java.util.concurrent.TimeUnit.MINUTES);
+        assertTrue(whole > 0);
+        assertEquals(List.of(whole * rows + "," + whole + "," + whole), p.rows("SELECT count(*), max(lake_in_id), count(DISTINCT"
+                + " lake_in_id) FROM t"));
+        assertEquals(List.of("T," + (whole + 1) + ",false,1,1,0,0"), more.load(null, "T", "ID,P,N,M\nlast,x,1,2\n"));
     }
 
     /** A table in a schema that a deploy lands in, and that none of its ingests has, is named, and stays; one in another schema
@@ -2204,11 +2370,12 @@ abstract class HistoryLoads {
         new Project(database, "t::One", "[ T( ID: BigInt, name: Varchar(20) ); ]").load(null, "T", "ID,name\n1,a\n");
         Map<String, String> changed = Map.of(
                 "ID: BigInt", "the table T has a column the model does not declare",
-                "ID: BigInt, name: Varchar(20), QTY: Double", "the table T has no column QTY of type ",
-                "ID: BigInt, TITLE: Varchar(20)", "the table T has no column TITLE of type ",
-                "ID: Double, name: Varchar(20)", "the table T has no column ID of type ");
+                "ID: BigInt, name: Varchar(20), QTY: Double", "the table T has no column QTY, which the model declares: deploy"
+                        + " t::Deployed first",
+                "ID: BigInt, TITLE: Varchar(20)", "the table T has a column the model does not declare",
+                "ID: Double, name: Varchar(20)", "the table T has a column ID of another type than ");
         changed.forEach((columns, words) -> {
-            Project p = new Project(database, "t::One", "[ T( " + columns + " ); ]");
+            Project p = new Project(database, "t::One", "[ T( " + columns + " ); ]").undeployed();
             List<String> before = p.everything();
             String said = refused(columns, () -> p.load(null, "T", columns.replaceAll(": *[A-Za-z]+(\\(\\d+\\))?", "")
                     .replace(" ", "") + "\n"));
@@ -2229,8 +2396,8 @@ abstract class HistoryLoads {
         new Project(database, "t::Snap", kept, "[ T( ID: BigInt[1], N: BigInt[1] ) pk=[ ID ]; ]", "").load(null, "T",
                 "ID,N\n1,1\n");
         Map<String, String> changed = Map.of(
-                "pk=[ ID, N ]", "the table T has no column N of type ",
-                "pk=[ N ]", "the table T has no column ID of type ");
+                "pk=[ ID, N ]", "the table T has another key than ID, N",
+                "pk=[ N ]", "the table T has another key than N");
         for (Map.Entry<String, String> key : changed.entrySet()) {
             Project p = new Project(database, "t::Snap", kept, "[ T( ID: BigInt[1], N: BigInt[1] ) " + key.getKey() + "; ]",
                     "");
@@ -2266,14 +2433,15 @@ abstract class HistoryLoads {
                         header + "1,1,1,1,1," + i + "\n"), key);
             }
         }
-        // each key, another's near it, and the column told of
-        for (List<String> other : List.of(List.of("T3", "a, b", "a, b"), List.of("T3", "'a, b', b", "b"), List.of("T4", "'a, b'",
-                "a, b"), List.of("T4", "b", "a"), List.of("T1", "'/x', '$a'", "$a"))) {
+        // each key, and another's near it
+        for (List<String> other : List.of(List.of("T3", "a, b"), List.of("T3", "'a, b', b"), List.of("T4", "'a, b'"),
+                List.of("T4", "b"), List.of("T1", "'/x', '$a'"))) {
             Project p = new Project(database, "t::Named" + other.get(0), kept, "[ " + other.get(0) + "( " + columns + " ) pk=[ "
                     + other.get(1) + " ]; ]", "");
             List<String> before = p.everything();
             String said = refused(other.get(1), () -> p.load(null, other.get(0), header + "1,1,1,1,1,2\n"));
-            assertTrue(said.contains("the table " + other.get(0) + " has no column " + other.get(2) + " of type BIGINT"), said);
+            assertTrue(said.contains("the table " + other.get(0) + " has another key than " + other.get(1).replace("'", "")
+                    + ", which the model declares"), said);
             assertEquals(before, p.everything());
         }
     }

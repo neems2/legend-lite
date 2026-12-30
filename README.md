@@ -315,16 +315,31 @@ It listens on the loopback interface only and serves pages from loopback origins
 `LEGEND_LITE_ALLOWED_ORIGINS` (comma-separated exact origins) to serve another page, and `LEGEND_LITE_BIND` to listen
 on another address. A request whose `Origin` is not allowed is refused with 403.
 
-**Make a deployment's tables**, on its history target (DuckDB, Postgres, Snowflake or BigQuery), before the first load and
-after each change of the model:
+**List the rights that each account needs**, on Postgres or Snowflake, before anything is deployed:
+
+```bash
+java -jar server_deploy.jar rights --model my-model --deployment trades::OnPostgres
+```
+
+It asks no database. It prints a script with a list for the account that gives rights (an administrator, your entitlements
+service), one for the account that deploys, one for each ingest's account and one for each data product's readers: each right,
+the statement that gives it, and why. Each list says who runs it and when, before the first deploy or after it, and a
+statement says `<loads trades::Trades>` where that account's name goes. legend-lite runs none of it, and gives nobody a right.
+An ingest's account can load and refresh, and can make, drop and give nothing; a reader can read the data product, and no table
+behind it. After a change to the model, run it again: the lines that are new are given again. DuckDB has no accounts, and
+BigQuery and Databricks are not listed yet.
+
+**Make a deployment's tables**, on its history target (DuckDB, Postgres, Snowflake or BigQuery), before the first load, and
+again after each change of the model:
 
 ```bash
 java -jar server_deploy.jar deploy --model my-model --deployment trades::OnPostgres
 ```
 
-A table that is there already keeps its rows and is left as it is; one whose columns or key are not the model's is refused
-by name. No other command makes one: whoever loads and refreshes needs no right to make anything
-(`docs/designs/2026-12-25-load-and-refresh-from-anywhere.md` says what to grant them).
+A table that is there already keeps its rows and is given each column that the model has and it lacks: a dataset's has
+to be optional, and a materialized view's is filled by its next refresh. A column taken away or of another type, or
+another key, is refused by name before anything is changed. No other command makes a table or a column: whoever loads
+and refreshes needs no right to make anything.
 
 **Load a delivery's files** as an ingest's next batch, on a deployment's history target (DuckDB, Postgres, Snowflake
 or BigQuery):
@@ -377,8 +392,23 @@ SELECT * FROM trades__desk.trades_at('XLON');          -- on Snowflake: FROM TAB
 On Postgres and Snowflake `#P{trades::Desk.positions}#` reads that view, so whoever may read it needs no right on the
 tables behind it, and a change to the product is seen once it is deployed; on DuckDB legend-lite reads the tables
 themselves. `currentUserId()` alone is its reader's, the database user who is querying, so a filter on it gives each
-reader their own rows. `java -jar server_deploy.jar deploy --help` says the rest: what deploying again does, what is
-refused, and who may read.
+reader their own rows. Deployed again, one may compute something else and gain columns, and is refused where a column is taken away,
+renamed or of another type: such a change is an access point of its own. A new column may stand anywhere in the model; on
+Postgres and Snowflake each deployed one keeps its place in the view and the new one goes last, and on DuckDB they stand as
+the model gives them. Where nobody uses it yet, its owner may choose to drop it instead, by the statement that the refusal
+gives, and deploy again; whoever read it has to be given the right again. A model that is newer than what is deployed is
+told so: "... is not there as this model has it: deploy trades::OnPostgres first".
+
+After the first deploy an administrator, or your entitlements service, says who may read, on Postgres and Snowflake, by the
+statements that `rights` lists; what they give stays when it is deployed again:
+
+```sql
+GRANT USAGE ON SCHEMA trades__desk TO reader;
+GRANT SELECT ON trades__desk.positions TO reader;
+GRANT EXECUTE ON FUNCTION trades__desk.trades_at(varchar) TO reader;   -- on Snowflake: GRANT USAGE ON FUNCTION
+```
+
+`java -jar server_deploy.jar deploy --help` says the rest: what is refused, and who may read.
 
 **Check a data quality rule** over what has landed, or over any table the rule's query reads:
 

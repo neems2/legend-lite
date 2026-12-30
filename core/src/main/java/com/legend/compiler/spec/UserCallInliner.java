@@ -634,7 +634,7 @@ public final class UserCallInliner {
         return t.anyNode(UserCallInliner::isADraw);
     }
 
-    private static boolean isADraw(TypedSpec t) {
+    static boolean isADraw(TypedSpec t) {
         return t instanceof TypedNativeCall c && (com.legend.builtin.Pure.AT_MATH_RANDOM.contains(c.callee().id())
                 || com.legend.builtin.Pure.AT_STRING_GENERATION_GENERATE_GUID.contains(c.callee().id()));
     }

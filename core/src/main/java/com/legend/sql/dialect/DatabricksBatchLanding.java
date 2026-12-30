@@ -195,7 +195,7 @@ final class DatabricksBatchLanding extends LandingInOneText {
     }
 
     /** {@inheritDoc} A table can be asked for its columns only once it is there: those before one that is refused are made by
-     *  then. */
+     *  then, and none has been given a column. */
     @Override
     public List<RenderedStatement> making(List<SqlDdl.CreateSchema> schemas, List<Deployed> tables) {
         List<RenderedStatement> all = new ArrayList<>(schemas.stream().map(s -> plain("CREATE SCHEMA IF NOT EXISTS "
@@ -204,11 +204,12 @@ final class DatabricksBatchLanding extends LandingInOneText {
             all.addAll(enters(null, List.of()));
         }
         all.add(dialect.collectingRaises(() -> plain("BEGIN DECLARE " + ASKED + " STRING; " + tables.stream().map(t -> switch (t) {
-            case Deployed.Rows r -> made(r.table()) + asDeclared(r);
+            case Deployed.Rows r -> made(r.table()) + asDeclared(r, null);
             case Deployed.Own o -> made(o.table());
             case Deployed.Turns turns -> "CREATE TABLE IF NOT EXISTS " + named(turns.table()) + " AS SELECT 0L AS "
                     + dialect.ddlIdentifier(turns.table().columns().getFirst().name(), false) + "; ";
-        }).collect(Collectors.joining()) + "END")));
+        }).collect(Collectors.joining()) + tables.stream().map(t -> t instanceof Deployed.Rows r ? grown(r) : "").collect(
+                Collectors.joining()) + "END")));
         return all;
     }
 
@@ -217,15 +218,24 @@ final class DatabricksBatchLanding extends LandingInOneText {
         return false;
     }
 
-    private String asDeclared(Deployed.Rows rows) {
+    private String asDeclared(Deployed.Rows rows, @Nullable String deployment) {
         SqlDdl.CreateTable table = rows.table();
-        return asking(asDeclared(table, new SqlDdl.CreateTable(null, table.table(), table.quoting(), table.columns(), true)).sql());
+        return asking(asDeclared(rows, new SqlDdl.CreateTable(null, table.table(), table.quoting(), table.columns(), true),
+                deployment).sql());
+    }
+
+    /** Each column that {@code rows}' table, there by then, lacks and can be given. */
+    private String grown(Deployed.Rows rows) {
+        return rows.grows().stream().map(c -> "IF NOT EXISTS (SELECT 1 FROM (" + columnsOf(rows.table()) + ") WHERE name = "
+                + literal(c.name().toLowerCase(Locale.ROOT)) + ") THEN ALTER TABLE " + named(rows.table()) + " ADD COLUMNS ("
+                + dialect.ddlIdentifier(c.name(), c.declaredQuoted()) + " " + dialect.ddlType(c.type()) + "); END IF; ").collect(
+                        Collectors.joining());
     }
 
     /** {@code needed}'s table asked for, and a dataset's for its model's columns: one that is not there is refused as it is
      *  named. */
     private String there(Needed needed) {
-        return isThere(needed) + (needed.what() instanceof Deployed.Rows r ? asDeclared(r) : "");
+        return isThere(needed) + (needed.what() instanceof Deployed.Rows r ? asDeclared(r, needed.deployment()) : "");
     }
 
     private String isThere(Needed needed) {
@@ -486,13 +496,13 @@ final class DatabricksBatchLanding extends LandingInOneText {
     @Override
     String columnsOf(SqlDdl.CreateTable table) {
         if (table.temporary()) {
-            return "SELECT col1 AS name, col2 AS type, col3 AS place FROM VALUES " + IntStream.range(0,
+            return "SELECT col1 AS name, col2 AS type, '' AS keyed, col3 AS place FROM VALUES " + IntStream.range(0,
                     table.columns().size()).mapToObj(i -> "(" + literal(table.columns().get(i).name().toLowerCase(
                             Locale.ROOT)) + ", " + literal(described(table.columns().get(i).type())) + ", " + (i + 1) + ")")
                     .collect(Collectors.joining(", "));
         }
         return "SELECT lower(left(f, length(f) - length(substring_index(f, ':', -1)) - 1)) AS name, substring_index(f, ':',"
-                + " -1) AS type FROM (SELECT explode(split(substring(d, 8, length(d) - 8), " + literal("(?<=:(?:" + KINDS + ")),")
+                + " -1) AS type, '' AS keyed FROM (SELECT explode(split(substring(d, 8, length(d) - 8), " + literal("(?<=:(?:" + KINDS + ")),")
                 + ")) AS f FROM (SELECT typeof(struct(k.*)) AS d FROM (SELECT 1 AS o) LEFT JOIN " + named(table)
                 + " AS k ON FALSE))";
     }

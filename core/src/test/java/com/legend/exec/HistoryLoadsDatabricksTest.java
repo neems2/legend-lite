@@ -181,6 +181,12 @@ class HistoryLoadsDatabricksTest extends HistoryLoads {
         return false;
     }
 
+    /** {@inheritDoc} A text's length is not asked for here. */
+    @Override
+    boolean tellsALongerTextApart() {
+        return false;
+    }
+
     /** {@inheritDoc} A table is asked for its columns once it is there, each in its turn. */
     @Override
     boolean refusesADeployFirst() {

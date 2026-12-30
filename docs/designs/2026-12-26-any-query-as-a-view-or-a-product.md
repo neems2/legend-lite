@@ -140,7 +140,7 @@ A function that gives a value, or a list of values, is a relation of one column,
 | A table no ingest makes | refused: the invariant | refused: the invariant |
 | The clock, a random value, who is asking | refused: its rows are computed once and kept | taken: each read computes them |
 | Parameters | refused: it is one table | taken: it is a function |
-| Columns that only the rows can name (a pivot that does not list its values) | refused: a table's columns are fixed | read through lite, not deployed: a database's view has fixed columns too |
+| Columns that only the rows can name (a pivot that does not list its values) | refused: a table's columns are fixed | read through lite, not deployed: a database's view has fixed columns too. *Amended 2026-12-29:* an error at compile once a deployment deploys it (`2026-12-28-who-makes-and-who-loads.md`, point 3) |
 | A function that says of its rows only `Relation<Any>` | refused until it says its columns | taken, and read whole |
 | A column no dataset's table can keep so far: a time with its zone, a list, a map, a date at its own precision (`$x.businessDate` of a class asked on a day) | refused | as a query answers it |
 

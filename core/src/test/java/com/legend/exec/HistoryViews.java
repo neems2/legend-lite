@@ -236,9 +236,118 @@ abstract class HistoryViews {
             List<String> before = keyed.everything();
             String said = HistoryLoads.said(String.valueOf(assertThrows(RuntimeException.class, () -> keyed.refresh(
                     "t::Views")).getMessage()));
-            assertTrue(said.contains("the table V has no column N of type ") && said.contains(" in its key, which the"
-                    + " model declares"), said);
+            assertTrue(said.contains("the table V has another key than ID, N, which the model declares"), said);
             assertEquals(before, keyed.everything());
+        }
+    }
+
+    /** A column that a view's function gives now and its table lacks: a refresh says to deploy first, a deploy adds it, required
+     *  or not, and says that the view is to be refreshed; the refresh works out every row, and a row closed before has nothing
+     *  in it. What only takes what comes next keeps the rows it holds as they are. */
+    @Test
+    void aViewTakesTheColumnsThatItsFunctionAdds() throws Exception {
+        HistoryLoads.Db database = on.database();
+        String feed = "[ T( ID: Varchar(4)[1], DESK: Varchar(4)[1], N: BigInt ) pk=[ ID ]; ]";
+        java.util.function.BiFunction<String, String, HistoryLoads.Project> declared = (columns, names) -> on.new Project(database,
+                List.of(new HistoryLoads.Declared("t::Feed", FEED, feed), new HistoryLoads.Declared("t::Views", "",
+                        "[ BY_DESK( |#I{t::Feed.T}#->latest()->groupBy(~[DESK], ~[" + columns + "N: x | $x.N : y | $y->sum()]) )"
+                                + " pk=[ DESK ] writeMode=BatchMilestoned;"
+                                + " NEW( |#I{t::Feed.T|incoming}#->select(~[" + names + "ID, N]) ) pk=[ ID ]"
+                                + " writeMode=BatchMilestoned; ]")), "");
+        HistoryLoads.Project p = declared.apply("", "");
+        if (!lands(p)) {
+            return;
+        }
+        p.loadOf("t::Feed", "T", "ID,DESK,N\na,x,1\nb,x,2\nc,y,5\n");
+        p.refresh("t::Views");
+        p.loadOf("t::Feed", "T", "ID,DESK,N\na,x,1\nb,x,4\nc,y,5\n");
+        p.refresh("t::Views");
+        HistoryLoads.Project more = declared.apply("CNT: x | $x.ID : y | $y->count(), ", "DESK, ").undeployed();
+        List<String> before = p.everything();
+        String said = HistoryLoads.refused("a refresh before the deploy", () -> more.refresh("t::Views"));
+        assertTrue(said.contains("the table BY_DESK has no column CNT, which the model declares: deploy t::Deployed first"), said);
+        assertEquals(before, p.everything());
+
+        assertEquals(List.of(",t::Views.BY_DESK,to refresh: its definition has changed since its last refresh", ",t::Views.NEW,"
+                + "\"to refresh: its definition has changed since its last refresh, and the rows it holds stay as they are, since it"
+                + " reads only what comes next (|incoming)\""), more.deploy());
+        String kept = "SELECT desk, cnt, n, lake_in_id, lake_out_id FROM by_desk ORDER BY desk, lake_in_id";
+        assertEquals(List.of("x,null,3,1,1", "x,null,5,2,999999999", "y,null,5,1,999999999"), p.rows(kept));
+        assertEquals(List.of("BY_DESK,3,false,2,0,2,0,t::Feed 2", "NEW,3,false,0,0,0,0,t::Feed 2"), more.refresh("t::Views"));
+        assertEquals(List.of("x,null,3,1,1", "x,null,5,2,2", "x,2,5,3,999999999", "y,null,5,1,2", "y,1,5,3,999999999"),
+                p.rows(kept));
+        assertEquals(List.of("a,null,1,1", "b,null,2,1", "b,null,4,2", "c,null,5,1"), p.rows(
+                "SELECT id, desk, n, lake_in_id FROM new ORDER BY id, lake_in_id"));
+        assertEquals(List.of(), more.deploy());
+        p.loadOf("t::Feed", "T", "ID,DESK,N\na,x,1\nb,x,4\nc,y,6\n");
+        assertEquals(List.of("BY_DESK,4,false,2,0,1,0,t::Feed 3", "NEW,4,false,1,0,1,0,t::Feed 3"), more.refresh("t::Views"));
+        assertEquals(List.of("DESK,CNT,N", "x,2,5", "y,1,6"), more.query("|#I{t::Views.BY_DESK}#->latest()->select(~[DESK, CNT,"
+                + " N])->sort(~DESK->ascending())"));
+        assertEquals(List.of("ID,DESK,N", "a,,1", "b,,4", "c,y,6"), more.query("|#I{t::Views.NEW}#->latest()->select(~[ID, DESK,"
+                + " N])->sort(~ID->ascending())"));
+    }
+
+    /** A view's required column that no refresh has filled yet is read as empty, as an optional one is: nothing takes it for
+     *  one that always has a value, in the rows there now, in those of an earlier batch, nor through a class whose property
+     *  must have one. */
+    @Test
+    void aRequiredColumnThatIsStillEmptyIsReadAsEmpty() throws Exception {
+        HistoryLoads.Db database = on.database();
+        java.util.function.BiFunction<String, String, HistoryLoads.Project> declared = (columns, more) -> on.new Project(database,
+                List.of(new HistoryLoads.Declared("t::Feed", FEED, "[ T( ID: Varchar(4)[1], DESK: Varchar(4)[1], N: BigInt )"
+                        + " pk=[ ID ]; ]"), new HistoryLoads.Declared("t::Views", "", "[ BY_DESK( |#I{t::Feed.T}#->latest()"
+                                + "->groupBy(~[DESK], ~[" + columns + "N: x | $x.N : y | $y->sum()]) ) pk=[ DESK ]"
+                                + " writeMode=BatchMilestoned; ]")), more);
+        HistoryLoads.Project p = declared.apply("", "");
+        if (!lands(p)) {
+            return;
+        }
+        p.loadOf("t::Feed", "T", "ID,DESK,N\na,x,1\nb,y,5\n");
+        p.refresh("t::Views");
+        HistoryLoads.Project more = declared.apply("CNT: x | $x.ID : y | $y->count(), ", """
+
+                ###Pure
+                Class t::Desk { name: String[1]; count: Integer[1]; }
+                function t::desks(): Relation<Any>[1] { %s }
+                ###Relational
+                Database t::Store ( include Ingest t::Views )
+                ###Mapping
+                Mapping t::Desks ( t::Desk: Relation { ~func t::desks():Relation<Any>[1] name: DESK, count: CNT } )
+                ###Runtime
+                Runtime t::OnHistory { mappings: [ t::Desks ]; connections: [ t::Store: [ c: t::History ] ]; }
+                """.formatted("#I{t::Views.BY_DESK}#->filter(r|$r.LAKE_IN_ID == 1)")).undeployed();
+        more.deploy();
+        for (boolean refreshed : List.of(false, true)) {
+            String earlier = "|#I{t::Views.BY_DESK}#" + (refreshed ? "->forVectorJSON('{\"t__Views\": {\"batchId\": 1}}')"
+                    : "->latest()");
+            for (String empty : List.of("$x.CNT->isEmpty()", "$x.CNT != 2", "!($x.CNT == 2)", "$x.CNT == []", "$x.CNT->size() == 0",
+                    "!($x.CNT->in([1, 2]))")) {
+                assertEquals(List.of("DESK", "x", "y"), more.query(earlier + "->filter(x|" + empty + ")->select(~[DESK])"
+                        + "->sort(~DESK->ascending())"), empty);
+                ofAClass(more, List.of("name", "x", "y"), "|t::Desk.all()->filter(x|" + empty.replace("CNT", "count")
+                        + ")->project(~[name: x|$x.name])->sort(~name->ascending())");
+            }
+            for (String filled : List.of("$x.CNT->isNotEmpty()", "$x.CNT == 2", "$x.CNT > 0", "$x.CNT->in([1, 2])")) {
+                assertEquals(List.of("DESK"), more.query(earlier + "->filter(x|" + filled + ")->select(~[DESK])"), filled);
+                ofAClass(more, List.of("name"), "|t::Desk.all()->filter(x|" + filled.replace("CNT", "count")
+                        + ")->project(~[name: x|$x.name])");
+            }
+            assertEquals(List.of("S,C,M", ",0,"), more.query(earlier + "->aggregate(~[S: x|$x.CNT : y|$y->sum(), C: x|$x.CNT"
+                    + " : y|$y->count(), M: x|$x.CNT : y|$y->max()])"));
+            ofAClass(more, List.of("name,count,none", "x,,true", "y,,true"), "|t::Desk.all()->project(~[name: x|$x.name,"
+                    + " count: x|$x.count, none: x|$x.count->isEmpty()])->sort(~name->ascending())");
+            // what orders it says neither: as SQL has it, a row is in no answer to this one nor to its opposite
+            assertEquals(List.of("DESK"), more.query(earlier + "->filter(x|!($x.CNT > 0))->select(~[DESK])"));
+            more.refresh("t::Views");
+        }
+        assertEquals(List.of("DESK,CNT", "x,1", "y,1"), more.query("|#I{t::Views.BY_DESK}#->latest()->select(~[DESK, CNT])"
+                + "->sort(~DESK->ascending())"));
+    }
+
+    /** {@code query}, one of a class, on the connection that its mapping's table is found by. */
+    private void ofAClass(HistoryLoads.Project p, List<String> answers, String query) throws Exception {
+        if (on.aConnectionFindsItsTables()) {
+            assertEquals(answers, p.query(query, "t::OnHistory"), query);
         }
     }
 
@@ -356,7 +465,8 @@ abstract class HistoryViews {
                 + "->filter(r | $r.ID != 'a')->select(~[ID, Q])->rename(~Q, ~PX))");
         List<String> before = two.everything();
         String said = HistoryLoads.refused("a column of fewer places", () -> two.refresh("t::Views"));
-        assertTrue(said.contains("the table V has no column PX of type ") && said.contains(", which the model declares"), said);
+        assertTrue(said.contains("the table V has a column PX of another type than ") && said.contains(", which the model"
+                + " declares"), said);
         assertEquals(before, two.everything());
         for (String statement : on.widens("v", "px", "DECIMAL(12,4)")) {
             two.change(statement);

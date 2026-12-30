@@ -598,8 +598,9 @@ public final class DeploymentPlanner {
     }
 
     /** The connection {@code deployment} keeps its history on. Refused by name when it keeps none and, with every
-     *  reason, when the deployment does not validate; but not for a load there being undone by nothing, which is asked
-     *  of whoever asks for one ({@link DeploymentCommand#plan}). */
+     *  reason, when the deployment does not validate (on {@code ctx} read as its history alone, when that target does not);
+     *  but not for a load there being undone by nothing, which is asked of whoever asks for one ({@link
+     *  DeploymentCommand#plan}). */
     static ConnectionDefinition history(ModelContext ctx, String deployment) {
         Protocol.PDeploymentTarget history = find(ctx, deployment).deployment().history();
         if (history == null) {
@@ -857,11 +858,17 @@ public final class DeploymentPlanner {
             this.where = "the deployment " + name;
         }
 
+        /** Every problem of the deployment; those of its history target alone where it is read as keeping nothing else ({@link
+         *  ModelContext#onHistoryOf}): the rest is asked of the deployment itself, not of each statement planned there. */
         List<String> run() {
+            Protocol.PDeploymentTarget history = d.history();
+            if (history != null && ctx.isOnHistoryOf(name)) {
+                historyTarget(history);
+                return problems;
+            }
             List<Deployed> ingests = deployed(ctx, d, problems, reads);
             sources();
             Protocol.PDeploymentTarget live = d.live();
-            Protocol.PDeploymentTarget history = d.history();
             if (live == null && history == null) {
                 problems.add(where + " names no target (live: or history:)");
             }

@@ -146,6 +146,46 @@ public final class AccessPointReads {
                 new Type.Param(body.info().type(), body.info().multiplicity()))));
     }
 
+    /** Holds {@code read}, the access point {@code path}'s as typed, to what {@code deployment} can deploy: people read its
+     *  columns by name, so each is known before its rows are, and no two are one name to a database, which reads a name in
+     *  any case. One whose columns lite does not tell ({@link #tellsColumns}) is a deploy's to refuse. */
+    public static void deployed(SpecCompiler specs, String path, String deployment, TypedSpec read) {
+        String deploys = ", and the deployment " + deployment + " deploys it: ";
+        Type.RelationType rows = columns(specs, read);
+        if (rows == null) {
+            return;
+        }
+        if (!rows.dynamicColumns().isEmpty()) {
+            throw new TypeInferenceException("the access point " + path + " has columns that only its rows can name" + deploys
+                    + "write the values of its pivot, as in pivot(~A, ['x', 'y'], ...), so that its columns are fixed");
+        }
+        java.util.Map<String, String> seen = new java.util.HashMap<>();
+        for (Type.Column c : rows.columns()) {
+            String other = seen.putIfAbsent(c.name().toLowerCase(java.util.Locale.ROOT), c.name());
+            if (other != null) {
+                throw new TypeInferenceException("the access point " + path + " has two columns that are one name to a database, "
+                        + other + " and " + c.name() + deploys + "give one of them another name");
+            }
+        }
+    }
+
+    /** Whether lite tells the columns of {@code read}, as {@link #deployed} is given it: not where it does more with the rows
+     *  of a function that says of them only {@code Relation<Any>}. */
+    public static boolean tellsColumns(SpecCompiler specs, TypedSpec read) {
+        return columns(specs, read) != null;
+    }
+
+    /** The columns of {@code read}, those that a function it is alone gives where that says only {@code Relation<Any>}. */
+    private static Type.@com.legend.base.Nullable RelationType columns(SpecCompiler specs, TypedSpec read) {
+        Type.RelationType rows = Type.relationSchema(read.info().type());
+        return rows != null ? rows : Type.relationSchema(inlined(specs, List.of(read)).getLast().info().type());
+    }
+
+    /** {@code body} with each call in it inlined, and in the place of each access point it reads that one's function. */
+    static List<TypedSpec> inlined(SpecCompiler specs, List<TypedSpec> body) {
+        return new UserCallInliner(specs, null, inner -> null).inlineBody(body);
+    }
+
     /** The read of {@code point}: its {@code function} applied to {@code values}. */
     static TypedSpec read(DataProductAccessor read, Protocol.PLakehouseAccessPoint point, TypedLambda function,
             List<TypedSpec> values) {

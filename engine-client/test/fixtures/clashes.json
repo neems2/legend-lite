@@ -44,6 +44,11 @@
       }
     },
     {
+      "says": "a catalog's table that a deploy has given a column since the transaction read it",
+      "words": "TransactionContext Error: Failed to commit: Failed to commit Iceberg transaction: Table main.t changed incompatibly while retrying commit",
+      "clash": true
+    },
+    {
       "says": "a catalog's table that another has made, as the transaction commits",
       "words": "TransactionContext Error: Failed to commit: Failed to commit Iceberg transaction: Request to 'http://127.0.0.1:8181/api/catalog/v1' returned a non-200 status code (Conflict_409). \n message: Table already exists: desk.t\n type: AlreadyExistsException\n reason: Conflict\n",
       "clash": true,

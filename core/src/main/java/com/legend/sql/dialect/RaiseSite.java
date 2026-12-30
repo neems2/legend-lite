@@ -19,8 +19,9 @@ import java.util.Objects;
  * it (stage B's
  * B1, 2026-11-20: lite's sentence when the raise is read back, legend-pure's the compatibility edge's formatter's).
  *
- * @param codes where the statement raises no token for it: what the database refuses the statement with then, a SQLSTATE or a
- *              number of its own; its last operand is then the database's words. Else empty
+ * @param codes where the statement raises no token for it: what the database refuses the statement with then, a SQLSTATE, a
+ *              number of its own, or how its words begin where it gives neither; its last operand is then those words. Else
+ *              empty
  */
 public record RaiseSite(int n, RaiseKind kind, List<SqlExpr> operands, List<String> codes) {
 

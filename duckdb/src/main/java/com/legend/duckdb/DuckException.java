@@ -45,9 +45,10 @@ public final class DuckException extends Exception {
             return made && leadsWith("HTTP Error: ");
         }
         String cause = after("Failed to commit: ", after("TransactionContext Error: ", words));
-        // and that a table is no longer as this transaction read it
+        // and that a table is no longer as this transaction read it, in the catalog's words or, where it has another column, DuckDB's
         return CLASHES.stream().anyMatch(cause::startsWith) || cause.startsWith("Failed to commit Iceberg transaction: ")
-                && (made || cause.contains("(Conflict_409)") && cause.contains("CommitFailedException"));
+                && (made || cause.contains("(Conflict_409)") && cause.contains("CommitFailedException")
+                        || cause.contains(" changed incompatibly while retrying commit"));
     }
 
     private static String after(String lead, String words) {

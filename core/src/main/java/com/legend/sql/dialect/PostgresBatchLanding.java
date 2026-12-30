@@ -9,6 +9,7 @@ import com.legend.sql.SqlDdl;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -61,6 +62,28 @@ final class PostgresBatchLanding extends LandingInSteps {
         }
         all.add(unless(there(table), "CREATE TABLE " + named(table) + " (LIKE " + named(model) + " INCLUDING ALL);"));
         return List.copyOf(all);
+    }
+
+    /** {@inheritDoc} One statement, which changes nothing and waits for nobody where no table lacks any: an ingest's batches
+     *  read its tables only once they hold its lock ({@link #locks}), so one that waits for that sees the column. */
+    @Override
+    public List<String> growing(List<String> ingests, List<Deployed.Rows> tables) {
+        List<Deployed.Rows> able = tables.stream().filter(t -> !t.grows().isEmpty()).toList();
+        if (able.isEmpty()) {
+            return List.of();
+        }
+        String asks = able.stream().map(t -> "(" + literal(named(t.table())) + ", ARRAY[" + t.grows().stream().map(c -> literal(
+                c.declaredQuoted() ? c.name() : c.name().toLowerCase(Locale.ROOT))).collect(Collectors.joining(", ")) + "])")
+                .collect(Collectors.joining(", "));
+        return List.of("DO " + literal("DECLARE lacking TEXT[] := ARRAY(SELECT t FROM (VALUES " + asks + ") a(t, columns) WHERE"
+                + " EXISTS (SELECT 1 FROM unnest(columns) c WHERE NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid ="
+                + " to_regclass(t) AND attname = c AND NOT attisdropped))); BEGIN IF cardinality(lacking) > 0 THEN "
+                + ingests.stream().sorted().flatMap(i -> locks(i).stream()).map(l -> l.replaceFirst("SELECT", "PERFORM") + "; ")
+                        .collect(Collectors.joining())
+                + able.stream().map(t -> "IF " + literal(named(t.table())) + " = ANY (lacking) THEN ALTER TABLE " + named(
+                        t.table()) + " " + t.grows().stream().map(c -> "ADD COLUMN IF NOT EXISTS " + typed(c)).collect(
+                                Collectors.joining(", ")) + "; END IF; ").collect(Collectors.joining())
+                + "END IF; END"));
     }
 
     /** {@inheritDoc} It guesses how many rows a new table of the session's own has until it is told to count them. */
@@ -117,9 +140,9 @@ final class PostgresBatchLanding extends LandingInSteps {
 
     @Override
     String columnsOf(SqlDdl.CreateTable table) {
-        return "SELECT CAST(attname AS TEXT) AS name, format_type(atttypid, atttypmod) || CASE WHEN EXISTS (SELECT 1 FROM"
-                + " pg_index k WHERE k.indrelid = attrelid AND k.indisprimary AND attnum = ANY (k.indkey)) THEN ' key' ELSE ''"
-                + " END AS type, attnum AS place FROM pg_attribute WHERE attrelid = to_regclass(" + literal(named(table))
+        return "SELECT CAST(attname AS TEXT) AS name, format_type(atttypid, atttypmod) AS type, CASE WHEN EXISTS (SELECT 1"
+                + " FROM pg_index k WHERE k.indrelid = attrelid AND k.indisprimary AND attnum = ANY (k.indkey)) THEN 'key' ELSE"
+                + " '' END AS keyed, attnum AS place FROM pg_attribute WHERE attrelid = to_regclass(" + literal(named(table))
                 + ") AND attnum > 0 AND NOT attisdropped";
     }
 

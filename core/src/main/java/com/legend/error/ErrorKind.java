@@ -136,9 +136,24 @@ public enum ErrorKind implements ErrorCode {
             + " judge compares by no typed value: refused")),
     /** [the table's column count]: lite's own, a CSV record wider than its table (a load). */
     CSV_TOO_WIDE(Form.of(1, "a record of the CSV file has more cells than its table's %1$s column(s)")),
-    /** [the table], or [the table, the column, its type]: lite's own, a table a load lands in that was made otherwise. */
-    TABLE_NOT_AS_DECLARED(Form.of(1, "the table %1$s has a column the model does not declare"),
-            Form.of(3, "the table %1$s has no column %2$s of type %3$s, which the model declares")),
+    /** [the table]: lite's own, as each of the four after it is. */
+    TABLE_NOT_AS_DECLARED(Form.of(1, "the table %1$s has a column the model does not declare: a table keeps every column, so"
+            + " declare it again" + ErrorKind.OR_ANOTHER_TABLE)),
+    /** [the table, the column, the type declared]. */
+    TABLE_COLUMN_OF_ANOTHER_TYPE(Form.of(3, "the table %1$s has a column %2$s of another type than %3$s, which the model"
+            + " declares: a column keeps its type, so declare that one, or a new column")),
+    /** [the table, the column], or [the table, the column, the deployment]. */
+    TABLE_WITHOUT_A_COLUMN(Form.of(2, "the table %1$s has no column %2$s, which the model declares required: declare it"
+            + " optional ([0..1]), since the rows already there have nothing in it"),
+            Form.of(3, "the table %1$s has no column %2$s, which the model declares: deploy %3$s first")),
+    /** [the table], or [the table, the key declared]. */
+    TABLE_KEYED_OTHERWISE(Form.of(1, "the table %1$s has a key, and the model declares none: a table keeps its key, so declare"
+            + " that one" + ErrorKind.OR_ANOTHER_TABLE),
+            Form.of(2, "the table %1$s has another key than %2$s, which the model declares: a table keeps its key, so declare"
+                    + " that one" + ErrorKind.OR_ANOTHER_TABLE)),
+    /** [the table]. */
+    TABLE_KEPT_OTHERWISE(Form.of(1, "the table %1$s is kept by another write mode than the one the model declares: a table keeps"
+            + " its write mode, so declare that one" + ErrorKind.OR_ANOTHER_TABLE)),
     /** [the ingest, the table, the deployment]: lite's own. */
     TABLE_NOT_DEPLOYED(Form.of(3, "%1$s has no table %2$s yet: deploy %3$s first")),
     /** [the table]: lite's own. */
@@ -209,8 +224,28 @@ public enum ErrorKind implements ErrorCode {
     FILE_LANDED_BEFORE(Form.of(1, "the file for %1$s landed before, and its rows or how it is read have changed since: to land"
             + " it again, give it an id of its own (--request)")),
     /** [the access point, the name]: lite's own. */
-    DEPLOYED_NAME_TAKEN(Form.of(2, "the access point %1$s is deployed as %2$s, and a view or a function of that name is"
-            + " there that legend-lite did not deploy for it: it is left as it was")),
+    DEPLOYED_NAME_TAKEN(Form.of(2, "the access point %1$s is deployed as %2$s, and something of that name is there that"
+            + " legend-lite did not deploy for it: it is left as it was")),
+    /** [the access point, the name, what takes it away, what is there, what the model has]: lite's own. */
+    DEPLOYED_KIND_CHANGED(Form.of(5, "the access point %1$s is deployed as %2$s, a %4$s, and would be a %5$s"
+            + ErrorKind.ONLY_GROWS)),
+    /** [the access point, the name, what takes it away]: lite's own. */
+    DEPLOYED_PARAMETERS_CHANGED(Form.of(3, "the access point %1$s is deployed as %2$s with other parameters"
+            + ErrorKind.ONLY_GROWS)),
+    /** [the access point, the name, what takes it away, the column]: lite's own. */
+    DEPLOYED_COLUMN_CHANGED(Form.of(4, "the access point %1$s is deployed as %2$s, where %4$s has another type"
+            + ErrorKind.ONLY_GROWS)),
+    /** [the access point, the name, what takes it away, the columns the model gives]: lite's own. */
+    DEPLOYED_COLUMN_LOST(Form.of(4, "the access point %1$s is deployed as %2$s with a column that the model does not give any"
+            + " more (it gives %4$s)" + ErrorKind.ONLY_GROWS)),
+    /** [the access point, the name, what takes away every function of its deployment]: lite's own. */
+    DEPLOYED_FORM_OLD(Form.of(3, "the access point %1$s is deployed as %2$s by an earlier legend-lite, in a form that the"
+            + " database turns into no other: have %3$s run, which is every function of this deployment, and deploy again:"
+            + " whoever reads one loses it, until they are given the right again")),
+    /** [the access points]: lite's own. */
+    FUNCTIONS_ARE_EVERYBODYS(Form.of(1, "everybody may call each new function of the account that deploys here, so none is"
+            + " made (%1$s): an administrator runs ALTER DEFAULT PRIVILEGES FOR ROLE <that account> REVOKE EXECUTE ON"
+            + " FUNCTIONS FROM PUBLIC in this database, once")),
     /** [the access points and their names in the database, the deployment, the database's words]: lite's own. */
     PRODUCT_NOT_DEPLOYED(Form.of(3, "%1$s is not there as this model has it: deploy %2$s first. The database says: %3$s")),
     /** As {@link #PRODUCT_NOT_DEPLOYED}'s. */
@@ -220,7 +255,8 @@ public enum ErrorKind implements ErrorCode {
             + " first, or ask for access to it. The database says: %3$s")),
     /** As {@link #PRODUCT_NOT_DEPLOYED}'s. */
     PRODUCT_AMONG_OTHERS(Form.of(3, "the database refused a statement that reads %1$s and something else: one of them is not"
-            + " there (deploy %2$s first), or this account may not use it (ask for access to it). The database says: %3$s")),
+            + " there as this model has it (deploy %2$s first), or this account may not use it (ask for access to it). The database"
+            + " says: %3$s")),
     /** [the access points]: lite's own. */
     READER_UNKNOWN(Form.of(1, "the database tells a view no user here, so an access point that asks who reads it would"
             + " answer nobody's rows (%1$s): none is deployed")),
@@ -371,6 +407,14 @@ public enum ErrorKind implements ErrorCode {
         return !isDatabases() && this != FILE_TOO_LARGE && this != LOAD_REFUSED && this != PAYLOAD_REFUSED
                 && this != CONSTRAINT_VIOLATED && this != CONSTRAINT_UNEVALUABLE;
     }
+
+    /** How the refusal of a table's change that no deploy makes ends. */
+    private static final String OR_ANOTHER_TABLE = ", or give the dataset another name, which makes a new table";
+
+    /** How the refusal of a deployed view's or function's change ends, its third value the statements that take it away. */
+    private static final String ONLY_GROWS = ": a deployed data product only gains columns, so leave this one as it is and"
+            + " make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again:"
+            + " whoever reads it loses it";
 
     /** A value the database computed and no plan holds, as every audience prints it (D1, register S389). */
     public static final String COMPUTED = "<computed>";

@@ -38,6 +38,8 @@ Its first step has a page of its own, `2026-12-29-lite-reads-a-product-as-it-is-
   under it, upstream has an element for this, `Availability`: that is what to build then, no field of our own.
 - **The product's public description,** so that a dependent compiles without the owner's model. Until then it can see the
   ingests, though it can use none.
+  *Amended 2026-12-29:* no longer left for later: it is the public file of a data space
+  (`2026-12-29-teams-use-each-others-models.md`).
 
 ## Downsides
 

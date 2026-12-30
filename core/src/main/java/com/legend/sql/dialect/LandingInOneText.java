@@ -152,9 +152,14 @@ public abstract non-sealed class LandingInOneText extends BatchLanding {
      *  read is read with. One that raises needs none of the others before it. */
     public abstract List<RenderedStatement> enters(@Nullable Needed in, List<Sent> files);
 
-    /** The texts, sent in order, by which a deploy makes {@code schemas} and {@code tables} where they are missing. One of
-     *  {@code tables} that is there with other columns than its model's is refused, before any is made where the database can
-     *  be asked that. */
+    /** The texts, sent in order, that raise where one of {@code tables} is there and is not as its model declares it, and
+     *  change nothing. None where {@link #making} asks that itself. */
+    public List<RenderedStatement> asking(List<Deployed> tables) {
+        return List.of();
+    }
+
+    /** The texts, sent in order, by which a deploy makes {@code schemas} and {@code tables} where they are missing, and gives
+     *  each table the columns of {@link Deployed.Rows#grows} that it lacks, once {@link #asking} has refused none. */
     public abstract List<RenderedStatement> making(List<SqlDdl.CreateSchema> schemas, List<Deployed> tables);
 
     /** Whether each text of {@link #making} answers rows, as a question does. Where it answers none, a driver asked it as one

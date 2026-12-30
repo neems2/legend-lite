@@ -150,8 +150,21 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
     { arity: 1, emptySlot: -1, template: 'a record of the CSV file has more cells than its table\'s %1$s column(s)', slots: [], shape: 'TEMPLATE' },
   ],
   TABLE_NOT_AS_DECLARED: [
-    { arity: 1, emptySlot: -1, template: 'the table %1$s has a column the model does not declare', slots: [], shape: 'TEMPLATE' },
-    { arity: 3, emptySlot: -1, template: 'the table %1$s has no column %2$s of type %3$s, which the model declares', slots: [], shape: 'TEMPLATE' },
+    { arity: 1, emptySlot: -1, template: 'the table %1$s has a column the model does not declare: a table keeps every column, so declare it again, or give the dataset another name, which makes a new table', slots: [], shape: 'TEMPLATE' },
+  ],
+  TABLE_COLUMN_OF_ANOTHER_TYPE: [
+    { arity: 3, emptySlot: -1, template: 'the table %1$s has a column %2$s of another type than %3$s, which the model declares: a column keeps its type, so declare that one, or a new column', slots: [], shape: 'TEMPLATE' },
+  ],
+  TABLE_WITHOUT_A_COLUMN: [
+    { arity: 2, emptySlot: -1, template: 'the table %1$s has no column %2$s, which the model declares required: declare it optional ([0..1]), since the rows already there have nothing in it', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: -1, template: 'the table %1$s has no column %2$s, which the model declares: deploy %3$s first', slots: [], shape: 'TEMPLATE' },
+  ],
+  TABLE_KEYED_OTHERWISE: [
+    { arity: 1, emptySlot: -1, template: 'the table %1$s has a key, and the model declares none: a table keeps its key, so declare that one, or give the dataset another name, which makes a new table', slots: [], shape: 'TEMPLATE' },
+    { arity: 2, emptySlot: -1, template: 'the table %1$s has another key than %2$s, which the model declares: a table keeps its key, so declare that one, or give the dataset another name, which makes a new table', slots: [], shape: 'TEMPLATE' },
+  ],
+  TABLE_KEPT_OTHERWISE: [
+    { arity: 1, emptySlot: -1, template: 'the table %1$s is kept by another write mode than the one the model declares: a table keeps its write mode, so declare that one, or give the dataset another name, which makes a new table', slots: [], shape: 'TEMPLATE' },
   ],
   TABLE_NOT_DEPLOYED: [
     { arity: 3, emptySlot: -1, template: '%1$s has no table %2$s yet: deploy %3$s first', slots: [], shape: 'TEMPLATE' },
@@ -235,7 +248,25 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
     { arity: 1, emptySlot: -1, template: 'the file for %1$s landed before, and its rows or how it is read have changed since: to land it again, give it an id of its own (--request)', slots: [], shape: 'TEMPLATE' },
   ],
   DEPLOYED_NAME_TAKEN: [
-    { arity: 2, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s, and a view or a function of that name is there that legend-lite did not deploy for it: it is left as it was', slots: [], shape: 'TEMPLATE' },
+    { arity: 2, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s, and something of that name is there that legend-lite did not deploy for it: it is left as it was', slots: [], shape: 'TEMPLATE' },
+  ],
+  DEPLOYED_KIND_CHANGED: [
+    { arity: 5, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s, a %4$s, and would be a %5$s: a deployed data product only gains columns, so leave this one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again: whoever reads it loses it', slots: [], shape: 'TEMPLATE' },
+  ],
+  DEPLOYED_PARAMETERS_CHANGED: [
+    { arity: 3, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s with other parameters: a deployed data product only gains columns, so leave this one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again: whoever reads it loses it', slots: [], shape: 'TEMPLATE' },
+  ],
+  DEPLOYED_COLUMN_CHANGED: [
+    { arity: 4, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s, where %4$s has another type: a deployed data product only gains columns, so leave this one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again: whoever reads it loses it', slots: [], shape: 'TEMPLATE' },
+  ],
+  DEPLOYED_COLUMN_LOST: [
+    { arity: 4, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s with a column that the model does not give any more (it gives %4$s): a deployed data product only gains columns, so leave this one as it is and make the change in a new access point beside it, or, if nobody uses it yet, have %3$s run and deploy again: whoever reads it loses it', slots: [], shape: 'TEMPLATE' },
+  ],
+  DEPLOYED_FORM_OLD: [
+    { arity: 3, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s by an earlier legend-lite, in a form that the database turns into no other: have %3$s run, which is every function of this deployment, and deploy again: whoever reads one loses it, until they are given the right again', slots: [], shape: 'TEMPLATE' },
+  ],
+  FUNCTIONS_ARE_EVERYBODYS: [
+    { arity: 1, emptySlot: -1, template: 'everybody may call each new function of the account that deploys here, so none is made (%1$s): an administrator runs ALTER DEFAULT PRIVILEGES FOR ROLE <that account> REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC in this database, once', slots: [], shape: 'TEMPLATE' },
   ],
   PRODUCT_NOT_DEPLOYED: [
     { arity: 3, emptySlot: -1, template: '%1$s is not there as this model has it: deploy %2$s first. The database says: %3$s', slots: [], shape: 'TEMPLATE' },
@@ -247,7 +278,7 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
     { arity: 3, emptySlot: -1, template: '%1$s is not there as this model has it, or this account may not read it: deploy %2$s first, or ask for access to it. The database says: %3$s', slots: [], shape: 'TEMPLATE' },
   ],
   PRODUCT_AMONG_OTHERS: [
-    { arity: 3, emptySlot: -1, template: 'the database refused a statement that reads %1$s and something else: one of them is not there (deploy %2$s first), or this account may not use it (ask for access to it). The database says: %3$s', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: -1, template: 'the database refused a statement that reads %1$s and something else: one of them is not there as this model has it (deploy %2$s first), or this account may not use it (ask for access to it). The database says: %3$s', slots: [], shape: 'TEMPLATE' },
   ],
   READER_UNKNOWN: [
     { arity: 1, emptySlot: -1, template: 'the database tells a view no user here, so an access point that asks who reads it would answer nobody\'s rows (%1$s): none is deployed', slots: [], shape: 'TEMPLATE' },

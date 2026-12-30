@@ -568,10 +568,11 @@ public final class SpecCompiler {
      *       (neither upstream has a data product).</li>
      * </ul>
      * {@code bootIds}, {@code boot}: the boot layer's functions and names, typed once at boot and no part of a
-     * model's check.
+     * model's check. {@code asked}: what a deployed view asks of its database, for lite's edition.
      */
     public java.util.Map<String, RuntimeException> checkEveryBody(
-            java.util.Set<com.legend.model.FunctionId> bootIds, com.legend.compiler.NameUniverse boot) {
+            java.util.Set<com.legend.model.FunctionId> bootIds, com.legend.compiler.NameUniverse boot,
+            LandedViews.Asked asked) {
         java.util.Map<String, RuntimeException> walls = new java.util.LinkedHashMap<>();
         com.legend.compiler.spec.edition.EditionRules.MappingChecks mappings = mappingChecks();
         boolean structure = mappings != com.legend.compiler.spec.edition.EditionRules.MappingChecks.NAMES;
@@ -673,26 +674,8 @@ public final class SpecCompiler {
                 }
             }));
         }
-        // a data product's access points, each a function of its own: lite's edition alone, neither upstream has one
         if (everyFunction) {
-            ctx.index().ifPresent(index -> index.dataProducts().forEach(product ->
-                    product.dataProduct().accessPointGroups().stream().flatMap(g -> g.accessPoints().stream())
-                            .forEach(point -> refusalOf(product.qualifiedName() + "." + point.id(), mappingFailures,
-                                    everyFunction, () -> typeBody(
-                                            com.legend.protocol.spec.DataProductAccessor.withItsOwnParameters(
-                                                    product.qualifiedName(), point.id(), point.func().parameters()),
-                                            Env.empty(), Expected.infer())))));
-        }
-        // an ingest's materialized views, each a function of its own, typed as a read of the view types it: lite's
-        // edition alone, as an access point's
-        if (everyFunction) {
-            ctx.index().ifPresent(index -> index.ingests().toList().forEach(ingest -> ingest.ingest().datasets().stream()
-                    .filter(ctx::isView).forEach(view -> refusalOf(ingest.qualifiedName() + "." + view.name(),
-                            mappingFailures, everyFunction, () -> typeBody(
-                                    com.legend.protocol.spec.IngestAccessor.reading(ingest.qualifiedName(),
-                                            view.name()), Env.empty(), Expected.infer())))));
-        }
-        if (everyFunction) {
+            checkProductsAndViews(mappingFailures, asked);
             checkBarriers(mappingFailures);
         }
         // the mappings a function of whose the typer refused
@@ -803,6 +786,37 @@ public final class SpecCompiler {
             }
         });
         return walls;
+    }
+
+    /** Each access point of a data product and each materialized view of an ingest typed, every one a function of its own, as a
+     *  read of it types it, and held to what a deployment that has it needs of it: lite's edition alone, neither upstream has
+     *  one. */
+    private void checkProductsAndViews(java.util.Map<String, RuntimeException> failures, LandedViews.Asked asked) {
+        LandedViews landed = new LandedViews(this, asked);
+        java.util.Map<String, String> deployedBy = new java.util.HashMap<>();
+        ctx.deployments().forEach(d -> d.deployment().deploys().forEach(named -> deployedBy.putIfAbsent(named,
+                d.qualifiedName())));
+        ctx.index().ifPresent(index -> index.dataProducts().forEach(product ->
+                product.dataProduct().accessPointGroups().stream().flatMap(g -> g.accessPoints().stream())
+                        .forEach(point -> refusalOf(product.qualifiedName() + "." + point.id(), failures, true, () -> {
+                            TypedSpec read = typeBody(com.legend.protocol.spec.DataProductAccessor.withItsOwnParameters(
+                                    product.qualifiedName(), point.id(), point.func().parameters()), Env.empty(), Expected.infer());
+                            String deployment = deployedBy.get(product.qualifiedName());
+                            if (deployment != null) {
+                                TypedSpec its = ((com.legend.compiler.spec.typed.TypedLambda) read).body().getLast();
+                                AccessPointReads.deployed(this, product.qualifiedName() + "." + point.id(), deployment, its);
+                                landed.readBy(product.qualifiedName(), its);
+                            }
+                        }))));
+        ctx.index().ifPresent(index -> index.ingests().toList().forEach(ingest -> {
+            ingest.ingest().datasets().stream().filter(ctx::isView).forEach(view -> refusalOf(ingest.qualifiedName() + "."
+                    + view.name(), failures, true, () -> {
+                        typeBody(com.legend.protocol.spec.IngestAccessor.reading(ingest.qualifiedName(), view.name()),
+                                Env.empty(), Expected.infer());
+                        landed.check(new com.legend.model.IngestDefinition.View(ingest, view));
+                    }));
+            refusalOf(ingest.qualifiedName(), failures, true, () -> landed.checkKept(ingest));
+        }));
     }
 
     /** The functions {@code fqn} names: a mapping's, of {@code written}, whose signature is typed once and kept in

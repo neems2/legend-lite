@@ -193,12 +193,12 @@ class MappingCheckedByEditionTest {
         for (Edition edition : List.of(Edition.ENGINE, Edition.PURE)) {
             PureModelContext ctx = (PureModelContext) Compiler.compileModel(MappingCheckedAsPureTest.MODEL);
             new com.legend.compiler.spec.SpecCompiler(ctx, edition).checkEveryBody(Set.of(),
-                    com.legend.compiler.NameUniverse.indexed(Set.of()));
+                    com.legend.compiler.NameUniverse.indexed(Set.of()), (deployment, view) -> null);
             assertEquals(Set.of(), ctx.expandedMappings(), edition + " expanded a mapping");
         }
         PureModelContext ctx = (PureModelContext) Compiler.compileModel(MappingCheckedAsPureTest.MODEL);
         new com.legend.compiler.spec.SpecCompiler(ctx, Edition.LITE).checkEveryBody(Set.of(),
-                com.legend.compiler.NameUniverse.indexed(Set.of()));
+                com.legend.compiler.NameUniverse.indexed(Set.of()), (deployment, view) -> null);
         assertTrue(ctx.expandedMappings().containsAll(Set.of("w::M", "w::M2")),
                 "lite's check expanded " + ctx.expandedMappings());
     }

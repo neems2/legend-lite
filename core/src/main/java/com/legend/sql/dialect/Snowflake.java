@@ -254,6 +254,11 @@ public class Snowflake extends AnsiSqlRenderer {
         return new SnowflakeDeployedViews(new Snowflake());
     }
 
+    @Override
+    public AccountRights accountRights() {
+        return new SnowflakeAccountRights(new Snowflake());
+    }
+
     /** {@inheritDoc} A date's and a date-time's text are written by a format in the text. */
     @Override
     protected SqlWriter keptTextCast(SqlWriter writer, SqlExpr.Cast c, @com.legend.base.Nullable SqlType from) {
@@ -261,32 +266,6 @@ public class Snowflake extends AnsiSqlRenderer {
             return writer.append("TO_CHAR(").expr(c.value(), 0).append(", 'YYYY-MM-DD')");
         }
         return super.keptTextCast(writer, c, from);
-    }
-
-    /** {@inheritDoc} With the grants of the one before it. One that asks who reads it is a secure one, which shows a
-     *  reader nothing of what is behind it. */
-    @Override
-    protected String createView(com.legend.sql.SqlDdl.CreateView v) {
-        KeptText body = keptText(v.body(), List.of(), v.raises());
-        return "CREATE OR REPLACE " + (body.asksItsReader() ? "SECURE " : "") + "VIEW " + keptName(v.schema(), v.name())
-                + " " + keptNames(v.columns()) + " COPY GRANTS COMMENT = " + stringLit(v.comment()) + " AS " + body.sql();
-    }
-
-    /** {@inheritDoc} With the grants of the one before it of the same parameter types. */
-    @Override
-    protected String createFunction(com.legend.sql.SqlDdl.CreateFunction f) {
-        KeptText kept = keptText(asReturned(f), f.parameters(), f.raises());
-        String body = kept.sql();
-        if (body.contains("$$")) {
-            throw new DialectCapability("the function " + f.schema() + "." + f.name() + " would hold $$ in its text, which"
-                    + " ends a function's text on Snowflake");
-        }
-        return "CREATE OR REPLACE " + (kept.asksItsReader() ? "SECURE " : "") + "FUNCTION " + keptName(f.schema(), f.name())
-                + "(" + f.parameters().stream().map(p ->
-                storedName(p.name(), false) + " " + castTypeName(p.type())).collect(java.util.stream.Collectors.joining(", "))
-                + ") COPY GRANTS RETURNS TABLE(" + f.returns().stream().map(c -> storedName(c.name(), false) + " "
-                        + castTypeName(c.type())).collect(java.util.stream.Collectors.joining(", "))
-                + ") LANGUAGE SQL COMMENT = " + stringLit(f.comment()) + " AS $$ " + body + " $$";
     }
 
     @Override
@@ -308,7 +287,7 @@ public class Snowflake extends AnsiSqlRenderer {
 
     /** The body of {@code f}, each time of it with the digits {@code f} says it returns: Snowflake takes a number or a text
      *  of fewer digits for the type declared, a time never, and an Iceberg table's have six. */
-    private static SqlQuery asReturned(com.legend.sql.SqlDdl.CreateFunction f) {
+    static SqlQuery asReturned(com.legend.sql.SqlDdl.CreateFunction f) {
         List<com.legend.sql.SqlDdl.Returned> returns = f.returns();
         if (returns.stream().noneMatch(c -> c.type() == SqlType.Scalar.TIMESTAMP)) {
             return f.body();

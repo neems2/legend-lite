@@ -95,9 +95,15 @@ class HistoryLoadsDuckDbIcebergTest extends HistoryLoads {
         return tablesAndSchemas(p);
     }
 
-    /** {@inheritDoc} Each table is made in a commit of its own, before what is there is asked for its columns. */
+    /** {@inheritDoc} A text's column has no length here. */
     @Override
-    boolean refusesADeployFirst() {
+    boolean tellsALongerTextApart() {
+        return false;
+    }
+
+    /** {@inheritDoc} They are in the catalog beside it. */
+    @Override
+    boolean aConnectionFindsItsTables() {
         return false;
     }
 

@@ -74,9 +74,17 @@ public enum RaiseKind {
      *  value (item 3's S4, 2026-11-22: its JSON text is never compared). */
     JUDGED_TREE_NOT_TYPED,
     CSV_TOO_WIDE,
-    /** A table a load lands in whose columns are not the model's. Operands: the table, the declared column it has not
-     *  and that column's type; the table alone where it has a column the model does not declare. */
+    /** A table that a deploy, a load or a refresh finds with a column the model does not declare. Operand: the table. */
     TABLE_NOT_AS_DECLARED,
+    /** One whose column has another type than the model declares. Operands: the table, the column, the type declared. */
+    TABLE_COLUMN_OF_ANOTHER_TYPE,
+    /** One that has not a column the model declares. Operands: the table and the column, where no deploy adds it, since it is
+     *  required; and the deployment, where one does. */
+    TABLE_WITHOUT_A_COLUMN,
+    /** One with another key than the model's. Operands: the table, the key declared; the table alone where that is none. */
+    TABLE_KEYED_OTHERWISE,
+    /** One that has not the columns lite keeps by the model's write mode, or has another's. Operand: the table. */
+    TABLE_KEPT_OTHERWISE,
     /** A table a load or a refresh needs that no deploy has made. Operands: its ingest, the table, the deployment. */
     TABLE_NOT_DEPLOYED,
     /** A table a load would keep as an Iceberg one that is there already and is none. Operand: the table. */
@@ -145,6 +153,23 @@ public enum RaiseKind {
     /** A view or a function a deploy would make, where one of its name is that lite did not deploy for its access point.
      *  Operands: the access point, and the name. */
     DEPLOYED_NAME_TAKEN,
+    /** A view where a function is deployed, or the other way. Operands: the access point, its name, what takes it
+     *  away, what is there, and what the model has. */
+    DEPLOYED_KIND_CHANGED,
+    /** A deployed function that would take other parameters. Operands: the access point, its name, what takes it
+     *  away. */
+    DEPLOYED_PARAMETERS_CHANGED,
+    /** A deployed view or function that has one of the model's columns with another type. Operands: the access point, its
+     *  name, what takes it away, the column. */
+    DEPLOYED_COLUMN_CHANGED,
+    /** A deployed view or function with a column that the model has none of. Which, only the database knows. Operands: the
+     *  access point, its name, what takes it away, the columns the model gives. */
+    DEPLOYED_COLUMN_LOST,
+    /** A function that an earlier lite deployed, which its database does not turn into one of today's. Operands: the access
+     *  point, its name. */
+    DEPLOYED_FORM_OLD,
+    /** A deploy of functions where everybody may call each one it makes. Operand: their access points. */
+    FUNCTIONS_ARE_EVERYBODYS,
     /** A statement refused because what it reads as it is deployed is not there: told by the database's own code, never
      *  raised ({@code sql.dialect.RaiseSite#codes}), as the three after it. Operands: the access points, each with its
      *  name in the database, the deployment, and last the database's words, which the run has. */

@@ -3498,8 +3498,7 @@ public class SQLite extends AnsiSqlRenderer {
             }
             case com.legend.sql.SqlDdl.DropTable dt ->
                     "Drop table if exists " + qualified(dt.schema(), dt.table(), dt.quoting()) + ";";
-            case com.legend.sql.SqlDdl.CreateView v -> createView(v);
-            case com.legend.sql.SqlDdl.CreateFunction f -> createFunction(f);
+            case com.legend.sql.SqlDdl.Kept k -> throw notRendered(k);
         };
     }
 
