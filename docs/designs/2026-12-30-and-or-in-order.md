@@ -1,0 +1,122 @@
+# `&&` and `||` stop at the side that decides them, wherever they are read (2026-12-30)
+
+**Signed off:** the user, 2026-12-30: "Yes" (asked: "Do you sign off the `&&` / `||` design, including the size
+pins rising by the amounts above?").
+
+## The problem
+
+Pure reads `a && b` from the left and stops at the side that decides it: where `a` is false, `b` is never worked out.
+People write guards that way:
+
+    $x.age->isNotEmpty() && ($x.age->toOne() > 18)
+    ($x.n != 0) && ((100 / $x.n) > 5)
+
+Lite writes SQL's `a AND b`, and SQL promises no order. A database stops at the deciding side only where the AND is a
+**test**: a filter, a join's condition, the test of an `if`. Where it is a **value**, DuckDB and SQLite work out both
+sides, and the guarded side raises for the very row the guard refused. On `main`, for the second guard above over a row
+with `n = 0`:
+
+| Where it is read | DuckDB | SQLite | H2 |
+|---|---|---|---|
+| a filter (of a class, of a relation, on a mapped class's property), the test of an `if` | answers | answers | answers |
+| a column (`project`, `extend`, a derived property, a mapped class's line) | **Division by zero** | **Division by zero** | answers |
+| a value of a graph fetch (a derived property, a line of a class mapped in Pure) | **Division by zero** | answers | answers |
+| a rule's verdict in a checked fetch | **Division by zero** | **Division by zero** | refused, for a list |
+| under a `!` | **Division by zero** | **Division by zero** | answers |
+| a lambda over a list (`map`, `filter`, `exists`) | **Division by zero** | answers | answers, or refused for a list |
+| a sort key, a group's value | **Division by zero** | raises or answers | answers |
+
+`||` is the same with the sides' roles turned. It is a fault of today's product, in any query, and it is why the rules of
+a checked fetch's source wait (`docs/records/parity-program-2026-12-23/model-to-model/step-3/PLAN.md`): a rule's
+verdict and a mapping's line are values.
+
+**Read in the pinned sources:**
+- legend-pure: `and` and `or` are handed their sides unevaluated and stop at the first that decides
+  (`legend-pure-runtime-java-engine-interpreted/.../natives/grammar/_boolean/operation/And.java` and `Or.java`:
+  `deferParameterExecution`, the loop that returns at the first false or true); compiled, they are Java's `&&` and `||`
+  (`legend-pure-runtime-java-engine-compiled/.../_boolean/operation/And.java:32`, `Or.java:32`).
+- legend-engine's model to model writes them as Java's `&&` and `||` too
+  (`core_external_language_java_conventions_essential/grammar/boolean.pure:90-91`, `metamodel_factories.pure:1783-1790`).
+
+**Measured on DuckDB 2.0.1 (lite's), 6 million rows, one in a thousand refused by the guard:** it stops at the deciding
+side in a WHERE, a join's ON, a HAVING, a QUALIFY and a CASE's WHEN, with a costly guard first too; it works out both
+sides of a column, and of an AND under a NOT even inside a WHERE.
+
+## What stands
+
+- **The laziness rule** (2026-11-12): a value that may raise is never moved ahead of its condition. Its test is
+  `LetBinding.canRaise`.
+- **Compute once** (`docs/designs/2026-12-21-compute-once-per-row.md`): a filter's conditions that cannot raise go
+  first, and a condition of several parts is never made a column, because the databases "stop at the part that decides
+  it only where it is a test" (measured there, 2026-12-22). This design is the other half of that sentence.
+- **Invariant 3a:** the SQL data is closed. A CASE is in it already, and a CASE's tests are the one place where SQL
+  promises an order.
+
+## The approach
+
+One rule: **an AND or an OR that is read as a value, with a side after the first that can raise, is written as a CASE
+whose test is the sides before it.**
+
+    a AND b   is written   CASE WHEN NOT a THEN FALSE ELSE a AND b END
+    a OR b    is written   CASE WHEN a THEN TRUE ELSE a OR b END
+
+- **No answer moves but a raise that becomes Pure's answer.** On every row where nothing raises the CASE gives what the
+  AND gave, a NULL side included (`a` NULL still gives `NULL AND b`).
+- **A guard that is TRUE or FALSE by its form is written once** (`IS NULL`, `IS NOT NULL`: `isEmpty()` and
+  `isNotEmpty()`): `CASE WHEN a THEN b ELSE FALSE END`.
+- **"Can raise" is the laziness rule's own test,** `LetBinding.canRaise`. No second list.
+- **Where no later side can raise, nothing is written differently.** The text of every such query stays as it is.
+- **A test stays an AND:** a filter's, a HAVING's, a QUALIFY's, a join's condition and a CASE's WHEN, and each side of
+  an AND or an OR that is one. The rules that read a filter's parts (`KnownConditions`, the conditions that cannot raise
+  first, `OncePerRow`) read them as today.
+- **Where it runs:** one rule of the lowering's last list (`LeanRules.of`), on the finished statement, before the rule
+  that counts a value's copies. Only there is it known whether an AND is a test or a value: the folds move a column
+  into a filter and back. A first attempt wrote the CASE where `&&` is lowered (#766's third round, set aside): it
+  reached filters too, and three pinned tests of the rules above failed.
+- **Not in a dialect.** A dialect writes SQL and rewrites nothing (the layer table). H2 would not need the CASE; every
+  other database either needs it or does not say. One lowering keeps a plan the same data everywhere.
+
+## What it will not do
+
+- **Change a filter.** `filter(x | ((100 / $x.n) > 5) && ($x.n != 0))` answers on DuckDB and H2 where Pure raises for
+  `n = 0`: the database picks the order, and compute once puts the condition that cannot raise first. As today.
+- **Guard the first side.** `((100 / $x.n) > 5) && ($x.n != 0)` as a column raises, as Pure does.
+- **Touch `if`.** Its branches are a CASE already.
+- **Set anything on a database** (the user, 2026-12-21: "In general I don't want to customize anything in databases").
+
+## What moves
+
+- **Answers:** the trial, asked all 3,952 recorded questions of `core/src/test/resources/worked-answers/`: one answer
+  moves, `mapped-checked`'s `ownguardJ`, from "Cannot cast a collection of size 0 to multiplicity [1]" to its objects
+  and their defects. The table above: every row answers on DuckDB, SQLite and H2 alike (22 questions, three databases).
+  A test's answer moving to the right one (the user, 2026-12-29: "moving to correctly answered always good").
+- **Size: pins rise, which is the user's to agree.** A value that gets the CASE grows by its guard written a second
+  time (the price of changing nothing where a guard is NULL). Measured on the trial:
+
+  | Pin | Grows by |
+  |---|---|
+  | the size baseline (`lean-sql/baseline.tsv`), a filter's family: the usual guard in a list's filter | 26 to 52 characters, 0.2% to 0.5%, on each database |
+  | the size baseline, a select's family | 52 characters, 0.2% |
+  | the size baseline, `size`: objects compared inside a list's lambda, their values read by a cast that can raise | 2.8% on DuckDB, 3.2% on SQLite |
+  | the pricing model's four statements (`PricingValuesTest`): two date tests whose later side holds a cast | 280 to 288 characters each, 0.3% to 0.5% |
+
+  Each rises with a dated note that names this design. No other pin moves, and no statement with no such value changes
+  by a character.
+
+## The proof
+
+- **A focused test per placement** (`SidesInOrderTest`): a column, an argument, under a NOT, a lambda's body, a rule's
+  verdict are a CASE; a filter, a join's condition, an `if`'s test and an AND with no raising later side are the AND
+  they were; a guard that is TRUE or FALSE by its form is written once.
+- **The three pinned tests of the rules that stand** keep their pins (they pass on the trial, with the lowering's
+  other 311 tests):
+  `ScaleCostsDuckDbTest.aGuardKeptForARootsCheckIsLeftOutWhenTheCheckIs`,
+  `KnownConditionsTest.aNotNullTestIsLeftOutOnlyWhereNoOtherConjunctMayRaise`,
+  `OncePerRowTest.aConditionsAndIsNeverAColumn`.
+- **Recorded answers:** the table's 22 questions as a worked-answers file, on DuckDB, H2 and SQLite.
+- **The cloud databases:** `run-cloud` on the final commit.
+
+## Tier and landing
+
+Tier 2 (`core/`). One pull request, with its review. Then the next piece of the model to model plan's order: a rule
+that raises is written as a defect, and the source's own rules are switched on.
