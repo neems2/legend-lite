@@ -1184,7 +1184,7 @@ public final class Lowerer {
         }
         // A terminal concatenate is a BARE set operation — no wrapping SELECT *.
         if (spec instanceof TypedConcatenate c) {
-            return union(c, this::rootBranch, true);
+            return plan != null ? PlanWriter.rootUnion(this, plan) : rootUnion(c, this::relation);
         }
         // ANY relation-ish root — a table, the .rows collection, or ONE
         // ROW (an at()-pick: a one-row TABULAR, matching ResultShape) —
@@ -1768,7 +1768,12 @@ public final class Lowerer {
     private final java.util.Set<String> setUnions = new java.util.HashSet<>();
 
     private SqlSelect concatenate(TypedConcatenate c) {
-        SqlUnion rows = union(c, this::relation, true);
+        return concatenate(c, this::relation);
+    }
+
+    /** {@code c}'s rows, each of its queries written by {@code query}. */
+    SqlSelect concatenate(TypedConcatenate c, java.util.function.Function<TypedSpec, SqlSelect> query) {
+        SqlUnion rows = union(c, query, true);
         String alias = nextAlias();
         if (c.of() == TypedConcatenate.Of.SETS) {
             setUnions.add(alias);
@@ -1776,18 +1781,29 @@ public final class Lowerer {
         return SqlSelect.starOf(new SqlSource.Subselect(rows, alias, null));
     }
 
-    /** A branch of the statement's own union, its cells as those of a statement's whole answer are. */
-    private SqlSelect rootBranch(TypedSpec branch) {
-        SqlSelect rows = relation(branch);
-        return Type.schemaView(branch.info().type()) instanceof Type.RelationType row
-                ? Fold.collectionRootEgress(rows, row, true, this::nextAlias) : rows;
+    /** {@code c} as the statement's own union, each of its queries written by {@code query} and its cells as those of
+     *  a statement's whole answer are. */
+    SqlUnion rootUnion(TypedConcatenate c, java.util.function.Function<TypedSpec, SqlSelect> query) {
+        return union(c, branch -> {
+            SqlSelect rows = query.apply(branch);
+            return Type.schemaView(branch.info().type()) instanceof Type.RelationType row
+                    ? Fold.collectionRootEgress(rows, row, true, this::nextAlias) : rows;
+        }, true);
     }
 
     /** Nested concatenates flatten into ONE multi-branch union, each branch by {@code rows}; {@code all}: it keeps each
      *  row, else the distinct ones. */
     private SqlUnion union(TypedConcatenate c, java.util.function.Function<TypedSpec, SqlSelect> rows, boolean all) {
-        List<SqlQuery> each = new ArrayList<>();
-        collectBranches(c, each, rows);
+        List<TypedSpec> queries = new ArrayList<>();
+        together(c, queries);
+        List<SqlQuery> each = new ArrayList<>(queries.size());
+        for (TypedSpec query : queries) {
+            // a union's branch has no ORDER BY, LIMIT or OFFSET of its own
+            // in SQL: a branch that sorts or slices is a subselect
+            SqlSelect branch = rows.apply(query);
+            each.add(branch.orderBy().isEmpty() && branch.limit() == null
+                    && branch.offset() == null ? branch : isolate(branch));
+        }
         List<SqlQuery> branches = SaidColumns.ofUnion(each, all, said());
         List<OutputCol> outs = outputsOf(c.info());
         // a VALUE-typed concatenate carries no relation schema: the
@@ -1796,17 +1812,14 @@ public final class Lowerer {
                 : new SqlUnion(branches, all, outs);
     }
 
-    private void collectBranches(TypedSpec spec, List<SqlQuery> out,
-            java.util.function.Function<TypedSpec, SqlSelect> rows) {
+    /** The queries {@code spec} puts together into {@code out}, in the order a union has them: one put together
+     *  inside another is read as one list of them. */
+    static void together(TypedSpec spec, List<TypedSpec> out) {
         if (spec instanceof TypedConcatenate c) {
-            collectBranches(c.left(), out, rows);
-            collectBranches(c.right(), out, rows);
+            together(c.left(), out);
+            together(c.right(), out);
         } else {
-            // a union's branch has no ORDER BY, LIMIT or OFFSET of its own
-            // in SQL: a branch that sorts or slices is a subselect
-            SqlSelect branch = rows.apply(spec);
-            out.add(branch.orderBy().isEmpty() && branch.limit() == null
-                    && branch.offset() == null ? branch : isolate(branch));
+            out.add(spec);
         }
     }
 
@@ -2977,29 +2990,34 @@ public final class Lowerer {
         // frame, plain outer re-projection of the output columns (SQL
         // UNION dedups; never a distinct wrapper)
         // whole-row iff columns cover the SOURCE schema (output row is narrowed)
-        boolean wholeRow = d.columns().isEmpty()
-                || d.columns().equals((Type.requireRelationSchema(d.source().info().type()))
-                        .columns().stream().map(Type.Column::name).toList());
-        if (wholeRow && d.source() instanceof TypedConcatenate tc) {
-            SqlUnion u = union(tc, this::relation, false);
-            SqlSource.Subselect sub = new SqlSource.Subselect(
-                    u, nextAlias(), null);
-            List<SqlSelect.Projection> projs = new ArrayList<>();
-            for (Type.Column c : (Type.requireRelationSchema(d.info().type()))
-                    .columns()) {
-                projs.add(new SqlSelect.Projection(
-                        SqlExpr.Column.of(sub.alias(), u.outputs(),
-                                c.name()), c.name(),
-                        Fold.named(u.outputs(), c.name())));
-            }
-            return new SqlSelect(projs, false, sub, null, List.of(), null,
-                    null, List.of(), null, null, List.of());
+        if (wholeRow(d) && d.source() instanceof TypedConcatenate tc) {
+            return eachOnce(d, tc, this::relation);
         }
         SqlSelect src = relation(d.source());
         if (!d.columns().isEmpty()) {
             return distinctNarrowTo(src, d.columns(), d.info());
         }
         return (Fold.distinctFolds(src) ? src : isolate(src)).withDistinct();
+    }
+
+    /** Whether {@code d} keeps each different row of its source whole: it names no columns, or every one of them. */
+    static boolean wholeRow(TypedDistinct d) {
+        return d.columns().isEmpty()
+                || d.columns().equals((Type.requireRelationSchema(d.source().info().type()))
+                        .columns().stream().map(Type.Column::name).toList());
+    }
+
+    /** Each different row of {@code tc}'s rows, once: the union that keeps one of each, its columns read by name;
+     *  each of its queries written by {@code query}. */
+    SqlSelect eachOnce(TypedDistinct d, TypedConcatenate tc, java.util.function.Function<TypedSpec, SqlSelect> query) {
+        SqlUnion u = union(tc, query, false);
+        SqlSource.Subselect sub = new SqlSource.Subselect(u, nextAlias(), null);
+        List<SqlSelect.Projection> projs = new ArrayList<>();
+        for (Type.Column c : (Type.requireRelationSchema(d.info().type())).columns()) {
+            projs.add(new SqlSelect.Projection(SqlExpr.Column.of(sub.alias(), u.outputs(), c.name()), c.name(),
+                    Fold.named(u.outputs(), c.name())));
+        }
+        return new SqlSelect(projs, false, sub, null, List.of(), null, null, List.of(), null, null, List.of());
     }
 
     /**

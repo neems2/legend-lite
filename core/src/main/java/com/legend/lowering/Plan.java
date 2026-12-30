@@ -15,6 +15,7 @@ import com.legend.compiler.spec.typed.TypedCString;
 import com.legend.compiler.spec.typed.TypedCTime;
 import com.legend.compiler.spec.typed.TypedCast;
 import com.legend.compiler.spec.typed.TypedCollection;
+import com.legend.compiler.spec.typed.TypedConcatenate;
 import com.legend.compiler.spec.typed.TypedDistinct;
 import com.legend.compiler.spec.typed.TypedDrop;
 import com.legend.compiler.spec.typed.TypedEnumValue;
@@ -54,17 +55,49 @@ import java.util.Map;
 final class Plan {
 
     /** One step of a plan. */
-    sealed interface Step permits Read, Filter, Compute, Join, Distinct, Order, Cut {
+    sealed interface Step permits Source, Filter, Compute, Join, Distinct, Order, Cut {
     }
 
-    /** A table's rows; {@code number} says which of the plan's reads it is, the first being 0. */
-    static final class Read implements Step {
+    /** A step that rows begin at; {@code number} says which of the plan's reads it is, the first being 0. */
+    sealed interface Source extends Step permits Read, Combine {
+        int number();
+    }
+
+    /** A table's rows. */
+    static final class Read implements Source {
         final TypedTableReference table;
         final int number;
 
         Read(TypedTableReference table, int number) {
             this.table = table;
             this.number = number;
+        }
+
+        @Override
+        public int number() {
+            return number;
+        }
+    }
+
+    /** The rows of several queries put together: {@code branches} are those queries' plans, in the order
+     *  {@code rows} has them. Every row of each is kept, or, where {@code once} is the step that says so, each
+     *  different row once. */
+    static final class Combine implements Source {
+        final TypedConcatenate rows;
+        final List<Plan> branches;
+        final @com.legend.base.Nullable TypedDistinct once;
+        final int number;
+
+        Combine(TypedConcatenate rows, List<Plan> branches, @com.legend.base.Nullable TypedDistinct once, int number) {
+            this.rows = rows;
+            this.branches = branches;
+            this.once = once;
+            this.number = number;
+        }
+
+        @Override
+        public int number() {
+            return number;
         }
     }
 
@@ -194,7 +227,8 @@ final class Plan {
         }
     }
 
-    /** A table's row: a column takes its number when it is first read, so a wide table costs what is read of it. */
+    /** The row a plan's rows begin with, a table's or that of rows put together: a column takes its number when it is
+     *  first read, so a wide table costs what is read of it. */
     private static final class TableRow extends Row {
         private final Draft draft;
         private final int read;
@@ -368,7 +402,7 @@ final class Plan {
         return names[id];
     }
 
-    /** Whether column {@code id} is a table's own, read and not made. */
+    /** Whether column {@code id} is one its rows begin with, a table's or that of rows put together, and not made. */
     boolean ofATable(int id) {
         return from[id] >= 0;
     }
@@ -402,9 +436,10 @@ final class Plan {
 
     /**
      * {@code query} as a plan, or null where it has a step the plan does not have yet. Today's plan is what one
-     * select holds, in a select's own order: a table, the tables joined to it one after another, the conditions on
-     * the rows, one list of columns over them, each different row once, the rows in an order, the rows cut. Nothing
-     * is lowered and no name is taken here, so a null costs the query nothing.
+     * select holds, in a select's own order: a table or the rows of several queries put together, the tables joined
+     * to it one after another, the conditions on the rows, one list of columns over them, each different row once,
+     * the rows in an order, the rows cut. Nothing is lowered and no name is taken here, so a null costs the query
+     * nothing.
      */
     static @com.legend.base.Nullable Plan of(Lowerer lowerer, TypedSpec query) {
         TypedSpec root = query;
@@ -458,7 +493,14 @@ final class Plan {
             default -> node;
         };
         Draft draft = new Draft(lowerer);
-        Row row = draft.chain(rows, draft.steps);
+        // each different row of rows put together, whole, is how those rows are put together and no step after
+        TypedDistinct once = distinct != null && rows == node && node instanceof TypedConcatenate
+                && Lowerer.wholeRow(distinct) ? distinct : null;
+        if (once != null) {
+            distinct = null;
+        }
+        Row row = once != null ? draft.combine((TypedConcatenate) node, once, draft.steps)
+                : draft.chain(rows, draft.steps);
         if (row != null && rows != node) {
             row = draft.listing(node, row);
         }
@@ -559,6 +601,35 @@ final class Plan {
             return new TableRow(this, read.number, declared.columns());
         }
 
+        /** {@code together}'s rows added to {@code into}, each different one once where {@code once} says so: their
+         *  row, or null where one of its queries is no plan. */
+        @com.legend.base.Nullable Row combine(TypedConcatenate together, @com.legend.base.Nullable TypedDistinct once,
+                List<Step> into) {
+            Type.RelationType declared = Type.schemaView(together.info().type());
+            ArrayList<Plan> branches = new ArrayList<>();
+            if (declared == null || nests(declared) || !branches(together, branches)) {
+                return null;
+            }
+            Combine combine = new Combine(together, List.copyOf(branches), once, reads++);
+            into.add(combine);
+            return new TableRow(this, combine.number, declared.columns());
+        }
+
+        /** The plans of {@code together}'s queries into {@code out}, in the order its union has them; false where a
+         *  query is no plan. */
+        private boolean branches(TypedConcatenate together, List<Plan> out) {
+            ArrayList<TypedSpec> queries = new ArrayList<>();
+            Lowerer.together(together, queries);
+            for (TypedSpec query : queries) {
+                Plan plan = Plan.of(lowerer, query);
+                if (plan == null) {
+                    return false;
+                }
+                out.add(plan);
+            }
+            return true;
+        }
+
         /**
          * The steps of {@code node}'s rows added to {@code into}, and the row they give: a table's read, the
          * conditions on its rows, the tables joined to them one after another, and the conditions on those. Null
@@ -568,7 +639,7 @@ final class Plan {
         @com.legend.base.Nullable Row chain(TypedSpec node, List<Step> into) {
             ArrayList<TypedSpec> over = new ArrayList<>();
             TypedSpec s = node;
-            while (!(s instanceof TypedTableReference)) {
+            while (!(s instanceof TypedTableReference || s instanceof TypedConcatenate)) {
                 TypedSpec under = switch (s) {
                     case TypedFilter f when f.stamp() == TypedFilter.Stamp.NONE -> f.source();
                     case TypedJoin j -> j.left();
@@ -580,7 +651,8 @@ final class Plan {
                 over.add(s);
                 s = under;
             }
-            Row row = read((TypedTableReference) s, into);
+            Row row = s instanceof TypedConcatenate together ? combine(together, null, into)
+                    : read((TypedTableReference) s, into);
             boolean joined = false;
             boolean heldSince = false;
             for (int i = over.size() - 1; i >= 0 && row != null; i--) {

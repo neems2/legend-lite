@@ -4,12 +4,14 @@
 package com.legend.lowering;
 
 import com.legend.compiler.element.type.ExprType;
+import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.lowering.Resolvers.ColumnResolver;
 import com.legend.sql.Conditions;
 import com.legend.sql.OutputCol;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
+import com.legend.sql.SqlUnion;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -52,6 +54,19 @@ final class PlanWriter {
         return writer.finished(writer.listed(writer.rowsOf(plan.steps), asked));
     }
 
+    /** {@code plan}, whose rows are those of several queries put together and nothing over them, as the statement's
+     *  own union. */
+    static SqlUnion rootUnion(Lowerer lowerer, Plan plan) {
+        Plan.Combine together = (Plan.Combine) plan.steps.get(0);
+        return lowerer.rootUnion(together.rows, new PlanWriter(lowerer, plan).each(together));
+    }
+
+    /** Each query of {@code together} as its select, asked for in the order {@code together} has them. */
+    private java.util.function.Function<TypedSpec, SqlSelect> each(Plan.Combine together) {
+        java.util.Iterator<Plan> next = together.branches.iterator();
+        return query -> write(lowerer, next.next(), query.info());
+    }
+
     /** {@code select} with its last parts: each different row once, the rows in their order, the rows cut. */
     private SqlSelect finished(SqlSelect select) {
         SqlSelect out = select;
@@ -83,9 +98,14 @@ final class PlanWriter {
                     select = lowerer.tableRead(r.table);
                     rows[r.number] = select.from();
                 }
+                case Plan.Combine c -> {
+                    select = c.once == null ? lowerer.concatenate(c.rows, each(c))
+                            : lowerer.eachOnce(c.once, c.rows, each(c));
+                    rows[c.number] = select.from();
+                }
                 case Plan.Filter f -> held.add(lowerer.predicate(f.condition.body, true, reader(f.condition)));
                 case Plan.Join j -> {
-                    select = joined(where(select, held), ((Plan.Read) steps.get(0)).number, j);
+                    select = joined(where(select, held), ((Plan.Source) steps.get(0)).number(), j);
                     held.clear();
                 }
                 case Plan.Compute c -> {
@@ -129,7 +149,7 @@ final class PlanWriter {
             leftRows = new SqlSource.Subselect(left, lowerer.nextAlias(), null);
             rows[first] = leftRows;
         }
-        int side = ((Plan.Read) j.side.get(0)).number;
+        int side = ((Plan.Source) j.side.get(0)).number();
         SqlSelect sideRows = rowsOf(j.side);
         Plan.Whole whole = j.whole;
         if (whole != null) {

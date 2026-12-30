@@ -43,6 +43,7 @@ class PlanGeneratedTest {
     private static final int QUERIES = 3000;
     private static final int JOINS = 2000;
     private static final int ORDERS = 2000;
+    private static final int UNIONS = 2000;
 
     private final Random random = new Random(20261230L);
 
@@ -423,6 +424,136 @@ class PlanGeneratedTest {
                 lowerer().lower(List.of(typed));
             } catch (RuntimeException e) {
                 fail("order " + i + ": " + query + "\n" + e.getMessage(), e);
+            }
+        }
+    }
+
+    /** One query of rows put together: T's rows as the columns {@code id}, {@code name} and {@code n}, with conditions
+     *  on them, now and then with last parts of its own, a join under it, or itself rows put together. */
+    private String part(int depth) {
+        if (depth > 0 && random.nextInt(6) == 0) {
+            String inner = "(" + parts(depth - 1) + ")";
+            return switch (random.nextInt(4)) {
+                case 0 -> inner + "->filter(r|$r.n > " + random.nextInt(50) + ")";
+                case 1 -> inner + "->distinct()";
+                case 2 -> inner + "->limit(" + (1 + random.nextInt(9)) + ")";
+                default -> inner;
+            };
+        }
+        StringBuilder q = new StringBuilder("#>{gen::DB.T}#");
+        for (int filters = random.nextInt(3); filters > 0; filters--) {
+            q.append("->filter(x|").append(truth(1 + random.nextInt(2))).append(")");
+        }
+        if (random.nextInt(5) == 0) {
+            q.append("->join(").append(U.table()).append(", JoinKind.").append(one(List.of("LEFT", "INNER")))
+                    .append(", {a, b|$a.ID == $b.T_ID}, 'u_')");
+            if (random.nextBoolean()) {
+                q.append("->filter(x|$x.u_RANK == ").append(random.nextInt(5)).append(")");
+            }
+        }
+        q.append("->project(~[id: x|$x.ID, name: x|").append(one(List.of("$x.NAME", "$x.NAME + '!'", "'none'")))
+                .append(", n: x|").append(one(List.of("$x.AGE", "$x.AGE + 1", "$x.ID * 2", "7"))).append("])");
+        switch (random.nextInt(8)) {
+            case 0 -> q.append("->distinct()");
+            case 1 -> q.append("->sort(~id->ascending())->limit(").append(1 + random.nextInt(9)).append(")");
+            case 2 -> q.append("->limit(").append(1 + random.nextInt(9)).append(")");
+            default -> { }
+        }
+        return q.toString();
+    }
+
+    /** Two to four queries put together, in a row or one inside another. */
+    private String parts(int depth) {
+        StringBuilder q = new StringBuilder(part(depth));
+        for (int more = 1 + random.nextInt(3); more > 0; more--) {
+            if (random.nextInt(4) == 0) {
+                q.append("->concatenate(").append(part(depth)).append("->concatenate(").append(part(depth)).append("))");
+            } else {
+                q.append("->concatenate(").append(part(depth)).append(")");
+            }
+        }
+        return q.toString();
+    }
+
+    private String unionQuery() {
+        StringBuilder q = new StringBuilder(parts(2));
+        List<String> keys = List.of("id", "name", "n");
+        if (random.nextInt(5) == 0) {
+            // as a table's other side, or with a table beside it
+            if (random.nextBoolean()) {
+                return "#>{gen::DB.U}#->join(" + q + (random.nextBoolean() ? "->filter(r|$r.n > 3)" : "")
+                        + ", JoinKind." + one(List.of("LEFT", "INNER")) + ", {a, b|$a.T_ID == $b.id}, 'p_')"
+                        + (random.nextBoolean() ? "->filter(x|$x.RANK == 1)" : "");
+            }
+            q.append(random.nextBoolean() ? "->filter(r|$r.n > 3)" : "").append("->join(").append(U.table())
+                    .append(", JoinKind.").append(one(List.of("LEFT", "INNER"))).append(", {a, b|$a.id == $b.T_ID}, 'u_')");
+            keys = List.of("id", "name", "n", "u_UID", "u_LABEL", "u_RANK");
+        }
+        for (int filters = random.nextInt(3); filters > 0; filters--) {
+            q.append("->filter(r|").append(one(List.of("$r.n > " + random.nextInt(60), "$r.id < " + random.nextInt(900),
+                    "$r.name->startsWith('A')", "($r.n > 5) && ($r.id > 2)", "$r.name != 'none'"))).append(")");
+        }
+        boolean listed = true;
+        switch (random.nextInt(5)) {
+            case 0 -> {
+                q.append("->project(~[k: r|$r.").append(one(keys)).append(", m: r|$r.n + ").append(random.nextInt(9))
+                        .append(", again: r|$r.").append(one(keys)).append("])");
+                keys = List.of("k", "again");
+            }
+            case 1 -> q.append("->extend(~made: r|$r.n * 2)");
+            case 2 -> {
+                keys = some(keys);
+                q.append("->select(~[").append(String.join(", ", keys)).append("])");
+            }
+            default -> listed = false;
+        }
+        switch (random.nextInt(4)) {
+            case 0 -> q.append("->distinct()");
+            case 1 -> {
+                if (!listed) {
+                    keys = some(keys);
+                    q.append("->distinct(~[").append(String.join(", ", keys)).append("])");
+                }
+            }
+            default -> { }
+        }
+        if (random.nextInt(3) != 0) {
+            List<String> by = some(keys);
+            by = by.subList(0, Math.min(by.size(), 1 + random.nextInt(2)));
+            List<String> sorts = by.stream().map(k -> "~" + k + (random.nextBoolean() ? "->ascending()" : "->descending()")).toList();
+            q.append("->sort(").append(sorts.size() == 1 ? sorts.get(0) : "[" + String.join(", ", sorts) + "]").append(")");
+        }
+        switch (random.nextInt(4)) {
+            case 0 -> q.append("->limit(").append(random.nextInt(20)).append(")");
+            case 1 -> q.append("->drop(").append(random.nextInt(20)).append(")->limit(").append(1 + random.nextInt(9)).append(")");
+            default -> { }
+        }
+        return q.toString();
+    }
+
+    @Test
+    @DisplayName("two thousand made queries over the rows of several queries put together, in a row and one inside "
+            + "another, with conditions, joins, a list, each different row, an order and a cut over them: each is a "
+            + "plan, and its statement is the fold rules' statement")
+    void madeUnionsAreWrittenAlike() {
+        assertTrue(BothRoads.COMPARED, "-Dlegend.plan.bothroads=true is every test lane's (tools/junit/defs.bzl)");
+        ModelContext model = Compiler.compileModel(MODEL);
+        for (int i = 0; i < UNIONS; i++) {
+            String query = unionQuery();
+            TypedSpec typed;
+            try {
+                typed = Compiler.query(model, query).expression();
+            } catch (RuntimeException e) {
+                fail("union " + i + " does not compile: " + query + "\n" + e.getMessage(), e);
+                return;
+            }
+            if (Plan.of(lowerer(), typed) == null) {
+                fail("union " + i + " is no plan: " + query);
+            }
+            try {
+                lowerer().lower(List.of(typed));
+            } catch (RuntimeException e) {
+                fail("union " + i + ": " + query + "\n" + e.getMessage(), e);
             }
         }
     }
