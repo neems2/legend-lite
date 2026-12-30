@@ -285,6 +285,7 @@ final class PlanRoad {
     private int[] uses = new int[32];
     private int[] lastUse = new int[32];
     private int[] weight = new int[32];
+    private boolean[] drawing = new boolean[32];
     private boolean[] needed = new boolean[32];
     private boolean[] padded = new boolean[32];
     private boolean[] computed = new boolean[32];
@@ -308,6 +309,7 @@ final class PlanRoad {
             uses = java.util.Arrays.copyOf(uses, n);
             lastUse = java.util.Arrays.copyOf(lastUse, n);
             weight = java.util.Arrays.copyOf(weight, n);
+            drawing = java.util.Arrays.copyOf(drawing, n);
             needed = java.util.Arrays.copyOf(needed, n);
             padded = java.util.Arrays.copyOf(padded, n);
             computed = java.util.Arrays.copyOf(computed, n);
@@ -481,7 +483,7 @@ final class PlanRoad {
         if (sel.from() instanceof SqlSource.Subselect sub && sub.inner() instanceof com.legend.sql.SqlUnion) {
             ordered = true;
         }
-        if (opaqueHere && !bare(sel)) {
+        if (opaqueHere && (!bare(sel) || sel.from() instanceof SqlSource.Join)) {
             // the old road folds the next step into such a part; wrapped, it is a sub-query more
             notPlain = true;
         }
@@ -823,6 +825,7 @@ final class PlanRoad {
                     throw new IllegalStateException("column " + id + " read before it is placed");
                 }
                 weight += Math.max(1, PlanRoad.this.weight[id]);
+                draws = draws || (drawing[id] && !(at instanceof SqlExpr.Column));
                 return at;
             }
             weight++;
@@ -854,12 +857,13 @@ final class PlanRoad {
                         SqlExpr e = placed.run(made[id]);
                         now[id] = e;
                         weight[id] = placed.weight;
+                        drawing[id] = placed.draws;
                         b.ids.add(id);
                         if (!(e instanceof SqlExpr.Column)) {
                             computed[id] = true;
                             // a value read more than once is written at each read only while the copies are small, and
                             // one that draws afresh wherever it is written (a random number) never
-                            if (placed.draws || (uses[id] > 1 && (long) (uses[id] - 1) * placed.weight > INLINE)) {
+                            if (uses[id] > 1 && (placed.draws || (long) (uses[id] - 1) * placed.weight > INLINE)) {
                                 name = true;
                             }
                         }
