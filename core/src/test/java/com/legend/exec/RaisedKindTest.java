@@ -68,7 +68,7 @@ class RaisedKindTest {
         assertEquals(java.util.Set.of(RaiseKind.FILE_ROW_WIDTH_DIFFERS, RaiseKind.FILE_LINE_NOT_AN_OBJECT,
                 RaiseKind.FILE_VALUE_MISSING, RaiseKind.FILE_NUMBER_NOT_WHOLE, RaiseKind.FILE_DOCUMENT_NOT_KEPT,
                 RaiseKind.FILE_DATE_WRITTEN_OTHERWISE, RaiseKind.FILE_TEXT_TOO_LONG), ofARow.keySet());
-        assertEquals(java.util.Set.of(List.of(0, 1)), java.util.Set.copyOf(ofARow.values()));
+        assertEquals(java.util.Set.of(List.of(0, 1, 1, 1)), java.util.Set.copyOf(ofARow.values()));
     }
 
     /** A raise's position in the query, its envelope's [line:col], reaches its DataError (the API's where) beside its
