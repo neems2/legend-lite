@@ -268,10 +268,9 @@ final class RefreshedView {
         return FeedsSay.agreed(InSteps.inner(of, "s"));
     }
 
-    /** What the row {@code of} of a state view says its access point's rows say of themselves, as text, which every database compares. */
+    /** What the row {@code of} of a state view says its access point's rows say of themselves. */
     static SqlExpr asText(String of) {
-        return new SqlExpr.Cast(SqlExpr.Column.of(of, SAID, SqlType.Scalar.JSON, true, OutputCol.Origin.PHYSICAL), SqlType.Scalar.VARCHAR,
-                SqlExpr.Reason.CARRIER);
+        return FeedsSay.asText(SqlExpr.Column.of(of, SAID, SqlType.Scalar.JSON, true, OutputCol.Origin.PHYSICAL));
     }
 
     private static SqlExpr number(String of) {
@@ -315,8 +314,9 @@ final class RefreshedView {
         List<SqlSelect.Projection> row = new ArrayList<>();
         int i = 0;
         for (Column column : OF_ONE) {
-            row.add(InSteps.value(column.name(), column.type(), new SqlExpr.Cast(values.get(i++), column.type(),
-                    SqlExpr.Reason.CARRIER)));
+            SqlExpr its = values.get(i++);
+            row.add(InSteps.value(column.name(), column.type(), column.name().equals(SAID) ? FeedsSay.document(its) : new SqlExpr.Cast(its,
+                    column.type(), SqlExpr.Reason.CARRIER)));
         }
         return InSteps.select(from, where, row);
     }

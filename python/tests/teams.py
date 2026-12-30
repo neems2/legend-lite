@@ -861,10 +861,10 @@ class Teams(unittest.TestCase):
         self.assertEqual(self.refresh_two(model), {False})
         self.assertEqual(of_risk(), ["2026-11-23"] * 3)
         # the desk's rows are the same on Tuesday: they are another day's all the same, and RISK's wait for their own
-        self.load_two("desk", model, "a", **tuesday)
+        self.load_two("desk", model, "a", request="tuesday", **tuesday)
         self.assertEqual([says("desk", "one"), *of_risk()], ["2026-11-24", "2026-11-23", "2026-11-23", None])
         self.refused(["the views of @risk::Views wait"], self.refresh_two, model)
-        self.load_two("risk", model, "x", **tuesday)
+        self.load_two("risk", model, "x", request="tuesday", **tuesday)
         self.assertEqual(self.refresh_two(model), {False})
         self.assertEqual(of_risk(), ["2026-11-24"] * 3)
         self.assertEqual(self.refresh_two(model), {True})

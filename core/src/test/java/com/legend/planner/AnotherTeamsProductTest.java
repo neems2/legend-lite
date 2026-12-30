@@ -223,6 +223,18 @@ class AnotherTeamsProductTest {
         }
     }
 
+    /** As of a feed of its own team; a model with nothing but that product to wait for has something to be asked of. */
+    @Test
+    void aBarrierIsAskedOfItToo() {
+        for (String database : List.of(FILE, SERVER, ACCOUNT)) {
+            ModelContext ctx = Compiler.compileModel(text(database.replace("%s", "R"), database.replace("%s", "R")).replace(
+                    "Ingest risk::Views\n", "Ingest risk::Views barrier={latest | $latest->filter(r | $r.is_new)->size() == 1}\n"));
+            List<String> sent = statements(HistoryPlanner.refresh(ctx, "risk::Keeps", "risk::Views", Set.of()));
+            assertTrue(sent.stream().anyMatch(s -> s.contains("'desk::Book.trades'") && s.toLowerCase(Locale.ROOT).contains("is_new")),
+                    sent.toString());
+        }
+    }
+
     @Test
     void whoeverDeploysOrRefreshesOverItIsSentToItsOwnersListOfRights() {
         ModelContext ctx = Compiler.compileModel(text(SERVER, SERVER).replace("risk::Keeps { deploys: [ risk::Views ]",

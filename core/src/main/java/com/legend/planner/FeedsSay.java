@@ -71,7 +71,8 @@ final class FeedsSay {
         SqlExpr its = InSteps.is("table_name", in.name());
         SqlSelect last = InSteps.select(InSteps.read(in.records(), "m"), upTo == null ? its : InSteps.and(its, SqlExpr.Call.of(
                 SqlFn.LESS_EQUAL, InSteps.column("m", "table_batch_id"), upTo)), List.of(InSteps.value("said", SqlType.Scalar.VARCHAR,
-                        InSteps.member("additional_metadata", aView ? RECORDED : IngestDefinition.RECORDED_ATTRIBUTES)))).withOrderBy(List.of(SqlSelect.SortKey.desc(InSteps.column("m", "table_batch_id")))).withLimit(1L);
+                        asText(document(InSteps.member("additional_metadata", aView ? RECORDED : IngestDefinition.RECORDED_ATTRIBUTES))))))
+                .withOrderBy(List.of(SqlSelect.SortKey.desc(InSteps.column("m", "table_batch_id")))).withLimit(1L);
         return orNothing(new SqlExpr.ScalarSubquery(last));
     }
 
@@ -95,8 +96,15 @@ final class FeedsSay {
                 .inner("a", "said"))))));
     }
 
+    /** That {@code text} read; its type is said, since a text of none is taken for a value to be put in a document. */
     static SqlExpr document(SqlExpr text) {
-        return new SqlExpr.Cast(text, SqlType.Scalar.JSON, SqlExpr.Reason.CARRIER);
+        return new SqlExpr.Cast(new SqlExpr.Cast(text, SqlType.Scalar.VARCHAR, SqlExpr.Reason.CARRIER), SqlType.Scalar.JSON,
+                SqlExpr.Reason.CARRIER);
+    }
+
+    /** The one text of a {@code document}, which every database compares: a member taken out of another is spelled otherwise by some. */
+    static SqlExpr asText(SqlExpr document) {
+        return new SqlExpr.Cast(document, SqlType.Scalar.VARCHAR, SqlExpr.Reason.CARRIER);
     }
 
     private static SqlExpr reduced(SqlAgg.Fn by, SqlExpr of) {
