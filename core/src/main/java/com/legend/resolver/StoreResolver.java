@@ -167,16 +167,17 @@ public final class StoreResolver {
      *  the mappings' and the classes' code reads served by {@code served}. */
     public StoreResolver(ModelContext ctx, SpecCompiler specs, StampedCode outside,
             com.legend.compiler.spec.AccessPointReads.@com.legend.base.Nullable Served served) {
-        this(new SourceLinks(Objects.requireNonNull(ctx, "ctx")), new java.util.LinkedHashSet<>(), specs, outside, served);
+        this(new SourceLinks(Objects.requireNonNull(ctx, "ctx")), new java.util.LinkedHashSet<>(), specs, outside, served, false);
     }
 
-    /** The resolver of a resolution that shares {@code links}, and what is being built, with the one it is nested in. */
+    /** The resolver of a resolution that shares {@code links}, and what is being built, with the one it is nested in;
+     *  {@code forADate}: {@link ClassSources}'. */
     StoreResolver(SourceLinks links, java.util.LinkedHashSet<ClassSources.Asked> resolving, SpecCompiler specs, StampedCode outside,
-            com.legend.compiler.spec.AccessPointReads.@com.legend.base.Nullable Served served) {
+            com.legend.compiler.spec.AccessPointReads.@com.legend.base.Nullable Served served, boolean forADate) {
         this.specs = Objects.requireNonNull(specs, "specs");
         this.outside = Objects.requireNonNull(outside, "outside");
         this.served = served;
-        this.sources = new ClassSources(links, resolving, specs, outside, served);
+        this.sources = new ClassSources(links, resolving, specs, outside, served, forADate);
         this.ctx = sources.ctx();
         this.callees = new Callees(ctx);
         this.constructed = new ConstructedInstances(ctx, sources);
@@ -222,7 +223,7 @@ public final class StoreResolver {
 
     /** A resolver for a resolution nested in this one: made as this one was, its per-chain state its own. */
     private StoreResolver nested() {
-        return new StoreResolver(sources.links(), sources.resolving(), specs, outside, served);
+        return new StoreResolver(sources.links(), sources.resolving(), specs, outside, served, sources.forADate());
     }
 
     public List<TypedSpec> resolve(List<TypedSpec> body) { return resolve(body, null); }
@@ -307,7 +308,8 @@ public final class StoreResolver {
             corrSubs.refuseTypeTestsOfUnsaidRows(stmt);
         }
         for (int i = 0; i < out.size(); i++) {
-            out.set(i, onFormPass(Questions.placed(out.get(i)), callees.and()));
+            out.set(i, com.legend.compiler.spec.DatedReads.asTheyStood(ctx, onFormPass(Questions.placed(out.get(i)),
+                    callees.and())));
         }
         for (TypedSpec stmt : out) {
             if (stmt instanceof TypedNativeCall dg

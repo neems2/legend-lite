@@ -1,5 +1,6 @@
 package com.legend.resolver;
 
+import com.legend.compiler.element.MilestoningStrategy;
 import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.element.Temporal;
 import com.legend.compiler.element.TypedFunction;
@@ -8,9 +9,11 @@ import com.legend.compiler.element.type.Multiplicity;
 import com.legend.compiler.element.type.PlatformTypes;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.CompiledFunction;
+import com.legend.compiler.spec.DatedReads;
 import com.legend.compiler.spec.SpecCompiler;
 import com.legend.compiler.spec.typed.TypedAccessPointRead;
 import com.legend.compiler.spec.typed.TypedAggCol;
+import com.legend.compiler.spec.typed.TypedAsItStood;
 import com.legend.compiler.spec.typed.TypedCBoolean;
 import com.legend.compiler.spec.typed.TypedCDate;
 import com.legend.compiler.spec.typed.TypedCDecimal;
@@ -19,6 +22,7 @@ import com.legend.compiler.spec.typed.TypedCInteger;
 import com.legend.compiler.spec.typed.TypedCString;
 import com.legend.compiler.spec.typed.TypedCast;
 import com.legend.compiler.spec.typed.TypedCollection;
+import com.legend.compiler.spec.typed.TypedDeployedRead;
 import com.legend.compiler.spec.typed.TypedDistinct;
 import com.legend.compiler.spec.typed.TypedDrop;
 import com.legend.compiler.spec.typed.TypedEnumValue;
@@ -126,6 +130,8 @@ public final class ClassSources {
     /** Says what answers each data product's access point the mappings' and the classes' code reads (its resolver's). */
     private final com.legend.compiler.spec.AccessPointReads.@com.legend.base.Nullable Served served;
 
+    private final boolean forADate;
+
     /** The classes this resolution made through a model-to-model mapping (the stamp's: a qualified property a graph
      *  fetch reads off such a class is the audience's own Java's, as its transforms are). */
     private final java.util.Set<String> composedClasses = new java.util.HashSet<>();
@@ -214,18 +220,20 @@ public final class ClassSources {
      *  resolver's, too. */
     public ClassSources(ModelContext ctx, SpecCompiler specs, StampedCode outside,
             com.legend.compiler.spec.AccessPointReads.@com.legend.base.Nullable Served served) {
-        this(new SourceLinks(Objects.requireNonNull(ctx, "ctx")), new LinkedHashSet<>(), specs, outside, served);
+        this(new SourceLinks(Objects.requireNonNull(ctx, "ctx")), new LinkedHashSet<>(), specs, outside, served, false);
     }
 
-    /** The sources of a resolution that shares {@code links} with the one it is nested in. */
+    /** The sources of a resolution that shares {@code links} with the one it is nested in; {@code forADate}: of the query that
+     *  a class with a business date takes its rows from, which are asked for that date once it is resolved. */
     ClassSources(SourceLinks links, LinkedHashSet<Asked> resolving, SpecCompiler specs, StampedCode outside,
-            com.legend.compiler.spec.AccessPointReads.@com.legend.base.Nullable Served served) {
+            com.legend.compiler.spec.AccessPointReads.@com.legend.base.Nullable Served served, boolean forADate) {
         this.links = links;
         this.resolving = resolving;
         this.ctx = links.model();
         this.specs = Objects.requireNonNull(specs, "specs");
         this.outside = Objects.requireNonNull(outside, "outside");
         this.served = served;
+        this.forADate = forADate;
         this.stacks = new StackBuilder(ctx, this);
     }
 
@@ -274,10 +282,61 @@ public final class ClassSources {
      *  it reads as it is answered, and each call that picks the one value of a table answered by the table, as the
      *  statement's own are, before anything reads its shape. */
     private CompiledFunction broughtIn(TypedFunction fn) {
-        CompiledFunction cf = specs.compile(fn);
+        return broughtIn(specs.compile(fn), this::ofItsObjects);
+    }
+
+    private CompiledFunction broughtIn(CompiledFunction cf, UnaryOperator<TypedSpec> accessPoints) {
         return new CompiledFunction(cf.signature(), cf.body().stream()
-                .map(n -> served == null ? n : accessPointsInlined(n))
+                .map(n -> served == null ? n : accessPoints.apply(n))
                 .map(com.legend.compiler.spec.UserCallInliner::tablesPicked).toList());
+    }
+
+    /** The function {@code set} is mapped by, brought in. Where its rows are asked for a business date, each data product
+     *  they are taken from is one place in them ({@link TypedAsItStood}) until it is asked ({@link #asked}). */
+    private CompiledFunction rowsOf(MappingDefinition.ClassBinding set) {
+        TypedFunction fn = realizing(set);
+        return !askedForADay(set.classFqn()) ? broughtIn(fn) : broughtIn(specs.compile(fn), n -> n instanceof TypedMap map
+                ? map.withChildren(List.of(productsAsPlaces(map.source(), false), ofItsObjects(map.mapper()))) : ofItsObjects(n));
+    }
+
+    private boolean askedForADay(String classFqn) {
+        MilestoningStrategy dates = Temporal.strategyOf(ctx, classFqn);
+        return forADate || dates == MilestoningStrategy.BUSINESS || dates == MilestoningStrategy.BITEMPORAL;
+    }
+
+    boolean forADate() {
+        return forADate;
+    }
+
+    /** {@code rows}, a set's, once they are asked for the query's dates: each data product is its rows, unless a class with a
+     *  business date takes its own rows from these. */
+    TypedSpec asked(TypedSpec rows) {
+        return forADate ? rows : DatedReads.inPlace(rows);
+    }
+
+    /** {@code n}, what is worked out for each object of a class, brought in. */
+    private TypedSpec ofItsObjects(TypedSpec n) {
+        return forADate ? productsAsPlaces(n, true) : accessPointsInlined(n);
+    }
+
+    private TypedSpec productsAsPlaces(TypedSpec n, boolean ofObjects) {
+        if (!(n instanceof TypedAccessPointRead read)) {
+            boolean each = ofObjects || n instanceof TypedLambda by && by.functionType().params().stream().anyMatch(param -> Type
+                    .asClassType(param.type()) != null);
+            return n.mapChildren(child -> productsAsPlaces(child, each));
+        }
+        TypedSpec rows = inlined(read);
+        String name = read.product() + "." + read.accessPoint();
+        TypedSpec place = new TypedAsItStood(name, rows, List.of(), rows.info());
+        if (!rows.anyNode(TypedGetAll.class::isInstance)) {
+            place = DatedReads.undatedInPlace(ctx, place);
+        }
+        if (place == rows || !ofObjects) {
+            return rows instanceof TypedDeployedRead ? rows : place;
+        }
+        return new TypedRefusal(name, "", new MappingResolutionException("a class with a business date takes its rows from a query of"
+                + " other classes, which looks something up in " + name + " for each of their objects, and the date is not asked there"
+                + " yet: map the class to rows that are joined to #P{" + name + "}#", name), rows.info());
     }
 
     private static CompiledFunction rowsAsTheirTables(CompiledFunction cf) {
@@ -398,7 +457,7 @@ public final class ClassSources {
      *  where they have none. The key is the set's own rows': another set of the class tells its own apart, never
      *  these, and a column that only has a key's name is no key. */
     private List<Type.Column> ownKey(MappingDefinition.ClassBinding set, TypedSpec rows, Type.RelationType row) {
-        return keyOf(row, set.primaryKeyColumns().isEmpty() ? followed(rows) : set.primaryKeyColumns());
+        return keyOf(row, set.primaryKeyColumns().isEmpty() ? followed(DatedReads.inPlace(rows)) : set.primaryKeyColumns());
     }
 
     /** The names under which {@code rows} still have the key they start with, a table's primary key or a document's
@@ -1683,7 +1742,7 @@ public final class ClassSources {
             return stacks.build(mappingFqn, classFqn, mapping, op, context);
         }
 
-        CompiledFunction cf = rowsAsTheirTables(broughtIn(realizing(binding)));
+        CompiledFunction cf = rowsAsTheirTables(rowsOf(binding));
 
         // The terminal contract: a single-statement body whose last statement
         // is map(pipeline, row | ^Class(...)). Anything else is a normalizer
@@ -1862,10 +1921,11 @@ public final class ClassSources {
         // instance (own per-resolution state — never the caller's frame)
         // against this same mapping.
         if (anchoredInFlow(pipeline)) {
-            var nested = new StoreResolver(links, resolving, specs, outside, served)
+            var nested = new StoreResolver(links, resolving, specs, outside, served, askedForADay(classFqn))
                     .resolve(java.util.List.of(pipeline), null, mappingFqn);
             pipeline = nested.get(0);
         }
+        pipeline = DatedReads.undatedInPlace(ctx, DatedReads.asTheyStood(ctx, pipeline));
 
         ClassSource source = new ClassSource(mappingFqn, classFqn, setIdOf(binding),
                 pipeline, mapper.parameters().get(0), bindings, rowType, false, context);
@@ -2381,7 +2441,7 @@ public final class ClassSources {
 
     private static com.legend.compiler.spec.typed.@com.legend.base.Nullable TypedTableReference
             plainRoot(TypedSpec pipeline) {
-        TypedSpec p = pipeline;
+        TypedSpec p = DatedReads.inPlace(pipeline);
         while (p instanceof TypedFilter f) {
             p = f.source();
         }

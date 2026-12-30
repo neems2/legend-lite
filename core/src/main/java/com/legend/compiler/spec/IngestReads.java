@@ -172,15 +172,16 @@ final class IngestReads {
                 ExprType.one(Type.Primitive.BOOLEAN), null));
     }
 
-    /** The record of batches that sits beside {@code rows}' table, a dataset's of {@code ingest}, typed as {@code typed}
-     *  types it. */
+    /** The record of batches that sits beside {@code rows}, a table of {@code ingest}'s or that record itself, typed as
+     *  {@code typed} types it. */
     private static TypedTableReference records(IngestDefinition ingest, TypedTableReference rows, TypedTable typed) {
         String record = IngestDefinition.BATCH_RECORDS.name();
         String group = ingest.ingest().datasetGroup();
         return new TypedTableReference(rows.store(), group == null ? record : group + "." + record, new ExprType(
                 new Type.GenericType(PlatformTypes.RELATION_STORE_ACCESSOR, List.of(typed.rows())),
                 rows.info().multiplicity()), true, null, typed.quotedColumns(), false, typed.storedTypes(), false,
-                rows.quotedSchema(), List.of(), rows.connectedStore(), rows.table());
+                rows.quotedSchema(), List.of(), rows.connectedStore(), rows.historyOf() == null ? rows.table()
+                        : rows.historyOf());
     }
 
     /** Whether the batch record {@code r} says that its table holds {@code value}'s rows: {@code
@@ -276,13 +277,10 @@ final class IngestReads {
             holds = new TypedNativeCall(CallNodes.platformFunction(t.model(), Pure.EQUAL__ANY_MANY__ANY_MANY), List.of(thru,
                     new TypedCDate(PureDateLiteral.parse(IngestDefinition.NO_END), time)), yes, af.pos());
         } else {
-            TypedSpec begun = new TypedNativeCall(CallNodes.platformFunction(t.model(), Pure.LESS_THAN_EQUAL__DATE_1__DATE_1),
-                    List.of(new TypedPropertyAccess(r, IngestWords.LAKE_FROM, time), day), yes, null);
-            TypedSpec lasts = new TypedNativeCall(CallNodes.platformFunction(t.model(), Pure.GREATER_THAN__DATE_1__DATE_1),
-                    List.of(thru, day), yes, null);
-            holds = new TypedNativeCall(and, List.of(begun, lasts), yes, af.pos());
+            holds = holds(t.model(), new TypedPropertyAccess(r, IngestWords.LAKE_FROM, time), thru, day, af.pos());
         }
-        return filter(relation, row, new TypedNativeCall(and, List.of(open, holds), yes, null));
+        TypedFilter asked = filter(relation, row, new TypedNativeCall(and, List.of(open, holds), yes, null));
+        return new TypedFilter(asked.source(), asked.predicate(), asked.info(), TypedFilter.Stamp.HOLDS);
     }
 
     // ---- as of a batch
@@ -506,7 +504,116 @@ final class IngestReads {
      *  its rows before the first. */
     static TypedSpec known(ModelContext model, TypedTableReference table, TypedSpec date) {
         return asked(model, table, TypedTableReference.Versions.AT_A_DATE, (of, row) -> current(model, row, recordedBy(
-                model, table, of, date)));
+                model, table, of.ingest(), date)));
+    }
+
+    /** {@code resolved}, a relation once each class it reads stands in it as the tables the class is mapped to, with every
+     *  dataset it reads as it was known at {@code date}, whatever version it asks for ({@link #held}). */
+    static TypedSpec allKnownAt(ModelContext model, TypedSpec resolved, TypedSpec date) {
+        return resolved.rewriteNodes(n -> true, n -> {
+            if (!(n instanceof TypedTableReference table)) {
+                return n;
+            }
+            if (table.incoming() != null) {
+                throw new NotImplementedException(LakehouseFeature.READING_THE_PAST, "the dataset " + table.table() + " of "
+                        + table.store() + " is read by the batches a view has not read yet, which are no rows as they stood"
+                        + " at a time");
+            }
+            if (table.historyOf() == null && table.versions() == null) {
+                return known(model, table, date);
+            }
+            return held(model, table, null, ingest -> recordedBy(model, table, model.findIngest(ingest).orElseThrow(), date),
+                    ingest -> {
+                        throw new IllegalStateException("a history of " + ingest + " reads batches not read yet");
+                    });
+        });
+    }
+
+    /** Whether {@code n} asks for the rows that have no end: {@code asOf(%latest)}, or a class asked at {@code %latest} of its
+     *  business date. A filter that a person writes of the same columns is no such thing. */
+    static boolean asksForNoEnd(TypedSpec n) {
+        return n instanceof TypedFilter filter && filter.stamp() == TypedFilter.Stamp.HOLDS && noEnd(filter.predicate().body()
+                .getFirst());
+    }
+
+    /** What {@code condition} asks, each thing by itself. */
+    static List<TypedSpec> eachOf(TypedLambda condition) {
+        List<TypedSpec> all = new ArrayList<>();
+        condition.body().forEach(each -> eachOf(each, all));
+        return all;
+    }
+
+    private static void eachOf(TypedSpec holds, List<TypedSpec> all) {
+        if (isAnd(holds)) {
+            holds.children().forEach(each -> eachOf(each, all));
+        } else {
+            all.add(holds);
+        }
+    }
+
+    /** The columns of {@code table}, a dataset's or a view's, that say its rows' business dates: when one starts, and from {@code
+     *  LAKE_THRU} on when it ends; the columns its ingest takes them from among them. */
+    static List<String> daysOf(ModelContext model, TypedTableReference table) {
+        IngestDefinition.View view = model.findIngestView(table.store(), table.table()).orElse(null);
+        IngestDefinition ingest = view != null ? view.ingest() : model.findDatasetOwner(table.store(), table.table()).flatMap(
+                model::findIngest).orElse(null);
+        Protocol.PIngestDataset dataset = view != null ? view.dataset() : ingest == null ? null : ingest.dataset(table.table())
+                .orElse(null);
+        if (ingest == null || dataset == null) {
+            return IngestWords.HOLDS;
+        }
+        IngestDefinition.BusinessDates days = ingest.businessDates(dataset);
+        List<String> its = new ArrayList<>(List.of(IngestWords.LAKE_FROM, days.from(), IngestWords.LAKE_THRU));
+        if (days.thru() != null) {
+            its.add(days.thru());
+        }
+        its.retainAll(Type.requireRelationSchema(table.info().type()).columns().stream().map(Type.Column::name).toList());
+        return its;
+    }
+
+    private static boolean isAnd(TypedSpec n) {
+        return n instanceof TypedNativeCall call && call.callee().id().equals(com.legend.model.FunctionId.of(
+                Pure.AND__BOOLEAN_1__BOOLEAN_1));
+    }
+
+    /** Whether {@code holds} asks, beside whatever else, that a row has no end. */
+    private static boolean noEnd(TypedSpec holds) {
+        if (isAnd(holds)) {
+            return holds.children().stream().anyMatch(IngestReads::noEnd);
+        }
+        return holds instanceof TypedNativeCall call
+                && call.callee().id().equals(com.legend.model.FunctionId.of(Pure.EQUAL__ANY_MANY__ANY_MANY))
+                && call.args().get(0) instanceof TypedPropertyAccess thru && thru.property().equals(IngestWords.LAKE_THRU)
+                && call.args().get(1) instanceof TypedCDate end && end.value().equals(PureDateLiteral.parse(
+                        IngestDefinition.NO_END));
+    }
+
+    /** {@code asked}, which asks for the rows with no end ({@link #asksForNoEnd}), asking for those that hold on {@code day}. */
+    static TypedSpec holdsOn(ModelContext model, TypedSpec asked, TypedSpec day) {
+        TypedLambda keeps = ((TypedFilter) asked).predicate();
+        return asked.withChildren(List.of(((TypedFilter) asked).source(), new TypedLambda(keeps.parameters(), List.of(heldOn(model,
+                keeps.body().getFirst(), day)), keeps.info(), keeps.quoted())));
+    }
+
+    private static TypedSpec heldOn(ModelContext model, TypedSpec holds, TypedSpec day) {
+        if (isAnd(holds)) {
+            return holds.mapChildren(each -> heldOn(model, each, day));
+        }
+        if (!noEnd(holds)) {
+            return holds;
+        }
+        TypedPropertyAccess thru = (TypedPropertyAccess) ((TypedNativeCall) holds).args().get(0);
+        return holds(model, new TypedPropertyAccess(thru.source(), IngestWords.LAKE_FROM, thru.info()), thru, day, null);
+    }
+
+    /** Whether a row that holds from {@code from} until {@code thru} holds on {@code day}. */
+    private static TypedSpec holds(ModelContext model, TypedSpec from, TypedSpec thru, TypedSpec day,
+            com.legend.protocol.@Nullable SourceInfo pos) {
+        ExprType yes = ExprType.one(Type.Primitive.BOOLEAN);
+        return new TypedNativeCall(CallNodes.platformFunction(model, Pure.AND__BOOLEAN_1__BOOLEAN_1), List.of(
+                new TypedNativeCall(CallNodes.platformFunction(model, Pure.LESS_THAN_EQUAL__DATE_1__DATE_1), List.of(from, day),
+                        yes, null), new TypedNativeCall(CallNodes.platformFunction(model, Pure.GREATER_THAN__DATE_1__DATE_1),
+                                List.of(thru, day), yes, null)), yes, pos);
     }
 
     /** {@code table}, a dataset's, as it is known now: its rows that no batch has closed. */
@@ -541,7 +648,7 @@ final class IngestReads {
     /** {@code table}, a dataset's: each version known at some time from {@code start} to {@code end}. */
     static TypedSpec knownBetween(ModelContext model, TypedTableReference table, TypedSpec start, TypedSpec end) {
         return asked(model, table, TypedTableReference.Versions.AT_A_DATE, (of, row) -> stood(model, row, recordedBy(
-                model, table, of, end), recordedBy(model, table, of, start)));
+                model, table, of.ingest(), end), recordedBy(model, table, of.ingest(), start)));
     }
 
     /** {@code table}'s rows that {@code keeps} holds of, the {@code versions} a class asks for, each shown as it then
@@ -572,13 +679,14 @@ final class IngestReads {
                 table.info().type()));
     }
 
-    /** The last batch of {@code of}'s ingest that its record says was there at {@code date}, 0 where none was: a date
-     *  with no time is its midnight, and a batch's time is in UTC. Every dataset of an ingest has the same. */
-    private static TypedSpec recordedBy(ModelContext model, TypedTableReference table, Dataset of, TypedSpec date) {
+    /** The last batch of {@code of}, the ingest that {@code table} is of, that its record says was there at {@code date}, 0
+     *  where none was: a date with no time is its midnight, and a batch's time is in UTC. Every dataset of an ingest has the
+     *  same. */
+    private static TypedSpec recordedBy(ModelContext model, TypedTableReference table, IngestDefinition of, TypedSpec date) {
         ExprType yes = ExprType.one(Type.Primitive.BOOLEAN);
         ExprType integer = ExprType.one(Type.Primitive.INTEGER);
         TypedTable record = recordsTable();
-        TypedTableReference records = records(of.ingest(), table, record).asking(TypedTableReference.Versions.AT_A_DATE);
+        TypedTableReference records = records(of, table, record).asking(TypedTableReference.Versions.AT_A_DATE);
         Type.RelationType row = record.rows();
         TypedVariable r = new TypedVariable("r", ExprType.one(row));
         TypedSpec by = new TypedNativeCall(CallNodes.platformFunction(model, Pure.LESS_THAN_EQUAL__DATE_1__DATE_1),
@@ -586,7 +694,7 @@ final class IngestReads {
                         .equals(BATCH_TIME)).findFirst().orElseThrow().type())), date), yes, null);
         TypedSpec told = filter(records, row, new TypedNativeCall(CallNodes.platformFunction(model,
                 Pure.AND__BOOLEAN_1__BOOLEAN_1), List.of(recorded(model, r, IngestDefinition.RECORDED_INGEST,
-                        of.ingest().qualifiedName()), by), yes, null));
+                        of.qualifiedName()), by), yes, null));
         // the 0 inside the lookup: around it, Snowflake reads every file of the table, where it passes over those the
         // batch leaves out once it has looked the batch up
         TypedVariable numbers = new TypedVariable("y", new ExprType(integer.type(), Multiplicity.Bounded.ZERO_MANY));

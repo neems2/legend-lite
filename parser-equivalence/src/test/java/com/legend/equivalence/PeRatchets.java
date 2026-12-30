@@ -382,6 +382,15 @@ public final class PeRatchets {
                     + " a data product, whose ###Lakehouse ingests, Deployment and ###DataProduct are lite's own"
                     + " declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16"
                     + " LITE-DESIGN-lakehouse), and whose access point's function is a %s the test fills",
+            "own_corpus.rejected:src/test/java/com/legend/exec/DeployedAccessPointsPast.java 0 -> 1, a new test file"
+                    + " (2026-12-29, docs/designs/2026-12-29-data-products-are-the-public-interface.md, rule 3): the classes"
+                    + " with dates over a data product, written in pieces whose package is a %s the test fills, so none is"
+                    + " a program alone; the parser reads the whole when it runs",
+            "own_corpus.rejected:src/test/java/com/legend/planner/DatedClassTest.java 2 -> 3 and"
+                    + " exec/DeployedAccessPointsPast.java 1 -> 2 (2026-12-29, the same page): the model of a class over a"
+                    + " join of two datasets, whose ###Lakehouse ingests are lite's own declared grammar"
+                    + " (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse) and whose function's body is a %s the test"
+                    + " fills; and the mappings of the same classes over products, written in pieces",
             "own_corpus.rejected:src/test/java/com/legend/compiler/spec/DeployedProductByEditionTest.java and"
                     + " DeployedViewByEditionTest.java 0 -> 1 each, two new test files (2026-12-29,"
                     + " docs/designs/2026-12-28-who-makes-and-who-loads.md): the one model of each, whose ###Lakehouse"
@@ -389,7 +398,12 @@ public final class PeRatchets {
                     + " (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse), its parts each a %s the test fills",
             "own_corpus.rejected:src/test/java/com/legend/exec/HistoryViews.java 0 -> 1 (2026-12-29, the same page): its"
                     + " model of a class over a view that gained a column, whose store includes ###Lakehouse ingests, lite's"
-                    + " own declared grammar, and whose function's body is a %s the test fills");
+                    + " own declared grammar, and whose function's body is a %s the test fills",
+            "own_corpus.rejected:src/test/java/com/legend/exec/DeployedAccessPointsShapesTest.java 0 -> 4, a new test file"
+                    + " (2026-12-30, docs/designs/2026-12-29-data-products-are-the-public-interface.md, a class over several"
+                    + " of them): the class that every made-up shape is read by, a shape's function with its mapping, a"
+                    + " function of a relation, and the ingest that holds what a product shows, whose package is a %s the"
+                    + " test fills in each");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {

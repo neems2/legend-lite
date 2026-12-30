@@ -14,6 +14,7 @@ import com.legend.sql.SqlType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -39,11 +40,13 @@ final class SnowflakeDeployedViews extends DeployedViews {
     }
 
     /** {@inheritDoc} By Snowflake's own numbers: its SQLSTATE of a function that is not there is a syntax error's. A reader of a
-     *  view who may not use its database is told that their session has none. Only a column's is of what is there. */
+     *  view who may not use its database is told that their session has none. Only a column's, and that a function takes other
+     *  arguments, are of what is there. */
     @Override
     List<Refusal> refusals(com.legend.sql.SqlSource.Deployed read) {
-        return List.of(new Refusal(RaiseKind.PRODUCT_NOT_FOUND, read.arguments().isEmpty() ? List.of("2003", "90105")
-                : List.of("2143")), new Refusal(RaiseKind.PRODUCT_NOT_DEPLOYED, List.of("904")));
+        boolean view = read.arguments().isEmpty();
+        return List.of(new Refusal(RaiseKind.PRODUCT_NOT_FOUND, view ? List.of("2003", "90105") : List.of("2143")), new Refusal(
+                RaiseKind.PRODUCT_NOT_DEPLOYED, view ? List.of("904") : List.of("904", "1044")));
     }
 
     @Override
@@ -100,9 +103,12 @@ final class SnowflakeDeployedViews extends DeployedViews {
         return array(names.stream().map(this::held).map(this::literal));
     }
 
-    /** The statement that holds as what is wrong the {@code place} of the one {@code which}, where it is the first so far. */
-    private static String wrong(String which, String place) {
-        return "IF (" + place + " <> 0 AND " + which + " < which) THEN which := " + which + "; place := " + place + "; END IF; ";
+    /** The statement that holds as what is wrong the {@code place} of the one {@code which} of the {@code all}, where it is the
+     *  first so far: a name that is somebody else's comes before all else. */
+    private static String wrong(int all, String which, String place) {
+        String rank = "%s + IFF(%s = " + Wrong.TAKEN.place + ", 0, " + all + ")";
+        return "IF (" + place + " <> 0 AND " + rank.formatted(which, place) + " < " + rank.formatted("which", "place") + ") THEN which"
+                + " := " + which + "; place := " + place + "; END IF; ";
     }
 
     /** The end of a text that held what is wrong: its refusal, where anything is. */
@@ -127,20 +133,20 @@ final class SnowflakeDeployedViews extends DeployedViews {
         return List.of(raising(() -> "DECLARE " + KEPT + "made OBJECT DEFAULT " + facts + "; schemas ARRAY DEFAULT"
                 + " OBJECT_KEYS(made); types ARRAY; which INTEGER DEFAULT " + made.size() + "; place INTEGER DEFAULT 0; listed"
                 + " INTEGER; BEGIN FOR i IN 0 TO ARRAY_SIZE(schemas) - 1 DO LET s VARCHAR := schemas[i]::VARCHAR; LET at VARCHAR"
-                + " := '\"' || s || '\"'; " + shown("VIEWS", "listed := n; " + compared("comment", "view", described())
+                + " := '\"' || s || '\"'; " + shown("VIEWS", "listed := n; " + compared(made.size(), "comment", "view", described())
                         + "n := listed; ") + full
-                + shown("USER FUNCTIONS", "listed := n; " + compared("description", "function", signed(types))
+                + shown("USER FUNCTIONS", "listed := n; " + compared(made.size(), "description", "function", signed(types))
                         + "n := listed; ") + full
                 + "END FOR; " + judged(made, Wrong.TAKEN, Wrong.KIND, Wrong.PARAMETERS)));
     }
 
     /** What is done with a row {@code r} of what a schema holds, where the model makes one of its name: {@code held} where it
      *  is lite's own and of the model's {@code kind}, which holds in {@code p} what is wrong. */
-    private static String compared(String comment, String kind, String held) {
+    private static String compared(int all, String comment, String kind, String held) {
         return "LET m VARIANT := GET(GET(made, s), r.\"name\"); IF (m IS NOT NULL) THEN LET p INTEGER := 0; LET columns ARRAY :="
                 + " m[3]; IF (NOT ENDSWITH(COALESCE(r.\"" + comment + "\", ''), m[2]::VARCHAR)) THEN p := " + Wrong.TAKEN.place
                 + "; ELSEIF (m[1]::VARCHAR <> '" + kind + "') THEN p := " + Wrong.KIND.place + "; ELSE " + held + "END IF; "
-                + wrong("m[0]::INTEGER", "p") + "END IF; ";
+                + wrong(all, "m[0]::INTEGER", "p") + "END IF; ";
     }
 
     /** Holds in {@code p} whether the view {@code r} has a column that is none of the model's. */
@@ -245,7 +251,7 @@ final class SnowflakeDeployedViews extends DeployedViews {
                         Collectors.joining(", ")) + "}]").collect(Collectors.joining(", ", "[", "]"));
         String held = "LET w VARCHAR := SPLIT_PART(c.\"name\", ' ', 1); LET k INTEGER := SPLIT_PART(c.\"name\", ' ', 2)::INTEGER;"
                 + " LET p INTEGER := IFF(GET(GET(has, w), names[w::INTEGER][k - 1]::VARCHAR)::VARCHAR <> c.\"type\", k, 0); "
-                + wrong("w::INTEGER", "p");
+                + wrong(views.size(), "w::INTEGER", "p");
         String names = array(views.stream().map(v -> literals(v.text().answers())));
         return List.of(raising(() -> "DECLARE " + KEPT + "made ARRAY DEFAULT " + facts + "; names ARRAY DEFAULT " + names
                 + "; has OBJECT DEFAULT {}; beside VARCHAR; which INTEGER"
@@ -280,8 +286,8 @@ final class SnowflakeDeployedViews extends DeployedViews {
     }
 
     @Override
-    String dropped(Made made, @Nullable String called) {
-        return "DROP FUNCTION " + (called == null ? named(made) + "(<the types of the parameters it has there>)" : called);
+    String functionDropped(Made made, @Nullable String called, String ifThere) {
+        return "DROP FUNCTION " + ifThere + (called == null ? named(made) + "(<the types of the parameters it has there>)" : called);
     }
 
     /** {@inheritDoc} With the grants of the one before it, a function's of the same parameter types. One that asks who reads it
@@ -340,10 +346,10 @@ final class SnowflakeDeployedViews extends DeployedViews {
 
     /** {@inheritDoc} A schema is not there where every access point of its product is another engine's to serve. */
     @Override
-    public String answer(List<Made> made, List<Unmade> unmade, List<Behind> behind, List<String> schemas,
-            List<SqlDdl.CreateTable> tables) {
+    public String answer(List<Made> made, Map<String, String> noPast, List<Unmade> unmade, List<Behind> behind,
+            List<String> schemas, List<SqlDdl.CreateTable> tables) {
         java.util.function.UnaryOperator<String> column = c -> "\"" + c + "\"";
-        List<String> rows = known(made, unmade, behind, column);
+        List<String> rows = known(made, noPast, unmade, behind, column);
         List<String> products = schemas.stream().map(this::held).distinct().toList();
         List<String> every = Stream.concat(products.stream(), tables.stream().map(this::heldSchema)).distinct().toList();
         String path = "LET path VARCHAR := REGEXP_SUBSTR(r.\"%s\", " + MARKED + ", 1, 1, 'e', 1); IF (path IS NOT NULL AND NOT"
@@ -351,9 +357,8 @@ final class SnowflakeDeployedViews extends DeployedViews {
                 + " 'left over %s']); END IF; ";
         String full = "IF (n >= " + LISTED + ") THEN others := ARRAY_APPEND(others, [2, NULL, s, 'holds 10,000 %s or more, and"
                 + " Snowflake lists no more at once: any others are not looked at']); END IF; ";
-        rows.add("SELECT " + rows.size() + " + o.VALUE[0]::INTEGER AS \"ord\", o.VALUE[1]::VARCHAR AS \"" + ANSWER.get(0)
-                + "\", o.VALUE[2]::VARCHAR AS \"" + ANSWER.get(1) + "\", o.VALUE[3]::VARCHAR AS \"" + ANSWER.get(2)
-                + "\" FROM TABLE(FLATTEN(:others)) AS o");
+        rows.add(row(rows.size() + " + o.VALUE[0]::INTEGER", "o.VALUE[1]::VARCHAR", "o.VALUE[2]::VARCHAR", "o.VALUE[3]::VARCHAR",
+                "NULL", column) + " FROM TABLE(FLATTEN(:others)) AS o");
         return "DECLARE " + KEPT + "every ARRAY DEFAULT " + array(IntStream.range(0, every.size()).mapToObj(i -> "[" + literal(
                 every.get(i)) + ", " + literal(dialect.storedName(every.get(i), true)) + ", " + (i < products.size()) + "]"))
                 + "; paths ARRAY DEFAULT " + array(made.stream().map(m -> literal(m.path()))) + "; tables ARRAY DEFAULT " + array(
@@ -365,8 +370,6 @@ final class SnowflakeDeployedViews extends DeployedViews {
                                 + " = 'N' AND NOT ARRAY_CONTAINS((s || '.' || r.\"name\")::VARIANT, tables)) THEN others :="
                                 + " ARRAY_APPEND(others, [1, NULL, s || '.' || r.\"name\", " + literal(STRAY) + "]); END IF; ")
                         + full.formatted("tables"))
-                + "LET answer RESULTSET := (SELECT a.\"" + ANSWER.get(0) + "\", a.\"" + ANSWER.get(1) + "\", a.\"" + ANSWER.get(2)
-                + "\" FROM (" + String.join(" UNION ALL ", rows) + ") AS a ORDER BY a.\"ord\", a.\"" + ANSWER.get(1)
-                + "\"); RETURN TABLE(answer); END";
+                + "LET answer RESULTSET := (" + answered(rows, column) + "); RETURN TABLE(answer); END";
     }
 }

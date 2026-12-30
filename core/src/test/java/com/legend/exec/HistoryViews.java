@@ -268,9 +268,9 @@ abstract class HistoryViews {
         assertTrue(said.contains("the table BY_DESK has no column CNT, which the model declares: deploy t::Deployed first"), said);
         assertEquals(before, p.everything());
 
-        assertEquals(List.of(",t::Views.BY_DESK,to refresh: its definition has changed since its last refresh", ",t::Views.NEW,"
+        assertEquals(List.of(",t::Views.BY_DESK,to refresh: its definition has changed since its last refresh,", ",t::Views.NEW,"
                 + "\"to refresh: its definition has changed since its last refresh, and the rows it holds stay as they are, since it"
-                + " reads only what comes next (|incoming)\""), more.deploy());
+                + " reads only what comes next (|incoming)\","), more.deploy());
         String kept = "SELECT desk, cnt, n, lake_in_id, lake_out_id FROM by_desk ORDER BY desk, lake_in_id";
         assertEquals(List.of("x,null,3,1,1", "x,null,5,2,999999999", "y,null,5,1,999999999"), p.rows(kept));
         assertEquals(List.of("BY_DESK,3,false,2,0,2,0,t::Feed 2", "NEW,3,false,0,0,0,0,t::Feed 2"), more.refresh("t::Views"));

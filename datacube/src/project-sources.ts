@@ -87,6 +87,13 @@ const DAY_AND_BATCH: readonly Asked[] = [
   { name: 'Batch', type: 'Integer', value: '', means: 'empty: as known now' },
 ];
 
+/** What an access point's second form asks for beside its own parameters, by the names it gives them (`DataProductAccessor`):
+ *  when the rows were known, and the day they hold on. */
+const AS_OF: Readonly<Record<string, Asked>> = {
+  known_at: { name: 'Known at', type: 'DateTime', value: '', means: 'empty: as known now; else a day and a time, in UTC' },
+  true_on: { name: 'Business date', type: 'Date', value: '', means: 'empty: the latest' },
+};
+
 /** The rows of the dataset `t` that hold on the day typed, as known at the batch typed; every row of it where neither is. */
 async function onDay(t: ProjectTable, values: readonly string[], parse: Parse): Promise<ValueSpecification> {
   const [day, at] = [values[0]!, values[1]!.trim()];
@@ -155,17 +162,18 @@ export function modelShelf(elements: readonly unknown[],
 /** The tables: a place each deployment, offering the tables it loads -- and those no deployment does, each with why. */
 export function tableShelf(elements: readonly unknown[], tables: readonly ProjectTable[], runs: Runs = () => ({})): Shelf {
   const products = new Map((elements as readonly ProjectElement[]).filter((e) => e._type === 'dataProduct').map((e) => [pathOf(e), e]));
-  const offer = (t: ProjectTable): Offer => {
+  const offer = (t: ProjectTable, asOf: readonly string[] = []): Offer => {
     const group = t.accessPoint ? products.get(t.of)?.accessPointGroups?.find((g) => g.accessPoints.some((a) => a.id === t.name)) : undefined;
-    const asks: readonly Asked[] = t.businessDates ? DAY_AND_BATCH : (group?.accessPoints.find((a) => a.id === t.name)?.func.parameters ?? []).map((p) => ({
+    const asks: readonly Asked[] = t.businessDates ? DAY_AND_BATCH : [...(group?.accessPoints.find((a) => a.id === t.name)?.func.parameters ?? []).map((p) => ({
       name: p.name, type: p.genericType?.rawType._type === 'packageableType' ? p.genericType.rawType.fullPath : '', value: '',
-    }));
+    })), ...asOf.map((date) => AS_OF[date]!)];
+    const name = asOf.length === 0 ? t.name : `${t.name}_as_of`;
     return {
-      name: t.name, of: t.of, kind: t.accessPoint ? 'access point' : 'dataset', asks, ...(t.why === null ? {} : { why: t.why }),
+      name, of: t.of, kind: t.accessPoint ? 'access point' : 'dataset', asks, ...(t.why === null ? {} : { why: t.why }),
       read: async (values, parse) => (group === undefined
         ? { query: t.businessDates ? await onDay(t, values, parse) : dataset(t.of, t.name), executionContext: { _type: 'ingestExecutionContext', ingestDefinitionPath: t.of, dataSet: t.name } }
         : {
-          query: accessPoint(t.of, t.name, asks.map((a, i) => pureText(a, values[i]!))),
+          query: accessPoint(t.of, name, asks.map((a, i) => (Object.values(AS_OF).includes(a) && values[i]!.trim() === '' ? '%latest' : pureText(a, values[i]!)))),
           executionContext: { _type: 'dataProductLakehouseAccessExecutionContext', dataProductPath: t.of, accessGroupId: group.id, accessPointId: t.name },
         }),
     };
@@ -175,7 +183,10 @@ export function tableShelf(elements: readonly unknown[], tables: readonly Projec
       const at = runs(id);
       return { id, title: titled(id, at), ...(at.why === undefined ? {} : { why: at.why }) };
     }),
-    at: (place) => tables.filter((t) => t.on.length === 0 || (place !== undefined && t.on.includes(place))).map(offer),
+    at: (place) => tables.filter((t) => t.on.length === 0 || (place !== undefined && t.on.includes(place))).flatMap((t) => {
+      const asOf = place === undefined ? undefined : t.asOf[place];
+      return [offer(t), ...(asOf === undefined ? [] : [offer(t, asOf)])];
+    }),
   };
 }
 

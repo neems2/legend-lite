@@ -116,26 +116,40 @@ public final class DataProducts {
         return Optional.of(planned(ctx, view.name(), view.function())).filter(read -> read.refused() == null);
     }
 
-    /** What each function planned so far reads, by its name. */
+    /** Each function planned so far, by its name. */
     private static final class Planned {
-        private final Map<String, Read> reads = new ConcurrentHashMap<>();
+        private final Map<String, Plan> plans = new ConcurrentHashMap<>();
+    }
+
+    /** What a function reads, and {@code body}, what it is once it stands on the tables it reads: empty where lite refuses to
+     *  plan it. */
+    private record Plan(Read read, List<TypedSpec> body) {
+    }
+
+    /** The query of {@code product}'s access point {@code ap} once it stands on the tables it reads; empty where lite refuses
+     *  to plan it. */
+    static List<TypedSpec> onItsTables(ModelContext ctx, String product, Protocol.PLakehouseAccessPoint ap) {
+        return plan(ctx, product + "." + ap.id(), ap.func()).body();
     }
 
     /** What {@code function}, {@code name}'s, reads, typed, so that each call is of the overload it runs, and planned as
      *  far as the tables that each class and view it reads stands on: once a model. */
     private static Read planned(ModelContext ctx, String name, LambdaFunction function) {
-        Map<String, Read> known = ctx.derived(Planned.class, c -> new Planned()).reads;
-        Read planned = known.get(name);
+        return plan(ctx, name, function).read();
+    }
+
+    private static Plan plan(ModelContext ctx, String name, LambdaFunction function) {
+        Map<String, Plan> known = ctx.derived(Planned.class, c -> new Planned()).plans;
+        Plan planned = known.get(name);
         if (planned == null) {
             try {
-                planned = new Read();
-                for (TypedTableReference t : CrossStoreGuard.tables(ProductStatements.resolved(Compiler.queryResolved(
-                        ctx, function)))) {
-                    land(ctx, t.connectedStore(), t.historyOf() != null ? t.historyOf() : t.table(), planned);
+                planned = new Plan(new Read(), ProductStatements.resolved(Compiler.queryResolved(ctx, function)));
+                for (TypedTableReference t : CrossStoreGuard.tables(planned.body())) {
+                    land(ctx, t.connectedStore(), t.historyOf() != null ? t.historyOf() : t.table(), planned.read());
                 }
             } catch (RuntimeException | StackOverflowError refused) {
-                planned = new Read(Set.of(), List.of(), Set.of(), refused.getMessage() != null ? refused.getMessage()
-                        : refused.getClass().getSimpleName());
+                planned = new Plan(new Read(Set.of(), List.of(), Set.of(), refused.getMessage() != null ? refused.getMessage()
+                        : refused.getClass().getSimpleName()), List.of());
             }
             known.putIfAbsent(name, planned);
         }

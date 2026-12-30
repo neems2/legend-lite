@@ -93,13 +93,25 @@ public final class CarrierStrategies extends SqlRewriter {
      * hooks print the engine's flat forms (joinStringsFlat). */
     private final boolean foldLiteralReductions;
 
+    /** How the database labels a name written bare: in one case, where it folds them. */
+    private final java.util.function.UnaryOperator<String> bareLabel;
+
     public CarrierStrategies(Caps caps) {
         this(caps, true);
     }
 
     public CarrierStrategies(Caps caps, boolean foldLiteralReductions) {
+        this(caps, foldLiteralReductions, java.util.function.UnaryOperator.identity());
+    }
+
+    CarrierStrategies(Caps caps, java.util.function.UnaryOperator<String> bareLabel) {
+        this(caps, true, bareLabel);
+    }
+
+    private CarrierStrategies(Caps caps, boolean foldLiteralReductions, java.util.function.UnaryOperator<String> bareLabel) {
         this.caps = caps;
         this.foldLiteralReductions = foldLiteralReductions;
+        this.bareLabel = bareLabel;
     }
 
     @Override
@@ -485,11 +497,16 @@ public final class CarrierStrategies extends SqlRewriter {
      * keys and the dates the sides' own columns, one inequality, no other condition over both -- else null (the
      * correlated MAX).
      */
-    private static com.legend.sql.@com.legend.base.Nullable SqlSource asOfByWindow(
+    private com.legend.sql.@com.legend.base.Nullable SqlSource asOfByWindow(
             com.legend.sql.SqlSource.Join j) {
         com.legend.sql.SqlSource left = j.left();
         com.legend.sql.SqlSource right = j.right();
         if (left instanceof com.legend.sql.SqlSource.Join || right instanceof com.legend.sql.SqlSource.Join) {
+            return null;
+        }
+        // the left's own columns are read bare by whatever stands over the join, and would find the pass's labels in another case
+        if (left.outputs().stream().anyMatch(c -> c.origin() == com.legend.sql.OutputCol.Origin.PHYSICAL
+                && !bareLabel.apply(c.name()).equals(c.name()))) {
             return null;
         }
         String la = left.alias();

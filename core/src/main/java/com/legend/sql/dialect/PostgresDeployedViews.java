@@ -12,6 +12,7 @@ import com.legend.sql.SqlFn;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -64,7 +65,7 @@ final class PostgresDeployedViews extends DeployedViews {
 
     @Override
     public List<RenderedStatement> asked(List<Made> made) {
-        List<Made> functions = made.stream().filter(m -> m.parameters() != null).toList();
+        List<Made> functions = made.stream().filter(m -> m.now() == null && m.parameters() != null).toList();
         List<String> rows = new ArrayList<>();
         for (int i = 0; i < made.size(); i++) {
             Made m = made.get(i);
@@ -85,16 +86,33 @@ final class PostgresDeployedViews extends DeployedViews {
                 + " o.n = m.n AND (m.kind = 'view' OR (m.kind = 'type') = (o.k = 'type'))) AS w WHERE place IS NOT NULL",
                 Wrong.values())));
         if (!functions.isEmpty()) {
-            asked.add(raising(() -> "SELECT CASE WHEN EXISTS (SELECT FROM (SELECT coalesce((SELECT d.defaclacl FROM pg_default_acl"
-                    + " d WHERE d.defaclrole = r.oid AND d.defaclnamespace = 0 AND d.defaclobjtype = 'f'), acldefault('f', r.oid))"
-                    + " AS given FROM pg_roles r WHERE r.rolname = current_user UNION ALL SELECT d.defaclacl FROM pg_default_acl d"
-                    + " JOIN pg_roles r ON r.oid = d.defaclrole JOIN pg_namespace n ON n.oid = d.defaclnamespace WHERE r.rolname ="
-                    + " current_user AND d.defaclobjtype = 'f' AND n.nspname IN (" + listed(functions.stream().map(m ->
-                            held(m.schema()))) + ")) AS d CROSS JOIN LATERAL aclexplode(d.given) AS a WHERE a.grantee = 0) THEN "
-                    + raise(RaiseKind.FUNCTIONS_ARE_EVERYBODYS, functions.stream().map(Made::path).collect(Collectors.joining(
-                            ", "))) + " ELSE NULL END"));
+            asked.add(raising(() -> "SELECT CASE WHEN " + everybodys(functions) + " THEN " + raise(RaiseKind.FUNCTIONS_ARE_EVERYBODYS,
+                    functions.stream().map(Made::path).collect(Collectors.joining(", "))) + " ELSE NULL END"));
         }
         return asked;
+    }
+
+    /** Whether everybody may call each new function of this account's in a schema of {@code functions}. */
+    private String everybodys(List<Made> functions) {
+        return "EXISTS (SELECT FROM (SELECT coalesce((SELECT d.defaclacl FROM pg_default_acl d WHERE d.defaclrole = r.oid AND"
+                + " d.defaclnamespace = 0 AND d.defaclobjtype = 'f'), acldefault('f', r.oid)) AS given FROM pg_roles r WHERE"
+                + " r.rolname = current_user UNION ALL SELECT d.defaclacl FROM pg_default_acl d JOIN pg_roles r ON r.oid ="
+                + " d.defaclrole JOIN pg_namespace n ON n.oid = d.defaclnamespace WHERE r.rolname = current_user AND"
+                + " d.defaclobjtype = 'f' AND n.nspname IN (" + listed(functions.stream().map(m -> held(m.schema()))) + ")) AS d"
+                + " CROSS JOIN LATERAL aclexplode(d.given) AS a WHERE a.grantee = 0)";
+    }
+
+    /** Whether there is no function {@code made}. */
+    private String isNotThere(Made made) {
+        return "to_regprocedure(" + literal(called(made)) + ") IS NULL";
+    }
+
+    @Override
+    String pastSaid(Made past) {
+        return "CASE WHEN " + isNotThere(past) + " THEN " + literal(NONE + "everybody may call each new function of the account"
+                + " that deploys here, so " + heldName(past) + " is not made: an administrator runs ALTER DEFAULT PRIVILEGES FOR"
+                + " ROLE <that account> REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC in this database, once, before the next deploy")
+                + " ELSE " + super.pastSaid(past) + " END";
     }
 
     /** The row of what {@code m} makes, or of {@code itsType}, that of a function's rows: a type has the types that lite gives
@@ -119,21 +137,25 @@ final class PostgresDeployedViews extends DeployedViews {
         return "ARRAY[" + names.map(n -> literal(held(n))).collect(Collectors.joining(", ")) + "]";
     }
 
-    /** {@inheritDoc} A function's name alone is enough here where one has it; its type goes last, since the function returns
-     *  its rows, and one of an earlier form has none. */
+    /** {@inheritDoc} A function's name alone is enough here where one has it, and one that may not be there may take other
+     *  parameters too; its type goes last, since the function returns its rows, and one of an earlier form has none. */
     @Override
-    String dropped(Made made, @Nullable String called) {
-        return "DROP FUNCTION " + (called == null ? named(made) : called) + "; DROP TYPE IF EXISTS " + named(made);
+    String functionDropped(Made made, @Nullable String called, String ifThere) {
+        return "DROP FUNCTION " + ifThere + (called == null || !ifThere.isEmpty() ? named(made) : called) + "; DROP TYPE IF EXISTS "
+                + named(made);
     }
 
+    /** {@inheritDoc} An access point's past is a function that nobody asked for, so where everybody could call it, it is not
+     *  made, and the answer says so ({@link #pastSaid}): the access point is deployed all the same. */
     @Override
     public List<RenderedStatement> making(Made made) {
         return switch (made.text()) {
             case SqlDdl.CreateView view -> List.of(making(view, made), sent("COMMENT ON VIEW " + named(made) + " IS "
                     + literal(view.comment())));
-            case SqlDdl.CreateFunction function -> List.of(making(function, made), sent("COMMENT ON TYPE " + named(made) + " IS "
-                    + literal("The columns of " + heldName(made) + " " + mark(made.path()))), sent("COMMENT ON FUNCTION "
-                            + called(made) + " IS " + literal(function.comment())));
+            case SqlDdl.CreateFunction function -> List.of(sent(block(" more text;", (made.now() == null ? "" : "IF " + isNotThere(
+                    made) + " AND " + everybodys(List.of(made)) + " THEN RETURN; END IF; ") + making(function, made) + "COMMENT ON TYPE "
+                            + named(made) + " IS " + literal("The columns of " + heldName(made) + " " + mark(made.path()))
+                            + "; COMMENT ON FUNCTION " + called(made) + " IS " + literal(function.comment()) + "; ")));
         };
     }
 
@@ -153,15 +175,15 @@ final class PostgresDeployedViews extends DeployedViews {
                                         + " FROM (w.atttypid, w.atttypmod, w.attcollation))") + "; RAISE; "));
     }
 
-    /** The function, its type made or given what it lacks before it. Its body is read once, as it is made, so its tables are
+    /** The statements that make the function, its type made or given what it lacks before it. Its body is read once, as it is made, so its tables are
      *  those found then; it runs with its owner's rights, as a view does, so that a reader needs none on the tables behind
      *  it. */
-    private RenderedStatement making(SqlDdl.CreateFunction function, Made made) {
+    private String making(SqlDdl.CreateFunction function, Made made) {
         AnsiSqlRenderer.KeptText body = dialect.keptText(function.body(), function.parameters(), function.raises());
         // a STABLE one's answer may be read again for the same arguments in a statement; one that draws has another each time
         String drawn = StatementForms.of(function.body()).functions().stream().anyMatch(SqlFn::drawsAfresh) ? "VOLATILE" : "STABLE";
         String type = named(made);
-        return sent(block(" more text;", "IF to_regtype(" + literal(type) + ") IS NULL THEN CREATE TYPE " + type + " AS ("
+        return "IF to_regtype(" + literal(type) + ") IS NULL THEN CREATE TYPE " + type + " AS ("
                 + function.returns().stream().map(c -> dialect.storedName(c.name(), false) + " " + dialect.argumentType(c.type()))
                         .collect(Collectors.joining(", ")) + "); END IF; SELECT string_agg('ADD ATTRIBUTE ' || quote_ident(c.n) ||"
                 + " ' ' || c.t, ', ' ORDER BY c.i) INTO more FROM unnest(" + names(function.answers().stream()) + ", "
@@ -170,7 +192,7 @@ final class PostgresDeployedViews extends DeployedViews {
                 + ordered(made) + "EXECUTE " + literal("CREATE OR REPLACE FUNCTION " + named(made) + "(" + function.parameters()
                         .stream().map(p -> ((Postgres) dialect).headed(p.name()) + " " + dialect.argumentType(p.type())).collect(
                                 Collectors.joining(", ")) + ") RETURNS SETOF " + type + " LANGUAGE sql " + drawn
-                        + " SECURITY DEFINER BEGIN ATOMIC ") + " || " + inTheirOrder(body) + " || '; END'; "));
+                        + " SECURITY DEFINER BEGIN ATOMIC ") + " || " + inTheirOrder(body) + " || '; END'; ";
     }
 
     /** The columns of what there is of {@code made}, one of the name {@code c.n}. */
@@ -203,9 +225,9 @@ final class PostgresDeployedViews extends DeployedViews {
     }
 
     @Override
-    public String answer(List<Made> made, List<Unmade> unmade, List<Behind> behind, List<String> schemas,
-            List<SqlDdl.CreateTable> tables) {
-        List<String> rows = known(made, unmade, behind, c -> c);
+    public String answer(List<Made> made, Map<String, String> noPast, List<Unmade> unmade, List<Behind> behind,
+            List<String> schemas, List<SqlDdl.CreateTable> tables) {
+        List<String> rows = known(made, noPast, unmade, behind, c -> c);
         String path = "substring(o.c from " + MARKED + ")";
         // a function's type goes with it
         rows.add(row(rows.size(), path, "o.s || '.' || o.n", "'left over ' || o.k", c -> c) + " FROM " + HELD
@@ -216,7 +238,6 @@ final class PostgresDeployedViews extends DeployedViews {
                 + " pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r', 'p') AND n.nspname IN (" + listed(
                         Stream.concat(schemas.stream().map(this::held), tables.stream().map(this::heldSchema)))
                 + ") AND n.nspname || '.' || c.relname NOT IN (" + listed(tables.stream().map(this::heldName)) + ")");
-        return "SELECT a." + ANSWER.get(0) + ", a." + ANSWER.get(1) + ", a." + ANSWER.get(2) + " FROM ("
-                + String.join(" UNION ALL ", rows) + ") AS a ORDER BY a.ord, a." + ANSWER.get(1);
+        return answered(rows, c -> c);
     }
 }

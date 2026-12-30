@@ -103,7 +103,7 @@ class AccessPointPlannerTest {
 
     private static String made(String history, String begins) {
         List<String> made = statements(AccessPointPlanner.deploy(model(history, POINTS), "t::On")).stream().filter(s ->
-                s.contains(begins)).toList();
+                s.contains(begins) && !s.contains(".at_as_of")).toList();
         assertEquals(1, made.size(), begins);
         return made.getFirst();
     }
@@ -481,6 +481,58 @@ class AccessPointPlannerTest {
     private static final java.util.regex.Pattern READS_TRADES = java.util.regex.Pattern.compile(
             "(?i)\\b(FROM|JOIN|INTO|UPDATE|USING) (\\S+\\.)?[\"`]?TRADE\\b");
 
+    /** A page offers the past of an access point where a deploy makes one, asked for the same dates, and one access point that
+     *  a deploy refuses costs no other its place in the list. */
+    @Test
+    void aPageOffersThePastThatADeployMakes() {
+        String now = "LH(|#I{t::Trades.TRADE}#->latest()->select(~[ID, QTY])), ";
+        // 62 bytes long, which every database here keeps
+        String longest = "a_name_that_leaves_no_room_for_what_is_put_after_it_in_here_as";
+        String points = "now: " + now + "kept: " + now + "kept_as_of: " + now + longest + ": " + now
+                + "asked: LH(KNOWN_AT: Integer[1]|#I{t::Trades.TRADE}#->latest()->filter(t|$t.ID > $KNOWN_AT)),"
+                + " on: LH(true_on: Integer[1]|#I{t::Trades.TRADE}#->latest()->filter(t|$t.ID > $true_on)),"
+                + " todays: LH(|#I{t::Trades.TRADE}#->latest()->filter(t|$t.DAY == today())), months: LH("
+                + "|#I{t::Trades.TRADE}#->latest()->filter(t|$t.DAY >= firstDayOfThisMonth()))";
+        List<String> known = List.of("known_at");
+        for (String history : List.of(FILE, SERVER, ACCOUNT)) {
+            ModelContext ctx = model(history, points);
+            Map<String, List<String>> offered = offered(ctx);
+            Map<String, List<String>> made = new java.util.LinkedHashMap<>(Map.of("now", known, "kept_as_of", known, "on", known));
+            if (!history.equals(SERVER)) {
+                made.put(longest, known);
+            }
+            assertEquals(made, offered, history);
+            String answer = statements(AccessPointPlanner.deploy(ctx, "t::On")).getLast().replace("\"", "");
+            for (String id : List.of("now", "kept", "kept_as_of", longest, "asked", "on", "todays", "months")) {
+                assertEquals(offered.containsKey(id), java.util.regex.Pattern.compile("'t::Desk\\." + id + "' AS access_point, '[^']*' AS name,"
+                        + " '[a-z]*' AS kind, (CASE WHEN to_regprocedure|'(?!none: ))").matcher(answer).find(), id + " in " + answer);
+            }
+        }
+        String refused = ", twice: LH(|#I{t::Trades.TRADE}#->latest()->select(~[ID, QTY])->extend(~id: t|1)), later: LH(|"
+                + "#I{t::Trades.TRADE}#->latest()->filter(t|$t.SEEN < %2026-11-10)), many: LH(|#I{t::Trades.TRADE}#->latest()->size())";
+        ModelContext some = model(SERVER, "now: " + now.substring(0, now.length() - 2) + refused);
+        assertThrows(RuntimeException.class, () -> AccessPointPlanner.deploy(some, "t::On"));
+        // what the database's text of one is refused for is told to who opens it, the access point as its past
+        assertEquals(Map.of("now", known, "twice", known, "later", known, "many", known), offered(some));
+        for (String opened : List.of("twice", "later", "many")) {
+            for (String form : List.of("}#", "_as_of(%latest)}#")) {
+                assertThrows(RuntimeException.class, () -> Compiler.query(some, "|#P{t::Desk." + opened + form).plan("t::On"), opened);
+            }
+        }
+    }
+
+    /** The dates that a page may ask each access point as of on the deployment {@code t::On}, of those that have a past. */
+    private static Map<String, List<String>> offered(ModelContext ctx) {
+        Map<String, List<String>> offered = new java.util.LinkedHashMap<>();
+        for (DeploymentPlanner.Table t : DeploymentPlanner.tables(ctx)) {
+            List<String> dates = t.asOf().get("t::On");
+            if (dates != null) {
+                offered.put(t.name(), dates);
+            }
+        }
+        return offered;
+    }
+
     /** The plan holds what is deployed to the model before it makes any schema, view or function, holds each again once all
      *  are made, and answers last: what is made, what is left out, and what an earlier deploy left that the model no longer
      *  has. */
@@ -495,19 +547,22 @@ class AccessPointPlannerTest {
         says(sent.get(schema - 1), "THEN error(", "'t__Desk.trades', 'view', '(access point t::Desk.trades, deployed by"
                 + " legend-lite)', CAST(NULL AS VARCHAR[]), ['ID', 'VENUE', 'DAY', 'TODAY', 'NOW', 'MONDAY']",
                 "'t__Desk.at', 'function', '(access point t::Desk.at, deployed by legend-lite)', ['VENUE', 'since', 'n', 'from'],"
-                        + " ['ID', 'SHARE']");
+                        + " ['ID', 'SHARE']", "'t__Desk.at_as_of', 'function', '(access point t::Desk.at_as_of, deployed by legend-lite)',"
+                                + " ['VENUE', 'since', 'n', 'from', 'known_at'], ['ID', 'SHARE']");
         saysNo(sent.get(schema - 1), "gone");
         List<String> begins = List.of("CREATE OR REPLACE VIEW t__Desk.trades ", "COMMENT ON VIEW t__Desk.trades IS",
                 "CREATE OR REPLACE MACRO t__Desk.\"at\"", "COMMENT ON MACRO TABLE t__Desk.\"at\" IS",
+                "CREATE OR REPLACE MACRO t__Desk.at_as_of(", "COMMENT ON MACRO TABLE t__Desk.at_as_of IS",
                 "SET VARIABLE legend_lite_asking", "SET VARIABLE legend_lite_after", "SELECT CASE f.which ");
         assertEquals(schema + 2 + begins.size(), sent.size(), sent.toString());
         for (int i = 0; i < begins.size(); i++) {
             assertTrue(sent.get(schema + 1 + i).startsWith(begins.get(i)), begins.get(i) + " in: " + sent.get(schema + 1 + i));
         }
-        says(sent.getLast(), "SELECT 0 AS ord, 't::Desk.trades' AS access_point, 't__Desk.trades' AS name, 'view' AS kind",
-                "SELECT 1 AS ord, 't::Desk.at' AS access_point, 't__Desk.at' AS name, 'function' AS kind",
-                "SELECT 2 AS ord, 't::Desk.gone' AS access_point, NULL AS name, 'left out: its target is Deephaven' AS kind",
-                "'left over ' || o.k", "NOT IN ('t::Desk.trades', 't::Desk.at')");
+        says(sent.getLast(), "SELECT 0 AS ord, 't::Desk.trades' AS access_point, 't__Desk.trades' AS name, 'view' AS kind, 'none: its query"
+                + " asks for today''s date or the time, and those are of the reading, not of a time before it' AS past",
+                "SELECT 1 AS ord, 't::Desk.at' AS access_point, 't__Desk.at' AS name, 'function' AS kind, 't__Desk.at_as_of' AS past",
+                "SELECT 2 AS ord, 't::Desk.gone' AS access_point, NULL AS name, 'left out: its target is Deephaven' AS kind, NULL AS past",
+                "'left over ' || o.k", "NOT IN ('t::Desk.trades', 't::Desk.at', 't::Desk.at_as_of')");
     }
 
     /** A deployment's query runs on its live target where it has one; its access points are deployed where its history
@@ -553,7 +608,8 @@ class AccessPointPlannerTest {
             List<String> sent = new java.util.ArrayList<>(plan.first().stream().map(e -> e.sql().statement()).toList());
             sent.addAll(statements(ExecutionPlan.writing(List.of(), plan)));
             for (String s : sent) {
-                assertFalse(ACCESS.matcher(s).find(), on + ": " + s);
+                // why no past is made is told in words, an administrator's statement among them
+                assertFalse(ACCESS.matcher(s.replaceAll("'none: [^']*'", "NULL")).find(), on + ": " + s);
                 assertFalse(DROPS.matcher(s).find(), on + ": " + s);
             }
         }
@@ -586,7 +642,7 @@ class AccessPointPlannerTest {
                 "deploys: [ t::Trades ]; history: t::History keep [ appended: all, milestoned: versions ];"), "t::On"));
         says(String.join("\n", alone), "CREATE TABLE IF NOT EXISTS `TRADE`");
         assertTrue(alone.getLast().startsWith("SELECT `r`.`access_point` AS `access_point`, `r`.`name` AS `name`, `r`.`kind` AS"
-                + " `kind`\nFROM "), alone.getLast());
+                + " `kind`, `r`.`past` AS `past`\nFROM "), alone.getLast());
     }
 
     /** A read of the product says by which of its database's codes it is told that the product is not there, or may not be
@@ -598,7 +654,7 @@ class AccessPointPlannerTest {
                 points), "|#P{t::Desk." + point + "}#").plan("t::On").plan().answerSql().sites().stream().map(
                         com.legend.executionplan.ExecutionPlan.Site::codes).toList();
         assertEquals(List.of(List.of("2003", "90105"), List.of("904")), codes.apply(ACCOUNT, "all"));
-        assertEquals(List.of(List.of("2143"), List.of("904")), codes.apply(ACCOUNT, "p(1)"));
+        assertEquals(List.of(List.of("2143"), List.of("904", "1044")), codes.apply(ACCOUNT, "p(1)"));
         assertEquals(List.of(List.of("42P01", "42703"), List.of("42501")), codes.apply(SERVER, "all"));
         assertEquals(List.of(List.of("42883", "3F000", "42703"), List.of("42501")), codes.apply(SERVER, "p(1)"));
         // DuckDB tells no code, so by how its words begin, where lite reads the deployment's own tables

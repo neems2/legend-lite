@@ -247,16 +247,17 @@ public enum ErrorKind implements ErrorCode {
             + " made (%1$s): an administrator runs ALTER DEFAULT PRIVILEGES FOR ROLE <that account> REVOKE EXECUTE ON"
             + " FUNCTIONS FROM PUBLIC in this database, once")),
     /** [the access points and their names in the database, the deployment, the database's words]: lite's own. */
-    PRODUCT_NOT_DEPLOYED(Form.of(3, "%1$s is not there as this model has it: deploy %2$s first. The database says: %3$s")),
+    PRODUCT_NOT_DEPLOYED(Form.of(3, "%1$s is not there as this model has it: deploy %2$s first, and read what its answer says"
+            + " of it. The database says: %3$s")),
     /** As {@link #PRODUCT_NOT_DEPLOYED}'s. */
     PRODUCT_NOT_ALLOWED(Form.of(3, "this account may not read %1$s: ask for access to it. The database says: %3$s")),
     /** As {@link #PRODUCT_NOT_DEPLOYED}'s. */
     PRODUCT_NOT_FOUND(Form.of(3, "%1$s is not there as this model has it, or this account may not read it: deploy %2$s"
-            + " first, or ask for access to it. The database says: %3$s")),
+            + " first, and read what its answer says of it, or ask for access to it. The database says: %3$s")),
     /** As {@link #PRODUCT_NOT_DEPLOYED}'s. */
     PRODUCT_AMONG_OTHERS(Form.of(3, "the database refused a statement that reads %1$s and something else: one of them is not"
-            + " there as this model has it (deploy %2$s first), or this account may not use it (ask for access to it). The database"
-            + " says: %3$s")),
+            + " there as this model has it (deploy %2$s first, and read what its answer says of it), or this account may not use it"
+            + " (ask for access to it). The database says: %3$s")),
     /** [the access points]: lite's own. */
     READER_UNKNOWN(Form.of(1, "the database tells a view no user here, so an access point that asks who reads it would"
             + " answer nobody's rows (%1$s): none is deployed")),

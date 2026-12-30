@@ -1,0 +1,256 @@
+A class over a data product that reads ordinary tables of a database answers as over the tables: whichever step is
+between, on a business date that the table declares, through a link, and where a JSON column is followed through the
+product. So does a query of classes that reads a product beside them: in a derived property, a filter, a column, and
+what a class mapped in Pure works out.
+@@seed dated
+T|AAA|100|2026-11-01|2026-11-15
+T|AAA|120|2026-11-15|9999-12-31
+T|BBB|11|2026-11-01|9999-12-31
+T|CCC|7|2026-11-01|2026-11-10
+U|AAA|Apple
+U|BBB|Bolt
+U|DDD|Dart
+@@model dated
+###DataProduct
+DataProduct t::Book { accessPoints: [ all [
+  held: LH(|#>{t::DB.T}#),
+  numbers: LH(|#>{t::DB.T}#->select(~[ID, QTY])),
+  names: LH(|#>{t::DB.U}#)
+] ] }
+###Pure
+Class <<temporal.businesstemporal>> t::Held { id: String[1]; qty: Integer[0..1]; }
+Class <<temporal.businesstemporal>> t::Numbers { id: String[1]; qty: Integer[0..1]; }
+Class <<temporal.businesstemporal>> t::Selected { id: String[1]; qty: Integer[0..1]; }
+Class <<temporal.businesstemporal>> t::Large { id: String[1]; qty: Integer[0..1]; }
+Class <<temporal.businesstemporal>> t::Distinct { id: String[1]; qty: Integer[0..1]; }
+Class <<temporal.businesstemporal>> t::Summed { id: String[1]; qty: Integer[0..1]; }
+Class t::Name { id: String[1]; name: String[1]; }
+Association t::NameHeld { name: t::Name[0..1]; held: t::Held[*]; }
+Association t::NameSelected { named: t::Name[0..1]; selected: t::Selected[*]; }
+function t::held(): meta::pure::metamodel::relation::Relation<Any>[1] { #P{t::Book.held}# }
+function t::numbers(): meta::pure::metamodel::relation::Relation<Any>[1] { #P{t::Book.numbers}# }
+function t::selected(): meta::pure::metamodel::relation::Relation<Any>[1] { #P{t::Book.held}#->select(~[ID, QTY]) }
+function t::large(): meta::pure::metamodel::relation::Relation<Any>[1] { #P{t::Book.held}#->filter(r|$r.QTY > 50)->select(~[ID, QTY]) }
+function t::distinct(): meta::pure::metamodel::relation::Relation<Any>[1] { #P{t::Book.held}#->select(~[ID, QTY])->distinct() }
+function t::summed(): meta::pure::metamodel::relation::Relation<Any>[1] { #P{t::Book.held}#->groupBy(~[ID], ~[QTY: r|$r.QTY : y|$y->sum()]) }
+function t::names(): meta::pure::metamodel::relation::Relation<Any>[1] { #P{t::Book.names}# }
+###Relational
+Database t::DB
+(
+  Table T ( milestoning ( business(BUS_FROM = BFROM, BUS_THRU = BTHRU) ) ID VARCHAR(10), QTY INTEGER, BFROM DATE, BTHRU DATE )
+  Table U ( ID VARCHAR(10) PRIMARY KEY, NAME VARCHAR(10) )
+)
+###Mapping
+Mapping t::M
+(
+  *t::Held: Relation { ~func t::held():Relation<Any>[1] id: ID, qty: QTY }
+  *t::Numbers: Relation { ~func t::numbers():Relation<Any>[1] id: ID, qty: QTY }
+  *t::Selected: Relation { ~func t::selected():Relation<Any>[1] id: ID, qty: QTY }
+  *t::Large: Relation { ~func t::large():Relation<Any>[1] id: ID, qty: QTY }
+  *t::Distinct: Relation { ~func t::distinct():Relation<Any>[1] id: ID, qty: QTY }
+  *t::Summed: Relation { ~func t::summed():Relation<Any>[1] id: ID, qty: QTY }
+  *t::Name: Relation { ~func t::names():Relation<Any>[1] id: ID, name: NAME }
+  t::NameHeld: XStore { held[t_Name, t_Held]: $this.id == $that.id, name[t_Held, t_Name]: $this.id == $that.id }
+  t::NameSelected: XStore { selected[t_Name, t_Selected]: $this.id == $that.id, named[t_Selected, t_Name]: $this.id == $that.id }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q dated whole t::RT
+t::Held.all(%2026-11-25)->project([x|$x.id, x|$x.qty],['a','b'])
+@@a
+[AAA, 120]
+[BBB, 11]
+@@q dated earlier t::RT
+t::Held.all(%2026-11-05)->project([x|$x.id, x|$x.qty],['a','b'])
+@@a
+[AAA, 100]
+[BBB, 11]
+[CCC, 7]
+@@q dated every_version t::RT
+t::Selected.allVersions()->project([x|$x.id, x|$x.qty],['a','b'])
+@@a
+[AAA, 100]
+[AAA, 120]
+[BBB, 11]
+[CCC, 7]
+@@q dated selected_by_the_product t::RT
+t::Numbers.all(%2026-11-25)->project([x|$x.id, x|$x.qty],['a','b'])
+@@a
+[AAA, 120]
+[BBB, 11]
+@@q dated selected t::RT
+t::Selected.all(%2026-11-25)->project([x|$x.id, x|$x.qty],['a','b'])
+@@a
+[AAA, 120]
+[BBB, 11]
+@@q dated filtered t::RT
+t::Large.all(%2026-11-05)->project([x|$x.id, x|$x.qty],['a','b'])
+@@a
+[AAA, 100]
+@@q dated distinct t::RT
+t::Distinct.all(%2026-11-25)->project([x|$x.id, x|$x.qty],['a','b'])
+@@a
+[AAA, 120]
+[BBB, 11]
+@@q dated grouped t::RT
+t::Summed.all(%2026-11-25)->project([x|$x.id, x|$x.qty],['a','b'])
+@@a
+[AAA, 120]
+[BBB, 11]
+@@q dated linked t::RT
+t::Name.all()->project([x|$x.name, x|$x.held(%2026-11-25).qty],['a','b'])
+@@a
+[Apple, 120]
+[Bolt, 11]
+[Dart, null]
+@@q dated linked_after_a_select t::RT
+t::Name.all()->project([x|$x.name, x|$x.selected(%2026-11-05).qty],['a','b'])
+@@a
+[Apple, 100]
+[Bolt, 11]
+[Dart, null]
+@@q dated linked_back t::RT
+t::Selected.all(%2026-11-05)->project([x|$x.id, x|$x.named.name],['a','b'])
+@@a
+[AAA, Apple]
+[BBB, Bolt]
+[CCC, null]
+@@q dated with_a_link t::RT
+t::Name.all()->filter(x|$x.selected(%2026-11-25)->exists(y|$y.qty > 100))->project([x|$x.name],['a'])
+@@a
+[Apple]
+@@q dated every_linked t::RT
+t::Name.all()->project([x|$x.name, x|$x.selectedAllVersions.qty],['a','b'])
+@@a
+[Apple, 100]
+[Apple, 120]
+[Bolt, 11]
+[Dart, null]
+@@seed plain
+T|AAA|100
+T|AAA|120
+T|BBB|11
+U|AAA|Apple
+U|BBB|Bolt
+U|DDD|Dart
+@@model plain
+###DataProduct
+DataProduct t::Book { accessPoints: [ all [
+  amounts: LH(|#>{t::DB.T}#),
+  names: LH(|#>{t::DB.U}#),
+  in_order: LH(|#>{t::DB.U}#->sort(~ID->descending()))
+] ] }
+###Pure
+Class t::Name { id: String[1]; name: String[1];
+  names() { #P{t::Book.names}#->size() }: Integer[1];
+  amounts() { #P{t::Book.amounts}#->filter(r|$r.ID == $this.id)->size() }: Integer[1]; }
+Class t::Upper { id: String[1]; name: String[1]; n: Integer[1]; }
+Class t::Either { id: String[1]; name: String[1]; }
+function t::names(): meta::pure::metamodel::relation::Relation<Any>[1] { #P{t::Book.names}# }
+###Relational
+Database t::DB ( Table T ( ID VARCHAR(10), QTY INTEGER ) Table U ( ID VARCHAR(10) PRIMARY KEY, NAME VARCHAR(10) ) )
+###Mapping
+Mapping t::M
+(
+  *t::Name: Relation { ~func t::names():Relation<Any>[1] id: ID, name: NAME }
+  *t::Upper: Pure { ~src t::Name id: $src.id, name: $src.name->toUpper(), n: #P{t::Book.amounts}#->size() }
+  *t::Either: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(one, two) }
+  t::Either[one]: Relation { ~func t::names():Relation<Any>[1] id: ID, name: NAME }
+  t::Either[two]: Relation { ~func t::names():Relation<Any>[1] id: ID, name: NAME }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q plain beside_a_class t::RT
+t::Name.all()->project(~[a: x|$x.id, n: x|#P{t::Book.names}#->size()])
+@@a
+[AAA, 3]
+[BBB, 3]
+[DDD, 3]
+@@q plain in_a_filter t::RT
+t::Name.all()->filter(x|#P{t::Book.amounts}#->filter(r|$r.ID == $x.id)->size() > 1)->project(~[a: x|$x.id])
+@@a
+[AAA]
+@@q plain is_among t::RT
+t::Name.all()->filter(x|#P{t::Book.amounts}#->exists(r|$r.ID == $x.id))->project(~[a: x|$x.id])
+@@a
+[AAA]
+[BBB]
+@@q plain derived t::RT
+t::Name.all()->project([x|$x.id, x|$x.names(), x|$x.amounts()],['a','b','c'])
+@@a
+[AAA, 3, 2]
+[BBB, 3, 1]
+[DDD, 3, 0]
+@@q plain derived_in_a_graph t::RT
+t::Name.all()->filter(x|$x.id == 'AAA')->graphFetch(#{t::Name{id, names()}}#)->serialize(#{t::Name{id, names()}}#)
+@@a
+[{"id":"AAA","names()":3}]
+@@q plain mapped_in_pure t::RT
+t::Upper.all()->filter(x|$x.name != 'BOLT')->project([x|$x.id, x|$x.name, x|$x.n],['a','b','c'])
+@@a
+[AAA, APPLE, 3]
+[DDD, DART, 3]
+@@q plain union t::RT
+t::Either.all()->filter(x|$x.id == 'AAA')->project([x|$x.id, x|$x.name],['a','b'])
+@@a
+[AAA, Apple]
+[AAA, Apple]
+@@q plain of_two_products t::RT
+#P{t::Book.names}#->join(#P{t::Book.amounts}#->rename(~ID, ~I2), JoinKind.LEFT, {a, b|$a.ID == $b.I2})->groupBy(~[NAME], ~[n: r|$r.QTY : y|$y->sum()])
+@@a
+[Apple, 220]
+[Bolt, 11]
+[Dart, null]
+@@q plain first_in_its_order t::RT
+#P{t::Book.in_order}#->limit(1)->select(~[ID])
+@@a
+[DDD]
+@@seed json
+D|1|{"id":1,"first":"Ann","tags":["x","y"],"firm":{"name":"Acme","sites":["p","q"]}}
+D|2|{"id":2,"first":"Bob","tags":[],"firm":{"name":"Bolt","sites":["r"]}}
+@@model json
+###DataProduct
+DataProduct t::Book { accessPoints: [ all [ docs: LH(|#>{t::DB.D}#) ] ] }
+###Pure
+Class s::Person { id: Integer[1]; first: String[1]; tags: String[*]; }
+Class s::Firm { name: String[1]; sites: String[*]; }
+Class s::Row { id: Integer[1]; doc: s::Person[0..1]; firm: s::Firm[0..1]; }
+function s::rows(): meta::pure::metamodel::relation::Relation<Any>[1] { #P{t::Book.docs}# }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table D (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *s::Row: Relation { ~func s::rows():Relation<Any>[1] id: $src.ID->toOne(), doc: Binding s::Json : $src.DOC->toOne(), firm: Binding s::Json : $src.DOC->toOne()->get('firm') }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q json one_value t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.first, x|$x.firm.name],['a','b','c'])
+@@a
+[1, Ann, Acme]
+[2, Bob, Bolt]
+@@q json a_list t::RT
+s::Row.all()->project([x|$x.id, x|$x.doc.tags],['a','b'])
+@@a
+[1, x]
+[1, y]
+[2, null]
+@@q json a_list_of_what_a_line_computes t::RT
+s::Row.all()->project([x|$x.id, x|$x.firm.sites],['a','b'])
+@@a
+[1, p]
+[1, q]
+[2, r]
+@@q json with_a_value t::RT
+s::Row.all()->filter(x|$x.firm.sites->exists(y|$y == 'r'))->project([x|$x.id],['a'])
+@@a
+[2]

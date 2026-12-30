@@ -89,7 +89,7 @@ class OnSnowflake(test_deployment.OnAFile):
         refreshed = StandIn([("BY_SYMBOL", 1, False, 2, 2, 0, 0, "feed::Trades 1")])
         ll.refresh(self.model(), DEPLOYMENT, "feed::Views", opens=lambda: refreshed)
         self.assertEqual(refreshed.sent, self.texts({"refresh": {"ingest": "feed::Views"}}))
-        deployed = StandIn([("feed::desk.trades", "FEED__DESK.TRADES", "view")])
+        deployed = StandIn([("feed::desk.trades", "FEED__DESK.TRADES", "view", "FEED__DESK.TRADES_AS_OF")])
         ll.deploy(self.model(), DEPLOYMENT, opens=lambda: deployed)
         self.assertEqual(deployed.sent, self.texts({"deploy": {}}))
 

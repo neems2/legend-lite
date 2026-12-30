@@ -978,12 +978,14 @@
             [
               "feed::desk.trades",
               "feed__desk.trades",
-              "view"
+              "view",
+              "feed__desk.trades_as_of"
             ],
             [
               "feed::desk.trades_of",
               "feed__desk.trades_of",
-              "function"
+              "function",
+              "feed__desk.trades_of_as_of"
             ]
           ],
           "tables": [
@@ -4286,12 +4288,14 @@
             [
               "feed::desk.trades",
               "feed__desk.trades",
-              "view"
+              "view",
+              "feed__desk.trades_as_of"
             ],
             [
               "feed::desk.trades_of",
               "feed__desk.trades_of",
-              "function"
+              "function",
+              "feed__desk.trades_of_as_of"
             ]
           ],
           "tables": [
@@ -4364,12 +4368,14 @@
             [
               "feed::desk.trades",
               "feed__desk.trades",
-              "view"
+              "view",
+              "feed__desk.trades_as_of"
             ],
             [
               "feed::desk.trades_of",
               "feed__desk.trades_of",
-              "function"
+              "function",
+              "feed__desk.trades_of_as_of"
             ]
           ],
           "tables": [

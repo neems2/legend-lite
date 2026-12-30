@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -22,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** {@link DeployedAccessPoints} on a Postgres server. A reader signs in as the server's own account, or as a role the
  *  test makes. */
-class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
+class DeployedAccessPointsPostgresTest extends DeployedAccessPointsPast {
 
     private final List<Sessions.Session> databases = new ArrayList<>();
     private final Map<String, String> names = new HashMap<>();
@@ -31,6 +32,11 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
     @Override
     DatabaseType type() {
         return DatabaseType.Postgres;
+    }
+
+    @Override
+    String noRoomForThePastOf(String id) {
+        return "its name, " + id + "_as_of, would be longer than Postgres keeps (63 bytes)";
     }
 
     /** The connection names no user, so its driver signs in as the account this test runs as: the server's own, which
@@ -173,7 +179,8 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
         // taken away as a refusal says, it is its readers' no more until they are given it again
         Project less = new Project(database, "trades: LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID]))");
         String said = String.valueOf(assertThrows(com.legend.error.DataError.class, less::deploy).getMessage());
-        assertEquals("DROP VIEW t__desk.trades", droppedBy(said));
+        assertEquals("DROP VIEW t__desk.trades; DROP FUNCTION IF EXISTS t__desk.trades_as_of; DROP TYPE IF EXISTS"
+                + " t__desk.trades_as_of", droppedBy(said));
         p.change(droppedBy(said));
         less.deploy();
         refused("permission denied for view trades", () -> read(p, reader, UTC, its));
@@ -182,7 +189,8 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
     }
 
     /** Where everybody may call each function an account makes, a deploy that has one makes nothing and says what an
-     *  administrator does; one of views alone is as ever. */
+     *  administrator does; one of views alone is as ever, but for its past, which nobody is given, and the answer says why. Once
+     *  the administrator has done it, the next deploy makes that too, and one there already grows whatever is said later. */
     @Test
     void whereEverybodyMayCallAFunctionNoneIsMade() throws Exception {
         Db database = database();
@@ -198,8 +206,29 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
                     + " FUNCTIONS FROM PUBLIC in this database, once", p::deploy);
             refused("does not exist", () -> read(p, UTC, "SELECT ID FROM " + p.deployed("trades")));
         }
-        assertEquals(1, new Project(database, "trades: LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID]))").deploy().size());
-        p.change("DROP SCHEMA t__desk CASCADE");
+        Project views = new Project(database, "one: LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID]))");
+        views.load(TRADES);
+        assertEquals(List.of(("t::Desk.one,t__desk.one,view,\"none: everybody may call each new function of the account that deploys"
+                + " here, so t__desk.one_as_of is not made: an administrator runs ALTER DEFAULT PRIVILEGES FOR ROLE <that account>"
+                + " REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC in this database, once, before the next deploy\"").toLowerCase(Locale.ROOT)),
+                views.deploy());
+        assertEquals(List.of("1", "2", "3"), views.read(UTC, "ID", p.deployed("one")));
+        assertEquals(List.of("0"), read(p, UTC, "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE"
+                + " n.nspname = 't__desk'"));
+        String asked = "|#P{t::Desk.one_as_of(%latest)}#";
+        refused("t::Desk.one_as_of (t__desk.one_as_of(TIMESTAMP)) is not there as this model has it: deploy t::On first,"
+                + " and read what its answer says of it. The database says: ERROR: function t__desk.one_as_of(timestamp"
+                + " without time zone) does not exist", () -> views.query(asked));
+        p.change("ALTER DEFAULT PRIVILEGES IN SCHEMA t__desk REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC");
+        assertEquals(views.lines(dated("one", "view")), views.deploy());
+        assertEquals(3, views.query(asked).size());
+        p.change(opened.getFirst().getFirst());
+        Project more = new Project(database, "one: LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID, VENUE]))");
+        assertEquals(views.lines(dated("one", "view")), more.deploy());
+        assertEquals(List.of("1,XLON", "2,XNYS", "3,"), inOrder(more.query("|#P{t::Desk.one_as_of(%latest)}#")));
+        assertEquals(List.of("0"), read(p, UTC, "SELECT count(*) FROM pg_proc p CROSS JOIN aclexplode(coalesce(p.proacl, acldefault("
+                + "'f', p.proowner))) a WHERE p.proname = 'one_as_of' AND a.grantee = 0"));
+        p.change("DROP SCHEMA t__desk CASCADE", revoke);
         assertEquals(p.lines(FIRST_SAID), p.deploy());
     }
 
@@ -213,7 +242,7 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
                 + "->select(~[ID, VENUE]))");
         p.load(TRADES);
         p.change("CREATE SCHEMA t__desk");
-        String every = "DROP FUNCTION IF EXISTS t__desk.one, t__desk.two";
+        String every = "DROP FUNCTION IF EXISTS t__desk.one, t__desk.one_as_of, t__desk.two, t__desk.two_as_of";
         // one of them and then both, the second of other parameters than the model's
         for (String its : List.of("two(n BIGINT, m BIGINT) RETURNS TABLE(id BIGINT, venue VARCHAR)", "one(n BIGINT) RETURNS TABLE(id BIGINT)")) {
             String name = its.substring(0, 3);
@@ -233,6 +262,15 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
         p.change(every);
         p.deploy();
         assertEquals(List.of("1", "2"), p.read(UTC, "ID", p.deployed("two") + "(2)"));
+        // what gives the past of one is held to the same, and goes by the same statement
+        p.change("DROP FUNCTION t__desk.two_as_of", "CREATE FUNCTION t__desk.two_as_of(n BIGINT, known_at TIMESTAMP) RETURNS"
+                + " TABLE(id BIGINT, venue VARCHAR) LANGUAGE sql BEGIN ATOMIC SELECT 7, 'x'; END", "COMMENT ON FUNCTION"
+                        + " t__desk.two_as_of IS '(access point t::Desk.two_as_of, deployed by legend-lite)'");
+        refused("the access point t::Desk.two is deployed as t__desk.two_as_of by an earlier legend-lite, in a form that the database"
+                + " turns into no other: have " + every + " run", p::deploy);
+        p.change(every);
+        p.deploy();
+        assertEquals(List.of("1", "2"), p.read(UTC, "ID", p.deployed("two_as_of") + "(2, " + NOW + ")"));
     }
 
     /** One that an earlier lite made, where the model has a view of its name now, is taken away by what the refusal says, run as
@@ -244,9 +282,10 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
         p.change("CREATE SCHEMA t__desk", "CREATE FUNCTION t__desk.one(n BIGINT) RETURNS TABLE(id BIGINT) LANGUAGE sql BEGIN ATOMIC"
                 + " SELECT 7; END", "COMMENT ON FUNCTION t__desk.one IS '(access point t::Desk.one, deployed by legend-lite)'");
         String said = String.valueOf(assertThrows(com.legend.error.DataError.class, p::deploy).getMessage());
-        assertEquals("DROP FUNCTION t__desk.one; DROP TYPE IF EXISTS t__desk.one", droppedBy(said));
+        assertEquals("DROP FUNCTION t__desk.one; DROP TYPE IF EXISTS t__desk.one; DROP FUNCTION IF EXISTS t__desk.one_as_of; DROP"
+                + " TYPE IF EXISTS t__desk.one_as_of", droppedBy(said));
         p.change(droppedBy(said));
-        assertEquals(List.of("t::desk.one,t__desk.one,view"), p.deploy());
+        assertEquals(p.lines(dated("one", "view")), p.deploy());
         assertEquals(List.of("1", "2", "3"), p.read(UTC, "ID", p.deployed("one")));
     }
 
@@ -269,11 +308,12 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
         p.deploy();
         assertEquals(List.of("one"), read(p, UTC, "SELECT table_name FROM information_schema.tables WHERE table_schema = 't__desk'"));
         Project fewer = new Project(database, one);
-        assertEquals(List.of("t::desk.one,t__desk.one,view", "t::desk.at,t__desk.at,left over function"), fewer.deploy());
+        String past = "t::desk.at_as_of,t__desk.at_as_of,left over function,";
+        assertEquals(p.lines(dated("one", "view"), "t::desk.at,t__desk.at,left over function,", past), fewer.deploy());
         p.change("DROP FUNCTION t__desk.at");
-        assertEquals(List.of("t::desk.one,t__desk.one,view", "t::desk.at,t__desk.at,left over type"), fewer.deploy());
-        p.change("DROP TYPE t__desk.at");
-        assertEquals(List.of("t::desk.one,t__desk.one,view"), fewer.deploy());
+        assertEquals(p.lines(dated("one", "view"), "t::desk.at,t__desk.at,left over type,", past), fewer.deploy());
+        p.change("DROP TYPE t__desk.at", "DROP FUNCTION t__desk.at_as_of", "DROP TYPE t__desk.at_as_of");
+        assertEquals(p.lines(dated("one", "view")), fewer.deploy());
     }
 
     /** A person given the product and nothing else reads each kind of its access points through lite, whatever a query does
@@ -317,11 +357,13 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
         String function = "t::Desk.at (t__desk.at(VARCHAR, DATE))";
         String trades = "|#P{t::Desk.trades}#->size()";
         String at = "|#P{t::Desk.at('XLON', %2026-01-01)}#->size()";
-        String notThere = " is not there as this model has it: deploy " + p.deployment() + " first. The database says: ERROR: ";
+        String notThere = " is not there as this model has it: deploy " + p.deployment() + " first, and read what its answer says of it."
+                + " The database says: ERROR: ";
         refused(view + notThere + "relation \"t__desk.trades\" does not exist", () -> p.query(trades));
         refused(function + notThere + "schema \"t__desk\" does not exist", () -> p.query(at));
         refused("the database refused a statement that reads " + view + " and something else: one of them is not there as this model has it (deploy "
-                + p.deployment() + " first), or this account may not use it (ask for access to it). The database says: ERROR: ",
+                + p.deployment() + " first, and read what its answer says of it), or this account may not use it (ask for access to"
+                + " it). The database says: ERROR: ",
                 () -> p.query("|#P{t::Desk.trades}#->select(~[ID])->concatenate(#I{t::Trades.TRADE}#->latest()->select(~[ID]))"));
         p.deploy();
         assertEquals(List.of("3"), p.query(trades));
@@ -357,8 +399,11 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
         roles.add(reader);
         first.change("CREATE ROLE " + reader + " LOGIN", "GRANT USAGE ON SCHEMA t__desk TO " + reader);
         for (String point : List.of("trades", "sums", "more", "both")) {
-            first.change("GRANT SELECT ON t__desk." + point + " TO " + reader, "GRANT EXECUTE ON FUNCTION t__desk." + point
-                    + "_to TO " + reader, "REVOKE USAGE ON TYPE t__desk." + point + "_to FROM PUBLIC");
+            first.change("GRANT SELECT ON t__desk." + point + " TO " + reader);
+            for (String form : List.of("_to", "_as_of", "_to_as_of")) {
+                first.change("GRANT EXECUTE ON FUNCTION t__desk." + point + form + " TO " + reader, "REVOKE USAGE ON TYPE t__desk."
+                        + point + form + " FROM PUBLIC");
+            }
         }
         for (int i = 1; i < models.size(); i++) {
             Map<String, List<String>> had = new java.util.LinkedHashMap<>();
@@ -376,6 +421,67 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
                 }
             }
         }
+    }
+
+    /** What a product gives now, what it gave at a time, and the tables it reads are three things to be given: each account
+     *  reads what it was given and no more, and a refusal names what to ask for. A day is asked of a product that shows its
+     *  rows' periods by whoever may read it. */
+    @Test
+    void aProductItsPastAndItsTablesAreEachGivenByThemselves() throws Exception {
+        Project p = past("");
+        p.deploy();
+        String own = "_" + Long.toHexString(System.nanoTime());
+        String reader = "ap_reader" + own;
+        String asker = "ap_asker" + own;
+        String loader = "ap_loader" + own;
+        roles.addAll(List.of(reader, asker, loader));
+        String forms = p.deployed("last_as_of") + "(TIMESTAMP, TIMESTAMP), " + p.deployed("periods_as_of") + "(TIMESTAMP)";
+        p.change("CREATE ROLE " + reader + " LOGIN", "CREATE ROLE " + asker + " LOGIN", "CREATE ROLE " + loader + " LOGIN",
+                "GRANT USAGE ON SCHEMA t__desk TO " + reader + ", " + asker, "GRANT SELECT ON " + p.deployed("last") + ", "
+                        + p.deployed("periods") + " TO " + reader + ", " + asker, "GRANT EXECUTE ON FUNCTION " + forms + " TO "
+                                + asker, "GRANT SELECT ON ALL TABLES IN SCHEMA public TO " + loader);
+        Map<String, List<String>> now = Map.of("|#P{t::Desk.last}#", List.of("AAA,150", "BBB,11"),
+                of(p, "Known_last.all(%latest)"), List.of("AAA,150", "BBB,11"), of(p, "Held_last.all(%latest)"), List.of("AAA,150",
+                        "BBB,11"), of(p, "Held_periods.all(%2026-11-25)"), List.of("AAA,120", "BBB,11"));
+        Map<String, List<String>> past = Map.of("|#P{t::Desk.last_as_of(%2026-12-01T00:00:00, %2026-11-25)}#", List.of("AAA,100", "BBB,10"),
+                of(p, "Known_last.all(%2026-12-01)"), List.of("AAA,150", "BBB,10"), of(p, "Held_last.all(%2026-11-25)"), List.of(
+                        "AAA,120", "BBB,11"), of(p, "Both_last.all(%2026-12-01, %2026-11-25)"), List.of("AAA,100", "BBB,10"), of(p,
+                                "Both_periods.all(%2026-12-01, %2026-11-25)"), List.of("AAA,100", "BBB,10"));
+        Map<String, List<String>> tables = Map.of("|#I{t::Holdings.HOLDING}#->asOf(%2026-11-25)->select(~[ID, QTY])", List.of(
+                "AAA,120", "BBB,11"));
+        Project theirs = ofThePast(theirs(p.database), "");
+        for (String deployed : List.of("once", "and again")) {
+            for (String account : List.of(reader, asker, loader)) {
+                boolean itsPast = account.equals(asker);
+                for (Map<String, List<String>> asked : List.of(now, past, tables)) {
+                    boolean given = asked == tables ? account.equals(loader) : asked == past ? itsPast : !account.equals(loader);
+                    for (Map.Entry<String, List<String>> one : asked.entrySet()) {
+                        String what = account + " " + deployed + ": " + one.getKey();
+                        if (given) {
+                            assertEquals(one.getValue(), inOrder(through(theirs, account, one.getKey(), Map.of())), what);
+                            continue;
+                        }
+                        String said = String.valueOf(assertThrows(DataError.class, () -> through(theirs, account, one.getKey(),
+                                Map.of()), what).getMessage());
+                        String form = one.getKey().contains("periods") ? "periods" : "last";
+                        assertTrue(asked == tables ? said.contains("permission denied for table holding")
+                                : account.equals(loader) ? said.startsWith("this account may not read t::Desk." + form)
+                                        && said.contains("ask for access to it. The database says: ERROR: permission denied for schema t__desk")
+                                        : said.startsWith("this account may not read t::Desk." + form + "_as_of (t__desk." + form
+                                                + "_as_of(TIMESTAMP") && said.contains("): ask for access to it. The database says: ERROR:"
+                                                        + " permission denied for function " + form + "_as_of"), what + "\n" + said);
+                    }
+                }
+            }
+            p.deploy();
+        }
+        // one that was deployed before its past could be asked is as it was, and its past is refused until it is deployed again
+        p.change("DROP FUNCTION " + p.deployed("last_as_of"));
+        assertEquals(List.of("AAA,150", "BBB,11"), inOrder(through(theirs, asker, "|#P{t::Desk.last}#", Map.of())));
+        String before = of(p, "Known_last.all(%2026-12-01)");
+        refused("t::Desk.last_as_of (t__desk.last_as_of(TIMESTAMP, TIMESTAMP)) is not there as this model has it: deploy t::On first,"
+                + " and read what its answer says of it. The database says: ERROR: function t__desk.last_as_of(",
+                () -> through(theirs, asker, before, Map.of()));
     }
 
     /** The project on {@code database} as whoever signs in reads it. */

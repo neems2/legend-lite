@@ -73,7 +73,11 @@ final class DeployCommand {
             their own rows. A view or a function that asks it is made as the protected kind (on Postgres a view with
             security_barrier, on Snowflake SECURE), so that no reader is shown the rows it hides. On Snowflake the
             deploy first asks whether a view is told its reader, and deploys nothing where it is told none.
-            Prints, as CSV, a line for each access point: its path, the name it is deployed under, and view or function.
+            Beside each comes the function that gives its rows as they were known at a time, in UTC: trades_at_as_of('XLON',
+            TIMESTAMP '2026-12-01 18:00:00'), which #P{trades::Desk.trades_at_as_of('XLON', %2026-12-01T18:00:00)}# asks. It
+            takes a day too, after the time, where the access point asks for the latest business day (asOf(%latest)).
+            Prints, as CSV, a line for each access point: its path, the name it is deployed under, view or function, and the
+            name of the function that gives its past, or why it has none.
             One whose target is another engine is left out, and says so. Then a line for each materialized view that is
             to be refreshed, since its definition has changed since its last refresh. A view or a function of an earlier
             deploy whose access point the model no longer has, or no longer has here, stays where it is, and is listed
@@ -90,10 +94,11 @@ final class DeployCommand {
             before the rest; on Snowflake and BigQuery each table, view and function is made by itself, and running it
             again finishes one that broke.
             legend-lite gives nobody a right and takes none: a reader needs one on the schema and on the view or the
-            function, and none on the tables behind it. Rights already given stay. Postgres lets everybody call a new
-            function, so a deploy with one to make is refused there until an administrator turns that off, once, for the
-            user that deploys: ALTER DEFAULT PRIVILEGES FOR ROLE deployer REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC. There a
-            function has a type of its own name, which holds its columns: leave it.
+            function, and none on the tables behind it; the one that gives an access point's past is given by itself. Rights
+            already given stay. Postgres lets everybody call a new function until an administrator turns that off, once, for
+            the user that deploys: ALTER DEFAULT PRIVILEGES FOR ROLE deployer REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC. Until
+            then a deploy is refused there where an access point is a function, and where it is a view its past is not made,
+            and the line says so. There a function has a type of its own name, which holds its columns: leave it.
             Exits with 0 where every access point is deployed, 1 where the deploy is refused or fails, 2 where this command
             line is wrong.
             It signs in as legend-lite load does (legend-lite load --help), and the user must be allowed to make schemas,
