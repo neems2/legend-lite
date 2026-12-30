@@ -138,6 +138,14 @@ class OwnDialectCensusTest {
                     // model, two ingests, data products over their tables and Deployments, the declared extension
                     // LITE-DESIGN-lakehouse (OWN_CORPUS_DECISIONS §16)
                     "OnlyLoadedTablesTest.java",
+                    // the file a team publishes for others, 2026-12-29 (step 3 of
+                    // docs/designs/2026-12-29-teams-use-each-others-models.md, signed by the user that day): it holds the
+                    // team's data product by its columns and where it is deployed, the declared extension
+                    // LITE-DESIGN-lakehouse (OWN_CORPUS_DECISIONS §16)
+                    "PublicFileTest.java",
+                    // ... and what may be asked and built beside that file: a second Deployment of its product, the same step
+                    // and extension
+                    "OtherTeamsTest.java",
                     // the tables a Deployment keeps in a catalog, 2026-12-28 (step 2 of
                     // docs/designs/2026-12-27-iceberg-tables.md, signed by the user that day): lite's own connection to a
                     // catalog of Iceberg tables, the declared extension LITE-DESIGN-lakehouse (OWN_CORPUS_DECISIONS §16)
@@ -351,6 +359,10 @@ class OwnDialectCensusTest {
                     // 0 -> 1 (2026-12-27, with the host's declaration above): its one model
                     // (OwnCorpusConformanceTest's lakehouse 22 -> 23)
                     java.util.Map.entry("OnlyLoadedTablesTest.java", 1),
+                    // 0 -> 1 (2026-12-29, with the host's declaration above): the one published file
+                    // (OwnCorpusConformanceTest's lakehouse 27 -> 32)
+                    java.util.Map.entry("PublicFileTest.java", 1),
+                    java.util.Map.entry("OtherTeamsTest.java", 1),
                     // the deployment program, 2026-11-15 (REVIEWED on claude/deephaven-3-browser; on main 2026-12-18,
                     // phase 1 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md): DeploymentPlannerTest's two models as the
                     // tab's cut has them (the branch's four: its Deephaven targets' two stay there); IngestTopicsTest's

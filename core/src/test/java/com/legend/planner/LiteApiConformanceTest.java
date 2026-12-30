@@ -133,6 +133,7 @@ class LiteApiConformanceTest {
             case "deployment/plan" -> Boundary.deploymentPlan(request);
             case "deployment/rights" -> Boundary.deploymentRights(request);
             case "rule/query" -> Boundary.ruleQuery(request);
+            case "model/publish" -> Boundary.modelPublish(request);
             case "model/createClass" -> Boundary.modelCreateClass(request);
             case "model/createAssociation" -> Boundary.modelCreateAssociation(request);
             case "model/createDataSpace" -> Boundary.modelCreateDataSpace(request);

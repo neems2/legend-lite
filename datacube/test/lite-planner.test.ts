@@ -92,6 +92,7 @@ function fakeExports(
     deploymentPlanOrError: () => 'ERR\n{"kind":"internal","message":"not in this fake"}',
     deploymentRightsOrError: () => 'ERR\n{"kind":"internal","message":"not in this fake"}',
     ruleQueryOrError: () => 'ERR\n{"kind":"internal","message":"not in this fake"}',
+    modelPublishOrError: () => 'ERR\n{"kind":"internal","message":"not in this fake"}',
     modelCreateClassOrError: () => 'ERR\n{"kind":"internal","message":"not in this fake"}',
     modelCreateAssociationOrError: () => 'ERR\n{"kind":"internal","message":"not in this fake"}',
     modelCreateDataSpaceOrError: () => 'ERR\n{"kind":"internal","message":"not in this fake"}',

@@ -101,6 +101,31 @@ for account in ll.rights(model_text, "trades::OnPostgres")["accounts"]:
 An administrator or an entitlements service runs the statements: legend-lite never does. In a statement
 `<loads trades::Trades>` is where that account's name goes.
 
+## Using another team's data
+
+A team gives its data space to others in one file, which holds its classes and its products' columns and none of its
+ingests, its views or the products' own logic:
+
+```python
+theirs = ll.publish(desk_model)  # a text; ll.publish(desk_model, ["desk::Positions"]) where there are several data spaces
+```
+
+The other team keeps it beside its own model and hands it to each call as one of the `dependencies`, never as part of its
+own text:
+
+```python
+ll.check(risk_model, dependencies=[theirs])  # risk_model includes `dataspace desk::Positions` in a mapping of its own
+ll.deploy(risk_model, "risk::OnPostgres", dependencies=[theirs], opens=...)
+ll.run_query(risk_model, "|desk::Position.all()->project(~[limit: p|$p.limit.most])->withMapping(risk::Joined)",
+             "risk::OnPostgres", dependencies=[theirs], opens=...)
+# with nothing of its own: through the data space, on the database that the desk's product is deployed in
+ll.run_query("", "|desk::Position.all()->project(~[symbol: p|$p.symbol])->from(desk::Positions)", dependencies=[theirs], opens=...)
+```
+
+`first = ll.first_data_space(model, "desk::Book", "desk::Positions")` writes the first classes of a product that has none, from its
+columns, with their mapping and a data space on them: `first.text`, a Pure file to edit and keep in the model, and `first.model`, the
+model as it was given with the group put in the product that names the mapping. `first.notes` says what was put there.
+
 ## Asking a database a query
 
 ```python

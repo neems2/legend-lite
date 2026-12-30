@@ -228,6 +228,9 @@ class PlannerSurfaceTest {
             // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6): the rights that a deployment's
             // accounts need, its request closed by the one road's read
             door("deploymentRights", p("request", REQUEST)),
+            // 2026-12-29 (docs/designs/2026-12-29-teams-use-each-others-models.md, its third step): a project's
+            // data spaces as the file other teams are given, its request closed by the one road's read
+            door("modelPublish", p("request", REQUEST)),
             door("modelCreateClass", p("request", REQUEST)),
             door("modelCreateAssociation", p("request", REQUEST)),
             door("modelCreateDataSpace", p("request", REQUEST)),
@@ -746,6 +749,8 @@ class PlannerSurfaceTest {
             Map.entry("ruleQueryOrError", "ruleQuery"),
             // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6)
             Map.entry("deploymentRightsOrError", "deploymentRights"),
+            // 2026-12-29 (docs/designs/2026-12-29-teams-use-each-others-models.md, its third step)
+            Map.entry("modelPublishOrError", "modelPublish"),
             Map.entry("modelCreateAssociationOrError", "modelCreateAssociation"),
             Map.entry("modelCreateDataSpaceOrError", "modelCreateDataSpace"), Map.entry("tsItemOrError", "tsItem"),
             Map.entry("tsStatementOrError", "tsStatement"), Map.entry("fileLoadOrError", "fileLoad"),
@@ -799,6 +804,8 @@ class PlannerSurfaceTest {
             Map.entry("lite_rule_query", "ruleQuery"),
             // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6)
             Map.entry("lite_deployment_rights", "deploymentRights"),
+            // 2026-12-29 (docs/designs/2026-12-29-teams-use-each-others-models.md, its third step)
+            Map.entry("lite_model_publish", "modelPublish"),
             Map.entry("lite_model_create_class", "modelCreateClass"),
             Map.entry("lite_model_create_association", "modelCreateAssociation"),
             Map.entry("lite_model_create_data_space", "modelCreateDataSpace"),
@@ -874,6 +881,8 @@ class PlannerSurfaceTest {
             // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6)
             Map.entry("/api/lite/v1/deployment/rights", "a model's text and a deployment's name: answered with the rights its"
                     + " accounts need, as text for whoever gives them, which nothing of lite's runs"),
+            // 2026-12-29 (docs/designs/2026-12-29-teams-use-each-others-models.md, its third step)
+            Map.entry("/api/lite/v1/model/publish", "a project's model and its data spaces' names: answered with a model's text"),
             Map.entry("/api/lite/v1/query/run", "a model's text, a query's protocol JSON, a runtime where the caller says it, its parameters'"
                     + " values and a format"),
             // #TS's two lite operations (upstream has no #TS; merged main 3a217086a (#81), 2026-11-14)
@@ -915,7 +924,10 @@ class PlannerSurfaceTest {
                     // 2026-12-25: deployment/plan's deployment by its name, and the command on it (CommandRequest.java)
                     // 2026-12-26: rule/query's data quality rule by its name, and how many rows that break it are shown
                     "query", LAMBDA, "style", OPTION, "params", VALUE, "format", OPTION, "kinds", OPTION, "deployment",
-                    NAME, "command", OBJECT, "rule", NAME, "rows", OPTION)),
+                    NAME, "command", OBJECT, "rule", NAME, "rows", OPTION,
+                    // 2026-12-29 (docs/designs/2026-12-29-teams-use-each-others-models.md, its third step): the models that
+                    // a request's own depends on, each its text; model/publish's data spaces by their names
+                    "dependencies", MODEL_TEXT, "dataSpaces", NAME)),
             // 2026-12-25 (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, its first step): a command on a
             // deployment -- an ingest and its datasets by name, each file by its name, size and SHA-256, a load's id
             // 2026-12-25, step 5 of the same page: or a file by the address its database reads it at
@@ -935,7 +947,9 @@ class PlannerSurfaceTest {
                     // the files are read by row
                     "rows", VALUE, "mayBeMissing", NAME, "firstLine", NAME, "byRow", OPTION)),
             // 2026-12-26, step 10 of the same page: deployment/run's request, deployment/plan's own
-            "CommandRun.java", new TreeMap<>(fields("model", MODEL_TEXT, "deployment", NAME, "command", OBJECT)),
+            "CommandRun.java", new TreeMap<>(fields("model", MODEL_TEXT, "deployment", NAME, "command", OBJECT,
+                    // 2026-12-29 (docs/designs/2026-12-29-teams-use-each-others-models.md, step 3): as deployment/plan's
+                    "dependencies", MODEL_TEXT)),
             // 2026-12-26, the same step: a file by its name, its size and its SHA-256, which no plan holds
             "UploadLinks.java", new TreeMap<>(fields("name", DATA_REFERENCE, "size", DATA_REFERENCE, "digest",
                     DATA_REFERENCE)),
@@ -957,7 +971,11 @@ class PlannerSurfaceTest {
                     "properties", INTERNAL, "property", INTERNAL, "propertyMappings", INTERNAL, "pureCode", INTERNAL,
                     "relationFunction", INTERNAL, "runtimeValue", INTERNAL, "serializer", OBJECT, "source", OBJECT,
                     "sourceInformation",
-                    INTERNAL, "startColumn", INTERNAL, "startLine", INTERNAL, "type", INTERNAL, "version", VALUE)),
+                    INTERNAL, "startColumn", INTERNAL, "startLine", INTERNAL, "type", INTERNAL, "version", VALUE,
+                    // 2026-12-29, the same step: the models the project depends on, each its text; its product by its name
+                    "dependencies", MODEL_TEXT, "product", NAME,
+                    // ... and the section of the project's own text that a product given a model group stands in
+                    "imports", INTERNAL, "parserName", INTERNAL)),
             "ModelInput.java", new TreeMap<>(fields("_type", OPTION, "code", MODEL_TEXT, "model", MODEL_TEXT)),
             // a class made from a grid: its sample rows a Data element's CSV in the model, never a statement
             "CreateClass.java", new TreeMap<>(fields("_type", OPTION, "as", NAME, "body", LAMBDA, "columns", OBJECT,
@@ -973,7 +991,10 @@ class PlannerSurfaceTest {
                     NAME, "ends", OBJECT, "multiplicity", OPTION, "name", NAME, "on", NAME, "package", NAME,
                     "properties", INTERNAL, "unique", OPTION)),
             "CreateDataSpace.java", new TreeMap<>(fields("_type", OPTION, "classes", NAME, "description", VALUE,
-                    "executionContexts", INTERNAL, "name", NAME, "path", INTERNAL, "title", VALUE))));
+                    "executionContexts", INTERNAL, "name", NAME, "path", INTERNAL, "title", VALUE,
+                    // 2026-12-29 (docs/designs/2026-12-29-teams-use-each-others-models.md, its third step): the data product
+                    // whose columns its first classes are written from
+                    "product", NAME))));
 
     /** THE HTTP SERVER'S ROUTES ({@code LegendHttpServer}): each the pure/v1 dispatcher's (the routes above), or a
      *  service that plans nothing, with what it is instead. */
@@ -1043,28 +1064,33 @@ class PlannerSurfaceTest {
      *  read upstream's PureModelContext, open). {@link #liteRouteViolations} holds each row to the route switch and each
      *  closed route to its {@code read}. */
     static final Map<String, String> LITE_ROUTES = new TreeMap<>(Map.ofEntries(
-            Map.entry("/api/lite/v1/model/check", "CLOSED \"a model/check request\": model"),
+            // 2026-12-29 (docs/designs/2026-12-29-teams-use-each-others-models.md, its third step): dependencies, the models that
+            // the request's own depends on, on every route that compiles one
+            Map.entry("/api/lite/v1/model/check", "CLOSED \"a model/check request\": model; optional dependencies"),
             // 2026-12-23 (opening a project reads only what it opens): kinds, the kinds of element asked for
             Map.entry("/api/lite/v1/model/elements", "CLOSED \"a model/elements request\": model; optional kinds"),
             Map.entry("/api/lite/v1/query/parse", "CLOSED \"a query/parse request\": text"),
             Map.entry("/api/lite/v1/query/print", "CLOSED \"a query/print request\": query; optional style"),
-            Map.entry("/api/lite/v1/query/type", "CLOSED \"a query/type request\": model, query"),
+            Map.entry("/api/lite/v1/query/type", "CLOSED \"a query/type request\": model, query; optional dependencies"),
             // 2026-12-30 (docs/designs/2026-12-29-teams-use-each-others-models.md, build order 4: whoever only asks writes
             // nothing): runtime is optional, a query runs where it says itself or where its products are deployed
-            Map.entry("/api/lite/v1/query/plan", "CLOSED \"a query/plan request\": model, query; optional runtime"),
+            Map.entry("/api/lite/v1/query/plan", "CLOSED \"a query/plan request\": model, query; optional dependencies, runtime"),
             // 2026-12-25 (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, its first step); the command's own
             // object is closed in CommandRequest.java
-            Map.entry("/api/lite/v1/deployment/plan", "CLOSED \"a deployment/plan request\": model, deployment, command"),
+            Map.entry("/api/lite/v1/deployment/plan", "CLOSED \"a deployment/plan request\": model, deployment, command; optional dependencies"),
             // 2026-12-26 (docs/designs/2026-12-24-data-quality-rules.md, step b)
-            Map.entry("/api/lite/v1/rule/query", "CLOSED \"a rule/query request\": model, rule; optional deployment, rows"),
+            Map.entry("/api/lite/v1/rule/query", "CLOSED \"a rule/query request\": model, rule; optional dependencies,"
+                    + " deployment, rows"),
+            // 2026-12-29 (docs/designs/2026-12-29-teams-use-each-others-models.md, its third step)
+            Map.entry("/api/lite/v1/model/publish", "CLOSED \"a model/publish request\": model; optional dataSpaces, dependencies"),
             // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6)
-            Map.entry("/api/lite/v1/deployment/rights", "CLOSED \"a deployment/rights request\": model, deployment"),
+            Map.entry("/api/lite/v1/deployment/rights", "CLOSED \"a deployment/rights request\": model, deployment; optional dependencies"),
             // 2026-11-17 (the orchestrator's ruling on lite's API v1 §4: format is the caller's ask, never defaulted): format
             // required; runtime optional as query/plan's (2026-12-30)
             Map.entry("/api/lite/v1/query/run", "CLOSED \"a query/run request\": model, query, format; optional"
-                    + " params, runtime"),
+                    + " dependencies, params, runtime"),
             Map.entry("/api/lite/v1/ts/item", "CLOSED \"a ts/item request\": text"),
-            Map.entry("/api/lite/v1/ts/statement", "CLOSED \"a ts/statement request\": model, query"),
+            Map.entry("/api/lite/v1/ts/statement", "CLOSED \"a ts/statement request\": model, query; optional dependencies"),
             Map.entry("/api/lite/v1/model/createClass", "CLOSED FILE ModelChanges.java"),
             Map.entry("/api/lite/v1/model/createAssociation", "CLOSED FILE ModelChanges.java"),
             Map.entry("/api/lite/v1/model/createDataSpace", "CLOSED FILE ModelChanges.java")));
@@ -1157,6 +1183,13 @@ class PlannerSurfaceTest {
             Map.entry("Compiler#compileModel(String, String)", List.of(MODEL_TEXT, MODEL_TEXT)),
             Map.entry("Compiler#compileModel(Protocol.PureModelContextData)", List.of(MODEL)),
             Map.entry("Compiler#compileModel(List<Compiler.ModelSource>)", List.of(MODEL_TEXT)),
+            // 2026-12-29 (docs/designs/2026-12-29-teams-use-each-others-models.md, step 3): a project beside the models it
+            // depends on, each a text of its own, as sources that name their files or as the texts a request gives; and
+            // the names those texts go by
+            Map.entry("Compiler#compileModel(List<Compiler.ModelSource>, List<Compiler.ModelSource>)", List.of(MODEL_TEXT,
+                    MODEL_TEXT)),
+            Map.entry("Compiler#compileModel(String, List<String>)", List.of(MODEL_TEXT, MODEL_TEXT)),
+            Map.entry("Compiler#sources(List<String>)", List.of(MODEL_TEXT)),
             // 2026-12-03 (the one-edition program's F02): a model's text in the grammar its door reads it in
             // (legend-engine's routes, edge.ModelInput: a lite extension refused in its words)
             Map.entry("Compiler#compileModel(String, GrammarLevel)", List.of(MODEL_TEXT, OPTION)),
@@ -1177,6 +1210,8 @@ class PlannerSurfaceTest {
             // String>; D1.6, W7 of docs/records/d-plan-2026-11-16.md, 2026-11-16; an edition beside them since the
             // edition program's step 4, 2026-11-26, and E-2, 2026-12-01) went; these two return the typed errors
             Map.entry("Compiler#compileFailures(String, Edition)", List.of(MODEL_TEXT, OPTION)),
+            // 2026-12-29 (the same step): the same, of a project beside the models it depends on
+            Map.entry("Compiler#compileFailures(String, List<String>, Edition)", List.of(MODEL_TEXT, MODEL_TEXT, OPTION)),
             Map.entry("Compiler#compileFailures(Protocol.PureModelContextData, Edition)", List.of(MODEL, OPTION)),
             // 2026-12-03 (the one-edition program's F02): a model's errors with its text read in its door's grammar
             Map.entry("Compiler#compileFailures(String, GrammarLevel, Edition)", List.of(MODEL_TEXT, OPTION, OPTION)),
@@ -1202,6 +1237,8 @@ class PlannerSurfaceTest {
             Map.entry("TypedQuery#withBody(List<TypedSpec>)", List.of(LAMBDA)),
             // merged main 3a217086a (#81), 2026-11-14: lite's own planning options, a closed set of words
             Map.entry("TypedQuery#withOptions(Set<PlanOption>)", List.of(OPTION)),
+            // 2026-12-29 (the same page, step 4): the query asked through a data space's mapping, by the mapping's name
+            Map.entry("TypedQuery#through(String)", List.of(NAME)),
             // 2026-11-26 (the edition program's step 2b): a door's comparison setting for the query it admits -- the
             // door's own object, which the type-checker calls back with a comparison across types it typed (typed code
             // in, typed code out: no text, no name, never a statement). A callback, not an option: the interface is
@@ -1451,6 +1488,7 @@ class PlannerSurfaceTest {
             // TypedQuery: its receiver is the query; its rewrites keep it a TypedQuery, whose plans scan its body
             Map.entry("TypedQuery#withBody(List<TypedSpec>)", QueryRoad.PLANS_NOTHING),
             Map.entry("TypedQuery#withOptions(Set<PlanOption>)", QueryRoad.PLANS_NOTHING),
+            Map.entry("TypedQuery#through(String)", QueryRoad.PLANS_NOTHING),
             Map.entry("TypedQuery#inEdition(Edition)", QueryRoad.PLANS_NOTHING),
             Map.entry("TypedQuery#inEditions(Editions)", QueryRoad.PLANS_NOTHING),
             Map.entry("TypedQuery#withConnectionData(ConnectionData)", QueryRoad.PLANS_NOTHING),
@@ -1564,6 +1602,8 @@ class PlannerSurfaceTest {
             Map.entry("ruleQuery", List.of("lite_rule_query", "request")),
             // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6)
             Map.entry("deploymentRights", List.of("lite_deployment_rights", "request")),
+            // 2026-12-29 (docs/designs/2026-12-29-teams-use-each-others-models.md, its third step)
+            Map.entry("modelPublish", List.of("lite_model_publish", "request")),
             Map.entry("modelCreateClass", List.of("lite_model_create_class", "request")),
             Map.entry("modelCreateAssociation", List.of("lite_model_create_association", "request")),
             Map.entry("modelCreateDataSpace", List.of("lite_model_create_data_space", "request")),
@@ -2602,10 +2642,10 @@ class PlannerSurfaceTest {
     @Test
     void aFieldAClosedRouteReadsPastItsClosureIsNamed() {
         Map<String, String> files = routeFiles();
-        String closure = "\"name\", \"title\", \"description\", \"classes\");";
+        String closure = "\"name\", \"title\", \"description\", \"classes\", \"product\");";
         assertTrue(files.get("CreateDataSpace.java").contains(closure), "the splice's anchor");
         files.put("CreateDataSpace.java", files.get("CreateDataSpace.java").replace(closure,
-                "\"name\", \"description\", \"classes\");"));
+                "\"name\", \"description\", \"classes\", \"product\");"));
         assertEquals(List.of("CreateDataSpace.java reads the field title, which none of the closed routes' only(...)"
                 + " lists admits"),
                 serverViolations(files.get("LiteV1Api.java"), files, httpSource()));

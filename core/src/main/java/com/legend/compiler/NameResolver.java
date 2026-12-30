@@ -234,7 +234,7 @@ public final class NameResolver {
             int cut0 = fqn0.lastIndexOf("::");
             String ownPkg = cut0 > 0 ? fqn0.substring(0, cut0) : null;
             Scope scope = new Scope(own == null ? model.imports() : own,
-                    universe, Set.of(), ownPkg, preludeOn, profiles);
+                    universe, Set.of(), ownPkg, preludeOn, profiles, null);
             PackageableElement r;
             try {
                 r = resolveElement(el, scope);
@@ -263,6 +263,26 @@ public final class NameResolver {
                 : new ParsedModel(resolved, model.imports(),
                         model.source(), model.elementOffsets(), model.elementImports(),
                         model.elementSources(), model.unclaimedSections(), model.elementSpans());
+    }
+
+    /** The names that {@code element}, resolved, writes: of other elements, a function's by its path or its signature's id,
+     *  and of the platform's. Whatever resolves a name reads it, so none is missed. */
+    public static Set<String> named(PackageableElement element) {
+        Set<String> names = new java.util.LinkedHashSet<>();
+        resolveElement(element, naming(names));
+        return names;
+    }
+
+    /** {@link #named(PackageableElement)} of an expression, resolved. */
+    public static Set<String> named(ValueSpecification expression) {
+        Set<String> names = new java.util.LinkedHashSet<>();
+        resolveVs(expression, naming(names));
+        return names;
+    }
+
+    private static Scope naming(Set<String> names) {
+        return new Scope(new ImportScope.Builder().build(), NameUniverse.EMPTY, Set.of(), null, false, NameUniverse.EMPTY,
+                names);
     }
 
     /** The platform's own type universe (native classes and enums, the
@@ -853,6 +873,12 @@ public final class NameResolver {
     }
 
     private static List<String> resolveNameMulti(String name, Scope scope, String position) {
+        List<String> matches = matching(name, scope, position);
+        matches.forEach(scope::naming);
+        return matches;
+    }
+
+    private static List<String> matching(String name, Scope scope, String position) {
         if (name == null || name.isEmpty()) return java.util.Collections.singletonList(name);
         // Type-parameter shadowing: a NameRef matching an in-scope type
         // parameter (e.g. T inside Class Foo<T>) is a parameter
@@ -1273,6 +1299,7 @@ public final class NameResolver {
             // legend-engine reads an included data space by its full path as written, no import resolving it
             // (DataSpaceIncludedMappingHandler: getPackageableElement(getFullName()); run 2026-12-20, an imported
             // short name is "Can't find the packageable element")
+            scope.naming(inc.mappingPath());
             return inc;
         }
         String resolved = resolveName(inc.mappingPath(), scope);
@@ -1771,8 +1798,11 @@ public final class NameResolver {
             List<com.legend.protocol.Protocol.PLakehouseAccessPoint> points = new java.util.ArrayList<>();
             for (com.legend.protocol.Protocol.PLakehouseAccessPoint ap : g.accessPoints()) {
                 LambdaFunction r = resolveLambda(ap.func(), scope);
-                changed |= r != ap.func();
-                points.add(r == ap.func() ? ap : ap.withFunc(r));
+                List<com.legend.protocol.Protocol.PStereotype> stereotypes = resolveList(ap.stereotypes(), (st, its) ->
+                        st.withProfile(resolveProfile(st.profile(), its)), scope);
+                boolean its = r != ap.func() || stereotypes != ap.stereotypes();
+                changed |= its;
+                points.add(its ? ap.withNames(stereotypes, r) : ap);
             }
             String mapping = g.mapping() == null ? null : resolveName(g.mapping(), scope);
             changed |= !java.util.Objects.equals(mapping, g.mapping());
@@ -2024,7 +2054,7 @@ public final class NameResolver {
      */
     private static String resolveProfile(String name, Scope scope) {
         if (name.contains("::")) {
-            return name;
+            return scope.naming(name);
         }
         NameUniverse profiles = scope.profileFqns();
         String hit = profiles.firstSpelled(scope.imports().wildcards(), name);
@@ -2187,6 +2217,7 @@ public final class NameResolver {
                 // a one-name record is a bare call the platform alone names, which a second pass must not qualify):
                 // the spelling and the record stay, only the parameters resolve again
                 if (!af.referents().isEmpty()) {
+                    af.referents().forEach(scope::naming);
                     List<ValueSpecification> again = resolveVsList(af.parameters(), scope);
                     yield again == af.parameters() ? af : af.withParameters(again);
                 }
@@ -2476,7 +2507,9 @@ public final class NameResolver {
             @com.legend.base.Nullable String ownPackage,
             boolean prelude,
             /** the profiles a stereotype's or tag's name may mean (an element scope's; none in a query's) */
-            NameUniverse profileFqns) {
+            NameUniverse profileFqns,
+            /** told every name that is read, where that is asked ({@link NameResolver#named}); null elsewhere */
+            @com.legend.base.Nullable Set<String> named) {
 
         public Scope {
             Objects.requireNonNull(imports, "imports");
@@ -2489,14 +2522,14 @@ public final class NameResolver {
          * primitives pass through for the downstream primitive
          * machinery; prelude fires only at the prelude-aware entries). */
         public static Scope of(ImportScope imports, Set<String> knownFqns) {
-            return new Scope(imports, NameUniverse.of(knownFqns), Set.of(), null, false, NameUniverse.EMPTY);
+            return new Scope(imports, NameUniverse.of(knownFqns), Set.of(), null, false, NameUniverse.EMPTY, null);
         }
 
         /** Prelude-aware scope — the {@code resolve(ParsedModel)} and
          * query entries (the old withPrelude wiring, as a fallback tier) — over a universe that says which of its
          * names are functions (the overload over a plain set of names is gone: PR #352's second audit, S1). */
         public static Scope preludeOf(ImportScope imports, NameUniverse knownFqns) {
-            return new Scope(imports, knownFqns, Set.of(), null, true, NameUniverse.EMPTY);
+            return new Scope(imports, knownFqns, Set.of(), null, true, NameUniverse.EMPTY, null);
         }
 
         /**
@@ -2510,7 +2543,15 @@ public final class NameResolver {
             HashSet<String> merged = new HashSet<>(typeParams);
             merged.addAll(params);
             return new Scope(imports, knownFqns, java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(merged)), ownPackage,
-                    prelude, profileFqns);
+                    prelude, profileFqns, named);
+        }
+
+        /** {@code name}, read where a name can be written: told to whoever asks which ones are. */
+        private String naming(String name) {
+            if (named != null) {
+                named.add(name);
+            }
+            return name;
         }
     }
 }

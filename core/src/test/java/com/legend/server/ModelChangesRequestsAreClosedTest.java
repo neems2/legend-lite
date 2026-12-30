@@ -101,7 +101,7 @@ class ModelChangesRequestsAreClosedTest {
                 new Case("createAssociation", request("classes", List.of(trade(), customer()),
                         "association", association())),
                 new Case("createDataSpace", request("classes", List.of(trade(), customer()),
-                        "associations", List.of(association()), "dataSpace", obj("name", "Trades",
+                        "associations", List.of(association()), "dependencies", List.of(), "dataSpace", obj("name", "Trades",
                                 "title", "Trades", "description", "the desk's trades",
                                 "classes", List.of("trades::domain::Trade")))));
     }

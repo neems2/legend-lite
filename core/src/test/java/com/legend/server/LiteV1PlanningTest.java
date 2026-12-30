@@ -210,7 +210,7 @@ class LiteV1PlanningTest {
         refused(call("query/parse", request("text", QUERY, "sourceInformation", false)), "request", 400,
                 "a query/parse request has no key sourceInformation (it holds text)");
         refused(call("query/type", request("model", MODEL)), "request", 400,
-                "a query/type request names no query (it holds model, query)");
+                "a query/type request names no query (it holds model, query; optional dependencies)");
         refused(call("model/elements", request("model", request("_type", "text", "code", MODEL))), "request", 400,
                 "the request's model is not a string");
         refused(Held.route(LiteV1Planning.API + "query/parse", "[1]", (q, r, v, o) -> {
@@ -590,7 +590,7 @@ class LiteV1PlanningTest {
                 "parameter 'since': given \"2022-13-01\", which is no StrictDate's text");
         refused(run("query/run", request("model", PARTY, "query", lambdaOf(SINCE), "runtime", RUNTIME,
                 "format", "json", "params", request(), "parameterValues", List.of())), "request", 400,
-                "a query/run request has no key parameterValues (it holds model, query, format; optional params, runtime)");
+                "a query/run request has no key parameterValues (it holds model, query, format; optional dependencies, params, runtime)");
     }
 
     @Test
@@ -599,7 +599,7 @@ class LiteV1PlanningTest {
         // spec §4 (the orchestrator's ruling of 2026-11-17, G7): until then a missing format answered json
         refused(run("query/run", request("model", PARTY, "query", lambdaOf(SINCE), "runtime", RUNTIME,
                 "params", request("since", "2022-01-01"))), "request", 400,
-                "a query/run request names no format (it holds model, query, format; optional params, runtime)");
+                "a query/run request names no format (it holds model, query, format; optional dependencies, params, runtime)");
     }
 
     @Test

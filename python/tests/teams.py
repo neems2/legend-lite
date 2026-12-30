@@ -169,6 +169,41 @@ Database {o}{t}::DB ( )
 RelationalDatabaseConnection {o}{t}::Db {{ store: {o}{t}::DB; {c} }}
 """
 
+# RISK's own text, beside what the desk published: nothing of the desk's is in it
+RISK = """
+###Lakehouse
+Ingest {o}risk::Limits Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned datasetGroup={r}
+[ LIMIT_OF( SYM: Varchar(12)[1], MOST: Decimal(18,2)[1] ) pk=[ SYM ]; ]
+Deployment {o}risk::On {{ deploys: [ {o}risk::Limits, {o}risk::Bare ]; history: {o}risk::Db; }}
+
+###DataProduct
+DataProduct {o}risk::Bare
+{{ accessPoints: [ limits ('What may be held'): LH(|#I{{{o}risk::Limits.LIMIT_OF}}#->latest()->select(~[SYM, MOST])) ] }}
+
+###Pure
+Class {o}risk::Limit {{ symbol: String[1]; most: Decimal[1]; }}
+Association {o}risk::Position_Limit {{ position: {o}desk::Position[0..1]; limit: {o}risk::Limit[0..1]; }}
+function {o}risk::limits(): meta::pure::metamodel::relation::Relation<Any>[1] {{ #I{{{o}risk::Limits.LIMIT_OF}}#->latest() }}
+
+###Mapping
+Mapping {o}risk::Limited ( *{o}risk::Limit: Relation {{ ~func {o}risk::limits():Relation<Any>[1] symbol: SYM, most: MOST }} )
+Mapping {o}risk::Joined
+(
+  include dataspace {o}desk::Positions
+  include mapping {o}risk::Limited
+  {o}risk::Position_Limit: ModelJoin
+  {{
+    {{position: {o}desk::Position[1], limit: {o}risk::Limit[1]|$position.symbol == $limit.symbol}}
+  }}
+)
+
+###Relational
+Database {o}risk::DB ( )
+
+###Connection
+RelationalDatabaseConnection {o}risk::Db {{ store: {o}risk::DB; {c} }}
+"""
+
 
 class Teams(unittest.TestCase):
     """The story. A database says how each team signs in (``session``) and how one gives another its product (``give``)."""
@@ -198,8 +233,8 @@ class Teams(unittest.TestCase):
         """``team`` gives ``to`` its deployed ``product``: these views and functions of it, and nothing else."""
         raise NotImplementedError
 
-    def model(self, *edits):
-        text = MODEL.format(o=self.own, c=self.connection(), **self.schemas)
+    def model(self, *edits, of=MODEL):
+        text = of.format(o=self.own, c=self.connection(), **self.schemas)
         for before, after in edits:
             self.assertIn(before, text)
             text = text.replace(before, after)
@@ -208,12 +243,16 @@ class Teams(unittest.TestCase):
     def deploy(self, team, model=None, deployment="On"):
         return ll.deploy(model or self.model(), f"{self.own}{team}::{deployment}", **self.session(team))
 
-    def load(self, team, ingest, dataset, rows):
+    def load(self, team, ingest, dataset, rows, model=None):
         self.files += 1
         path = self.folder / f"{dataset}{self.files}.csv"
         path.write_text(rows, encoding="utf-8")
         return ll.load(
-            self.model(), f"{self.own}{team}::On", f"{self.own}{team}::{ingest}", {dataset: path}, **self.session(team)
+            model or self.model(),
+            f"{self.own}{team}::On",
+            f"{self.own}{team}::{ingest}",
+            {dataset: path},
+            **self.session(team),
         )
 
     def refresh(self, model=None, **more):
@@ -243,14 +282,15 @@ class Teams(unittest.TestCase):
         self.assertEqual(len(said), len(rows), rows)
         return said
 
-    def ask(self, team, query, params=None, model=None, on=None):
+    def ask(self, team, query, params=None, model=None, on=None, dependencies=()):
         """The rows of ``query``, where ``@`` stands for the packages' prefix, on ``team``'s own deployment."""
-        return self.rows(team, query, model, f"{self.own}{on or team}::On", params)
+        return self.rows(team, query, model, f"{self.own}{on or team}::On", params, dependencies=dependencies)
 
-    def rows(self, team, query, model=None, *place):
+    def rows(self, team, query, model=None, *place, dependencies=()):
         """The rows of ``query``, asked by ``team`` where ``place`` says, or naming none."""
-        asked = query.replace("@", self.own)
-        return [tuple(row.values()) for row in ll.run_query(model or self.model(), asked, *place, **self.session(team))]
+        asked, text = query.replace("@", self.own), self.model() if model is None else model
+        rows = ll.run_query(text, asked, *place, dependencies=dependencies, **self.session(team))
+        return [tuple(row.values()) for row in rows]
 
     def refused(self, words, call, *given, **named):
         with self.assertRaises(Exception) as said:
@@ -585,3 +625,106 @@ class Teams(unittest.TestCase):
             desk, f"|#P{{{self.own}desk::Out.held}}#", f"{self.own}desk::Round", **self.session("desk")
         )
         self.assertEqual(sorted(row["ID"] for row in still), ["a", "b"])
+
+    def test_a_team_holds_no_more_of_another_than_what_it_published(self):
+        self.all_there()
+        self.give("desk", "desk::Book", ["positions"], [], to="risk")
+        theirs = ll.publish(self.model(), [f"{self.own}desk::Positions"])
+        for private in ("Ingest", "TRADE", "PRICE", "#I{", "groupBy", "risk::"):
+            self.assertNotIn(private, theirs)
+        beside = {"dependencies": [theirs]}
+        own = self.model(of=RISK)
+        self.assertEqual(ll.check(own, **beside), [])
+        ll.deploy(own, f"{self.own}risk::On", **beside, **self.session("risk"))
+        both = "|@desk::Position.all()->project(~[s: x|$x.symbol, v: x|$x.value, m: x|$x.limit.most])"
+        both += "->sort(ascending(~s))->withMapping(@risk::Joined)"
+        joined = [(symbol, WORTH[symbol], MOST[symbol]) for symbol in ("AAPL", "MSFT", "TSLA")]
+        self.assertEqual(self.ask("risk", both, model=own, **beside), joined)
+        product = "|#P{@desk::Book.positions}#->select(~[SYMBOL, VALUE])->sort(ascending(~SYMBOL))"
+        self.assertEqual(self.ask("risk", product, model=own, **beside), list(WORTH.items()))
+        # by the data space's name alone, and nothing of RISK's
+        held = "|@desk::Position.all()->project(~[s: x|$x.symbol, q: x|$x.qty])->sort(ascending(~s))"
+        quantities = [("AAPL", 70), ("MSFT", 50), ("TSLA", 10)]
+        self.assertEqual(self.rows("risk", held + "->from(@desk::Positions)", "", **beside), quantities)
+        # a product of RISK's that has no class yet is given its first, which FINANCE asks, holding what RISK publishes alone
+        named = (f"{self.own}risk::Bare", f"{self.own}risk::First")
+        first = ll.first_data_space(own, *named, **beside)
+        self.assertIn(f"model ('Its classes') Model {{ mapping: {self.own}risk::mapping::Model; }} [ ]", first.model)
+        its = ll.publish(first.model + "\n" + first.text, [named[1]], **beside)
+        self.give("risk", "risk::Bare", ["limits"], [], to="fin")
+        most = "|@risk::domain::Limits.all()->project(~[s: x|$x.sym, m: x|$x.most])->sort(ascending(~s))"
+        limits = [("AAPL", MOST["AAPL"]), ("MSFT", MOST["MSFT"])]
+        self.assertEqual(self.rows("fin", most + "->from(@risk::First)", "", dependencies=[its]), limits)
+        with self.assertRaisesRegex(Exception, "ask its owner for a data space"):
+            ll.first_data_space(own, f"{self.own}desk::Book", f"{self.own}risk::Second", **beside)
+        # what is the desk's is named with the way through
+        included = own.replace(f"include dataspace {self.own}desk::Positions", f"include mapping {self.own}desk::Held")
+        self.assertIn("name its data space instead", ll.check(included, **beside)[0]["message"])
+        deployed = own.replace(f"[ {self.own}risk::Limits, ", f"[ {self.own}risk::Limits, {self.own}desk::Book, ")
+        self.assertIn("another team's", ll.check(deployed, **beside)[0]["message"])
+
+    def test_nothing_another_team_is_told_names_what_is_the_desks_own(self):
+        # what is the desk's own says so in its name: what it loads and keeps, where, and what it computes with
+        o = f"{self.own}desk::"
+        summed = (
+            f"#I{{{o}HushFeed.HUSH_TRADE}}#->latest()\n        ->groupBy(~[SYMBOL], ~[QTY: t|$t.QTY : y|$y->sum()])"
+        )
+        views = f"Ingest {o}HushViews autoTrigger=true datasetGroup=hush_tables"
+        views += f" [ HUSH_HELD( |{summed} ) pk=[ SYMBOL ] writeMode=BatchMilestoned; ]\n"
+        wrong = f"numbers: LH(|#I{{{o}HushFeed.HUSH_TRADE}}#->latest()->extend(~[HUSH_N: t|$t.SYMBOL->parseInteger()])"
+        text = self.model(
+            (f"{o}Trades", f"{o}HushFeed"),
+            (f"{o}Trade", f"{o}HushTrade"),
+            (f"{o}Prices", f"{o}HushMarks"),
+            (f"{o}Loaded", f"{o}HushMapping"),
+            (f"{o}loaded", f"{o}hush_rows"),
+            ("TRADE", "HUSH_TRADE"),
+            ("PRICE", "HUSH_PRICE"),
+            ("PX", "HUSH_PX"),
+            (f"datasetGroup={self.schemas['d']}", "datasetGroup=hush_tables"),
+            (summed, f"#I{{{o}HushViews.HUSH_HELD}}#->latest()->select(~[SYMBOL, QTY])"),
+            (f"Deployment {o}On {{ deploys: [", f"{views}Deployment {o}On {{ deploys: [ {o}HushViews,"),
+            ("      known (", f"      {wrong}->filter(t|$t.HUSH_N > 0)->select(~[ID])),\n      known ("),
+        )
+        text += f"\n###DataSpace\nDataSpace {o}Dated {{ executionContexts: [ {{ name: 'on'; mapping: {o}Known; }} ];"
+        text += " defaultExecutionContext: 'on'; }"
+        theirs = ll.publish(text, [f"{o}Positions", f"{o}Dated"])
+        dated = "|@desk::Shown.all(%latest)->project(~[id: x|$x.id])->sort(ascending(~id))"
+        product = "|#P{@desk::Book.positions}#->select(~[SYMBOL, QTY])->sort(ascending(~SYMBOL))"
+        asked = (
+            (product, "Positions"),
+            (product.replace("QTY", "FEE"), "Positions"),
+            ("|@desk::Position.all()->project(~[s: x|$x.symbol, v: x|$x.value])->sort(ascending(~s))", "Positions"),
+            ("|#P{@desk::Book.trades_of('MSFT')}#", "Positions"),
+            ("|#P{@desk::Book.trades_of}#", "Positions"),
+            ("|#P{@desk::Book.trades}#", "Positions"),
+            ("|#P{@desk::Book.numbers}#", "Positions"),
+            (dated, "Dated"),
+            (dated.replace("%latest", "%2026-12-01"), "Dated"),
+        )
+        told = [theirs]
+
+        def ask_all():
+            for query, at in asked:
+                try:
+                    said = self.ask("risk", query, model="", at=f"desk::{at}", dependencies=[theirs])
+                except Exception as refused:  # noqa: BLE001 -- whatever the database or lite says is what is read here
+                    said = refused
+                told.append(str(said))
+
+        self.deploy("risk", text)
+        ask_all()
+        self.deploy("desk", text)
+        self.load("desk", "HushFeed", "HUSH_TRADE", TRADES, model=text)
+        self.load("desk", "HushMarks", "HUSH_PRICE", PRICES.replace("PX", "HUSH_PX"), model=text)
+        if self.accounts:
+            ask_all()
+        self.give("desk", "desk::Book", ["positions", "known", "numbers"], ["trades_of"], to="risk")
+        ask_all()
+        for each in told:
+            self.assertNotIn("hush", each.lower())
+        # the database's own refusals are among them, one raised in the product's logic too, and the answers are right
+        words = ["is not there as this model has it", "Could not convert string '<computed>'"]
+        for each in words + ["may not read"] * self.accounts:
+            self.assertTrue(any(each in said for said in told), each)
+        self.assertEqual(told[-len(asked)], str([("AAPL", 70), ("MSFT", 50), ("TSLA", 10)]))

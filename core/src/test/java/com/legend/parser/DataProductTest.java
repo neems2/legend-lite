@@ -5,6 +5,7 @@ package com.legend.parser;
 
 import com.legend.Compiler;
 import com.legend.json.Json;
+import com.legend.parser.section.DataProductSectionGrammar;
 import com.legend.protocol.ModelComposer;
 import com.legend.protocol.ModelReader;
 import com.legend.protocol.Protocol;
@@ -125,7 +126,7 @@ class DataProductTest {
                   description: 'The desk\\'s classes, live'
                   accessPoints: [
                     model ('The desk classes') Model { mapping: desk::DeskMapping; } [
-                      volume ('Traded volume'): LH(|#>{desk::DB.TRADES}#),
+                      volume <<meta::pure::profiles::doc.deprecated, desk::Shown.toAll>> ('Traded volume'): LH(|#>{desk::DB.TRADES}#),
                       latest: LH(Deephaven, |1)
                     ],
                     other [
@@ -149,12 +150,47 @@ class DataProductTest {
         }
         Protocol.PAccessPointGroup model = parse(lite).get(0).accessPointGroups().get(0);
         assertEquals("desk::DeskMapping", model.mapping());
+        assertEquals(List.of("deprecated", "toAll"), model.accessPoints().get(0).stereotypes().stream().map(
+                Protocol.PStereotype::value).toList());
         assertEquals(null, model.accessPoints().get(0).targetEnvironment(), "LH(|...): served wherever deployed");
         List<Protocol.PLakehouseAccessPoint> other = parse(lite).get(0).accessPointGroups().get(1).accessPoints();
         assertEquals(java.util.Arrays.asList(null, null, null, "Deephaven", null),
                 other.stream().map(Protocol.PLakehouseAccessPoint::targetEnvironment).toList());
         assertEquals(List.of(0, 1, 2, 1, 0), other.stream().map(a -> a.func().parameters().size()).toList());
         assertTrue(ProtocolEmitter.emitElement(parse(lite).get(0)).contains("\"_type\":\"modelAccessPointGroup\""));
+    }
+
+    /** A model group is put in a product's text, and all else of the text is as it was: its comments, its spacing, and access
+     *  points outside a group, which go in the group they are read as. */
+    @Test
+    void aModelGroupIsPutInAProductAsItIsWritten() {
+        String grouped = """
+                DataProduct x::A // accessPoints: [ no ]
+                {
+                  title: 'accessPoints: [ no ]'
+                  /* the desk's own */ accessPoints: [ // all of them
+                    a ('A [') [ p: LH(|[1, 2]) ], // the first
+                    b [ q: LH(|1) ]
+                  ]
+                }
+                """;
+        String put = "model ('Its classes') Model { mapping: x::M; } [ ]";
+        for (String[] each : List.of(new String[] {grouped, grouped.replace("accessPoints: [ //", "accessPoints: [\n    " + put
+                + ", //")}, new String[] {grouped.replace("\n", "\r\n"), grouped.replace("accessPoints: [ //", "accessPoints: [\n    "
+                        + put + ", //").replace("\n", "\r\n")},
+                new String[] {"DataProduct x::A { accessPoints: [ ] }", "DataProduct x::A { accessPoints: [ " + put + " ] }"},
+                new String[] {"DataProduct x::A { accessPoints: [ p <<x::P.s>> ('P'): LH(|1), q: LH(|{a:Integer[1]|2}) ] }",
+                    "DataProduct x::A { accessPoints: [ " + put + ", default ('The default access group') [ p <<x::P.s>> ('P'):"
+                            + " LH(|1), q: LH(|{a:Integer[1]|2}) ] ] }"})) {
+            String after = DataProductSectionGrammar.withModelGroup(each[0] + "\nDataProduct x::B { accessPoints: [ ] }", "model",
+                    "Its classes", "x::M");
+            assertEquals(each[1] + "\nDataProduct x::B { accessPoints: [ ] }", after);
+            Protocol.PDataProduct was = parse("###DataProduct\n" + each[0]).get(0);
+            List<Protocol.PAccessPointGroup> groups = new java.util.ArrayList<>(was.accessPointGroups());
+            groups.add(0, new Protocol.PAccessPointGroup("model", "Its classes", List.of(), "x::M", List.of()));
+            assertEquals(ModelComposer.element(was.withGroups(groups)), ModelComposer.element(parse("###DataProduct\n" + after)
+                    .get(0)));
+        }
     }
 
     private static void refused(String body, String message) {
@@ -170,6 +206,7 @@ class DataProductTest {
         refused("title: 'a'", "writes no accessPoints");
         refused("accessPoints: [ a: LH(|1), g [ b: LH(|1) ] ]", "outside a group beside groups");
         refused("accessPoints: [ a: FN(|1) ]", "lite carries lakehouse access points");
+        refused("accessPoints: [ a {doc.doc = 'x'}: LH(|1) ]", "the access point a writes tagged values");
         refused("accessPoints: [ g Model { } [ a: LH(|1) ] ]", "names no mapping");
         refused("accessPoints: [ g Model { mapping: m::M; diagrams: [ ]; } [ a: LH(|1) ] ]", "'diagrams' is not carried");
         refused("title: 'a' title: 'b' accessPoints: [ a: LH(|1) ]", "'title' is written twice");

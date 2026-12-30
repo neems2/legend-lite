@@ -44,6 +44,13 @@ public final class Protocol {
         public PureModelContextData(List<Element> elements) {
             this(elements, null, null);
         }
+
+        /** The model of {@code elements}, which stand in {@code sections}. */
+        public static PureModelContextData of(List<Element> elements, List<PSection> sections) {
+            List<Element> all = new java.util.ArrayList<>(elements);
+            all.add(new PSectionIndex("__internal__", "SectionIndex", sections));
+            return new PureModelContextData(all);
+        }
     }
 
     /** {@code {"name":..,"version":..}} ({@code Protocol}): the protocol a model was written with. */
@@ -81,6 +88,11 @@ public final class Protocol {
             PServiceStoreDefinition,
             PMapping, PDataElement, PRelationalMapper,
             PNativeFunction, PPrimitive, POpaqueElement, PAssociationProjection, PIngest, PDeployment, PDataProduct {
+        /** What another team may be given of it: all but its tests, the place it runs, how its team signs in there, and what
+         *  a data product computes. */
+        default Element forAnyReader() {
+            return this;
+        }
     }
 
     /** {@code ###Data Data [decorations] qn { <body> }} — {@code _type:
@@ -530,6 +542,12 @@ public final class Protocol {
             implements Element {
         public String qualifiedName() {
             return pkg.isEmpty() ? name : pkg + "::" + name;
+        }
+
+        @Override
+        public PMapping forAnyReader() {
+            return new PMapping(pkg, name, associationMappings, classMappings, enumerationMappings, includedMappings,
+                    List.of(), List.of(), sourceInformation);
         }
     }
 
@@ -1203,6 +1221,14 @@ public final class Protocol {
         public String qualifiedName() {
             return pkg.isEmpty() ? name : pkg + "::" + name;
         }
+
+        @Override
+        public PConnection forAnyReader() {
+            return !(value instanceof PRelationalDatabaseConnection to) ? this : new PConnection(pkg, name,
+                    new PRelationalDatabaseConnection(to.authenticationStrategy().forAnyReader(), to.databaseType(),
+                            to.datasourceSpecification().forAnyReader(), null, null, to.localMode(), List.of(), null, null,
+                            to.quoteIdentifiers(), to.timeZone(), null), null);
+        }
     }
 
     /**
@@ -1470,6 +1496,15 @@ public final class Protocol {
             implements Element {
         public String qualifiedName() {
             return pkg.isEmpty() ? name : pkg + "::" + name;
+        }
+
+        @Override
+        public PDataSpace forAnyReader() {
+            return new PDataSpace(pkg, name, stereotypes, taggedValues, executionContexts == null ? null
+                    : executionContexts.stream().map(c -> new PDataSpaceContext(c.name(), c.title(), c.description(), c.mapping(),
+                            c.mappingSpan(), c.mappingProvider(), null, null, null, c.sourceInformation())).toList(),
+                    defaultExecutionContext, title, description, null, null, supportInfo, operationalMetadata, elements,
+                    sourceInformation);
         }
     }
 
@@ -2132,6 +2167,12 @@ public final class Protocol {
             return new PDeployment(pkg, name, stereotypes, taggedValues, deploys, sources, live, history,
                     sourceInformation);
         }
+
+        @Override
+        public PDeployment forAnyReader() {
+            return new PDeployment(pkg, name, List.of(), List.of(), deploys, List.of(), null, history == null ? null
+                    : new PDeploymentTarget(history.connection(), null, null, List.of()), null);
+        }
     }
 
     /**
@@ -2161,6 +2202,12 @@ public final class Protocol {
             return new PDataProduct(pkg, name, stereotypes, taggedValues, title, description, groups,
                     sourceInformation);
         }
+
+        @Override
+        public PDataProduct forAnyReader() {
+            return withGroups(accessPointGroups.stream().map(g -> g.withNames(null, g.accessPoints().stream().map(ap ->
+                    ap.withNames(ap.stereotypes(), ap.func().withBody(List.of()))).toList())).toList());
+        }
     }
 
     /** An access point group: a default group ({@code defaultAccessPointGroup}), or a model group
@@ -2180,15 +2227,21 @@ public final class Protocol {
         }
     }
 
-    /** A lakehouse access point: its id, description, target engine (none: wherever its product is deployed),
+    /** A lakehouse access point: its id, stereotypes, description, target engine (none: wherever its product is deployed),
      *  classification and function ({@code _type:"lakehouseAccessPoint"}); {@code reproducible} as upstream writes it. */
-    public record PLakehouseAccessPoint(String id, @com.legend.base.Nullable String description,
+    public record PLakehouseAccessPoint(String id, List<PStereotype> stereotypes,
+                                        @com.legend.base.Nullable String description,
                                         @com.legend.base.Nullable String targetEnvironment,
                                         @com.legend.base.Nullable String classification,
                                         com.legend.protocol.spec.LambdaFunction func, boolean reproducible) {
-        /** This access point with {@code func} in place of its own (the name resolver's rewrite). */
-        public PLakehouseAccessPoint withFunc(com.legend.protocol.spec.LambdaFunction func) {
-            return new PLakehouseAccessPoint(id, description, targetEnvironment, classification, func, reproducible);
+        public PLakehouseAccessPoint {
+            stereotypes = List.copyOf(stereotypes);
+        }
+
+        /** This access point with {@code stereotypes} and {@code func} in place of its own (the name resolver's rewrite). */
+        public PLakehouseAccessPoint withNames(List<PStereotype> stereotypes, com.legend.protocol.spec.LambdaFunction func) {
+            return new PLakehouseAccessPoint(id, stereotypes, description, targetEnvironment, classification, func,
+                    reproducible);
         }
     }
 
@@ -3094,6 +3147,10 @@ public final class Protocol {
             PBigQuerySpec, PRedshiftSpec, PTrinoSpec, PAthenaSpec, PAuroraSpec,
             PGlobalAuroraSpec, PMemSqlSpec, POracleSpec, PDeephavenSpec, PKafkaSpec, PFilesSpec,
             PSimulatedSpec, PIcebergSpec {
+        /** The same database, without what is its owner's alone: the role they take there, the test data they seed. */
+        default PDatasourceSpec forAnyReader() {
+            return this;
+        }
     }
 
     /** {@code _type:"athena"} — AthenaParserGrammar: {@code region} required,
@@ -3234,6 +3291,12 @@ public final class Protocol {
                                  String warehouseName,
                                  @com.legend.base.Nullable com.legend.protocol.SourceInfo sourceInformation)
             implements PDatasourceSpec {
+        @Override
+        public PDatasourceSpec forAnyReader() {
+            return new PSnowflakeSpec(accountName, accountType, cloudType, databaseName, enableQueryTags, nonProxyHosts,
+                    organization, proxyHost, proxyPort, quotedIdentifiersIgnoreCase, region, null, null, null, warehouseName,
+                    null);
+        }
     }
 
     /** {@code _type:"spanner"} (probe ZConnWidenProbe). */
@@ -3310,6 +3373,10 @@ public final class Protocol {
                            @com.legend.base.Nullable List<String> testDataSetupSqls,
                            @com.legend.base.Nullable com.legend.protocol.SourceInfo sourceInformation)
             implements PDatasourceSpec {
+        @Override
+        public PDatasourceSpec forAnyReader() {
+            return new PH2Local(null, null, null);
+        }
     }
 
     /** {@code _type:"static"} — name: spells databaseName on the wire.
@@ -3329,6 +3396,10 @@ public final class Protocol {
             PSnowflakePublic, PGCPApplicationDefaultCredentials, PApiToken,
             PMiddleTierUserNamePassword, PGcpWifAuth, PTrinoKerberosAuth,
             PPreSharedKey {
+        /** How whoever asks signs in: as themselves, where this signs them in as its owner. */
+        default PAuthStrategy forAnyReader() {
+            return new PDelegatedKerberos(null, null);
+        }
     }
 
     /** {@code _type:"oauth"} — oauthKey + scopeName, both required
@@ -3351,6 +3422,10 @@ public final class Protocol {
     public record PGCPApplicationDefaultCredentials(
             @com.legend.base.Nullable com.legend.protocol.SourceInfo sourceInformation)
             implements PAuthStrategy {
+        @Override
+        public PAuthStrategy forAnyReader() {
+            return this;
+        }
     }
 
     /** {@code _type:"apiToken"} (probe ZConnWidenProbe). */
@@ -3384,11 +3459,19 @@ public final class Protocol {
     /** {@code _type:"h2Default"}. */
     public record PH2Default(@com.legend.base.Nullable com.legend.protocol.SourceInfo sourceInformation)
             implements PAuthStrategy {
+        @Override
+        public PAuthStrategy forAnyReader() {
+            return this;
+        }
     }
 
     /** {@code _type:"test"}. */
     public record PTestAuth(@com.legend.base.Nullable com.legend.protocol.SourceInfo sourceInformation)
             implements PAuthStrategy {
+        @Override
+        public PAuthStrategy forAnyReader() {
+            return this;
+        }
     }
 
     /** {@code _type:"delegatedKerberos"}; serverPrincipal optional. */
@@ -3576,6 +3659,12 @@ public final class Protocol {
             }
             return "$" + lo + "_" + c.upperBound() + "$";
         }
+
+        @Override
+        public PFunction forAnyReader() {
+            return new PFunction(pkg, name, typeParams, multParams, parameters, returnType, returnMultiplicity, body,
+                    preConstraints, postConstraints, List.of(), stereotypes, taggedValues, sourceInformation);
+        }
     }
 
     /** {@code _type:"association"} — ends are ordinary wire properties; qualified properties
@@ -3621,6 +3710,11 @@ public final class Protocol {
 
         public String qualifiedName() {
             return pkg.isEmpty() ? name : pkg + "::" + name;
+        }
+
+        /** The profile of {@code stereotypes}, and of no tag. */
+        public static PProfile of(String pkg, String name, List<String> stereotypes) {
+            return new PProfile(pkg, name, stereotypes.stream().map(s -> new PProfileEntry(s, null)).toList(), List.of(), null);
         }
     }
 
@@ -3771,6 +3865,11 @@ public final class Protocol {
                     new java.util.ArrayList<>(elements));
             imports = List.copyOf(imports);
         }
+
+        /** This section with these alone of its elements and its imports. */
+        public PSection keeping(List<String> elements, List<String> imports) {
+            return new PSection(importAware, parserName, elements, imports, null);
+        }
     }
 
     /**
@@ -3839,6 +3938,11 @@ public final class Protocol {
         public PStereotype withProfile(String resolved) {
             return resolved.equals(profile) ? this
                     : new PStereotype(resolved, value, profileSourceInformation, sourceInformation);
+        }
+
+        /** The stereotype {@code profile.value}. */
+        public static PStereotype of(String profile, String value) {
+            return new PStereotype(profile, value, null, null);
         }
     }
 

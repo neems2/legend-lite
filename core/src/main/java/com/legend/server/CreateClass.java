@@ -69,13 +69,17 @@ final class CreateClass {
     private CreateClass() {
     }
 
-    /** A class made: its path, the query that reads it back, the runtime it runs on, its columns as it takes them. */
-    record Made(String className, String query, String runtime, String mapping, List<Map<String, Object>> properties) {
+    /** A class made: its path, the query that reads it back, the runtime it runs on (none of its own for one over a data
+     *  product), its columns as it takes them. */
+    record Made(String className, String query, @com.legend.base.Nullable String runtime, String mapping,
+            List<Map<String, Object>> properties) {
         Map<String, Object> json() {
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("class", className);
             out.put("mapping", mapping);
-            out.put("runtime", runtime);
+            if (runtime != null) {
+                out.put("runtime", runtime);
+            }
             out.put("query", query);
             out.put("properties", properties);
             return out;
@@ -97,24 +101,45 @@ final class CreateClass {
         }
         Json.Obj where = spec.getObj("where");
         only(where, "a class's place", "from", "as", "samples", "runtime");
-        String from = where.getString("from");
         String as = where.getString("as");
         if (!isIdentifier(as)) {
             throw refused("a place's name is a Pure name: '" + as + "'");
         }
-        Place place = new Place(pkg, as);
+        return made(m, pkg, spec, com.legend.Compiler.compileModel(source), new Tables(elementsOf(source), where, new Place(pkg, as)));
+    }
+
+    /** A class of {@code pkg} named {@code name}, each row of the access point {@code point} of the data product
+     *  {@code product} one of it. It takes no place: it is asked wherever that product is deployed. */
+    static Made ofAProduct(ModelChanges m, String pkg, String name, @com.legend.base.Nullable String documentation,
+            String product, String point, ModelContext before) {
+        for (String path : List.of(pkg + "::domain::" + name, pkg + "::mapping::" + name + "Mapping")) {
+            if (m.get(path) != null) {
+                throw refused("'" + path + "' is already in the project, and only the first classes of " + product
+                        + " are written from its columns");
+            }
+        }
+        Map<String, Object> spec = new LinkedHashMap<>();
+        spec.put("name", name);
+        spec.put("lambda", Json.parse(com.legend.door.Parse.lambdaJson("|#P{" + product + "." + quotedIfNeeded(point)
+                + "}#", false)));
+        if (documentation != null) {
+            spec.put("documentation", documentation);
+        }
+        return made(m, pkg, (Json.Obj) Json.of(spec), before, null);
+    }
+
+    private static Made made(ModelChanges m, String pkg, Json.Obj spec, ModelContext before,
+            @com.legend.base.Nullable Tables tables) {
+        String name = spec.getString("name");
         String className = pkg + "::domain::" + name;
         String function = pkg + "::function::" + name + "Fn";
         String classMapping = pkg + "::mapping::" + name + "Mapping";
         String modelMapping = pkg + "::mapping::Model";
-        String store = place.store();
-        String runtime = place.runtime();
 
         Json.Obj lambda = spec.getObj("lambda");
         if (!arrOf(lambda, "parameters").items().isEmpty()) {
             throw refused("a class is made of a relation that takes no parameters");
         }
-        ModelContext before = com.legend.Compiler.compileModel(source);
         Type type = com.legend.Compiler.query(before, ProtocolReader.lambda(lambda)).resultType().type();
         Type.RelationType relation = Type.schemaView(type);
         if (relation == null) {
@@ -126,18 +151,8 @@ final class CreateClass {
         }
         List<Column> columns = columns(relation.columns(), objOf(spec, "columns"));
 
-        Map<String, Json.Obj> sources = elementsOf(source);
-        // the relation, reading its tables from the store it is written with
         List<String[]> read = new ArrayList<>();
-        Json.Node body = rewritten(lambda.getArr("body"), from, store, read);
-        // every table the function reads is the project's store's: a file reading another store (the source's own,
-        // which the project does not hold) is refused here by name, as the whole's check would refuse it unnamed
-        for (String other : storesRead(body)) {
-            if (!other.equals(store)) {
-                throw refused("the relation reads the store '" + other + "', which this class's place does not write: "
-                        + "a class reads the tables of one place");
-            }
-        }
+        Json.Node body = tables == null ? lambda.getArr("body") : inItsPlace(lambda.getArr("body"), tables, read);
         // a class made again is its own relation's: a class of the same name over other tables is another class, and
         // is not written over it (the design's §15.4)
         Json.Obj made = elementWhoseName(m, pkg + "::function", name + "Fn");
@@ -154,14 +169,7 @@ final class CreateClass {
                 }
             }
         }
-        List<AddedTable> addedTables = new ArrayList<>();
-        if (!from.equals(store)) {
-            storeAndConnection(m, sources, from, where.getString("runtime"), place, read, addedTables);
-        }
-        Json.Obj rt = runtimeOf(m.get(runtime), place, modelMapping);
-        if (rt != null) {
-            m.put(rt);
-        }
+        List<AddedTable> addedTables = tables == null ? List.of() : placed(m, tables, modelMapping, read);
         String relationType = relationType(columns);
         m.put(element("###Pure\nfunction " + function + "(): " + relationType + "[1]\n{\n" + bodyText(body) + "\n}\n"));
         m.put(element("###Pure\n" + classText(className, spec.getStringOr("documentation", null), columns)));
@@ -173,7 +181,59 @@ final class CreateClass {
         if (mm != null) {
             m.put(mm);
         }
-        Json.Obj samples = objOf(where, "samples");
+        if (tables != null) {
+            samples(m, pkg, objOf(tables.where(), "samples"), read, addedTables);
+        }
+
+        List<Map<String, Object>> properties = new ArrayList<>();
+        for (Column c : columns) {
+            Map<String, Object> p = new LinkedHashMap<>();
+            p.put("column", c.name());
+            p.put("as", c.as());
+            if (!"omit".equals(c.as())) {
+                p.put("property", c.property());
+                p.put("type", propertyType(c));
+                p.put("multiplicity", c.required() ? "[1]" : "[0..1]");
+            }
+            properties.add(p);
+        }
+        return new Made(className, classQuery(className, columns), tables == null ? null : tables.place().runtime(), modelMapping,
+                properties);
+    }
+
+    /** {@code relation}, its tables read from the store it is written with. */
+    private static Json.Node inItsPlace(Json.Node relation, Tables tables, List<String[]> read) {
+        String store = tables.place().store();
+        Json.Node body = rewritten(relation, tables.where().getString("from"), store, read);
+        // every table the function reads is the project's store's: a file reading another store (the source's own,
+        // which the project does not hold) is refused here by name, as the whole's check would refuse it unnamed
+        for (String other : storesRead(body)) {
+            if (!other.equals(store)) {
+                throw refused("the relation reads the store '" + other + "', which this class's place does not write: "
+                        + "a class reads the tables of one place");
+            }
+        }
+        return body;
+    }
+
+    /** The class's place written: its store with the tables {@code read}, their connection and its runtime. The tables new to
+     *  the store. */
+    private static List<AddedTable> placed(ModelChanges m, Tables tables, String modelMapping, List<String[]> read) {
+        List<AddedTable> added = new ArrayList<>();
+        Place place = tables.place();
+        String from = tables.where().getString("from");
+        if (!from.equals(place.store())) {
+            storeAndConnection(m, tables.sources(), from, tables.where().getString("runtime"), place, read, added);
+        }
+        Json.Obj runtime = runtimeOf(m.get(place.runtime()), place, modelMapping);
+        if (runtime != null) {
+            m.put(runtime);
+        }
+        return added;
+    }
+
+    /** The sample rows of each table new to the place's store, by its name. */
+    private static void samples(ModelChanges m, String pkg, Json.Obj samples, List<String[]> read, List<AddedTable> addedTables) {
         // each sample a table's the relation reads, by its name (2026-11-13, with the closure of these routes' bodies:
         // until then a sample naming another table was passed over, its rows read by nothing)
         for (String sampled : samples.fields().keySet()) {
@@ -199,20 +259,6 @@ final class CreateClass {
                 }
             }
         }
-
-        List<Map<String, Object>> properties = new ArrayList<>();
-        for (Column c : columns) {
-            Map<String, Object> p = new LinkedHashMap<>();
-            p.put("column", c.name());
-            p.put("as", c.as());
-            if (!"omit".equals(c.as())) {
-                p.put("property", c.property());
-                p.put("type", propertyType(c));
-                p.put("multiplicity", c.required() ? "[1]" : "[0..1]");
-            }
-            properties.add(p);
-        }
-        return new Made(className, classQuery(className, columns), runtime, modelMapping, properties);
     }
 
     private static final String RELATION = "meta::pure::metamodel::relation::Relation";
@@ -242,6 +288,11 @@ final class CreateClass {
         String id() {
             return name.toLowerCase(Locale.ROOT);
         }
+    }
+
+    /** The tables that a class's relation reads: the elements of the model they are in, that place as the request says it, and
+     *  the project's own that they are written to. */
+    private record Tables(Map<String, Json.Obj> sources, Json.Obj where, Place place) {
     }
 
     /** A table new to the store: its schema, its name, its columns' names. */

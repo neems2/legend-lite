@@ -56,6 +56,11 @@ public final class Calls {
                 new com.legend.protocol.TypeExpression.NameRef(NameResolver.builtTypeName(name)));
     }
 
+    /** An element a built call names, by its full name. */
+    public static com.legend.protocol.spec.PackageableElementPtr element(String fqn) {
+        return new com.legend.protocol.spec.PackageableElementPtr(fqn);
+    }
+
     /** A parser carrier ({@link AppliedFunction#NEW} and its kin): a spelling the language has no function for,
      *  read by its own checker; its record is empty by definition. */
     public static AppliedFunction carrier(String spelling, List<ValueSpecification> args) {

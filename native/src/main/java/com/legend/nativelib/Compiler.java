@@ -542,6 +542,19 @@ public final class Compiler {
         return answer(a);
     }
 
+    /** {@code model/publish}: the operation's request JSON in, its answer out ({@code Boundary.modelPublish}). */
+    @CEntryPoint(name = "lite_model_publish")
+    static CCharPointer modelPublish(IsolateThread thread, CCharPointer request) {
+        String a;
+        try {
+            String r = text(request);
+            a = Folded.of(() -> Boundary.modelPublish(r));
+        } catch (Throwable failure) {
+            a = Folded.failure(failure);
+        }
+        return answer(a);
+    }
+
     /** {@code model/createClass}: the operation's request JSON in, its answer out ({@code Boundary.modelCreateClass}). */
     @CEntryPoint(name = "lite_model_create_class")
     static CCharPointer modelCreateClass(IsolateThread thread, CCharPointer request) {

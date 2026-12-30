@@ -44,9 +44,10 @@ final class CheckCommand {
     static final int NOT_UNDERSTOOD = 2;
 
     static final String USAGE = """
-            legend-lite check --model PATH... --rule NAME [--deployment NAME] [--rows N]
+            legend-lite check --model PATH... [--dependency PATH]... --rule NAME [--deployment NAME] [--rows N]
                               [--duckdb-library FILE] [--help]
               --model PATH         the model: a .pure file, or a folder with every .pure file under it; repeatable
+            """ + ModelFiles.DEPENDENCY_USAGE + """
               --rule NAME          the data quality rule to check: every validation of a DataQualityRelationValidation, every
                                    constraint that a DataQualityValidation names of its class, or the two relations of a
                                    DataQualityRelationComparison
@@ -90,7 +91,7 @@ final class CheckCommand {
                 return CLEAN;
             }
             code = BROKEN;
-            ModelContext model = Compiler.compileModel(LoadCommand.sources(asked.models()));
+            ModelContext model = asked.model().compiled();
             RuleCheck check = RuleCheck.of(model, asked.rule(), asked.rows(), asked.deployment());
             if (check.rules().isEmpty()) {
                 throw new IllegalArgumentException("the data quality rule '" + asked.rule() + "' names no constraint, so"
@@ -125,7 +126,7 @@ final class CheckCommand {
 
     /** {@code args} read, or null where they ask for help. */
     private static @Nullable Asked read(String[] args) {
-        List<String> models = new ArrayList<>();
+        ModelFiles model = new ModelFiles();
         Map<String, String> once = new LinkedHashMap<>();
         int word = LoadCommand.word(args, "check");
         for (int i = 0; i < args.length; i++) {
@@ -136,15 +137,16 @@ final class CheckCommand {
             if (option.equals("--help") || option.equals("-h")) {
                 return null;
             }
-            if (!List.of("--model", "--rule", "--deployment", "--rows", "--duckdb-library").contains(option)) {
+            if (!List.of("--rule", "--deployment", "--rows", "--duckdb-library").contains(option) && !ModelFiles.names(option)) {
                 throw new IllegalArgumentException("check takes no " + option);
             }
             if (++i == args.length) {
                 throw new IllegalArgumentException(option + " names nothing");
             }
-            if (option.equals("--model")) {
-                models.add(args[i]);
-            } else if (once.put(option, args[i]) != null) {
+            if (model.take(option, args[i])) {
+                continue;
+            }
+            if (once.put(option, args[i]) != null) {
                 throw new IllegalArgumentException("check takes one " + option);
             }
         }
@@ -152,14 +154,12 @@ final class CheckCommand {
         if (library != null) {
             LegendHttpServer.useLibrary(library);
         }
-        if (models.isEmpty()) {
-            throw new IllegalArgumentException("check needs a --model");
-        }
+        model.neededBy("check");
         String rule = once.get("--rule");
         if (rule == null) {
             throw new IllegalArgumentException("check needs --rule");
         }
-        return new Asked(models, rule, once.get("--deployment"), rows(once.get("--rows")));
+        return new Asked(model, rule, once.get("--deployment"), rows(once.get("--rows")));
     }
 
     private static long rows(@Nullable String said) {
@@ -178,7 +178,7 @@ final class CheckCommand {
     }
 
     /** A command line, read. */
-    private record Asked(List<String> models, String rule, @Nullable String deployment, long rows) {
+    private record Asked(ModelFiles model, String rule, @Nullable String deployment, long rows) {
     }
 
     /** The objects that break a rule on a class, as they come: each on a line, as JSON. */

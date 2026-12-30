@@ -33,7 +33,7 @@ import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from decimal import Decimal
 from pathlib import Path
 from typing import IO, Any
@@ -50,7 +50,7 @@ from ._types import (
     is_strict_date,
     is_strict_time,
 )
-from .compiler import LegendError, Tree, on
+from .compiler import LegendError, Tree, on, on_model
 
 
 class NoAnswer(OSError):
@@ -128,11 +128,17 @@ class LiteServer:
         return f"LiteServer({self.address!r})"
 
     def rows_of(
-        self, model: str, query: str | Tree, runtime: str | None, params: Mapping[str, Any] | None = None
+        self,
+        model: str,
+        query: str | Tree,
+        runtime: str | None,
+        params: Mapping[str, Any] | None = None,
+        *,
+        dependencies: Iterable[str] = (),
     ) -> list[dict[str, Any]]:
         """``run_query``'s rows (queries.py), run there."""
         tree = self._asked("query/parse", {"text": query}, None)["query"] if isinstance(query, str) else query
-        asked = on({"model": model, "query": tree, "format": "json"}, runtime)
+        asked = on({**on_model(model, dependencies), "query": tree, "format": "json"}, runtime)
         answer = self._asked("query/run", asked | ({"params": params} if params else {}), self._token())
         columns = [(c["name"], _reader(c["type"])) for c in answer["columns"]]
         return [
@@ -140,18 +146,25 @@ class LiteServer:
             for row in answer["rows"]
         ]
 
-    def rights(self, model: str, deployment: str) -> dict[str, Any]:
+    def rights(self, model: str, deployment: str, *, dependencies: Iterable[str] = ()) -> dict[str, Any]:
         """The rights that each account of ``deployment`` needs (deployment.py's ``rights``): ``{says, accounts}``."""
-        return self._asked("deployment/rights", {"model": model, "deployment": deployment}, None)
+        return self._asked("deployment/rights", {**on_model(model, dependencies), "deployment": deployment}, None)
 
     def rule_query(self, asked: Mapping[str, Any]) -> dict[str, Any]:
         """A data quality rule as a query for ``rows_of`` (rules.py): ``{query, runtime, rules, counts?}``."""
         return self._asked("rule/query", asked, None)
 
     def command(
-        self, model: str, deployment: str, command: Mapping[str, Any], files: Mapping[str, Path]
+        self,
+        model: str,
+        deployment: str,
+        command: Mapping[str, Any],
+        files: Mapping[str, Path],
+        *,
+        dependencies: Iterable[str] = (),
     ) -> dict[str, Any]:
         """``command`` run there, each of the ``files`` it loads sent first by its SHA-256: ``{rows, next}``."""
+        asked = {**on_model(model, dependencies), "deployment": deployment, "command": command}
         # one for them all: the server keeps a file for whoever holds the token that it came with
         token = self._token()
         for digest, path in files.items():
@@ -164,7 +177,7 @@ class LiteServer:
                     " answer is read: the file may be larger than it takes, or it does not know who asks"
                 ) from lost
         try:
-            return self._asked("deployment/run", {"model": model, "deployment": deployment, "command": command}, token)
+            return self._asked("deployment/run", asked, token)
         except (NoAnswer, _Failed) as lost:
             # a server that failed says nothing of the command: its database may have been lost as it landed
             raise NoAnswer(

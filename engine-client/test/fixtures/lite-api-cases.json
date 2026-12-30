@@ -2507,6 +2507,155 @@
       }
     },
     {
+      "name": "a data space published: the file that other teams are given, its product by its columns and none of what fills them",
+      "op": "model/publish",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Snapshot<CSV> writeMode=BatchMilestoned\n[ TRADES( ID: Int, SYMBOL: Varchar(12)[1], QTY: Int[1] ) pk=[ ID ]; ]\nDeployment t::On { deploys: [ t::Trades, t::Book ]; history: t::File; }\n###DataProduct\nDataProduct t::Book { accessPoints: [ tables [ positions: LH(|#I{t::Trades.TRADES}#->latest()->groupBy(~[SYMBOL], ~[QTY: t|$t.QTY : y|$y->sum()])) ] ] }\n###Pure\nClass t::Position { symbol: String[1]; qty: Integer[1]; }\nfunction t::positions(): meta::pure::metamodel::relation::Relation<Any>[1] { #P{t::Book.positions}# }\nfunction t::trades(): meta::pure::metamodel::relation::Relation<Any>[1] { #I{t::Trades.TRADES}# }\n###Mapping\nMapping t::Held ( *t::Position: Relation { ~func t::positions():Relation<Any>[1] symbol: SYMBOL, qty: QTY } )\nMapping t::Raw ( *t::Position: Relation { ~func t::trades():Relation<Any>[1] symbol: SYMBOL, qty: QTY } )\n###DataSpace\nDataSpace t::Positions { executionContexts: [ { name: 'model'; mapping: t::Held; } ]; defaultExecutionContext: 'model'; }\nDataSpace t::Inside { executionContexts: [ { name: 'model'; mapping: t::Raw; } ]; defaultExecutionContext: 'model'; }\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'trades.duckdb'; }; auth: Test; }\n",
+        "dataSpaces": [
+          "t::Positions"
+        ]
+      },
+      "answer": {
+        "text": "// What t::Positions gives to other teams, as legend-lite wrote it from this team's project. Do not edit it: have it written again.\n// Hand it over as a dependency, a file beside your own text: --dependency FILE in a command, dependencies=[TEXT] in Python.\n\n###Lakehouse\nDeployment t::On\n{\n  deploys: [ t::Book ];\n  history: t::File;\n}\n\n\n###DataProduct\nDataProduct t::Book\n{\n  accessPoints: [\n    tables [\n      positions <<t::BookPublished.sameForEveryReader, t::BookPublished.sameAtEveryTime, t::BookPublished.sameEachRead, t::BookPublished.latestRows>>: LH(|[]->cast(@meta::pure::metamodel::relation::Relation<(SYMBOL:String[1], QTY:Integer[1])>)->toOne())\n    ]\n  ]\n}\n\n\n###Pure\nClass t::Position\n{\n  symbol: String[1];\n  qty: Integer[1];\n}\n\nfunction t::positions(): meta::pure::metamodel::relation::Relation<Any>[1]\n{\n  #P{t::Book.positions}#\n}\n\n\n###Mapping\nMapping t::Held\n(\n  *t::Position: Relation\n  {\n    ~func t::positions():Relation<Any>[1]\n    symbol: SYMBOL,\n    qty: QTY\n  }\n)\n\n\n###DataSpace\nDataSpace t::Positions\n{\n  executionContexts:\n  [\n    {\n      name: 'model';\n      mapping: t::Held;\n    }\n  ];\n  defaultExecutionContext: 'model';\n}\n\n\n###Connection\nRelationalDatabaseConnection t::File\n{\n  type: DuckDB;\n  specification: DuckDB\n  {\n    path: 'trades.duckdb';\n  };\n  auth: Test;\n}\n\n\n###Pure\nProfile t::BookPublished\n{\n  stereotypes: [sameForEveryReader, differsByReader, sameAtEveryTime, differsByTime, sameEachRead, differsEachRead, latestRows, notOnlyLatestRows];\n}\n\n"
+      }
+    },
+    {
+      "name": "a data space that reaches an ingest is refused, kind compile",
+      "op": "model/publish",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Snapshot<CSV> writeMode=BatchMilestoned\n[ TRADES( ID: Int, SYMBOL: Varchar(12)[1], QTY: Int[1] ) pk=[ ID ]; ]\nDeployment t::On { deploys: [ t::Trades, t::Book ]; history: t::File; }\n###DataProduct\nDataProduct t::Book { accessPoints: [ tables [ positions: LH(|#I{t::Trades.TRADES}#->latest()->groupBy(~[SYMBOL], ~[QTY: t|$t.QTY : y|$y->sum()])) ] ] }\n###Pure\nClass t::Position { symbol: String[1]; qty: Integer[1]; }\nfunction t::positions(): meta::pure::metamodel::relation::Relation<Any>[1] { #P{t::Book.positions}# }\nfunction t::trades(): meta::pure::metamodel::relation::Relation<Any>[1] { #I{t::Trades.TRADES}# }\n###Mapping\nMapping t::Held ( *t::Position: Relation { ~func t::positions():Relation<Any>[1] symbol: SYMBOL, qty: QTY } )\nMapping t::Raw ( *t::Position: Relation { ~func t::trades():Relation<Any>[1] symbol: SYMBOL, qty: QTY } )\n###DataSpace\nDataSpace t::Positions { executionContexts: [ { name: 'model'; mapping: t::Held; } ]; defaultExecutionContext: 'model'; }\nDataSpace t::Inside { executionContexts: [ { name: 'model'; mapping: t::Raw; } ]; defaultExecutionContext: 'model'; }\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'trades.duckdb'; }; auth: Test; }\n",
+        "dataSpaces": [
+          "t::Inside"
+        ]
+      },
+      "refusal": {
+        "kind": "compile"
+      }
+    },
+    {
+      "name": "a project of several data spaces that says none to publish is refused, kind request",
+      "op": "model/publish",
+      "request": {
+        "model": "###Lakehouse\nIngest t::Trades Snapshot<CSV> writeMode=BatchMilestoned\n[ TRADES( ID: Int, SYMBOL: Varchar(12)[1], QTY: Int[1] ) pk=[ ID ]; ]\nDeployment t::On { deploys: [ t::Trades, t::Book ]; history: t::File; }\n###DataProduct\nDataProduct t::Book { accessPoints: [ tables [ positions: LH(|#I{t::Trades.TRADES}#->latest()->groupBy(~[SYMBOL], ~[QTY: t|$t.QTY : y|$y->sum()])) ] ] }\n###Pure\nClass t::Position { symbol: String[1]; qty: Integer[1]; }\nfunction t::positions(): meta::pure::metamodel::relation::Relation<Any>[1] { #P{t::Book.positions}# }\nfunction t::trades(): meta::pure::metamodel::relation::Relation<Any>[1] { #I{t::Trades.TRADES}# }\n###Mapping\nMapping t::Held ( *t::Position: Relation { ~func t::positions():Relation<Any>[1] symbol: SYMBOL, qty: QTY } )\nMapping t::Raw ( *t::Position: Relation { ~func t::trades():Relation<Any>[1] symbol: SYMBOL, qty: QTY } )\n###DataSpace\nDataSpace t::Positions { executionContexts: [ { name: 'model'; mapping: t::Held; } ]; defaultExecutionContext: 'model'; }\nDataSpace t::Inside { executionContexts: [ { name: 'model'; mapping: t::Raw; } ]; defaultExecutionContext: 'model'; }\n###Relational\nDatabase t::DB ( )\n###Connection\nRelationalDatabaseConnection t::File { store: t::DB; type: DuckDB; specification: DuckDB { path: 'trades.duckdb'; }; auth: Test; }\n"
+      },
+      "refusal": {
+        "kind": "request"
+      }
+    },
+    {
+      "name": "a model beside what another team published has no errors",
+      "op": "model/check",
+      "request": {
+        "model": "###Mapping\nMapping r::M ( include dataspace t::Positions )\n",
+        "dependencies": [
+          "// What t::Positions gives to other teams, as legend-lite wrote it from this team's project. Do not edit it: have it written again.\n// Hand it over as a dependency, a file beside your own text: --dependency FILE in a command, dependencies=[TEXT] in Python.\n\n###Lakehouse\nDeployment t::On\n{\n  deploys: [ t::Book ];\n  history: t::File;\n}\n\n\n###DataProduct\nDataProduct t::Book\n{\n  accessPoints: [\n    tables [\n      positions <<t::BookPublished.sameForEveryReader, t::BookPublished.sameAtEveryTime, t::BookPublished.sameEachRead, t::BookPublished.latestRows>>: LH(|[]->cast(@meta::pure::metamodel::relation::Relation<(SYMBOL:String[1], QTY:Integer[1])>)->toOne())\n    ]\n  ]\n}\n\n\n###Pure\nClass t::Position\n{\n  symbol: String[1];\n  qty: Integer[1];\n}\n\nfunction t::positions(): meta::pure::metamodel::relation::Relation<Any>[1]\n{\n  #P{t::Book.positions}#\n}\n\n\n###Mapping\nMapping t::Held\n(\n  *t::Position: Relation\n  {\n    ~func t::positions():Relation<Any>[1]\n    symbol: SYMBOL,\n    qty: QTY\n  }\n)\n\n\n###DataSpace\nDataSpace t::Positions\n{\n  executionContexts:\n  [\n    {\n      name: 'model';\n      mapping: t::Held;\n    }\n  ];\n  defaultExecutionContext: 'model';\n}\n\n\n###Connection\nRelationalDatabaseConnection t::File\n{\n  type: DuckDB;\n  specification: DuckDB\n  {\n    path: 'trades.duckdb';\n  };\n  auth: Test;\n}\n\n\n###Pure\nProfile t::BookPublished\n{\n  stereotypes: [sameForEveryReader, differsByReader, sameAtEveryTime, differsByTime, sameEachRead, differsEachRead, latestRows, notOnlyLatestRows];\n}\n\n"
+        ]
+      },
+      "answer": {
+        "errors": []
+      }
+    },
+    {
+      "name": "a model that includes another team's mapping, and not its data space, is told so",
+      "op": "model/check",
+      "request": {
+        "model": "###Mapping\nMapping r::M ( include mapping t::Held )\n",
+        "dependencies": [
+          "// What t::Positions gives to other teams, as legend-lite wrote it from this team's project. Do not edit it: have it written again.\n// Hand it over as a dependency, a file beside your own text: --dependency FILE in a command, dependencies=[TEXT] in Python.\n\n###Lakehouse\nDeployment t::On\n{\n  deploys: [ t::Book ];\n  history: t::File;\n}\n\n\n###DataProduct\nDataProduct t::Book\n{\n  accessPoints: [\n    tables [\n      positions <<t::BookPublished.sameForEveryReader, t::BookPublished.sameAtEveryTime, t::BookPublished.sameEachRead, t::BookPublished.latestRows>>: LH(|[]->cast(@meta::pure::metamodel::relation::Relation<(SYMBOL:String[1], QTY:Integer[1])>)->toOne())\n    ]\n  ]\n}\n\n\n###Pure\nClass t::Position\n{\n  symbol: String[1];\n  qty: Integer[1];\n}\n\nfunction t::positions(): meta::pure::metamodel::relation::Relation<Any>[1]\n{\n  #P{t::Book.positions}#\n}\n\n\n###Mapping\nMapping t::Held\n(\n  *t::Position: Relation\n  {\n    ~func t::positions():Relation<Any>[1]\n    symbol: SYMBOL,\n    qty: QTY\n  }\n)\n\n\n###DataSpace\nDataSpace t::Positions\n{\n  executionContexts:\n  [\n    {\n      name: 'model';\n      mapping: t::Held;\n    }\n  ];\n  defaultExecutionContext: 'model';\n}\n\n\n###Connection\nRelationalDatabaseConnection t::File\n{\n  type: DuckDB;\n  specification: DuckDB\n  {\n    path: 'trades.duckdb';\n  };\n  auth: Test;\n}\n\n\n###Pure\nProfile t::BookPublished\n{\n  stereotypes: [sameForEveryReader, differsByReader, sameAtEveryTime, differsByTime, sameEachRead, differsEachRead, latestRows, notOnlyLatestRows];\n}\n\n"
+        ]
+      },
+      "answerIncludes": {
+        "errors": [
+          {
+            "kind": "compile"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dependencies that are no list of texts are refused, kind request",
+      "op": "model/check",
+      "request": {
+        "model": "###Mapping\nMapping r::M ( include dataspace t::Positions )\n",
+        "dependencies": "// What t::Positions gives to other teams, as legend-lite wrote it from this team's project. Do not edit it: have it written again.\n// Hand it over as a dependency, a file beside your own text: --dependency FILE in a command, dependencies=[TEXT] in Python.\n\n###Lakehouse\nDeployment t::On\n{\n  deploys: [ t::Book ];\n  history: t::File;\n}\n\n\n###DataProduct\nDataProduct t::Book\n{\n  accessPoints: [\n    tables [\n      positions <<t::BookPublished.sameForEveryReader, t::BookPublished.sameAtEveryTime, t::BookPublished.sameEachRead, t::BookPublished.latestRows>>: LH(|[]->cast(@meta::pure::metamodel::relation::Relation<(SYMBOL:String[1], QTY:Integer[1])>)->toOne())\n    ]\n  ]\n}\n\n\n###Pure\nClass t::Position\n{\n  symbol: String[1];\n  qty: Integer[1];\n}\n\nfunction t::positions(): meta::pure::metamodel::relation::Relation<Any>[1]\n{\n  #P{t::Book.positions}#\n}\n\n\n###Mapping\nMapping t::Held\n(\n  *t::Position: Relation\n  {\n    ~func t::positions():Relation<Any>[1]\n    symbol: SYMBOL,\n    qty: QTY\n  }\n)\n\n\n###DataSpace\nDataSpace t::Positions\n{\n  executionContexts:\n  [\n    {\n      name: 'model';\n      mapping: t::Held;\n    }\n  ];\n  defaultExecutionContext: 'model';\n}\n\n\n###Connection\nRelationalDatabaseConnection t::File\n{\n  type: DuckDB;\n  specification: DuckDB\n  {\n    path: 'trades.duckdb';\n  };\n  auth: Test;\n}\n\n\n###Pure\nProfile t::BookPublished\n{\n  stereotypes: [sameForEveryReader, differsByReader, sameAtEveryTime, differsByTime, sameEachRead, differsEachRead, latestRows, notOnlyLatestRows];\n}\n\n"
+      },
+      "refusal": {
+        "kind": "request"
+      }
+    },
+    {
+      "name": "a data space of another team's asked by its name in a runtime's place: its product read as it is deployed",
+      "op": "query/plan",
+      "request": {
+        "model": "###Mapping\nMapping r::M ( include dataspace t::Positions )\n",
+        "dependencies": [
+          "// What t::Positions gives to other teams, as legend-lite wrote it from this team's project. Do not edit it: have it written again.\n// Hand it over as a dependency, a file beside your own text: --dependency FILE in a command, dependencies=[TEXT] in Python.\n\n###Lakehouse\nDeployment t::On\n{\n  deploys: [ t::Book ];\n  history: t::File;\n}\n\n\n###DataProduct\nDataProduct t::Book\n{\n  accessPoints: [\n    tables [\n      positions <<t::BookPublished.sameForEveryReader, t::BookPublished.sameAtEveryTime, t::BookPublished.sameEachRead, t::BookPublished.latestRows>>: LH(|[]->cast(@meta::pure::metamodel::relation::Relation<(SYMBOL:String[1], QTY:Integer[1])>)->toOne())\n    ]\n  ]\n}\n\n\n###Pure\nClass t::Position\n{\n  symbol: String[1];\n  qty: Integer[1];\n}\n\nfunction t::positions(): meta::pure::metamodel::relation::Relation<Any>[1]\n{\n  #P{t::Book.positions}#\n}\n\n\n###Mapping\nMapping t::Held\n(\n  *t::Position: Relation\n  {\n    ~func t::positions():Relation<Any>[1]\n    symbol: SYMBOL,\n    qty: QTY\n  }\n)\n\n\n###DataSpace\nDataSpace t::Positions\n{\n  executionContexts:\n  [\n    {\n      name: 'model';\n      mapping: t::Held;\n    }\n  ];\n  defaultExecutionContext: 'model';\n}\n\n\n###Connection\nRelationalDatabaseConnection t::File\n{\n  type: DuckDB;\n  specification: DuckDB\n  {\n    path: 'trades.duckdb';\n  };\n  auth: Test;\n}\n\n\n###Pure\nProfile t::BookPublished\n{\n  stereotypes: [sameForEveryReader, differsByReader, sameAtEveryTime, differsByTime, sameEachRead, differsEachRead, latestRows, notOnlyLatestRows];\n}\n\n"
+        ],
+        "query": {
+          "_type": "lambda",
+          "body": [
+            {
+              "_type": "func",
+              "function": "project",
+              "parameters": [
+                {
+                  "_type": "func",
+                  "function": "getAll",
+                  "parameters": [
+                    {
+                      "_type": "packageableElementPtr",
+                      "fullPath": "t::Position"
+                    }
+                  ]
+                },
+                {
+                  "_type": "classInstance",
+                  "type": "colSpecArray",
+                  "value": {
+                    "colSpecs": [
+                      {
+                        "function1": {
+                          "_type": "lambda",
+                          "body": [
+                            {
+                              "_type": "property",
+                              "parameters": [
+                                {
+                                  "_type": "var",
+                                  "name": "p"
+                                }
+                              ],
+                              "property": "symbol"
+                            }
+                          ],
+                          "parameters": [
+                            {
+                              "_type": "var",
+                              "name": "p"
+                            }
+                          ]
+                        },
+                        "name": "s"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "parameters": []
+        },
+        "runtime": "t::Positions"
+      },
+      "answerIncludes": {
+        "plan": {
+          "root": {
+            "_type": "tdsResult"
+          }
+        }
+      }
+    },
+    {
       "name": "a run's format is the caller's ask: a query/run naming none is refused, kind request",
       "op": "query/run",
       "bindings": [

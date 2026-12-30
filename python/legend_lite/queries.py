@@ -16,7 +16,7 @@ Given lite's server (server.py), it is planned and run there instead, on any dat
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from . import compiler
@@ -33,6 +33,7 @@ def run_query(
     runtime: str | None = None,
     params: dict[str, Any] | None = None,
     *,
+    dependencies: Iterable[str] = (),
     opens: Callable[[], Any] | None = None,
     server: LiteServer | None = None,
 ) -> list[dict[str, Any]]:
@@ -42,16 +43,18 @@ def run_query(
     ``datetime`` in UTC with no zone, and a document its JSON.
 
     ``params`` are the query's parameters by their names, each as an answer has one of its type, or as its text: every one
-    that is missing or that its parameter does not take is named at once, and nothing is sent.
+    that is missing or that its parameter does not take is named at once, and nothing is sent. ``dependencies``: what
+    other teams published for ``model`` to use (``publish``), each its text.
 
     ``opens`` opens a session, a connection of its own to the runtime's database as whoever asks, closed when the query has
     ended: DuckDB's, without which the file the model names is opened, psycopg's, or that of Snowflake's connector. Tables in
     a catalog are reached as a load reaches them. ``server`` in its place is lite's server, which runs the query as whoever asks it."""
     if server is not None:
         one_road(opens)
-        return server.rows_of(model, query, runtime, {name: plain(v) for name, v in (params or {}).items()})
+        said = {name: plain(v) for name, v in (params or {}).items()}
+        return server.rows_of(model, query, runtime, said, dependencies=dependencies)
     tree = compiler.parse(query) if isinstance(query, str) else query
-    plan = compiler.query_plan(model, tree, runtime)
+    plan = compiler.query_plan(model, tree, runtime, dependencies)
     given = Given(plan, params)
     if (held := constant_rows(plan)) is not None:
         return held

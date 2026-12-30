@@ -223,12 +223,12 @@ public final class DiagramService {
         };
     }
 
-    private static String simpleName(String fqn) {
+    static String simpleName(String fqn) {
         int cut = fqn.lastIndexOf("::");
         return cut < 0 ? fqn : fqn.substring(cut + 2);
     }
 
-    private static String packageOf(String fqn) {
+    static String packageOf(String fqn) {
         int cut = fqn.lastIndexOf("::");
         return cut < 0 ? "" : fqn.substring(0, cut);
     }

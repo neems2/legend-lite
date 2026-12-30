@@ -3,7 +3,6 @@
 
 package com.legend.server;
 
-import com.legend.Compiler;
 import com.legend.error.LegendCompileException;
 import com.legend.error.NotImplementedException;
 import com.legend.planner.NeededRights;
@@ -24,8 +23,9 @@ final class RightsCommand {
     static final int NOT_UNDERSTOOD = 2;
 
     static final String USAGE = """
-            legend-lite rights --model PATH... --deployment NAME [--help]
+            legend-lite rights --model PATH... [--dependency PATH]... --deployment NAME [--help]
               --model PATH         the model: a .pure file, or a folder with every .pure file under it; repeatable
+            """ + ModelFiles.DEPENDENCY_USAGE + """
               --deployment NAME    the deployment whose accounts' rights are listed, on Postgres or Snowflake
             Prints the rights that each account of the deployment needs in its database, as a script of the statements that
             give them, for whoever gives rights there. legend-lite runs none of them, here or in a deploy, a load or a
@@ -58,13 +58,13 @@ final class RightsCommand {
         int code = NOT_UNDERSTOOD;
         String why;
         try {
-            DeployCommand.Asked asked = DeployCommand.read(args, "rights", List.of("--model", "--deployment"));
+            DeployCommand.Asked asked = DeployCommand.read(args, "rights", List.of("--deployment"));
             if (asked == null) {
                 out.println(USAGE);
                 return LISTED;
             }
             code = REFUSED;
-            out.print(NeededRights.of(Compiler.compileModel(LoadCommand.sources(asked.models())), asked.deployment()).script());
+            out.print(NeededRights.of(asked.model().compiled(), asked.deployment()).script());
             out.flush();
             return LISTED;
         } catch (IOException | UncheckedIOException e) {
