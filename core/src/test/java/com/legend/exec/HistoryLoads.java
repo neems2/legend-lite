@@ -2044,8 +2044,8 @@ abstract class HistoryLoads {
                             && row.getValue().startsWith("it has more values") && saysAWidth(said, line), said);
                 }
             }
-            String said = refused("in the second file", () -> p.load(null, "T", (top + good).replace("|", "\n"), "T", top + "e,1,,,,\nabcd,,,,,\n"));
-            assertTrue(said.contains("the file 'T-" + files + ".csv', line " + (named ? 3 : 2) + ": the text in its column ID has more than 3"), said);
+            String said = refused("in the second file", () -> p.load(null, "T", (top + good).replace("|", "\n"), "T", top + "e,1,,,,\nc,1,22/12/2026,,,\n"));
+            assertTrue(said.contains("the file 'T-" + files + ".csv', line " + (named ? 3 : 2) + ": its column DAY is not written as yyyy-MM-dd"), said);
             assertEquals(List.of(), p.everything());
         }
         if (readsParquet()) {
