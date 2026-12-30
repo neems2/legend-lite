@@ -41,13 +41,10 @@ final class PlanWriter {
 
     private SqlSelect written(SqlSelect rows, List<OutputCol> asked) {
         SqlSelect select = rows;
-        SqlExpr where = null;
+        List<SqlExpr> held = new ArrayList<>();
         for (int at = 1; at < plan.steps.size(); at++) {
             switch (plan.steps.get(at)) {
-                case Plan.Filter f -> {
-                    SqlExpr held = lowerer.predicate(f.condition.body, true, reader(f.condition));
-                    where = where == null ? held : Conditions.allOf(where, held);
-                }
+                case Plan.Filter f -> held.add(lowerer.predicate(f.condition.body, true, reader(f.condition)));
                 case Plan.Compute c -> {
                     for (int i = 0; i < c.makes.length; i++) {
                         Plan.Value v = c.values.get(i);
@@ -57,8 +54,11 @@ final class PlanWriter {
                 case Plan.Read r -> throw new IllegalStateException("a plan reads its table first");
             }
         }
-        if (where != null) {
-            select = select.withWhere(where);
+        // one condition is the where as it was written; several are one AND of them all, joined once
+        if (held.size() == 1) {
+            select = select.withWhere(held.get(0));
+        } else if (!held.isEmpty()) {
+            select = select.withWhere(Conditions.allOf(held.toArray(SqlExpr[]::new)));
         }
         // the table's whole row, where no step listed its columns, is its star; a column the plan made is written
         // under its name, and a table's own column a step listed is written as itself

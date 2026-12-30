@@ -5,7 +5,9 @@ package com.legend.lowering;
 
 import com.legend.Compiler;
 import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlQuery;
+import com.legend.sql.SqlSelect;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -97,6 +99,31 @@ class PlanTest {
         Plan.Filter second = (Plan.Filter) plan.steps.get(2);
         assertEquals(1, second.condition.reads.length);
         assertEquals(0, second.condition.reads[0], "the second condition reads the column the first numbered");
+    }
+
+    private static SqlSelect written(String query) {
+        return assertInstanceOf(SqlSelect.class, lowerer().lower(List.of(typed(query))));
+    }
+
+    @Test
+    @DisplayName("a project's columns are written under their names, a table's own column under its own name too")
+    void aProjectNamesEveryColumn() {
+        SqlSelect made = written(PERSON + "->project(~[NAME: x|$x.NAME, older: x|$x.AGE + 1])");
+        assertEquals(List.of("NAME", "older"), made.projections().stream().map(SqlSelect.Projection::alias).toList());
+    }
+
+    @Test
+    @DisplayName("a select lists its columns as themselves, the whole row in the table's order too; the star is the "
+            + "table's row that no step listed")
+    void aSelectListsItsColumns() {
+        SqlSelect listed = written(PERSON + "->select(~[NAME, AGE, FIRM])");
+        assertEquals(3, listed.projections().size());
+        assertTrue(listed.projections().stream().allMatch(p -> p.alias() == null && p.expr() instanceof SqlExpr.Column));
+        SqlSelect extended = written(PERSON + "->extend(~older: x|$x.AGE + 1)");
+        assertEquals(2, extended.projections().size());
+        assertInstanceOf(SqlExpr.Star.class, extended.projections().get(0).expr());
+        assertEquals("older", extended.projections().get(1).alias());
+        assertTrue(written(PERSON + "->filter(x|$x.AGE > 30)").projections().isEmpty());
     }
 
     @Test
