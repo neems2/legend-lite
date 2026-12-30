@@ -88,7 +88,8 @@ whose test is the sides before it.**
 
 - **Answers:** the trial, asked all 3,952 recorded questions of `core/src/test/resources/worked-answers/`: one answer
   moves, `mapped-checked`'s `ownguardJ`, from "Cannot cast a collection of size 0 to multiplicity [1]" to its objects
-  and their defects. The table above: every row answers on DuckDB, SQLite and H2 alike (22 questions, three databases).
+  and their defects. That file is pull request #766's and not yet on `main`: whichever of the two lands second records
+  the answer again. The table above: every row answers on DuckDB, SQLite and H2 alike (22 questions, three databases).
   A test's answer moving to the right one (the user, 2026-12-29: "moving to correctly answered always good").
 - **Size: pins rise, which is the user's to agree.** A value that gets the CASE grows by its guard written a second
   time (the price of changing nothing where a guard is NULL). Measured on the trial:
@@ -98,10 +99,11 @@ whose test is the sides before it.**
   | the size baseline (`lean-sql/baseline.tsv`), a filter's family: the usual guard in a list's filter | 26 to 52 characters, 0.2% to 0.5%, on each database |
   | the size baseline, a select's family | 52 characters, 0.2% |
   | the size baseline, `size`: objects compared inside a list's lambda, their values read by a cast that can raise | 2.8% on DuckDB, 3.2% on SQLite |
-  | the pricing model's four statements (`PricingValuesTest`): two date tests whose later side holds a cast | 280 to 288 characters each, 0.3% to 0.5% |
+  | the pricing model's four statements (`PricingValuesTest`): two date tests whose later side holds a cast | 280 to 288 characters each on DuckDB, 0.3% to 0.5%. **Measured when it was built:** 326 to 334 on SQLite (0.2% to 0.3%) and 404 to 412 on Postgres (0.3% to 0.6%), whose text for the same guards is longer |
+  | **found when it was built, and not in the page the user signed:** the census of casts and cases (`lean-sql/cast-case-census.tsv`), the cases an operator writes | 70 to 72 on each of the 11 databases: the two CASEs of the size baseline's filter, counted there as characters |
 
-  Each rises with a dated note that names this design. No other pin moves, and no statement with no such value changes
-  by a character.
+  Each rises with a dated note that names this design (2026-12-30, in the commit that moves it: the files hold no
+  notes). No other pin moves, and no statement with no such value changes by a character.
 
 ## The proof
 
@@ -113,7 +115,9 @@ whose test is the sides before it.**
   `ScaleCostsDuckDbTest.aGuardKeptForARootsCheckIsLeftOutWhenTheCheckIs`,
   `KnownConditionsTest.aNotNullTestIsLeftOutOnlyWhereNoOtherConjunctMayRaise`,
   `OncePerRowTest.aConditionsAndIsNeverAColumn`.
-- **Recorded answers:** the table's 22 questions as a worked-answers file, on DuckDB, H2 and SQLite.
+- **Recorded answers:** 20 of the table's 22 questions as a worked-answers file (`sides-in-order`), on DuckDB, H2 and
+  SQLite; the two whose first side raises are left out, raising before and after. Four are on H2's floor, each for a
+  list that lite's H2 dialect does not write yet.
 - **The cloud databases:** `run-cloud` on the final commit.
 
 ## Tier and landing
