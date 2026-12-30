@@ -765,17 +765,17 @@ xstore::P.all()->graphFetch(#{xstore::P{k,w{wn}}}#)->serialize(#{xstore::P{k,w{w
 @@q T checked_fetch t::RT
 checked::P.all()->graphFetchChecked(#{checked::P{k,v}}#)->serialize(#{checked::P{k,v}}#)
 @@a
-[{"defects":[],"value":{"k":3,"v":"Cy"}}]
-[{"defects":[],"value":{"k":4,"v":"Di"}}]
-[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"checked::P","path":[]}],"value":{"k":1,"v":"Ann"}}]
-[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"checked::P","path":[]}],"value":{"k":2,"v":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Di","id":4}},"value":{"k":4,"v":"Di"}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"checked::P","path":[]}],"source":{"defects":[],"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"checked::P","path":[]}],"source":{"defects":[],"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}}]
 @@q T checkedchild_fetch t::RT
 checkedchild::P.all()->graphFetchChecked(#{checkedchild::P{k,os{it,q}}}#)->serialize(#{checkedchild::P{k,os{it,q}}}#)
 @@a
-[{"defects":[],"value":{"k":1,"os":[{"it":"pen","q":2},{"it":"ink","q":1}]}}]
-[{"defects":[],"value":{"k":2,"os":[]}}]
-[{"defects":[],"value":{"k":4,"os":[{"it":"pen","q":1}]}}]
-[{"defects":[{"id":"few","externalId":null,"message":"Constraint :[few] violated in the Class O","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"checkedchild::O","path":[{"propertyName":"os","index":0}]}],"value":{"k":3,"os":[{"it":"cup","q":3}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]}},"value":{"k":1,"os":[{"it":"pen","q":2},{"it":"ink","q":1}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"orders":[]}},"value":{"k":2,"os":[]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":4,"orders":[{"item":"pen","qty":1}]}},"value":{"k":4,"os":[{"it":"pen","q":1}]}}]
+[{"defects":[{"id":"few","externalId":null,"message":"Constraint :[few] violated in the Class O","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"checkedchild::O","path":[{"propertyName":"os","index":0}]}],"source":{"defects":[],"value":{"id":3,"orders":[{"item":"cup","qty":3}]}},"value":{"k":3,"os":[{"it":"cup","q":3}]}}]
 @@q T lines_columns t::RT
 lines::P.all()->project([x|$x.k, x|$x.os.it],['k','v'])->sort(['k','v'])
 @@a
@@ -1609,17 +1609,17 @@ xstore::P.all()->graphFetch(#{xstore::P{k,w{wn}}}#)->serialize(#{xstore::P{k,w{w
 @@q J checked_fetch t::RT
 checked::P.all()->graphFetchChecked(#{checked::P{k,v}}#)->serialize(#{checked::P{k,v}}#)
 @@a
-[{"defects":[],"value":{"k":3,"v":"Cy"}}]
-[{"defects":[],"value":{"k":4,"v":"Di"}}]
-[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"checked::P","path":[]}],"value":{"k":1,"v":"Ann"}}]
-[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"checked::P","path":[]}],"value":{"k":2,"v":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"st\":\"O\",\"orders\":[{\"id\":13,\"item\":\"cup\",\"qty\":3,\"price\":2.0}],\"age\":50,\"dob\":\"1970-05-06\",\"firm\":{\"id\":2,\"name\":\"Bolt\",\"city\":\"Oslo\"},\"boss\":{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"st\":\"O\",\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"price\":1.5},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"price\":4.0}],\"age\":30,\"dob\":\"1990-01-02\",\"firm\":{\"id\":1,\"name\":\"Acme\",\"city\":\"Rome\"}}}"},"value":{"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Kay\",\"st\":\"C\",\"orders\":[{\"id\":14,\"item\":\"pen\",\"qty\":1,\"price\":1.5}],\"age\":41,\"dob\":\"1985-07-08\",\"boss\":{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"st\":\"C\",\"orders\":[],\"firm\":{\"id\":1,\"name\":\"Acme\",\"city\":\"Rome\"}}}"},"value":{"first":"Di","id":4}},"value":{"k":4,"v":"Di"}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"checked::P","path":[]}],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"st\":\"O\",\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"price\":1.5},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"price\":4.0}],\"age\":30,\"dob\":\"1990-01-02\",\"firm\":{\"id\":1,\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"checked::P","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"st\":\"C\",\"orders\":[],\"firm\":{\"id\":1,\"name\":\"Acme\",\"city\":\"Rome\"},\"boss\":{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"st\":\"O\",\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"price\":1.5},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"price\":4.0}],\"age\":30,\"dob\":\"1990-01-02\",\"firm\":{\"id\":1,\"name\":\"Acme\",\"city\":\"Rome\"}}}"},"value":{"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}}]
 @@q J checkedchild_fetch t::RT
 checkedchild::P.all()->graphFetchChecked(#{checkedchild::P{k,os{it,q}}}#)->serialize(#{checkedchild::P{k,os{it,q}}}#)
 @@a
-[{"defects":[],"value":{"k":1,"os":[{"it":"pen","q":2},{"it":"ink","q":1}]}}]
-[{"defects":[],"value":{"k":2,"os":[]}}]
-[{"defects":[],"value":{"k":4,"os":[{"it":"pen","q":1}]}}]
-[{"defects":[{"id":"few","externalId":null,"message":"Constraint :[few] violated in the Class O","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"checkedchild::O","path":[{"propertyName":"os","index":0}]}],"value":{"k":3,"os":[{"it":"cup","q":3}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"st\":\"O\",\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"price\":1.5},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"price\":4.0}],\"age\":30,\"dob\":\"1990-01-02\",\"firm\":{\"id\":1,\"name\":\"Acme\",\"city\":\"Rome\"}}"},"value":{"id":1,"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]}},"value":{"k":1,"os":[{"it":"pen","q":2},{"it":"ink","q":1}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"st\":\"C\",\"orders\":[],\"firm\":{\"id\":1,\"name\":\"Acme\",\"city\":\"Rome\"},\"boss\":{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"st\":\"O\",\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"price\":1.5},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"price\":4.0}],\"age\":30,\"dob\":\"1990-01-02\",\"firm\":{\"id\":1,\"name\":\"Acme\",\"city\":\"Rome\"}}}"},"value":{"id":2,"orders":[]}},"value":{"k":2,"os":[]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Kay\",\"st\":\"C\",\"orders\":[{\"id\":14,\"item\":\"pen\",\"qty\":1,\"price\":1.5}],\"age\":41,\"dob\":\"1985-07-08\",\"boss\":{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"st\":\"C\",\"orders\":[],\"firm\":{\"id\":1,\"name\":\"Acme\",\"city\":\"Rome\"}}}"},"value":{"id":4,"orders":[{"item":"pen","qty":1}]}},"value":{"k":4,"os":[{"it":"pen","q":1}]}}]
+[{"defects":[{"id":"few","externalId":null,"message":"Constraint :[few] violated in the Class O","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"checkedchild::O","path":[{"propertyName":"os","index":0}]}],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"st\":\"O\",\"orders\":[{\"id\":13,\"item\":\"cup\",\"qty\":3,\"price\":2.0}],\"age\":50,\"dob\":\"1970-05-06\",\"firm\":{\"id\":2,\"name\":\"Bolt\",\"city\":\"Oslo\"},\"boss\":{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"st\":\"O\",\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"price\":1.5},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"price\":4.0}],\"age\":30,\"dob\":\"1990-01-02\",\"firm\":{\"id\":1,\"name\":\"Acme\",\"city\":\"Rome\"}}}"},"value":{"id":3,"orders":[{"item":"cup","qty":3}]}},"value":{"k":3,"os":[{"it":"cup","q":3}]}}]
 @@q J lines_columns t::RT
 lines::P.all()->project([x|$x.k, x|$x.os.it],['k','v'])->sort(['k','v'])
 @@a

@@ -161,19 +161,19 @@ t::T.all()->limit(4)->filter(t|$t.k == 2)->graphFetch(#{t::T{k,name}}#)->seriali
 @@q U checked t::RT
 t::CT.all()->graphFetchChecked(#{t::CT{k}}#)->serialize(#{t::CT{k}}#)
 @@a
-[{"defects":[],"value":{"k":2}}]
-[{"defects":[],"value":{"k":2}}]
-[{"defects":[],"value":{"k":3}}]
-[{"defects":[],"value":{"k":9}}]
-[{"defects":[{"id":"big","externalId":null,"message":"Constraint :[big] violated in the Class CT","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::CT","path":[]}],"value":{"k":1}}]
+[{"defects":[],"source":{"defects":[],"value":{"k":2}},"value":{"k":2}}]
+[{"defects":[],"source":{"defects":[],"value":{"k":2}},"value":{"k":2}}]
+[{"defects":[],"source":{"defects":[],"value":{"k":3}},"value":{"k":3}}]
+[{"defects":[],"source":{"defects":[],"value":{"k":9}},"value":{"k":9}}]
+[{"defects":[{"id":"big","externalId":null,"message":"Constraint :[big] violated in the Class CT","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::CT","path":[]}],"source":{"defects":[],"value":{"k":1}},"value":{"k":1}}]
 @@q U checked_own t::RT
 t::CT.all()->graphFetchChecked(#{t::CT{k,own{loud}}}#)->serialize(#{t::CT{k,own{loud}}}#)
 @@a
-[{"defects":[],"value":{"k":2,"own":{"loud":"B"}}}]
-[{"defects":[],"value":{"k":2,"own":{"loud":"rrb"}}}]
-[{"defects":[],"value":{"k":3,"own":{"loud":"C"}}}]
-[{"defects":[],"value":{"k":9,"own":{"loud":"rrz"}}}]
-[{"defects":[{"id":"big","externalId":null,"message":"Constraint :[big] violated in the Class CT","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::CT","path":[]}],"value":{"k":1,"own":{"loud":"A"}}}]
+[{"defects":[],"source":{"defects":[],"value":{"k":2,"name":"b"}},"value":{"k":2,"own":{"loud":"B"}}}]
+[{"defects":[],"source":{"defects":[],"value":{"k":2,"name":"rb"}},"value":{"k":2,"own":{"loud":"rrb"}}}]
+[{"defects":[],"source":{"defects":[],"value":{"k":3,"name":"c"}},"value":{"k":3,"own":{"loud":"C"}}}]
+[{"defects":[],"source":{"defects":[],"value":{"k":9,"name":"rz"}},"value":{"k":9,"own":{"loud":"rrz"}}}]
+[{"defects":[{"id":"big","externalId":null,"message":"Constraint :[big] violated in the Class CT","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::CT","path":[]}],"source":{"defects":[],"value":{"k":1,"name":"a"}},"value":{"k":1,"own":{"loud":"A"}}}]
 @@q U mixed_leaf t::RT
 t::MT.all()->graphFetch(#{t::MT{k}}#)->serialize(#{t::MT{k}}#)
 @@a
@@ -496,9 +496,9 @@ t::Box.all()->graphFetch(#{t::Box{k,one{k,own{loud},parts{txt}}}}#)->serialize(#
 @@q R nav_checked t::RT
 t::Box.all()->graphFetchChecked(#{t::Box{k,one{k,way}}}#)->serialize(#{t::Box{k,one{k,way}}}#)
 @@a
-[{"defects":[],"value":{"k":1,"one":null}}]
-[{"defects":[],"value":{"k":1,"one":{"k":1,"way":"Aa"}}}]
-[{"defects":[],"value":{"k":1,"one":{"k":20,"way":"Bb"}}}]
+[{"defects":[],"source":{"defects":[],"value":{"txt":"x","s":{"k":1,"name":"a"}}},"value":{"k":1,"one":{"k":1,"way":"Aa"}}}]
+[{"defects":[],"source":{"defects":[],"value":{"txt":"y","s":{"k":2,"name":"b"}}},"value":{"k":1,"one":{"k":20,"way":"Bb"}}}]
+[{"defects":[],"source":{"defects":[],"value":{"txt":"z","s":null}},"value":{"k":1,"one":null}}]
 @@q R nav_both_project t::RT
 t::Box2.all()->project(~[k: b|$b.k, w: b|$b.all.way])->sort([~k->ascending(), ~w->ascending()])
 @@a

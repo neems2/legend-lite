@@ -99,8 +99,8 @@ One rule: **an AND or an OR that is read as a value, with a side after the first
 
 - **Answers:** the trial, asked all 3,952 recorded questions of `core/src/test/resources/worked-answers/`: one answer
   moves, `mapped-checked`'s `ownguardJ`, from "Cannot cast a collection of size 0 to multiplicity [1]" to its objects
-  and their defects. That file is pull request #766's and not yet on `main`: whichever of the two lands second records
-  the answer again. The table above: every row answers on DuckDB, SQLite and H2 alike (22 questions, three databases).
+  and their defects, recorded again here (the file landed with pull request #766). The table above: every row answers
+  on DuckDB, SQLite and H2 alike (22 questions, three databases).
   A test's answer moving to the right one (the user, 2026-12-29: "moving to correctly answered always good").
 - **Size: pins rise, which is the user's to agree.** Each AND or OR that gets the CASE grows by 26 characters.
   Measured on the code as built, every pin (2026-12-30):

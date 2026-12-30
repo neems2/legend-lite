@@ -1194,7 +1194,7 @@ final class SourceQueries {
     private static final String OTHER_DATES = "a source that keeps other dates than its class";
 
     /** What holds the objects {@code m} are read from; null where that is not one set's, or a document's. */
-    private @com.legend.base.Nullable SourceRows rowsOf(Mapped m) {
+    @com.legend.base.Nullable SourceRows rowsOf(Mapped m) {
         return m.rows() != null ? m.rows() : sources.rowsOf(m.set(), context);
     }
 
