@@ -388,7 +388,7 @@ public final class Lowerer {
     }
 
     /** {@code condition} lowered by {@code columns}, as a positive condition where {@code positive}. */
-    private SqlExpr predicate(TypedSpec condition, boolean positive, ColumnResolver columns) {
+    SqlExpr predicate(TypedSpec condition, boolean positive, ColumnResolver columns) {
         return positive ? asCondition(condition, () -> scalar(condition, columns)) : scalar(condition, columns);
     }
 
@@ -862,6 +862,9 @@ public final class Lowerer {
             cellGrids = cellGrids(body);   // before the lets are lowered (withQueryLets)
         }
         TypedSpec root = withQueryLets(body);
+        if (System.getProperty("trial.dump") != null) { System.err.println("ROOT " + PlanDump.of(root)); }
+        planRoot = PlanRoad.ON ? PlanRoad.rootOf(root) : null;
+        plannedHere = false;
         SqlQuery q;
         if (sharing == null && shareRelations) {
             // a relation read more than once, written once (SharedRelations; J23)
@@ -876,8 +879,42 @@ public final class Lowerer {
             // under it (LetBinding); the query as it was where nothing repeats
             q = LetBinding.bindRepeats(q);
         }
+        if (plannedHere && PlanRoad.NO_LEAN) {
+            return q;
+        }
         return LeanRules.of(QuestionJoins.of(JoinedTables.of(q, tied), tied, this::nextAlias), tied, tableKeys,
                 this::nextAlias);
+    }
+
+    @com.legend.base.Nullable TypedSpec planRoot;
+    boolean plannedHere;
+    boolean planGuard;
+
+    int aliasMark() {
+        return aliasCounter;
+    }
+
+    void aliasReset(int mark) {
+        aliasCounter = mark;
+    }
+
+    boolean sharedHere(TypedSpec spec) {
+        SharedRelations.Frame frame = sharing;
+        return frame != null && !frame.nodes.isEmpty() && frame.nodes.contains(spec) && !frame.lowering.contains(spec);
+    }
+
+    SqlExpr joinCondition(TypedSpec on, ColumnResolver sides, boolean verbatim) {
+        boolean was = verbatimEquality;
+        verbatimEquality = was || verbatim;
+        try {
+            return asCondition(on, () -> scalar(on, sides));
+        } finally {
+            verbatimEquality = was;
+        }
+    }
+
+    OutputCol outputOf(Type.Column c) {
+        return new OutputCol(c.name(), sqlTypeOf(c.type()), PureSql.nullable(c.multiplicity()), OutputCol.Origin.DERIVED);
     }
 
     /** {@code root} lowered with each relation it reads more than once written once (SharedRelations): the statement's
@@ -1029,7 +1066,7 @@ public final class Lowerer {
     /** The scan of the typed table {@code t}: a planned frame's CTE where its rows are a frame's (rung 12: the CTE's
      *  columns keep the table's declared spelling, a quoted one quoted at every reader), else the table; under a
      *  reloaded slice's swap, the slice's rows for it ({@link TableSwaps#read}). */
-    private SqlSelect tableRead(TypedTableReference t) {
+    SqlSelect tableRead(TypedTableReference t) {
         if (t.frame() != null) {
             unswapped(t, "a planned frame");
             return SqlSelect.starOf(new SqlSource.Cte(t.frame(),
@@ -1169,7 +1206,10 @@ public final class Lowerer {
         // lowers through the relation pipeline; a COLLECTION-shaped root
         // filters empty cells at egress (Fold#collectionRootEgress).
         if (Type.schemaView(spec.info().type()) instanceof Type.RelationType rrt) {
-            SqlQuery rows = Fold.collectionRootEgress(relation(spec), rrt,
+            SqlSelect planned = spec == planRoot ? PlanRoad.plan(this, spec) : null;
+            planRoot = null;
+            plannedHere = planned != null;
+            SqlQuery rows = Fold.collectionRootEgress(planned != null ? planned : relation(spec), rrt,
                     Stamps.isMany(spec), this::nextAlias);
             // the toOne() of a table's rows at the statement's ROOT: the database checks it is exactly one row; a toOne
             // nested in a pipeline keeps upstream's look-through
@@ -1527,6 +1567,9 @@ public final class Lowerer {
     }
 
     SqlSelect relation(TypedSpec spec) {
+        if (planGuard) {
+            throw new PlanRoad.Unplanned("a relation inside a value");
+        }
         // a relation the statement reads more than once: written once, read by name (SharedRelations)
         SharedRelations.Frame frame = sharing;
         if (frame != null && frame.nodes.contains(spec) && !frame.lowering.contains(spec)) {
@@ -1777,7 +1820,7 @@ public final class Lowerer {
                 .anyMatch(c -> c.name().equals(key) && c.type() instanceof Type.EnumType);
     }
 
-    private SqlSelect buildGroupBy(SqlSelect base0, TypedGroupBy g) {
+    SqlSelect buildGroupBy(SqlSelect base0, TypedGroupBy g) {
         // CALENDAR AGGREGATIONS (task G1): calendar natives in agg maps
         // LEFT-join the fiscal calendar table (twice per distinct
         // date/end/type) before the aggs lower over it

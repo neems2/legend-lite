@@ -1,0 +1,1008 @@
+package com.legend.lowering;
+
+import com.legend.compiler.element.type.ExprType;
+import com.legend.compiler.element.type.Type;
+import com.legend.compiler.spec.typed.TypedExtend;
+import com.legend.compiler.spec.typed.TypedFilter;
+import com.legend.compiler.spec.typed.TypedFrom;
+import com.legend.compiler.spec.typed.TypedFuncCol;
+import com.legend.compiler.spec.typed.TypedGroupBy;
+import com.legend.compiler.spec.typed.TypedJoin;
+import com.legend.compiler.spec.typed.TypedLambda;
+import com.legend.compiler.spec.typed.TypedProject;
+import com.legend.compiler.spec.typed.TypedRename;
+import com.legend.compiler.spec.typed.TypedSelect;
+import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.compiler.spec.typed.TypedTableReference;
+import com.legend.compiler.spec.typed.TypedViewRelation;
+import com.legend.lowering.Resolvers.ColumnResolver;
+import com.legend.sql.Conditions;
+import com.legend.sql.NameQuoting;
+import com.legend.sql.OutputCol;
+import com.legend.sql.SqlExpr;
+import com.legend.sql.SqlRewriter;
+import com.legend.sql.SqlSelect;
+import com.legend.sql.SqlSource;
+import com.legend.sql.TypeFact;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+
+/**
+ * A TRIAL, not for merge: a query written as SQL through a plan of table steps. Every column has a number, given where
+ * it is born; a step says only what it adds; one pass down says which columns are read and where last; one pass up
+ * lays the steps out as SQL, opening a sub-query only where the next step does not fit.
+ */
+final class PlanRoad {
+
+    static final boolean ON = flag("legend.planroad", "LEGEND_PLANROAD");
+    static final boolean NO_LEAN = flag("legend.planroad.nolean", "LEGEND_PLANROAD_NOLEAN");
+
+    private static boolean flag(String property, String variable) {
+        return System.getProperty(property) != null || System.getenv(variable) != null;
+    }
+
+    /** Raised while a plan is built: the statement is written by the old road. */
+    static final class Unplanned extends RuntimeException {
+        Unplanned(String why) {
+            super(why, null, false, false);
+        }
+    }
+
+    // ------------------------------------------------------------------ the census
+
+    private static final Map<String, AtomicInteger> CENSUS = new ConcurrentHashMap<>();
+
+    static {
+        if (ON) {
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                StringBuilder b = new StringBuilder("PLANROAD-CENSUS");
+                new TreeMap<>(CENSUS).forEach((k, v) -> b.append(" | ").append(k).append('=').append(v.get()));
+                System.err.println(b);
+            }));
+        }
+    }
+
+    static void count(String what) {
+        CENSUS.computeIfAbsent(what, k -> new AtomicInteger()).incrementAndGet();
+    }
+
+    // ------------------------------------------------------------------ small things
+
+    private static final String PLACE = "\u0001";
+    private static final String GROUPED = "\u0001g";
+    private static final int ROOT = Integer.MAX_VALUE;
+    /** A value read more than once is written at each read while the copies stay under this many nodes. */
+    private static final int INLINE = 16;
+
+    private static final class Ints {
+        int[] a = new int[4];
+        int n;
+
+        void add(int v) {
+            if (n == a.length) {
+                a = java.util.Arrays.copyOf(a, n * 2);
+            }
+            a[n++] = v;
+        }
+    }
+
+    // ------------------------------------------------------------------ rows: names to numbers
+
+    private abstract static class Row {
+        /** The number of the column this row knows as {@code name}; -1 where it has none. */
+        abstract int find(String name);
+    }
+
+    /** A source's columns, numbered as each is first read. */
+    private final class SourceRow extends Row {
+        private final Read read;
+        private final HashMap<String, Integer> given = new HashMap<>();
+        private @com.legend.base.Nullable HashMap<String, OutputCol> index;
+
+        SourceRow(Read read) {
+            this.read = read;
+        }
+
+        @Override
+        int find(String name) {
+            Integer id = given.get(name);
+            if (id != null) {
+                return id;
+            }
+            OutputCol oc = column(name);
+            if (oc == null) {
+                return -1;
+            }
+            int n = PlanRoad.this.column(oc, null);
+            now[n] = SqlExpr.Column.of(read.source.alias(), oc);
+            given.put(name, n);
+            read.ids.add(n);
+            return n;
+        }
+
+        private @com.legend.base.Nullable OutputCol column(String name) {
+            List<OutputCol> outs = read.source.outputs();
+            if (outs.size() <= 12) {
+                for (OutputCol c : outs) {
+                    if (c.name().equals(name)) {
+                        return c;
+                    }
+                }
+                return null;
+            }
+            if (index == null) {
+                index = new HashMap<>();
+                for (OutputCol c : outs) {
+                    index.putIfAbsent(c.name(), c);
+                }
+            }
+            return index.get(name);
+        }
+    }
+
+    /** The columns a project, a select, a rename or a group gives. */
+    private static final class Listed extends Row {
+        final LinkedHashMap<String, Integer> cols = new LinkedHashMap<>();
+
+        @Override
+        int find(String name) {
+            Integer id = cols.get(name);
+            return id == null ? -1 : id;
+        }
+    }
+
+    /** A row with the columns an extend adds over it. */
+    private static final class Extended extends Row {
+        final Row under;
+        final HashMap<String, Integer> added = new HashMap<>();
+
+        Extended(Row under) {
+            this.under = under;
+        }
+
+        @Override
+        int find(String name) {
+            Integer id = added.get(name);
+            return id != null ? id : under.find(name);
+        }
+    }
+
+    /** A join's row: the left's columns, then the right's under the join's prefix. Neither side is copied. */
+    private final class Joined extends Row {
+        final Row left;
+        final @com.legend.base.Nullable String prefix;
+        final Row right;
+        final SqlSource.Join.Kind kind;
+
+        Joined(Row left, @com.legend.base.Nullable String prefix, Row right, SqlSource.Join.Kind kind) {
+            this.left = left;
+            this.prefix = prefix;
+            this.right = right;
+            this.kind = kind;
+        }
+
+        @Override
+        int find(String name) {
+            int id = left.find(name);
+            if (id >= 0) {
+                if (kind.padsLeft()) {
+                    padded[id] = true;
+                }
+                return id;
+            }
+            if (prefix == null) {
+                id = right.find(name);
+            } else if (name.startsWith(prefix)) {
+                id = right.find(name.substring(prefix.length()));
+            }
+            if (id >= 0 && kind.padsRight()) {
+                padded[id] = true;
+            }
+            return id;
+        }
+    }
+
+    // ------------------------------------------------------------------ the plan: a list of steps
+
+    private abstract static class Step {
+        final int at;
+
+        Step(int at) {
+            this.at = at;
+        }
+    }
+
+    private static final class Read extends Step {
+        final SqlSource source;
+        final Ints ids = new Ints();
+
+        Read(int at, SqlSource source) {
+            super(at);
+            this.source = source;
+        }
+    }
+
+    private static final class Filter extends Step {
+        final SqlExpr cond;
+        final Ints reads;
+
+        Filter(int at, SqlExpr cond, Ints reads) {
+            super(at);
+            this.cond = cond;
+            this.reads = reads;
+        }
+    }
+
+    private static final class Compute extends Step {
+        final Ints made = new Ints();
+
+        Compute(int at) {
+            super(at);
+        }
+    }
+
+    private static final class Group extends Step {
+        final List<SqlExpr> keys;
+        final Ints keyReads;
+        final Ints made = new Ints();
+
+        Group(int at, List<SqlExpr> keys, Ints keyReads) {
+            super(at);
+            this.keys = keys;
+            this.keyReads = keyReads;
+        }
+    }
+
+    private static final class Join extends Step {
+        final List<Step> right;
+        final SqlSource.Join.Kind kind;
+        final SqlExpr on;
+        final Ints reads;
+        final @com.legend.base.Nullable String frame;
+
+        Join(int at, List<Step> right, SqlSource.Join.Kind kind, SqlExpr on, Ints reads,
+                @com.legend.base.Nullable String frame) {
+            super(at);
+            this.right = right;
+            this.kind = kind;
+            this.on = on;
+            this.reads = reads;
+            this.frame = frame;
+        }
+    }
+
+    // ------------------------------------------------------------------ the columns, by number
+
+    private final Lowerer lowerer;
+    private OutputCol[] fact = new OutputCol[32];
+    private SqlExpr[] made = new SqlExpr[32];
+    private Ints[] reads = new Ints[32];
+    private SqlExpr[] now = new SqlExpr[32];
+    private int[] uses = new int[32];
+    private int[] lastUse = new int[32];
+    private int[] weight = new int[32];
+    private boolean[] needed = new boolean[32];
+    private boolean[] padded = new boolean[32];
+    private boolean[] computed = new boolean[32];
+    private int columns;
+    private int steps;
+    private boolean opaque;
+
+    private PlanRoad(Lowerer lowerer) {
+        this.lowerer = lowerer;
+    }
+
+    private int column(OutputCol oc, @com.legend.base.Nullable SqlExpr value) {
+        if (columns == fact.length) {
+            int n = columns * 2;
+            fact = java.util.Arrays.copyOf(fact, n);
+            made = java.util.Arrays.copyOf(made, n);
+            reads = java.util.Arrays.copyOf(reads, n);
+            now = java.util.Arrays.copyOf(now, n);
+            uses = java.util.Arrays.copyOf(uses, n);
+            lastUse = java.util.Arrays.copyOf(lastUse, n);
+            weight = java.util.Arrays.copyOf(weight, n);
+            needed = java.util.Arrays.copyOf(needed, n);
+            padded = java.util.Arrays.copyOf(padded, n);
+            computed = java.util.Arrays.copyOf(computed, n);
+        }
+        fact[columns] = oc;
+        made[columns] = value;
+        lastUse[columns] = -1;
+        return columns++;
+    }
+
+    /** The column as a value reads it before the layout: its number in a column's clothes. */
+    private SqlExpr place(int id) {
+        OutputCol oc = fact[id];
+        return SqlExpr.Column.of(PLACE, Integer.toString(id), oc.type(), oc.nullable() || padded[id], oc.origin());
+    }
+
+    private ColumnResolver reader(Row row, @com.legend.base.Nullable String own, Ints into) {
+        return (var, name) -> {
+            if (var != null && !var.equals(own)) {
+                throw new Unplanned("a value reading a row that is not its own");
+            }
+            if (name == null) {
+                throw new Unplanned("a value reading its whole row");
+            }
+            int id = row.find(name);
+            if (id < 0) {
+                throw new Unplanned("a column its row does not have");
+            }
+            into.add(id);
+            return place(id);
+        };
+    }
+
+    private <T> T value(Supplier<T> lowered) {
+        boolean was = lowerer.planGuard;
+        lowerer.planGuard = true;
+        try {
+            return lowered.get();
+        } finally {
+            lowerer.planGuard = was;
+        }
+    }
+
+    // ------------------------------------------------------------------ entry
+
+    static TypedSpec rootOf(TypedSpec root) {
+        TypedSpec r = root;
+        while (r instanceof TypedFrom f) {
+            r = f.source();
+        }
+        return r;
+    }
+
+    /** {@code root} as one select, or null where the old road writes it. */
+    static @com.legend.base.Nullable SqlSelect plan(Lowerer lowerer, TypedSpec root) {
+        if (under(root) == null && !(root instanceof TypedTableReference)) {
+            count("old: root " + root.getClass().getSimpleName());
+            return null;
+        }
+        PlanRoad road = new PlanRoad(lowerer);
+        int aliases = lowerer.aliasMark();
+        try {
+            SqlSelect out = road.planned(root);
+            count(road.opaque ? "new over an old part" : "new, whole");
+            return out;
+        } catch (Unplanned u) {
+            if (!road.opaque) {
+                lowerer.aliasReset(aliases);
+            }
+            count("old: " + u.getMessage());
+            return null;
+        }
+    }
+
+    private SqlSelect planned(TypedSpec root) {
+        List<Step> chain = new ArrayList<>();
+        Row row = build(root, chain);
+        List<OutputCol> contract = lowerer.outputsOf(root.info());
+        int[] rootIds = new int[contract.size()];
+        for (int i = 0; i < rootIds.length; i++) {
+            rootIds[i] = row.find(contract.get(i).name());
+            if (rootIds[i] < 0) {
+                throw new Unplanned("an answer's column its row does not have");
+            }
+        }
+        for (int id : rootIds) {
+            needed[id] = true;
+            uses[id]++;
+            lastUse[id] = ROOT;
+        }
+        tidy(chain);
+        return finish(layout(chain), contract, rootIds);
+    }
+
+    // ------------------------------------------------------------------ stage 3: the plan
+
+    /** What {@code s} is a step over, or null where {@code s} is where a chain starts. */
+    private static @com.legend.base.Nullable TypedSpec under(TypedSpec s) {
+        return switch (s) {
+            case TypedFilter f when f.stamp() == TypedFilter.Stamp.NONE -> f.source();
+            case TypedExtend e -> e.source();
+            case TypedProject p -> p.source();
+            case TypedSelect sel when Fold.restrictOverWholeRowDistinct(sel) == null -> sel.source();
+            case TypedRename r -> r.source();
+            case TypedGroupBy g -> g.source();
+            case TypedJoin j -> j.left();
+            case TypedFrom f -> f.source();
+            case TypedViewRelation v -> v.body();
+            default -> null;
+        };
+    }
+
+    private Row build(TypedSpec top, List<Step> into) {
+        ArrayList<TypedSpec> chain = new ArrayList<>();
+        TypedSpec s = top;
+        while (true) {
+            chain.add(s);
+            TypedSpec u = lowerer.sharedHere(s) ? null : under(s);
+            if (u == null) {
+                break;
+            }
+            s = u;
+        }
+        Row row = leaf(chain.get(chain.size() - 1), into);
+        for (int i = chain.size() - 2; i >= 0; i--) {
+            row = apply(chain.get(i), row, into);
+        }
+        return row;
+    }
+
+    private Row leaf(TypedSpec s, List<Step> into) {
+        SqlSelect sel;
+        if (s instanceof TypedTableReference t && !lowerer.sharedHere(s)) {
+            sel = lowerer.tableRead(t);
+        } else {
+            opaque = true;
+            count("old part: " + s.getClass().getSimpleName());
+            boolean was = lowerer.planGuard;
+            lowerer.planGuard = false;
+            try {
+                sel = lowerer.relation(s);
+            } finally {
+                lowerer.planGuard = was;
+            }
+        }
+        SqlSource source = bare(sel) && !(sel.from() instanceof SqlSource.Join)
+                ? sel.from() : new SqlSource.Subselect(sel, lowerer.nextAlias(), null);
+        Read read = new Read(steps++, source);
+        into.add(read);
+        return new SourceRow(read);
+    }
+
+    private static boolean bare(SqlSelect side) {
+        return side.projections().isEmpty() && !side.distinct()
+                && side.where() == null && side.groupBy().isEmpty() && side.having() == null
+                && side.qualify() == null && side.orderBy().isEmpty()
+                && side.limit() == null && side.offset() == null;
+    }
+
+    private Row apply(TypedSpec node, Row row, List<Step> into) {
+        return switch (node) {
+            case TypedFilter f -> {
+                Ints r = new Ints();
+                String own = f.predicate().parameters().get(0);
+                SqlExpr cond = value(() -> lowerer.predicate(LambdaBinding.last(f.predicate()), true,
+                        reader(row, own, r)));
+                into.add(new Filter(steps++, cond, r));
+                yield row;
+            }
+            case TypedExtend e -> compute(e.columns(), e.info(), row, true, into);
+            case TypedProject p -> compute(p.columns(), p.info(), row, false, into);
+            case TypedSelect sel -> {
+                Listed out = new Listed();
+                for (String name : sel.columns()) {
+                    int id = row.find(name);
+                    if (id < 0) {
+                        throw new Unplanned("a selected column its row does not have");
+                    }
+                    out.cols.put(name, id);
+                }
+                yield out;
+            }
+            case TypedRename r -> {
+                Listed out = new Listed();
+                for (Type.Column c : Type.requireRelationSchema(r.info().type()).columns()) {
+                    String from = c.name();
+                    for (TypedRename.ColRename cr : r.renames()) {
+                        if (cr.to().equals(c.name())) {
+                            from = cr.from();
+                            break;
+                        }
+                    }
+                    int id = row.find(from);
+                    if (id < 0) {
+                        throw new Unplanned("a renamed column its row does not have");
+                    }
+                    out.cols.put(c.name(), id);
+                }
+                yield out;
+            }
+            case TypedGroupBy g -> group(g, row, into);
+            case TypedJoin j -> join(j, row, into);
+            case TypedFrom f -> row;
+            case TypedViewRelation v -> row;
+            default -> throw new IllegalStateException("not a step: " + node.getClass().getSimpleName());
+        };
+    }
+
+    private Row compute(List<TypedFuncCol> cols, ExprType info, Row row, boolean keep, List<Step> into) {
+        List<Type.Column> schema = Type.requireRelationSchema(info.type()).columns();
+        int first = schema.size() - cols.size();
+        Compute step = new Compute(steps++);
+        Map<String, Integer> out;
+        Row result;
+        if (keep) {
+            Extended x = row instanceof Extended mine ? mine : new Extended(row);
+            out = x.added;
+            result = x;
+        } else {
+            Listed l = new Listed();
+            out = l.cols;
+            result = l;
+        }
+        // an extend's values read the row under it, never each other
+        Map<String, Integer> fresh = new LinkedHashMap<>();
+        for (int i = 0; i < cols.size(); i++) {
+            TypedFuncCol c = cols.get(i);
+            if (Fold.isManyScalarCol(c)) {
+                throw new Unplanned("a column of many values");
+            }
+            Type.Column tc = first >= 0 && schema.get(first + i).name().equals(c.name()) ? schema.get(first + i) : null;
+            if (tc == null) {
+                for (Type.Column k : schema) {
+                    if (k.name().equals(c.name())) {
+                        tc = k;
+                        break;
+                    }
+                }
+            }
+            if (tc == null || tc.type() instanceof Type.RelationType) {
+                throw new Unplanned("a computed column its step's type does not name");
+            }
+            TypedSpec body = CastPolicy.cellRootUnwrapWire(LambdaBinding.last(c.fn()));
+            Ints r = new Ints();
+            String own = c.fn().parameters().isEmpty() ? null : c.fn().parameters().get(0);
+            SqlExpr e = value(() -> lowerer.scalar(body, reader(row, own, r)));
+            int id = column(lowerer.outputOf(tc), e);
+            reads[id] = r;
+            step.made.add(id);
+            fresh.put(c.name(), id);
+        }
+        out.putAll(fresh);
+        into.add(step);
+        return result;
+    }
+
+    private Row group(TypedGroupBy g, Row row, List<Step> into) {
+        // the group's own rule writes it over a stand-in for its source's row, and the stand-in's columns are numbered
+        List<OutputCol> outs = new ArrayList<>();
+        for (Type.Column c : Type.requireRelationSchema(g.source().info().type()).columns()) {
+            if (c.type() instanceof Type.RelationType sub) {
+                for (Type.Column sc : sub.columns()) {
+                    standIn(row, c.name() + "_" + sc.name(), outs);
+                }
+            } else {
+                standIn(row, c.name(), outs);
+            }
+        }
+        SqlSource.Table table = new SqlSource.Table(GROUPED, GROUPED, outs, false, Map.of(),
+                new NameQuoting(false, false, null));
+        SqlSelect r = value(() -> lowerer.buildGroupBy(SqlSelect.starOf(table), g));
+        if (r.from() != table || r.where() != null || r.having() != null || r.qualify() != null
+                || !r.orderBy().isEmpty() || r.limit() != null || r.offset() != null || r.distinct()) {
+            throw new Unplanned("a group its rule reshapes");
+        }
+        Numbered numbered = new Numbered(row);
+        List<SqlExpr> keys = new ArrayList<>(r.groupBy().size());
+        for (SqlExpr k : r.groupBy()) {
+            keys.add(numbered.run(k));
+        }
+        Group step = new Group(steps++, keys, numbered.into);
+        Listed out = new Listed();
+        for (SqlSelect.Projection p : r.projections()) {
+            String name = p.outputName();
+            if (name == null || p.out() == null) {
+                throw new Unplanned("a group's column with no name");
+            }
+            numbered.into = new Ints();
+            SqlExpr e = numbered.run(p.expr());
+            int id = column(p.out(), e);
+            reads[id] = numbered.into;
+            step.made.add(id);
+            out.cols.put(name, id);
+        }
+        into.add(step);
+        return out;
+    }
+
+    private void standIn(Row row, String name, List<OutputCol> outs) {
+        int id = row.find(name);
+        if (id >= 0) {
+            OutputCol f = fact[id];
+            outs.add(new OutputCol(name, f.type(), f.nullable() || padded[id], f.origin()));
+        }
+    }
+
+    /** A value written over the group's stand-in, its columns as their numbers. */
+    private final class Numbered extends SqlRewriter {
+        private final Row row;
+        Ints into = new Ints();
+
+        Numbered(Row row) {
+            this.row = row;
+        }
+
+        SqlExpr run(SqlExpr e) {
+            return rewriteExpr(e);
+        }
+
+        @Override
+        protected SqlExpr expr(SqlExpr e) {
+            if (e instanceof SqlExpr.Column c && GROUPED.equals(c.table())) {
+                int id = row.find(c.name());
+                if (id < 0) {
+                    throw new Unplanned("a group reading a column its row does not have");
+                }
+                into.add(id);
+                return place(id);
+            }
+            return e;
+        }
+    }
+
+    private Row join(TypedJoin j, Row left, List<Step> into) {
+        List<Step> rightSteps = new ArrayList<>();
+        Row right = build(j.right(), rightSteps);
+        SqlSource.Join.Kind kind = switch (j.kind().value()) {
+            case "INNER" -> SqlSource.Join.Kind.INNER;
+            case "LEFT" -> SqlSource.Join.Kind.LEFT;
+            case "RIGHT" -> SqlSource.Join.Kind.RIGHT;
+            case "FULL" -> SqlSource.Join.Kind.FULL;
+            default -> throw new Unplanned("a join of another kind");
+        };
+        if (j.prefix().isEmpty()) {
+            Set<String> names = new HashSet<>();
+            for (Type.Column c : Type.requireRelationSchema(j.left().info().type()).columns()) {
+                names.add(c.name());
+            }
+            for (Type.Column c : Type.requireRelationSchema(j.right().info().type()).columns()) {
+                if (names.contains(c.name())) {
+                    throw new Unplanned("a join whose sides share a name");
+                }
+            }
+        }
+        TypedLambda cond = j.condition();
+        String leftVar = cond.parameters().get(0);
+        String rightVar = cond.parameters().size() > 1 ? cond.parameters().get(1) : null;
+        Ints r = new Ints();
+        TypedSpec on = LambdaBinding.last(cond);
+        ColumnResolver sides = (var, prop) -> {
+            if (var != null && !var.equals(leftVar) && !var.equals(rightVar)) {
+                throw new Unplanned("a join's condition reading a row that is neither side's");
+            }
+            if (prop == null) {
+                throw new Unplanned("a join's condition reading a whole row");
+            }
+            int id = (leftVar.equals(var) ? left : right).find(prop);
+            if (id < 0) {
+                throw new Unplanned("a join's condition reading a column its side does not have");
+            }
+            r.add(id);
+            return place(id);
+        };
+        SqlExpr e = value(() -> lowerer.joinCondition(on, sides, !j.userCondition()));
+        into.add(new Join(steps++, rightSteps, kind, e, r, j.frameName()));
+        return new Joined(left, j.prefix().orElse(null), right, kind);
+    }
+
+    // ------------------------------------------------------------------ stage 4: what is read, going down
+
+    private void touch(Ints r, int at) {
+        for (int i = 0; i < r.n; i++) {
+            int id = r.a[i];
+            needed[id] = true;
+            uses[id]++;
+            if (lastUse[id] < at) {
+                lastUse[id] = at;
+            }
+        }
+    }
+
+    private void tidy(List<Step> chain) {
+        for (int i = chain.size() - 1; i >= 0; i--) {
+            Step s = chain.get(i);
+            switch (s) {
+                case Filter f -> touch(f.reads, f.at);
+                case Compute c -> {
+                    for (int k = 0; k < c.made.n; k++) {
+                        int id = c.made.a[k];
+                        if (needed[id]) {
+                            touch(reads[id], c.at);
+                        }
+                    }
+                }
+                case Group g -> {
+                    touch(g.keyReads, g.at);
+                    for (int k = 0; k < g.made.n; k++) {
+                        int id = g.made.a[k];
+                        if (needed[id]) {
+                            touch(reads[id], g.at);
+                        }
+                    }
+                }
+                case Join j -> {
+                    touch(j.reads, j.at);
+                    tidy(j.right);
+                }
+                default -> { }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ stage 5: SQL, written once, going up
+
+    private static final class Block {
+        SqlSource from;
+        @com.legend.base.Nullable SqlExpr where;
+        @com.legend.base.Nullable List<SqlExpr> groupBy;
+        @com.legend.base.Nullable SqlExpr having;
+        Ints ids = new Ints();
+
+        Block(SqlSource from) {
+            this.from = from;
+        }
+    }
+
+    private final class Placed extends SqlRewriter {
+        int weight;
+
+        SqlExpr run(SqlExpr e) {
+            weight = 0;
+            return rewriteExpr(e);
+        }
+
+        @Override
+        protected SqlExpr expr(SqlExpr e) {
+            if (e instanceof SqlExpr.Column c && PLACE.equals(c.table())) {
+                int id = Integer.parseInt(c.name());
+                SqlExpr at = now[id];
+                if (at == null) {
+                    throw new IllegalStateException("column " + id + " read before it is placed");
+                }
+                weight += Math.max(1, PlanRoad.this.weight[id]);
+                return at;
+            }
+            weight++;
+            return e;
+        }
+    }
+
+    private final Placed placed = new Placed();
+
+    private Block layout(List<Step> chain) {
+        Block b = null;
+        for (Step s : chain) {
+            switch (s) {
+                case Read r -> {
+                    b = new Block(r.source);
+                    b.ids = r.ids;
+                }
+                case Filter f -> {
+                    SqlExpr e = placed.run(f.cond);
+                    if (b.groupBy != null) {
+                        b.having = b.having == null ? e : Conditions.allOf(b.having, e);
+                    } else {
+                        b.where = b.where == null ? e : Conditions.allOf(b.where, e);
+                    }
+                }
+                case Compute c -> {
+                    boolean name = false;
+                    for (int k = 0; k < c.made.n; k++) {
+                        int id = c.made.a[k];
+                        if (!needed[id]) {
+                            continue;
+                        }
+                        SqlExpr e = placed.run(made[id]);
+                        now[id] = e;
+                        weight[id] = placed.weight;
+                        b.ids.add(id);
+                        if (!(e instanceof SqlExpr.Column)) {
+                            computed[id] = true;
+                            if (uses[id] > 1 && (long) (uses[id] - 1) * placed.weight > INLINE) {
+                                name = true;
+                            }
+                        }
+                    }
+                    if (name) {
+                        b = isolate(b, c.at + 1, null);
+                    }
+                }
+                case Group g -> {
+                    if (b.groupBy != null) {
+                        b = isolate(b, g.at, null);
+                    }
+                    List<SqlExpr> keys = new ArrayList<>(g.keys.size());
+                    for (SqlExpr k : g.keys) {
+                        keys.add(placed.run(k));
+                    }
+                    Ints ids = new Ints();
+                    for (int k = 0; k < g.made.n; k++) {
+                        int id = g.made.a[k];
+                        if (!needed[id]) {
+                            continue;
+                        }
+                        now[id] = placed.run(made[id]);
+                        weight[id] = placed.weight;
+                        computed[id] = true;
+                        ids.add(id);
+                    }
+                    b.groupBy = keys;
+                    b.ids = ids;
+                }
+                case Join j -> b = joined(b, j);
+                default -> throw new IllegalStateException("not a step");
+            }
+        }
+        return b;
+    }
+
+    private boolean live(int id, int from) {
+        return needed[id] && lastUse[id] >= from;
+    }
+
+    private boolean computedLive(Block b, int from) {
+        for (int i = 0; i < b.ids.n; i++) {
+            int id = b.ids.a[i];
+            if (computed[id] && live(id, from)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private SqlSelect clauses(Block b) {
+        SqlSelect sel = SqlSelect.starOf(b.from);
+        if (b.where != null) {
+            sel = sel.withWhere(b.where);
+        }
+        if (b.groupBy != null) {
+            sel = sel.withGroupBy(b.groupBy);
+            if (b.having != null) {
+                sel = sel.withHaving(b.having);
+            }
+        }
+        return sel;
+    }
+
+    /** {@code b} closed as a sub-query that gives the columns read at step {@code from} or above. */
+    private Block isolate(Block b, int from, @com.legend.base.Nullable String frame) {
+        String alias = lowerer.nextAlias();
+        SqlSelect sel = clauses(b);
+        Ints ids = new Ints();
+        boolean star = b.groupBy == null && !(b.from instanceof SqlSource.Join) && !computedLive(b, from);
+        if (star) {
+            for (int i = 0; i < b.ids.n; i++) {
+                int id = b.ids.a[i];
+                if (live(id, from)) {
+                    SqlExpr.Column c = (SqlExpr.Column) now[id];
+                    now[id] = new SqlExpr.Column(alias, c.name(), c.type(), c.origin());
+                    ids.add(id);
+                }
+            }
+        } else {
+            List<SqlSelect.Projection> ps = new ArrayList<>();
+            Set<String> names = new HashSet<>();
+            // over one source its own columns pass as a star, and only what the block computed is listed
+            boolean passes = b.groupBy == null && !(b.from instanceof SqlSource.Join);
+            if (passes) {
+                for (OutputCol c : b.from.outputs()) {
+                    names.add(c.name());
+                }
+                ps.add(new SqlSelect.Projection(new SqlExpr.Star(b.from.alias()), null, null));
+            }
+            for (int i = 0; i < b.ids.n; i++) {
+                int id = b.ids.a[i];
+                if (!live(id, from)) {
+                    continue;
+                }
+                SqlExpr e = now[id];
+                if (passes && e instanceof SqlExpr.Column c) {
+                    now[id] = new SqlExpr.Column(alias, c.name(), c.type(), c.origin());
+                    ids.add(id);
+                    continue;
+                }
+                String name = e instanceof SqlExpr.Column c ? c.name() : fact[id].name();
+                if (!names.add(name)) {
+                    name = name + "_" + id;
+                    names.add(name);
+                }
+                boolean own = e instanceof SqlExpr.Column c && c.name().equals(name);
+                OutputCol.Origin origin = own && ((SqlExpr.Column) e).origin() != null
+                        ? ((SqlExpr.Column) e).origin() : OutputCol.Origin.DERIVED;
+                boolean nullable = !(e.type() instanceof TypeFact.Typed t) || t.nullable();
+                OutputCol out = new OutputCol(name, fact[id].type(), nullable, origin);
+                ps.add(new SqlSelect.Projection(e, own ? null : name, out));
+                now[id] = SqlExpr.Column.of(alias, name, out.type(), out.nullable(), origin);
+                computed[id] = false;
+                weight[id] = 1;
+                ids.add(id);
+            }
+            if (ps.isEmpty()) {
+                throw new Unplanned("a part nothing is read from");
+            }
+            sel = sel.withProjections(ps);
+        }
+        Block up = new Block(new SqlSource.Subselect(sel, alias, frame));
+        up.ids = ids;
+        return up;
+    }
+
+    private Block joined(Block left, Join j) {
+        SqlSource.Join.Kind k = j.kind;
+        boolean keeps = k == SqlSource.Join.Kind.INNER || k == SqlSource.Join.Kind.LEFT;
+        Block lb = left;
+        if (lb.groupBy != null || (lb.where != null && !keeps) || (k.padsLeft() && computedLive(lb, j.at))) {
+            lb = isolate(lb, j.at, null);
+        }
+        Block rb = layout(j.right);
+        boolean plain = rb.groupBy == null && !(rb.from instanceof SqlSource.Join)
+                && (rb.where == null || keeps) && !(k.padsRight() && computedLive(rb, j.at));
+        if (!plain) {
+            rb = isolate(rb, j.at, j.frame);
+        }
+        SqlExpr on = placed.run(j.on);
+        if (rb.where != null) {
+            on = Conditions.allOf(on, rb.where);
+        }
+        if (k.padsRight()) {
+            pad(rb.ids);
+        }
+        if (k.padsLeft()) {
+            pad(lb.ids);
+        }
+        lb.from = new SqlSource.Join(lb.from, rb.from, k, on);
+        // the left's list is its source's own where the left is a bare read: a copy, so the source's stays its own
+        Ints ids = new Ints();
+        for (int i = 0; i < lb.ids.n; i++) {
+            ids.add(lb.ids.a[i]);
+        }
+        for (int i = 0; i < rb.ids.n; i++) {
+            ids.add(rb.ids.a[i]);
+        }
+        lb.ids = ids;
+        return lb;
+    }
+
+    private void pad(Ints ids) {
+        for (int i = 0; i < ids.n; i++) {
+            if (now[ids.a[i]] instanceof SqlExpr.Column c) {
+                now[ids.a[i]] = c.asNullable();
+            }
+        }
+    }
+
+    private SqlSelect finish(Block b, List<OutputCol> contract, int[] rootIds) {
+        SqlSelect sel = clauses(b);
+        int starred = 0;
+        if (b.groupBy == null) {
+            List<OutputCol> outs = b.from.outputs();
+            boolean all = contract.size() >= outs.size() && !outs.isEmpty();
+            for (int i = 0; all && i < outs.size(); i++) {
+                all = contract.get(i).name().equals(outs.get(i).name())
+                        && now[rootIds[i]] instanceof SqlExpr.Column c && c.name().equals(outs.get(i).name())
+                        && !PLACE.equals(c.table());
+            }
+            if (all && (contract.size() == outs.size() || !(b.from instanceof SqlSource.Join))) {
+                starred = outs.size();
+            }
+        }
+        if (starred == contract.size()) {
+            return sel;
+        }
+        List<SqlSelect.Projection> ps = new ArrayList<>();
+        if (starred > 0) {
+            ps.add(new SqlSelect.Projection(new SqlExpr.Star(b.from.alias()), null, null));
+        }
+        for (int i = starred; i < contract.size(); i++) {
+            OutputCol c = contract.get(i);
+            SqlExpr e = now[rootIds[i]];
+            boolean own = e instanceof SqlExpr.Column col && col.name().equals(c.name());
+            ps.add(new SqlSelect.Projection(e, own ? null : c.name(), c));
+        }
+        return sel.withProjections(ps);
+    }
+}
