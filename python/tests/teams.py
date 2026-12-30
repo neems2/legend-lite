@@ -758,7 +758,7 @@ class Teams(unittest.TestCase):
             return first + "".join(f"->concatenate({rows})" for rows in more) + "->distinct()"
 
         # a product keeps its columns' types, whatever it comes to read: a text of any length
-        as_text = "->extend(~T: r|$r.ID + '')->select(~[T])->rename(~T, ~ID)"
+        as_text = "->extend(~T: r|$r.ID->toString())->select(~[T])->rename(~T, ~ID)"
         return OF_TWO.format(
             o=self.own,
             t=team,
