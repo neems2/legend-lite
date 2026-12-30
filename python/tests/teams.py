@@ -370,6 +370,11 @@ class Teams(unittest.TestCase):
         self.assertEqual(sorted(self.rows("fin", "|#P{@desk::Book.trades_of('MSFT')}#")), [("t3", "MSFT", 50)])
         most = "|@desk::Position.all()->project(~[s: x|$x.symbol, m: x|$x.allowed.most])->sort(ascending(~s))"
         self.assertEqual(self.rows("fin", most + "->withMapping(@fin::Joined)"), list(MOST.items()))
+        # and in SQL, by the access point's name
+        in_sql = """|#SQL{ select "SYMBOL", "VALUE" from p('@desk::Book.positions') order by "SYMBOL" }#"""
+        self.assertEqual(self.rows("fin", in_sql), list(WORTH.items()))
+        of_one = "{s: String[1]|#SQL{ select * from p('@desk::Book.trades_of($s)') }#}"
+        self.assertEqual(self.rows("fin", of_one, None, None, {"s": "MSFT"}), [("t3", "MSFT", 50)])
         # the desk's product in a second database: which one is the asker's to say
         second = self.model(
             (
