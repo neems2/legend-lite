@@ -49,9 +49,11 @@ public final class AccessPointReads {
      * @param asKnownNow    {@link TypedDeployedRead#asKnownNow}
      * @param taken         {@link TypedDeployedRead#taken}
      * @param order         the columns it shows that its function sorts by; none where it sorts by none of them
+     * @param rows          its rows' type, with the columns its function's own type may leave unsaid; null where nothing is
+     *                      planned over it
      */
     public record Deployed(String schema, String name, boolean asksItsReader, boolean asKnownNow, List<SqlType> taken,
-            List<OutputCol> columns, List<TypedSort.TypedSortKey> order) {
+            List<OutputCol> columns, List<TypedSort.TypedSortKey> order, @com.legend.base.Nullable ExprType rows) {
     }
 
     private AccessPointReads() {
@@ -59,15 +61,16 @@ public final class AccessPointReads {
 
     /** {@code read} answered by what {@code deployment} makes for its access point. */
     public static TypedSpec asDeployed(TypedAccessPointRead read, String deployment, Deployed made) {
+        ExprType rows = made.rows() != null ? made.rows() : read.info();
         TypedSpec its = new TypedDeployedRead(read.product() + "." + read.accessPoint(), deployment, made.schema(), made.name(),
-                made.asksItsReader(), made.asKnownNow(), made.taken(), read.values(), made.columns(), read.info());
-        return made.order().isEmpty() ? its : new TypedSort(its, made.order(), read.info());
+                made.asksItsReader(), made.asKnownNow(), made.taken(), read.values(), made.columns(), rows);
+        return made.order().isEmpty() ? its : new TypedSort(its, made.order(), rows);
     }
 
     /** {@code read} as one that what lies behind it is not asked of: nothing plans a statement over it. */
     public static TypedSpec elsewhere(TypedAccessPointRead read) {
         return asDeployed(read, "", new Deployed("", "", false, true, read.values().stream().<SqlType>map(v ->
-                SqlType.Scalar.VARCHAR).toList(), List.of(), List.of()));
+                SqlType.Scalar.VARCHAR).toList(), List.of(), List.of(), null));
     }
 
     /** The access point's name as a refusal says it: {@code product.accessPoint}. */
@@ -181,10 +184,15 @@ public final class AccessPointReads {
         return columns(specs, read) != null;
     }
 
-    /** The columns of {@code read}, those that a function it is alone gives where that says only {@code Relation<Any>}. */
+    /** The columns of {@code read}'s rows ({@link #rows}), or null where lite does not tell them. */
     private static Type.@com.legend.base.Nullable RelationType columns(SpecCompiler specs, TypedSpec read) {
-        Type.RelationType rows = Type.relationSchema(read.info().type());
-        return rows != null ? rows : Type.relationSchema(inlined(specs, List.of(read)).getLast().info().type());
+        return Type.relationSchema(rows(specs, read).type());
+    }
+
+    /** The type of {@code read}'s rows: its own, or that of what a function it is alone gives, where its own says only {@code
+     *  Relation<Any>}. */
+    public static ExprType rows(SpecCompiler specs, TypedSpec read) {
+        return Type.relationSchema(read.info().type()) != null ? read.info() : inlined(specs, List.of(read)).getLast().info();
     }
 
     /** {@code body} with each call in it inlined, and in the place of each access point it reads that one's function. */

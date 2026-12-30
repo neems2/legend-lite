@@ -149,7 +149,8 @@ public final class AccessPointPlanner {
         return new Deployed(text.schema(), text.name(), asksItsReader, DatedReads.asKnownNow(onHistory,
                 ProductStatements.resolved(its, own -> null)),
                 text instanceof SqlDdl.CreateFunction f ? f.parameters().stream().map(SqlDdl.Parameter::type).toList()
-                        : List.of(), columns, order(its, text.body()).shown());
+                        : List.of(), columns, order(its, text.body()).shown(),
+                AccessPointReads.rows(its.specs(), its.body().getLast()));
     }
 
     private static ExecutionPlan planned(ModelContext ctx, String deployment) {
