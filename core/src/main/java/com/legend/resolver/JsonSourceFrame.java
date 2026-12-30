@@ -532,14 +532,14 @@ final class JsonSourceFrame {
         }
         Map<String, List<String>> named = new java.util.TreeMap<>();
         for (String c : ctx.subtree(of.classFqn())) {
-            named.computeIfAbsent(name(c), n -> new ArrayList<>()).add(c);
+            named.computeIfAbsent(ChainDispatch.nameOf(c), n -> new ArrayList<>()).add(c);
         }
         java.util.Set<String> names = new java.util.TreeSet<>();
         for (String c : java.util.stream.Stream.concat(java.util.stream.Stream.of(below), ctx.subtree(below).stream())
                 .toList()) {
             names.add(c);
-            if (named.getOrDefault(name(c), List.of()).size() == 1) {
-                names.add(name(c));
+            if (named.getOrDefault(ChainDispatch.nameOf(c), List.of()).size() == 1) {
+                names.add(ChainDispatch.nameOf(c));
             }
         }
         ExprType text = ExprType.one(Type.Primitive.STRING);
@@ -574,11 +574,6 @@ final class JsonSourceFrame {
                 names.stream().<TypedSpec>map(n -> new TypedCString(n, one)).toList(),
                 new ExprType(Type.Primitive.STRING, new Multiplicity.Bounded(names.size(), names.size())))),
                 ExprType.one(Type.Primitive.BOOLEAN));
-    }
-
-    /** A class's name, without its package. */
-    private static String name(String classFqn) {
-        return classFqn.substring(classFqn.lastIndexOf(':') + 1);
     }
 
     private static String free(String name, List<Type.Column> columns) {
