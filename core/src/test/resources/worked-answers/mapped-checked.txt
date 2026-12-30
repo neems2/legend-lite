@@ -14,8 +14,8 @@ optional value to one, guarded (orguard) or not (unheld), is not worked out eith
 lambda over a list of the record (lamguard). Nor is one that reads a value its line holds behind a join to many, which
 would give the object once for each row (manyrule), one that does not type (untypedrule: of the source's class and of
 a class below it), or one that reads a property whose line lite does not read (unreadrule). A rule of the class itself
-that guards the value its line gives (ownguard) is worked out as on any fetch: over a table's row it answers, and over
-a record the value's check is made though the guard is false, and it raises.
+that guards the value its line gives (ownguard) is worked out as on any fetch, over a table's row and over a record:
+where the guard is false, the value's check is not made.
 Of a table's row that holds a document in a JSON column (C): the row is the source, holding the document as it is
 held, and no rule of the row's class (rowrule), of the document's (docrule) or of a class in a list of the document
 (listrule) is worked out. Of a source over tables, written as any other where a fetch that works their rules out
@@ -985,7 +985,9 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStor
 @@q ownguardJ q t::RT
 t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
 @@a
-!! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"age\":30}"},"value":{"age":30,"first":"Ann","id":1}},"value":{"k":1,"v":"Ann"}}]
+[{"defects":[{"id":"adult","externalId":null,"message":"Constraint :[adult] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\"}"},"value":{"age":null,"first":"Bob","id":2}},"value":{"k":2,"v":"Bob"}}]
+[{"defects":[{"id":"adult","externalId":null,"message":"Constraint :[adult] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"age\":12}"},"value":{"age":12,"first":"Cy","id":3}},"value":{"k":3,"v":"Cy"}}]
 @@seed ownguardT
 PT|1|Ann|30
 PT|2|Bob|null
