@@ -1436,6 +1436,10 @@ final class ArchitectureTest {
             // whether a query asks who is querying (2026-12-26, docs/designs/2026-12-26-query-from-anywhere.md, step 5):
             // DataCube refuses such a one on lite's warehouse
             "planner.AsksWho#of(com.legend.TypedQuery, java.lang.String)", "planner.Boundary",
+            // where a query that says no place may be run, by the data products it reads (2026-12-30,
+            // docs/designs/2026-12-29-teams-use-each-others-models.md, order 4): DataCube opens a data space whose context
+            // names no runtime there
+            "planner.PlanMaker#placesOf(com.legend.TypedQuery)", "planner.Boundary",
             "planner.IngestTopics#of(com.legend.compiler.element.ModelContext, java.lang.String)", "planner.Boundary",
             "planner.IngestTopics$Column#name()", "planner.Boundary",
             "planner.IngestTopics$Column#type()", "planner.Boundary",
