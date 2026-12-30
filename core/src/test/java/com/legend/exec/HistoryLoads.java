@@ -2546,7 +2546,8 @@ abstract class HistoryLoads {
 
     // ---- a delivery cleaned as it lands
 
-    private boolean cleans() {
+    /** Whether the database cleans a delivery, and so lands several files of a dataset as one. */
+    boolean cleans() {
         return java.util.Objects.requireNonNull(Databases.dialect(type()).batchLanding()).cleansADelivery();
     }
 

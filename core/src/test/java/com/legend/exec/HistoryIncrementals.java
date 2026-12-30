@@ -386,9 +386,16 @@ abstract class HistoryIncrementals {
     private static final String TRADES = "[ T( ID: Varchar(8)[1], DESK: Varchar(8), QTY: BigInt[1] ) pk=[ ID ]%s; ]";
 
     /** A dataset's files are one batch, however its rows reach its table: its rows are all of theirs, and its record has one
-     *  row, which names each. The same files in another order have landed; an earlier one among others is that one still. */
+     *  row, which names each. The same files in another order have landed; an earlier one among others is that one still. A
+     *  database where lite lands one file at a time refuses several by name. */
     @Test
     void severalFilesAreOneBatch() throws Exception {
+        if (!on.cleans()) {
+            HistoryLoads.Project p = project("", TRADES.formatted(""));
+            String several = HistoryLoads.refused("several", () -> p.load(null, "T", REGIONS + "a,x,1\n", "T", REGIONS + "b,x,1\n"));
+            assertTrue(several.contains("a load was given 2 files of T, which lite does not land together on a "), several);
+            return;
+        }
         String emea = REGIONS + "e1,x,1\ne2,x,2\n";
         String amer = REGIONS + "a1,y,3\n";
         String apac = REGIONS + "p1,z,4\n";
@@ -428,6 +435,9 @@ abstract class HistoryIncrementals {
     }
 
     private void toldFromTheOthers(String mode) throws Exception {
+        if (!on.cleans()) {
+            return;
+        }
         String emea = REGIONS + "e1,x,1\ne2,x,2\n";
         String amer = REGIONS + "a1,y,3\n";
         HistoryLoads.Project p = on.new Project(on.database(), "t::Delta", "Delta<" + HistoryLoads.HEADED + "> writeMode="
@@ -457,6 +467,9 @@ abstract class HistoryIncrementals {
      *  highest is taken whichever file has it; two of the same version are told by the files they are in. */
     @Test
     void severalFilesAreCleanedAsOne() throws Exception {
+        if (!on.cleans()) {
+            return;
+        }
         String clean = " preprocessors=[ FilterOutExactDuplicateRecords, TakeMaxVersionFieldRecord(versionField='QTY') ]";
         HistoryLoads.Project p = project("", TRADES.formatted(clean));
         assertEquals(List.of("T,1,false,5,2,0,0"), p.loadSent(Map.of("T", 5L), null, "T", REGIONS + "a,x,1\nb,x,1\n", "T", REGIONS
