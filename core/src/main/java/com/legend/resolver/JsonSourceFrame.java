@@ -502,10 +502,28 @@ final class JsonSourceFrame {
         Map<String, TypedSpec> bindings = new LinkedHashMap<>();
         reads.forEach((property, read) -> bindings.put(property, read.apply(each)));
         return new ClassSource(mappingFqn, classFqn, setId, pipeline, each.name(), new RowReads(bindings, each.name(),
-                row, "", (cells, path) -> path.isEmpty() ? cells.apply(itself.name())
-                        : path.size() == 1 && ones.get(path.get(0).property()) instanceof String one
-                        ? cells.apply(one) : behind(ctx, classFqn, record(ctx, setId, cells.apply(DATA)), path,
-                                setOf(setId) != null)), row, false, context);
+                row, "", new RowReads.Record() {
+                    @Override
+                    public @Nullable TypedSpec at(Function<String, TypedSpec> cells, List<RowReads.Step> path) {
+                        return path.isEmpty() ? cells.apply(itself.name())
+                                : path.size() == 1 && ones.get(path.get(0).property()) instanceof String one
+                                ? cells.apply(one) : behind(ctx, classFqn, record(ctx, setId, cells.apply(DATA)), path,
+                                        setOf(setId) != null);
+                    }
+
+                    @Override
+                    public @Nullable TypedSpec below(String name) {
+                        for (String c : ctx.subtree(classFqn)) {
+                            String named = com.legend.model.ClassMapping.subTypeColumnPrefix(c);
+                            if (name.startsWith(named) && as(ctx, mappingFqn, classFqn, setId, each, c,
+                                    com.legend.model.ClassMapping.memberWitness()) instanceof Map<String, TypedSpec> said
+                                    && said.get(name.substring(named.length())) instanceof TypedSpec value) {
+                                return value;
+                            }
+                        }
+                        return null;
+                    }
+                }), row, false, context);
     }
 
     /** What a record says its class by. */
@@ -518,20 +536,25 @@ final class JsonSourceFrame {
      *  are no document's, or the class is not under theirs. */
     static @Nullable Map<String, TypedSpec> as(ModelContext ctx, ClassSource of, String below, String witness) {
         String setId = of.setId();
-        if (setId == null || mappingOf(setId) == null || !ctx.subtree(of.classFqn()).contains(below)) {
+        return setId == null || mappingOf(setId) == null ? null : as(ctx, of.mappingFqn(), of.classFqn(), setId,
+                new TypedVariable(of.rowVar(), ExprType.one(of.rowType())), below, witness);
+    }
+
+    private static @Nullable Map<String, TypedSpec> as(ModelContext ctx, String mappingFqn, String classFqn,
+            String setId, TypedVariable row, String below, String witness) {
+        if (!ctx.subtree(classFqn).contains(below)) {
             return null;
         }
-        TypedVariable row = new TypedVariable(of.rowVar(), ExprType.one(of.rowType()));
         TypedSpec json = record(ctx, setId, data(row));
         boolean records = Holder.of(setId) == null && setOf(setId) == null;
         Map<String, TypedSpec> out = new LinkedHashMap<>();
-        for (Property p : properties(ctx, of.mappingFqn(), below)) {
+        for (Property p : properties(ctx, mappingFqn, below)) {
             if (objects(p) == null && (records || !p.multiplicity().isMany())) {
                 out.put(p.name(), inPlace(ctx, json, p, setOf(setId) != null));
             }
         }
         Map<String, List<String>> named = new java.util.TreeMap<>();
-        for (String c : ctx.subtree(of.classFqn())) {
+        for (String c : ctx.subtree(classFqn)) {
             named.computeIfAbsent(ChainDispatch.nameOf(c), n -> new ArrayList<>()).add(c);
         }
         java.util.Set<String> names = new java.util.TreeSet<>();

@@ -48,6 +48,13 @@ final class RowReads extends AbstractMap<String, TypedSpec> {
      *  path it is a step to the object itself; null where the row has none. */
     interface Record {
         @com.legend.base.Nullable TypedSpec at(Function<String, TypedSpec> columns, List<Step> path);
+
+        /** What the row has by {@code name}, one that a class under its object's own is read by
+         *  ({@code ClassMapping.subTypeColumn}): a value that class stores, or what says the object is of it. Null
+         *  where the record tells none by that name. */
+        default @com.legend.base.Nullable TypedSpec below(String name) {
+            return null;
+        }
     }
 
     private final Map<String, TypedSpec> lines;
@@ -134,6 +141,10 @@ final class RowReads extends AbstractMap<String, TypedSpec> {
         }
         if (whole != null && key instanceof String h && heldAt(h) instanceof List<Step> path) {
             return whole.at(c -> java.util.Objects.requireNonNull(column(name(List.of(c)))), path);
+        }
+        if (whole != null && key instanceof String s && com.legend.model.ClassMapping.isSubTypeColumn(s)
+                && !lines.containsKey(s) && whole.below(s) instanceof TypedSpec below) {
+            return joined.apply(below);
         }
         if (!(key instanceof String k) || !k.startsWith(COLUMN)) {
             return null;
