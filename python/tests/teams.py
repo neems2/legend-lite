@@ -624,52 +624,51 @@ class Teams(unittest.TestCase):
 
     def test_a_refresh_by_a_text_older_than_what_the_other_team_deployed(self):
         """The desk has come to read a view of RISK's, and RISK's model does not say so yet."""
-        feeds = {team: f"{team}::Feed.{team.upper()}_ROWS" for team in ("desk", "risk")}
-        for theirs, stuck in (([feeds["risk"]], False), ([feeds["risk"], "desk::Out.other"], True)):
-            with self.subTest(stuck=stuck):
-                # a table of its own in each case: its column's type is another's
-                own = f"OWN_{len(theirs)}"
-                views = {"FIRST": ["desk::Out.one"], own: theirs, "THIRD": ["desk::Out.other"]}
-                risk = self.of_two("risk", views, {"own": [f"risk::Views.{own}"]})
-                kept = {"HELD": [feeds["desk"]]}
-                points = {"one": [feeds["desk"]], "other": [feeds["desk"]]}
-                older = risk + self.of_two("desk", kept, points)
-                newer = risk + self.of_two("desk", kept, points | {"one": [feeds["desk"], "risk::Out.own"]})
-                given = {
-                    "desk": ("risk", ["one", "one_refreshed", "other", "other_refreshed"]),
-                    "risk": ("desk", ["own", "own_refreshed"]),
-                }
+        self.by_an_older_text(["risk::Feed.RISK_ROWS"], stuck=False)
 
-                def deployed(team, model, given=given):
-                    self.deploy(team, model, "Round")
-                    self.give(team, f"{team}::Out", given[team][1], [], to=given[team][0])
+    def test_a_refresh_by_an_older_text_whose_view_would_stand_on_itself(self):
+        """The same, where RISK's view reads the desk's product too."""
+        self.by_an_older_text(["risk::Feed.RISK_ROWS", "desk::Out.other"], stuck=True)
 
-                def loaded(team, *rows, model=older):
-                    self.files += 1
-                    path = self.folder / f"two{self.files}.csv"
-                    path.write_text("\n".join(["ID", *rows, ""]), encoding="utf-8")
-                    its = {f"{team.upper()}_ROWS": path}
-                    ll.load(model, f"{self.own}{team}::Round", f"{self.own}{team}::Feed", its, **self.session(team))
+    def by_an_older_text(self, theirs, stuck):
+        feed = "desk::Feed.DESK_ROWS"
+        views = {"FIRST": ["desk::Out.one"], "OWN": theirs, "THIRD": ["desk::Out.other"]}
+        risk = self.of_two("risk", views, {"own": ["risk::Views.OWN"]})
+        points = {"one": [feed], "other": [feed]}
+        older = risk + self.of_two("desk", {"HELD": [feed]}, points)
+        newer = risk + self.of_two("desk", {"HELD": [feed]}, points | {"one": [feed, "risk::Out.own"]})
+        given = {
+            "desk": ("risk", ["one", "one_refreshed", "other", "other_refreshed"]),
+            "risk": ("desk", ["own", "own_refreshed"]),
+        }
 
-                def refreshed(model):
-                    place = f"{self.own}risk::Round", f"{self.own}risk::Views"
-                    return {row["already_landed"] for row in ll.refresh(model, *place, **self.session("risk"))}
+        def deployed(team, model):
+            self.deploy(team, model, "Round")
+            self.give(team, f"{team}::Out", given[team][1], [], to=given[team][0])
 
-                deployed("desk", older)
-                deployed("risk", older)
-                loaded("desk", "a", "b")
-                loaded("risk", f"x{stuck}")
-                self.assertEqual(refreshed(older), {False})
-                deployed("desk", newer)
-                loaded("risk", f"y{stuck}")
-                if stuck:
-                    words = [
-                        "@desk::Out.one stands on @risk::Out.own as it is deployed",
-                        "refresh @risk::Views by a model",
-                    ]
-                    self.refused(words, refreshed, older)
-                by = newer if stuck else older
-                self.assertEqual(refreshed(by), {False})
-                rows = self.sql("risk", f"SELECT ID FROM {self.schemas['r']}.FIRST WHERE LAKE_OUT_ID = 999999999")
-                self.assertEqual(sorted(row[0] for row in rows), ["a", "b", f"y{stuck}"])
-                self.assertEqual(refreshed(by), {True})
+        def loaded(team, *rows):
+            self.files += 1
+            path = self.folder / f"two{self.files}.csv"
+            path.write_text("\n".join(["ID", *rows, ""]), encoding="utf-8")
+            its = {f"{team.upper()}_ROWS": path}
+            ll.load(older, f"{self.own}{team}::Round", f"{self.own}{team}::Feed", its, **self.session(team))
+
+        def refreshed(model):
+            place = f"{self.own}risk::Round", f"{self.own}risk::Views"
+            return {row["already_landed"] for row in ll.refresh(model, *place, **self.session("risk"))}
+
+        deployed("desk", older)
+        deployed("risk", older)
+        loaded("desk", "a", "b")
+        loaded("risk", "x")
+        self.assertEqual(refreshed(older), {False})
+        deployed("desk", newer)
+        loaded("risk", "y")
+        if stuck:
+            words = ["@desk::Out.one stands on @risk::Out.own as it is deployed", "refresh @risk::Views by a model"]
+            self.refused(words, refreshed, older)
+        by = newer if stuck else older
+        self.assertEqual(refreshed(by), {False})
+        rows = self.sql("risk", f"SELECT ID FROM {self.schemas['r']}.FIRST WHERE LAKE_OUT_ID = 999999999")
+        self.assertEqual(sorted(row[0] for row in rows), ["a", "b", "y"])
+        self.assertEqual(refreshed(by), {True})
