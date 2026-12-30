@@ -298,7 +298,8 @@ public final class DatedReads {
         return BusinessDay.asked(model, rows, of, new BusinessDay.Asks() {
             @Override
             public TypedSpec ofRows(TypedSpec those, String from, String thru) {
-                return holding.of(those, from, thru);
+                TypedFilter asked = (TypedFilter) holding.of(those, from, thru);
+                return new TypedFilter(asked.source(), asked.predicate(), asked.info(), TypedFilter.Stamp.HOLDS);
             }
 
             @Override
@@ -310,7 +311,7 @@ public final class DatedReads {
             public TypedSpec ofATable(TypedSpec table) {
                 return other.apply(table);
             }
-        });
+        }, theirOwn);
     }
 
     /** Refuses {@code rows}, those of {@code of}, asked for a day of each row's own, where a row does not say from when until
@@ -325,7 +326,8 @@ public final class DatedReads {
 
     /** Whether {@code n} asks {@code asOf(%latest)} of the rows under it, in a function's words or in a deployed product's. */
     private static boolean asksOneDay(TypedSpec n) {
-        return n instanceof TypedDeployedRead product ? product.asksOneDay() : IngestReads.asksForNoEnd(n);
+        return n instanceof TypedDeployedRead product ? product.asksOneDay() && product.asked() != TypedDeployedRead.Asked.KNOWN_AND_DAY
+                : IngestReads.asksForNoEnd(n);
     }
 
     /** {@code asks}, which asks {@code asOf(%latest)}, asking for {@code day} instead. */
@@ -370,14 +372,17 @@ public final class DatedReads {
     /** What the rows of {@code body}, an access point's function once it stands on the tables it reads, say of the business
      *  dates its datasets keep. */
     public static TypedDeployedRead.Periods periods(ModelContext model, List<TypedSpec> body) {
-        return body.stream().noneMatch(n -> n.anyNode(read -> read instanceof TypedTableReference table
-                && dataset(model, table) != null && keepsBusinessDates(model, table))) ? TypedDeployedRead.Periods.NONE
-                        : BusinessDay.shown(model, body).periods();
+        return keepBusinessDates(model, body) ? BusinessDay.shown(model, body).periods() : TypedDeployedRead.Periods.NONE;
     }
 
-    /** The columns beside {@code LAKE_FROM} and {@code LAKE_THRU} by which the rows of {@code body} say a day of theirs. */
+    /** The columns by which the rows of {@code body} say a day of theirs, {@code LAKE_FROM} and {@code LAKE_THRU} among them. */
     public static List<String> days(ModelContext model, List<TypedSpec> body) {
-        return periods(model, body) == TypedDeployedRead.Periods.SHOWN ? BusinessDay.shown(model, body).days() : List.of();
+        return keepBusinessDates(model, body) ? BusinessDay.shown(model, body).days() : List.of();
+    }
+
+    private static boolean keepBusinessDates(ModelContext model, List<TypedSpec> body) {
+        return body.stream().anyMatch(n -> n.anyNode(read -> read instanceof TypedTableReference table && dataset(model, table) != null
+                && keepsBusinessDates(model, table)));
     }
 
     // ---- an access point's second form, asked by its name

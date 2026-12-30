@@ -398,7 +398,10 @@ public final class PeRatchets {
                     + " (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse), its parts each a %s the test fills",
             "own_corpus.rejected:src/test/java/com/legend/exec/HistoryViews.java 0 -> 1 (2026-12-29, the same page): its"
                     + " model of a class over a view that gained a column, whose store includes ###Lakehouse ingests, lite's"
-                    + " own declared grammar, and whose function's body is a %s the test fills");
+                    + " own declared grammar, and whose function's body is a %s the test fills",
+            "own_corpus.rejected:src/test/java/com/legend/exec/DeployedAccessPointsShapesTest.java 0 -> 1, a new test file"
+                    + " (2026-12-30, docs/designs/2026-12-29-data-products-are-the-public-interface.md, a class over several"
+                    + " of them): the class that every made-up shape is read by, whose package is a %s the test fills");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {

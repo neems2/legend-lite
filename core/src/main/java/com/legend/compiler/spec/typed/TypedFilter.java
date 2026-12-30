@@ -20,7 +20,9 @@ import java.util.List;
  *                  equality, which the lowering writes verbatim (never
  *                  null-safe); {@link Stamp#OF_A_SET} for the filter a mapping
  *                  gives a set, which says what objects there are and is
- *                  nothing the query asks of them; {@link Stamp#NONE} for every
+ *                  nothing the query asks of them; {@link Stamp#HOLDS} for the
+ *                  rows that hold on a day, as {@code asOf} asks and a class with a
+ *                  business date; {@link Stamp#NONE} for every
  *                  other filter, every user-written one included. (A third stamp, TEMPORAL, put a
  *                  milestoning filter last in legend-engine's WHERE order for
  *                  the edge's zone merge: deleted 2026-12-02 with that merge, the
@@ -30,8 +32,8 @@ import java.util.List;
 public record TypedFilter(TypedSpec source, TypedLambda predicate, ExprType info,
         Stamp stamp) implements TypedRelationOp {
 
-    /** Resolver provenance classes: a correlating equality, a set's own filter, or none. */
-    public enum Stamp { NONE, CORRELATION, OF_A_SET }
+    /** Provenance classes: a correlating equality, a set's own filter, a day asked for, or none. */
+    public enum Stamp { NONE, CORRELATION, OF_A_SET, HOLDS }
 
     /** This filter over other children or another type, its stamp KEPT: a
      * rebuild never chooses provenance (rebuild W0.6 push 3: a rebuilt
