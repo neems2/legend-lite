@@ -1291,10 +1291,18 @@ final class ArchitectureTest {
             // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6, signed by the user the day before): the
             // rights that a deployment's accounts need, asked by the server program's `rights` and by the API's
             // deployment/rights; it answers text for whoever gives rights, told from the deploy's and the loads' own
-            // statements, and no plan (no entry gave it: a plan is a statement for a database, and these are never sent)
+            // statements, and no plan (no entry gave it: a plan is a statement for a database, and these are never sent); the
+            // API writes its parts
             "planner.NeededRights#of(com.legend.compiler.element.ModelContext, java.lang.String)",
             "com.legend.server.LiteV1Planning com.legend.server.RightsCommand",
             "planner.NeededRights#script()", "com.legend.server.RightsCommand",
+            "planner.NeededRights#accounts()", "com.legend.server.LiteV1Planning",
+            "planner.NeededRights#says()", "com.legend.server.LiteV1Planning",
+            "planner.NeededRights$Account#by()", "com.legend.server.LiteV1Planning",
+            "planner.NeededRights$Account#does()", "com.legend.server.LiteV1Planning",
+            "planner.NeededRights$Account#notes()", "com.legend.server.LiteV1Planning",
+            "planner.NeededRights$Account#rights()", "com.legend.server.LiteV1Planning",
+            "planner.NeededRights$Account#when()", "com.legend.server.LiteV1Planning",
             // (planner.ProgramFacts#of and #effects(), from com.legend.Compiler: gone 2026-11-30, step 9's S9 -- the record
             // is the test planner's, and Compiler.hasStatementEffects asks the compiler's effect scan itself)
             "planner.QueryDoor#refuseRawSql(java.util.List, com.legend.compiler.spec.SpecCompiler)",
