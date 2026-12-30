@@ -116,7 +116,7 @@ public final class Execution {
             return ProductRun.run(com.legend.planner.DeploymentCommand.plan(ctx, deployment, command), stores, signIn,
                     output, java.util.UUID.randomUUID(), control);
         } catch (com.legend.error.DataError refused) {
-            java.util.Set<com.legend.sql.RaiseKind> byRow = com.legend.planner.DeploymentCommand.toldByRow(ctx, deployment, command);
+            java.util.Set<String> byRow = com.legend.planner.DeploymentCommand.toldByRow(ctx, deployment, command);
             if (byRow.isEmpty() || !mayBeOfARow(refused, byRow)) {
                 throw refused;
             }
@@ -129,14 +129,14 @@ public final class Execution {
         }
     }
 
-    private static boolean mayBeOfARow(com.legend.error.DataError refused, java.util.Set<com.legend.sql.RaiseKind> byRow) {
+    private static boolean mayBeOfARow(com.legend.error.DataError refused, java.util.Set<String> byRow) {
         // the database's own refusal of a file is said as the file's (exec.PlanRunner)
         return refused.record() == null && String.valueOf(refused.getMessage()).startsWith("the file '") || isOfARow(refused, byRow);
     }
 
-    private static boolean isOfARow(com.legend.error.DataError refused, java.util.Set<com.legend.sql.RaiseKind> byRow) {
+    private static boolean isOfARow(com.legend.error.DataError refused, java.util.Set<String> byRow) {
         com.legend.error.ErrorKind kind = refused.kind();
-        return kind != null && byRow.stream().anyMatch(k -> k.name().equals(kind.name()));
+        return kind != null && byRow.contains(kind.name());
     }
 
     /** {@link #run(TypedQuery, String, SessionSource, PlanSessions.Source, ProductRun.Establish, Output)} for a

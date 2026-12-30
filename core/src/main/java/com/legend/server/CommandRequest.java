@@ -54,10 +54,10 @@ final class CommandRequest {
      *  runner sends back as it stands ({@link #read}) and the names it is after; or {@code {refused}}, why none does. Beside
      *  either is {@code byRow} where it is not empty, the refusals {@code toldByRow}: a load refused by one of these, or in the
      *  database's own words of a file, is asked again with {@code "byRow": true}, and what that says tells the row. */
-    static String write(DeploymentCommand.Next next, Set<com.legend.sql.RaiseKind> toldByRow) {
+    static String write(DeploymentCommand.Next next, Set<String> toldByRow) {
         Map<String, Object> all = new TreeMap<>();
         if (!toldByRow.isEmpty()) {
-            all.put("byRow", toldByRow.stream().map(Enum::name).toList());
+            all.put("byRow", List.copyOf(toldByRow));
         }
         String refused = next.refused();
         if (refused != null) {

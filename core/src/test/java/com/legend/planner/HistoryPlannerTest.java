@@ -1051,6 +1051,23 @@ class HistoryPlannerTest {
         return batch.contains(part) || batch.contains(part.replace("\\", "\\\\").replace("'", "''"));
     }
 
+    /** Which row of a file is wrong is asked only once its load was refused: numbering the rows takes longer. Snowflake is asked it
+     *  by the load's own text. */
+    @Test
+    void aRowsPlaceIsAskedOnceALoadIsRefused() {
+        for (String history : List.of("t::Server", "t::Cloud")) {
+            ModelContext ctx = model(snapshots(TRADES), "t::Trades", history);
+            DeploymentCommand.Load load = new DeploymentCommand.Load("t::Trades", Map.of("TRADES", List.of(file("a.csv", "a"))),
+                    Map.of(), Set.of(), null, null);
+            boolean again = history.equals("t::Server");
+            assertEquals(again, DeploymentCommand.toldByRow(ctx, "t::D", load).contains("FILE_NUMBER_NOT_WHOLE"));
+            assertEquals(Set.of(), DeploymentCommand.toldByRow(ctx, "t::D", load.readByRow()));
+            assertEquals(Set.of(), DeploymentCommand.toldByRow(ctx, "t::D", new DeploymentCommand.Deploy()));
+            assertEquals(!again, PlanJson.write(DeploymentCommand.plan(ctx, "t::D", load)).contains("__row"));
+            assertTrue(PlanJson.write(DeploymentCommand.plan(ctx, "t::D", load.readByRow())).contains("__row"));
+        }
+    }
+
     /** On Snowflake each dataset's part of a batch runs beside the others', no more than eight at once, and is waited for in the
      *  ingest's order; what they share is written once, after them; and a view waits for the ones it reads. */
     @Test

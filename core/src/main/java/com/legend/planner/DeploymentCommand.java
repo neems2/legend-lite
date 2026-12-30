@@ -136,9 +136,9 @@ public sealed interface DeploymentCommand {
     /** What a refused run of {@code command} on {@code deployment} is asked again for, its files read by their rows ({@link
      *  Load#byRow}): these refusals of lite's, and any of the database's own of a file, which may be of a row too. None where the plan
      *  says the row at once, or reads no file: a batch is then planned once. */
-    static Set<RaiseKind> toldByRow(ModelContext ctx, String deployment, DeploymentCommand command) {
+    static Set<String> toldByRow(ModelContext ctx, String deployment, DeploymentCommand command) {
         return command instanceof Load l && !l.byRow() && HistoryPlanner.readsByRow(ctx, deployment) ? Arrays.stream(
-                RaiseKind.values()).filter(RaiseKind::ofARow).collect(Collectors.toCollection(TreeSet::new)) : Set.of();
+                RaiseKind.values()).filter(RaiseKind::ofARow).map(Enum::name).collect(Collectors.toCollection(TreeSet::new)) : Set.of();
     }
 
     /** What a run goes on to once {@code command} has landed on {@code deployment}: the refreshes of the ingests marked
