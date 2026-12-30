@@ -968,7 +968,8 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   alone, and of every class above that one: a `Lane` is a `Street`. A record that says none, its own class, or a
   class that is not under its own is of the class its connection or its property gives. A cast with no test raises
   where the object is of another class.
-- **A `"@type"` of `null`:** legend-engine fails inside its reader. Lite reads it as no `"@type"`.
+- **A `"@type"` of `null`:** legend-engine fails inside its reader. Lite reads it as no `"@type"`. So it reads one
+  that is a number or an object, where legend-engine fails the same way (not ruled yet).
 - **A name alone that two classes under the record's class share** (`"Street"`, with `s::Street` and `o::Street`):
   legend-engine refuses the record on reading it, whatever is asked: `multiple class matches [o::Street, s::Street]
   for Street`. Lite refuses it in the same words where the query asks the object's class, and answers a query that

@@ -598,7 +598,7 @@ final class SourceTrees {
         List<TypedGraphTree.Rule> rules = below.rules();
         boolean one = isOne(as);
         if (read instanceof TypedPropertyAccess pa && pa.source() == v && RowReads.heldAt(pa.property()) == null
-                && (rules == null || rules.isEmpty())
+                && queries.rowsName(v, pa.property()) && (rules == null || rules.isEmpty())
                 && SourceQueries.toOne(n) == one && SourceQueries.toOne(read) == one && declaresOne(pa) == one
                 && kids.stream().allMatch(k -> isReadOffItsRows(k, value instanceof Mapped m ? m.rows() : null))) {
             return new TypedGraphTree(pa.property(), kids, key, List.of(), false, null, null, cls, rules, at);

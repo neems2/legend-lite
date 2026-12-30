@@ -1112,6 +1112,10 @@ WorkedAnswersTest#answers[#4157]	measured 2026-12-30 (a new test): mapped-made: 
 WorkedAnswersTest#answers[#4166]	measured 2026-12-30 (a new test): mapped-made: EachOwnersValueJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached 
 WorkedAnswersTest#answers[#4173]	measured 2026-12-30 (a new test): mapped-made: OwnersValueOfEachJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reach
 WorkedAnswersTest#answers[#4174]	measured 2026-12-30 (a new test): mapped-made: OwnersValueOfEachJ/cols answers !! DialectCapability: a list's places over a list that is no literal reache
-WorkedAnswersTest#answers[#4207]	measured 2026-12-30 (a new test): mapped-subtypes: B/BothByName answers !! DataError: multiple class matches [o::Street, s::Street] for Street to t::Both.
-WorkedAnswersTest#answers[#4209]	measured 2026-12-30 (a new test): mapped-subtypes: L/ListOfASubclass answers !! DialectCapability: a list's places over a list that is no literal reached 
-WorkedAnswersTest#answers[#4211]	measured 2026-12-30 (a new test): mapped-subtypes: L/ListChecked answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+WorkedAnswersTest#answers[#4206]	measured 2026-12-30 (a new test): mapped-subtypes: J/RuleChecked answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t:
+WorkedAnswersTest#answers[#4209]	measured 2026-12-30 (a new test): mapped-subtypes: B/BothByName answers !! DataError: multiple class matches [o::Street, s::Street] for Street to t::Both.
+WorkedAnswersTest#answers[#4211]	measured 2026-12-30 (a new test): mapped-subtypes: L/ListOfASubclass answers !! DialectCapability: a list's places over a list that is no literal reached 
+WorkedAnswersTest#answers[#4213]	measured 2026-12-30 (a new test): mapped-subtypes: L/ListChecked answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+WorkedAnswersTest#answers[#4214]	measured 2026-12-30 (a new test): mapped-subtypes: L/NestedChecked answers !! DialectCapability: a list's places over a list that is no literal reached H2
+WorkedAnswersTest#answers[#4215]	measured 2026-12-30 (a new test): mapped-subtypes: L/PlainLines answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4216]	measured 2026-12-30 (a new test): mapped-subtypes: L/PlainLinesChecked answers !! DialectCapability: a list's places over a list that is no literal reache

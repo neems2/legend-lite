@@ -360,7 +360,15 @@ class, which the first piece refused by name.
 - **Measured.** Legend-engine's model to model tests: 85 to 87 of 231, none lost. Of the ten tests it aimed at: 2 pass;
   4 (`sourceRoot::*_Checked`) answer as legend-engine's own runner does, and their expected answer is not JSON, a comma
   or a quote missing in legend-engine's test, so nothing judges them; 2 are the name alone below; 1 reads an object a
-  subclass holds; 1 is a `match` that gives a list. 42 questions recorded, 39 answered on DuckDB.
+  subclass holds; 1 is a `match` that gives a list. 49 questions recorded, 46 answered on DuckDB.
+- **It replaces the first piece's refusal,** which the first piece's review found too narrow: it looked for the
+  question in the fetched lines alone, so a query's filter, a rule of the class, or the set of a nested object that
+  asked the class got a source without the subclass's values. Nothing is refused for it now: whatever reads a
+  subclass's value puts it in the source (`FilterChecked`, `RuleChecked`, `NestedChecked`, `InAColumnChecked`).
+- **A set of a subclass reads what the subclass adds by a plain line too** (`a: $src.aName`, in a set handed the
+  objects of a list kept by their class). Such a line was read off the rows of the class above, which do not name it,
+  and failed as "not mapped"; inside an expression it answered. It is read as the expression is
+  (`SourceQueries.rowsName`).
 - **Over an inheritance of tables too:** a checked fetch there answered before, its source showing only what the
   declared class holds. It now shows what was read of the subclass as well, by the same rule.
 

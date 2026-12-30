@@ -515,6 +515,9 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
 
 The step's own list is in the plan ("Step 5"). Found with its first piece:
 
+- **A `"@type"` that is no text** (`"@type": 5`, an object): legend-engine fails inside its reader, as it does for
+  `null`. Lite reads it as no `"@type"`, the declared class. The signed row (`json-record-type-null`) names `null`
+  alone: **waits for the user's word** to cover these, or they are to be refused. Found by the first piece's review.
 - **A source's keys, in a checked fetch of a record read as a subclass,** are written the record's own class's first
   and the subclass's after (`{"zip":"2","street":"High St"}`), where legend-engine writes them by name
   (`{"street":"High St","zip":"2"}`). The same object; a comparison of JSON does not see it.

@@ -789,6 +789,21 @@ final class SourceQueries {
 
     // ---- what is read ------------------------------------------------------
 
+    /** Whether the rows of the objects that {@code v} is one of have {@code property} under its own name: not where the
+     *  objects are read as a class under their rows' own, and that class adds it. */
+    boolean rowsName(TypedVariable v, String property) {
+        for (TypedSpec from = ones.get(v); from != null && !Questions.isRead(from); from = Questions.stepFrom(from)) {
+            TypedSpec read = Questions.stepFrom(from);
+            if (read != null && Type.asClassType(read.info().type()) instanceof Type.ClassType rows
+                    && Type.asClassType(from.info().type()) instanceof Type.ClassType as && !as.equals(rows)
+                    && sources.ctx().isSubtype(as.fqn(), rows.fqn())
+                    && sources.ctx().findProperty(rows.fqn(), property).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Says that {@code v} stands for one of {@code objects}. */
     void isOneOf(TypedVariable v, TypedSpec objects) {
         ones.put(v, objects);

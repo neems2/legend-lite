@@ -11,8 +11,10 @@ same mappings over tables (T), an inheritance of two tables, which answered befo
 object's source, what was read of its record, as legend-engine's does: what the record's own class holds, of every
 record, though it was read as a class under it (BaseChecked); what a class under it adds, of a record of the class it
 was read as (Checked, TwoChecked, MatchChecked, ListChecked), so a street read as a Lane's is no plain Street's
-(LowChecked); and nothing more for a class that is only asked (FlagsChecked). The same over tables. Refused, by name:
-typeName (Named).
+(LowChecked); and nothing more for a class that is only asked (FlagsChecked). So it does where the query's filter
+or a rule of the class reads the value (FilterChecked, RuleChecked), of the objects a list holds whose own set asks
+(NestedChecked), and of an object in a table's JSON column (V). A set of a subclass reads what the subclass adds by a
+plain line too (PlainLines). The same over tables. Refused, by name: typeName (Named).
 
 @@model J
 ###Pure
@@ -33,6 +35,7 @@ Class t::Deep { zip: String[1]; addr: String[1]; lane: String[1]; }
 Class t::Named { zip: String[1]; type: String[0..1]; }
 Class t::Low { zip: String[1]; addr: String[1]; }
 Class t::Base { zip: String[1]; addr: String[1]; }
+Class t::Ruled [ok: $this.addr != 'High St'] { zip: String[1]; addr: String[1]; }
 
 ###Relational
 Database t::DB ()
@@ -51,6 +54,7 @@ Mapping t::M
   *t::Named: Pure { ~src s::Loc zip: $src.zip, type: $src->typeName() }
   *t::Low: Pure { ~src s::Loc zip: $src.zip, addr: if($src->instanceOf(s::Lane), |$src->cast(@s::Lane).street, |'none') }
   *t::Base: Pure { ~src s::Loc zip: $src.zip, addr: if($src->instanceOf(s::Street), |$src->cast(@s::Street).coord, |'none') }
+  *t::Ruled: Pure { ~src s::Loc zip: $src.zip, addr: if($src->instanceOf(s::Street), |$src->cast(@s::Street).street, |'unknown') }
 )
 ###Connection
 RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
@@ -210,6 +214,16 @@ t::Base.all()->graphFetchChecked(#{t::Base{zip,addr}}#)->serialize(#{t::Base{zip
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"coord\":\"c2\",\"street\":\"High St\",\"@type\":\"s::Street\"}"},"value":{"coord":"c2","zip":"2"}},"value":{"zip":"2","addr":"c2"}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"coord\":\"c3\",\"street\":\"Mill Ln\",\"lane\":\"narrow\",\"@type\":\"s::Lane\"}"},"value":{"coord":"c3","zip":"3"}},"value":{"zip":"3","addr":"c3"}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"zip\":\"4\",\"coord\":\"c4\",\"road\":\"Ring Rd\",\"@type\":\"s::Road\"}"},"value":{"coord":"c4","zip":"4"}},"value":{"zip":"4","addr":"none"}}]
+@@q J FilterChecked t::RT
+t::One.all()->filter(x|$x.addr == 'High St')->graphFetchChecked(#{t::One{zip}}#)->serialize(#{t::One{zip}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"coord\":\"c2\",\"street\":\"High St\",\"@type\":\"s::Street\"}"},"value":{"zip":"2","street":"High St"}},"value":{"zip":"2"}}]
+@@q J RuleChecked t::RT
+t::Ruled.all()->graphFetchChecked(#{t::Ruled{zip}}#)->serialize(#{t::Ruled{zip}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"coord\":\"c1\"}"},"value":{"zip":"1"}},"value":{"zip":"1"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"coord\":\"c3\",\"road\":\"Ring Rd\",\"@type\":\"s::Road\"}"},"value":{"zip":"3"}},"value":{"zip":"3"}}]
+[{"defects":[{"id":"ok","externalId":null,"message":"Constraint :[ok] violated in the Class Ruled","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::Ruled","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"coord\":\"c2\",\"street\":\"High St\",\"@type\":\"s::Street\"}"},"value":{"zip":"2","street":"High St"}},"value":{"zip":"2"}}]
 @@q J Named t::RT
 t::Named.all()->graphFetch(#{t::Named{zip,type}}#)->serialize(#{t::Named{zip,type}}#)
 @@a
@@ -257,6 +271,10 @@ Class s::PA extends s::P { aName: String[1]; }
 Class s::PB extends s::P { bName: String[1]; }
 Class t::Firm { legalName: String[1]; as: t::Person[*]; lead: t::Person[0..1]; leadIsA: Boolean[1]; }
 Class t::Person { name: String[1]; }
+Class t::All { legalName: String[1]; all: t::Any[*]; }
+Class t::Any { name: String[1]; }
+Class t::Plains { legalName: String[1]; as: t::Plain[*]; lead: t::Plain[0..1]; }
+Class t::Plain { full: String[1]; a: String[1]; }
 ###Relational
 Database t::DB ()
 ###Mapping
@@ -264,6 +282,10 @@ Mapping t::M
 (
   *t::Firm: Pure { ~src s::Firm legalName: $src.name, as[A]: $src.staff->filter(e|$e->instanceOf(s::PA))->cast(@s::PA), lead[A]: $src.lead->cast(@s::PA), leadIsA: $src.lead->toOne()->instanceOf(s::PA) }
   *t::Person[A]: Pure { ~src s::PA name: $src.fullName + ' ' + $src.aName }
+  *t::All: Pure { ~src s::Firm legalName: $src.name, all[g]: $src.staff }
+  *t::Any[g]: Pure { ~src s::P name: $src->match([a: s::PA[1]|$a.aName, p: s::P[1]|$p.fullName]) }
+  *t::Plains: Pure { ~src s::Firm legalName: $src.name, as[x]: $src.staff->filter(e|$e->instanceOf(s::PA))->cast(@s::PA), lead[x]: $src.lead->cast(@s::PA) }
+  *t::Plain[x]: Pure { ~src s::PA full: $src.fullName, a: $src.aName }
 )
 ###Connection
 RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
@@ -284,6 +306,57 @@ t::Firm.all()->graphFetchChecked(#{t::Firm{legalName,as{name}}}#)->serialize(#{t
 @@a
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"name\":\"GS\",\"lead\":{\"fullName\":\"Ann Lee\",\"aName\":\"A1\",\"@type\":\"s::PA\"},\"staff\":[{\"fullName\":\"Rob T\",\"aName\":\"A2\",\"@type\":\"s::PA\"},{\"fullName\":\"Den T\",\"bName\":\"B\",\"@type\":\"s::PB\"},{\"fullName\":\"Jo T\",\"aName\":\"A3\",\"@type\":\"PA\"},{\"fullName\":\"Di T\"}]}"},"value":{"name":"GS","staff":[{"fullName":"Rob T","aName":"A2"},{"fullName":"Den T"},{"fullName":"Jo T","aName":"A3"},{"fullName":"Di T"}]}},"value":{"legalName":"GS","as":[{"name":"Rob T A2"},{"name":"Jo T A3"}]}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"name\":\"MS\",\"lead\":{\"fullName\":\"Bo Ray\",\"aName\":\"A4\",\"@type\":\"s::PA\"},\"staff\":[]}"},"value":{"name":"MS","staff":[]}},"value":{"legalName":"MS","as":[]}}]
+@@q L NestedChecked t::RT
+t::All.all()->graphFetchChecked(#{t::All{legalName,all{name}}}#)->serialize(#{t::All{legalName,all{name}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"name\":\"GS\",\"lead\":{\"fullName\":\"Ann Lee\",\"aName\":\"A1\",\"@type\":\"s::PA\"},\"staff\":[{\"fullName\":\"Rob T\",\"aName\":\"A2\",\"@type\":\"s::PA\"},{\"fullName\":\"Den T\",\"bName\":\"B\",\"@type\":\"s::PB\"},{\"fullName\":\"Jo T\",\"aName\":\"A3\",\"@type\":\"PA\"},{\"fullName\":\"Di T\"}]}"},"value":{"name":"GS","staff":[{"fullName":"Rob T","aName":"A2"},{"fullName":"Den T"},{"fullName":"Jo T","aName":"A3"},{"fullName":"Di T"}]}},"value":{"legalName":"GS","all":[{"name":"A2"},{"name":"Den T"},{"name":"A3"},{"name":"Di T"}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"name\":\"MS\",\"lead\":{\"fullName\":\"Bo Ray\",\"aName\":\"A4\",\"@type\":\"s::PA\"},\"staff\":[]}"},"value":{"name":"MS","staff":[]}},"value":{"legalName":"MS","all":[]}}]
+@@q L PlainLines t::RT
+t::Plains.all()->graphFetch(#{t::Plains{legalName,as{full,a},lead{full,a}}}#)->serialize(#{t::Plains{legalName,as{full,a},lead{full,a}}}#)
+@@a
+[{"legalName":"GS","as":[{"full":"Rob T","a":"A2"},{"full":"Jo T","a":"A3"}],"lead":{"full":"Ann Lee","a":"A1"}}]
+[{"legalName":"MS","as":[],"lead":{"full":"Bo Ray","a":"A4"}}]
+@@q L PlainLinesChecked t::RT
+t::Plains.all()->graphFetchChecked(#{t::Plains{legalName,as{full,a},lead{full,a}}}#)->serialize(#{t::Plains{legalName,as{full,a},lead{full,a}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"name\":\"GS\",\"lead\":{\"fullName\":\"Ann Lee\",\"aName\":\"A1\",\"@type\":\"s::PA\"},\"staff\":[{\"fullName\":\"Rob T\",\"aName\":\"A2\",\"@type\":\"s::PA\"},{\"fullName\":\"Den T\",\"bName\":\"B\",\"@type\":\"s::PB\"},{\"fullName\":\"Jo T\",\"aName\":\"A3\",\"@type\":\"PA\"},{\"fullName\":\"Di T\"}]}"},"value":{"name":"GS","lead":{"fullName":"Ann Lee","aName":"A1"},"staff":[{"fullName":"Rob T","aName":"A2"},{"fullName":"Den T"},{"fullName":"Jo T","aName":"A3"},{"fullName":"Di T"}]}},"value":{"legalName":"GS","as":[{"full":"Rob T","a":"A2"},{"full":"Jo T","a":"A3"}],"lead":{"full":"Ann Lee","a":"A1"}}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"name\":\"MS\",\"lead\":{\"fullName\":\"Bo Ray\",\"aName\":\"A4\",\"@type\":\"s::PA\"},\"staff\":[]}"},"value":{"name":"MS","lead":{"fullName":"Bo Ray","aName":"A4"},"staff":[]}},"value":{"legalName":"MS","as":[],"lead":{"full":"Bo Ray","a":"A4"}}}]
+
+@@seed V
+P|1|{"zip":"1","coord":"c1","street":"S1","@type":"s::Street"}
+P|2|{"zip":"2","coord":"c2"}
+@@model V
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::P { id: Integer[1]; loc: s::Loc[0..1]; }
+Class t::P { id: Integer[1]; g: t::G[0..1]; }
+Class t::G { zip: String[1]; st: String[1]; }
+###ExternalFormat
+Binding s::B { contentType: 'application/json'; modelIncludes: [ s::Loc, s::Street ]; }
+###Relational
+Database s::DB ( Table P (ID INTEGER PRIMARY KEY, LOC SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *s::P: Relational { ~mainTable [s::DB]P id: [s::DB]P.ID, loc: Binding s::B : [s::DB]P.LOC }
+  *t::P: Pure { ~src s::P id: $src.id, g[g]: $src.loc }
+  *t::G[g]: Pure { ~src s::Loc zip: $src.zip, st: $src->match([s: s::Street[1]|$s.street, l: s::Loc[1]|$l.coord]) }
+)
+###Connection
+RelationalDatabaseConnection s::C { store: s::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
+@@q V InAColumn t::RT
+t::P.all()->graphFetch(#{t::P{id,g{zip,st}}}#)->serialize(#{t::P{id,g{zip,st}}}#)
+@@a
+[{"id":1,"g":{"zip":"1","st":"S1"}}]
+[{"id":2,"g":{"zip":"2","st":"c2"}}]
+@@q V InAColumnChecked t::RT
+t::P.all()->graphFetchChecked(#{t::P{id,g{zip,st}}}#)->serialize(#{t::P{id,g{zip,st}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"loc":{"coord":"c1","zip":"1","street":"S1"}}},"value":{"id":1,"g":{"zip":"1","st":"S1"}}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"loc":{"coord":"c2","zip":"2"}}},"value":{"id":2,"g":{"zip":"2","st":"c2"}}}]
 
 @@seed T
 STREET|2|c2|High St
