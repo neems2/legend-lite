@@ -3363,28 +3363,41 @@ public final class Lowerer {
         SqlSource right = asRightSide(rightSel, j.frameName());
         // a USER join lambda's ON keeps pure's null-safe equality (testJoinOnNullKey);
         // a RESOLVER-SYNTHESIZED join is the mapping's definition — plain '=' (slotDemandJoins)
-        SqlExpr on;
-        if (j.userCondition()) {
-            on = sideCondition(j.condition(), left, right, leftCarry);
-        } else {
-            boolean prevVerbatim = verbatimEquality;
-            verbatimEquality = true;
-            try {
-                on = sideCondition(j.condition(), left, right, leftCarry);
-            } finally {
-                verbatimEquality = prevVerbatim;
-            }
+        SqlSource l = left;
+        List<SqlSelect.Projection> carry = leftCarry;
+        SqlExpr on = asWritten(j.userCondition(), () -> sideCondition(j.condition(), l, right, carry));
+        SqlSelect out = joined(new SqlSource.Join(left, right, joinKind(j.kind().value()), on),
+                j.prefix(), j.right(), j.info(), leftCarry);
+        return out;
+    }
+
+    /** A join's condition: the query's own compares absent keys as Pure does, and a mapping's is written as it is. */
+    private SqlExpr asWritten(boolean users, java.util.function.Supplier<SqlExpr> condition) {
+        if (users) {
+            return condition.get();
         }
-        SqlSource.Join.Kind kind = switch (j.kind().value()) {
+        boolean prevVerbatim = verbatimEquality;
+        verbatimEquality = true;
+        try {
+            return condition.get();
+        } finally {
+            verbatimEquality = prevVerbatim;
+        }
+    }
+
+    /** A plan's join condition {@code on}, its two rows read through {@code reads}. */
+    SqlExpr joinCondition(TypedSpec on, boolean users, ColumnResolver reads) {
+        return asWritten(users, () -> asCondition(on, () -> scalar(on, reads)));
+    }
+
+    static SqlSource.Join.Kind joinKind(String kind) {
+        return switch (kind) {
             case "INNER" -> SqlSource.Join.Kind.INNER;
             case "LEFT" -> SqlSource.Join.Kind.LEFT;
             case "RIGHT" -> SqlSource.Join.Kind.RIGHT;
             case "FULL" -> SqlSource.Join.Kind.FULL;
-            default -> throw new IllegalStateException("unknown join kind " + j.kind().value());
+            default -> throw new IllegalStateException("unknown join kind " + kind);
         };
-        SqlSelect out = joined(new SqlSource.Join(left, right, kind, on),
-                j.prefix(), j.right(), j.info(), leftCarry);
-        return out;
     }
 
     /** asOfJoin: DuckDB ASOF LEFT JOIN; ON = optional keys AND the match inequality. */
@@ -3607,7 +3620,7 @@ public final class Lowerer {
 
     /** {@code frameName}: the derived table's model identity (a view-
      * backed join target) — rides the Subselect for dialect grouping. */
-    private SqlSource asRightSide(SqlSelect side, @com.legend.base.Nullable String frameName) {
+    SqlSource asRightSide(SqlSelect side, @com.legend.base.Nullable String frameName) {
         return isBareSelect(side) && !(side.from() instanceof SqlSource.Join)
                 ? side.from()
                 : new SqlSource.Subselect(side, nextAlias(), frameName);

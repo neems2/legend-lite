@@ -22,71 +22,171 @@ final class PlanWriter {
 
     private final Lowerer lowerer;
     private final Plan plan;
-    private final SqlSource from;
-    /** Each column as the statement has it; a column not read or made yet has none. */
+    /** Each read's rows as the statement has them by now: its table, or a table made of it once conditions hold. */
+    private final SqlSource[] rows;
+    /** Whether a read's columns may be absent, a join having kept the rows of its other side that matched none. */
+    private final boolean[] padded;
+    /** Each column the statement has under a name of its own by now: one a step made, or one of a side of several
+     *  tables once that side is a table of its own. A table's column not in here is read of {@link #rows}. */
     private final SqlExpr[] placed;
 
-    private PlanWriter(Lowerer lowerer, Plan plan, SqlSource from) {
+    private PlanWriter(Lowerer lowerer, Plan plan) {
         this.lowerer = lowerer;
         this.plan = plan;
-        this.from = from;
+        this.rows = new SqlSource[plan.reads()];
+        this.padded = new boolean[plan.reads()];
         this.placed = new SqlExpr[plan.columns()];
     }
 
     /** {@code plan} as a select giving the columns of {@code asked}, the query's own type. */
     static SqlSelect write(Lowerer lowerer, Plan plan, ExprType asked) {
-        SqlSelect rows = lowerer.tableRead(((Plan.Read) plan.steps.get(0)).table);
-        return new PlanWriter(lowerer, plan, rows.from()).written(rows, lowerer.outputsOf(asked));
+        PlanWriter writer = new PlanWriter(lowerer, plan);
+        return writer.listed(writer.rowsOf(plan.steps), asked);
     }
 
-    private SqlSelect written(SqlSelect rows, List<OutputCol> asked) {
-        SqlSelect select = rows;
+    /** The select of {@code steps}' rows, every column of them still its table's. */
+    private SqlSelect rowsOf(List<Plan.Step> steps) {
+        SqlSelect select = null;
         List<SqlExpr> held = new ArrayList<>();
-        for (int at = 1; at < plan.steps.size(); at++) {
-            switch (plan.steps.get(at)) {
+        for (Plan.Step step : steps) {
+            switch (step) {
+                case Plan.Read r -> {
+                    select = lowerer.tableRead(r.table);
+                    rows[r.number] = select.from();
+                }
                 case Plan.Filter f -> held.add(lowerer.predicate(f.condition.body, true, reader(f.condition)));
+                case Plan.Join j -> {
+                    select = joined(where(select, held), ((Plan.Read) steps.get(0)).number, j);
+                    held.clear();
+                }
                 case Plan.Compute c -> {
                     for (int i = 0; i < c.makes.length; i++) {
                         Plan.Value v = c.values.get(i);
                         placed[c.makes[i]] = lowerer.scalar(v.body, reader(v));
                     }
                 }
-                case Plan.Read r -> throw new IllegalStateException("a plan reads its table first");
             }
         }
-        // one condition is the where as it was written; several are one AND of them all, joined once
-        if (held.size() == 1) {
-            select = select.withWhere(held.get(0));
-        } else if (!held.isEmpty()) {
-            select = select.withWhere(Conditions.allOf(held.toArray(SqlExpr[]::new)));
+        return where(select, held);
+    }
+
+    /** One condition is the where as it was written; several are one AND of them all, joined once. */
+    private static SqlSelect where(@com.legend.base.Nullable SqlSelect select, List<SqlExpr> held) {
+        if (select == null) {
+            throw new IllegalStateException("a plan reads a table first");
         }
-        // the table's whole row, where no step listed its columns, is its star; a column the plan made is written
-        // under its name, and a table's own column a step listed is written as itself
+        if (held.isEmpty()) {
+            return select;
+        }
+        return select.withWhere(held.size() == 1 ? held.get(0) : Conditions.allOf(held.toArray(SqlExpr[]::new)));
+    }
+
+    /**
+     * {@code left}'s rows, whose first table is read {@code first}, joined to the rows of {@code j}'s side. Rows with
+     * conditions on them are a table of their own before they are joined, on either side, and so is a side of
+     * several tables, which lists its whole row. A side's column is read as its own in the join's condition, and as
+     * one that may be absent after a join that keeps the left rows no row of the side matched.
+     */
+    private SqlSelect joined(SqlSelect left, int first, Plan.Join j) {
+        SqlSource leftRows = left.from();
+        if (left.where() != null) {
+            if (leftRows instanceof SqlSource.Join) {
+                throw new IllegalStateException("a plan's join over conditions on a join");
+            }
+            leftRows = new SqlSource.Subselect(left, lowerer.nextAlias(), null);
+            rows[first] = leftRows;
+        }
+        int side = ((Plan.Read) j.side.get(0)).number;
+        SqlSelect sideRows = rowsOf(j.side);
+        Plan.Whole whole = j.whole;
+        if (whole != null) {
+            sideRows = sideRows.withProjections(wholeRow(rows[side].alias(), whole));
+        }
+        SqlSource rightRows = lowerer.asRightSide(sideRows, j.frame);
+        if (whole != null) {
+            place(whole, rightRows, false);
+        } else {
+            rows[side] = rightRows;
+        }
+        SqlExpr on = lowerer.joinCondition(j.condition.body, j.users, reader(j.condition));
+        SqlSource.Join.Kind kind = Lowerer.joinKind(j.kind);
+        if (kind.padsRight()) {
+            if (whole != null) {
+                place(whole, rightRows, true);
+            } else {
+                padded[side] = true;
+            }
+        }
+        return SqlSelect.starOf(new SqlSource.Join(leftRows, rightRows, kind, on));
+    }
+
+    /** A joined row in full: its first table's star, then each joined column under the name the row knows it by. */
+    private List<SqlSelect.Projection> wholeRow(String firstAlias, Plan.Whole whole) {
+        List<OutputCol> carried = carried(whole.type);
+        List<SqlSelect.Projection> columns = new ArrayList<>(whole.ids.length - whole.first + 1);
+        columns.add(new SqlSelect.Projection(new SqlExpr.Star(firstAlias), null, null));
+        for (int i = whole.first; i < whole.ids.length; i++) {
+            columns.add(new SqlSelect.Projection(at(whole.ids[i]), whole.names[i], named(carried, i, whole.names[i])));
+        }
+        return columns;
+    }
+
+    /** Every column of {@code whole} read of {@code from}, the table its rows have become. */
+    private void place(Plan.Whole whole, SqlSource from, boolean absent) {
+        List<OutputCol> gives = from.outputs();
+        for (int i = 0; i < whole.ids.length; i++) {
+            SqlExpr.Column column = SqlExpr.Column.of(from.alias(), named(gives, i, whole.names[i]));
+            placed[whole.ids[i]] = absent ? column.asNullable() : column;
+        }
+    }
+
+    /** What each column of rows of {@code type} carries, in the type's order. */
+    private List<OutputCol> carried(ExprType type) {
+        return lowerer.outputsOf(type);
+    }
+
+    private static OutputCol named(List<OutputCol> columns, int at, String name) {
+        OutputCol column = columns.get(at);
+        if (!column.name().equals(name)) {
+            throw new IllegalStateException("a plan's column " + name + " is not where its rows have it");
+        }
+        return column;
+    }
+
+    /**
+     * {@code select} giving the answer's columns. The first table's whole row, where no step listed its columns, is
+     * its star; every other column is written, under the answer's name for it where that is not the name it has.
+     */
+    private SqlSelect listed(SqlSelect select, ExprType type) {
         int[] answer = plan.answer();
         int whole = plan.whole();
         if (whole == answer.length) {
             return select;
         }
+        List<OutputCol> asked = carried(type);
         List<SqlSelect.Projection> columns = new ArrayList<>(answer.length - whole + 1);
         if (whole > 0) {
-            columns.add(new SqlSelect.Projection(new SqlExpr.Star(from.alias()), null, null));
+            columns.add(new SqlSelect.Projection(new SqlExpr.Star(rows[0].alias()), null, null));
         }
         for (int i = whole; i < answer.length; i++) {
             OutputCol c = asked.get(i);
-            columns.add(new SqlSelect.Projection(at(answer[i]), plan.ofTheTable(answer[i]) ? null : c.name(), c));
+            int id = answer[i];
+            boolean itself = plan.ofATable(id) && plan.nameOf(id).equals(c.name());
+            columns.add(new SqlSelect.Projection(at(id), itself ? null : c.name(), c));
         }
         return select.withProjections(columns);
     }
 
-    /** A value's reads of its row: each a column its step said it reads, as the statement has it. A variable that is
-     *  not the value's row is another scope's to answer. */
+    /** A value's reads of its rows: each a column its step said it reads, as the statement has it. A variable that is
+     *  not one of the value's rows is another scope's to answer. */
     private ColumnResolver reader(Plan.Value value) {
         return (var, name) -> {
-            if (var != null && !var.equals(value.own)) {
+            int through = var == null ? -1 : value.through.indexOf(var);
+            if (var != null && through < 0) {
                 return null;
             }
-            if (var != null && name != null) {
-                int id = value.row.find(name);
+            if (through >= 0 && name != null) {
+                int id = value.rows.get(through).find(name);
                 for (int read : value.reads) {
                     if (read == id) {
                         return at(id);
@@ -103,15 +203,15 @@ final class PlanWriter {
         if (e != null) {
             return e;
         }
-        if (!plan.ofTheTable(id)) {
+        if (!plan.ofATable(id)) {
             throw new IllegalStateException("a plan's column " + plan.nameOf(id) + " read before it is made");
         }
-        OutputCol declared = from.outputs().get(plan.slotOf(id));
-        if (!declared.name().equals(plan.nameOf(id))) {
-            throw new IllegalStateException("a plan's column " + plan.nameOf(id) + " is not where its table has it");
+        int read = plan.readOf(id);
+        SqlSource from = rows[read];
+        if (from == null) {
+            throw new IllegalStateException("a plan's column " + plan.nameOf(id) + " read before its table is");
         }
-        e = SqlExpr.Column.of(from.alias(), declared);
-        placed[id] = e;
-        return e;
+        SqlExpr.Column column = SqlExpr.Column.of(from.alias(), named(from.outputs(), plan.slotOf(id), plan.nameOf(id)));
+        return padded[read] ? column.asNullable() : column;
     }
 }

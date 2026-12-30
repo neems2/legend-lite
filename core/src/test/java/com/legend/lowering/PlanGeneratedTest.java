@@ -32,6 +32,8 @@ class PlanGeneratedTest {
               Table T (ID INTEGER PRIMARY KEY, NAME VARCHAR(100) NOT NULL, NICK VARCHAR(50), AGE INTEGER NOT NULL,
                        LEVEL INTEGER, SCORE DOUBLE NOT NULL, BONUS DOUBLE, BORN DATE NOT NULL, GONE DATE,
                        OK BIT NOT NULL, "unit price" DOUBLE NOT NULL)
+              Table U (UID INTEGER PRIMARY KEY, T_ID INTEGER, LABEL VARCHAR(50) NOT NULL, RANK INTEGER, AMT DOUBLE)
+              Table V (VID INTEGER PRIMARY KEY, U_ID INTEGER NOT NULL, TAG VARCHAR(20), WEIGHT DOUBLE NOT NULL)
             )
             """;
 
@@ -39,6 +41,7 @@ class PlanGeneratedTest {
             "GONE", "OK", "'unit price'");
 
     private static final int QUERIES = 3000;
+    private static final int JOINS = 2000;
 
     private final Random random = new Random(20261230L);
 
@@ -155,6 +158,151 @@ class PlanGeneratedTest {
             default -> { }
         }
         return q.toString();
+    }
+
+    // ------------------------------------------------------------------ joins
+
+    /** A joined table's columns: whole numbers, texts, then every one. A join may leave any of them absent. */
+    private record Side(String table, List<String> wholes, List<String> texts, List<String> all) {
+        Side under(String prefix) {
+            return new Side(table, wholes.stream().map(n -> prefix + n).toList(),
+                    texts.stream().map(n -> prefix + n).toList(), all.stream().map(n -> prefix + n).toList());
+        }
+    }
+
+    private static final Side U = new Side("#>{gen::DB.U}#", List.of("UID", "T_ID", "RANK"), List.of("LABEL"),
+            List.of("UID", "T_ID", "LABEL", "RANK", "AMT"));
+    private static final Side V = new Side("#>{gen::DB.V}#", List.of("VID", "U_ID"), List.of("TAG"),
+            List.of("VID", "U_ID", "TAG", "WEIGHT"));
+
+    /** A condition on a joined table's columns, read through {@code var}, that holds whether or not they are there. */
+    private String sideTruth(String var, Side side) {
+        String whole = "$" + var + "." + one(side.wholes());
+        String text = "$" + var + "." + one(side.texts());
+        return switch (random.nextInt(7)) {
+            case 0 -> whole + "->isEmpty()";
+            case 1 -> text + "->isNotEmpty()";
+            case 2 -> "(" + whole + " == " + random.nextInt(5) + ")";
+            case 3 -> "(" + text + " == 'Ann')";
+            case 4 -> "if(" + whole + "->isEmpty(), |false, |" + whole + "->toOne() > " + random.nextInt(5) + ")";
+            case 5 -> "if(" + text + "->isEmpty(), |true, |" + text + "->toOne()->startsWith('A'))";
+            default -> "(" + sideTruth(var, side) + one(List.of(" && ", " || ")) + sideTruth(var, side) + ")";
+        };
+    }
+
+    private String sideValue(Side side) {
+        String whole = "$x." + one(side.wholes());
+        String text = "$x." + one(side.texts());
+        return switch (random.nextInt(5)) {
+            case 0 -> "$x." + one(side.all());
+            case 1 -> "if(" + whole + "->isEmpty(), |0, |" + whole + "->toOne() + " + whole(1) + ")";
+            case 2 -> "if(" + text + "->isEmpty(), |" + text(1) + ", |" + text + "->toOne()->toUpper())";
+            case 3 -> sideTruth("x", side);
+            default -> "if(" + sideTruth("x", side) + ", |" + whole(1) + ", |" + whole(1) + ")";
+        };
+    }
+
+    /** {@code side}'s table with its own conditions, and now and then the other table joined inside it. */
+    private String sideRows(Side side, List<Side> gives) {
+        StringBuilder q = new StringBuilder(side.table());
+        for (int filters = random.nextInt(3); filters > 0; filters--) {
+            q.append("->filter(s|").append(sideTruth("s", side)).append(")");
+        }
+        gives.add(side);
+        if (side == U && random.nextInt(3) == 0) {
+            String inner = V.table() + (random.nextBoolean() ? "->filter(s|" + sideTruth("s", V) + ")" : "");
+            q.append("->join(").append(inner).append(", JoinKind.").append(one(List.of("LEFT", "INNER")))
+                    .append(", {u, v|$u.UID == $v.U_ID}, 'n_')");
+            gives.add(V.under("n_"));
+            if (random.nextBoolean()) {
+                q.append("->filter(s|").append(sideTruth("s", V.under("n_"))).append(")");
+            }
+        }
+        return q.toString();
+    }
+
+    private String joinedQuery() {
+        StringBuilder q = new StringBuilder("#>{gen::DB.T}#");
+        for (int filters = random.nextInt(3); filters > 0; filters--) {
+            q.append("->filter(x|").append(truth(1 + random.nextInt(2))).append(")");
+        }
+        // every joined table's columns under the names the query's row knows them by
+        List<Side> joined = new ArrayList<>();
+        List<String> keys = new ArrayList<>(List.of("ID", "AGE", "LEVEL"));
+        int joins = 1 + random.nextInt(3);
+        for (int i = 0; i < joins; i++) {
+            String prefix = "j" + i + "_";
+            Side side = random.nextBoolean() ? U : V;
+            List<Side> gives = new ArrayList<>();
+            String rows = sideRows(side, gives);
+            String on = "$a." + one(keys) + " == $b." + one(side.wholes());
+            if (random.nextInt(3) == 0) {
+                on = "(" + on + ") && " + (random.nextBoolean() ? sideTruth("b", side) : "($a.AGE > " + random.nextInt(9) + ")");
+            }
+            q.append("->join(").append(rows).append(", JoinKind.").append(one(List.of("LEFT", "INNER")))
+                    .append(", {a, b|").append(on).append("}, '").append(prefix).append("')");
+            for (Side given : gives) {
+                Side named = given.under(prefix);
+                joined.add(named);
+                keys.addAll(named.wholes());
+            }
+        }
+        for (int filters = random.nextInt(3); filters > 0; filters--) {
+            q.append("->filter(x|").append(random.nextBoolean() ? truth(1) : sideTruth("x", one(joined))).append(")");
+        }
+        switch (random.nextInt(5)) {
+            case 0 -> {
+                List<String> parts = new ArrayList<>();
+                for (int i = 1 + random.nextInt(4); i > 0; i--) {
+                    parts.add("c" + i + ": x|" + (random.nextBoolean() ? value() : sideValue(one(joined))));
+                }
+                q.append("->project(~[").append(String.join(", ", parts)).append("])");
+            }
+            case 1 -> q.append("->extend(~made: x|").append(sideValue(one(joined))).append(")");
+            case 2 -> q.append("->extend(~[m1: x|").append(value()).append(", m2: x|").append(sideValue(one(joined)))
+                    .append("])");
+            case 3 -> {
+                List<String> names = new ArrayList<>(COLUMNS);
+                joined.forEach(side -> names.addAll(side.all()));
+                if (random.nextInt(4) != 0) {
+                    Collections.shuffle(names, random);
+                    names.subList(1 + random.nextInt(names.size()), names.size()).clear();
+                }
+                q.append("->select(~[").append(String.join(", ", names)).append("])");
+            }
+            default -> { }
+        }
+        return q.toString();
+    }
+
+    @Test
+    @DisplayName("two thousand made joins, in a row and inside one another, with conditions on either side: each is a "
+            + "plan, and its statement is the fold rules' statement")
+    void madeJoinsAreWrittenAlike() {
+        assertTrue(BothRoads.COMPARED, "-Dlegend.plan.bothroads=true is every test lane's (tools/junit/defs.bzl)");
+        ModelContext model = Compiler.compileModel(MODEL);
+        int planned = 0;
+        for (int i = 0; i < JOINS; i++) {
+            String query = joinedQuery();
+            TypedSpec typed;
+            try {
+                typed = Compiler.query(model, query).expression();
+            } catch (RuntimeException e) {
+                fail("join " + i + " does not compile: " + query + "\n" + e.getMessage(), e);
+                return;
+            }
+            if (Plan.of(lowerer(), typed) != null) {
+                planned++;
+            } else {
+                fail("join " + i + " is no plan: " + query);
+            }
+            try {
+                lowerer().lower(List.of(typed));
+            } catch (RuntimeException e) {
+                fail("join " + i + ": " + query + "\n" + e.getMessage(), e);
+            }
+        }
+        assertEquals(JOINS, planned, "every made join is a plan");
     }
 
     @Test
