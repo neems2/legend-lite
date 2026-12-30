@@ -100,6 +100,8 @@ class FailuresAtTheirTurnTest {
         // DATA_QUALITY_* (2026-12-26, docs/designs/2026-12-24-data-quality-rules.md, PR #699): what legend-engine 4.145.0's
         // compiler takes. Of the first two it says so as it writes the rule's query (dataquality.pure); of the others never:
         // it drops a constraint the class has not, and compares two texts (run on it 2026-12-26)
+        // DATA_SPACE_KEY_UNKNOWN (2026-12-30, docs/designs/2026-12-29-teams-use-each-others-models.md): the assert in the body
+        // of legend-engine's meta::pure::metamodel::dataSpace::get, a context asked for by a name the data space has not
         assertEquals(List.of(CompileKind.LEGACY_TDS_COLUMN, CompileKind.ELEMENT_AT_OFFSET,
                 CompileKind.ENVIRONMENT_KEY_UNKNOWN, CompileKind.ENVIRONMENT_SUBKEY_UNREAD,
                 CompileKind.ENVIRONMENT_SUBKEY_UNKNOWN, CompileKind.WINDOW_FRAME_INVERTED,
@@ -108,7 +110,7 @@ class FailuresAtTheirTurnTest {
                 CompileKind.VIEW_FILTER_TABLE_NOT_ITS_JOINS, CompileKind.DATA_QUALITY_CONSTRAINT_NESTED,
                 CompileKind.DATA_QUALITY_NO_VALIDATION, CompileKind.DATA_QUALITY_CONSTRAINT_MISSING,
                 CompileKind.DATA_QUALITY_FILTER, CompileKind.DATA_QUALITY_TYPES_APART,
-                CompileKind.DATA_QUALITY_CONTEXT_MISSING), atRun,
+                CompileKind.DATA_QUALITY_CONTEXT_MISSING, CompileKind.DATA_SPACE_KEY_UNKNOWN), atRun,
                 "each read from the pinned sources and cited on its kind: a kind added at run is named here");
     }
 }
