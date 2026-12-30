@@ -826,6 +826,8 @@ legend_java_library(
             # embedded Postgres, one a Snowflake account
             "src/test/java/com/legend/exec/DeployedAccessPoints*.java",
             "src/test/java/com/legend/exec/HistorySnapshots.java",
+            # each account with its own rights is :account_rights_postgres_test's alone: the embedded Postgres
+            "src/test/java/com/legend/exec/AccountRightsPostgresTest.java",
             # a server database's pool on Postgres is :server_pool_postgres_test's alone (the serving path's step 6,
             # pooling, 2026-12-13): the embedded Postgres in its runfiles
             "src/test/java/com/legend/exec/ServerPoolPostgresTest.java",
@@ -2645,6 +2647,34 @@ junit_test(
         ":core",
         ":test_backends",
         "//base",
+        "//testing",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+    visibility = ["//gates:__pkg__"],
+)
+
+junit_test(
+    name = "account_rights_postgres_test",
+    memory_mb = 512,
+    size = "medium",
+    srcs = [
+        "src/test/java/com/legend/exec/AccountRightsPostgresTest.java",
+    ],
+    data = [
+        "@embedded_postgres//:pg/PG_ROOT",
+        "@embedded_postgres//:postgres",
+    ],
+    jvm_flags = [
+        "-Dembedded.postgres.root=$(rlocationpath @embedded_postgres//:pg/PG_ROOT)",
+    ],
+    select = ["--select-class=com.legend.exec.AccountRightsPostgresTest"],
+    runtime_deps = [":drivers"],
+    target_compatible_with = EMBEDDED_POSTGRES_COMPATIBLE,
+    deps = [
+        ":core",
+        ":test_backends",
+        "//base",
+        "//json",
         "//testing",
         "@maven_test//:org_junit_jupiter_junit_jupiter_api",
     ],

@@ -484,6 +484,17 @@ public interface SqlDialect {
         return null;
     }
 
+    /** Whether this database has accounts that are given rights on what is in it. */
+    default boolean hasAccounts() {
+        return true;
+    }
+
+    /** What right each account needs on this database, and the statement that gives it, written beside its dialect; null where
+     *  it is not written yet. */
+    default @com.legend.base.Nullable AccountRights accountRights() {
+        return null;
+    }
+
     /** An effect segment's statements as ONE script (block-compiler stage 3): the
      *  target decides its transaction bracket INSIDE its dialect — DuckDB brackets
      *  the segment so a failure applies nothing (transactional DDL); H2 cannot roll

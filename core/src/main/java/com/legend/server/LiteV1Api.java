@@ -328,6 +328,11 @@ public final class LiteV1Api {
                 com.legend.planner.DeploymentCommand command = CommandRequest.read(object(in, "command"));
                 yield onModel(in, ctx -> LiteV1Planning.deploymentPlan(ctx, deployment, command));
             }
+            case "/api/lite/v1/deployment/rights" -> {
+                Request in = read(body, "a deployment/rights request", java.util.Set.of(), "model", "deployment");
+                String deployment = text(in, "deployment");
+                yield onModel(in, ctx -> LiteV1Planning.deploymentRights(ctx, deployment));
+            }
             case "/api/lite/v1/rule/query" -> {
                 Request in = read(body, "a rule/query request", java.util.Set.of("rows", "deployment"), "model", "rule");
                 String rule = text(in, "rule");

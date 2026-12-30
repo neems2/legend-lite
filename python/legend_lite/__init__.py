@@ -12,9 +12,10 @@ tables under it (``Frames``, in ``legend_lite.frames``) and the engine that serv
 notebook, the cube under the cell (``DataCube``, in ``legend_lite.notebook``) also needs anywidget:
 ``pip install 'legend-lite[notebook]'``, which brings DataCube's packages too. A whole DataCube page built in
 Python -- its grids, charts, sheets and stacks -- is ``Page``, in ``legend_lite.page``, shown with ``show(page)``.
-``load``, ``refresh`` and ``deploy`` (``legend_lite.deployment``) run a deployment's commands on its database, and
-``run_query`` (``legend_lite.queries``) a query on its runtime's, and ``check_rule`` (``legend_lite.rules``) says what breaks
-a data quality rule; given a ``LiteServer`` (``legend_lite.server``), through lite's server.
+``load``, ``refresh`` and ``deploy`` (``legend_lite.deployment``) run a deployment's commands on its database, ``rights``
+lists the rights that each of its accounts needs there, ``run_query`` (``legend_lite.queries``) runs a query on its
+runtime's, and ``check_rule`` (``legend_lite.rules``) says what breaks a data quality rule; given a ``LiteServer``
+(``legend_lite.server``), through lite's server.
 ``home()`` says where legend-lite keeps this user's things (the pages DataCube saves), and ``home(path)`` points it
 elsewhere.
 """
@@ -100,7 +101,7 @@ def __getattr__(name: str):
         from .page import Page
 
         return Page
-    if name in ("load", "refresh", "deploy", "NotRefreshed"):
+    if name in ("load", "refresh", "deploy", "rights", "NotRefreshed"):
         from . import deployment
 
         return getattr(deployment, name)

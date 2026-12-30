@@ -389,7 +389,14 @@ public final class PeRatchets {
                     + " (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse), its parts each a %s the test fills",
             "own_corpus.rejected:src/test/java/com/legend/exec/HistoryViews.java 0 -> 1 (2026-12-29, the same page): its"
                     + " model of a class over a view that gained a column, whose store includes ###Lakehouse ingests, lite's"
-                    + " own declared grammar, and whose function's body is a %s the test fills");
+                    + " own declared grammar, and whose function's body is a %s the test fills",
+            "own_corpus.rejected:src/test/java/com/legend/planner/NeededRightsTest.java 0 -> 1,"
+                    + " src/test/java/com/legend/server/RightsCommandTest.java 0 -> 1 and"
+                    + " src/test/java/com/legend/exec/AccountRightsPostgresTest.java 0 -> 1, three new test files (2026-12-30,"
+                    + " point 6 of docs/designs/2026-12-28-who-makes-and-who-loads.md, signed by the user on 2026-12-28, the"
+                    + " rights that each account of a deployment needs): each its one model, ###Lakehouse ingests and"
+                    + " Deployments, lite's own declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16"
+                    + " LITE-DESIGN-lakehouse)");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {

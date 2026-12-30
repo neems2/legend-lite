@@ -276,6 +276,11 @@ public class Postgres extends AnsiSqlRenderer {
         return new PostgresDeployedViews(new Postgres());
     }
 
+    @Override
+    public AccountRights accountRights() {
+        return new PostgresAccountRights(new Postgres());
+    }
+
     /** {@inheritDoc} A comparison is read first here. */
     @Override
     protected int ofIs() {
