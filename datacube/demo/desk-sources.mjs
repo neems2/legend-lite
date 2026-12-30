@@ -1,7 +1,7 @@
 // THE DESK'S MODELS AND TABLES, OPENED FROM THE SOURCE PICKER -- for the desk live in the tab (verify-live-desk.mjs) and
 // on a Deephaven server (test/deephaven/desk.mjs), a module of its own for every host of the desk's: a class through the
-// desk's data space; a dataset, and an access point whose value is asked for, on the desk's deployment -- each a grid that
-// fills and ticks. Then the page saved and opened again: each table is read on the deployment it was opened on. Then the
+// desk's data space, and through its area's own, which names no runtime; a dataset, and an access point whose value is
+// asked for, on the desk's deployment -- each a grid that fills and ticks. Then the page saved and opened again: each table is read on the deployment it was opened on. Then the
 // tables as saved queries, the deployment asked for.
 
 import { join } from 'node:path';
@@ -56,19 +56,21 @@ export async function checkDeskSources(page, { ok, fail, outputs, context, deplo
     }, `${what} opened`);
     return until(async () => (await tiles()).find((t) => !before.includes(t)), `${what} on the page`);
   };
-  /** Opens one offer of `section`, at the place whose name or path `at` matches, `values` typed where asked. */
-  const add = (section, at, offer, values = []) => added(section, offer, async () => {
-    const choose = async (nth, wanted) => {
-      const select = page.locator('.dc-picker select').nth(nth);
-      const label = await until(() => select.evaluate((s, w) => (s.disabled ? undefined
-        : [...s.options].find((o) => !o.disabled && (new RegExp(w).test(o.textContent) || new RegExp(w).test(o.value)))?.textContent), wanted), `offering ${wanted}`);
-      await select.selectOption({ label });
-    };
+  const choose = async (nth, wanted) => {
+    const select = page.locator('.dc-picker select').nth(nth);
+    const label = await until(() => select.evaluate((s, w) => (s.disabled ? undefined
+      : [...s.options].find((o) => !o.disabled && (new RegExp(w).test(o.textContent) || new RegExp(w).test(o.value)))?.textContent), wanted), `offering ${wanted}`);
+    await select.selectOption({ label });
+  };
+  /** Opens one offer of `section`, at the place whose name or path `at` matches, `values` typed where asked; `then`, what
+   *  the picker asks after it. */
+  const add = (section, at, offer, values = [], then = async () => {}) => added(section, offer, async () => {
     await choose(0, '^The trader screens$');
     await choose(1, at);
     await page.locator(`.dc-picker-row[data-offer="${offer}"]`).click();
     for (const [i, value] of values.entries()) await page.locator('.dc-picker-list form input').nth(i).fill(value);
     if (values.length > 0) await page.locator('.dc-picker-list form .dc-primary').click();
+    await then();
   });
   const said = (g) => `${g.columns.length} columns, ${g.rows.length} rows shown`;
 
@@ -77,6 +79,17 @@ export async function checkDeskSources(page, { ok, fail, outputs, context, deplo
   const trades = await filled(asClass);
   await ticks(asClass);
   ok(`a class through the desk's data space (${context}): marketdata::MarketTrade, ${said(trades)}, ticking`);
+
+  // its area's own data space names its data product and no runtime: it is read where that product is deployed, which
+  // the picker asks where more than one deployment that opens here has it
+  const ofArea = await add('models', '^marketdata::space::MarketData model$', 'marketdata::MarketTrade', [], async () => {
+    const which = page.locator(`.dc-picker-row[data-deployment="${deployment}"]`);
+    await until(async () => (await which.count()) > 0 || (await page.locator('.dc-picker').count()) === 0, 'asked where, or opened');
+    if (await which.count() > 0) await which.click();
+  });
+  const areas = await filled(ofArea);
+  await ticks(ofArea);
+  ok(`the same class through its area's own data space, which names no runtime: ${said(areas)}, ticking`);
 
   const asDataset = await add('tables', `^${deployment}$`, 'marketdata::MarketDataFeed::MARKET_TRADE');
   const dataset = await filled(asDataset);
