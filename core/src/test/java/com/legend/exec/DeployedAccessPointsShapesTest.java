@@ -306,7 +306,7 @@ class DeployedAccessPointsShapesTest {
         return all;
     }
 
-    /** Every step and every two after every base, and more of those that nobody wrote: 10,014 shapes and 1,548 products in half an
+    /** Every step and every two after every base, and more of those that nobody wrote: 10,014 shapes and 2,078 products in half an
      *  hour, with {@code --jvmopt=-Xmx1200m --test_timeout=3600}. Set by hand, for a change of the rule. */
     private static final boolean EVERY = false;
     private static final int SEED = 7;
@@ -653,6 +653,25 @@ class DeployedAccessPointsShapesTest {
         return then(random, number, rows, columns, shows != 3, !traded || shows == 3, ofOneDay);
     }
 
+    /** {@code product} in an order of its own, of which the class's function may take some rows by their place, in that order or in
+     *  one that it says itself; or with a date shown as when its rows begin to hold which is none of a dataset's days. */
+    private static Product ordered(Random random, int number, Product product) {
+        List<String> columns = List.of(product.columns.split(", "));
+        if (random.nextInt(4) == 0) {
+            String days = "->select(~[ID, QTY, OTHER, F2, T2])->extend(~[LAKE_FROM: r|$r.F2, LAKE_THRU: r|%" + NO_END + "])";
+            return new Product("dated" + number, product.rows + days, "ID, QTY, OTHER, F2, T2, LAKE_FROM, LAKE_THRU", product.then, product.days,
+                    product.thenFrozen);
+        }
+        String by = columns.get(random.nextInt(columns.size()));
+        String all = String.join("", columns.stream().filter(column -> !column.equals("QTY")).map(column -> ", ~" + column + "->ascending()")
+                .toList());
+        String taken = List.of("", "", "->limit(2)", "->drop(1)", "->slice(1, 3)", "->filter(r|$r.QTY > 10)->limit(1)", "->sort([~QTY->descending()"
+                + all + "])->limit(2)", "->sort([~QTY->descending()" + all + "])->drop(1)").get(random.nextInt(8));
+        return new Product("ordered" + number, product.rows + "->sort([~" + by + (random.nextBoolean() ? "->descending()" : "->ascending()")
+                + ", ~ID->ascending()])", product.columns, taken + product.then, product.days, product.thenFrozen == null ? null : taken
+                        + product.thenFrozen);
+    }
+
     /** {@code day}: whether {@code F2} and {@code T2} are days of a dataset. */
     private static Product then(Random random, int number, String rows, String columns, boolean days, boolean day, boolean ofOneDay) {
         String from = days ? "LAKE_FROM" : "";
@@ -861,13 +880,38 @@ class DeployedAccessPointsShapesTest {
     // ---- a product, however it is read
 
     /** By hand: the holding or the cost that each product of {@link #products} by the name gives, on the first two days. */
-    private static final Map<String, List<String>> OF_PRODUCTS = Map.of(
+    private static final Map<String, List<String>> OF_PRODUCTS = new LinkedHashMap<>(Map.of(
             // the cost on the day of a trade, which the product shows until that cost ends
             "traded", List.of("AAA,2,12", "BBB,5,5"),
             "traded_summed", List.of("AAA,2,1", "BBB,5,1"),
             // the row before by the day that the cost began, which the product shows beside the days of its rows
             "at_first_before", List.of("AAA,120,100 BBB,11,", "AAA,150,120 BBB,11,"),
-            "in_common_before", List.of("AAA,120,120", "AAA,150,150 BBB,11,"));
+            "in_common_before", List.of("AAA,120,120", "AAA,150,150 BBB,11,"),
+            // an order that the product has decides nothing where the class's function takes no row by its place, or sorts itself
+            "in_order", List.of("AAA,120,0 BBB,11,0", "AAA,150,0 BBB,11,0"),
+            "in_order_amounts", List.of("AAA,120,0 BBB,11,0", "AAA,150,0 BBB,11,0"),
+            "in_order_summed", List.of("AAA,120,1 BBB,11,1", "AAA,150,1 BBB,11,1"),
+            "in_order_largest", List.of("AAA,120,0", "AAA,150,0"),
+            "in_order_before", List.of("AAA,120,100 BBB,11,", "AAA,150,120 BBB,11,")));
+
+    /** What is done with rows by their place, in the order that a product has. */
+    private static final Map<String, String> BY_PLACE = new TreeMap<>(Map.of(
+            "first", "->limit(1)",
+            "two_amounts", "->limit(2)->select(~[ID, QTY, OTHER])",
+            "all_but_one", "->drop(1)",
+            "second", "->slice(1, 2)",
+            "first_large", "->filter(r|$r.QTY > 10)->limit(1)",
+            "next", "->rename(~OTHER, ~O)->extend(over(~ID), ~OTHER: {p, w, r|$p->lag($r).QTY})",
+            "numbered", "->rename(~OTHER, ~O)->extend(over(~ID), ~OTHER: {p, w, r|$p->rowNumber($r)})",
+            "so_far", "->rename(~OTHER, ~O)->extend(over(~ID, rows(unbounded(), 0)), ~[OTHER: {p, w, r|$r.QTY} : y|$y->sum()])"));
+
+    static {
+        BY_PLACE.keySet().forEach(how -> List.of("in_order_", "in_order_of_ids_").forEach(product -> OF_PRODUCTS.put(product + how, List.of(
+                TO_BE_REFUSED))));
+        OF_PRODUCTS.put("with_a_written_date_beside_held", List.of(TO_BE_REFUSED));
+        List.of("with_a_plain_date", "of_a_written_day").forEach(product -> List.of("", "_amounts", "_summed", "_beside_held").forEach(
+                how -> OF_PRODUCTS.put(product + how, List.of(TO_BE_REFUSED))));
+    }
 
     private static List<Product> products() {
         List<Product> all = new ArrayList<>();
@@ -889,6 +933,30 @@ class DeployedAccessPointsShapesTest {
             all.add(new Product(how + "_before", rows, "ID, QTY, OTHER, F2, T2, LAKE_FROM, LAKE_THRU", before.replace("<>", ""), true, before.replace(
                     "<>", ", ~LAKE_FROM->ascending()")));
         }
+        String shown = "ID, QTY, OTHER, LAKE_FROM, LAKE_THRU", amounts = "->select(~[ID, QTY, OTHER])", held = Read.HELD.rows
+                + "->extend(~OTHER: r|0)";
+        String inOrder = held + "->sort([~LAKE_FROM->descending(), ~ID->ascending()])";
+        Map<String, String> then = new TreeMap<>(Map.of("in_order", "", "in_order_amounts", amounts, "in_order_summed", GROUPED.text,
+                "in_order_largest", "->sort([~QTY->descending(), ~ID->ascending()])->limit(1)", "in_order_before", BEFORE.text.replace("<n>",
+                        "")));
+        BY_PLACE.forEach((how, text) -> then.put("in_order_" + how, text));
+        then.forEach((name, text) -> all.add(new Product(name, inOrder, shown, text, !text.contains(amounts) && !name.endsWith("_summed"), text)));
+        BY_PLACE.forEach((how, text) -> all.add(new Product("in_order_of_ids_" + how, held + "->sort(~ID->ascending())", shown, text, !text
+                .contains(amounts), text)));
+        // dates shown as the rows' days that are none of a dataset's, or of one day that the product's own query writes
+        Map<String, String> others = new LinkedHashMap<>();
+        others.put("with_a_plain_date", traded.replace("LAKE_FROM: r|$r.F2, LAKE_THRU: r|$r.T2", "LAKE_FROM: r|$r.DAY, LAKE_THRU: r|%" + NO_END));
+        others.put("of_a_written_day", "#I{%1$s::Holdings.HOLDING}#->asOf(%2026-11-10)->select(~[ID, QTY, LAKE_FROM, LAKE_THRU])"
+                + "->extend(~OTHER: r|0)");
+        others.forEach((name, rows) -> {
+            all.add(new Product(name, rows, shown, "", true, ""));
+            all.add(new Product(name + "_amounts", rows, shown, amounts, false, amounts));
+            all.add(new Product(name + "_summed", rows, shown, GROUPED.text, false, GROUPED.text));
+        });
+        others.put("with_a_written_date", Read.FILLED.rows + "->extend(~[OTHER: r|0, LAKE_FROM: r|%2026-11-10T00:00:00, LAKE_THRU: r|%" + NO_END
+                + "])");
+        String beside = "->select(~[ID, QTY])->join(" + Read.HELD.rows + BESIDE + ITS_DAYS + ", JoinKind.INNER, {a, b|$a.ID == $b.I2})" + amounts;
+        others.forEach((name, rows) -> all.add(new Product(name + "_beside_held", rows, shown, beside, false, beside)));
         for (Shape shape : shapes()) {
             if (shape.days && shape.plain != null && !shape.twice() && shape.forms().contains(Form.ITSELF) && !shape.reads.contains(Read.HELD_LAST)
                     && !shape.reads.contains(Read.COST_LAST)) {
@@ -899,6 +967,9 @@ class DeployedAccessPointsShapesTest {
         Random random = new Random(SEED);
         for (int i = 0; i < (EVERY ? 1000 : 150); i++) {
             all.add(product(random, i));
+        }
+        for (int i = 0; i < (EVERY ? 500 : 75); i++) {
+            all.add(ordered(random, i, product(random, i)));
         }
         return all;
     }
@@ -926,14 +997,15 @@ class DeployedAccessPointsShapesTest {
             onPostgres.get(i).forEach((how, rows) -> all.put("Postgres " + how, rows));
             String one = all.values().iterator().next();
             String right = OF_PRODUCTS.containsKey(product.name) ? byHand(OF_PRODUCTS.get(product.name)) : "";
-            if (new LinkedHashSet<>(all.values()).size() > 1 || one.contains(",false") || !right.isEmpty() && !firstDays(rows(one)).equals(right)) {
+            if (new LinkedHashSet<>(all.values()).size() > 1 || one.contains(",false") || !right.isEmpty() && !(one.startsWith(REFUSED)
+                    ? TO_BE_REFUSED : firstDays(rows(one))).equals(right)) {
                 wrong.add(product.name + ": " + product.rows + "   " + product.then + all.entrySet().stream().map(each -> "\n  " + each.getKey()
                         + ": " + each.getValue()).collect(java.util.stream.Collectors.joining()) + (right.isEmpty() ? "" : "\n  right " + right));
             }
             counted.merge(one.startsWith(REFUSED) ? "refused" : "right", 1, Integer::sum);
         }
         assertEquals("", String.join("\n", wrong));
-        assertEquals(EVERY ? Map.of("right", 710, "refused", 838) : Map.of("right", 102, "refused", 92), counted);
+        assertEquals(EVERY ? Map.of("right", 844, "refused", 1234) : Map.of("right", 127, "refused", 172), counted);
     }
 
     /** What {@code on} answers of a class over each of {@code products}: in a query, in another product's text, and over a dataset of

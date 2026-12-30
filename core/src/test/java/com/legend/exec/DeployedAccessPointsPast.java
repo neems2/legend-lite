@@ -639,8 +639,7 @@ abstract class DeployedAccessPointsPast extends DeployedAccessPoints {
         if (readsWhatIsDeployed()) {
             for (String name : careless) {
                 String said = refusal(p, ofTheJoined(p, asks.getFirst().formatted("products_" + name)));
-                if (!said.contains(p.point(name) + " shows LAKE_FROM and LAKE_THRU of its rows, and works them out from rows of other days"
-                        + " too")) {
+                if (!said.contains(p.point(name) + " shows LAKE_FROM and LAKE_THRU, and those do not say which day a row of it holds on")) {
                     wrong.add(name + "\n  is " + said);
                 }
             }

@@ -83,7 +83,7 @@ one more date, only the past has to go.
 | a business date | asks `asOf(%latest)` | its past, on that day, as known now | its past |
 | a business date of `%latest` | asks `asOf(%latest)` | the access point | the product |
 | both | is one of the last two kinds | its past at that time, and the day as above | its past |
-| every version | is any | the access point, every row it shows | the product |
+| every version | says which day its rows are of; on DuckDB, is any | the access point, every row it shows | the product |
 
 **A class over several of them,** joined, chosen from, grouped or ranked: each dataset and each product that keeps business
 dates is asked for the class's day where it is read, whichever side of a join it is on and whatever columns are kept above it.
@@ -152,6 +152,15 @@ function's comment in the database says it.
   total over every period, or a join to another dataset's periods by the symbol alone. Its owner can read those with
   `asOf(%latest)`, or leave that step to whoever reads the product: in a class's own function over the tables, or over two
   products, it is answered, since there each can be asked;
+- one over an access point that shows as `LAKE_FROM` or `LAKE_THRU` a date that no dataset keeps there: a trade's own date, a date
+  written in its query, or the days of an `asOf(%2026-11-10)` that its query writes. It is refused whether a later step keeps the
+  two or leaves them out. Its owner gives such a date another name;
+- one over rows that are taken by their place in an order that a data product has, where its rows are of several periods: a limit,
+  a drop, a slice or the first of them, or a window with no order of its own. Nothing says whether the first of the day is wanted
+  or the first of all. A sort in the class's own function, before that step, says it, and is answered. So is the first of a product
+  that asks `asOf(%latest)`: its order is of the day that is asked;
+- one over a query of other classes that looks something up in a data product for each of their objects: the day is not asked
+  there yet. A join to the product is answered;
 - one over a step that works with the days and does not keep both `LAKE_FROM` and `LAKE_THRU`, as the first day of each symbol,
   or how many periods it had, or whose rows may lack them after a right or a full join: no day is left to ask;
 - one over a step that works with the days after a step that is of one day: the row before by `LAKE_FROM`, after a rank, a total
@@ -176,7 +185,7 @@ Of what a query answers, they are all of a class with a business date, over the 
 In the example AAA is held 100 from 1 November, 120 from 15 November and 150 from 1 December; BBB 11 and CCC 7 all along. AAA
 costs 10 from 1 November and 12 from 20 November, BBB 5 all along, and CCC has no price. "Before" is what `main` answers over
 the tables, the same on DuckDB and on Postgres; over a product it answers the same on DuckDB, and refuses on Postgres and
-Snowflake. "Now" is the same on each, over the tables and over a product, but for the kind that point 4 names.
+Snowflake. "Now" is the same on each, over the tables and over a product, but for the kinds that points 4 to 6 name.
 
 **1. A past day, over what asks `asOf(%latest)`.** The day was looked for among the latest rows alone, so every row whose number
 had changed since was left out, without a word.
@@ -221,13 +230,23 @@ The five before the last two stand for four kinds, of which some answers were ri
 - **a right or a full join by the days:** it keeps rows of the side that is not asked, and nothing says of which day.
 
 **4. Over a product that does not say which day its rows are of,** a day is refused on DuckDB now, as it is on Postgres and
-Snowflake. `main` read the tables behind the product there. Two kinds:
+Snowflake. `main` read the tables behind the product there. Three kinds:
 
 - one that works its rows out from several days: the periods with the rank or the largest of each, or joined to the prices' by
   symbol, as one access point. `main` was wrong for most;
 - one that leaves `LAKE_FROM` and `LAKE_THRU` out, as the periods with the number alone, or that reads one day which its own
-  query writes. `main` was right for the first, and for the second where it stands beside a dataset that is asked. Both are lost:
-  the refusal says what the product's owner can do.
+  query writes, whether it shows the two or not. `main` was right for the first, and for the second where it stands beside a
+  dataset that is asked. Both are lost: the refusal says what the product's owner can do;
+- one that shows as `LAKE_FROM` or `LAKE_THRU` a date that no dataset keeps there, as a trade's own. `main` refused it by itself,
+  and beside a dataset that is asked it gave every trade, those after the day too.
+
+**5. Rows taken by their place in a data product's own order,** where they are of several periods, are refused. `main` on DuckDB
+took them first and asked the day of them after: of the periods with the newest first, the first alone is AAA 150, which is
+right for the latest day and nothing on 25 November. The same periods from the tables, sorted and cut in the class's own
+function, are answered as before.
+
+**6. A lookup in a data product for each object of another class,** in a class's own function, is refused. `main` on DuckDB looked
+among the rows of every day.
 
 Answered now, and refused before: a dataset that keeps no business dates, joined to one that does (each trade beside the price
 of its own date is the same whatever day is asked, since the trades have none); rows whose columns are renamed after a join; and
@@ -315,8 +334,8 @@ on Snowflake when a pull request asks for its cloud databases. Every number was 
 | 1,030 shapes of the tables, and of products of them, made up from a few parts: periods, the latest day, a plain date, a dataset with no days, one relation used twice; four kinds of join, by the days, by one end of them and by the date; a union; nine steps that put rows beside one another, by their days or not, and ten that take each row by itself, a lookup, `exists` and `in` among them, one or two after each other; on a past day, the latest and one before the first load. Each is compared with the same shape over plain rows of that day | tests | tests: the same ones | not run |
 | 155 queries that compare days up to three times, one after another: 5 by hand and 150 joined at random, with lookups and windows between, days left out between, and the days that two have in common worked out and compared again | tests | tests: the same ones | not run |
 | Of all of these: each row that shows `LAKE_FROM` and `LAKE_THRU` holds on the day; an inner join gives the left join's rows that have the other side; its sides turned, its condition in a filter after it and a lookup as a left join give the same; other names for the days, days left out later, and a condition on common days written as one on each, give the same or are refused | tests: 852 right, 333 refused | tests: the same ones. The shape itself as one product is refused in 169 more, by its name | not run |
-| 194 products, 150 of them made up at random: two datasets joined by their days, by a trade's date or by symbol, which show the days of the one, of the other, those in common or none, with up to three steps after them in the class's function. A class over the product gives the same in a query, in the text of another product, and over a dataset into which the product's rows were loaded | tests: 102 right, 92 refused | tests: the same ones | not run |
-| 10,014 of the first two kinds, each step and each pair of steps after every join and union, and 1,000 at random; and 1,548 products | by hand: 5,243 right, 4,771 refused; of the products 710 and 838 | by hand: the same ones | not run |
+| 299 products, 225 of them made up at random: two datasets joined by their days, by a trade's date or by symbol, which show the days of the one, of the other, those in common, none, or a plain date as their day; some in an order of their own, of which rows are taken by their place; with up to three steps after them in the class's function. A class over the product gives the same in a query, in the text of another product, and over a dataset into which the product's rows were loaded | tests: 127 right, 172 refused | tests: the same ones | not run |
+| 10,014 of the first two kinds, each step and each pair of steps after every join and union, and 1,000 at random; and 2,078 products | by hand: 5,243 right, 4,771 refused; of the products 844 and 1,234 | by hand: the same ones | not run |
 | 2,500 more of the queries and 1,500 more of the products, at random | by hand: none wrong | by hand: the same ones | not run |
 | Each refusal above, by its words | tests | tests | tests |
 | Products that show a dataset, a view or a join whole, and the past of each, as columns are added at the end, added in the middle and moved: read after each by the model before it and the one after, and by `SELECT *`; and as known before a column was there | tests | tests | tests |

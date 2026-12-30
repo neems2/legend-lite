@@ -104,7 +104,6 @@ public final class DatedReads {
             case TypedGetAll rows -> false;
             case TypedUserCall call -> false;
             case TypedAccessPointRead read -> false;
-            case TypedAsItStood product when product.dates().isEmpty() -> asKnownNow(model, product.source(), open);
             case TypedRawSqlRelation text -> false;
             default -> (!of.children().isEmpty() || Type.relationSchema(of.info().type()) == null)
                     && of.children().stream().allMatch(child -> asKnownNow(model, child, false));
@@ -149,11 +148,12 @@ public final class DatedReads {
         boolean some = IngestWords.HOLDS.stream().allMatch(day -> row.columns().stream().anyMatch(c -> c.name().equals(day)));
         return new NotImplementedException(LakehouseFeature.READING_THE_PAST, "'" + of + "' is asked with a business"
                 + " date, and " + product + (some ? " shows " + IngestWords.LAKE_FROM + " and " + IngestWords.LAKE_THRU
-                        + " of its rows, and works them out from rows of other days too (it joins, ranks, sums or limits them)."
-                        + " Its owner can read what it works them out from with ->asOf(%latest), or leave that step to whoever"
-                        + " reads it" : " does not say which day a row of it holds on. Its owner can say so in"
-                        + " one of two ways: show the columns " + IngestWords.LAKE_FROM + " and " + IngestWords.LAKE_THRU
-                        + ", or read its data with ->asOf(%latest)"));
+                        + ", and those do not say which day a row of it holds on: its rows are worked out from those of other days too (it"
+                        + " joins, ranks, sums or limits them), or it shows as one of the two a date that no dataset keeps there, or"
+                        + " a day that its own query writes. Its owner can read with ->asOf(%latest) what the rows are worked out from,"
+                        + " or leave that step to whoever reads it, and give another date another name"
+                        : " does not say which day a row of it holds on. Its owner can say so in one of two ways: show the columns "
+                                + IngestWords.LAKE_FROM + " and " + IngestWords.LAKE_THRU + ", or read its data with ->asOf(%latest)"));
     }
 
     /** {@code rows}, each dataset and product among them that is read at no date yet as it is known now: what holds on a day
@@ -388,9 +388,18 @@ public final class DatedReads {
 
     /** What settles an access point whose function is {@code body} for whoever reads it, as it is deployed or from its tables. */
     static BusinessDay.Shown shown(ModelContext model, List<TypedSpec> body) {
+        // one that calls two of its columns so says a day of its rows, whether or not a dataset keeps it
+        Type.RelationType row = Type.relationSchema(body.getLast().info().type());
+        boolean says = row != null && IngestWords.HOLDS.stream().allMatch(day -> row.columns().stream().anyMatch(c -> c.name().equals(day)
+                && c.type() == Type.Primitive.DATE_TIME));
         boolean keeps = body.stream().anyMatch(n -> n.anyNode(read -> (read instanceof TypedDeployedRead || dataset(model, read) != null)
-                && keepsBusinessDates(model, read)));
+                && (says || keepsBusinessDates(model, read))));
         return keeps ? BusinessDay.shown(model, body) : new BusinessDay.Shown(TypedDeployedRead.Periods.NONE, List.of());
+    }
+
+    /** {@link #shown} of the access point {@code read}: of what is behind it, whatever that is read through. */
+    static BusinessDay.Shown shown(ModelContext model, TypedAsItStood read) {
+        return shown(model, List.of(inPlace(read.source())));
     }
 
     // ---- an access point's second form, asked by its name
@@ -402,10 +411,20 @@ public final class DatedReads {
                 && !read.source().anyNode(TypedAccessPointRead.class::isInstance) ? asItStood(model, read) : n);
     }
 
-    /** {@code rows}, a resolved statement's, with the rows of each access point that is read from its tables in its place: every
-     *  date is asked by then. */
+    /** {@code rows}, with those of each access point that is read from its tables in its place, once no date is left to ask of
+     *  it. */
     public static TypedSpec inPlace(TypedSpec rows) {
-        return rows.rewriteNodes(n -> true, n -> n instanceof TypedAsItStood read && read.dates().isEmpty() ? read.source() : n);
+        return inPlace(rows, read -> true);
+    }
+
+    /** {@link #inPlace(TypedSpec)}, of each access point that has no dataset's business dates behind it. */
+    public static TypedSpec undatedInPlace(ModelContext model, TypedSpec rows) {
+        return inPlace(rows, read -> shown(model, read).periods() == TypedDeployedRead.Periods.NONE);
+    }
+
+    private static TypedSpec inPlace(TypedSpec rows, Predicate<TypedAsItStood> which) {
+        return rows.rewriteNodes(n -> true, n -> n instanceof TypedAsItStood read && read.dates().isEmpty() && which.test(read)
+                ? read.source() : n);
     }
 
     /** {@code read}'s rows: each dataset as it was known at its time, and as was true on its day where the access point asks
@@ -434,8 +453,9 @@ public final class DatedReads {
         TypedSpec rows = read.source().rewriteNodes(n -> true, n -> n instanceof TypedDeployedRead product ? known(product, time)
                 : n);
         if (takesADay && !(read.dates().getLast() instanceof TypedCLatestDate)) {
-            rows = trueOn(model, rows, read.dates().getLast());
-            rows = rows instanceof TypedDeployedRead ? rows : new TypedAsItStood(read.accessPoint(), rows, List.of(), read.info());
+            TypedSpec day = read.dates().getLast();
+            rows = rows.rewriteNodes(n -> true, n -> asksOneDay(n) ? trueOn(model, n, day) : n);
+            rows = rows instanceof TypedAsItStood ? new TypedAsItStood(read.accessPoint(), rows, List.of(), read.info()) : rows;
         }
         return IngestReads.allKnownAt(model, rows, time);
     }

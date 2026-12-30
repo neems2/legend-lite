@@ -9,9 +9,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A data product's access point read from the tables behind it: one place to whoever reads it, as it is where it is read as it
- * is deployed ({@link TypedDeployedRead}), so that a class over it is asked for a day of the days it shows, and not of those of
- * what is behind it ({@code BusinessDay}). Once a statement is resolved, its rows stand in its place ({@code DatedReads.inPlace}).
+ * A data product's access point that a class with a business date takes its rows from: one place to that class, so that it is
+ * asked for a day of the days it shows, and not of those of what is behind it ({@code BusinessDay}). It stands there from where
+ * the class's mapping is brought in until its date is asked, and only where what is behind it keeps business dates
+ * ({@code ClassSources}); then its rows stand in its place. Nothing else reads a product through it.
  *
  * <p>With {@code dates}, its second form, {@code #P{product.accessPoint_as_of(known_at)}#}: the access point's rows, with each
  * dataset they are read from as it was known at a time; and, where the access point's query asks {@code asOf(%latest)}, as was

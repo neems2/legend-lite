@@ -93,13 +93,15 @@ final class BusinessDay {
 
     /** A place that rows are read at. {@code asked}: {@code %latest} is asked of it, which is the date; {@code own}: it is asked
      *  for a day the mapping writes; {@code asks}: the date is asked of it, {@code after} a step where one works with its days;
-     *  {@code passed}: a step that does not work with them has had its rows; {@code why}: it cannot be asked. */
+     *  {@code passed}: a step that does not work with them has had its rows; {@code byPlace}: a step takes some of its rows by
+     *  their place in a data product's own order, which nothing makes right; {@code why}: it cannot be asked. */
     private static final class Place {
         final boolean dated;
         boolean asked;
         boolean own;
         boolean asks;
         boolean passed;
+        boolean byPlace;
         @Nullable TypedSpec after;
         @Nullable NotImplementedException why;
 
@@ -165,11 +167,12 @@ final class BusinessDay {
         }
     }
 
-    /** A part of the query: what it is made into, what it says as a value and by its columns, the places its rows are of, and
-     *  those whose days they are in the order of. */
-    private record Part(Function<Asks, TypedSpec> made, Says says, Map<String, Says> columns, Set<Place> rows, Set<Place> order) {
+    /** A part of the query: what it is made into, what it says as a value and by its columns, the places its rows are of, those
+     *  whose days they are in the order of, and the data product, if any, whose own order they are in. */
+    private record Part(Function<Asks, TypedSpec> made, Says says, Map<String, Says> columns, Set<Place> rows, Set<Place> order,
+            Set<Place> sorted) {
         Part made(Function<Asks, TypedSpec> now) {
-            return new Part(now, says, columns, rows, order);
+            return new Part(now, says, columns, rows, order, sorted);
         }
 
         Says says(String column) {
@@ -213,7 +216,7 @@ final class BusinessDay {
         BusinessDay day = new BusinessDay(model, of);
         Part all = day.decide(List.of(rows));
         for (Place place : day.places) {
-            if (place.asks && place.why != null) {
+            if ((place.asks || place.byPlace) && place.why != null) {
                 throw place.why;
             }
             place.asks &= !ofEachRow;
@@ -239,9 +242,12 @@ final class BusinessDay {
         Says from = answer.says(FROM);
         Says thru = answer.says(THRU);
         boolean both = time(body.getLast(), FROM) && time(body.getLast(), THRU) && !from.days.isEmpty() && !thru.days.isEmpty();
-        boolean ofOneDay = Stream.of(from, thru).flatMap(says -> says.days.keySet().stream()).allMatch(place -> place.asked || place.own);
-        if (!asks.stream().allMatch(place -> both && answer.shows(place) && !place.passed && place.why == null) || both && !ofOneDay
-                && (from.missing || thru.missing)) {
+        boolean ofOneDay = Stream.of(from, thru).flatMap(says -> says.days.keySet().stream()).allMatch(place -> place.asked);
+        // what it shows as one of the two is no day of a dataset's, or is of a day that its query writes
+        boolean another = PERIOD.stream().filter(answer.columns::containsKey).map(answer::says).anyMatch(says -> says.days.isEmpty()
+                || asks.isEmpty() && !says.days.keySet().containsAll(says.of) || says.days.keySet().stream().anyMatch(place -> place.own));
+        if (another || !asks.stream().allMatch(place -> both && answer.shows(place) && !place.passed && place.why == null) || both
+                && !ofOneDay && (from.missing || thru.missing)) {
             return new Shown(TypedDeployedRead.Periods.HIDDEN, List.of());
         }
         List<String> days = new ArrayList<>();
@@ -416,7 +422,7 @@ final class BusinessDay {
     }
 
     private static Part nothing(TypedSpec n) {
-        return new Part(asks -> n, Says.NOTHING, Map.of(), Set.of(), Set.of());
+        return new Part(asks -> n, Says.NOTHING, Map.of(), Set.of(), Set.of(), Set.of());
     }
 
     /** The children of {@code n}: a lambda's parameters stand for the rows of its first, and those of a join's for each side's. */
@@ -473,9 +479,10 @@ final class BusinessDay {
     private Part read(TypedAsItStood product) {
         boolean ofADay = product.source() instanceof TypedAsItStood its && product.accessPoint().equals(its.accessPoint()
                 + DataProductAccessor.AS_OF);
-        List<TypedSpec> rows = List.of(product.source());
-        return read(product, product.accessPoint(), product.accessPoint(), ofADay, DatedReads.asksOneDay(rows), DatedReads.shown(model,
-                rows));
+        Part rows = read(product, product.accessPoint(), product.accessPoint(), ofADay, DatedReads.asksOneDay(List.of(product.source())),
+                DatedReads.shown(model, product));
+        return new Part(rows.made, rows.says, rows.columns, rows.rows, rows.order, OrderView.of(product, List.of()) == OrderView.SORTED
+                ? rows.rows : Set.of());
     }
 
     /** {@code product}, one place to whoever reads it, whatever is behind it. {@code ofADay}: it is asked for a day already;
@@ -506,7 +513,7 @@ final class BusinessDay {
                     .of()));
         }
         return new Part(asks -> place.asks && place.after == null ? asked(asks.ofRows(made.apply(asks), FROM, THRU), PERIOD) : made
-                .apply(asks), Says.NOTHING, columns, Set.of(place), Set.of());
+                .apply(asks), Says.NOTHING, columns, Set.of(place), Set.of(), Set.of());
     }
 
     /** {@code filter}, which asks for a day in the mapping's own words: {@code %latest} is the date, and a day that is written
@@ -540,8 +547,14 @@ final class BusinessDay {
             case TypedSortBy sort -> days(List.of(parts.get(1).says));
             default -> eachRow(step) || ordered(step) ? rows.order : Set.of();
         };
+        Set<Place> sorted = step instanceof TypedSort || step instanceof TypedSortBy ? Set.of() : eachRow(step) || ordered(step)
+                || step instanceof TypedExtendWindow || step instanceof TypedExtendAgg ? rows.sorted : Set.of();
+        if (ordered(step) || step instanceof TypedExtendWindow window && window.window().sortKeys().isEmpty() && (window.window().frame()
+                .isPresent() || !window.columns().isEmpty())) {
+            takenByPlace(rows);
+        }
         if (eachRow(step) || parts.size() < step.children().size()) {
-            Part now = new Part(asks -> with(step, parts, asks), Says.NOTHING, columns, rows.rows, order);
+            Part now = new Part(asks -> with(step, parts, asks), Says.NOTHING, columns, rows.rows, order, sorted);
             if (step instanceof TypedFilter filter && filter.stamp() != TypedFilter.Stamp.HOLDS) {
                 note(parts.get(1).says.met, rows.rows, now, around);
             }
@@ -559,7 +572,16 @@ final class BusinessDay {
                 made = asked(asks.ofRows(made, by.get(0), by.get(1)), by);
             }
             return made;
-        }, Says.NOTHING, columns, beside(step, parts, worked, columns, around), order);
+        }, Says.NOTHING, columns, beside(step, parts, worked, columns, around), order, sorted);
+    }
+
+    /** Refuses {@code rows}, taken by their place, where it is a data product that says which of every period's comes first. */
+    private void takenByPlace(Part rows) {
+        rows.sorted.stream().filter(place -> place.dated && !place.asked && place.why == null).forEach(place -> {
+            place.byPlace = true;
+            place.why = refusal("takes rows by their place in the order that a data product gives them (a limit, a drop, a slice, the first"
+                    + " of them, or a window with no order of its own): sort them in the class's own function, before that step");
+        });
     }
 
     /** The columns that {@code step}, which puts rows beside one another, reads by their names. */
@@ -639,7 +661,7 @@ final class BusinessDay {
         for (String column : names(both)) {
             columns.put(column, Says.oneOf(each.stream().map(says -> says.get(columns.size())).toList()));
         }
-        return new Part(asks -> with(both, parts, asks), Says.NOTHING, columns, Says.each(sides, Part::rows), Set.of());
+        return new Part(asks -> with(both, parts, asks), Says.NOTHING, columns, Says.each(sides, Part::rows), Set.of(), Set.of());
     }
 
     /** {@code join}, a function's own. */
@@ -652,7 +674,7 @@ final class BusinessDay {
         Map<String, Says> columns = new LinkedHashMap<>();
         left.columns.forEach((column, says) -> columns.put(column, says.missing(says.missing || leftMay)));
         right.columns.forEach((column, says) -> columns.putIfAbsent(named(join, column), says.missing(says.missing || rightMay)));
-        Part rows = new Part(asks -> with(join, parts, asks), Says.NOTHING, columns, together(left.rows, right.rows), Set.of());
+        Part rows = new Part(asks -> with(join, parts, asks), Says.NOTHING, columns, together(left.rows, right.rows), Set.of(), Set.of());
         Set<Place> picked = together(rightMay ? Set.of() : left.rows, leftMay ? Set.of() : right.rows);
         Set<Met> met = new LinkedHashSet<>(parts.getLast().says.met);
         if (join instanceof TypedAsOfJoin) {
@@ -701,6 +723,12 @@ final class BusinessDay {
     private static final List<FunctionId> ANY = FunctionId.all(EXISTS, IN, SAME, Pure.AT_COLLECTION_IS_EMPTY,
             Pure.AT_COLLECTION_IS_NOT_EMPTY);
 
+    private static final List<FunctionId> BY_PLACE = FunctionId.all(Pure.AT_COLLECTION_FIRST, Pure.AT_COLLECTION_HEAD,
+            Pure.AT_COLLECTION_LAST, Pure.AT_COLLECTION_AT, Pure.AT_COLLECTION_LIMIT, Pure.AT_COLLECTION_TAKE, Pure.AT_COLLECTION_DROP,
+            Pure.AT_COLLECTION_SLICE, Pure.AT_COLLECTION_TAIL, Pure.AT_COLLECTION_INIT, Pure.AT_COLLECTION_PAGINATED);
+    private static final List<FunctionId> SORTS = FunctionId.all(Pure.AT_COLLECTION_SORT, Pure.AT_COLLECTION_SORT_BY,
+            Pure.AT_COLLECTION_SORT_BY_REVERSED);
+
     private static boolean calls(TypedSpec n, List<FunctionId> any) {
         return n instanceof TypedNativeCall call && any.contains(call.callee().id());
     }
@@ -711,7 +739,7 @@ final class BusinessDay {
         if (n instanceof TypedPropertyAccess access) {
             Part row = parts.getFirst();
             return new Part(asks -> with(n, parts, asks), row.columns.isEmpty() ? row.says : row.says(access.property()), Map.of(), access
-                    .source() instanceof TypedVariable ? Set.of() : row.rows, row.order);
+                    .source() instanceof TypedVariable ? Set.of() : row.rows, row.order, row.sorted);
         }
         List<Says> all = parts.stream().map(Part::says).toList();
         Set<Place> rows = Says.each(parts, Part::rows);
@@ -728,7 +756,7 @@ final class BusinessDay {
             }
             if (looksUp) {
                 Set<Place> inner = calls(n, IN) ? rows : parts.getFirst().rows;
-                note(met, inner, new Part(asks -> n, Says.NOTHING, Map.of(), rows, Set.of()), around);
+                note(met, inner, new Part(asks -> n, Says.NOTHING, Map.of(), rows, Set.of(), Set.of()), around);
                 met.removeIf(each -> inner.contains(each.one));
             }
             says = temporal(n.info().type()) ? firstOrLast(n, says, all).met(Set.of()) : says.met(met);
@@ -737,7 +765,11 @@ final class BusinessDay {
                 .multiplicity().isMany())) {
             beside(n, parts, together(days(all), order), Map.of(), around);
         }
-        return new Part(asks -> with(n, parts, asks), says, columns, rows, order);
+        if (calls(n, BY_PLACE)) {
+            takenByPlace(parts.getFirst());
+        }
+        return new Part(asks -> with(n, parts, asks), says, columns, rows, order, parts.isEmpty() || calls(n, SORTS) ? Set.of() : parts
+                .getFirst().sorted);
     }
 
     /** What {@code call} compares: a day of one place with a column of another. */

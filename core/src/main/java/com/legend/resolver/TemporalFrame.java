@@ -787,6 +787,10 @@ final class TemporalFrame {
      *  one in force at them. One that asks for none of these is of a class that keeps no dates, or of rows that were read at
      *  their dates before ({@link TypedGetAll#atItsDates}, {@link QuestionPlanner}). */
     TypedSpec fetched(TypedSpec rows, TypedGetAll g) {
+        return sources.asked(atItsDates(rows, g));
+    }
+
+    private TypedSpec atItsDates(TypedSpec rows, TypedGetAll g) {
         List<TypedSpec> dates = g.milestoning();
         if (dates.isEmpty()) {
             MilestoningStrategy strategy = temporalStrategy(g.classFqn());
@@ -2479,6 +2483,11 @@ final class TemporalFrame {
      */
     TypedSpec temporalTargetPipe(ClassSource parent, ClassSource target,
             String head, TypedSpec pipe) {
+        return sources.asked(targetAtItsDates(parent, target, head, pipe));
+    }
+
+    private TypedSpec targetAtItsDates(ClassSource parent, ClassSource target,
+            String head, TypedSpec pipe) {
         MilestoningStrategy strat = temporalStrategy(target.classFqn());
         if (strat == null) {
             return pipe;
@@ -2526,6 +2535,7 @@ final class TemporalFrame {
                 // composes the window into the JOIN condition (form 1,
                 // outerDatedJoinCond) or the outer frame's WHERE (form 2,
                 // applyOuterNavDateFilters; engine :568/:569).
+                requireOneDate(pipe, strat, target.classFqn());
                 return settled(pipe, strat, target.classFqn());
             }
             return milestonedPipe(pipe, spec.dates().get(0), target.classFqn());
