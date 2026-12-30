@@ -796,7 +796,8 @@ class Teams(unittest.TestCase):
             return sorted(row[0] for row in rows)
 
         def waits(rows):
-            self.refused(["barrier of @risk::Views", "@desk::Out.one"], self.refresh_two, model)
+            words = ["the views of @risk::Views wait", "last batches of @risk::Feed and @desk::Out.one"]
+            self.refused(words, self.refresh_two, model)
             self.assertEqual(kept(), rows)
 
         self.load_two("risk", model, "x")

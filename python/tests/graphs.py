@@ -20,6 +20,12 @@ PARTS = 4
 
 Rows = dict[str, int]
 
+# what a team's views wait for: that something they read is new, or that each has landed something
+BARRIERS = {
+    "some": "{latest | $latest->filter(r | $r.is_new)->size() > 0}",
+    "each": "{latest | $latest->filter(r | $r.batch_id->isEmpty())->size() == 0}",
+}
+
 
 @dataclasses.dataclass(frozen=True)
 class Says:
@@ -72,12 +78,16 @@ class World:
         self.batches = [0] * teams
         self.changes = [0] * teams
         self.landed = {node.name: Landed() for node in nodes if node.kept}
+        # the barrier of each team that has one, and what the last refresh of each read: None its own feed's batch
+        self.barriers: dict[int, str] = {}
+        self.last: dict[int, dict[int | None, Any]] = {}
 
     def copy(self):
         its = World(self.nodes, self.text, self.teams, self.deltas)
         its.deployed, its.feeds = dict(self.deployed), list(self.feeds)
         its.batches, its.changes = list(self.batches), list(self.changes)
         its.landed = dict(self.landed)
+        its.barriers, its.last = self.barriers, dict(self.last)
         return its
 
     def of(self, team):
@@ -168,14 +178,50 @@ class World:
             near |= set(self.direct(self.nodes[view]))
         return near.union(*(self.stands_on(other) for other in near))
 
+    # ---- what a barrier is asked of
+
+    def feeds(self, node: Node) -> bool:
+        """Whether ``node`` reads its team's own feed, by itself or by the team's access points."""
+        return any(
+            source is None
+            or (self.nodes[source].team == node.team and not self.nodes[source].kept and self.feeds(self.nodes[source]))
+            for source in node.of
+        )
+
+    def begun(self, name: int) -> bool:
+        """Whether a row has ever landed behind an access point."""
+        node = self.nodes[name]
+        if node.kept:
+            return self.landed[name].changes > 0
+        return any(self.changes[node.team] > 0 if source is None else self.begun(source) for source in node.of)
+
+    def read_now(self, team: int) -> dict[int | None, Any]:
+        """The state of all that the views of ``team`` read, but for each other."""
+        views = [node for node in self.of(team) if node.kept]
+        its: dict[int | None, Any] = {other: self.state(other) for node in views for other in self.direct(node)}
+        if any(self.feeds(node) for node in views):
+            its[None] = self.batches[team]
+        return its
+
+    def waits(self, team: int) -> bool:
+        if team not in self.barriers:
+            return False
+        now, last = self.read_now(team), self.last.get(team, {})
+        begun = {source: self.batches[team] > 0 if source is None else self.begun(source) for source in now}
+        if self.barriers[team] == "each":
+            return not all(begun.values())
+        return not any(begun[source] and state != last.get(source) for source, state in now.items())
+
     # ---- what the teams do
 
-    def refresh(self, team: int, may_be_empty: bool) -> dict[int, bool] | None:
-        """Whether each view of ``team`` had landed already, all of them or none, since they land as one batch; None where the
-        refresh is refused, for one has no rows."""
+    def refresh(self, team: int, may_be_empty: bool, ignores: bool = False) -> dict[int, bool] | None:
+        """Whether each view of ``team`` had landed already, all of them or none, since they land as one batch; of none where they
+        wait for their barrier, unless it ``ignores`` that; None where the refresh is refused, for one has no rows."""
         views = [node for node in self.of(team) if node.kept]
         if all(self.current(node) for node in views):
             return {node.name: True for node in views}
+        if self.waits(team) and not ignores:
+            return {}
         # each after what it stands on, which has landed by then, whosever product it is read through
         after = self.copy()
         for node in views:
@@ -185,6 +231,7 @@ class World:
             others = {other: after.state(other) for other in self.direct(node)}
             after.landed[node.name] = Landed(rows, was.changes + (rows != was.rows), self.own(node), others)
         self.landed = after.landed
+        self.last[team] = self.read_now(team)
         return {node.name: False for node in views}
 
 
@@ -219,7 +266,9 @@ def made_up(random_: random.Random) -> World:
             )
         )
         says[name] = Says(random_.randint(1, 3), random_.choice([-1000, -1000, -1000, 5]))
-    return World(nodes, says, teams, frozenset(team for team in range(teams) if random_.random() < 0.5))
+    world = World(nodes, says, teams, frozenset(team for team in range(teams) if random_.random() < 0.5))
+    world.barriers.update({team: random_.choice(sorted(BARRIERS)) for team in range(teams) if random_.random() < 0.4})
+    return world
 
 
 class Graphs(unittest.TestCase):
@@ -298,7 +347,10 @@ class Graphs(unittest.TestCase):
                     f"  K{node.name}( |{self.query(world, node, by, instead)} ) pk=[ ID ] writeMode=BatchMilestoned;\n"
                     for node in views
                 )
-                parts.append(f"Ingest {at}::Views datasetGroup={self.group.format(letter.lower())}\n[\n{kept}]\n")
+                waits = f"barrier={BARRIERS[world.barriers[team]]} " if team in world.barriers else ""
+                parts.append(
+                    f"Ingest {at}::Views {waits}datasetGroup={self.group.format(letter.lower())}\n[\n{kept}]\n"
+                )
             deploys = [f"{at}::Feed", *([f"{at}::Views"] if views else []), *([f"{at}::Out"] if its else [])]
             parts.append(f"Deployment {at}::On {{ deploys: [ {', '.join(deploys)} ]; history: {at}::Db; }}\n")
             if its:
@@ -365,8 +417,11 @@ class Graphs(unittest.TestCase):
         world.changes[team] += rows != world.feeds[team]
         world.feeds[team] = rows
 
-    def refresh(self, world: World, team: int, may_be_empty: bool, session=None) -> dict[int, bool] | None:
-        """Whether each view had landed already, as the database says it; None where it is refused for having no rows."""
+    def refresh(
+        self, world: World, team: int, may_be_empty: bool, session=None, ignores: bool = False
+    ) -> dict[int, bool] | None:
+        """Whether each view had landed already, as the database says it, of none where they wait for their barrier; None where it
+        is refused for having no rows."""
         views = [f"K{node.name}" for node in world.of(team) if node.kept]
         try:
             rows = ll.refresh(
@@ -374,9 +429,12 @@ class Graphs(unittest.TestCase):
                 f"{self.at(team)}::On",
                 f"{self.at(team)}::Views",
                 may_be_empty=views if may_be_empty else (),
+                ignore_barrier=ignores,
                 **(session or self.session(team)),
             )
         except Exception as refused:
+            if "their barrier does not hold" in str(refused):
+                return {}
             if "is empty" not in str(refused):
                 raise
             return None
@@ -447,7 +505,7 @@ class Graphs(unittest.TestCase):
         steps: list[str] = [
             f"{n.name}: team {n.team}, {'a view' if n.kept else 'read'} of {n.of}, {world.text[n.name]}"
             for n in world.nodes
-        ]
+        ] + [f"team {team} waits for {barrier}" for team, barrier in world.barriers.items()]
         # each team deploys as soon as what it reads is there, so one that is read by what it reads deploys again
         for node, after in zip(world.nodes, [*world.nodes[1:], None], strict=True):
             if after is None or after.team != node.team:
@@ -461,7 +519,7 @@ class Graphs(unittest.TestCase):
             self.deploy(world, team)
         # a view that reads what stands on another of its own refresh takes one more
         for _ in world.nodes:
-            landed = [self.refreshes(world, team, True) for team in range(world.teams)]
+            landed = [self.refreshes(world, team, True, team in world.barriers) for team in range(world.teams)]
             if all(done for its in landed for done in (its or {}).values()):
                 break
         else:
@@ -471,11 +529,12 @@ class Graphs(unittest.TestCase):
             self.assertEqual(view.rows, world.worked(world.nodes[name], world.text), "\n".join(steps))
             self.assertTrue(all(state == world.state(other) for other, state in view.others.items()), "\n".join(steps))
 
-    def refreshes(self, world: World, team: int, may_be_empty: bool):
+    def refreshes(self, world: World, team: int, may_be_empty: bool, ignores: bool = False):
         if not any(node.kept for node in world.of(team)):
             return {}
-        right = world.refresh(team, may_be_empty)
-        self.assertEqual(self.refresh(world, team, may_be_empty), right, f"the refresh of team {team}")
+        right = world.refresh(team, may_be_empty, ignores)
+        said = self.refresh(world, team, may_be_empty, ignores=ignores)
+        self.assertEqual(said, right, f"the refresh of team {team}, whose barrier is {world.barriers.get(team)}")
         return right
 
     def rows(self, random_: random.Random) -> Rows:
@@ -588,6 +647,7 @@ class Graphs(unittest.TestCase):
                 before.landed[node.name] = moved.landed[node.name]
         for each in ("feeds", "batches", "changes"):
             getattr(before, each)[other] = getattr(moved, each)[other]
+        before.last[other] = moved.last.get(other, {})
         wrong = []
         for right, its in orders:
             try:
@@ -612,3 +672,4 @@ class Graphs(unittest.TestCase):
     def become(self, world: World, its: World):
         world.text, world.deployed, world.feeds = its.text, its.deployed, its.feeds
         world.batches, world.changes, world.landed = its.batches, its.changes, its.landed
+        world.last = its.last
