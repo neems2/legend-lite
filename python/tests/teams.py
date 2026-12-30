@@ -806,7 +806,10 @@ class Teams(unittest.TestCase):
                 deployed("desk", newer)
                 loaded("risk", f"y{stuck}")
                 if stuck:
-                    words = ["@desk::Out.one stands on @risk::Out.own as it is deployed", "refresh @risk::Views by a model"]
+                    words = [
+                        "@desk::Out.one stands on @risk::Out.own as it is deployed",
+                        "refresh @risk::Views by a model",
+                    ]
                     self.refused(words, refreshed, older)
                 by = newer if stuck else older
                 self.assertEqual(refreshed(by), {False})

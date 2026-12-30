@@ -2167,7 +2167,7 @@ public final class HistoryPlanner {
          *  {@code other} stands on one, or that view had come before. */
         private Stream<String> landedSince(Landing l, OthersRead other) {
             Set<String> since = landings.subList(0, landings.indexOf(l)).stream().dropWhile(before -> !before.others().contains(other))
-                    .skip(1).map(Landing::name).collect(Collectors.toCollection(LinkedHashSet::new));
+                    .skip(1).map(before -> before.table().table()).collect(Collectors.toCollection(LinkedHashSet::new));
             return asked instanceof Asked.Refresh r ? r.shared().entrySet().stream().filter(e -> e.getValue().stream().anyMatch(
                     since::contains)).map(Map.Entry::getKey) : Stream.of();
         }
