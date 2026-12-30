@@ -145,7 +145,7 @@ final class SourceTrees {
 
     /** {@code tree}, written over the objects a set makes its own of, with each one's source: the object it was made of,
      *  holding what the tree's nodes and rules read of it, what {@code more} reads and what the set's filter reads, by
-     *  their names, and after those what the constraints of its own class read. */
+     *  their names, and after those what the constraints of its own class read, where they are worked out. */
     private Tree withSource(Tree tree, Mapped of, List<TypedGraphTree> more) {
         String from = of.set().from().fqn();
         ConstraintReads read = new ConstraintReads();

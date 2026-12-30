@@ -33,8 +33,8 @@ import java.util.function.Function;
  * @param many    whether a to-many property is on the path here
  * @param shared  whether two objects above may reach the same object here
  * @param bare    whether an object above was reached a second time, below which legend-engine reads nothing more
- * @param judged  whether its constraints are worked out: those of an object's source and of what is below one are only
- *                read, so that the source holds what they read, and no defects are written of them
+ * @param judged  whether its constraints are read and worked out: those of an object's source and of what is below one
+ *                are neither, so that a source is read for what the fetch reads of it and no more
  */
 record CheckedObject(Set<String> above, ConstraintReads added, boolean written, boolean many, boolean shared,
         boolean bare, boolean judged) {
@@ -47,7 +47,7 @@ record CheckedObject(Set<String> above, ConstraintReads added, boolean written, 
         return new CheckedObject(Set.of(), new ConstraintReads(), true, false, false, false, true);
     }
 
-    /** The object another was made of, written in full with none of its constraints worked out. */
+    /** The object another was made of, with none of its constraints read or worked out. */
     static CheckedObject source() {
         return new CheckedObject(Set.of(), new ConstraintReads(), true, false, false, false, false);
     }
