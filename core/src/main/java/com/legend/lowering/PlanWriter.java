@@ -29,6 +29,11 @@ final class PlanWriter {
     /** Each column the statement has under a name of its own by now: one a step made, or one of a side of several
      *  tables once that side is a table of its own. A table's column not in here is read of {@link #rows}. */
     private final SqlExpr[] placed;
+    /** A table's column as it was last read of {@link #rows}: one expression however often it is read, so the
+     *  statement's passes meet each column once. {@link #ownOf} and {@link #ownAbsent} say what it was read of. */
+    private final SqlExpr[] own;
+    private final SqlSource[] ownOf;
+    private final boolean[] ownAbsent;
 
     private PlanWriter(Lowerer lowerer, Plan plan) {
         this.lowerer = lowerer;
@@ -36,6 +41,9 @@ final class PlanWriter {
         this.rows = new SqlSource[plan.reads()];
         this.padded = new boolean[plan.reads()];
         this.placed = new SqlExpr[plan.columns()];
+        this.own = new SqlExpr[plan.columns()];
+        this.ownOf = new SqlSource[plan.columns()];
+        this.ownAbsent = new boolean[plan.columns()];
     }
 
     /** {@code plan} as a select giving the columns of {@code asked}, the query's own type. */
@@ -211,7 +219,14 @@ final class PlanWriter {
         if (from == null) {
             throw new IllegalStateException("a plan's column " + plan.nameOf(id) + " read before its table is");
         }
+        SqlExpr had = own[id];
+        if (had != null && ownOf[id] == from && ownAbsent[id] == padded[read]) {
+            return had;
+        }
         SqlExpr.Column column = SqlExpr.Column.of(from.alias(), named(from.outputs(), plan.slotOf(id), plan.nameOf(id)));
-        return padded[read] ? column.asNullable() : column;
+        own[id] = padded[read] ? column.asNullable() : column;
+        ownOf[id] = from;
+        ownAbsent[id] = padded[read];
+        return own[id];
     }
 }
