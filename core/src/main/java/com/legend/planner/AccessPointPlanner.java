@@ -159,14 +159,19 @@ public final class AccessPointPlanner {
                 AccessPointReads.rows(its.specs(), its.body().getLast()));
     }
 
-    private static ExecutionPlan planned(ModelContext ctx, String deployment) {
+    /** What {@code deployment} makes of its data products, one of each access point: those {@code made}, those {@code unmade} and
+     *  why, and the {@code schemas} of its products, one that holds nothing made here too. */
+    record Points(List<DeployedViews.Made> made, List<DeployedViews.Unmade> unmade, List<String> schemas) {
+    }
+
+    static Points points(ModelContext ctx, String deployment) {
         ConnectionDefinition connection = DeploymentPlanner.history(ctx, deployment);
         SqlDialect dialect = Databases.dialect(connection.databaseType());
         DeployedViews views = dialect.deployedViews();
-        BatchLanding landing = java.util.Objects.requireNonNull(dialect.batchLanding());
         // the deployment's own tables are read where their history is, whatever live target it has beside it
         ModelContext onHistory = ctx.onHistoryOf(deployment);
-        Names names = new Names(landing.longestName(), connection.databaseType().name());
+        Names names = new Names(java.util.Objects.requireNonNull(dialect.batchLanding()).longestName(),
+                connection.databaseType().name());
         List<DeployedViews.Made> made = new ArrayList<>();
         List<DeployedViews.Unmade> unmade = new ArrayList<>();
         List<String> schemas = new ArrayList<>();
@@ -195,6 +200,18 @@ public final class AccessPointPlanner {
                 }
             }
         }
+        return new Points(made, unmade, schemas);
+    }
+
+    private static ExecutionPlan planned(ModelContext ctx, String deployment) {
+        ConnectionDefinition connection = DeploymentPlanner.history(ctx, deployment);
+        SqlDialect dialect = Databases.dialect(connection.databaseType());
+        DeployedViews views = dialect.deployedViews();
+        BatchLanding landing = java.util.Objects.requireNonNull(dialect.batchLanding());
+        String database = connection.databaseType().name();
+        Points points = points(ctx, deployment);
+        List<DeployedViews.Made> made = points.made();
+        List<DeployedViews.Unmade> unmade = points.unmade();
         ExecutionPlan.Target target = Targets.of(new ExecutionPlan.Database.Declared(ConnectionPlans.ofHistory(ctx, deployment),
                 null), dialect);
         DeployedTables tables = new DeployedTables(ctx, deployment, dialect, target);
@@ -204,7 +221,7 @@ public final class AccessPointPlanner {
         List<ExecutionPlan.Node> steps = new ArrayList<>();
         List<ExecutionPlan.Node> asking = tables.alone() ? alone : steps;
         String whole = "the deployment " + deployment;
-        Asked asked = new Asked(whole, names.database, dialect, target);
+        Asked asked = new Asked(whole, database, dialect, target);
         if (views == null) {
             asking.addAll(tables.asked());
             asking.addAll(tables.made());
@@ -219,7 +236,7 @@ public final class AccessPointPlanner {
             // nothing undoes what is made from here on, so everything is asked before that
             asking.addAll(asked.checks(made, () -> views.asked(made)));
             asking.addAll(tables.asked());
-            String tried = made.isEmpty() ? null : written(whole, names.database, () -> views.tried(made, tables.willBe()));
+            String tried = made.isEmpty() ? null : written(whole, database, () -> views.tried(made, tables.willBe()));
             if (tried != null) {
                 asking.add(PlanMaker.script("the access points tried", tried, dialect, target));
             }
@@ -242,8 +259,8 @@ public final class AccessPointPlanner {
         if (tables.undone()) {
             steps.addAll(asked.checks(made, () -> views.typesHeld(made)));
         }
-        steps.add(answering(PlanMaker.sql(new RenderedStatement(written(whole, names.database, () -> views.answer(made, unmade,
-                tables.behind(), schemas, tables.all())), List.of()), dialect, target)));
+        steps.add(answering(PlanMaker.sql(new RenderedStatement(written(whole, database, () -> views.answer(made, unmade,
+                tables.behind(), points.schemas(), tables.all())), List.of()), dialect, target)));
         return planned(alone, steps);
     }
 

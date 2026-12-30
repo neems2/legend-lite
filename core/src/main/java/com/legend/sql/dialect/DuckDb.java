@@ -223,6 +223,12 @@ public class DuckDb extends AnsiSqlRenderer {
         return new DuckDbDeployedViews(new DuckDb());
     }
 
+    /** {@inheritDoc} A file is its writer's. */
+    @Override
+    public boolean hasAccounts() {
+        return false;
+    }
+
     @Override
     protected SqlWriter deployed(SqlWriter writer, com.legend.sql.SqlSource.Deployed d) {
         return called(writer, d);

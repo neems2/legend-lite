@@ -50,6 +50,11 @@ final class SnowflakeIcebergLanding extends SnowflakeBatchLanding {
     };
 
     @Override
+    String kindOf(Deployed kept) {
+        return kept instanceof Deployed.Turns ? super.kindOf(kept) : "ICEBERG TABLE";
+    }
+
+    @Override
     String describes(SqlDdl.CreateTable table) {
         return "DESC ICEBERG TABLE " + named(table);
     }

@@ -111,6 +111,9 @@ class OwnDialectCensusTest {
                     // ingest and the Deployments
                     // that land it, the declared extension LITE-DESIGN-lakehouse (OWN_CORPUS_DECISIONS §16)
                     "LoadCommandTest.java",
+                    // the server program's `rights`, 2026-12-30 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6,
+                    // signed by the user on 2026-12-28): an ingest and its Deployments, the same extension
+                    "RightsCommandTest.java",
                     // the check command, 2026-12-27 (docs/designs/2026-12-24-data-quality-rules.md, signed by the user on
                     // 2026-12-26, its pull request (c)): its model, an ingest, the Deployments that land it and a function
                     // over its dataset, which a class is mapped to, the declared extension LITE-DESIGN-lakehouse
@@ -315,6 +318,8 @@ class OwnDialectCensusTest {
                     // 0 -> 1 (2026-12-22, with the host's declaration above): its model's ingest and deployments
                     // (OwnCorpusConformanceTest's lakehouse 14 -> 15)
                     java.util.Map.entry("LoadCommandTest.java", 1),
+                    // 0 -> 1 (2026-12-30, with the host's declaration above): its one model
+                    java.util.Map.entry("RightsCommandTest.java", 1),
                     // 0 -> 1 (2026-12-27, with the host's declaration above): its model's ingest, its deployments and the
                     // function over its dataset (OwnCorpusConformanceTest's lakehouse 21 -> 22)
                     java.util.Map.entry("CheckCommandTest.java", 1),

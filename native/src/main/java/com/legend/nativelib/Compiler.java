@@ -516,6 +516,19 @@ public final class Compiler {
         return answer(a);
     }
 
+    /** {@code deployment/rights}: the operation's request JSON in, its answer out ({@code Boundary.deploymentRights}). */
+    @CEntryPoint(name = "lite_deployment_rights")
+    static CCharPointer deploymentRights(IsolateThread thread, CCharPointer request) {
+        String a;
+        try {
+            String r = text(request);
+            a = Folded.of(() -> Boundary.deploymentRights(r));
+        } catch (Throwable failure) {
+            a = Folded.failure(failure);
+        }
+        return answer(a);
+    }
+
     /** {@code rule/query}: the operation's request JSON in, its answer out ({@code Boundary.ruleQuery}). */
     @CEntryPoint(name = "lite_rule_query")
     static CCharPointer ruleQuery(IsolateThread thread, CCharPointer request) {

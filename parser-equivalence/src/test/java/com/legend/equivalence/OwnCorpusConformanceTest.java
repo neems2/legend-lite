@@ -427,7 +427,12 @@ class OwnCorpusConformanceTest {
                 // 24 -> 25 (2026-12-28, the same step and word):
                 // LoadIntoACatalogDuckDbTest's model, an ingest kept in a catalog
                 // (OWN_CORPUS_DECISIONS §16)
-                Map.entry("LITE-DESIGN-lakehouse", 25),
+                // 25 -> 26 (2026-12-30, point 6 of
+                // docs/designs/2026-12-28-who-makes-and-who-loads.md, signed
+                // by the user on 2026-12-28; the same standing word):
+                // RightsCommandTest's model, an ingest and its deployments
+                // (OWN_CORPUS_DECISIONS §16)
+                Map.entry("LITE-DESIGN-lakehouse", 26),
                 // 0 -> 1 (2026-12-18, phase 2 of
                 // docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its first unit;
                 // REVIEWED on claude/deephaven-3-browser 2026-10-29):

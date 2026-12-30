@@ -16,7 +16,8 @@ import java.util.Set;
  * LITE'S OWN OPERATIONS ON THE MODEL AND THE QUERY (lite's API v1 spec §2, the user's go of 2026-11-17; the server
  * binding: {@code /api/lite/v1/<operation>}): {@code model/check}, {@code model/elements}, {@code query/parse},
  * {@code query/print}, {@code query/type}, {@code query/plan} and {@code query/run}; {@code deployment/plan}, a
- * command on a deployment planned; and {@code rule/query}, a data quality rule as a query. Each operation is a product function
+ * command on a deployment planned; {@code deployment/rights}, the rights its accounts need; and {@code rule/query}, a data
+ * quality rule as a query. Each operation is a product function
  * here -- text and trees in, JSON out -- which every binding is a thin layer over: the server's routes
  * ({@link LiteV1Api#route}), the browser's planner exports and Python's native entries call the same functions. A model travels as its text, a
  * query as its tree (the V1 protocol's lambda JSON); every refusal is lite's one error shape ({@link LiteV1Api#refusal}).
@@ -151,6 +152,38 @@ public final class LiteV1Planning {
             return "{\"plan\":" + com.legend.executionplan.PlanJson.write(
                     com.legend.planner.DeploymentCommand.plan(ctx, deployment, command)) + ",\"next\":"
                     + CommandRequest.write(com.legend.planner.DeploymentCommand.next(ctx, deployment, command)) + "}";
+        } catch (IllegalArgumentException e) {
+            throw new LiteV1Api.MalformedRequest(String.valueOf(e.getMessage()), e);
+        }
+    }
+
+    /** {@code deployment/rights}: {@code {says, accounts}}, what each account of {@code deployment} needs a right to, for
+     *  whoever gives rights in its database ({@code planner.NeededRights}): text, of which nothing here or anywhere in lite is
+     *  run. A deployment that no deploy would be made of is the request's fault. */
+    public static String deploymentRights(com.legend.compiler.element.ModelContext ctx, String deployment) {
+        try {
+            com.legend.planner.NeededRights needed = com.legend.planner.NeededRights.of(ctx, deployment);
+            List<Map<String, Object>> accounts = new java.util.ArrayList<>();
+            for (com.legend.planner.NeededRights.Account a : needed.accounts()) {
+                Map<String, Object> its = new java.util.LinkedHashMap<>();
+                its.put("account", a.does());
+                its.put("by", a.by());
+                its.put("when", a.when());
+                its.put("notes", a.notes());
+                its.put("rights", a.rights().stream().map(r -> {
+                    Map<String, Object> right = new java.util.LinkedHashMap<>();
+                    right.put("object", r.object());
+                    right.put("right", r.right());
+                    right.put("why", r.why());
+                    right.put("statement", r.statement());
+                    return right;
+                }).toList());
+                accounts.add(its);
+            }
+            Map<String, Object> answer = new java.util.LinkedHashMap<>();
+            answer.put("says", needed.says());
+            answer.put("accounts", accounts);
+            return Json.toCompact(answer);
         } catch (IllegalArgumentException e) {
             throw new LiteV1Api.MalformedRequest(String.valueOf(e.getMessage()), e);
         }

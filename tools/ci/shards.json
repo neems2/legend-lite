@@ -101,13 +101,13 @@
   },
   {
    "key": "shard-04",
-   "title": "shard-04: core 7, pct_more 3, servers 2, pct_duckdb 1, perf 1, sdlc 1",
+   "title": "shard-04: core 8, pct_more 3, servers 2, pct_duckdb 1, perf 1, sdlc 1",
    "stage": "early",
    "noc": true,
    "est_s": 293,
    "waits_for": [],
    "lanes": {
-    "core": 7,
+    "core": 8,
     "pct_more": 3,
     "servers": 2,
     "pct_duckdb": 1,
@@ -115,6 +115,7 @@
     "sdlc": 1
    },
    "targets": [
+    "//core:account_rights_postgres_test",
     "//core:arrow_scorecard_test",
     "//core:core_tests_normalizer",
     "//core:core_tests_testing",
@@ -1815,6 +1816,7 @@
    "//compatibility/test-runner:tests_as_legend_engine",
    "//compatibility/test-runner:tests_integration_h2",
    "//compatibility/test-runner:tests_integration_sqlite",
+   "//core:account_rights_postgres_test",
    "//core:arrow_writer_test",
    "//core:commons_connection_pool_test",
    "//core:core_edge_tests",
