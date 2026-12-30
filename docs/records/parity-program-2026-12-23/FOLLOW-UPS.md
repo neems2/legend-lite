@@ -501,6 +501,11 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   ':' + $x.item))`. As columns it answers. A list's node reads the list's objects alone.
 - **A made object handed to a set that has a `~filter`:** refused, fetched and as columns (as columns with a message
   that does not name it: "auto-map mapper body node TypedNewInstance is not inlinable yet").
+- **A fixed value of each object of a sorted list, as a column:** `l: $src.orders->sortBy(z|$z.item)->map(x|^O(n =
+  'fixed', q = $x.qty))` read as `$t.l.n`; so too a source's own sorted list handed to a set whose line is fixed
+  (`v: 'set'`). Fetched it answers. As a column it gave the value once a row, however many objects the list held, on
+  `main` too; now it is refused by name (`Substitution.appliedWhereItHoldsAValue`: a value that reads nothing of a
+  class's objects, where there may be none or several). The same list unsorted answers: a row an object.
 - **A checked fetch of a made object:** its rules, with the rules' own piece.
 
 ## 5. Typed objects in place of JSON text

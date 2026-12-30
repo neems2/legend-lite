@@ -1424,6 +1424,13 @@ final class Substitution {
     private TypedSpec appliedWhereItHoldsAValue(TypedMap m, TypedSpec applied) {
         TypedFunction holdsAValue = target.regs().isNotEmptyCallee();
         if (Type.asClassType(m.source().info().type()) instanceof Type.ClassType
+                && !com.legend.compiler.element.type.Multiplicity.Bounded.ONE.equals(m.source().info().multiplicity())
+                && !readsVariable(m.mapper().body().get(0), m.mapper().parameters().get(0))) {
+            // applied, it would be a value for every row, however many objects there are
+            throw new NotImplementedException("a value that reads nothing of the objects it is worked out for, where"
+                    + " there may be none or several of them, is not supported yet");
+        }
+        if (Type.asClassType(m.source().info().type()) instanceof Type.ClassType
                 || !(m.source().info().multiplicity()
                         instanceof com.legend.compiler.element.type.Multiplicity.Bounded held)
                 || held.lower() != 0 || pathOf(applied, target.userVar()) != null) {

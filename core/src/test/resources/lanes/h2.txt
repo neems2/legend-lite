@@ -1107,3 +1107,5 @@ WorkedAnswersTest#answers[#4097]	measured 2026-12-30 (a new test): mapped-made: 
 WorkedAnswersTest#answers[#4098]	measured 2026-12-30 (a new test): mapped-made: NumberJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
 WorkedAnswersTest#answers[#4101]	measured 2026-12-30 (a new test): mapped-made: ListInsideJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
 WorkedAnswersTest#answers[#4102]	measured 2026-12-30 (a new test): mapped-made: ListInsideJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4153]	measured 2026-12-30 (a new test): mapped-made: EachSortedConstantJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reac
+WorkedAnswersTest#answers[#4157]	measured 2026-12-30 (a new test): mapped-made: SortedSetConstantJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reach
