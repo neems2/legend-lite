@@ -70,7 +70,13 @@ final class TableUses extends SqlRewriter {
             case SqlDml.InsertFromTable i -> throw none(i);
             case SqlDml.LoadCsv l -> throw none(l);
             case SqlDml.DeleteAll d -> throw none(d);
-            case SqlDml.DeleteWhere d -> throw none(d);
+            case SqlDml.DeleteWhere d -> {
+                // out of a table of the session's own, which asks for no right
+                if (d.schema() != null || !d.table().startsWith("__")) {
+                    throw none(d);
+                }
+                rewriteExpr(java.util.Objects.requireNonNull(d.where()));
+            }
             case SqlDml.CreateTableAs c -> throw none(c);
             case SqlDml.Merge m -> throw none(m);
         }

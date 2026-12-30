@@ -158,11 +158,34 @@ public final class AccessPointReads {
                 new Type.Param(body.info().type(), body.info().multiplicity()))));
     }
 
+    /** The names of what a deploy makes beside a product's access points: when each was refreshed, from what, and each time. */
+    private static final List<String> OF_LITES_OWN = List.of("refreshed", "refreshed_from", "refreshes");
+
+    /** The names of the access points beside {@code path}, its own among them. */
+    private static java.util.stream.Stream<String> ids(ModelContext ctx, String path) {
+        return ctx.findDataProduct(path.substring(0, path.lastIndexOf('.'))).orElseThrow().dataProduct().accessPointGroups().stream()
+                .flatMap(g -> g.accessPoints().stream()).map(Protocol.PLakehouseAccessPoint::id);
+    }
+
+    /** How the name ends of the view that a deploy makes beside an access point, which says which state it is in: the access
+     *  point's own name before it. */
+    public static final String STATE = "_refreshed";
+
     /** Holds {@code read}, the access point {@code path}'s as typed, to what {@code deployment} can deploy: people read its
      *  columns by name, so each is known before its rows are, and no two are one name to a database, which reads a name in
      *  any case. One whose columns lite does not tell ({@link #tellsColumns}) is a deploy's to refuse. */
     public static void deployed(SpecCompiler specs, String path, String deployment, TypedSpec read) {
         String deploys = ", and the deployment " + deployment + " deploys it: ";
+        String id = path.substring(path.lastIndexOf('.') + 1);
+        if (OF_LITES_OWN.contains(id.toLowerCase(java.util.Locale.ROOT))) {
+            throw new TypeInferenceException("the access point " + path + " has the name of a view that legend-lite makes beside a"
+                    + " product's access points (" + String.join(", ", OF_LITES_OWN) + ")" + deploys + "give it another name");
+        }
+        String beside = id.toLowerCase(java.util.Locale.ROOT).endsWith(STATE) ? id.substring(0, id.length() - STATE.length()) : "";
+        ids(specs.ctx(), path).filter(beside::equalsIgnoreCase).findFirst().ifPresent(other -> {
+            throw new TypeInferenceException("the access point " + path + " has the name of the view that legend-lite makes beside "
+                    + other + ", to say which state that is in" + deploys + "give it another name");
+        });
         Type.RelationType rows = columns(specs, read);
         if (rows == null) {
             return;

@@ -12,6 +12,7 @@ import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.AccessPointReads;
 import com.legend.compiler.spec.AccessPointReads.Deployed;
 import com.legend.compiler.spec.DatedReads;
+import com.legend.compiler.spec.LandedViews;
 import com.legend.compiler.spec.OrderView;
 import com.legend.compiler.spec.typed.TypedAccessPointRead;
 import com.legend.compiler.spec.typed.TypedSpec;
@@ -58,6 +59,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * THE PLAN THAT DEPLOYS A DEPLOYMENT on its history target: first the tables that its loads and refreshes land in ({@link
@@ -110,40 +112,64 @@ public final class AccessPointPlanner {
                     + " it in the deploys of a deployment there, and deploy that", deployment);
         }
         String path = read.product() + "." + read.accessPoint();
-        Map<String, Deployed> known = ctx.derived(Known.class, c -> new Known()).deployed;
-        Deployed deployed = known.get(by + " " + path);
-        if (deployed == null) {
-            List<String> way = ctx.workingOut();
-            if (way.contains(path)) {
-                List<String> round = new ArrayList<>(way.subList(way.indexOf(path), way.size()));
-                round.add(path);
-                throw new MappingResolutionException(AccessPointReads.itself("access point", path, round), deployment);
-            }
-            deployed = deployed(ctx.workingOut(path), by, dialect, read);
-            known.put(by + " " + path, deployed);
-        }
-        return AccessPointReads.asDeployed(read, by, deployed);
+        Known.Its deployed = worked(ctx, by, path, deployment);
+        return AccessPointReads.asDeployed(read, by, deployed.as());
     }
 
     /** What each access point read so far is deployed as, by its deployment and its path. */
     private static final class Known {
-        private final Map<String, Deployed> deployed = new java.util.concurrent.ConcurrentHashMap<>();
+        private final Map<String, Its> deployed = new java.util.concurrent.ConcurrentHashMap<>();
+
+        private record Its(Deployed as, Asks asks) {
+        }
     }
 
-    private static Deployed deployed(ModelContext ctx, String deployment, SqlDialect dialect, TypedAccessPointRead read) {
-        String path = read.product() + "." + read.accessPoint();
+    /** What the text of an access point as deployed asks its database for {@code afresh}, or null, and what it {@code reads}
+     *  of other teams: all that anyone who keeps its rows is told of its logic. */
+    record Asks(LandedViews.@Nullable Afresh afresh, List<OthersRead> reads) {
+    }
+
+    /** What {@code accessPoint}, by its path, asks as {@code deployment} deploys it. */
+    static Asks asks(ModelContext ctx, String accessPoint, String deployment) {
+        return worked(ctx, deployment, accessPoint, deployment).asks();
+    }
+
+    /** {@code accessPoint}, by its path, as {@code by} deploys it, worked out once a model. Each is planned by itself: one met
+     *  again on its own way there is refused, as read on {@code deployment}. */
+    private static Known.Its worked(ModelContext ctx, String by, String accessPoint, String deployment) {
+        Map<String, Known.Its> known = ctx.derived(Known.class, c -> new Known()).deployed;
+        Known.Its its = known.get(by + " " + accessPoint);
+        if (its == null) {
+            List<String> way = ctx.workingOut();
+            if (way.contains(accessPoint)) {
+                List<String> round = new ArrayList<>(way.subList(way.indexOf(accessPoint), way.size()));
+                round.add(accessPoint);
+                throw new MappingResolutionException(AccessPointReads.itself("access point", accessPoint, round), deployment);
+            }
+            int at = accessPoint.lastIndexOf('.');
+            its = deployed(ctx.workingOut(accessPoint), by, Databases.dialect(ctx.findConnection(java.util.Objects.requireNonNull(
+                    ctx.findDeployment(by).orElseThrow().deployment().history()).connection()).orElseThrow().databaseType()),
+                    accessPoint.substring(0, at), accessPoint.substring(at + 1));
+            known.put(by + " " + accessPoint, its);
+        }
+        return its;
+    }
+
+    private static Known.Its deployed(ModelContext ctx, String deployment, SqlDialect dialect, String product,
+            String accessPoint) {
+        String path = product + "." + accessPoint;
         // another team's deployment is held to nothing here: its own deploy was
         ConnectionDefinition connection = ctx.findConnection(java.util.Objects.requireNonNull(ctx.findDeployment(deployment)
                 .orElseThrow().deployment().history()).connection()).orElseThrow();
         Names names = new Names(java.util.Objects.requireNonNull(dialect.batchLanding()).longestName(),
                 connection.databaseType().name());
-        Protocol.PLakehouseAccessPoint point = ctx.findDataProduct(read.product()).orElseThrow().dataProduct()
+        Protocol.PLakehouseAccessPoint point = ctx.findDataProduct(product).orElseThrow().dataProduct()
                 .accessPointGroups().stream().flatMap(g -> g.accessPoints().stream()).filter(ap -> ap.id().equals(
-                        read.accessPoint())).findFirst().orElseThrow();
+                        accessPoint)).findFirst().orElseThrow();
         ModelContext onHistory = ctx.onHistoryOf(deployment);
         SqlDdl.Kept text = written("the access point " + path, names.database, () -> text(onHistory, deployment, dialect,
-                names, read.product(), names.schema(read.product()), point));
-        TypedQuery its = read(onHistory, read.product(), point);
+                names, product, names.schema(product), point));
+        TypedQuery its = read(onHistory, product, point);
         List<String> named = text.answers();
         List<OutputCol> outputs = text.body().outputs();
         List<OutputCol> columns = new ArrayList<>();
@@ -152,11 +178,12 @@ public final class AccessPointPlanner {
                     OutputCol.Origin.PHYSICAL));
         }
         boolean asksItsReader = !DeployedViews.askingTheirReader(List.of(new DeployedViews.Made(path, text))).isEmpty();
-        return new Deployed(text.schema(), text.name(), asksItsReader, DatedReads.asKnownNow(onHistory,
-                ProductStatements.resolved(its, (own, dated) -> null)),
+        return new Known.Its(new Deployed(text.schema(), text.name(), asksItsReader, DatedReads.asKnownNow(onHistory,
+                ProductStatements.resolved(its, (read, dated) -> DataProducts.served(onHistory, read, dated, deployment))),
                 text instanceof SqlDdl.CreateFunction f ? f.parameters().stream().map(SqlDdl.Parameter::type).toList()
                         : List.of(), columns, order(its, text.body()).shown(),
-                AccessPointReads.rows(its.specs(), its.body().getLast()));
+                AccessPointReads.rows(its.specs(), its.body().getLast())), new Asks(HistoryPlanner.asks(text.body()),
+                        OthersRead.of(text.body())));
     }
 
     /** What {@code deployment} makes of its data products, one of each access point: those {@code made}, those {@code unmade} and
@@ -199,6 +226,23 @@ public final class AccessPointPlanner {
                             text(onHistory, deployment, dialect, names, name, schema, point))));
                 }
             }
+            if (views != null) {
+                List<DeployedViews.Made> its = made.stream().filter(m -> m.text().schema().equals(schema)).toList();
+                if (!its.isEmpty()) {
+                    Map<String, String> none = new LinkedHashMap<>();
+                    for (DeployedViews.Made point : its) {
+                        String id = point.path().substring(name.length() + 1);
+                        String why = noState(id, names);
+                        if (why != null) {
+                            none.put(id, why);
+                            unmade.add(new DeployedViews.Unmade(point.path() + RefreshedView.STATE, null, why + ", so no other"
+                                    + " team keeps or shares what it works out over " + point.path()));
+                        }
+                    }
+                    made.addAll(RefreshedView.of(onHistory, deployment, dialect, product, schema, its, new Names(names.longest,
+                            names.database)::schema, none));
+                }
+            }
         }
         return new Points(made, unmade, schemas);
     }
@@ -222,12 +266,17 @@ public final class AccessPointPlanner {
         List<ExecutionPlan.Node> asking = tables.alone() ? alone : steps;
         String whole = "the deployment " + deployment;
         Asked asked = new Asked(whole, database, dialect, target);
+        asking.addAll(tables.locked());
         if (views == null) {
             asking.addAll(tables.asked());
             asking.addAll(tables.made());
             steps.add(answering(PlanMaker.sql(leftOut(unmade), dialect, target)));
             return planned(alone, steps);
         }
+        Stream.concat(Stream.concat(made.stream().map(its -> its.text().body()).flatMap(text -> OthersRead.tried(text).stream()),
+                HistoryPlanner.readsOfOthers(ctx, deployment).stream()).collect(Collectors.toCollection(LinkedHashSet::new)).stream(), others(ctx, deployment).entrySet().stream()
+                        .flatMap(its -> Stream.concat(Stream.of(its.getKey().asked()), its.getValue().stream().map(its.getKey()
+                                ::closes)))).forEach(q -> asking.add(new ExecutionPlan.Check(PlanMaker.sql(q, dialect, target))));
         if (tables.undone()) {
             // what is deployed is asked once a second deploy has waited for the first
             steps.addAll(tables.made());
@@ -262,6 +311,53 @@ public final class AccessPointPlanner {
         steps.add(answering(PlanMaker.sql(new RenderedStatement(written(whole, database, () -> views.answer(made, unmade,
                 tables.behind(), points.schemas(), tables.all())), List.of()), dialect, target)));
         return planned(alone, steps);
+    }
+
+    /** What {@code deployment}'s access points and its materialized views read of other teams, each with the access points that
+     *  stand on it. */
+    static Map<OthersRead, List<String>> others(ModelContext ctx, String deployment) {
+        ConnectionDefinition.DatabaseType on = ctx.findConnection(java.util.Objects.requireNonNull(ctx.findDeployment(deployment)
+                .orElseThrow().deployment().history()).connection()).orElseThrow().databaseType();
+        return others(ctx, deployment, new Names(java.util.Objects.requireNonNull(Databases.dialect(on).batchLanding())
+                .longestName(), on.name()));
+    }
+
+    /** Why no view says which state the access point {@code id} is in, as a deploy makes one of its name and {@link
+     *  RefreshedView#STATE} beside each; null where one does. */
+    private static @Nullable String noState(String id, Names names) {
+        String name = id + RefreshedView.STATE;
+        return names.isLonger(name) ? "its name, " + name + ", would be longer than " + names.database + " keeps (" + names.longest
+                + " bytes)" : null;
+    }
+
+    private static Map<OthersRead, List<String>> others(ModelContext ctx, String deployment, Names names) {
+        Map<String, List<String>> readers = new java.util.LinkedHashMap<>();
+        for (String name : ctx.findDeployment(deployment).orElseThrow().deployment().deploys()) {
+            ctx.findDataProduct(name).ifPresent(product -> product.dataProduct().accessPointGroups().stream().flatMap(g ->
+                    g.accessPoints().stream()).forEach(ap -> {
+                        DataProducts.Read read = DataProducts.whole(ctx, deployment, product, ap);
+                        Stream.concat(read.products().stream(), RefreshedView.views(ctx, deployment, read).stream().flatMap(v ->
+                                DataProducts.whole(ctx, deployment, v).products().stream())).collect(Collectors.toCollection(
+                                        LinkedHashSet::new)).forEach(other ->
+                                        readers.computeIfAbsent(other, o -> new ArrayList<>()).add(name + "." + ap.id()));
+                    }));
+        }
+        DeploymentPlanner.landed(ctx, deployment).views().forEach(v -> DataProducts.whole(ctx, deployment, ctx.findIngestView(
+                v.ingest(), v.name()).orElseThrow()).products().forEach(other -> readers.computeIfAbsent(other, o ->
+                        new ArrayList<>())));
+        Map<OthersRead, List<String>> all = new java.util.LinkedHashMap<>();
+        readers.forEach((path, by) -> {
+            String product = path.substring(0, path.lastIndexOf('.'));
+            String none = noState(path.substring(product.length() + 1), names);
+            if (none != null) {
+                throw new NotImplementedException(LakehouseFeature.VIEWS_AND_FUNCTIONS, "what is worked out over " + path + " of another"
+                        + " team is not kept or shared, for nothing there says which state that is in: " + none + ". Its team can"
+                        + " give it another name");
+            }
+            all.put(new OthersRead(path, java.util.Objects.requireNonNull(DeploymentPlanner.deployerOf(ctx, product, deployment)),
+                    new Names(names.longest, names.database).schema(product)), by);
+        });
+        return all;
     }
 
     /** A plan of {@code alone}, each committed by itself, then {@code steps} in one transaction. */
@@ -369,17 +465,6 @@ public final class AccessPointPlanner {
                     "the access point " + path + " is not read by one statement on "
                     + names.database + ", so it is not deployed as a view so far");
         }
-        new SqlRewriter() {
-            @Override
-            protected SqlSource source(SqlSource s) {
-                if (s instanceof SqlSource.Deployed other) {
-                    throw new NotImplementedException(LakehouseFeature.VIEWS_AND_FUNCTIONS, "the access point " + path + " reads "
-                            + other.accessPoint() + ", which " + deployment + " does not deploy: an access point over another"
-                            + " team's product is not deployed yet, and one of your own goes in its deploys");
-                }
-                return s;
-            }
-        }.rewrite(body);
         DeployedViews views = dialect.deployedViews();
         KeptOrder order = order(read, body);
         if (views != null && order.hidden() != null) {
@@ -547,7 +632,7 @@ public final class AccessPointPlanner {
         String schema(String product) {
             String schema = kept(product.replace("::", "__"), "the data product " + product + "'s schema");
             String other = schemas.putIfAbsent(schema.toLowerCase(Locale.ROOT), product);
-            if (other != null) {
+            if (other != null && !other.equals(product)) {
                 throw new IllegalArgumentException("the data products " + other + " and " + product + " would be deployed"
                         + " in one schema, " + schema + ": a schema holds one product alone");
             }
@@ -575,8 +660,12 @@ public final class AccessPointPlanner {
             }
         }
 
+        boolean isLonger(String name) {
+            return name.getBytes(StandardCharsets.UTF_8).length > longest;
+        }
+
         private String kept(String name, String what) {
-            if (name.getBytes(StandardCharsets.UTF_8).length > longest) {
+            if (isLonger(name)) {
                 throw new IllegalArgumentException(what + ", " + name + ", is longer than " + database + " keeps of a name ("
                         + longest + " bytes)");
             }

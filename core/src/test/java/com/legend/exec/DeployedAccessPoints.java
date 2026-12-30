@@ -534,9 +534,18 @@ abstract class DeployedAccessPoints {
         }
     }
 
+    /** The views that say when each access point of a product was refreshed, and from what. */
+    static final int RECORDS = 2;
+
+    /** What a deploy says of one of them. */
+    static String record(String id) {
+        return "%1$s::desk." + id + ",%1$s__desk." + id + ",view";
+    }
+
     static final String[] FIRST_SAID = {"%1$s::desk.trades,%1$s__desk.trades,view", "%1$s::desk.at,%1$s__desk.at,function",
         "%1$s::desk.every,%1$s__desk.every,function", "%1$s::desk.old,%1$s__desk.old,view",
-        "%1$s::desk.plain,%1$s__desk.plain,view", "%1$s::desk.ticking,,left out: its target is deephaven"};
+        "%1$s::desk.plain,%1$s__desk.plain,view", record("refreshed"), record("refreshed_from"),
+        "%1$s::desk.ticking,,left out: its target is deephaven"};
 
     // ---- the cases
 
@@ -597,7 +606,8 @@ abstract class DeployedAccessPoints {
         for (String told : List.of("2026-11-01,100", "2026-12-01,150", "2026-11-15,120")) {
             p.load("Positions", "POSITION", "ID,AS_OF,QTY\nP1," + told + "\n");
         }
-        assertEquals(p.lines("%1$s::desk.positionson,%1$s__desk.positionson,function"), p.deploy());
+        assertEquals(p.lines("%1$s::desk.positionson,%1$s__desk.positionson,function", record("refreshed"), record("refreshed_from")),
+                p.deploy());
         Map<String, List<String>> held = Map.of("2026-10-31", List.of(), "2026-11-10", List.of("P1,100"), "2026-11-15",
                 List.of("P1,120"), "2026-11-25", List.of("P1,120"), "2026-12-01", List.of("P1,150"));
         held.forEach((day, rows) -> {
@@ -652,7 +662,7 @@ abstract class DeployedAccessPoints {
                 + "->extend(~[ASKED: x|$x.SYMBOL->in($desks)->toString()])->filter(x|$x.N > 1)->select(~[SYMBOL, ASKED])), keyed: LH(desks: String[*]|" + FILL + "->extend(~[ASKED: x|"
                 + "$x.SYMBOL->in($desks)])->groupBy(~[ASKED], ~[N: x|$x.ID : y|$y->count()]))");
         p.load("Fills", "FILL", FILLS);
-        assertEquals(5, p.deploy().size());
+        assertEquals(5 + RECORDS, p.deploy().size());
         String two = list("'IBM'", "'AAPL'");
         List<String> ibm = List.of("1", "2", "5");
         List<String> all = List.of("1", "2", "3", "4", "5", "6", "7", "8", "9");
@@ -1160,7 +1170,7 @@ abstract class DeployedAccessPoints {
                 + "->select(~[ID])), scaled: LH(d: Decimal[1]|#I{%1$s::Trades.TRADE}#->latest()->filter(t|$t.PX->isNotEmpty())"
                 + "->extend(~[MORE: t|$d + 0.5D, OVER: t|$t.PX->toOne() / $d])->select(~[ID, MORE, OVER]))");
         p.load("ID,VENUE,QTY,DAY,PX,SEEN,OK\n1,,,,1.005,,\n2,,,,1,,\n3,,,,2,,\n4,,,,,,\n5,,,,-1.0051,,\n");
-        assertEquals(3, p.deploy().size());
+        assertEquals(3 + RECORDS, p.deploy().size());
         assertEquals(List.of("1", "3"), inOrder(p.query("|#P{" + p.point("over") + "(1.0049D)}#")));
         assertEquals(List.of("1", "3"), p.read(UTC, "ID", called(p.deployed("over"), decimal("1.0049"))));
         assertEquals(List.of("3"), p.read(UTC, "ID", called(p.deployed("over"), decimal("1.005"))));
@@ -1354,7 +1364,8 @@ abstract class DeployedAccessPoints {
         Project p = new Project(database, SECOND);
         assertEquals(p.lines("%1$s::desk.trades,%1$s__desk.trades,view", "%1$s::desk.at,%1$s__desk.at,function",
                 "%1$s::desk.every,%1$s__desk.every,function", "%1$s::desk.plain,%1$s__desk.plain,view",
-                "%1$s::desk.ticking,,left out: its target is deephaven", "%1$s::desk.old,%1$s__desk.old,left over view"),
+                record("refreshed"), record("refreshed_from"), "%1$s::desk.ticking,,left out: its target is deephaven",
+                "%1$s::desk.old,%1$s__desk.old,left over view", "%1$s::desk.old_refreshed,%1$s__desk.old_refreshed,left over view"),
                 p.deploy());
         // a view of one more column
         assertEquals(List.of("1,XLON,1"), p.read(UTC, "ID, VENUE, CASE WHEN TWICE = 5 THEN 1 END", p.deployed("trades")
@@ -1466,7 +1477,7 @@ abstract class DeployedAccessPoints {
             refused.add(droppedBy(said));
             changed.change(droppedBy(said).replaceAll("<.*>", "NUMBER, DATE").split("; "));
         }
-        assertEquals(7, changed.deploy().size(), refused.toString());
+        assertEquals(7 + RECORDS, changed.deploy().size(), refused.toString());
         assertEquals(List.of("1,XLON", "2,XNYS", "3,"), p.read(UTC, "ID, VENUE", p.deployed("fewer")));
         // a column that the model has moved is no change: nobody is asked to take anything away
         for (String moved : List.of(p.deployed("moved"), called(p.deployed("moved_called"), "3", "DATE '2026-01-01'"))) {
@@ -1641,18 +1652,22 @@ abstract class DeployedAccessPoints {
         Db database = database();
         Project first = new Project(database, one, "only: LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID, VENUE]))");
         first.load(TRADES);
-        assertEquals(first.lines("%1$s::desk.one,%1$s__desk.one,view", "%1$s::side.only,%1$s__side.only,view"),
-                first.deploy());
+        assertEquals(first.lines("%1$s::desk.one,%1$s__desk.one,view", record("refreshed"), record("refreshed_from"),
+                "%1$s::side.only,%1$s__side.only,view", record("refreshed").replace("desk", "side"), record("refreshed_from").replace(
+                        "desk", "side")), first.deploy());
         String elsewhere = "only: LH(Deephaven, |#I{%1$s::Trades.TRADE}#->latest()->select(~[ID, VENUE]))";
         Project p = new Project(database, one, elsewhere);
-        assertEquals(p.lines("%1$s::desk.one,%1$s__desk.one,view", "%1$s::side.only,,left out: its target is deephaven",
-                "%1$s::side.only,%1$s__side.only,left over view"), p.deploy());
+        assertEquals(p.lines("%1$s::desk.one,%1$s__desk.one,view", record("refreshed"), record("refreshed_from"),
+                "%1$s::side.only,,left out: its target is deephaven", "%1$s::side.only,%1$s__side.only,left over view",
+                "%1$s::side.only_refreshed,%1$s__side.only_refreshed,left over view",
+                "%1$s::side.refreshed,%1$s__side.refreshed,left over view",
+                "%1$s::side.refreshed_from,%1$s__side.refreshed_from,left over view"), p.deploy());
         assertEquals(List.of("1,XLON"), p.read(UTC, "ID, VENUE", database.own() + "__side.only WHERE ID = 1"));
 
         Project never = new Project(database(), one, elsewhere);
         never.load(TRADES);
-        assertEquals(never.lines("%1$s::desk.one,%1$s__desk.one,view", "%1$s::side.only,,left out: its target is deephaven"),
-                never.deploy());
+        assertEquals(never.lines("%1$s::desk.one,%1$s__desk.one,view", record("refreshed"), record("refreshed_from"),
+                "%1$s::side.only,,left out: its target is deephaven"), never.deploy());
     }
 
     /** A document and a time of every digit its database keeps are read through a view and a function as lite answers

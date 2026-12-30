@@ -198,7 +198,7 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
                     + " FUNCTIONS FROM PUBLIC in this database, once", p::deploy);
             refused("does not exist", () -> read(p, UTC, "SELECT ID FROM " + p.deployed("trades")));
         }
-        assertEquals(1, new Project(database, "trades: LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID]))").deploy().size());
+        assertEquals(1 + RECORDS, new Project(database, "trades: LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID]))").deploy().size());
         p.change("DROP SCHEMA t__desk CASCADE");
         assertEquals(p.lines(FIRST_SAID), p.deploy());
     }
@@ -235,6 +235,31 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
         assertEquals(List.of("1", "2"), p.read(UTC, "ID", p.deployed("two") + "(2)"));
     }
 
+    /** One who reads two of them the other way round than a deploy replaces them waits for it while it waits for them: Postgres
+     *  takes one of the two back, and a deploy goes through all the same. */
+    @Test
+    void aDeployThatIsTakenBackForADeadlockRunsAgain() throws Exception {
+        Project p = new Project(database(), "one: LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID])), two: LH(|#I{%1$s::Trades.TRADE}#"
+                + "->latest()->select(~[ID]))");
+        p.load(TRADES);
+        p.deploy();
+        // fewer times than a deploy runs again
+        java.util.concurrent.CompletableFuture<Void> reader = java.util.concurrent.CompletableFuture.runAsync(() -> {
+            for (int i = 0; i < 5; i++) {
+                try {
+                    p.change("BEGIN; SELECT * FROM t__desk.two; SELECT pg_sleep(0.3); SELECT * FROM t__desk.one; COMMIT");
+                } catch (RuntimeException refused) {
+                    assertTrue(String.valueOf(refused.getMessage()).contains("deadlock detected"), refused.getMessage());
+                }
+            }
+        });
+        while (!reader.isDone()) {
+            p.deploy();
+        }
+        reader.join();
+        assertEquals(List.of("1", "2", "3"), p.read(UTC, "ID", p.deployed("two")));
+    }
+
     /** One that an earlier lite made, where the model has a view of its name now, is taken away by what the refusal says, run as
      *  the one text it is: that function returns no type of its name. */
     @Test
@@ -246,7 +271,7 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
         String said = String.valueOf(assertThrows(com.legend.error.DataError.class, p::deploy).getMessage());
         assertEquals("DROP FUNCTION t__desk.one; DROP TYPE IF EXISTS t__desk.one", droppedBy(said));
         p.change(droppedBy(said));
-        assertEquals(List.of("t::desk.one,t__desk.one,view"), p.deploy());
+        assertEquals(p.lines("t::desk.one,t__desk.one,view", record("refreshed"), record("refreshed_from")), p.deploy());
         assertEquals(List.of("1", "2", "3"), p.read(UTC, "ID", p.deployed("one")));
     }
 
@@ -267,13 +292,17 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPoints {
             p.change("DROP " + theirs.substring(0, theirs.indexOf(' ')) + " t__desk.at");
         }
         p.deploy();
-        assertEquals(List.of("one"), read(p, UTC, "SELECT table_name FROM information_schema.tables WHERE table_schema = 't__desk'"));
+        assertEquals(List.of("one"), read(p, UTC, "SELECT table_name FROM information_schema.tables WHERE table_schema = 't__desk'"
+                + " AND table_name NOT LIKE '%refreshed%'"));
         Project fewer = new Project(database, one);
-        assertEquals(List.of("t::desk.one,t__desk.one,view", "t::desk.at,t__desk.at,left over function"), fewer.deploy());
+        String state = "t::desk.at_refreshed,t__desk.at_refreshed,left over view";
+        assertEquals(p.lines("t::desk.one,t__desk.one,view", record("refreshed"), record("refreshed_from"),
+                "t::desk.at,t__desk.at,left over function", state), fewer.deploy());
         p.change("DROP FUNCTION t__desk.at");
-        assertEquals(List.of("t::desk.one,t__desk.one,view", "t::desk.at,t__desk.at,left over type"), fewer.deploy());
+        assertEquals(p.lines("t::desk.one,t__desk.one,view", record("refreshed"), record("refreshed_from"),
+                "t::desk.at,t__desk.at,left over type", state), fewer.deploy());
         p.change("DROP TYPE t__desk.at");
-        assertEquals(List.of("t::desk.one,t__desk.one,view"), fewer.deploy());
+        assertEquals(p.lines("t::desk.one,t__desk.one,view", record("refreshed"), record("refreshed_from"), state), fewer.deploy());
     }
 
     /** A person given the product and nothing else reads each kind of its access points through lite, whatever a query does

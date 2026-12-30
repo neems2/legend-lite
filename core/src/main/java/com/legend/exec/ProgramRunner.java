@@ -559,7 +559,8 @@ public final class ProgramRunner {
 
     /** {@code first}, then {@code work} run in its bracket ({@link #bracketed(Shape, Statements, Statements.Work)}), and
      *  both again from their start, everything {@code fresh}, at most {@code reruns} times, where it changes its database, which refused it
-     *  only because another transaction changed the same thing first ({@link Statements#clashed}): it was rolled back
+     *  only because another transaction changed the same thing first ({@link Statements#clashed}), or what it read of another team
+     *  meanwhile: it was rolled back
      *  whole, and its answer, held until its commit, was told to nobody. A transaction the caller holds is the caller's
      *  to run again. */
     private static void bracketed(Shape shape, Statements st, int reruns, Runnable fresh, Statements.Work first,
@@ -571,7 +572,7 @@ public final class ProgramRunner {
                 bracketed(shape, st, work);
                 return;
             } catch (com.legend.error.DataError refused) {
-                if (left == 0 || !st.clashed(refused)) {
+                if (left == 0 || !st.clashed(refused) && refused.kind() != com.legend.error.ErrorKind.PRODUCT_MOVED) {
                     throw refused;
                 }
             }
