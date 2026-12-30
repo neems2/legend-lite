@@ -223,6 +223,28 @@ class AnotherTeamsProductTest {
         }
     }
 
+    /** A view over it is worked out after the team's own views are landed and their batch recorded, on every database: what its
+     *  team has deployed since may stand on one of them. */
+    @Test
+    void aViewOverItFollowsTheTeamsOwnViewsAndTheirRecord() {
+        for (String database : List.of(FILE, SERVER, ACCOUNT)) {
+            ModelContext ctx = Compiler.compileModel(text(database.replace("%s", "R"), database.replace("%s", "R")).replace(
+                    "  CLASSED(", "  OWN( |#I{risk::Limits.LIMITED}#->latest()->select(~[ID]) ) pk=[ ID ] writeMode=BatchMilestoned;\n"
+                            + "  LAST( |#I{risk::Limits.LIMITED}#->latest()->select(~[MOST])->distinct() ) pk=[ MOST ]"
+                            + " writeMode=BatchMilestoned;\n  CLASSED(").replace("deploys: [ risk::Views ]",
+                                    "deploys: [ risk::Limits, risk::Views ]"));
+            String sent = String.join(" ;; ", statements(HistoryPlanner.refresh(ctx, "risk::Keeps", "risk::Views", Set.of())))
+                    .toLowerCase(Locale.ROOT).replace("\"", "").replace("''", "'");
+            int reads = sent.indexOf(" as __number_1");
+            for (String own : List.of("own", "last")) {
+                int landed = sent.indexOf("insert into " + own + " (");
+                int recorded = sent.indexOf("select '" + own + "' as table_name");
+                assertTrue(landed >= 0 && recorded >= 0 && Math.max(landed, recorded) < reads, own + " at " + landed + ", " + recorded
+                        + ", " + reads + ": " + sent);
+            }
+        }
+    }
+
     @Test
     void whoeverDeploysOrRefreshesOverItIsSentToItsOwnersListOfRights() {
         ModelContext ctx = Compiler.compileModel(text(SERVER, SERVER).replace("risk::Keeps { deploys: [ risk::Views ]",
