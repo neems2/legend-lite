@@ -64,10 +64,14 @@ the dataset has no such column: a sender that writes it only when something is d
 evening. The load's answer says it, `no_deletes: the file 'trades.json' has no field GONE`, so that a sender who renames the
 field is seen the same evening. In CSV and Parquet, whose files name their columns, it is refused as any other.
 
-*Amended 2026-12-30, as step 4 was built:* **the row is looked for only once a load is refused.** Numbering every row made the
-load of two million rows on DuckDB take twice as long (2.1 s to 4.4 s): the file is then read by one thread. So a load that is
-right costs what it did, and one that is refused reads its files a second time, by their rows. The first row after the header
-is row 1.
+*Amended 2026-12-30, as step 4 was built:* **the place is said as an editor numbers it:** `the file 'emea.csv', line 118: its
+column DAY is not written as yyyy-MM-dd`, the header being line 1, on every database, whatever lines the values before it
+take. A Parquet file has no lines: `row 117`. Where only the row is known (on DuckDB, a file with an empty line between its
+rows; on Snowflake, a JSON one whose values are not one a line) it is said as that: `row 118, its header counted`.
+
+**It is looked for only once a load is refused.** Numbering every row made the load of two million rows on DuckDB take twice as
+long (2.1 s to 4.4 s): the file is then read by one thread. So a load that is right costs what it did, and one that is refused
+reads its files a second time.
 
 ## The same file twice
 

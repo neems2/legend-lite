@@ -348,7 +348,7 @@ All the files of a delivery are named, and it lands whole or not at all. One tha
 `--may-be-empty TRADES` says that it is meant, and `--rows` is how many rows were sent: any other number is refused. A file whose format says that it has a header is read by its columns' names, in any order: a column that
 the model lacks is not read, and the answer says so (`not_read`); one that the file lacks is refused, unless
 `--may-be-missing BOOK` says that it may be, and is then empty in each of its rows. A value that its column does not hold
-is refused by its file and its row, the first after the header being row 1. A file is laid out as the ingest's format says, and what that leaves out is Legend's default: a comma between values,
+is refused by its file and the line of it, the header's being line 1. A file is laid out as the ingest's format says, and what that leaves out is Legend's default: a comma between values,
 no header and no quote. A file with a first line of its columns' names and values in double quotes is
 `Delta<CSV(parseHeader=true, quoteCharacter='"')>`. On DuckDB and Snowflake a file may be a Parquet one
 (`Delta<Parquet>`): the dataset's columns are read by their names, any other column of the file is not read, and a

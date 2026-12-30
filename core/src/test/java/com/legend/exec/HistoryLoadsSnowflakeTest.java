@@ -373,7 +373,7 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
                 + " here, day, ok, count(*) FROM t WHERE id = 'a' GROUP BY ALL"));
     }
 
-    /** A file sent in parts lands as the one it is, and is refused by the row it has in it. */
+    /** A file sent in parts lands as the one it is, and is refused by the line it has in it. */
     @Test
     void aFileOfSeveralPartsIsOneFile() throws Exception {
         Project p = new Project(database(), "t::One", "[ T( ID: BigInt[1], NAME: String ); ]");
@@ -385,10 +385,10 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
         assertEquals(List.of("T,1,false," + rows + "," + rows + ",0,0"), p.load(null, "T", file.toString()));
         assertEquals(List.of(rows + "," + rows + ",0," + (rows - 1) + "," + (rows + 1) / 2), p.rows("SELECT count(*), count(DISTINCT id),"
                 + " min(id), max(id), count(CASE WHEN name = 'two\nlines, a comma and a \"quote\"' THEN 1 END) FROM t"));
-        String last = "the file 'T-%d.csv', row " + (rows + 1) + ": ";
-        String said = refused("its last row", () -> p.load(null, "T", file + "1.5,x\n"));
+        String last = "the file 'T-%d.csv', line " + (file.chars().filter(c -> c == '\n').count() + 1) + ": ";
+        String said = refused("its last line", () -> p.load(null, "T", file + "1.5,x\n"));
         assertTrue(said.contains(last.formatted(2) + "its column ID is not a whole number the column holds"), said);
-        said = refused("its last row", () -> p.load(null, "T", file + ",x\n"));
+        said = refused("its last line", () -> p.load(null, "T", file + ",x\n"));
         assertTrue(said.contains(last.formatted(3) + "it has no value in its column ID, which must have one"), said);
         assertEquals(List.of("1"), p.rows("SELECT DISTINCT lake_in_id FROM t"));
     }

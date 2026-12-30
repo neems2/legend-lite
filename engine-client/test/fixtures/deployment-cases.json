@@ -1418,7 +1418,7 @@
               "request": "eod-2"
             }
           },
-          "refused": "the file 'bad.csv', row 2: its column QTY is not a whole number the column holds",
+          "refused": "the file 'bad.csv', line 3: its column QTY is not a whole number the column holds",
           "tables": [
             {
               "sql": "SELECT id, symbol, CAST(qty AS VARCHAR), CAST(px AS VARCHAR), CAST(t.at AS VARCHAR), CAST(lake_in_id AS VARCHAR) FROM trade t ORDER BY 1, 6",
