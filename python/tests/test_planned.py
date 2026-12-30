@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import ClassVar
 
 import duckdb
+
 from legend_lite import _host, compiler, projects, warehouse
 from legend_lite._library import library
 from legend_lite._planned import (
