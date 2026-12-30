@@ -9,9 +9,11 @@ import com.legend.compiler.spec.typed.TypedFuncCol;
 import com.legend.compiler.spec.typed.TypedGroupBy;
 import com.legend.compiler.spec.typed.TypedJoin;
 import com.legend.compiler.spec.typed.TypedLambda;
+import com.legend.compiler.spec.typed.TypedLimit;
 import com.legend.compiler.spec.typed.TypedProject;
 import com.legend.compiler.spec.typed.TypedRename;
 import com.legend.compiler.spec.typed.TypedSelect;
+import com.legend.compiler.spec.typed.TypedSort;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedTableReference;
 import com.legend.compiler.spec.typed.TypedViewRelation;
@@ -20,6 +22,7 @@ import com.legend.sql.Conditions;
 import com.legend.sql.NameQuoting;
 import com.legend.sql.OutputCol;
 import com.legend.sql.SqlExpr;
+import com.legend.sql.SqlFn;
 import com.legend.sql.SqlRewriter;
 import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
@@ -77,6 +80,9 @@ final class PlanRoad {
     private static final SqlExpr NO_VALUE = new SqlExpr.NullLit();
     /** A value read more than once is written at each read while the copies stay under this many nodes. */
     private static final int INLINE = 16;
+    /** Off, the plan is written as it was asked: the measure of what the rewrite buys. */
+    private static final boolean CUT = !"0".equals(System.getProperty("legend.planroad.cut"));
+    private static final boolean FLAT = !"0".equals(System.getProperty("legend.planroad.flat"));
 
     private static final class Ints {
         int[] a = new int[4];
@@ -209,7 +215,7 @@ final class PlanRoad {
     // ------------------------------------------------------------------ the plan: a list of steps
 
     private abstract static class Step {
-        final int at;
+        int at;
 
         Step(int at) {
             this.at = at;
@@ -219,6 +225,8 @@ final class PlanRoad {
     private static final class Read extends Step {
         final SqlSource source;
         final Ints ids = new Ints();
+        /** The columns no two of its rows share; empty where none is declared. */
+        List<String> key = List.of();
 
         Read(int at, SqlSource source) {
             super(at);
@@ -272,6 +280,29 @@ final class PlanRoad {
             this.on = on;
             this.reads = reads;
             this.frame = frame;
+        }
+    }
+
+    /** One column a sort orders by. */
+    private record Key(int id, boolean ascending, SqlSelect.SortKey.@com.legend.base.Nullable NullOrder nulls,
+            @com.legend.base.Nullable String name) {
+    }
+
+    private static final class Sort extends Step {
+        final List<Key> keys;
+
+        Sort(int at, List<Key> keys) {
+            super(at);
+            this.keys = keys;
+        }
+    }
+
+    private static final class Limit extends Step {
+        final long count;
+
+        Limit(int at, long count) {
+            super(at);
+            this.count = count;
         }
     }
 
@@ -409,6 +440,12 @@ final class PlanRoad {
             uses[id]++;
             lastUse[id] = ROOT;
         }
+        if (FLAT && flatten(chain)) {
+            steps = renumber(chain, 0);
+        }
+        if (CUT) {
+            cutFirst(chain);
+        }
         tidy(chain);
         return finish(layout(chain), contract, rootIds);
     }
@@ -428,6 +465,8 @@ final class PlanRoad {
             case TypedRename r -> r.source();
             case TypedGroupBy g -> g.source();
             case TypedJoin j -> j.left();
+            case TypedSort srt -> srt.source();
+            case TypedLimit l when Type.relationValued(l.source().info()) -> l.source();
             case TypedFrom f -> f.source();
             case TypedViewRelation v -> v.body();
             default -> null;
@@ -490,6 +529,9 @@ final class PlanRoad {
         SqlSource source = bare(sel) && !(sel.from() instanceof SqlSource.Join)
                 ? sel.from() : new SqlSource.Subselect(sel, lowerer.nextAlias(), null);
         Read read = new Read(steps++, source);
+        if (s instanceof TypedTableReference t && source instanceof SqlSource.Table) {
+            read.key = t.key();
+        }
         into.add(read);
         return new SourceRow(read);
     }
@@ -571,6 +613,22 @@ final class PlanRoad {
             }
             case TypedGroupBy g -> group(g, row, into);
             case TypedJoin j -> join(j, row, into);
+            case TypedSort srt -> {
+                List<Key> keys = new ArrayList<>(srt.keys().size());
+                for (TypedSort.TypedSortKey k : srt.keys()) {
+                    int id = row.find(k.column());
+                    if (id < 0) {
+                        throw new Unplanned("a sort by a column its row does not have");
+                    }
+                    keys.add(new Key(id, k.ascending(), Sorts.nullsOf(k, true), k.column()));
+                }
+                into.add(new Sort(steps++, keys));
+                yield row;
+            }
+            case TypedLimit l -> {
+                into.add(new Limit(steps++, ConstBounds.intOf(l.count())));
+                yield row;
+            }
             case TypedFrom f -> row;
             case TypedViewRelation v -> row;
             default -> throw new IllegalStateException("not a step: " + node.getClass().getSimpleName());
@@ -747,6 +805,195 @@ final class PlanRoad {
         return new Joined(left, j.prefix().orElse(null), right, kind);
     }
 
+    // ------------------------------------------------------------------ stage 4: the rewrites
+
+    /**
+     * Cut rows first: a limit, with the sort under it, moves below every join above which nothing else changes the
+     * rows, where the join can neither add a row nor drop one (a LEFT join whose right side has one row a key at
+     * most). The database cannot make the move: it does not know the right side's key.
+     */
+    private void cutFirst(List<Step> chain) {
+        int top = 1;
+        while (top < chain.size() && !(chain.get(top) instanceof Limit)) {
+            top++;
+        }
+        if (top == chain.size()) {
+            return;
+        }
+        Limit limit = (Limit) chain.get(top);
+        int i = top - 1;
+        Sort sort = i >= 0 && chain.get(i) instanceof Sort srt ? srt : null;
+        if (sort != null) {
+            i--;
+        }
+        int lowest = -1;
+        for (; i >= 1; i--) {
+            Step s = chain.get(i);
+            if (s instanceof Compute) {
+                continue;
+            }
+            if (s instanceof Join j && j.kind == SqlSource.Join.Kind.LEFT && oneRowAKey(j)) {
+                lowest = i;
+                continue;
+            }
+            break;
+        }
+        if (lowest < 0) {
+            return;
+        }
+        Set<Integer> under = new HashSet<>();
+        idsOf(chain, lowest, under);
+        List<Key> keys = new ArrayList<>();
+        if (sort != null) {
+            for (Key k : sort.keys) {
+                int id = k.id;
+                while (!under.contains(id) && made[id] instanceof SqlExpr.Column c && PLACE.equals(c.table())) {
+                    id = Integer.parseInt(c.name());
+                }
+                if (!under.contains(id)) {
+                    return;
+                }
+                keys.add(new Key(id, k.ascending(), k.nulls(), k.name()));
+            }
+        }
+        // the sort stays where it was, for the order of the answer: a join keeps no order
+        chain.remove(top);
+        if (sort != null) {
+            chain.add(lowest, new Sort(0, keys));
+            chain.add(lowest + 1, new Limit(0, limit.count));
+        } else {
+            chain.add(lowest, new Limit(0, limit.count));
+        }
+        steps = renumber(chain, 0);
+        count("rewrite: cut rows first");
+    }
+
+    /**
+     * A path's joins in a row: a LEFT join whose right side is itself a read with LEFT joins over it is written as
+     * those joins one after another. The rows are the same where each inner join's condition cannot hold of a row
+     * the outer join padded, which an equality on one of the padded columns ensures.
+     */
+    private boolean flatten(List<Step> chain) {
+        boolean any = false;
+        for (int i = 1; i < chain.size(); i++) {
+            if (!(chain.get(i) instanceof Join j) || j.kind != SqlSource.Join.Kind.LEFT || j.frame != null
+                    || j.right.size() < 2 || !(j.right.get(0) instanceof Read b)) {
+                continue;
+            }
+            Set<Integer> padded = new HashSet<>();
+            for (int k = 0; k < b.ids.n; k++) {
+                padded.add(b.ids.a[k]);
+            }
+            Set<Integer> inner = new HashSet<>();
+            boolean ok = true;
+            for (int k = 1; ok && k < j.right.size(); k++) {
+                ok = j.right.get(k) instanceof Join in && in.kind == SqlSource.Join.Kind.LEFT
+                        && in.frame == null && failsOnNull(in.on, padded);
+                if (ok) {
+                    Set<Integer> more = new HashSet<>();
+                    idsOf(((Join) j.right.get(k)).right, ((Join) j.right.get(k)).right.size(), more);
+                    padded.addAll(more);
+                    inner.addAll(more);
+                }
+            }
+            for (int k = 0; ok && k < j.reads.n; k++) {
+                ok = !inner.contains(j.reads.a[k]);
+            }
+            if (!ok) {
+                continue;
+            }
+            List<Step> rest = new ArrayList<>(j.right.subList(1, j.right.size()));
+            List<Step> first = new ArrayList<>();
+            first.add(b);
+            chain.set(i, new Join(0, first, SqlSource.Join.Kind.LEFT, j.on, j.reads, null));
+            chain.addAll(i + 1, rest);
+            count("rewrite: joins in a row");
+            any = true;
+        }
+        return any;
+    }
+
+    /** Whether {@code on} cannot hold where every column of {@code ids} is null: one of its ANDed parts is an
+     *  equality on one of them. */
+    private static boolean failsOnNull(SqlExpr on, Set<Integer> ids) {
+        for (SqlExpr c : Conditions.conjuncts(on)) {
+            if (c instanceof SqlExpr.Call eq && eq.fn() == SqlFn.EQUAL && eq.args().size() == 2
+                    && (ids.contains(placeOf(eq.args().get(0))) || ids.contains(placeOf(eq.args().get(1))))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int renumber(List<Step> chain, int from) {
+        int n = from;
+        for (Step s : chain) {
+            if (s instanceof Join j) {
+                n = renumber(j.right, n);
+            }
+            s.at = n++;
+        }
+        return n;
+    }
+
+    private void idsOf(List<Step> chain, int end, Set<Integer> into) {
+        for (int i = 0; i < end; i++) {
+            switch (chain.get(i)) {
+                case Read r -> {
+                    for (int k = 0; k < r.ids.n; k++) {
+                        into.add(r.ids.a[k]);
+                    }
+                }
+                case Compute c -> {
+                    for (int k = 0; k < c.made.n; k++) {
+                        into.add(c.made.a[k]);
+                    }
+                }
+                case Group g -> {
+                    for (int k = 0; k < g.made.n; k++) {
+                        into.add(g.made.a[k]);
+                    }
+                }
+                case Join j -> idsOf(j.right, j.right.size(), into);
+                default -> { }
+            }
+        }
+    }
+
+    /** Whether the join's right side has at most one row for a row of its left: its key is met by equalities. */
+    private boolean oneRowAKey(Join j) {
+        if (!(j.right.get(0) instanceof Read read) || read.key.isEmpty()) {
+            return false;
+        }
+        // a filter drops rows and a join that is itself one row a key adds none: the key still holds over them
+        for (int i = 1; i < j.right.size(); i++) {
+            Step s = j.right.get(i);
+            boolean keeps = s instanceof Filter || (s instanceof Join in
+                    && (in.kind == SqlSource.Join.Kind.LEFT || in.kind == SqlSource.Join.Kind.INNER) && oneRowAKey(in));
+            if (!keeps) {
+                return false;
+            }
+        }
+        Set<Integer> rightIds = new HashSet<>();
+        idsOf(j.right, j.right.size(), rightIds);
+        Set<String> met = new HashSet<>();
+        for (SqlExpr c : Conditions.conjuncts(j.on)) {
+            if (c instanceof SqlExpr.Call eq && (eq.fn() == SqlFn.EQUAL || eq.fn() == SqlFn.NULL_SAFE_EQUAL)
+                    && eq.args().size() == 2) {
+                int a = placeOf(eq.args().get(0));
+                int b = placeOf(eq.args().get(1));
+                if (a >= 0 && b >= 0 && rightIds.contains(a) != rightIds.contains(b)) {
+                    met.add(fact[rightIds.contains(a) ? a : b].name());
+                }
+            }
+        }
+        return met.containsAll(read.key);
+    }
+
+    private static int placeOf(SqlExpr e) {
+        return e instanceof SqlExpr.Column c && PLACE.equals(c.table()) ? Integer.parseInt(c.name()) : -1;
+    }
+
     // ------------------------------------------------------------------ stage 4: what is read, going down
 
     private void touch(Ints r, int at) {
@@ -786,6 +1033,14 @@ final class PlanRoad {
                     touch(j.reads, j.at);
                     tidy(j.right);
                 }
+                case Sort srt -> {
+                    // an order is carried up through every sub-query over it, so its columns are read to the top
+                    for (Key k : srt.keys) {
+                        needed[k.id] = true;
+                        uses[k.id]++;
+                        lastUse[k.id] = ROOT;
+                    }
+                }
                 default -> { }
             }
         }
@@ -799,6 +1054,8 @@ final class PlanRoad {
         final List<SqlExpr> where = new ArrayList<>();
         @com.legend.base.Nullable List<SqlExpr> groupBy;
         final List<SqlExpr> having = new ArrayList<>();
+        @com.legend.base.Nullable List<Key> order;
+        @com.legend.base.Nullable Long limit;
         Ints ids = new Ints();
 
         Block(SqlSource from) {
@@ -844,8 +1101,33 @@ final class PlanRoad {
             Step s = chain.get(at);
             switch (s) {
                 case Filter f -> {
+                    if (b.limit != null) {
+                        b = isolate(b, f.at, null);
+                    }
                     SqlExpr e = placed.run(f.cond);
                     (b.groupBy != null ? b.having : b.where).add(e);
+                }
+                case Sort srt -> {
+                    if (b.limit != null) {
+                        b = isolate(b, srt.at, null);
+                    }
+                    List<Key> keys = new ArrayList<>(srt.keys);
+                    for (Key k : srt.keys) {
+                        if (!Fold.referencesColumn(now[k.id])) {
+                            throw new Unplanned("a sort by a value that reads no column");
+                        }
+                    }
+                    // Pure's sort is stable: the order under it follows its own keys
+                    if (b.order != null) {
+                        keys.addAll(b.order);
+                    }
+                    b.order = keys;
+                }
+                case Limit l -> {
+                    if (b.limit != null) {
+                        b = isolate(b, l.at, null);
+                    }
+                    b.limit = l.count;
                 }
                 case Compute c -> {
                     boolean name = false;
@@ -873,6 +1155,9 @@ final class PlanRoad {
                     }
                 }
                 case Group g -> {
+                    if (b.order != null || b.limit != null) {
+                        throw new Unplanned("a group over a sorted or cut part");
+                    }
                     if (b.groupBy != null) {
                         b = isolate(b, g.at, null);
                     }
@@ -915,8 +1200,23 @@ final class PlanRoad {
         return false;
     }
 
-    private SqlSelect clauses(Block b) {
+    private SqlSelect clauses(Block b, boolean closing) {
         SqlSelect sel = SqlSelect.starOf(b.from);
+        // a sub-query's order matters only to its own limit: the select over it carries the order
+        if (b.order != null && (!closing || b.limit != null)) {
+            List<SqlSelect.SortKey> keys = new ArrayList<>(b.order.size());
+            Set<SqlExpr> seen = new HashSet<>();
+            for (Key k : b.order) {
+                SqlExpr e = now[k.id];
+                if (seen.add(e)) {
+                    keys.add(new SqlSelect.SortKey(e, k.ascending(), k.nulls(), k.name()));
+                }
+            }
+            sel = sel.withOrderBy(keys);
+        }
+        if (b.limit != null) {
+            sel = sel.withLimit(b.limit);
+        }
         if (!b.where.isEmpty()) {
             sel = sel.withWhere(Conditions.allOf(b.where.toArray(new SqlExpr[0])));
         }
@@ -932,7 +1232,7 @@ final class PlanRoad {
     /** {@code b} closed as a sub-query that gives the columns read at step {@code from} or above. */
     private Block isolate(Block b, int from, @com.legend.base.Nullable String frame) {
         String alias = lowerer.nextAlias();
-        SqlSelect sel = clauses(b);
+        SqlSelect sel = clauses(b, true);
         Ints ids = new Ints();
         boolean star = b.groupBy == null && !(b.from instanceof SqlSource.Join) && !computedLive(b, from);
         if (star) {
@@ -989,6 +1289,7 @@ final class PlanRoad {
         }
         Block up = new Block(new SqlSource.Subselect(sel, alias, frame));
         up.ids = ids;
+        up.order = b.order;
         return up;
     }
 
@@ -996,11 +1297,15 @@ final class PlanRoad {
         SqlSource.Join.Kind k = j.kind;
         boolean keeps = k == SqlSource.Join.Kind.INNER || k == SqlSource.Join.Kind.LEFT;
         Block lb = left;
-        if (lb.groupBy != null || (!lb.where.isEmpty() && !keeps) || (k.padsLeft() && computedLive(lb, j.at))) {
+        if (lb.groupBy != null || lb.limit != null || (!lb.where.isEmpty() && !keeps)
+                || (k.padsLeft() && computedLive(lb, j.at))) {
             lb = isolate(lb, j.at, null);
         }
         Block rb = layout(j.right);
-        boolean plain = rb.groupBy == null && !(rb.from instanceof SqlSource.Join)
+        if (rb.order != null && rb.limit == null) {
+            throw new Unplanned("a sorted part on a join's right");
+        }
+        boolean plain = rb.groupBy == null && rb.limit == null && !(rb.from instanceof SqlSource.Join)
                 && (rb.where.isEmpty() || keeps) && !(k.padsRight() && computedLive(rb, j.at));
         if (!plain) {
             rb = isolate(rb, j.at, j.frame);
@@ -1040,7 +1345,7 @@ final class PlanRoad {
     }
 
     private SqlSelect finish(Block b, List<OutputCol> contract, int[] rootIds) {
-        SqlSelect sel = clauses(b);
+        SqlSelect sel = clauses(b, false);
         int starred = 0;
         if (b.groupBy == null) {
             List<OutputCol> outs = b.from.outputs();
