@@ -19,8 +19,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * {@link SidesInOrder}: an AND or an OR read as a value is a CASE where a side after the first can raise, and stays as
- * it is where none can, or where it is a test. {@code N} is a column of {@code T}; {@code 100 / N} raises where it
+ * {@link SidesInOrder}: an AND or an OR read as a value is a CASE where a side after the first can raise, each side
+ * written once, and stays as it is where none can, or where it is a test. {@code N} is a column of {@code T}; {@code 100 / N} raises where it
  * is 0.
  */
 class SidesInOrderTest {
@@ -40,22 +40,33 @@ class SidesInOrderTest {
 
     @Test
     void anAndReadAsAValueTestsTheSidesBeforeTheOneThatCanRaise() {
-        assertEquals(when(not(NOT_ZERO), FALSE, and(NOT_ZERO, RAISES)), asAValue(and(NOT_ZERO, RAISES)));
-        assertEquals(when(not(and(NOT_ZERO, SMALL)), FALSE, and(NOT_ZERO, SMALL, RAISES)),
-                asAValue(and(NOT_ZERO, SMALL, RAISES)));
-        assertEquals(when(not(NOT_ZERO), FALSE, and(NOT_ZERO, RAISES, SMALL)),
-                asAValue(and(NOT_ZERO, RAISES, SMALL)));
+        assertEquals(when(NOT_ZERO, RAISES, FALSE), asAValue(and(NOT_ZERO, RAISES)));
+        assertEquals(when(and(NOT_ZERO, SMALL), RAISES, FALSE), asAValue(and(NOT_ZERO, SMALL, RAISES)));
+        assertEquals(when(NOT_ZERO, and(RAISES, SMALL), FALSE), asAValue(and(NOT_ZERO, RAISES, SMALL)));
     }
 
     @Test
     void anOrReadAsAValueDoesToo() {
-        assertEquals(when(ZERO, TRUE, or(ZERO, RAISES)), asAValue(or(ZERO, RAISES)));
+        assertEquals(when(ZERO, TRUE, RAISES), asAValue(or(ZERO, RAISES)));
+        assertEquals(when(or(ZERO, SMALL), TRUE, RAISES), asAValue(or(ZERO, SMALL, RAISES)));
     }
 
     @Test
     void eachSideThatCanRaiseIsBehindEverySideBeforeIt() {
-        SqlExpr second = when(not(RAISES), FALSE, and(RAISES, RAISES_TOO));
-        assertEquals(when(not(NOT_ZERO), FALSE, and(NOT_ZERO, second)), asAValue(and(NOT_ZERO, RAISES, RAISES_TOO)));
+        assertEquals(when(NOT_ZERO, when(RAISES, RAISES_TOO, FALSE), FALSE),
+                asAValue(and(NOT_ZERO, RAISES, RAISES_TOO)));
+        assertEquals(when(NOT_ZERO, when(RAISES, when(SMALL, RAISES_TOO, FALSE), FALSE), FALSE),
+                asAValue(and(NOT_ZERO, RAISES, SMALL, RAISES_TOO)));
+    }
+
+    @Test
+    void everySideIsWrittenOnce() {
+        SqlExpr written = asAValue(or(and(NOT_ZERO, RAISES, SMALL, RAISES_TOO), and(ZERO, RAISES)));
+        assertEquals(when(when(NOT_ZERO, when(RAISES, when(SMALL, RAISES_TOO, FALSE), FALSE), FALSE), TRUE,
+                when(ZERO, RAISES, FALSE)), written);
+        assertEquals(2, count(written, RAISES));
+        assertEquals(1, count(written, NOT_ZERO));
+        assertEquals(1, count(written, RAISES_TOO));
     }
 
     @Test
@@ -64,24 +75,15 @@ class SidesInOrderTest {
         assertEquals(flat, asAValue(and(and(NOT_ZERO, RAISES), RAISES_TOO)));
         assertEquals(flat, asAValue(and(NOT_ZERO, and(RAISES, RAISES_TOO))));
         assertEquals(flat, asAValue(and(new SqlExpr.Group(and(NOT_ZERO, RAISES)), RAISES_TOO)));
-        // five sides, a pair at a time: every guard is written twice and the last side once
+        // five sides, a pair at a time: a CASE for each side but the last
         SqlExpr pairs = and(and(and(and(NOT_ZERO, RAISES), RAISES_TOO), RAISES), RAISES_TOO);
         assertEquals(asAValue(and(NOT_ZERO, RAISES, RAISES_TOO, RAISES, RAISES_TOO)), asAValue(pairs));
-        assertEquals(4, cases(asAValue(pairs)));
+        assertEquals(4, count(asAValue(pairs), null));
         // an OR inside an AND is a side of its own, with its own sides in order
-        SqlExpr either = when(ZERO, TRUE, or(ZERO, RAISES));
-        assertEquals(when(not(either), FALSE, and(either, RAISES_TOO)), asAValue(and(or(ZERO, RAISES), RAISES_TOO)));
+        assertEquals(when(when(ZERO, TRUE, RAISES), RAISES_TOO, FALSE), asAValue(and(or(ZERO, RAISES), RAISES_TOO)));
         // and a nested chain that no later side of can raise is the chain it was
         SqlExpr quiet = and(and(SMALL, NOT_ZERO), ZERO);
         assertEquals(quiet, asAValue(quiet));
-    }
-
-    @Test
-    void aGuardThatIsNeverNullIsWrittenOnce() {
-        SqlExpr held = Call.of(SqlFn.IS_NOT_NULL, N);
-        SqlExpr none = Call.of(SqlFn.IS_NULL, N);
-        assertEquals(when(held, RAISES, FALSE), asAValue(and(held, RAISES)));
-        assertEquals(when(none, TRUE, RAISES), asAValue(or(none, RAISES)));
     }
 
     @Test
@@ -93,7 +95,7 @@ class SidesInOrderTest {
 
     @Test
     void itIsAValueUnderANotAndAsAnArgumentAndInACasesBranch() {
-        SqlExpr written = when(not(NOT_ZERO), FALSE, and(NOT_ZERO, RAISES));
+        SqlExpr written = when(NOT_ZERO, RAISES, FALSE);
         assertEquals(not(written), asAValue(not(and(NOT_ZERO, RAISES))));
         assertEquals(Call.of(SqlFn.COALESCE, written, FALSE), asAValue(Call.of(SqlFn.COALESCE, and(NOT_ZERO, RAISES), FALSE)));
         assertEquals(branch(SMALL, written), asAValue(branch(SMALL, and(NOT_ZERO, RAISES))));
@@ -117,16 +119,17 @@ class SidesInOrderTest {
 
     @Test
     void aValueInsideATestIsWritten() {
-        SqlExpr written = when(not(NOT_ZERO), FALSE, and(NOT_ZERO, RAISES));
+        SqlExpr written = when(NOT_ZERO, RAISES, FALSE);
         assertEquals(not(written), ((SqlSelect) SidesInOrder.of(select(N).withWhere(not(and(NOT_ZERO, RAISES))))).where());
         assertEquals(and(SMALL, Call.of(SqlFn.EQUAL, written, TRUE)), ((SqlSelect) SidesInOrder.of(
                 select(N).withWhere(and(SMALL, Call.of(SqlFn.EQUAL, and(NOT_ZERO, RAISES), TRUE))))).where());
     }
 
-    private static int cases(SqlExpr e) {
+    /** How many times {@code e} holds {@code part}; how many CASEs it holds where {@code part} is null. */
+    private static int count(SqlExpr e, SqlExpr part) {
         int[] n = {0};
         LetBinding.mapExpr(e, x -> {
-            if (x instanceof SqlExpr.Case) {
+            if (part == null ? x instanceof SqlExpr.Case : x.equals(part)) {
                 n[0]++;
             }
             return null;
