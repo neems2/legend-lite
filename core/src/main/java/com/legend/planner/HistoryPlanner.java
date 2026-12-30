@@ -3062,9 +3062,10 @@ public final class HistoryPlanner {
                 more.addAll(List.of(text(IngestDefinition.RECORDED_ATTRIBUTES), new SqlExpr.Cast(text(document.text()),
                         SqlType.Scalar.JSON, SqlExpr.Reason.CARRIER)));
             }
-            if (l.from() instanceof Source.View v && (document != null || !v.feeds().isEmpty())) {
-                more.addAll(List.of(text(FeedsSay.RECORDED), FeedsSay.document(v.feeds().isEmpty() ? text(document.text())
-                        : FeedsSay.agreed(v.feeds().stream().map(this::said).toList()))));
+            if (l.from() instanceof Source.View v) {
+                SqlExpr says = !v.feeds().isEmpty() ? FeedsSay.agreed(v.feeds().stream().map(this::said).toList())
+                        : document == null ? new SqlExpr.NullLit() : text(document.text());
+                more.addAll(List.of(text(FeedsSay.RECORDED), FeedsSay.document(says)));
             }
             // a delivery's request; a refresh has none, what it lands being told by its function and what it read
             SqlExpr request = switch (asked) {

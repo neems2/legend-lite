@@ -79,8 +79,9 @@ other team's access point behind it:
 | `access_point` | its path | that one's path |
 | `direct` | empty | whether it is read by the access point itself, or by a view of its team's |
 | `number` | the sum of the last batch that changed a row of each dataset it reads and of the number of each other team's access point | the one it is of; empty where that is not known, or no refresh has read it yet |
-| `digest` | of its logic, with that of theirs | the one it is of |
+| `digest` | of its logic, with that of theirs, and of `batch_attributes` | the one it is of |
 | `refreshed_at` | its last batch | when a view read it; empty where it is read as it is asked |
+| `batch_attributes` | what the batches it is worked out from say of themselves, where all say the same (rule 4 of `2026-12-29-data-products-are-the-public-interface.md`) | empty |
 
 `<product>.refreshed` and `<product>.refreshed_from` say the same of the whole product, for people; no other team's plan reads
 them. The first build had those two alone. Two teams that read each other, with no circle between their access points, then had

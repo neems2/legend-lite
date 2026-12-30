@@ -415,7 +415,8 @@ GRANT EXECUTE ON FUNCTION trades__desk.trades_at(varchar) TO reader;   -- on Sno
 
 **A team that builds on another's product** keeps rows worked out over it as a materialized view, or shares a product of its
 own over it. For that it is given, beside each access point it reads, the view of that name and `_refreshed`, which every
-deploy makes: which state of its feeds the access point is of, and what it stands on of other teams.
+deploy makes: which state of its feeds the access point is of, what its rows say of themselves (`batch_attributes`: what the
+loads behind them said, a business date say, where they all said the same), and what it stands on of other teams.
 
 ```sql
 GRANT SELECT ON trades__desk.positions_refreshed TO reader;
