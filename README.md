@@ -421,7 +421,8 @@ read. A deploy that would close a circle of teams is refused.
 in UTC. A query asks it as `#P{trades::Desk.positions_as_of(%2026-12-01T18:00:00)}#`, `%latest` standing for now; a class with
 dates over the product asks it by itself. An access point that asks for the latest business day (`asOf(%latest)`) takes the
 day too: `positions_as_of(%2026-12-01T18:00:00, %2026-11-30)`. It is given to people separately, since it shows what was
-corrected since, and it gains a column when its access point does.
+corrected since, and it gains a column when its access point does. One that reads another team's product directly has none: ask that
+product for its past.
 
 **Check a data quality rule** over what has landed, or over any table the rule's query reads:
 

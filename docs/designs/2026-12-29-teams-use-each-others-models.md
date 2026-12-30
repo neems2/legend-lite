@@ -89,6 +89,9 @@ deploy gives no right by itself.
 - **Refused of a kept view:** another team's access point that asks for the time, for its reader or for a random value.
 - `refreshed`, `refreshed_from` and `refreshes` are names no access point may have.
 - A deploy or a refresh without the right to `refreshed` is refused by that name before anything is worked out.
+- **An access point that reads another team's directly has no past of its own** (no `_as_of` beside it), and the deploy's answer
+  says whose it is to ask for. The past of a product is given apart from its rows, so an owner may give the one and not the
+  other, and what a deploy makes should not turn on that. What a team keeps in a view of its own has its past.
 
 ## What is refused, each naming the way through
 
