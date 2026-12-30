@@ -26,7 +26,8 @@ import java.util.Objects;
  * @param asksItsReader whether its text asks who reads it, which a statement over it does not show
  * @param asKnownNow  whether its rows are those its datasets have as they are known now
  * @param periods     what its rows say of the business dates its datasets keep
- * @param days        the columns beside {@code LAKE_FROM} and {@code LAKE_THRU} that say a day of a row that shows those two
+ * @param days        the columns that say a day of a row, where it shows {@code LAKE_FROM} and {@code LAKE_THRU}: those that say
+ *                    when it starts to hold, and from {@code LAKE_THRU} on those that say when it ends
  * @param asksOneDay  whether its text asks {@code asOf(%latest)}: its second form takes a day to ask in place of that
  * @param taken       the type each of the function's parameters was made with, in their order; none for a view
  * @param values      a value for each of them
