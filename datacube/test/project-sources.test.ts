@@ -225,7 +225,13 @@ RelationalDatabaseConnection d::Db2 { store: d::Tables; type: DuckDB; specificat
     assert.match((await plannerFor(shared(''), 'd::One', { mapping: 'd::Map' }).plan(lambda([], opened.source))).sql, /FROM d__Book\.held /);
     // in two databases, the person says which; behind no product, nothing does
     const two = await read(shared('Deployment d::Two { deploys: [ d::Feed, d::Book ]; history: d::Db2; }'));
-    assert.equal((await savedQueryRead(q, 'm', two.its, on('m', two.its))).deployment, 'd::Two');
+    const page = globalThis as { document?: unknown };
+    page.document = {};
+    try {
+      assert.equal((await savedQueryRead(q, 'm', two.its, on('m', two.its))).deployment, 'd::Two');
+    } finally {
+      delete page.document;
+    }
     await assert.rejects(savedQueryRead(q, 'm', its), /the query reads the data space d::Shared, which is read on a deployment: this host reads none/);
     await assert.rejects(record(named(shelf.at('d::Shared none'), 'Held')),
       /d::Shared names no runtime for 'none', and d::Held reads no data product through d::Nowhere: nothing says where it runs/);
