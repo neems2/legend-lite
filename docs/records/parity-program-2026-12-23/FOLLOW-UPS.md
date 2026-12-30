@@ -170,12 +170,6 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
   object written over its owner's row counted as a second read of the rows (`me: $src` on `main`; every source of a
   checked fetch, the fifth review of pull request 766): it is no read now (`SharedRelations`; `mapped-checked`, `cut`,
   `rest`, `plaincut`). Records that a statement really reads twice still would; the one join the review tried did not.
-- **Raises, `main`'s, in any query:** `&&` and `||` read as a value (a column, a rule's verdict) work out both sides. A rule
-  that guards an optional property (`$this.age->isNotEmpty() && ($this.age->toOne() > 18)`, the usual way to write such a
-  rule) raises "Cannot cast a collection of size 0 to multiplicity [1]" for a record with no `age`, in a checked fetch of
-  its class straight from JSON (`mapped-checked`, `ownguardJ`); a guard before a division
-  (`($x.age != 0) && ((100 / $x.age) > 5)`) raises "Division by zero" as a column. In a filter both answer. Pure does not
-  read the right side where the left decides. The lowering's, not model to model's, with a design page of its own.
 - **Fails the fetch, where legend-engine writes a defect:** a rule that raises (a division by zero, a `toOne()` of none or
   of several). Legend-engine catches it and writes "Unable to evaluate constraint [id]: " with the error's message, or
   "data not available - check your mappings" for a value that is not there
@@ -192,6 +186,30 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
   child whose objects its owner's own record holds"). The way is a graph child that is a JSON column's object, written by
   the graph fetch itself at any depth (the last item of this list), in place of the source's own top-level case
   (`SourceTrees.ofAColumn`).
+- **Refused on H2 alone, where `main` answers without a source:** a checked fetch of a class whose line takes the one
+  element of a JSON list (`v: $src.doc.orders->toOne().item` of a JSON column, `json-column`'s `ways`, `t::C`;
+  `x: $src.orders->toOne().item` of a JSON connection's record). The source writes the whole list, which lite's H2 dialect
+  does not write yet ("a list's places over a list that is no literal reached H2"); the line alone needs one element.
+  DuckDB and SQLite answer, with the source. Found by the second look of pull request 766's last review; it goes with the
+  H2 dialect's lists. No recorded question holds it yet.
+- **A condition nested in another's guard doubles in size at each level** (found 2026-12-30 by the second look of the
+  `&&` fix's review, pull request #769). An `&&` or `||` read as a value keeps its guard's NULL by writing the guard
+  twice (`docs/designs/2026-12-30-and-or-in-order.md`), so `((((a && r1) || r2) && r3) || r4)`, each `r` able to
+  raise, writes `a` 16 times. As a column the copies are shared (compute once). In a list's lambda nothing shares them:
+  on DuckDB 4 operators are 2,461 characters (582 on `main`), 8 are 40,100, 12 are 643,000, 14 are 2.6 million and take
+  12 seconds, and 20 ran out of memory. Hand-written conditions rarely nest past a few levels; derived properties
+  that read one another can. No form of SQL's searched CASE reads a guard once and keeps its NULL (the form
+  that drops the NULL was tried and withdrawn: a NULL guard is also an object that is not there, the design page's
+  last section): the way is a CASE that reads its operand once (`CASE g WHEN TRUE THEN r WHEN FALSE THEN FALSE END`,
+  NULL where the guard is; or exact, with `ELSE NULL AND r`, the smaller side written twice), a kind the SQL data
+  does not have and that 26 files of the core would read. The size is pinned at each depth by
+  `SidesInOrderTest.aGuardThatIsItselfSuchACaseDoublesAtEachLevel`.
+- **A group's key read again beside a second condition, `main`'s** (found 2026-12-30 by the review of the `&&` fix,
+  pull request #769): a relation grouped by a condition, then filtered by that key and something more
+  (`->groupBy(~[k], …)->filter(r|$r.k->toOne() || ($r.n > 1))`), or read by an `if`. H2 answers "Column "t0.AGE" must
+  be in the GROUP BY list": it knows a key's reading only where the reading is the whole test. DuckDB does the same
+  where the key is an AND and the filter adds an `&&` (the two are written as one AND of three sides, which is no
+  reading of the key). Four questions of `sides-in-order` are on H2's floor for it.
 - A property that a line reads at a date (`$src.w(%2020-06-01).lab`) is left out of the source. What legend-engine writes
   there was not asked.
 - An object of the source with nothing read of it (a rule reads `$this.employees->size()`, the tree asks nothing below it):
