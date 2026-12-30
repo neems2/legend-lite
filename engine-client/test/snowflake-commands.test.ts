@@ -359,7 +359,7 @@ describe("a page's commands on Snowflake", () => {
     assert.equal(twice.ran(), 3);
     const always = after(100);
     await assert.rejects(runsOnSnowflake(always.on, planner).deploymentRun(model, 'feed::Keeps', command),
-      { message: 'feed::desk.trades changed while feed::Kept was refreshed, so nothing landed: refresh it again' });
+      { message: 'feed::desk.trades changed while feed::Kept was refreshed: refresh it again' });
     assert.equal(always.ran(), 6);
   });
 

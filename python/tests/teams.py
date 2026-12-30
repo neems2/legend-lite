@@ -521,7 +521,7 @@ class Teams(unittest.TestCase):
             [(f"{self.own}risk::Out.held", True, 1), (f"{self.own}desk::Out.held", False, None)],
         )
         closes = self.one("desk", "fin") + self.one("fin")
-        words = ["@desk::Out.held reads @fin::Out.held, which stands on @desk::Out.held itself"]
+        words = ["@desk::Out.held reads @fin::Out.held, which stands on @desk::Out.held"]
         self.refused(words, self.deploy, "desk", closes, "Round")
         still = ll.run_query(
             desk, f"|#P{{{self.own}desk::Out.held}}#", f"{self.own}desk::Round", **self.session("desk")

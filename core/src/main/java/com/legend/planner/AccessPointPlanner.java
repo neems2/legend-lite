@@ -393,7 +393,7 @@ public final class AccessPointPlanner {
             return planned(alone, steps);
         }
         Stream.concat(Stream.concat(made.stream().map(its -> its.text().body()).flatMap(text -> OthersRead.tried(text).stream()),
-                HistoryPlanner.readsOfOthers(ctx, deployment).stream()).distinct(), others(ctx, deployment, names).entrySet().stream()
+                HistoryPlanner.readsOfOthers(ctx, deployment).stream()).collect(Collectors.toCollection(LinkedHashSet::new)).stream(), others(ctx, deployment, names).entrySet().stream()
                         .flatMap(its -> Stream.concat(Stream.of(its.getKey().asked()), its.getValue().stream().map(its.getKey()
                                 ::closes)))).forEach(q -> asking.add(new ExecutionPlan.Check(PlanMaker.sql(q, dialect, target))));
         if (tables.undone()) {

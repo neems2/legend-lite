@@ -180,9 +180,6 @@ public enum RaiseKind {
     PRODUCT_NOT_FOUND,
     /** A statement refused with one of those codes that reads or writes something else too, which it may be about. */
     PRODUCT_AMONG_OTHERS,
-    /** A refresh of a materialized view over another team's access point that its product's own record says nothing of.
-     *  Operands: the access point, the deployment that deploys it. */
-    PRODUCT_NOT_REFRESHED,
     /** A refresh whose views read two states of another team's access point. Operands: the access point, the ingest. */
     PRODUCT_MOVED,
     /** A deploy that would have an access point stand on itself, through other teams' products. Operands: the access point,

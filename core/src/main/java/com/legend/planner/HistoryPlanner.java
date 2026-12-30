@@ -557,7 +557,7 @@ public final class HistoryPlanner {
             return List.of();
         }
         Map<OthersRead, List<String>> readers = AccessPointPlanner.others(ctx, deployment);
-        return Stream.concat(views.stream().flatMap(l -> OthersRead.tried(((Source.View) l.from()).rows()).stream()).distinct(), read
+        return Stream.concat(views.stream().flatMap(l -> OthersRead.tried(((Source.View) l.from()).rows()).stream()).collect(Collectors.toCollection(LinkedHashSet::new)).stream(), read
                 .stream().flatMap(o -> Stream.concat(Stream.of(o.asked()), readers.getOrDefault(o, List.of()).stream().map(
                         o::closes)))).toList();
     }
@@ -1796,7 +1796,7 @@ public final class HistoryPlanner {
          *  before it were, so that all of a refresh is of one state of them all. */
         final List<OthersRead> askedOf(Landing l) {
             return l.others().isEmpty() ? List.of() : Stream.concat(l.others().stream(), landings.subList(0, landings.indexOf(l))
-                    .stream().flatMap(before -> before.others().stream())).distinct().toList();
+                    .stream().flatMap(before -> before.others().stream())).collect(Collectors.toCollection(LinkedHashSet::new)).stream().toList();
         }
 
         /** The tables it needs, each once, which a deploy makes: the datasets' and the views' first, since one of those is

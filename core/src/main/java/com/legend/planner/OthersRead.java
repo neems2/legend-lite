@@ -28,11 +28,11 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.stream.Stream;
 
 /**
@@ -74,12 +74,10 @@ record OthersRead(String accessPoint, String deployment, String schema) {
         return all;
     }
 
-    /** What is asked by itself before anything is made or worked out, so that a refusal is of this alone: its row is there,
-     *  and may be read. */
+    /** What is asked by itself before anything is made or worked out, so that a refusal is of this alone: whether its state is
+     *  there, and may be read. */
     SqlSelect asked() {
-        return InSteps.select(new SqlSource.Dual(), null, List.of(InSteps.value("refused", SqlType.Scalar.VARCHAR,
-                new SqlExpr.Case(List.of(new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.IS_NULL, now("number")), raised(
-                        RaiseKind.PRODUCT_NOT_REFRESHED, accessPoint, deployment))), null, SqlExpr.Reason.RAISE))));
+        return InSteps.select(theirs(), null, List.of(InSteps.one())).withLimit(0L);
     }
 
     /** What refuses the deploy of {@code reader}, an access point that reads it, where its product says that it stands on
@@ -134,7 +132,7 @@ record OthersRead(String accessPoint, String deployment, String schema) {
                     named(j.right(), here);
                 } else if (of instanceof SqlSource.Deployed d) {
                     here.put(d.alias(), d);
-                    read.put(d, new TreeSet<>());
+                    read.put(d, new LinkedHashSet<>());
                     met.add(d);
                 }
             }
@@ -229,15 +227,12 @@ record OthersRead(String accessPoint, String deployment, String schema) {
                         InSteps.column("q", column)))));
     }
 
-    /** Why nothing lands: its product says nothing of it, so the deploy that made it is not this model's; or two views of
-     *  this refresh, one of which may stand on the other, read two states of it. */
+    /** Why nothing lands: two views of this refresh, one of which may stand on the other, were read as it was in two states. */
     Stream<SqlExpr.Case.When> refused(String ingest) {
-        SqlExpr unsaid = InSteps.and(its("q"), SqlExpr.Call.of(SqlFn.IS_NULL, InSteps.column("q", "number")));
         SqlExpr other = InSteps.and(InSteps.and(its("q"), its("p")), InSteps.or(InSteps.not(EqSame.ofThePlansOwn(InSteps.column(
                 "q", "number"), InSteps.column("p", "number"))), InSteps.not(EqSame.ofThePlansOwn(InSteps.column("q", "digest"),
                         InSteps.column("p", "digest")))));
-        return Stream.of(when(InSteps.read(READ, "q"), unsaid, RaiseKind.PRODUCT_NOT_REFRESHED, accessPoint, deployment),
-                when(InSteps.cross(InSteps.read(READ, "q"), InSteps.read(READ, "p")), other, RaiseKind.PRODUCT_MOVED,
+        return Stream.of(when(InSteps.cross(InSteps.read(READ, "q"), InSteps.read(READ, "p")), other, RaiseKind.PRODUCT_MOVED,
                         accessPoint, ingest));
     }
 
