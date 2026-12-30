@@ -35,18 +35,12 @@ class OnAnAccount(teams.Teams):
                 if houses and ("DATABASE", SAID["snowflake.database"]) in may:
                     cls.theirs = (role, houses[0])
                     return
-        raise unittest.SkipTest(
-            "the user has no second role that may use the database and a warehouse"
-        )
+        raise unittest.SkipTest("the user has no second role that may use the database and a warehouse")
 
     def setUp(self):
         super().setUp()
         self.own = f"lite_teams_{uuid.uuid4().hex[:8]}_"
-        self.schemas = {
-            "d": f"{self.own}desk_tables",
-            "r": f"{self.own}risk_tables",
-            "f": f"{self.own}fin_tables",
-        }
+        self.schemas = {"d": f"{self.own}desk_tables", "r": f"{self.own}risk_tables", "f": f"{self.own}fin_tables"}
         self.addCleanup(self.dropped)
         with contextlib.closing(opens()) as c:
             asked(c, f"CREATE SCHEMA {self.schemas['d']}")
@@ -56,14 +50,7 @@ class OnAnAccount(teams.Teams):
                 self.schemas["f"],
                 *(
                     f"{self.own}{its}"
-                    for its in (
-                        "risk__Product",
-                        "risk__Over",
-                        "risk__Bare",
-                        "fin__Seen",
-                        "risk__Out",
-                        "fin__Out",
-                    )
+                    for its in ("risk__Product", "risk__Over", "risk__Bare", "fin__Seen", "risk__Out", "fin__Out")
                 ),
             ):
                 asked(c, f"CREATE SCHEMA {schema}")
@@ -95,15 +82,10 @@ class OnAnAccount(teams.Teams):
     def give(self, team, product, views, functions, to):
         if team != "desk":
             return
-        schema, role = (
-            f"{self.own}{product.replace('::', '__')}",
-            f'ROLE "{self.theirs[0]}"',
-        )
+        schema, role = f"{self.own}{product.replace('::', '__')}", f'ROLE "{self.theirs[0]}"'
         with contextlib.closing(opens()) as c:
             asked(c, f"GRANT USAGE ON SCHEMA {schema} TO {role}")
             for view in views:
                 asked(c, f"GRANT SELECT ON VIEW {schema}.{view} TO {role}")
             for function in functions:
-                asked(
-                    c, f"GRANT USAGE ON FUNCTION {schema}.{function}(VARCHAR) TO {role}"
-                )
+                asked(c, f"GRANT USAGE ON FUNCTION {schema}.{function}(VARCHAR) TO {role}")
