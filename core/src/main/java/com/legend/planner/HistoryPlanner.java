@@ -657,10 +657,10 @@ public final class HistoryPlanner {
                 after.get(name)));
         BiConsumer<String, Landing> place = (name, view) -> {
             placed.add(name);
-            // what two views read of other teams is held to one state, so of those each waits for the one before it
-            follows.add(Stream.concat(Objects.requireNonNull(after.get(name)).stream().map(made::get), view.others().isEmpty()
-                    ? Stream.of() : ordered.stream().filter(l -> !l.others().isEmpty())).mapToInt(l -> ordered.indexOf(l) + 1)
-                    .max().orElse(0));
+            // one that reads another team follows every view before it: what that team has deployed since may stand on one, and
+            // what two views read of other teams is held to one state
+            follows.add(view.others().isEmpty() ? Objects.requireNonNull(after.get(name)).stream().map(made::get).mapToInt(l ->
+                    ordered.indexOf(l) + 1).max().orElse(0) : ordered.size());
             ordered.add(view);
         };
         while (placed.size() < made.size()) {
@@ -3870,9 +3870,22 @@ public final class HistoryPlanner {
                     asked = List.of();
                 }
             }
+            // the lanes that the first landings are in, by how many those are
+            int[] in = new int[landings.size() + 1];
             for (int i = 0; i < landings.size(); i++) {
-                land(landings.get(i));
-                lane(this.asked instanceof Asked.Refresh r ? r.after().get(i) : 0);
+                Landing l = landings.get(i);
+                int after = in[this.asked instanceof Asked.Refresh r ? r.after().get(i) : 0];
+                if (!l.others().isEmpty() && !shared.isEmpty()) {
+                    // what it reads of another team may stand on a view that landed before it, by that view's batch as it is
+                    // recorded: so that is recorded first
+                    recorded().forEach(this::write);
+                    shared.clear();
+                    lane(lanes.size());
+                    after = lanes.size();
+                }
+                land(l);
+                lane(after);
+                in[i + 1] = lanes.size();
             }
 
             IngestBarrier barrier = barrier();
