@@ -737,9 +737,10 @@ final class PlanRoad {
 
     private static final class Block {
         SqlSource from;
-        @com.legend.base.Nullable SqlExpr where;
+        /** The conditions, a list: one AND is written of them when the block is closed. */
+        final List<SqlExpr> where = new ArrayList<>();
         @com.legend.base.Nullable List<SqlExpr> groupBy;
-        @com.legend.base.Nullable SqlExpr having;
+        final List<SqlExpr> having = new ArrayList<>();
         Ints ids = new Ints();
 
         Block(SqlSource from) {
@@ -783,11 +784,7 @@ final class PlanRoad {
                 }
                 case Filter f -> {
                     SqlExpr e = placed.run(f.cond);
-                    if (b.groupBy != null) {
-                        b.having = b.having == null ? e : Conditions.allOf(b.having, e);
-                    } else {
-                        b.where = b.where == null ? e : Conditions.allOf(b.where, e);
-                    }
+                    (b.groupBy != null ? b.having : b.where).add(e);
                 }
                 case Compute c -> {
                     boolean name = false;
@@ -856,13 +853,13 @@ final class PlanRoad {
 
     private SqlSelect clauses(Block b) {
         SqlSelect sel = SqlSelect.starOf(b.from);
-        if (b.where != null) {
-            sel = sel.withWhere(b.where);
+        if (!b.where.isEmpty()) {
+            sel = sel.withWhere(Conditions.allOf(b.where.toArray(new SqlExpr[0])));
         }
         if (b.groupBy != null) {
             sel = sel.withGroupBy(b.groupBy);
-            if (b.having != null) {
-                sel = sel.withHaving(b.having);
+            if (!b.having.isEmpty()) {
+                sel = sel.withHaving(Conditions.allOf(b.having.toArray(new SqlExpr[0])));
             }
         }
         return sel;
@@ -935,18 +932,21 @@ final class PlanRoad {
         SqlSource.Join.Kind k = j.kind;
         boolean keeps = k == SqlSource.Join.Kind.INNER || k == SqlSource.Join.Kind.LEFT;
         Block lb = left;
-        if (lb.groupBy != null || (lb.where != null && !keeps) || (k.padsLeft() && computedLive(lb, j.at))) {
+        if (lb.groupBy != null || (!lb.where.isEmpty() && !keeps) || (k.padsLeft() && computedLive(lb, j.at))) {
             lb = isolate(lb, j.at, null);
         }
         Block rb = layout(j.right);
         boolean plain = rb.groupBy == null && !(rb.from instanceof SqlSource.Join)
-                && (rb.where == null || keeps) && !(k.padsRight() && computedLive(rb, j.at));
+                && (rb.where.isEmpty() || keeps) && !(k.padsRight() && computedLive(rb, j.at));
         if (!plain) {
             rb = isolate(rb, j.at, j.frame);
         }
         SqlExpr on = placed.run(j.on);
-        if (rb.where != null) {
-            on = Conditions.allOf(on, rb.where);
+        if (!rb.where.isEmpty()) {
+            List<SqlExpr> all = new ArrayList<>(rb.where.size() + 1);
+            all.add(on);
+            all.addAll(rb.where);
+            on = Conditions.allOf(all.toArray(new SqlExpr[0]));
         }
         if (k.padsRight()) {
             pad(rb.ids);
