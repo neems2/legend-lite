@@ -42,6 +42,8 @@ def step(t, why):
     if '::alloy::explosion::' in t: return '4','one object for each item of a list'
     if '::alloy::merge::' in t: return '4','a merge'
     if n in ('testSimpleUnionAtProperty','testLargeUnionAtProperty','testMultiLevelUnion','testDisjointUnionWithOptionalProperties'): return '4','a property led to several sets'
+    if 'asked its class, in a checked fetch' in why: return '5','a checked fetch of a record that is asked its class'
+    if 'multiple class matches' in why: return '5',"a name alone that two classes of the whole test model share (legend-engine's harness cuts the model)"
     if 'instanceOf(' in why: return '5','instanceOf'
     if 'match arm' in why or 'TypedMatchRuntime' in why: return '5','match'
     if 'removePropertiesWithNullValues' in why: return '6','removePropertiesWithNullValues'

@@ -161,11 +161,28 @@ final class SourceTrees {
         });
         TypedVariable v = one(of);
         SourceRows rows = queries.rowsOf(of);
+        if (rows instanceof SourceRows.One one && JsonSourceFrame.ofADocument(one.rows().pipeline())
+                && asksAClass(tree.nodes())) {
+            throw new Cannot("the source of an object whose record is asked its class, in a checked fetch");
+        }
         List<TypedGraphTree> nodes = new ArrayList<>(tree.nodes());
         nodes.add(TypedGraphTree.of("source", over(v, v), null, asked(reads, from).stream()
                 .map(t -> isInAColumn(rows, t.property()) ? ofAColumn(t, of) : t).toList())
                 .written(null, null, Place.SOURCE));
         return new Tree(nodes, tree.rules());
+    }
+
+    /** Whether a value of {@code nodes} asks an object its class: a source shows what its object holds as the class its
+     *  rows are read as, and nothing of a class under it. */
+    private static boolean asksAClass(List<TypedGraphTree> nodes) {
+        return nodes.stream().anyMatch(t -> t.value() != null && t.value().body().get(0).anyNode(n ->
+                n instanceof com.legend.compiler.spec.typed.TypedMatchRuntime
+                        || n instanceof com.legend.compiler.spec.typed.TypedCast c
+                                && Type.asClassType(c.target()) instanceof Type.ClassType to
+                                && !to.equals(Type.asClassType(c.source().info().type()))
+                        || n instanceof com.legend.compiler.spec.typed.TypedNativeCall c
+                                && com.legend.builtin.NativeFn.SubtypeForm.of(c.callee().id()).isPresent())
+                || asksAClass(t.children()));
     }
 
     /** Whether {@code rows}, a table's, hold what {@code property} of their objects leads to as a document in a

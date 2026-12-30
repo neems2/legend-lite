@@ -511,6 +511,27 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   on `main` too; from JSON it answers, and as columns from both.
 - **A checked fetch of a made object:** its rules, with the rules' own piece.
 
+### What is left of subtypes (step 5)
+
+The step's own list is in the plan ("Step 5"). Found with its first piece:
+
+- **A checked fetch of a record that is asked its class** is refused by name (`SourceTrees.withSource`). The source's
+  value legend-engine shows holds what the record has as its subclass; the value lite writes is the declared class's.
+  Ten of legend-engine's tests; the step's next piece.
+- **Legend-engine's test of a name alone**
+  (`alloy::simple::simpleSerializeOfOneObjectWithSubTypeNameOnlyTypeReference`) is refused: `multiple class matches`
+  for `_S_PersonB`. Its whole test model has two classes of that name under the record's class
+  (`shared::src::_S_PersonB`, `alloy::simple::objects::src::_S_PersonB`), and legend-engine's harness hands
+  legend-engine only the classes the mapping needs, where the name is one class's. Lite's corpus loads the whole
+  model. On a whole project the two answer alike (`model-to-model/step-5/answers.txt`, `bothsimple`). To pass it the
+  corpus would cut the model as that harness does.
+- **The class asked of an object held in a property, or of one handed to a function:**
+  `$src.lead->instanceOf(Sub)`, `f($src.lead)` whose body matches. Refused by name. A list kept by its class
+  (`$src.staff->filter(x|$x->instanceOf(Sub))`) and one such object handed to the subclass's set answer.
+- **A `match` over a list, and `typeName()`:** refused by name.
+- **H2:** a list of a record's objects kept by their class is the known limit of its JSON lists
+  (`lanes/h2.txt`).
+
 ## 5. Typed objects in place of JSON text
 
 The user, 2026-12-24: "we want to see if makes sense to return typed objects from the database like structs instead of

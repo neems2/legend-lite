@@ -960,6 +960,24 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **Measured:** legend-pure 5.99.0 and legend-engine 4.145.0, 2026-12-29
   (`docs/records/parity-program-2026-12-23/model-to-model/step-8/ANSWERS.md`).
 
+### 80. A JSON record's class is read where a mapping asks it (signed by the user with the model to model design, 2026-12-25; registers `json-record-type-null`, `json-record-class-read-where-asked`: the second waits for the user's word)
+- **You write** a mapping in Pure that asks its source's class, over JSON records:
+  `*Out: Pure { ~src Loc   addr: if($src->instanceOf(Street), |$src->cast(@Street).street, |'unknown') }`, with
+  records such as `{"@type": "s::Street", "street": "Main"}`.
+- **Lite answers as legend-engine's reader does.** A record is of the class its `"@type"` says, by path or by name
+  alone, and of every class above that one: a `Lane` is a `Street`. A record that says none, its own class, or a
+  class that is not under its own is of the class its connection or its property gives. A cast with no test raises
+  where the object is of another class.
+- **A `"@type"` of `null`:** legend-engine fails inside its reader. Lite reads it as no `"@type"`.
+- **A name alone that two classes under the record's class share** (`"Street"`, with `s::Street` and `o::Street`):
+  legend-engine refuses the record on reading it, whatever is asked: `multiple class matches [o::Street, s::Street]
+  for Street`. Lite refuses it in the same words where the query asks the object's class, and answers a query that
+  asks none.
+- **Refused by name, for now:** `typeName()`; a checked fetch whose record is asked its class; a `match` over a
+  list; a set whose source is a subclass of another set's.
+- **Measured:** legend-engine 4.145.0, 2026-12-30
+  (`docs/records/parity-program-2026-12-23/model-to-model/step-5/answers.txt`).
+
 ## Gaps lite has today (not differences by design)
 
 - **H2 functions lite does not write yet** are refused by name, never answered wrongly: `greatest`, `least`, `mode`,

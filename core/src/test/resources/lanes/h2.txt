@@ -1112,3 +1112,5 @@ WorkedAnswersTest#answers[#4157]	measured 2026-12-30 (a new test): mapped-made: 
 WorkedAnswersTest#answers[#4166]	measured 2026-12-30 (a new test): mapped-made: EachOwnersValueJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached 
 WorkedAnswersTest#answers[#4173]	measured 2026-12-30 (a new test): mapped-made: OwnersValueOfEachJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reach
 WorkedAnswersTest#answers[#4174]	measured 2026-12-30 (a new test): mapped-made: OwnersValueOfEachJ/cols answers !! DialectCapability: a list's places over a list that is no literal reache
+WorkedAnswersTest#answers[#4202]	measured 2026-12-30 (a new test): mapped-subtypes: B/BothByName answers !! DataError: multiple class matches [o::Street, s::Street] for Street to t::Both.
+WorkedAnswersTest#answers[#4204]	measured 2026-12-30 (a new test): mapped-subtypes: L/ListOfASubclass answers !! DialectCapability: a list's places over a list that is no literal reached 
