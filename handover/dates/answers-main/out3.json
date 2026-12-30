@@ -1,0 +1,106 @@
+{
+"table a day": [
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+"table latest day": [],
+"table range": [
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+"table every version": [
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+"table own day": "REFUSED <= compares DateTime with StrictDate: two values are equal only when they have the same type and the same value, so this comparison is a mistake -- write both sides in one type (1.0 for 1, toFloat(), toString(), an enumeration's own value)",
+"undated class, all": [
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+"undated class, a day": [
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+"undated class, latest day": [],
+"undated class, day only": "REFUSED <= compares DateTime with StrictDate: two values are equal only when they have the same type and the same value, so this comparison is a mistake -- write both sides in one type (1.0 for 1, toFloat(), toString(), an enumeration's own value)",
+"own product's class in an access point, P now": [
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+"own product's class in a materialized view, P now": "DEPLOY/REFRESH REFUSED the view V: two of its function's rows have the same ID",
+"own product's class in an access point, P past": [
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+"own product's class in a materialized view, P past": "DEPLOY/REFRESH REFUSED the view V: two of its function's rows have the same ID",
+"own product's class in an access point, B day": [
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+"own product's class in a materialized view, B day": [
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+"own product's class in an access point, B latest": [
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+"own product's class in a materialized view, B latest": [
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+"own product's class in an access point, X past": [
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+"own product's class in a materialized view, X past": [
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+"another deployment asks, P now": "REFUSED the query reads the dataset t::Held.HELD: the deployment t::Two does not load it",
+"another deployment's access point, P now": [
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+"another deployment asks, P past": "REFUSED the query reads the dataset t::Held.HELD: the deployment t::Two does not load it",
+"another deployment's access point, P past": [
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+"another deployment asks, B day": "REFUSED the query reads the dataset t::Held.HELD: the deployment t::Two does not load it",
+"another deployment's access point, B day": [
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+"another deployment asks, B latest": "REFUSED the query reads the dataset t::Held.HELD: the deployment t::Two does not load it",
+"another deployment's access point, B latest": [
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+"another deployment asks, undated": "REFUSED the query reads the dataset t::Held.HELD: the deployment t::Two does not load it",
+"another deployment's access point, undated": [
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+}

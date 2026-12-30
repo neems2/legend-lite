@@ -1,0 +1,98 @@
+{
+"nobody names it: sorted by a hidden column": [
+"ask REFUSED the query reads the data product t::Desk, which no deployment of this model deploys on the database of t::On: a product is read as it is deployed, so put it in the deploys of a deployment there, and deploy that"
+],
+"named: sorted by a hidden column": [
+"deploy t::On REFUSED the access point t::Desk.y is not deployed on DuckDB: it is sorted by QTY, which it does not show, and a view keeps no order, so nobody could ask for its rows in that one. Show it, sort after the select by what it shows, or take the sort away",
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED the access point t::Desk.y is not deployed on DuckDB: it is sorted by QTY, which it does not show, and a view keeps no order, so nobody could ask for its rows in that one. Show it, sort after the select by what it shows, or take the sort away"
+],
+"nobody names it: pivot of whatever values it meets": [
+"ask REFUSED the query reads the data product t::Desk, which no deployment of this model deploys on the database of t::On: a product is read as it is deployed, so put it in the deploys of a deployment there, and deploy that"
+],
+"named: pivot of whatever values it meets": [
+"deploy t::On REFUSED the access point t::Desk.y has columns that only its rows can name, and the deployment t::On deploys it: write the values of its pivot, as in pivot(~A, ['x', 'y'], ...), so that its columns are fixed",
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED the access point t::Desk.y has columns that only its rows can name, and the deployment t::On deploys it: write the values of its pivot, as in pivot(~A, ['x', 'y'], ...), so that its columns are fixed"
+],
+"nobody names it: two columns but for case": [
+"ask REFUSED the query reads the data product t::Desk, which no deployment of this model deploys on the database of t::On: a product is read as it is deployed, so put it in the deploys of a deployment there, and deploy that"
+],
+"named: two columns but for case": [
+"deploy t::On REFUSED the access point t::Desk.y has two columns that are one name to a database, QTY and qty, and the deployment t::On deploys it: give one of them another name",
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED the access point t::Desk.y has two columns that are one name to a database, QTY and qty, and the deployment t::On deploys it: give one of them another name"
+],
+"nobody names it: two points but for case": [
+"ask REFUSED the query reads the data product t::Desk, which no deployment of this model deploys on the database of t::On: a product is read as it is deployed, so put it in the deploys of a deployment there, and deploy that"
+],
+"named: two points but for case": [
+"deploy t::On REFUSED the access points t::Desk.y and t::Desk.Y would be deployed under one name, t__Desk.Y: a database reads a name in any case",
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED t::Desk.y (t__Desk.y) is not there as this model has it: deploy t::On first. The database says: Catalog Error: Table with name \"t__Desk.y\" does not exist because schema \"t__Desk\" does not exist. LINE 2: FROM t__Desk.y AS t0 ^^^^^^^^^^^^^^^"
+],
+"nobody names it: a function of Any reworked": [
+"ask REFUSED the query reads the data product t::Desk, which no deployment of this model deploys on the database of t::On: a product is read as it is deployed, so put it in the deploys of a deployment there, and deploy that"
+],
+"named: a function of Any reworked": [
+"deploy t::On REFUSED the access point t::Desk.y is not deployed on DuckDB: it does more with the rows of a function that says of them only Relation<Any>, and lite does not tell their columns there so far. Have that function say them, as in Relation<(ID: Integer[1])>[1]",
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED the access point t::Desk.y is not deployed on DuckDB: it does more with the rows of a function that says of them only Relation<Any>, and lite does not tell their columns there so far. Have that function say them, as in Relation<(ID: Integer[1])>[1]"
+],
+"nobody names it: another engine's": [
+"ask REFUSED the access point t::Desk.y is served on Deephaven (its target), and deployment 't::On' runs on DuckDB"
+],
+"named: another engine's": [
+"ask REFUSED the access point t::Desk.y is served on Deephaven (its target), and deployment 't::On' runs on DuckDB"
+],
+"nobody names it: a raise over a written value": [
+"ask REFUSED the query reads the data product t::Desk, which no deployment of this model deploys on the database of t::On: a product is read as it is deployed, so put it in the deploys of a deployment there, and deploy that"
+],
+"named: a raise over a written value": [
+"ask REFUSED Could not convert string '<computed>' to INT64"
+],
+"nobody names it: takes a LatestDate[1]": [
+"ask REFUSED the query reads the data product t::Desk, which no deployment of this model deploys on the database of t::On: a product is read as it is deployed, so put it in the deploys of a deployment there, and deploy that"
+],
+"nobody names it: takes a StrictTime[1]": [
+"ask REFUSED the query reads the data product t::Desk, which no deployment of this model deploys on the database of t::On: a product is read as it is deployed, so put it in the deploys of a deployment there, and deploy that"
+],
+"nobody names it: takes a Float[*]": [
+"ask REFUSED the query reads the data product t::Desk, which no deployment of this model deploys on the database of t::On: a product is read as it is deployed, so put it in the deploys of a deployment there, and deploy that"
+],
+"nobody names it: takes a Decimal[*]": [
+"ask REFUSED the query reads the data product t::Desk, which no deployment of this model deploys on the database of t::On: a product is read as it is deployed, so put it in the deploys of a deployment there, and deploy that"
+],
+"nobody names it: takes a Number[*]": [
+"ask REFUSED the query reads the data product t::Desk, which no deployment of this model deploys on the database of t::On: a product is read as it is deployed, so put it in the deploys of a deployment there, and deploy that"
+],
+"nobody names it: takes a DateTime[*]": [
+"ask REFUSED the query reads the data product t::Desk, which no deployment of this model deploys on the database of t::On: a product is read as it is deployed, so put it in the deploys of a deployment there, and deploy that"
+],
+"nobody names it: takes a Boolean[*]": [
+"ask REFUSED the query reads the data product t::Desk, which no deployment of this model deploys on the database of t::On: a product is read as it is deployed, so put it in the deploys of a deployment there, and deploy that"
+],
+"nobody names it: takes a Integer[2]": [
+"ask REFUSED the query reads the data product t::Desk, which no deployment of this model deploys on the database of t::On: a product is read as it is deployed, so put it in the deploys of a deployment there, and deploy that"
+],
+"nobody names it: takes a String[1..3]": [
+"ask REFUSED the query reads the data product t::Desk, which no deployment of this model deploys on the database of t::On: a product is read as it is deployed, so put it in the deploys of a deployment there, and deploy that"
+],
+"nobody names it: takes a Any[1]": [
+"ask REFUSED the query reads the data product t::Desk, which no deployment of this model deploys on the database of t::On: a product is read as it is deployed, so put it in the deploys of a deployment there, and deploy that"
+],
+"shown instead": [
+"ROWS ['[\"B\", 3]', '[\"C\", 2]', '[\"A\", 1]']"
+],
+"sorted by the asker": [
+"ROWS ['[\"B\"]', '[\"C\"]', '[\"A\"]']"
+],
+"pivot values written": [
+"deploy t::On REFUSED in the access point 't::Desk.y': no overload of 'meta::pure::functions::relation::pivot' matches 4 argument(s) of these shapes \u2014 candidates: [meta::pure::functions::relation::pivot/3, meta::pure::functions::relation::pivot/4]",
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED in the access point 't::Desk.y': no overload of 'meta::pure::functions::relation::pivot' matches 4 argument(s) of these shapes \u2014 candidates: [meta::pure::functions::relation::pivot/3, meta::pure::functions::relation::pivot/4]"
+],
+"function says its columns": [
+"ROWS ['[\"A\", 1]', '[\"B\", 3]']"
+]
+}

@@ -1,0 +1,22 @@
+{
+"I name theirs too, their data loaded by them: point": [
+"ROWS ['[\"B\", 3]', '[\"C\", 2]']"
+],
+"I name theirs too, their data loaded by them: view": [
+"ROWS ['[\"A\", 1]', '[\"B\", 3]', '[\"C\", 2]']"
+],
+"I name theirs and their data: point": [
+"ROWS ['[\"B\", 3]', '[\"C\", 2]']"
+],
+"I name theirs and their data: view": [
+"ROWS ['[\"A\", 1]', '[\"B\", 3]', '[\"C\", 2]']"
+],
+"I name mine alone: point": [
+"ROWS ['[\"B\", 3]', '[\"C\", 2]']"
+],
+"I name mine alone: view": [
+"deploy t::Two REFUSED the query reads the dataset t::In.T: the deployment t::Two does not load it",
+"refresh REFUSED the query reads the dataset t::In.T: the deployment t::Two does not load it",
+"ask REFUSED Catalog Error: Table with name \"w.V\" does not exist because schema \"w\" does not exist. LINE 2: FROM \"w\".\"V\" AS t0 ^^^^^^^^^^^^^"
+]
+}

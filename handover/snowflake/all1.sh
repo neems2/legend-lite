@@ -1,0 +1,6 @@
+export PATH=$PATH:/root/.local/bin; cd /home/user/step1; L=/tmp/claude-0/s/062577429011/scratchpad/logs; mkdir -p $L; rm -f $L/*; echo start > $L/done
+B="--lockfile_mode=error --jobs=3 --local_test_jobs=1 --keep_going --test_output=errors --curses=no --show_progress_rate_limit=60"
+bazel test $B //core:core_tests_compiler //core:core_tests_planner > $L/1a.log 2>&1; echo "compiler,planner $?" >> $L/done
+bazel test $B //core:guardrails //core:guardrails_edge //core:census //compatibility/test-runner:guardrails //core:update_generated_4_test //parser-equivalence:update_ratchets_test //parser-equivalence:parser_parity > $L/2guards.log 2>&1; echo "guards $?" >> $L/done
+bazel test $B //core:core_tests //core:core_tests_lanes //core:deployed_access_points_test //core:deployment_cases_test //core:history_loads_test //engine-client:deployment_cases_test //datacube:bundle_budget_test //tools/ci:shards_test //tools/guards:lanes_sorted_test //tools/format:all //core:update_generated_4_test //python:teams_test > $L/3suites.log 2>&1; echo "suites $?" >> $L/done
+bazel test $B --strategy=TestRunner=standalone "--run_under=/opt/lt/as_unprivileged.sh ubuntu" //core:deployed_access_points_postgres_test //core:history_loads_postgres_test //core:account_rights_postgres_test //python:teams_postgres_test > $L/4pg.log 2>&1; echo "postgres $?" >> $L/done

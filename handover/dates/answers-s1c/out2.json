@@ -1,0 +1,3401 @@
+{
+"out": {
+"straight | P now": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"straight | P past": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"straight | P now()": [
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)",
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)"
+],
+"straight | B latest": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"straight | B day": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"straight | B today()": [
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)",
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)"
+],
+"straight | X latest day": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"straight | X now": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"straight | X past": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"straight | B range": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"straight | P range": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]",
+"[\"CCC\", 7]"
+]
+],
+"straight | B range2": [
+"REFUSED [1:51] .allVersionsInRange(%2026-11-01,%2026-11-16) is not supported",
+"REFUSED [1:51] .allVersionsInRange(%2026-11-01,%2026-11-16) is not supported"
+],
+"straight | P range2": [
+"REFUSED [1:69] .allVersionsInRange(%2026-12-01T10:00:00,%2026-12-02T10:00:00) is not supported",
+"REFUSED [1:69] .allVersionsInRange(%2026-12-01T10:00:00,%2026-12-02T10:00:00) is not supported"
+],
+"straight | B allVersions": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"straight | P allVersions": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"straight | X allVersions": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"straight | nav p latest": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+]
+],
+"straight | nav p past": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 120]",
+"[\"x2\", 100]",
+"[\"x2\", 120]",
+"[\"x3\", 7]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 120]",
+"[\"x2\", 100]",
+"[\"x2\", 120]",
+"[\"x3\", 7]"
+]
+],
+"straight | nav b latest": [
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"straight | nav b day": [
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+]
+],
+"straight | nav b its own day": [
+[
+"[\"x1\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"straight | nav x its own day": [
+[
+"[\"x1\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"straight | nav x now": [
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"straight | nav pAllVersions": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+]
+],
+"straight | nav bAllVersions": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+]
+],
+"straight | nav filter b": [
+[
+"[\"x1\"]",
+"[\"x2\"]"
+],
+[
+"[\"x1\"]",
+"[\"x2\"]"
+]
+],
+"straight | nav exists": [
+[
+"[\"x3\"]"
+],
+[
+"[\"x3\"]"
+]
+],
+"straight | back B day": [
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]"
+]
+],
+"straight | back P now": [
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", \"x3\"]"
+],
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", \"x3\"]"
+]
+],
+"straight | B businessDate": [
+[
+"[\"AAA\", \"2026-11-12\"]",
+"[\"BBB\", \"2026-11-12\"]"
+],
+[
+"[\"AAA\", \"2026-11-12\"]",
+"[\"BBB\", \"2026-11-12\"]"
+]
+],
+"straight | P processingDate": [
+[
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"BBB\", \"2026-12-02 10:00:00\"]",
+"[\"CCC\", \"2026-12-02 10:00:00\"]"
+],
+[
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"BBB\", \"2026-12-02 10:00:00\"]",
+"[\"CCC\", \"2026-12-02 10:00:00\"]"
+]
+],
+"straight | P processingDate latest": [
+[
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]",
+"[\"CCC\", \"9999-12-31T00:00:00.0000\"]"
+],
+[
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]",
+"[\"CCC\", \"9999-12-31T00:00:00.0000\"]"
+]
+],
+"straight | B milestoning": [
+[
+"[\"AAA\", \"2026-11-01 00:00:00\"]",
+"[\"BBB\", \"2026-11-01 00:00:00\"]"
+],
+[
+"[\"AAA\", \"2026-11-01 00:00:00\"]",
+"[\"BBB\", \"2026-11-01 00:00:00\"]"
+]
+],
+"straight | P milestoning": [
+"REFUSED 'in' of 'meta::pure::milestoning::ProcessingDateMilestoning' is not read yet: its rows are a dataset's, which keeps the numbers of the batches a row came in with and stood until, LAKE_IN_ID and LAKE_OUT_ID, and no times",
+"REFUSED 'in' of 'meta::pure::milestoning::ProcessingDateMilestoning' is not read yet: its rows are a dataset's, which keeps the numbers of the batches a row came in with and stood until, LAKE_IN_ID and LAKE_OUT_ID, and no times"
+],
+"straight | B graph": [
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]"
+],
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]"
+]
+],
+"straight | P graph now": [
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":125}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":60}\"]",
+"[\"{\\\"id\\\":\\\"CCC\\\",\\\"qty\\\":7}\"]"
+],
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":125}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":60}\"]",
+"[\"{\\\"id\\\":\\\"CCC\\\",\\\"qty\\\":7}\"]"
+]
+],
+"straight | B let": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"straight | P let": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"straight | nav b range": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+]
+],
+"straight | B if-empty": [
+[
+"[1]"
+],
+[
+"[1]"
+]
+],
+"straight | B sum": [
+[
+"[111]"
+],
+[
+"[111]"
+]
+],
+"over another access point | P now": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+]
+],
+"over another access point | P past": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"over another access point | P now()": [
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)",
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)"
+],
+"over another access point | B latest": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"over another access point | B day": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"over another access point | B today()": [
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)",
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)"
+],
+"over another access point | X latest day": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"over another access point | X now": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"over another access point | X past": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"over another access point | B range": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+]
+],
+"over another access point | P range": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"over another access point | B range2": [
+"REFUSED [1:51] .allVersionsInRange(%2026-11-01,%2026-11-16) is not supported",
+"REFUSED [1:51] .allVersionsInRange(%2026-11-01,%2026-11-16) is not supported"
+],
+"over another access point | P range2": [
+"REFUSED [1:69] .allVersionsInRange(%2026-12-01T10:00:00,%2026-12-02T10:00:00) is not supported",
+"REFUSED [1:69] .allVersionsInRange(%2026-12-01T10:00:00,%2026-12-02T10:00:00) is not supported"
+],
+"over another access point | B allVersions": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+]
+],
+"over another access point | P allVersions": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+]
+],
+"over another access point | X allVersions": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+]
+],
+"over another access point | nav p latest": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"over another access point | nav p past": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 120]",
+"[\"x2\", 100]",
+"[\"x2\", 120]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 120]",
+"[\"x2\", 100]",
+"[\"x2\", 120]",
+"[\"x3\", null]"
+]
+],
+"over another access point | nav b latest": [
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"over another access point | nav b day": [
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+]
+],
+"over another access point | nav b its own day": [
+[
+"[\"x1\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"over another access point | nav x its own day": [
+[
+"[\"x1\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"over another access point | nav x now": [
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"over another access point | nav pAllVersions": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"over another access point | nav bAllVersions": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"over another access point | nav filter b": [
+[
+"[\"x1\"]",
+"[\"x2\"]"
+],
+[
+"[\"x1\"]",
+"[\"x2\"]"
+]
+],
+"over another access point | nav exists": [
+[
+"[\"x3\"]"
+],
+[
+"[\"x3\"]"
+]
+],
+"over another access point | back B day": [
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]"
+]
+],
+"over another access point | back P now": [
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]",
+"[\"BBB\", null]"
+]
+],
+"over another access point | B businessDate": [
+[
+"[\"AAA\", \"2026-11-12\"]",
+"[\"BBB\", \"2026-11-12\"]"
+],
+[
+"[\"AAA\", \"2026-11-12\"]",
+"[\"BBB\", \"2026-11-12\"]"
+]
+],
+"over another access point | P processingDate": [
+[
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"BBB\", \"2026-12-02 10:00:00\"]"
+],
+[
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"BBB\", \"2026-12-02 10:00:00\"]"
+]
+],
+"over another access point | P processingDate latest": [
+[
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]"
+],
+[
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]"
+]
+],
+"over another access point | B milestoning": [
+[
+"[\"AAA\", \"2026-11-01 00:00:00\"]",
+"[\"BBB\", \"2026-11-01 00:00:00\"]"
+],
+[
+"[\"AAA\", \"2026-11-01 00:00:00\"]",
+"[\"BBB\", \"2026-11-01 00:00:00\"]"
+]
+],
+"over another access point | P milestoning": [
+"REFUSED 'in' of 'meta::pure::milestoning::ProcessingDateMilestoning' is not read yet: its rows are a dataset's, which keeps the numbers of the batches a row came in with and stood until, LAKE_IN_ID and LAKE_OUT_ID, and no times",
+"REFUSED 'in' of 'meta::pure::milestoning::ProcessingDateMilestoning' is not read yet: its rows are a dataset's, which keeps the numbers of the batches a row came in with and stood until, LAKE_IN_ID and LAKE_OUT_ID, and no times"
+],
+"over another access point | B graph": [
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]"
+],
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]"
+]
+],
+"over another access point | P graph now": [
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":125}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":60}\"]"
+],
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":125}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":60}\"]"
+]
+],
+"over another access point | B let": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"over another access point | P let": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"over another access point | nav b range": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"over another access point | B if-empty": [
+[
+"[1]"
+],
+[
+"[1]"
+]
+],
+"over another access point | B sum": [
+[
+"[111]"
+],
+[
+"[111]"
+]
+],
+"over another, drops its days | P now": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"over another, drops its days | P past": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"over another, drops its days | P now()": [
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)",
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)"
+],
+"over another, drops its days | B latest": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"over another, drops its days | B day": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"over another, drops its days | B today()": [
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)",
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)"
+],
+"over another, drops its days | X latest day": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"over another, drops its days | X now": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"over another, drops its days | X past": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"over another, drops its days | B range": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"over another, drops its days | P range": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]",
+"[\"CCC\", 7]"
+]
+],
+"over another, drops its days | B range2": [
+"REFUSED [1:51] .allVersionsInRange(%2026-11-01,%2026-11-16) is not supported",
+"REFUSED [1:51] .allVersionsInRange(%2026-11-01,%2026-11-16) is not supported"
+],
+"over another, drops its days | P range2": [
+"REFUSED [1:69] .allVersionsInRange(%2026-12-01T10:00:00,%2026-12-02T10:00:00) is not supported",
+"REFUSED [1:69] .allVersionsInRange(%2026-12-01T10:00:00,%2026-12-02T10:00:00) is not supported"
+],
+"over another, drops its days | B allVersions": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"over another, drops its days | P allVersions": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"over another, drops its days | X allVersions": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"over another, drops its days | nav p latest": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+]
+],
+"over another, drops its days | nav p past": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 120]",
+"[\"x2\", 100]",
+"[\"x2\", 120]",
+"[\"x3\", 7]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 120]",
+"[\"x2\", 100]",
+"[\"x2\", 120]",
+"[\"x3\", 7]"
+]
+],
+"over another, drops its days | nav b latest": [
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"over another, drops its days | nav b day": [
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+]
+],
+"over another, drops its days | nav b its own day": [
+"REFUSED milestoning column 'LAKE_FROM' is not on the join target row",
+"REFUSED milestoning column 'LAKE_FROM' is not on the join target row"
+],
+"over another, drops its days | nav x its own day": [
+"REFUSED bitemporal window column 'LAKE_FROM' is not on the join row",
+"REFUSED bitemporal window column 'LAKE_FROM' is not on the join row"
+],
+"over another, drops its days | nav x now": [
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"over another, drops its days | nav pAllVersions": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+]
+],
+"over another, drops its days | nav bAllVersions": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+]
+],
+"over another, drops its days | nav filter b": [
+[
+"[\"x1\"]",
+"[\"x2\"]"
+],
+[
+"[\"x1\"]",
+"[\"x2\"]"
+]
+],
+"over another, drops its days | nav exists": [
+[
+"[\"x3\"]"
+],
+[
+"[\"x3\"]"
+]
+],
+"over another, drops its days | back B day": [
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]"
+]
+],
+"over another, drops its days | back P now": [
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", \"x3\"]"
+],
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", \"x3\"]"
+]
+],
+"over another, drops its days | B businessDate": [
+[
+"[\"AAA\", \"2026-11-12\"]",
+"[\"BBB\", \"2026-11-12\"]"
+],
+[
+"[\"AAA\", \"2026-11-12\"]",
+"[\"BBB\", \"2026-11-12\"]"
+]
+],
+"over another, drops its days | P processingDate": [
+[
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"BBB\", \"2026-12-02 10:00:00\"]",
+"[\"CCC\", \"2026-12-02 10:00:00\"]"
+],
+[
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"BBB\", \"2026-12-02 10:00:00\"]",
+"[\"CCC\", \"2026-12-02 10:00:00\"]"
+]
+],
+"over another, drops its days | P processingDate latest": [
+[
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]",
+"[\"CCC\", \"9999-12-31T00:00:00.0000\"]"
+],
+[
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]",
+"[\"CCC\", \"9999-12-31T00:00:00.0000\"]"
+]
+],
+"over another, drops its days | B milestoning": [
+"REFUSED milestone column 'LAKE_FROM' is not on the substitution row",
+"REFUSED milestone column 'LAKE_FROM' is not on the substitution row"
+],
+"over another, drops its days | P milestoning": [
+"REFUSED 'in' of 'meta::pure::milestoning::ProcessingDateMilestoning' is not read yet: its rows are a dataset's, which keeps the numbers of the batches a row came in with and stood until, LAKE_IN_ID and LAKE_OUT_ID, and no times",
+"REFUSED 'in' of 'meta::pure::milestoning::ProcessingDateMilestoning' is not read yet: its rows are a dataset's, which keeps the numbers of the batches a row came in with and stood until, LAKE_IN_ID and LAKE_OUT_ID, and no times"
+],
+"over another, drops its days | B graph": [
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]"
+],
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]"
+]
+],
+"over another, drops its days | P graph now": [
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":125}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":60}\"]",
+"[\"{\\\"id\\\":\\\"CCC\\\",\\\"qty\\\":7}\"]"
+],
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":125}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":60}\"]",
+"[\"{\\\"id\\\":\\\"CCC\\\",\\\"qty\\\":7}\"]"
+]
+],
+"over another, drops its days | B let": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"over another, drops its days | P let": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"over another, drops its days | nav b range": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+]
+],
+"over another, drops its days | B if-empty": [
+[
+"[1]"
+],
+[
+"[1]"
+]
+],
+"over another, drops its days | B sum": [
+[
+"[111]"
+],
+[
+"[111]"
+]
+],
+"a filter in the mapping's function | P now": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+]
+],
+"a filter in the mapping's function | P past": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"a filter in the mapping's function | P now()": [
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)",
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)"
+],
+"a filter in the mapping's function | B latest": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"a filter in the mapping's function | B day": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"a filter in the mapping's function | B today()": [
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)",
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)"
+],
+"a filter in the mapping's function | X latest day": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"a filter in the mapping's function | X now": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"a filter in the mapping's function | X past": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"a filter in the mapping's function | B range": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+]
+],
+"a filter in the mapping's function | P range": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"a filter in the mapping's function | B range2": [
+"REFUSED [1:51] .allVersionsInRange(%2026-11-01,%2026-11-16) is not supported",
+"REFUSED [1:51] .allVersionsInRange(%2026-11-01,%2026-11-16) is not supported"
+],
+"a filter in the mapping's function | P range2": [
+"REFUSED [1:69] .allVersionsInRange(%2026-12-01T10:00:00,%2026-12-02T10:00:00) is not supported",
+"REFUSED [1:69] .allVersionsInRange(%2026-12-01T10:00:00,%2026-12-02T10:00:00) is not supported"
+],
+"a filter in the mapping's function | B allVersions": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+]
+],
+"a filter in the mapping's function | P allVersions": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+]
+],
+"a filter in the mapping's function | X allVersions": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+]
+],
+"a filter in the mapping's function | nav p latest": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"a filter in the mapping's function | nav p past": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 120]",
+"[\"x2\", 100]",
+"[\"x2\", 120]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 120]",
+"[\"x2\", 100]",
+"[\"x2\", 120]",
+"[\"x3\", null]"
+]
+],
+"a filter in the mapping's function | nav b latest": [
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"a filter in the mapping's function | nav b day": [
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+]
+],
+"a filter in the mapping's function | nav b its own day": [
+[
+"[\"x1\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"a filter in the mapping's function | nav x its own day": [
+[
+"[\"x1\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"a filter in the mapping's function | nav x now": [
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"a filter in the mapping's function | nav pAllVersions": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"a filter in the mapping's function | nav bAllVersions": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"a filter in the mapping's function | nav filter b": [
+[
+"[\"x1\"]",
+"[\"x2\"]"
+],
+[
+"[\"x1\"]",
+"[\"x2\"]"
+]
+],
+"a filter in the mapping's function | nav exists": [
+[
+"[\"x3\"]"
+],
+[
+"[\"x3\"]"
+]
+],
+"a filter in the mapping's function | back B day": [
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]"
+]
+],
+"a filter in the mapping's function | back P now": [
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]",
+"[\"BBB\", null]"
+]
+],
+"a filter in the mapping's function | B businessDate": [
+[
+"[\"AAA\", \"2026-11-12\"]",
+"[\"BBB\", \"2026-11-12\"]"
+],
+[
+"[\"AAA\", \"2026-11-12\"]",
+"[\"BBB\", \"2026-11-12\"]"
+]
+],
+"a filter in the mapping's function | P processingDate": [
+[
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"BBB\", \"2026-12-02 10:00:00\"]"
+],
+[
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"BBB\", \"2026-12-02 10:00:00\"]"
+]
+],
+"a filter in the mapping's function | P processingDate latest": [
+[
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]"
+],
+[
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]"
+]
+],
+"a filter in the mapping's function | B milestoning": [
+[
+"[\"AAA\", \"2026-11-01 00:00:00\"]",
+"[\"BBB\", \"2026-11-01 00:00:00\"]"
+],
+[
+"[\"AAA\", \"2026-11-01 00:00:00\"]",
+"[\"BBB\", \"2026-11-01 00:00:00\"]"
+]
+],
+"a filter in the mapping's function | P milestoning": [
+"REFUSED 'in' of 'meta::pure::milestoning::ProcessingDateMilestoning' is not read yet: its rows are a dataset's, which keeps the numbers of the batches a row came in with and stood until, LAKE_IN_ID and LAKE_OUT_ID, and no times",
+"REFUSED 'in' of 'meta::pure::milestoning::ProcessingDateMilestoning' is not read yet: its rows are a dataset's, which keeps the numbers of the batches a row came in with and stood until, LAKE_IN_ID and LAKE_OUT_ID, and no times"
+],
+"a filter in the mapping's function | B graph": [
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]"
+],
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]"
+]
+],
+"a filter in the mapping's function | P graph now": [
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":125}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":60}\"]"
+],
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":125}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":60}\"]"
+]
+],
+"a filter in the mapping's function | B let": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"a filter in the mapping's function | P let": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"a filter in the mapping's function | nav b range": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"a filter in the mapping's function | B if-empty": [
+[
+"[1]"
+],
+[
+"[1]"
+]
+],
+"a filter in the mapping's function | B sum": [
+[
+"[111]"
+],
+[
+"[111]"
+]
+],
+"a date given to the access point | P now": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"a date given to the access point | P past": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"a date given to the access point | P now()": [
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)",
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)"
+],
+"a date given to the access point | B latest": [
+[],
+[]
+],
+"a date given to the access point | B day": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"a date given to the access point | B today()": [
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)",
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)"
+],
+"a date given to the access point | X latest day": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"a date given to the access point | X now": [
+[],
+[]
+],
+"a date given to the access point | X past": [
+[
+"[\"BBB\", 11]"
+],
+[
+"[\"BBB\", 11]"
+]
+],
+"a date given to the access point | B range": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"a date given to the access point | P range": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"a date given to the access point | B range2": [
+"REFUSED [1:51] .allVersionsInRange(%2026-11-01,%2026-11-16) is not supported",
+"REFUSED [1:51] .allVersionsInRange(%2026-11-01,%2026-11-16) is not supported"
+],
+"a date given to the access point | P range2": [
+"REFUSED [1:69] .allVersionsInRange(%2026-12-01T10:00:00,%2026-12-02T10:00:00) is not supported",
+"REFUSED [1:69] .allVersionsInRange(%2026-12-01T10:00:00,%2026-12-02T10:00:00) is not supported"
+],
+"a date given to the access point | B allVersions": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"a date given to the access point | P allVersions": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"a date given to the access point | X allVersions": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"a date given to the access point | nav p latest": [
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+]
+],
+"a date given to the access point | nav p past": [
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+]
+],
+"a date given to the access point | nav b latest": [
+[
+"[\"x1\", null]",
+"[\"x2\", null]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", null]",
+"[\"x2\", null]",
+"[\"x3\", null]"
+]
+],
+"a date given to the access point | nav b day": [
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+]
+],
+"a date given to the access point | nav b its own day": [
+"REFUSED milestoning column 'LAKE_FROM' is not on the join target row",
+"REFUSED milestoning column 'LAKE_FROM' is not on the join target row"
+],
+"a date given to the access point | nav x its own day": [
+"REFUSED bitemporal window column 'LAKE_FROM' is not on the join row",
+"REFUSED bitemporal window column 'LAKE_FROM' is not on the join row"
+],
+"a date given to the access point | nav x now": [
+[
+"[\"x1\", null]",
+"[\"x2\", null]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", null]",
+"[\"x2\", null]",
+"[\"x3\", null]"
+]
+],
+"a date given to the access point | nav pAllVersions": [
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+]
+],
+"a date given to the access point | nav bAllVersions": [
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+]
+],
+"a date given to the access point | nav filter b": [
+[
+"[\"x1\"]",
+"[\"x2\"]"
+],
+[
+"[\"x1\"]",
+"[\"x2\"]"
+]
+],
+"a date given to the access point | nav exists": [
+[
+"[\"x3\"]"
+],
+[
+"[\"x3\"]"
+]
+],
+"a date given to the access point | back B day": [
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]"
+]
+],
+"a date given to the access point | back P now": [
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]"
+]
+],
+"a date given to the access point | B businessDate": [
+[
+"[\"AAA\", \"2026-11-12\"]",
+"[\"BBB\", \"2026-11-12\"]"
+],
+[
+"[\"AAA\", \"2026-11-12\"]",
+"[\"BBB\", \"2026-11-12\"]"
+]
+],
+"a date given to the access point | P processingDate": [
+[
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"BBB\", \"2026-12-02 10:00:00\"]"
+],
+[
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"BBB\", \"2026-12-02 10:00:00\"]"
+]
+],
+"a date given to the access point | P processingDate latest": [
+[
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]"
+],
+[
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]"
+]
+],
+"a date given to the access point | B milestoning": [
+"REFUSED milestone column 'LAKE_FROM' is not on the substitution row",
+"REFUSED milestone column 'LAKE_FROM' is not on the substitution row"
+],
+"a date given to the access point | P milestoning": [
+"REFUSED 'in' of 'meta::pure::milestoning::ProcessingDateMilestoning' is not read yet: its rows are a dataset's, which keeps the numbers of the batches a row came in with and stood until, LAKE_IN_ID and LAKE_OUT_ID, and no times",
+"REFUSED 'in' of 'meta::pure::milestoning::ProcessingDateMilestoning' is not read yet: its rows are a dataset's, which keeps the numbers of the batches a row came in with and stood until, LAKE_IN_ID and LAKE_OUT_ID, and no times"
+],
+"a date given to the access point | B graph": [
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]"
+],
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]"
+]
+],
+"a date given to the access point | P graph now": [
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]"
+],
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]"
+]
+],
+"a date given to the access point | B let": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"a date given to the access point | P let": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"a date given to the access point | nav b range": [
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+]
+],
+"a date given to the access point | B if-empty": [
+[
+"[1]"
+],
+[
+"[1]"
+]
+],
+"a date given to the access point | B sum": [
+[
+"[111]"
+],
+[
+"[111]"
+]
+],
+"product joined to a dataset | P now": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"product joined to a dataset | P past": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"product joined to a dataset | P now()": [
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)",
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)"
+],
+"product joined to a dataset | B latest": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"product joined to a dataset | B day": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"product joined to a dataset | B today()": [
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)",
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)"
+],
+"product joined to a dataset | X latest day": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"product joined to a dataset | X now": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"product joined to a dataset | X past": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"product joined to a dataset | B range": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"product joined to a dataset | P range": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 100]",
+"[\"AAA\", 100]",
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 100]",
+"[\"AAA\", 100]",
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]",
+"[\"CCC\", 7]"
+]
+],
+"product joined to a dataset | B range2": [
+"REFUSED [1:51] .allVersionsInRange(%2026-11-01,%2026-11-16) is not supported",
+"REFUSED [1:51] .allVersionsInRange(%2026-11-01,%2026-11-16) is not supported"
+],
+"product joined to a dataset | P range2": [
+"REFUSED [1:69] .allVersionsInRange(%2026-12-01T10:00:00,%2026-12-02T10:00:00) is not supported",
+"REFUSED [1:69] .allVersionsInRange(%2026-12-01T10:00:00,%2026-12-02T10:00:00) is not supported"
+],
+"product joined to a dataset | B allVersions": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"product joined to a dataset | P allVersions": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"product joined to a dataset | X allVersions": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"product joined to a dataset | nav p latest": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+]
+],
+"product joined to a dataset | nav p past": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 120]",
+"[\"x2\", 100]",
+"[\"x2\", 120]",
+"[\"x3\", 7]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 120]",
+"[\"x2\", 100]",
+"[\"x2\", 120]",
+"[\"x3\", 7]"
+]
+],
+"product joined to a dataset | nav b latest": [
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"product joined to a dataset | nav b day": [
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+]
+],
+"product joined to a dataset | nav b its own day": [
+[
+"[\"x1\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"product joined to a dataset | nav x its own day": [
+[
+"[\"x1\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"product joined to a dataset | nav x now": [
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"product joined to a dataset | nav pAllVersions": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+]
+],
+"product joined to a dataset | nav bAllVersions": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+]
+],
+"product joined to a dataset | nav filter b": [
+[
+"[\"x1\"]",
+"[\"x2\"]"
+],
+[
+"[\"x1\"]",
+"[\"x2\"]"
+]
+],
+"product joined to a dataset | nav exists": [
+[
+"[\"x3\"]"
+],
+[
+"[\"x3\"]"
+]
+],
+"product joined to a dataset | back B day": [
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]"
+]
+],
+"product joined to a dataset | back P now": [
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", \"x3\"]"
+],
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", \"x3\"]"
+]
+],
+"product joined to a dataset | B businessDate": [
+[
+"[\"AAA\", \"2026-11-12\"]",
+"[\"BBB\", \"2026-11-12\"]"
+],
+[
+"[\"AAA\", \"2026-11-12\"]",
+"[\"BBB\", \"2026-11-12\"]"
+]
+],
+"product joined to a dataset | P processingDate": [
+[
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"BBB\", \"2026-12-02 10:00:00\"]",
+"[\"CCC\", \"2026-12-02 10:00:00\"]"
+],
+[
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"BBB\", \"2026-12-02 10:00:00\"]",
+"[\"CCC\", \"2026-12-02 10:00:00\"]"
+]
+],
+"product joined to a dataset | P processingDate latest": [
+[
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]",
+"[\"CCC\", \"9999-12-31T00:00:00.0000\"]"
+],
+[
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]",
+"[\"CCC\", \"9999-12-31T00:00:00.0000\"]"
+]
+],
+"product joined to a dataset | B milestoning": [
+[
+"[\"AAA\", \"2026-11-01 00:00:00\"]",
+"[\"BBB\", \"2026-11-01 00:00:00\"]"
+],
+[
+"[\"AAA\", \"2026-11-01 00:00:00\"]",
+"[\"BBB\", \"2026-11-01 00:00:00\"]"
+]
+],
+"product joined to a dataset | P milestoning": [
+"REFUSED 'in' of 'meta::pure::milestoning::ProcessingDateMilestoning' is not read yet: its rows are a dataset's, which keeps the numbers of the batches a row came in with and stood until, LAKE_IN_ID and LAKE_OUT_ID, and no times",
+"REFUSED 'in' of 'meta::pure::milestoning::ProcessingDateMilestoning' is not read yet: its rows are a dataset's, which keeps the numbers of the batches a row came in with and stood until, LAKE_IN_ID and LAKE_OUT_ID, and no times"
+],
+"product joined to a dataset | B graph": [
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]"
+],
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]"
+]
+],
+"product joined to a dataset | P graph now": [
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":125}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":60}\"]",
+"[\"{\\\"id\\\":\\\"CCC\\\",\\\"qty\\\":7}\"]"
+],
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":125}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":60}\"]",
+"[\"{\\\"id\\\":\\\"CCC\\\",\\\"qty\\\":7}\"]"
+]
+],
+"product joined to a dataset | B let": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"product joined to a dataset | P let": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"product joined to a dataset | nav b range": [
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+]
+],
+"product joined to a dataset | B if-empty": [
+[
+"[1]"
+],
+[
+"[1]"
+]
+],
+"product joined to a dataset | B sum": [
+[
+"[111]"
+],
+[
+"[111]"
+]
+],
+"class access point, now | P now": [
+"REFUSED a class is asked with a processing date, and what it is mapped to reads the dataset held.HELD of t::Held as of a batch, or the record of its batches: read the dataset plainly there, and the class's date says as of when",
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"class access point, now | P past": [
+"REFUSED a class is asked with a processing date, and what it is mapped to reads the dataset held.HELD of t::Held as of a batch, or the record of its batches: read the dataset plainly there, and the class's date says as of when",
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"class access point, now | P now()": [
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)",
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)"
+],
+"class access point, now | B latest": [
+"REFUSED milestone filter pushdown through TypedFrom is not supported yet",
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"class access point, now | B day": [
+"REFUSED milestone filter pushdown through TypedFrom is not supported yet",
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"class access point, now | B today()": [
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)",
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)"
+],
+"class access point, now | X latest day": [
+"REFUSED a class is asked with a processing date, and what it is mapped to reads the dataset held.HELD of t::Held as of a batch, or the record of its batches: read the dataset plainly there, and the class's date says as of when",
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"class access point, now | X now": [
+"REFUSED a class is asked with a processing date, and what it is mapped to reads the dataset held.HELD of t::Held as of a batch, or the record of its batches: read the dataset plainly there, and the class's date says as of when",
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"class access point, now | X past": [
+"REFUSED a class is asked with a processing date, and what it is mapped to reads the dataset held.HELD of t::Held as of a batch, or the record of its batches: read the dataset plainly there, and the class's date says as of when",
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"class access point, now | B range": [
+"REFUSED milestone filter pushdown through TypedFrom is not supported yet",
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"class access point, now | P range": [
+"REFUSED a class is asked with a processing date, and what it is mapped to reads the dataset held.HELD of t::Held as of a batch, or the record of its batches: read the dataset plainly there, and the class's date says as of when",
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]",
+"[\"CCC\", 7]"
+]
+],
+"class access point, now | B range2": [
+"REFUSED [1:51] .allVersionsInRange(%2026-11-01,%2026-11-16) is not supported",
+"REFUSED [1:51] .allVersionsInRange(%2026-11-01,%2026-11-16) is not supported"
+],
+"class access point, now | P range2": [
+"REFUSED [1:69] .allVersionsInRange(%2026-12-01T10:00:00,%2026-12-02T10:00:00) is not supported",
+"REFUSED [1:69] .allVersionsInRange(%2026-12-01T10:00:00,%2026-12-02T10:00:00) is not supported"
+],
+"class access point, now | B allVersions": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"class access point, now | P allVersions": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"class access point, now | X allVersions": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"class access point, now | nav p latest": [
+"REFUSED a class is asked with a processing date, and what it is mapped to reads the dataset held.HELD of t::Held as of a batch, or the record of its batches: read the dataset plainly there, and the class's date says as of when",
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+]
+],
+"class access point, now | nav p past": [
+"REFUSED a class is asked with a processing date, and what it is mapped to reads the dataset held.HELD of t::Held as of a batch, or the record of its batches: read the dataset plainly there, and the class's date says as of when",
+[
+"[\"x1\", 100]",
+"[\"x1\", 120]",
+"[\"x2\", 100]",
+"[\"x2\", 120]",
+"[\"x3\", 7]"
+]
+],
+"class access point, now | nav b latest": [
+"REFUSED milestone filter pushdown through TypedFrom is not supported yet",
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"class access point, now | nav b day": [
+"REFUSED milestone filter pushdown through TypedFrom is not supported yet",
+[
+"[\"x1\", 100]",
+"[\"x2\", 100]",
+"[\"x3\", null]"
+]
+],
+"class access point, now | nav b its own day": [
+"REFUSED milestoning column 'LAKE_FROM' is not on the join target row",
+"REFUSED milestoning column 'LAKE_FROM' is not on the join target row"
+],
+"class access point, now | nav x its own day": [
+"REFUSED a class is asked with a processing date, and what it is mapped to reads the dataset held.HELD of t::Held as of a batch, or the record of its batches: read the dataset plainly there, and the class's date says as of when",
+"REFUSED bitemporal window column 'LAKE_FROM' is not on the join row"
+],
+"class access point, now | nav x now": [
+"REFUSED a class is asked with a processing date, and what it is mapped to reads the dataset held.HELD of t::Held as of a batch, or the record of its batches: read the dataset plainly there, and the class's date says as of when",
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+]
+],
+"class access point, now | nav pAllVersions": [
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+]
+],
+"class access point, now | nav bAllVersions": [
+[
+"[\"x1\", 125]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+]
+],
+"class access point, now | nav filter b": [
+"REFUSED milestone filter pushdown through TypedFrom is not supported yet",
+[
+"[\"x1\"]",
+"[\"x2\"]"
+]
+],
+"class access point, now | nav exists": [
+"REFUSED milestone filter pushdown through TypedFrom is not supported yet",
+[
+"[\"x3\"]"
+]
+],
+"class access point, now | back B day": [
+"REFUSED milestone filter pushdown through TypedFrom is not supported yet",
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]"
+]
+],
+"class access point, now | back P now": [
+"REFUSED a class is asked with a processing date, and what it is mapped to reads the dataset held.HELD of t::Held as of a batch, or the record of its batches: read the dataset plainly there, and the class's date says as of when",
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"AAA\", \"x2\"]",
+"[\"BBB\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", \"x3\"]"
+]
+],
+"class access point, now | B businessDate": [
+"REFUSED milestone filter pushdown through TypedFrom is not supported yet",
+[
+"[\"AAA\", \"2026-11-12\"]",
+"[\"BBB\", \"2026-11-12\"]"
+]
+],
+"class access point, now | P processingDate": [
+"REFUSED a class is asked with a processing date, and what it is mapped to reads the dataset held.HELD of t::Held as of a batch, or the record of its batches: read the dataset plainly there, and the class's date says as of when",
+[
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"BBB\", \"2026-12-02 10:00:00\"]",
+"[\"CCC\", \"2026-12-02 10:00:00\"]"
+]
+],
+"class access point, now | P processingDate latest": [
+"REFUSED a class is asked with a processing date, and what it is mapped to reads the dataset held.HELD of t::Held as of a batch, or the record of its batches: read the dataset plainly there, and the class's date says as of when",
+[
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]",
+"[\"BBB\", \"9999-12-31T00:00:00.0000\"]",
+"[\"CCC\", \"9999-12-31T00:00:00.0000\"]"
+]
+],
+"class access point, now | B milestoning": [
+"REFUSED milestone filter pushdown through TypedFrom is not supported yet",
+"REFUSED milestone column 'LAKE_FROM' is not on the substitution row"
+],
+"class access point, now | P milestoning": [
+"REFUSED a class is asked with a processing date, and what it is mapped to reads the dataset held.HELD of t::Held as of a batch, or the record of its batches: read the dataset plainly there, and the class's date says as of when",
+"REFUSED 'in' of 'meta::pure::milestoning::ProcessingDateMilestoning' is not read yet: its rows are a dataset's, which keeps the numbers of the batches a row came in with and stood until, LAKE_IN_ID and LAKE_OUT_ID, and no times"
+],
+"class access point, now | B graph": [
+"REFUSED milestone filter pushdown through TypedFrom is not supported yet",
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]"
+]
+],
+"class access point, now | P graph now": [
+"REFUSED a class is asked with a processing date, and what it is mapped to reads the dataset held.HELD of t::Held as of a batch, or the record of its batches: read the dataset plainly there, and the class's date says as of when",
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":100}\"]",
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":125}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":11}\"]",
+"[\"{\\\"id\\\":\\\"BBB\\\",\\\"qty\\\":60}\"]",
+"[\"{\\\"id\\\":\\\"CCC\\\",\\\"qty\\\":7}\"]"
+]
+],
+"class access point, now | B let": [
+"REFUSED milestone filter pushdown through TypedFrom is not supported yet",
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"class access point, now | P let": [
+"REFUSED a class is asked with a processing date, and what it is mapped to reads the dataset held.HELD of t::Held as of a batch, or the record of its batches: read the dataset plainly there, and the class's date says as of when",
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"class access point, now | nav b range": [
+"REFUSED milestone filter pushdown through TypedFrom is not supported yet",
+[
+"[\"x1\", 100]",
+"[\"x1\", 125]",
+"[\"x2\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", 7]"
+]
+],
+"class access point, now | B if-empty": [
+"REFUSED milestone filter pushdown through TypedFrom is not supported yet",
+[
+"[1]"
+]
+],
+"class access point, now | B sum": [
+"REFUSED milestone filter pushdown through TypedFrom is not supported yet",
+[
+"[111]"
+]
+],
+"fills | P now": [
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+],
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"fills | P past": [
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+],
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+]
+],
+"fills | P now()": [
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)",
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)"
+],
+"fills | B latest": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"fills | B day": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"fills | B today()": [
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)",
+"REFUSED unknown function 'all' \u2014 no function of this name in the native or user catalog (unported platform function, or a misspelling)"
+],
+"fills | X latest day": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"fills | X now": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"fills | X past": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"fills | B range": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"fills | P range": [
+[
+"[\"AAA\", 8]",
+"[\"AAA\", 9]",
+"[\"BBB\", 3]",
+"[\"DDD\", 4]"
+],
+[
+"[\"AAA\", 8]",
+"[\"AAA\", 9]",
+"[\"BBB\", 3]",
+"[\"DDD\", 4]"
+]
+],
+"fills | B range2": [
+"REFUSED [1:51] .allVersionsInRange(%2026-11-01,%2026-11-16) is not supported",
+"REFUSED [1:51] .allVersionsInRange(%2026-11-01,%2026-11-16) is not supported"
+],
+"fills | P range2": [
+"REFUSED [1:69] .allVersionsInRange(%2026-12-01T10:00:00,%2026-12-02T10:00:00) is not supported",
+"REFUSED [1:69] .allVersionsInRange(%2026-12-01T10:00:00,%2026-12-02T10:00:00) is not supported"
+],
+"fills | B allVersions": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"fills | P allVersions": [
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+],
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"fills | X allVersions": [
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+],
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"fills | nav p latest": [
+[
+"[\"x1\", 9]",
+"[\"x2\", 9]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 9]",
+"[\"x2\", 9]",
+"[\"x3\", null]"
+]
+],
+"fills | nav p past": [
+[
+"[\"x1\", 9]",
+"[\"x2\", 9]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 9]",
+"[\"x2\", 9]",
+"[\"x3\", null]"
+]
+],
+"fills | nav b latest": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"fills | nav b day": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"fills | nav b its own day": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"fills | nav x its own day": [
+"REFUSED 'fill.FILL' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 'fill.FILL' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"fills | nav x now": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"fills | nav pAllVersions": [
+[
+"[\"x1\", 9]",
+"[\"x2\", 9]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 9]",
+"[\"x2\", 9]",
+"[\"x3\", null]"
+]
+],
+"fills | nav bAllVersions": [
+[
+"[\"x1\", 9]",
+"[\"x2\", 9]",
+"[\"x3\", null]"
+],
+[
+"[\"x1\", 9]",
+"[\"x2\", 9]",
+"[\"x3\", null]"
+]
+],
+"fills | nav filter b": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"fills | nav exists": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"fills | back B day": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"fills | back P now": [
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"DDD\", null]"
+],
+[
+"[\"AAA\", \"x1\"]",
+"[\"AAA\", \"x2\"]",
+"[\"DDD\", null]"
+]
+],
+"fills | B businessDate": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"fills | P processingDate": [
+[
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"DDD\", \"2026-12-02 10:00:00\"]"
+],
+[
+"[\"AAA\", \"2026-12-02 10:00:00\"]",
+"[\"DDD\", \"2026-12-02 10:00:00\"]"
+]
+],
+"fills | P processingDate latest": [
+[
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"DDD\", \"9999-12-31T00:00:00.0000\"]"
+],
+[
+"[\"AAA\", \"9999-12-31T00:00:00.0000\"]",
+"[\"DDD\", \"9999-12-31T00:00:00.0000\"]"
+]
+],
+"fills | B milestoning": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"fills | P milestoning": [
+"REFUSED 'in' of 'meta::pure::milestoning::ProcessingDateMilestoning' is not read yet: its rows are a dataset's, which keeps the numbers of the batches a row came in with and stood until, LAKE_IN_ID and LAKE_OUT_ID, and no times",
+"REFUSED 'in' of 'meta::pure::milestoning::ProcessingDateMilestoning' is not read yet: its rows are a dataset's, which keeps the numbers of the batches a row came in with and stood until, LAKE_IN_ID and LAKE_OUT_ID, and no times"
+],
+"fills | B graph": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"fills | P graph now": [
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":9}\"]",
+"[\"{\\\"id\\\":\\\"DDD\\\",\\\"qty\\\":5}\"]"
+],
+[
+"[\"{\\\"id\\\":\\\"AAA\\\",\\\"qty\\\":9}\"]",
+"[\"{\\\"id\\\":\\\"DDD\\\",\\\"qty\\\":5}\"]"
+]
+],
+"fills | B let": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"fills | P let": [
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+],
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+]
+],
+"fills | nav b range": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"fills | B if-empty": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"fills | B sum": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates"
+],
+"table | P#->latest()": [
+"REFUSED latest() keeps the rows whose LAKE_OUT_ID is 999999999: relation has no column 'LAKE_OUT_ID'",
+[]
+],
+"table | P#->asOf(day)": [
+"REFUSED asOf(...) keeps the rows that hold on a day, by LAKE_FROM and LAKE_THRU, of a dataset that keeps business dates (writeMode=BatchMilestonedBusinessTemporal): this relation has no column LAKE_OUT_ID that is Integer, but [ID, QTY, LAKE_FROM, LAKE_THRU]",
+[]
+],
+"table | P#->asOf(latest)": [
+"REFUSED asOf(...) keeps the rows that hold on a day, by LAKE_FROM and LAKE_THRU, of a dataset that keeps business dates (writeMode=BatchMilestonedBusinessTemporal): this relation has no column LAKE_OUT_ID that is Integer, but [ID, QTY, LAKE_FROM, LAKE_THRU]",
+[]
+],
+"table | P#->asOf(time)": [
+"REFUSED asOf(...) keeps the rows that hold on a day, by LAKE_FROM and LAKE_THRU, of a dataset that keeps business dates (writeMode=BatchMilestonedBusinessTemporal): this relation has no column LAKE_OUT_ID that is Integer, but [ID, QTY, LAKE_FROM, LAKE_THRU]",
+[]
+],
+"table | alt onday 11-12": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[]
+],
+"table | alt bday 11-12": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[]
+],
+"table | alt at 12-02T10": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[]
+],
+"table | alt atday": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[]
+],
+"table | alt nav own day": [
+"REFUSED in call to 'meta::pure::functions::collection::and', argument 2: expected Boolean, got DateTime",
+[]
+],
+"table | alt range": [
+"REFUSED in call to 'meta::pure::functions::collection::and', argument 2: expected Boolean, got DateTime",
+[]
+],
+"table | P now undated": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]",
+"[\"CCC\", 7]"
+],
+[]
+],
+"table | U a day": [
+"REFUSED in call to 'meta::pure::functions::collection::and', argument 2: expected Boolean, got DateTime",
+[]
+],
+"table | own filter on days": [
+"REFUSED in call to 'meta::pure::functions::collection::and', argument 2: expected Boolean, got DateTime",
+[]
+]
+}
+}

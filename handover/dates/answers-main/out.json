@@ -1,0 +1,5648 @@
+{
+"out": {
+"shows its days | t::P.all(%latest)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"shows its days | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"shows its days | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"shows its days | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"shows its days | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"shows its days | t::B.all(%latest)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"shows its days | t::B.all(%2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"shows its days | t::B.all(%2026-11-15)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+]
+],
+"shows its days | t::B.all(%2026-11-19)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"shows its days | t::B.all(%2026-10-01)": [
+[],
+[]
+],
+"shows its days | t::X.all(%latest, %latest)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"shows its days | t::X.all(%latest, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"shows its days | t::X.all(%latest, %2026-11-15)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+]
+],
+"shows its days | t::X.all(%latest, %2026-11-19)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"shows its days | t::X.all(%2026-12-02, %latest)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"shows its days | t::X.all(%2026-12-02, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"shows its days | t::X.all(%2026-12-02, %2026-11-15)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"shows its days | t::X.all(%2026-12-02, %2026-11-19)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"shows its days | t::X.all(%2026-12-02T10:00:00, %latest)": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"shows its days | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"shows its days | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"shows its days | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"drops its days | t::P.all(%latest)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"drops its days | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"drops its days | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"drops its days | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"drops its days | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"drops its days | t::B.all(%latest)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"drops its days | t::B.all(%2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"drops its days | t::B.all(%2026-11-15)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+]
+],
+"drops its days | t::B.all(%2026-11-19)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"drops its days | t::B.all(%2026-10-01)": [
+[],
+[]
+],
+"drops its days | t::X.all(%latest, %latest)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"drops its days | t::X.all(%latest, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"drops its days | t::X.all(%latest, %2026-11-15)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+]
+],
+"drops its days | t::X.all(%latest, %2026-11-19)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"drops its days | t::X.all(%2026-12-02, %latest)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"drops its days | t::X.all(%2026-12-02, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"drops its days | t::X.all(%2026-12-02, %2026-11-15)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"drops its days | t::X.all(%2026-12-02, %2026-11-19)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"drops its days | t::X.all(%2026-12-02T10:00:00, %latest)": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"drops its days | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"drops its days | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"drops its days | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"filter, shows | t::P.all(%latest)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+]
+],
+"filter, shows | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"filter, shows | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"filter, shows | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"filter, shows | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+]
+],
+"filter, shows | t::B.all(%latest)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"filter, shows | t::B.all(%2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"filter, shows | t::B.all(%2026-11-15)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+]
+],
+"filter, shows | t::B.all(%2026-11-19)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"filter, shows | t::B.all(%2026-10-01)": [
+[],
+[]
+],
+"filter, shows | t::X.all(%latest, %latest)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"filter, shows | t::X.all(%latest, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"filter, shows | t::X.all(%latest, %2026-11-15)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+]
+],
+"filter, shows | t::X.all(%latest, %2026-11-19)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"filter, shows | t::X.all(%2026-12-02, %latest)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"filter, shows | t::X.all(%2026-12-02, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"filter, shows | t::X.all(%2026-12-02, %2026-11-15)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"filter, shows | t::X.all(%2026-12-02, %2026-11-19)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"filter, shows | t::X.all(%2026-12-02T10:00:00, %latest)": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"filter, shows | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"filter, shows | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"filter, shows | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"filter, drops | t::P.all(%latest)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+]
+],
+"filter, drops | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"filter, drops | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"filter, drops | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"filter, drops | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]"
+]
+],
+"filter, drops | t::B.all(%latest)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"filter, drops | t::B.all(%2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"filter, drops | t::B.all(%2026-11-15)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+]
+],
+"filter, drops | t::B.all(%2026-11-19)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"filter, drops | t::B.all(%2026-10-01)": [
+[],
+[]
+],
+"filter, drops | t::X.all(%latest, %latest)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"filter, drops | t::X.all(%latest, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"filter, drops | t::X.all(%latest, %2026-11-15)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+]
+],
+"filter, drops | t::X.all(%latest, %2026-11-19)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"filter, drops | t::X.all(%2026-12-02, %latest)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"filter, drops | t::X.all(%2026-12-02, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"filter, drops | t::X.all(%2026-12-02, %2026-11-15)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"filter, drops | t::X.all(%2026-12-02, %2026-11-19)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"filter, drops | t::X.all(%2026-12-02T10:00:00, %latest)": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"filter, drops | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"filter, drops | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"filter, drops | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"worked out, shows | t::P.all(%latest)": [
+[
+"[\"AAA\", 200]",
+"[\"AAA\", 250]",
+"[\"BBB\", 120]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+],
+[
+"[\"AAA\", 200]",
+"[\"AAA\", 250]",
+"[\"BBB\", 120]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+]
+],
+"worked out, shows | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+],
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+]
+],
+"worked out, shows | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 200]",
+"[\"AAA\", 240]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+],
+[
+"[\"AAA\", 200]",
+"[\"AAA\", 240]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+]
+],
+"worked out, shows | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"worked out, shows | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 200]",
+"[\"AAA\", 250]",
+"[\"BBB\", 120]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+],
+[
+"[\"AAA\", 200]",
+"[\"AAA\", 250]",
+"[\"BBB\", 120]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+]
+],
+"worked out, shows | t::B.all(%latest)": [
+[
+"[\"AAA\", 250]",
+"[\"BBB\", 120]"
+],
+[
+"[\"AAA\", 250]",
+"[\"BBB\", 120]"
+]
+],
+"worked out, shows | t::B.all(%2026-11-12)": [
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]"
+],
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]"
+]
+],
+"worked out, shows | t::B.all(%2026-11-15)": [
+[
+"[\"AAA\", 250]",
+"[\"BBB\", 22]"
+],
+[
+"[\"AAA\", 250]",
+"[\"BBB\", 22]"
+]
+],
+"worked out, shows | t::B.all(%2026-11-19)": [
+[
+"[\"AAA\", 250]",
+"[\"BBB\", 120]"
+],
+[
+"[\"AAA\", 250]",
+"[\"BBB\", 120]"
+]
+],
+"worked out, shows | t::B.all(%2026-10-01)": [
+[],
+[]
+],
+"worked out, shows | t::X.all(%latest, %latest)": [
+[
+"[\"AAA\", 250]",
+"[\"BBB\", 120]"
+],
+[
+"[\"AAA\", 250]",
+"[\"BBB\", 120]"
+]
+],
+"worked out, shows | t::X.all(%latest, %2026-11-12)": [
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]"
+],
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]"
+]
+],
+"worked out, shows | t::X.all(%latest, %2026-11-15)": [
+[
+"[\"AAA\", 250]",
+"[\"BBB\", 22]"
+],
+[
+"[\"AAA\", 250]",
+"[\"BBB\", 22]"
+]
+],
+"worked out, shows | t::X.all(%latest, %2026-11-19)": [
+[
+"[\"AAA\", 250]",
+"[\"BBB\", 120]"
+],
+[
+"[\"AAA\", 250]",
+"[\"BBB\", 120]"
+]
+],
+"worked out, shows | t::X.all(%2026-12-02, %latest)": [
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+],
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+]
+],
+"worked out, shows | t::X.all(%2026-12-02, %2026-11-12)": [
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+],
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+]
+],
+"worked out, shows | t::X.all(%2026-12-02, %2026-11-15)": [
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+],
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+]
+],
+"worked out, shows | t::X.all(%2026-12-02, %2026-11-19)": [
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+],
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+]
+],
+"worked out, shows | t::X.all(%2026-12-02T10:00:00, %latest)": [
+[
+"[\"AAA\", 240]",
+"[\"BBB\", 22]"
+],
+[
+"[\"AAA\", 240]",
+"[\"BBB\", 22]"
+]
+],
+"worked out, shows | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]"
+],
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]"
+]
+],
+"worked out, shows | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+[
+"[\"AAA\", 240]",
+"[\"BBB\", 22]"
+],
+[
+"[\"AAA\", 240]",
+"[\"BBB\", 22]"
+]
+],
+"worked out, shows | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+[
+"[\"AAA\", 240]",
+"[\"BBB\", 22]"
+],
+[
+"[\"AAA\", 240]",
+"[\"BBB\", 22]"
+]
+],
+"worked out, drops | t::P.all(%latest)": [
+[
+"[\"AAA\", 200]",
+"[\"AAA\", 250]",
+"[\"BBB\", 120]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+],
+[
+"[\"AAA\", 200]",
+"[\"AAA\", 250]",
+"[\"BBB\", 120]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+]
+],
+"worked out, drops | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+],
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+]
+],
+"worked out, drops | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 200]",
+"[\"AAA\", 240]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+],
+[
+"[\"AAA\", 200]",
+"[\"AAA\", 240]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+]
+],
+"worked out, drops | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"worked out, drops | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 200]",
+"[\"AAA\", 250]",
+"[\"BBB\", 120]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+],
+[
+"[\"AAA\", 200]",
+"[\"AAA\", 250]",
+"[\"BBB\", 120]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+]
+],
+"worked out, drops | t::B.all(%latest)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 250]",
+"[\"BBB\", 120]"
+]
+],
+"worked out, drops | t::B.all(%2026-11-12)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]"
+]
+],
+"worked out, drops | t::B.all(%2026-11-15)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 250]",
+"[\"BBB\", 22]"
+]
+],
+"worked out, drops | t::B.all(%2026-11-19)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 250]",
+"[\"BBB\", 120]"
+]
+],
+"worked out, drops | t::B.all(%2026-10-01)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[]
+],
+"worked out, drops | t::X.all(%latest, %latest)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 250]",
+"[\"BBB\", 120]"
+]
+],
+"worked out, drops | t::X.all(%latest, %2026-11-12)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]"
+]
+],
+"worked out, drops | t::X.all(%latest, %2026-11-15)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 250]",
+"[\"BBB\", 22]"
+]
+],
+"worked out, drops | t::X.all(%latest, %2026-11-19)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 250]",
+"[\"BBB\", 120]"
+]
+],
+"worked out, drops | t::X.all(%2026-12-02, %latest)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+]
+],
+"worked out, drops | t::X.all(%2026-12-02, %2026-11-12)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+]
+],
+"worked out, drops | t::X.all(%2026-12-02, %2026-11-15)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+]
+],
+"worked out, drops | t::X.all(%2026-12-02, %2026-11-19)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]",
+"[\"CCC\", 14]"
+]
+],
+"worked out, drops | t::X.all(%2026-12-02T10:00:00, %latest)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 240]",
+"[\"BBB\", 22]"
+]
+],
+"worked out, drops | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 200]",
+"[\"BBB\", 22]"
+]
+],
+"worked out, drops | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 240]",
+"[\"BBB\", 22]"
+]
+],
+"worked out, drops | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 240]",
+"[\"BBB\", 22]"
+]
+],
+"sum by id | t::P.all(%latest)": [
+[
+"[\"AAA\", 225]",
+"[\"BBB\", 71]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 225]",
+"[\"BBB\", 71]",
+"[\"CCC\", 7]"
+]
+],
+"sum by id | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"sum by id | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 220]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 220]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"sum by id | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"sum by id | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 225]",
+"[\"BBB\", 71]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 225]",
+"[\"BBB\", 71]",
+"[\"CCC\", 7]"
+]
+],
+"sum by id | t::B.all(%latest)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"sum by id | t::B.all(%2026-11-12)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"sum by id | t::B.all(%2026-11-15)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+]
+],
+"sum by id | t::B.all(%2026-11-19)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"sum by id | t::B.all(%2026-10-01)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[]
+],
+"sum by id | t::X.all(%latest, %latest)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"sum by id | t::X.all(%latest, %2026-11-12)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"sum by id | t::X.all(%latest, %2026-11-15)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+]
+],
+"sum by id | t::X.all(%latest, %2026-11-19)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"sum by id | t::X.all(%2026-12-02, %latest)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"sum by id | t::X.all(%2026-12-02, %2026-11-12)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"sum by id | t::X.all(%2026-12-02, %2026-11-15)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"sum by id | t::X.all(%2026-12-02, %2026-11-19)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"sum by id | t::X.all(%2026-12-02T10:00:00, %latest)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"sum by id | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"sum by id | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"sum by id | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"count of all | t::P.all(%latest)": [
+[
+"[\"all\", 5]"
+],
+[
+"[\"all\", 5]"
+]
+],
+"count of all | t::P.all(%2026-12-02)": [
+[
+"[\"all\", 3]"
+],
+[
+"[\"all\", 3]"
+]
+],
+"count of all | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"all\", 4]"
+],
+[
+"[\"all\", 4]"
+]
+],
+"count of all | t::P.all(%2026-11-01)": [
+[
+"[\"all\", 0]"
+],
+[
+"[\"all\", 0]"
+]
+],
+"count of all | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"all\", 5]"
+],
+[
+"[\"all\", 5]"
+]
+],
+"count of all | t::B.all(%latest)": [
+[
+"[\"all\", 2]"
+],
+[
+"[\"all\", 2]"
+]
+],
+"count of all | t::B.all(%2026-11-12)": [
+[
+"[\"all\", 2]"
+],
+[
+"[\"all\", 2]"
+]
+],
+"count of all | t::B.all(%2026-11-15)": [
+[
+"[\"all\", 2]"
+],
+[
+"[\"all\", 2]"
+]
+],
+"count of all | t::B.all(%2026-11-19)": [
+[
+"[\"all\", 2]"
+],
+[
+"[\"all\", 2]"
+]
+],
+"count of all | t::B.all(%2026-10-01)": [
+[
+"[\"all\", 0]"
+],
+[
+"[\"all\", 0]"
+]
+],
+"count of all | t::X.all(%latest, %latest)": [
+[
+"[\"all\", 2]"
+],
+[
+"[\"all\", 2]"
+]
+],
+"count of all | t::X.all(%latest, %2026-11-12)": [
+[
+"[\"all\", 2]"
+],
+[
+"[\"all\", 2]"
+]
+],
+"count of all | t::X.all(%latest, %2026-11-15)": [
+[
+"[\"all\", 2]"
+],
+[
+"[\"all\", 2]"
+]
+],
+"count of all | t::X.all(%latest, %2026-11-19)": [
+[
+"[\"all\", 2]"
+],
+[
+"[\"all\", 2]"
+]
+],
+"count of all | t::X.all(%2026-12-02, %latest)": [
+[
+"[\"all\", 3]"
+],
+[
+"[\"all\", 3]"
+]
+],
+"count of all | t::X.all(%2026-12-02, %2026-11-12)": [
+[
+"[\"all\", 3]"
+],
+[
+"[\"all\", 3]"
+]
+],
+"count of all | t::X.all(%2026-12-02, %2026-11-15)": [
+[
+"[\"all\", 3]"
+],
+[
+"[\"all\", 3]"
+]
+],
+"count of all | t::X.all(%2026-12-02, %2026-11-19)": [
+[
+"[\"all\", 3]"
+],
+[
+"[\"all\", 3]"
+]
+],
+"count of all | t::X.all(%2026-12-02T10:00:00, %latest)": [
+[
+"[\"all\", 2]"
+],
+[
+"[\"all\", 2]"
+]
+],
+"count of all | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+[
+"[\"all\", 2]"
+],
+[
+"[\"all\", 2]"
+]
+],
+"count of all | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+[
+"[\"all\", 2]"
+],
+[
+"[\"all\", 2]"
+]
+],
+"count of all | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+[
+"[\"all\", 2]"
+],
+[
+"[\"all\", 2]"
+]
+],
+"distinct ids | t::P.all(%latest)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]",
+"[\"CCC\", 1]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]",
+"[\"CCC\", 1]"
+]
+],
+"distinct ids | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]",
+"[\"CCC\", 1]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]",
+"[\"CCC\", 1]"
+]
+],
+"distinct ids | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]",
+"[\"CCC\", 1]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]",
+"[\"CCC\", 1]"
+]
+],
+"distinct ids | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"distinct ids | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]",
+"[\"CCC\", 1]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]",
+"[\"CCC\", 1]"
+]
+],
+"distinct ids | t::B.all(%latest)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+]
+],
+"distinct ids | t::B.all(%2026-11-12)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+]
+],
+"distinct ids | t::B.all(%2026-11-15)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+]
+],
+"distinct ids | t::B.all(%2026-11-19)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+]
+],
+"distinct ids | t::B.all(%2026-10-01)": [
+[],
+[]
+],
+"distinct ids | t::X.all(%latest, %latest)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+]
+],
+"distinct ids | t::X.all(%latest, %2026-11-12)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+]
+],
+"distinct ids | t::X.all(%latest, %2026-11-15)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+]
+],
+"distinct ids | t::X.all(%latest, %2026-11-19)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+]
+],
+"distinct ids | t::X.all(%2026-12-02, %latest)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]",
+"[\"CCC\", 1]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]",
+"[\"CCC\", 1]"
+]
+],
+"distinct ids | t::X.all(%2026-12-02, %2026-11-12)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]",
+"[\"CCC\", 1]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]",
+"[\"CCC\", 1]"
+]
+],
+"distinct ids | t::X.all(%2026-12-02, %2026-11-15)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]",
+"[\"CCC\", 1]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]",
+"[\"CCC\", 1]"
+]
+],
+"distinct ids | t::X.all(%2026-12-02, %2026-11-19)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]",
+"[\"CCC\", 1]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]",
+"[\"CCC\", 1]"
+]
+],
+"distinct ids | t::X.all(%2026-12-02T10:00:00, %latest)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+]
+],
+"distinct ids | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+]
+],
+"distinct ids | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+]
+],
+"distinct ids | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 1]"
+]
+],
+"joined to costs, shows | t::P.all(%latest)": [
+[
+"[\"AAA\", 1000]",
+"[\"AAA\", 1200]",
+"[\"AAA\", 1250]",
+"[\"AAA\", 1500]",
+"[\"BBB\", 300]",
+"[\"BBB\", 360]",
+"[\"BBB\", 55]",
+"[\"BBB\", 66]"
+],
+[
+"[\"AAA\", 1000]",
+"[\"AAA\", 1200]",
+"[\"AAA\", 1250]",
+"[\"AAA\", 1500]",
+"[\"BBB\", 300]",
+"[\"BBB\", 360]",
+"[\"BBB\", 55]",
+"[\"BBB\", 66]"
+]
+],
+"joined to costs, shows | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+],
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, shows | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 1000]",
+"[\"AAA\", 1200]",
+"[\"AAA\", 1200]",
+"[\"AAA\", 1440]",
+"[\"BBB\", 55]"
+],
+[
+"[\"AAA\", 1000]",
+"[\"AAA\", 1200]",
+"[\"AAA\", 1200]",
+"[\"AAA\", 1440]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, shows | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"joined to costs, shows | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 1000]",
+"[\"AAA\", 1200]",
+"[\"AAA\", 1250]",
+"[\"AAA\", 1500]",
+"[\"BBB\", 300]",
+"[\"BBB\", 360]",
+"[\"BBB\", 55]",
+"[\"BBB\", 66]"
+],
+[
+"[\"AAA\", 1000]",
+"[\"AAA\", 1200]",
+"[\"AAA\", 1250]",
+"[\"AAA\", 1500]",
+"[\"BBB\", 300]",
+"[\"BBB\", 360]",
+"[\"BBB\", 55]",
+"[\"BBB\", 66]"
+]
+],
+"joined to costs, shows | t::B.all(%latest)": [
+[
+"[\"AAA\", 1250]",
+"[\"AAA\", 1500]",
+"[\"BBB\", 300]",
+"[\"BBB\", 360]"
+],
+[
+"[\"AAA\", 1500]",
+"[\"BBB\", 300]"
+]
+],
+"joined to costs, shows | t::B.all(%2026-11-12)": [
+[
+"[\"AAA\", 1000]",
+"[\"AAA\", 1200]",
+"[\"BBB\", 55]",
+"[\"BBB\", 66]"
+],
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, shows | t::B.all(%2026-11-15)": [
+[
+"[\"AAA\", 1250]",
+"[\"AAA\", 1500]",
+"[\"BBB\", 55]",
+"[\"BBB\", 66]"
+],
+[
+"[\"AAA\", 1250]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, shows | t::B.all(%2026-11-19)": [
+[
+"[\"AAA\", 1250]",
+"[\"AAA\", 1500]",
+"[\"BBB\", 300]",
+"[\"BBB\", 360]"
+],
+[
+"[\"AAA\", 1250]",
+"[\"BBB\", 300]"
+]
+],
+"joined to costs, shows | t::B.all(%2026-10-01)": [
+[],
+[]
+],
+"joined to costs, shows | t::X.all(%latest, %latest)": [
+[
+"[\"AAA\", 1250]",
+"[\"AAA\", 1500]",
+"[\"BBB\", 300]",
+"[\"BBB\", 360]"
+],
+[
+"[\"AAA\", 1500]",
+"[\"BBB\", 300]"
+]
+],
+"joined to costs, shows | t::X.all(%latest, %2026-11-12)": [
+[
+"[\"AAA\", 1000]",
+"[\"AAA\", 1200]",
+"[\"BBB\", 55]",
+"[\"BBB\", 66]"
+],
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, shows | t::X.all(%latest, %2026-11-15)": [
+[
+"[\"AAA\", 1250]",
+"[\"AAA\", 1500]",
+"[\"BBB\", 55]",
+"[\"BBB\", 66]"
+],
+[
+"[\"AAA\", 1250]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, shows | t::X.all(%latest, %2026-11-19)": [
+[
+"[\"AAA\", 1250]",
+"[\"AAA\", 1500]",
+"[\"BBB\", 300]",
+"[\"BBB\", 360]"
+],
+[
+"[\"AAA\", 1250]",
+"[\"BBB\", 300]"
+]
+],
+"joined to costs, shows | t::X.all(%2026-12-02, %latest)": [
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+],
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, shows | t::X.all(%2026-12-02, %2026-11-12)": [
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+],
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, shows | t::X.all(%2026-12-02, %2026-11-15)": [
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+],
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, shows | t::X.all(%2026-12-02, %2026-11-19)": [
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+],
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, shows | t::X.all(%2026-12-02T10:00:00, %latest)": [
+[
+"[\"AAA\", 1200]",
+"[\"AAA\", 1440]",
+"[\"BBB\", 55]"
+],
+[
+"[\"AAA\", 1440]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, shows | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+[
+"[\"AAA\", 1000]",
+"[\"AAA\", 1200]",
+"[\"BBB\", 55]"
+],
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, shows | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+[
+"[\"AAA\", 1200]",
+"[\"AAA\", 1440]",
+"[\"BBB\", 55]"
+],
+[
+"[\"AAA\", 1200]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, shows | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+[
+"[\"AAA\", 1200]",
+"[\"AAA\", 1440]",
+"[\"BBB\", 55]"
+],
+[
+"[\"AAA\", 1200]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, drops | t::P.all(%latest)": [
+[
+"[\"AAA\", 1000]",
+"[\"AAA\", 1200]",
+"[\"AAA\", 1250]",
+"[\"AAA\", 1500]",
+"[\"BBB\", 300]",
+"[\"BBB\", 360]",
+"[\"BBB\", 55]",
+"[\"BBB\", 66]"
+],
+[
+"[\"AAA\", 1000]",
+"[\"AAA\", 1200]",
+"[\"AAA\", 1250]",
+"[\"AAA\", 1500]",
+"[\"BBB\", 300]",
+"[\"BBB\", 360]",
+"[\"BBB\", 55]",
+"[\"BBB\", 66]"
+]
+],
+"joined to costs, drops | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+],
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, drops | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 1000]",
+"[\"AAA\", 1200]",
+"[\"AAA\", 1200]",
+"[\"AAA\", 1440]",
+"[\"BBB\", 55]"
+],
+[
+"[\"AAA\", 1000]",
+"[\"AAA\", 1200]",
+"[\"AAA\", 1200]",
+"[\"AAA\", 1440]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, drops | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"joined to costs, drops | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 1000]",
+"[\"AAA\", 1200]",
+"[\"AAA\", 1250]",
+"[\"AAA\", 1500]",
+"[\"BBB\", 300]",
+"[\"BBB\", 360]",
+"[\"BBB\", 55]",
+"[\"BBB\", 66]"
+],
+[
+"[\"AAA\", 1000]",
+"[\"AAA\", 1200]",
+"[\"AAA\", 1250]",
+"[\"AAA\", 1500]",
+"[\"BBB\", 300]",
+"[\"BBB\", 360]",
+"[\"BBB\", 55]",
+"[\"BBB\", 66]"
+]
+],
+"joined to costs, drops | t::B.all(%latest)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 1500]",
+"[\"BBB\", 300]"
+]
+],
+"joined to costs, drops | t::B.all(%2026-11-12)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, drops | t::B.all(%2026-11-15)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 1250]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, drops | t::B.all(%2026-11-19)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 1250]",
+"[\"BBB\", 300]"
+]
+],
+"joined to costs, drops | t::B.all(%2026-10-01)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[]
+],
+"joined to costs, drops | t::X.all(%latest, %latest)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 1500]",
+"[\"BBB\", 300]"
+]
+],
+"joined to costs, drops | t::X.all(%latest, %2026-11-12)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, drops | t::X.all(%latest, %2026-11-15)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 1250]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, drops | t::X.all(%latest, %2026-11-19)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 1250]",
+"[\"BBB\", 300]"
+]
+],
+"joined to costs, drops | t::X.all(%2026-12-02, %latest)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, drops | t::X.all(%2026-12-02, %2026-11-12)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, drops | t::X.all(%2026-12-02, %2026-11-15)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, drops | t::X.all(%2026-12-02, %2026-11-19)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, drops | t::X.all(%2026-12-02T10:00:00, %latest)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 1440]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, drops | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 1000]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, drops | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 1200]",
+"[\"BBB\", 55]"
+]
+],
+"joined to costs, drops | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+"REFUSED milestone filter pushdown through TypedRename is not supported yet",
+[
+"[\"AAA\", 1200]",
+"[\"BBB\", 55]"
+]
+],
+"left joined to fills, shows | t::P.all(%latest)": [
+[
+"[\"AAA\", 9]",
+"[\"AAA\", 9]",
+"[\"BBB\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+],
+[
+"[\"AAA\", 9]",
+"[\"AAA\", 9]",
+"[\"BBB\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+]
+],
+"left joined to fills, shows | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]",
+"[\"CCC\", null]"
+],
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]",
+"[\"CCC\", null]"
+]
+],
+"left joined to fills, shows | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 9]",
+"[\"AAA\", 9]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+],
+[
+"[\"AAA\", 9]",
+"[\"AAA\", 9]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+]
+],
+"left joined to fills, shows | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"left joined to fills, shows | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 9]",
+"[\"AAA\", 9]",
+"[\"BBB\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+],
+[
+"[\"AAA\", 9]",
+"[\"AAA\", 9]",
+"[\"BBB\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+]
+],
+"left joined to fills, shows | t::B.all(%latest)": [
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+]
+],
+"left joined to fills, shows | t::B.all(%2026-11-12)": [
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+]
+],
+"left joined to fills, shows | t::B.all(%2026-11-15)": [
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+]
+],
+"left joined to fills, shows | t::B.all(%2026-11-19)": [
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+]
+],
+"left joined to fills, shows | t::B.all(%2026-10-01)": [
+[],
+[]
+],
+"left joined to fills, shows | t::X.all(%latest, %latest)": [
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+]
+],
+"left joined to fills, shows | t::X.all(%latest, %2026-11-12)": [
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+]
+],
+"left joined to fills, shows | t::X.all(%latest, %2026-11-15)": [
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+]
+],
+"left joined to fills, shows | t::X.all(%latest, %2026-11-19)": [
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+]
+],
+"left joined to fills, shows | t::X.all(%2026-12-02, %latest)": [
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]",
+"[\"CCC\", null]"
+],
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]",
+"[\"CCC\", null]"
+]
+],
+"left joined to fills, shows | t::X.all(%2026-12-02, %2026-11-12)": [
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]",
+"[\"CCC\", null]"
+],
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]",
+"[\"CCC\", null]"
+]
+],
+"left joined to fills, shows | t::X.all(%2026-12-02, %2026-11-15)": [
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]",
+"[\"CCC\", null]"
+],
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]",
+"[\"CCC\", null]"
+]
+],
+"left joined to fills, shows | t::X.all(%2026-12-02, %2026-11-19)": [
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]",
+"[\"CCC\", null]"
+],
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]",
+"[\"CCC\", null]"
+]
+],
+"left joined to fills, shows | t::X.all(%2026-12-02T10:00:00, %latest)": [
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+]
+],
+"left joined to fills, shows | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+]
+],
+"left joined to fills, shows | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+]
+],
+"left joined to fills, shows | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", 9]",
+"[\"BBB\", null]"
+]
+],
+"fills joined to held | t::P.all(%latest)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]"
+]
+],
+"fills joined to held | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"fills joined to held | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]"
+]
+],
+"fills joined to held | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"fills joined to held | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]"
+]
+],
+"fills joined to held | t::B.all(%latest)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 125]"
+]
+],
+"fills joined to held | t::B.all(%2026-11-12)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 100]"
+]
+],
+"fills joined to held | t::B.all(%2026-11-15)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 125]"
+]
+],
+"fills joined to held | t::B.all(%2026-11-19)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 125]"
+]
+],
+"fills joined to held | t::B.all(%2026-10-01)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[]
+],
+"fills joined to held | t::X.all(%latest, %latest)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 125]"
+]
+],
+"fills joined to held | t::X.all(%latest, %2026-11-12)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 100]"
+]
+],
+"fills joined to held | t::X.all(%latest, %2026-11-15)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 125]"
+]
+],
+"fills joined to held | t::X.all(%latest, %2026-11-19)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 125]"
+]
+],
+"fills joined to held | t::X.all(%2026-12-02, %latest)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"fills joined to held | t::X.all(%2026-12-02, %2026-11-12)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"fills joined to held | t::X.all(%2026-12-02, %2026-11-15)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"fills joined to held | t::X.all(%2026-12-02, %2026-11-19)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"fills joined to held | t::X.all(%2026-12-02T10:00:00, %latest)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 120]"
+]
+],
+"fills joined to held | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 100]"
+]
+],
+"fills joined to held | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 120]"
+]
+],
+"fills joined to held | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 120]"
+]
+],
+"union of two, shows | t::P.all(%latest)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"AAA\", 12]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]",
+"[\"BBB\", 6]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"AAA\", 12]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]",
+"[\"BBB\", 6]",
+"[\"CCC\", 7]"
+]
+],
+"union of two, shows | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+]
+],
+"union of two, shows | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"AAA\", 120]",
+"[\"AAA\", 12]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"AAA\", 120]",
+"[\"AAA\", 12]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+]
+],
+"union of two, shows | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"union of two, shows | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"AAA\", 12]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]",
+"[\"BBB\", 6]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"AAA\", 12]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]",
+"[\"BBB\", 6]",
+"[\"CCC\", 7]"
+]
+],
+"union of two, shows | t::B.all(%latest)": [
+[
+"[\"AAA\", 125]",
+"[\"AAA\", 12]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"AAA\", 12]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]"
+]
+],
+"union of two, shows | t::B.all(%2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+]
+],
+"union of two, shows | t::B.all(%2026-11-15)": [
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+],
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+]
+],
+"union of two, shows | t::B.all(%2026-11-19)": [
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]"
+]
+],
+"union of two, shows | t::B.all(%2026-10-01)": [
+[],
+[]
+],
+"union of two, shows | t::X.all(%latest, %latest)": [
+[
+"[\"AAA\", 125]",
+"[\"AAA\", 12]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"AAA\", 12]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]"
+]
+],
+"union of two, shows | t::X.all(%latest, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+]
+],
+"union of two, shows | t::X.all(%latest, %2026-11-15)": [
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+],
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+]
+],
+"union of two, shows | t::X.all(%latest, %2026-11-19)": [
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]"
+]
+],
+"union of two, shows | t::X.all(%2026-12-02, %latest)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+]
+],
+"union of two, shows | t::X.all(%2026-12-02, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+]
+],
+"union of two, shows | t::X.all(%2026-12-02, %2026-11-15)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+]
+],
+"union of two, shows | t::X.all(%2026-12-02, %2026-11-19)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+]
+],
+"union of two, shows | t::X.all(%2026-12-02T10:00:00, %latest)": [
+[
+"[\"AAA\", 120]",
+"[\"AAA\", 12]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+],
+[
+"[\"AAA\", 120]",
+"[\"AAA\", 12]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+]
+],
+"union of two, shows | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+]
+],
+"union of two, shows | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+],
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+]
+],
+"union of two, shows | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+],
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+]
+],
+"union of two, drops | t::P.all(%latest)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"AAA\", 12]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]",
+"[\"BBB\", 6]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"AAA\", 12]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]",
+"[\"BBB\", 6]",
+"[\"CCC\", 7]"
+]
+],
+"union of two, drops | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+]
+],
+"union of two, drops | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"AAA\", 120]",
+"[\"AAA\", 12]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"AAA\", 120]",
+"[\"AAA\", 12]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+]
+],
+"union of two, drops | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"union of two, drops | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"AAA\", 12]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]",
+"[\"BBB\", 6]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"AAA\", 12]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]",
+"[\"BBB\", 6]",
+"[\"CCC\", 7]"
+]
+],
+"union of two, drops | t::B.all(%latest)": [
+[
+"[\"AAA\", 125]",
+"[\"AAA\", 12]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"AAA\", 12]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]"
+]
+],
+"union of two, drops | t::B.all(%2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+]
+],
+"union of two, drops | t::B.all(%2026-11-15)": [
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+],
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+]
+],
+"union of two, drops | t::B.all(%2026-11-19)": [
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]"
+]
+],
+"union of two, drops | t::B.all(%2026-10-01)": [
+[],
+[]
+],
+"union of two, drops | t::X.all(%latest, %latest)": [
+[
+"[\"AAA\", 125]",
+"[\"AAA\", 12]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"AAA\", 12]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]"
+]
+],
+"union of two, drops | t::X.all(%latest, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+]
+],
+"union of two, drops | t::X.all(%latest, %2026-11-15)": [
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+],
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+]
+],
+"union of two, drops | t::X.all(%latest, %2026-11-19)": [
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 125]",
+"[\"BBB\", 5]",
+"[\"BBB\", 60]"
+]
+],
+"union of two, drops | t::X.all(%2026-12-02, %latest)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+]
+],
+"union of two, drops | t::X.all(%2026-12-02, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+]
+],
+"union of two, drops | t::X.all(%2026-12-02, %2026-11-15)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+]
+],
+"union of two, drops | t::X.all(%2026-12-02, %2026-11-19)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]",
+"[\"CCC\", 7]"
+]
+],
+"union of two, drops | t::X.all(%2026-12-02T10:00:00, %latest)": [
+[
+"[\"AAA\", 120]",
+"[\"AAA\", 12]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+],
+[
+"[\"AAA\", 120]",
+"[\"AAA\", 12]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+]
+],
+"union of two, drops | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 10]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+]
+],
+"union of two, drops | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+],
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+]
+],
+"union of two, drops | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+],
+[
+"[\"AAA\", 10]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"BBB\", 5]"
+]
+],
+"largest two | t::P.all(%latest)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]"
+]
+],
+"largest two | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"largest two | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]"
+]
+],
+"largest two | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"largest two | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]"
+]
+],
+"largest two | t::B.all(%latest)": [
+"REFUSED milestone filter pushdown through TypedLimit is not supported yet",
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"largest two | t::B.all(%2026-11-12)": [
+"REFUSED milestone filter pushdown through TypedLimit is not supported yet",
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"largest two | t::B.all(%2026-11-15)": [
+"REFUSED milestone filter pushdown through TypedLimit is not supported yet",
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+]
+],
+"largest two | t::B.all(%2026-11-19)": [
+"REFUSED milestone filter pushdown through TypedLimit is not supported yet",
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"largest two | t::B.all(%2026-10-01)": [
+"REFUSED milestone filter pushdown through TypedLimit is not supported yet",
+[]
+],
+"largest two | t::X.all(%latest, %latest)": [
+"REFUSED milestone filter pushdown through TypedLimit is not supported yet",
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"largest two | t::X.all(%latest, %2026-11-12)": [
+"REFUSED milestone filter pushdown through TypedLimit is not supported yet",
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"largest two | t::X.all(%latest, %2026-11-15)": [
+"REFUSED milestone filter pushdown through TypedLimit is not supported yet",
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+]
+],
+"largest two | t::X.all(%latest, %2026-11-19)": [
+"REFUSED milestone filter pushdown through TypedLimit is not supported yet",
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"largest two | t::X.all(%2026-12-02, %latest)": [
+"REFUSED milestone filter pushdown through TypedLimit is not supported yet",
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"largest two | t::X.all(%2026-12-02, %2026-11-12)": [
+"REFUSED milestone filter pushdown through TypedLimit is not supported yet",
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"largest two | t::X.all(%2026-12-02, %2026-11-15)": [
+"REFUSED milestone filter pushdown through TypedLimit is not supported yet",
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"largest two | t::X.all(%2026-12-02, %2026-11-19)": [
+"REFUSED milestone filter pushdown through TypedLimit is not supported yet",
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"largest two | t::X.all(%2026-12-02T10:00:00, %latest)": [
+"REFUSED milestone filter pushdown through TypedLimit is not supported yet",
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"largest two | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+"REFUSED milestone filter pushdown through TypedLimit is not supported yet",
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"largest two | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+"REFUSED milestone filter pushdown through TypedLimit is not supported yet",
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"largest two | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+"REFUSED milestone filter pushdown through TypedLimit is not supported yet",
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"rank by quantity | t::P.all(%latest)": [
+[
+"[\"AAA\", 1]",
+"[\"AAA\", 2]",
+"[\"BBB\", 3]",
+"[\"BBB\", 4]",
+"[\"CCC\", 5]"
+],
+[
+"[\"AAA\", 1]",
+"[\"AAA\", 2]",
+"[\"BBB\", 3]",
+"[\"BBB\", 4]",
+"[\"CCC\", 5]"
+]
+],
+"rank by quantity | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]",
+"[\"CCC\", 3]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]",
+"[\"CCC\", 3]"
+]
+],
+"rank by quantity | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 1]",
+"[\"AAA\", 2]",
+"[\"BBB\", 3]",
+"[\"CCC\", 4]"
+],
+[
+"[\"AAA\", 1]",
+"[\"AAA\", 2]",
+"[\"BBB\", 3]",
+"[\"CCC\", 4]"
+]
+],
+"rank by quantity | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"rank by quantity | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 1]",
+"[\"AAA\", 2]",
+"[\"BBB\", 3]",
+"[\"BBB\", 4]",
+"[\"CCC\", 5]"
+],
+[
+"[\"AAA\", 1]",
+"[\"AAA\", 2]",
+"[\"BBB\", 3]",
+"[\"BBB\", 4]",
+"[\"CCC\", 5]"
+]
+],
+"rank by quantity | t::B.all(%latest)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 3]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]"
+]
+],
+"rank by quantity | t::B.all(%2026-11-12)": [
+[
+"[\"AAA\", 2]",
+"[\"BBB\", 4]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]"
+]
+],
+"rank by quantity | t::B.all(%2026-11-15)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 4]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]"
+]
+],
+"rank by quantity | t::B.all(%2026-11-19)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 3]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]"
+]
+],
+"rank by quantity | t::B.all(%2026-10-01)": [
+[],
+[]
+],
+"rank by quantity | t::X.all(%latest, %latest)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 3]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]"
+]
+],
+"rank by quantity | t::X.all(%latest, %2026-11-12)": [
+[
+"[\"AAA\", 2]",
+"[\"BBB\", 4]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]"
+]
+],
+"rank by quantity | t::X.all(%latest, %2026-11-15)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 4]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]"
+]
+],
+"rank by quantity | t::X.all(%latest, %2026-11-19)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 3]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]"
+]
+],
+"rank by quantity | t::X.all(%2026-12-02, %latest)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]",
+"[\"CCC\", 3]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]",
+"[\"CCC\", 3]"
+]
+],
+"rank by quantity | t::X.all(%2026-12-02, %2026-11-12)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]",
+"[\"CCC\", 3]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]",
+"[\"CCC\", 3]"
+]
+],
+"rank by quantity | t::X.all(%2026-12-02, %2026-11-15)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]",
+"[\"CCC\", 3]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]",
+"[\"CCC\", 3]"
+]
+],
+"rank by quantity | t::X.all(%2026-12-02, %2026-11-19)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]",
+"[\"CCC\", 3]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]",
+"[\"CCC\", 3]"
+]
+],
+"rank by quantity | t::X.all(%2026-12-02T10:00:00, %latest)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 3]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]"
+]
+],
+"rank by quantity | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+[
+"[\"AAA\", 2]",
+"[\"BBB\", 3]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]"
+]
+],
+"rank by quantity | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 3]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]"
+]
+],
+"rank by quantity | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 3]"
+],
+[
+"[\"AAA\", 1]",
+"[\"BBB\", 2]"
+]
+],
+"before, by its days | t::P.all(%latest)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", null]",
+"[\"BBB\", 11]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", null]",
+"[\"BBB\", 11]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+]
+],
+"before, by its days | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+],
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+]
+],
+"before, by its days | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+]
+],
+"before, by its days | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"before, by its days | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", null]",
+"[\"BBB\", 11]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", null]",
+"[\"BBB\", 11]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+]
+],
+"before, by its days | t::B.all(%latest)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]"
+]
+],
+"before, by its days | t::B.all(%2026-11-12)": [
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]"
+]
+],
+"before, by its days | t::B.all(%2026-11-15)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]"
+]
+],
+"before, by its days | t::B.all(%2026-11-19)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]"
+]
+],
+"before, by its days | t::B.all(%2026-10-01)": [
+[],
+[]
+],
+"before, by its days | t::X.all(%latest, %latest)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]"
+]
+],
+"before, by its days | t::X.all(%latest, %2026-11-12)": [
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]"
+]
+],
+"before, by its days | t::X.all(%latest, %2026-11-15)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]"
+]
+],
+"before, by its days | t::X.all(%latest, %2026-11-19)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]"
+]
+],
+"before, by its days | t::X.all(%2026-12-02, %latest)": [
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+],
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+]
+],
+"before, by its days | t::X.all(%2026-12-02, %2026-11-12)": [
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+],
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+]
+],
+"before, by its days | t::X.all(%2026-12-02, %2026-11-15)": [
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+],
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+]
+],
+"before, by its days | t::X.all(%2026-12-02, %2026-11-19)": [
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+],
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]",
+"[\"CCC\", null]"
+]
+],
+"before, by its days | t::X.all(%2026-12-02T10:00:00, %latest)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]"
+]
+],
+"before, by its days | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]"
+]
+],
+"before, by its days | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]"
+]
+],
+"before, by its days | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", null]"
+],
+[
+"[\"AAA\", null]",
+"[\"BBB\", null]"
+]
+],
+"asks the latest day | t::P.all(%latest)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"asks the latest day | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"asks the latest day | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"asks the latest day | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"asks the latest day | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"asks the latest day | t::B.all(%latest)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"asks the latest day | t::B.all(%2026-11-12)": [
+[],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"asks the latest day | t::B.all(%2026-11-15)": [
+[
+"[\"AAA\", 125]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+]
+],
+"asks the latest day | t::B.all(%2026-11-19)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"asks the latest day | t::B.all(%2026-10-01)": [
+[],
+[]
+],
+"asks the latest day | t::X.all(%latest, %latest)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"asks the latest day | t::X.all(%latest, %2026-11-12)": [
+[],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"asks the latest day | t::X.all(%latest, %2026-11-15)": [
+[
+"[\"AAA\", 125]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+]
+],
+"asks the latest day | t::X.all(%latest, %2026-11-19)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"asks the latest day | t::X.all(%2026-12-02, %latest)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"asks the latest day | t::X.all(%2026-12-02, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"asks the latest day | t::X.all(%2026-12-02, %2026-11-15)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"asks the latest day | t::X.all(%2026-12-02, %2026-11-19)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"asks the latest day | t::X.all(%2026-12-02T10:00:00, %latest)": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"asks the latest day | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+[
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"asks the latest day | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"asks the latest day | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"fills | t::P.all(%latest)": [
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+],
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"fills | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]"
+],
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]"
+]
+],
+"fills | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+],
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+]
+],
+"fills | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"fills | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+],
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"fills | t::B.all(%latest)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"fills | t::B.all(%2026-11-12)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"fills | t::B.all(%2026-11-15)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"fills | t::B.all(%2026-11-19)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"fills | t::B.all(%2026-10-01)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"fills | t::X.all(%latest, %latest)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"fills | t::X.all(%latest, %2026-11-12)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"fills | t::X.all(%latest, %2026-11-15)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"fills | t::X.all(%latest, %2026-11-19)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"fills | t::X.all(%2026-12-02, %latest)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]"
+]
+],
+"fills | t::X.all(%2026-12-02, %2026-11-12)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]"
+]
+],
+"fills | t::X.all(%2026-12-02, %2026-11-15)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]"
+]
+],
+"fills | t::X.all(%2026-12-02, %2026-11-19)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]"
+]
+],
+"fills | t::X.all(%2026-12-02T10:00:00, %latest)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+]
+],
+"fills | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+]
+],
+"fills | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+]
+],
+"fills | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+]
+],
+"fills, sum | t::P.all(%latest)": [
+[
+"[\"all\", 14]"
+],
+[
+"[\"all\", 14]"
+]
+],
+"fills, sum | t::P.all(%2026-12-02)": [
+[
+"[\"all\", 11]"
+],
+[
+"[\"all\", 11]"
+]
+],
+"fills, sum | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"all\", 13]"
+],
+[
+"[\"all\", 13]"
+]
+],
+"fills, sum | t::P.all(%2026-11-01)": [
+[
+"[\"all\", null]"
+],
+[
+"[\"all\", null]"
+]
+],
+"fills, sum | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"all\", 14]"
+],
+[
+"[\"all\", 14]"
+]
+],
+"fills, sum | t::B.all(%latest)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"all\", 14]"
+]
+],
+"fills, sum | t::B.all(%2026-11-12)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"all\", 14]"
+]
+],
+"fills, sum | t::B.all(%2026-11-15)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"all\", 14]"
+]
+],
+"fills, sum | t::B.all(%2026-11-19)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"all\", 14]"
+]
+],
+"fills, sum | t::B.all(%2026-10-01)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"all\", 14]"
+]
+],
+"fills, sum | t::X.all(%latest, %latest)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"all\", 14]"
+]
+],
+"fills, sum | t::X.all(%latest, %2026-11-12)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"all\", 14]"
+]
+],
+"fills, sum | t::X.all(%latest, %2026-11-15)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"all\", 14]"
+]
+],
+"fills, sum | t::X.all(%latest, %2026-11-19)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"all\", 14]"
+]
+],
+"fills, sum | t::X.all(%2026-12-02, %latest)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"all\", 11]"
+]
+],
+"fills, sum | t::X.all(%2026-12-02, %2026-11-12)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"all\", 11]"
+]
+],
+"fills, sum | t::X.all(%2026-12-02, %2026-11-15)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"all\", 11]"
+]
+],
+"fills, sum | t::X.all(%2026-12-02, %2026-11-19)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"all\", 11]"
+]
+],
+"fills, sum | t::X.all(%2026-12-02T10:00:00, %latest)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"all\", 13]"
+]
+],
+"fills, sum | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"all\", 13]"
+]
+],
+"fills, sum | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"all\", 13]"
+]
+],
+"fills, sum | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"all\", 13]"
+]
+],
+"fills, largest | t::P.all(%latest)": [
+[
+"[\"AAA\", 9]"
+],
+[
+"[\"AAA\", 9]"
+]
+],
+"fills, largest | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 8]"
+],
+[
+"[\"AAA\", 8]"
+]
+],
+"fills, largest | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 9]"
+],
+[
+"[\"AAA\", 9]"
+]
+],
+"fills, largest | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"fills, largest | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 9]"
+],
+[
+"[\"AAA\", 9]"
+]
+],
+"fills, largest | t::B.all(%latest)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]"
+]
+],
+"fills, largest | t::B.all(%2026-11-12)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]"
+]
+],
+"fills, largest | t::B.all(%2026-11-15)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]"
+]
+],
+"fills, largest | t::B.all(%2026-11-19)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]"
+]
+],
+"fills, largest | t::B.all(%2026-10-01)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]"
+]
+],
+"fills, largest | t::X.all(%latest, %latest)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]"
+]
+],
+"fills, largest | t::X.all(%latest, %2026-11-12)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]"
+]
+],
+"fills, largest | t::X.all(%latest, %2026-11-15)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]"
+]
+],
+"fills, largest | t::X.all(%latest, %2026-11-19)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]"
+]
+],
+"fills, largest | t::X.all(%2026-12-02, %latest)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 8]"
+]
+],
+"fills, largest | t::X.all(%2026-12-02, %2026-11-12)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 8]"
+]
+],
+"fills, largest | t::X.all(%2026-12-02, %2026-11-15)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 8]"
+]
+],
+"fills, largest | t::X.all(%2026-12-02, %2026-11-19)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 8]"
+]
+],
+"fills, largest | t::X.all(%2026-12-02T10:00:00, %latest)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]"
+]
+],
+"fills, largest | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]"
+]
+],
+"fills, largest | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]"
+]
+],
+"fills, largest | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]"
+]
+],
+"every version of the fills | t::P.all(%latest)": [
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+],
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"every version of the fills | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]"
+],
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]"
+]
+],
+"every version of the fills | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+],
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+]
+],
+"every version of the fills | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"every version of the fills | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+],
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"every version of the fills | t::B.all(%latest)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"every version of the fills | t::B.all(%2026-11-12)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"every version of the fills | t::B.all(%2026-11-15)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"every version of the fills | t::B.all(%2026-11-19)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"every version of the fills | t::B.all(%2026-10-01)": [
+"REFUSED 't::B' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"every version of the fills | t::X.all(%latest, %latest)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"every version of the fills | t::X.all(%latest, %2026-11-12)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"every version of the fills | t::X.all(%latest, %2026-11-15)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"every version of the fills | t::X.all(%latest, %2026-11-19)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"every version of the fills | t::X.all(%2026-12-02, %latest)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]"
+]
+],
+"every version of the fills | t::X.all(%2026-12-02, %2026-11-12)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]"
+]
+],
+"every version of the fills | t::X.all(%2026-12-02, %2026-11-15)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]"
+]
+],
+"every version of the fills | t::X.all(%2026-12-02, %2026-11-19)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]"
+]
+],
+"every version of the fills | t::X.all(%2026-12-02T10:00:00, %latest)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+]
+],
+"every version of the fills | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+]
+],
+"every version of the fills | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+]
+],
+"every version of the fills | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+"REFUSED 't::X' is asked with a business date, and the dataset fill.FILL of t::Fill keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+]
+],
+"every version of what is held | t::P.all(%latest)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"every version of what is held | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"every version of what is held | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"every version of what is held | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"every version of what is held | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+]
+],
+"every version of what is held | t::B.all(%latest)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"every version of what is held | t::B.all(%2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"every version of what is held | t::B.all(%2026-11-15)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+]
+],
+"every version of what is held | t::B.all(%2026-11-19)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"every version of what is held | t::B.all(%2026-10-01)": [
+[],
+[]
+],
+"every version of what is held | t::X.all(%latest, %latest)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"every version of what is held | t::X.all(%latest, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"every version of what is held | t::X.all(%latest, %2026-11-15)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 11]"
+]
+],
+"every version of what is held | t::X.all(%latest, %2026-11-19)": [
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+[
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+]
+],
+"every version of what is held | t::X.all(%2026-12-02, %latest)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"every version of what is held | t::X.all(%2026-12-02, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"every version of what is held | t::X.all(%2026-12-02, %2026-11-15)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"every version of what is held | t::X.all(%2026-12-02, %2026-11-19)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+]
+],
+"every version of what is held | t::X.all(%2026-12-02T10:00:00, %latest)": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"every version of what is held | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+],
+"every version of what is held | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"every version of what is held | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+[
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+]
+],
+"a kept view, latest | t::P.all(%latest)": [
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+],
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"a kept view, latest | t::P.all(%2026-12-02)": [
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]"
+],
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]"
+]
+],
+"a kept view, latest | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+],
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+]
+],
+"a kept view, latest | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"a kept view, latest | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+],
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"a kept view, latest | t::B.all(%latest)": [
+"REFUSED 't::B' is asked with a business date, and the dataset views.KEPT of t::Views keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"a kept view, latest | t::B.all(%2026-11-12)": [
+"REFUSED 't::B' is asked with a business date, and the dataset views.KEPT of t::Views keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"a kept view, latest | t::B.all(%2026-11-15)": [
+"REFUSED 't::B' is asked with a business date, and the dataset views.KEPT of t::Views keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"a kept view, latest | t::B.all(%2026-11-19)": [
+"REFUSED 't::B' is asked with a business date, and the dataset views.KEPT of t::Views keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"a kept view, latest | t::B.all(%2026-10-01)": [
+"REFUSED 't::B' is asked with a business date, and the dataset views.KEPT of t::Views keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"a kept view, latest | t::X.all(%latest, %latest)": [
+"REFUSED 't::X' is asked with a business date, and the dataset views.KEPT of t::Views keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"a kept view, latest | t::X.all(%latest, %2026-11-12)": [
+"REFUSED 't::X' is asked with a business date, and the dataset views.KEPT of t::Views keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"a kept view, latest | t::X.all(%latest, %2026-11-15)": [
+"REFUSED 't::X' is asked with a business date, and the dataset views.KEPT of t::Views keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"a kept view, latest | t::X.all(%latest, %2026-11-19)": [
+"REFUSED 't::X' is asked with a business date, and the dataset views.KEPT of t::Views keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 5]"
+]
+],
+"a kept view, latest | t::X.all(%2026-12-02, %latest)": [
+"REFUSED 't::X' is asked with a business date, and the dataset views.KEPT of t::Views keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]"
+]
+],
+"a kept view, latest | t::X.all(%2026-12-02, %2026-11-12)": [
+"REFUSED 't::X' is asked with a business date, and the dataset views.KEPT of t::Views keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]"
+]
+],
+"a kept view, latest | t::X.all(%2026-12-02, %2026-11-15)": [
+"REFUSED 't::X' is asked with a business date, and the dataset views.KEPT of t::Views keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]"
+]
+],
+"a kept view, latest | t::X.all(%2026-12-02, %2026-11-19)": [
+"REFUSED 't::X' is asked with a business date, and the dataset views.KEPT of t::Views keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 8]",
+"[\"BBB\", 3]"
+]
+],
+"a kept view, latest | t::X.all(%2026-12-02T10:00:00, %latest)": [
+"REFUSED 't::X' is asked with a business date, and the dataset views.KEPT of t::Views keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+]
+],
+"a kept view, latest | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+"REFUSED 't::X' is asked with a business date, and the dataset views.KEPT of t::Views keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+]
+],
+"a kept view, latest | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+"REFUSED 't::X' is asked with a business date, and the dataset views.KEPT of t::Views keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+]
+],
+"a kept view, latest | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+"REFUSED 't::X' is asked with a business date, and the dataset views.KEPT of t::Views keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"AAA\", 9]",
+"[\"DDD\", 4]"
+]
+],
+"appended | t::P.all(%latest)": [
+[
+"[\"n1\", 1]",
+"[\"n2\", 2]",
+"[\"n3\", 3]"
+],
+[
+"[\"n1\", 1]",
+"[\"n2\", 2]",
+"[\"n3\", 3]"
+]
+],
+"appended | t::P.all(%2026-12-02)": [
+[
+"[\"n1\", 1]"
+],
+[
+"[\"n1\", 1]"
+]
+],
+"appended | t::P.all(%2026-12-02T10:00:00)": [
+[
+"[\"n1\", 1]",
+"[\"n2\", 2]"
+],
+[
+"[\"n1\", 1]",
+"[\"n2\", 2]"
+]
+],
+"appended | t::P.all(%2026-11-01)": [
+[],
+[]
+],
+"appended | t::P.all(%2026-12-03T10:00:00)": [
+[
+"[\"n1\", 1]",
+"[\"n2\", 2]",
+"[\"n3\", 3]"
+],
+[
+"[\"n1\", 1]",
+"[\"n2\", 2]",
+"[\"n3\", 3]"
+]
+],
+"appended | t::B.all(%latest)": [
+"REFUSED 't::B' is asked with a business date, and the dataset log.NOTE of t::Log keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"n1\", 1]",
+"[\"n2\", 2]",
+"[\"n3\", 3]"
+]
+],
+"appended | t::B.all(%2026-11-12)": [
+"REFUSED 't::B' is asked with a business date, and the dataset log.NOTE of t::Log keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"n1\", 1]",
+"[\"n2\", 2]",
+"[\"n3\", 3]"
+]
+],
+"appended | t::B.all(%2026-11-15)": [
+"REFUSED 't::B' is asked with a business date, and the dataset log.NOTE of t::Log keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"n1\", 1]",
+"[\"n2\", 2]",
+"[\"n3\", 3]"
+]
+],
+"appended | t::B.all(%2026-11-19)": [
+"REFUSED 't::B' is asked with a business date, and the dataset log.NOTE of t::Log keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"n1\", 1]",
+"[\"n2\", 2]",
+"[\"n3\", 3]"
+]
+],
+"appended | t::B.all(%2026-10-01)": [
+"REFUSED 't::B' is asked with a business date, and the dataset log.NOTE of t::Log keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"n1\", 1]",
+"[\"n2\", 2]",
+"[\"n3\", 3]"
+]
+],
+"appended | t::X.all(%latest, %latest)": [
+"REFUSED 't::X' is asked with a business date, and the dataset log.NOTE of t::Log keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"n1\", 1]",
+"[\"n2\", 2]",
+"[\"n3\", 3]"
+]
+],
+"appended | t::X.all(%latest, %2026-11-12)": [
+"REFUSED 't::X' is asked with a business date, and the dataset log.NOTE of t::Log keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"n1\", 1]",
+"[\"n2\", 2]",
+"[\"n3\", 3]"
+]
+],
+"appended | t::X.all(%latest, %2026-11-15)": [
+"REFUSED 't::X' is asked with a business date, and the dataset log.NOTE of t::Log keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"n1\", 1]",
+"[\"n2\", 2]",
+"[\"n3\", 3]"
+]
+],
+"appended | t::X.all(%latest, %2026-11-19)": [
+"REFUSED 't::X' is asked with a business date, and the dataset log.NOTE of t::Log keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"n1\", 1]",
+"[\"n2\", 2]",
+"[\"n3\", 3]"
+]
+],
+"appended | t::X.all(%2026-12-02, %latest)": [
+"REFUSED 't::X' is asked with a business date, and the dataset log.NOTE of t::Log keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"n1\", 1]"
+]
+],
+"appended | t::X.all(%2026-12-02, %2026-11-12)": [
+"REFUSED 't::X' is asked with a business date, and the dataset log.NOTE of t::Log keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"n1\", 1]"
+]
+],
+"appended | t::X.all(%2026-12-02, %2026-11-15)": [
+"REFUSED 't::X' is asked with a business date, and the dataset log.NOTE of t::Log keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"n1\", 1]"
+]
+],
+"appended | t::X.all(%2026-12-02, %2026-11-19)": [
+"REFUSED 't::X' is asked with a business date, and the dataset log.NOTE of t::Log keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"n1\", 1]"
+]
+],
+"appended | t::X.all(%2026-12-02T10:00:00, %latest)": [
+"REFUSED 't::X' is asked with a business date, and the dataset log.NOTE of t::Log keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"n1\", 1]",
+"[\"n2\", 2]"
+]
+],
+"appended | t::X.all(%2026-12-02T10:00:00, %2026-11-12)": [
+"REFUSED 't::X' is asked with a business date, and the dataset log.NOTE of t::Log keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"n1\", 1]",
+"[\"n2\", 2]"
+]
+],
+"appended | t::X.all(%2026-12-02T10:00:00, %2026-11-15)": [
+"REFUSED 't::X' is asked with a business date, and the dataset log.NOTE of t::Log keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"n1\", 1]",
+"[\"n2\", 2]"
+]
+],
+"appended | t::X.all(%2026-12-02T10:00:00, %2026-11-19)": [
+"REFUSED 't::X' is asked with a business date, and the dataset log.NOTE of t::Log keeps none: it keeps when each row was known, so a class over it is <<temporal.processingtemporal>>, or has no dates",
+[
+"[\"n1\", 1]",
+"[\"n2\", 2]"
+]
+]
+},
+"known": {
+"1": {
+"h": [
+[
+"CCC",
+7,
+"2026-11-01 00:00:00",
+"9999-12-31 23:59:59"
+],
+[
+"BBB",
+11,
+"2026-11-01 00:00:00",
+"9999-12-31 23:59:59"
+],
+[
+"AAA",
+100,
+"2026-11-01 00:00:00",
+"9999-12-31 23:59:59"
+]
+],
+"c": [
+[
+"AAA",
+10,
+"2026-11-01 00:00:00",
+"9999-12-31 23:59:59"
+],
+[
+"BBB",
+5,
+"2026-11-05 00:00:00",
+"9999-12-31 23:59:59"
+]
+],
+"l": [
+[
+"AAA",
+8
+],
+[
+"BBB",
+3
+]
+],
+"k": [
+[
+"AAA",
+8
+],
+[
+"BBB",
+3
+]
+],
+"n": [
+[
+"n1",
+1
+]
+]
+},
+"2": {
+"h": [
+[
+"BBB",
+11,
+"2026-11-01 00:00:00",
+"9999-12-31 23:59:59"
+],
+[
+"AAA",
+120,
+"2026-11-15 00:00:00",
+"9999-12-31 23:59:59"
+],
+[
+"AAA",
+100,
+"2026-11-01 00:00:00",
+"2026-11-15 00:00:00"
+],
+[
+"CCC",
+7,
+"2026-11-01 00:00:00",
+"2026-11-10 00:00:00"
+]
+],
+"c": [
+[
+"BBB",
+5,
+"2026-11-05 00:00:00",
+"9999-12-31 23:59:59"
+],
+[
+"AAA",
+12,
+"2026-11-20 00:00:00",
+"9999-12-31 23:59:59"
+],
+[
+"AAA",
+10,
+"2026-11-01 00:00:00",
+"2026-11-20 00:00:00"
+]
+],
+"l": [
+[
+"AAA",
+9
+],
+[
+"DDD",
+4
+]
+],
+"k": [
+[
+"AAA",
+9
+],
+[
+"DDD",
+4
+]
+],
+"n": [
+[
+"n1",
+1
+],
+[
+"n2",
+2
+]
+]
+},
+"3": {
+"h": [
+[
+"AAA",
+100,
+"2026-11-01 00:00:00",
+"2026-11-15 00:00:00"
+],
+[
+"CCC",
+7,
+"2026-11-01 00:00:00",
+"2026-11-10 00:00:00"
+],
+[
+"AAA",
+125,
+"2026-11-15 00:00:00",
+"9999-12-31 23:59:59"
+],
+[
+"BBB",
+60,
+"2026-11-18 00:00:00",
+"9999-12-31 23:59:59"
+],
+[
+"BBB",
+11,
+"2026-11-01 00:00:00",
+"2026-11-18 00:00:00"
+]
+],
+"c": [
+[
+"BBB",
+5,
+"2026-11-05 00:00:00",
+"9999-12-31 23:59:59"
+],
+[
+"AAA",
+12,
+"2026-11-20 00:00:00",
+"9999-12-31 23:59:59"
+],
+[
+"AAA",
+10,
+"2026-11-01 00:00:00",
+"2026-11-20 00:00:00"
+],
+[
+"BBB",
+6,
+"2026-11-01 00:00:00",
+"2026-11-05 00:00:00"
+]
+],
+"l": [
+[
+"AAA",
+9
+],
+[
+"DDD",
+5
+]
+],
+"k": [
+[
+"AAA",
+9
+],
+[
+"DDD",
+5
+]
+],
+"n": [
+[
+"n1",
+1
+],
+[
+"n2",
+2
+],
+[
+"n3",
+3
+]
+]
+}
+},
+"points": {
+"shows its days": "#I{t::Held.HELD}#->latest()->select(~[ID, QTY, LAKE_FROM, LAKE_THRU])",
+"drops its days": "#I{t::Held.HELD}#->latest()->select(~[ID, QTY])",
+"filter, shows": "#I{t::Held.HELD}#->latest()->filter(r|$r.QTY > 10)->select(~[ID, QTY, LAKE_FROM, LAKE_THRU])",
+"filter, drops": "#I{t::Held.HELD}#->latest()->filter(r|$r.QTY > 10)->select(~[ID, QTY])",
+"worked out, shows": "#I{t::Held.HELD}#->latest()->extend(~N: r|$r.QTY->toOne() * 2)->select(~[ID, N, LAKE_FROM, LAKE_THRU])->rename(~N, ~QTY)",
+"worked out, drops": "#I{t::Held.HELD}#->latest()->extend(~N: r|$r.QTY->toOne() * 2)->select(~[ID, N])->rename(~N, ~QTY)",
+"sum by id": "#I{t::Held.HELD}#->latest()->groupBy(~[ID], ~[S: r|$r.QTY : y|$y->sum()])->rename(~S, ~QTY)",
+"count of all": "#I{t::Held.HELD}#->latest()->groupBy(~[], ~[QTY: r|$r.ID : y|$y->count()])->extend(~ID: r|'all')->select(~[ID, QTY])",
+"distinct ids": "#I{t::Held.HELD}#->latest()->select(~[ID])->distinct()->extend(~QTY: r|1)",
+"joined to costs, shows": "#I{t::Held.HELD}#->latest()->select(~[ID, QTY, LAKE_FROM, LAKE_THRU])->join(#I{t::Cost.COST}#->latest()->select(~[ID, QTY])->rename(~ID, ~I2)->rename(~QTY, ~Q2), JoinKind.INNER, {a, b|$a.ID == $b.I2})->extend(~V: r|$r.QTY->toOne() * $r.Q2->toOne())->select(~[ID, V, LAKE_FROM, LAKE_THRU])->rename(~V, ~QTY)",
+"joined to costs, drops": "#I{t::Held.HELD}#->latest()->select(~[ID, QTY])->join(#I{t::Cost.COST}#->latest()->select(~[ID, QTY])->rename(~ID, ~I2)->rename(~QTY, ~Q2), JoinKind.INNER, {a, b|$a.ID == $b.I2})->extend(~V: r|$r.QTY->toOne() * $r.Q2->toOne())->select(~[ID, V])->rename(~V, ~QTY)",
+"left joined to fills, shows": "#I{t::Held.HELD}#->latest()->select(~[ID, QTY, LAKE_FROM, LAKE_THRU])->join(#I{t::Fill.FILL}#->latest()->select(~[ID, QTY])->rename(~ID, ~I2)->rename(~QTY, ~Q2), JoinKind.LEFT, {a, b|$a.ID == $b.I2})->select(~[ID, Q2, LAKE_FROM, LAKE_THRU])->rename(~Q2, ~QTY)",
+"fills joined to held": "#I{t::Fill.FILL}#->latest()->select(~[ID, QTY])->join(#I{t::Held.HELD}#->latest()->select(~[ID, QTY])->rename(~ID, ~I2)->rename(~QTY, ~Q2), JoinKind.INNER, {a, b|$a.ID == $b.I2})->select(~[ID, Q2])->rename(~Q2, ~QTY)",
+"union of two, shows": "#I{t::Held.HELD}#->latest()->select(~[ID, QTY, LAKE_FROM, LAKE_THRU])->concatenate(#I{t::Cost.COST}#->latest()->select(~[ID, QTY, LAKE_FROM, LAKE_THRU]))",
+"union of two, drops": "#I{t::Held.HELD}#->latest()->select(~[ID, QTY])->concatenate(#I{t::Cost.COST}#->latest()->select(~[ID, QTY]))",
+"largest two": "#I{t::Held.HELD}#->latest()->sort([~QTY->descending(), ~ID->ascending()])->limit(2)->select(~[ID, QTY])",
+"rank by quantity": "#I{t::Held.HELD}#->latest()->extend(over(~QTY->descending()), ~K: {p, w, r|$p->rank($w, $r)})->select(~[ID, K, LAKE_FROM, LAKE_THRU])->rename(~K, ~QTY)",
+"before, by its days": "#I{t::Held.HELD}#->latest()->extend(over(~ID, ~LAKE_FROM->ascending()), ~B: {p, w, r|$p->lag($r).QTY})->select(~[ID, B, LAKE_FROM, LAKE_THRU])->rename(~B, ~QTY)",
+"asks the latest day": "#I{t::Held.HELD}#->asOf(%latest)->select(~[ID, QTY])",
+"fills": "#I{t::Fill.FILL}#->latest()->select(~[ID, QTY])",
+"fills, sum": "#I{t::Fill.FILL}#->latest()->groupBy(~[], ~[QTY: r|$r.QTY : y|$y->sum()])->extend(~ID: r|'all')->select(~[ID, QTY])",
+"fills, largest": "#I{t::Fill.FILL}#->latest()->sort([~QTY->descending(), ~ID->ascending()])->limit(1)->select(~[ID, QTY])",
+"every version of the fills": "#I{t::Fill.FILL}#->select(~[ID, QTY])",
+"every version of what is held": "#I{t::Held.HELD}#->select(~[ID, QTY, LAKE_FROM, LAKE_THRU])",
+"a kept view, latest": "#I{t::Views.KEPT}#->latest()->select(~[ID, QTY])",
+"appended": "#I{t::Log.NOTE}#->select(~[ID, QTY])"
+}
+}

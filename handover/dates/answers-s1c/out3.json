@@ -1,0 +1,95 @@
+{
+"table a day": [
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+"table latest day": [],
+"table range": [
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+"table every version": [
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+"table own day": "REFUSED <= compares DateTime with StrictDate: two values are equal only when they have the same type and the same value, so this comparison is a mistake -- write both sides in one type (1.0 for 1, toFloat(), toString(), an enumeration's own value)",
+"undated class, all": [
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+"undated class, a day": [
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+"undated class, latest day": [],
+"undated class, day only": "REFUSED <= compares DateTime with StrictDate: two values are equal only when they have the same type and the same value, so this comparison is a mistake -- write both sides in one type (1.0 for 1, toFloat(), toString(), an enumeration's own value)",
+"own product's class in an access point, P now": [
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+"own product's class in a materialized view, P now": "DEPLOY/REFRESH REFUSED the view V: two of its function's rows have the same ID",
+"own product's class in an access point, P past": [
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+"own product's class in a materialized view, P past": "DEPLOY/REFRESH REFUSED the view V: two of its function's rows have the same ID",
+"own product's class in an access point, B day": [
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+"own product's class in a materialized view, B day": [
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+"own product's class in an access point, B latest": [
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+"own product's class in a materialized view, B latest": [
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+"own product's class in an access point, X past": [
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+"own product's class in a materialized view, X past": [
+"[\"AAA\", 120]",
+"[\"BBB\", 11]"
+],
+"another deployment asks, P now": [
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+"another deployment's access point, P now": "DEPLOY/REFRESH REFUSED the access point t::Desk3.y reads t::Desk.s0, which t::Two does not deploy: an access point over another team's product is not deployed yet, and one of your own goes in its deploys",
+"another deployment asks, P past": "REFUSED a class with a date is not read yet from t::Desk.s0, which t::On deploys: its rows are those its own function gives, whatever date the class is asked with. They are those known now, so ask a class with a processing date alone, with %latest; or give the access point a parameter for the date, or map the class to it without one",
+"another deployment's access point, P past": "DEPLOY/REFRESH REFUSED a class with a date is not read yet from t::Desk.s0, which t::On deploys: its rows are those its own function gives, whatever date the class is asked with. They are those known now, so ask a class with a processing date alone, with %latest; or give the access point a parameter for the date, or map the class to it without one",
+"another deployment asks, B day": "REFUSED a class with a date is not read yet from t::Desk.s0, which t::On deploys: its rows are those its own function gives, whatever date the class is asked with. They are those known now, so ask a class with a processing date alone, with %latest; or give the access point a parameter for the date, or map the class to it without one",
+"another deployment's access point, B day": "DEPLOY/REFRESH REFUSED a class with a date is not read yet from t::Desk.s0, which t::On deploys: its rows are those its own function gives, whatever date the class is asked with. They are those known now, so ask a class with a processing date alone, with %latest; or give the access point a parameter for the date, or map the class to it without one",
+"another deployment asks, B latest": "REFUSED a class with a date is not read yet from t::Desk.s0, which t::On deploys: its rows are those its own function gives, whatever date the class is asked with. They are those known now, so ask a class with a processing date alone, with %latest; or give the access point a parameter for the date, or map the class to it without one",
+"another deployment's access point, B latest": "DEPLOY/REFRESH REFUSED a class with a date is not read yet from t::Desk.s0, which t::On deploys: its rows are those its own function gives, whatever date the class is asked with. They are those known now, so ask a class with a processing date alone, with %latest; or give the access point a parameter for the date, or map the class to it without one",
+"another deployment asks, undated": [
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"BBB\", 60]",
+"[\"CCC\", 7]"
+],
+"another deployment's access point, undated": "DEPLOY/REFRESH REFUSED the access point t::Desk3.y reads t::Desk.s0, which t::Two does not deploy: an access point over another team's product is not deployed yet, and one of your own goes in its deploys"
+}

@@ -1,0 +1,32 @@
+{
+"view, product in another deployment": [
+"ROWS ['[\"A\", 1]', '[\"B\", 3]', '[\"C\", 2]']"
+],
+"view, product in both": [
+"ROWS ['[\"A\", 1]', '[\"B\", 3]', '[\"C\", 2]']"
+],
+"own point over a product of nobody": [
+"ROWS ['[\"B\", 3]', '[\"C\", 2]']"
+],
+"own point over another's": [
+"ROWS ['[\"B\", 3]', '[\"C\", 2]']"
+],
+"own point, both named": [
+"ROWS ['[\"B\", 3]', '[\"C\", 2]']"
+],
+"nobody deploys own either": [
+"ROWS ['[\"B\", 3]', '[\"C\", 2]']"
+],
+"pivot values written": [
+"ROWS ['[1, 3]']"
+],
+"Any straight": [
+"ROWS ['[\"A\", 1, \"5\", \"2026-11-01 00:00:00\", \"fc2721b27cd350b7b784144154850094\", 1, 999999999]', '[\"B\", 3, \"x\", \"2026-11-02 00:00:00\", \"46eaa6be11ed121ec226754a09321ee6\", 1, 999999999]', '[\"C\", 2, \"7\", \"2026-11-03 00:00:00\", \"e136ba2ba9d79e4a7b2070971a8040bb\", 1, 999999999]']"
+],
+"a different name": [
+"ROWS ['[\"A\", 1, 1]', '[\"B\", 3, 1]', '[\"C\", 2, 1]']"
+],
+"timestamps as text": [
+"ROWS []"
+]
+}

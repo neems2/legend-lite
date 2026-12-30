@@ -1,0 +1,2 @@
+cd /tmp/claude-0/s/062577429011/scratchpad
+env LEGEND_LITE_TYPED_ANSWERS=/home/user/step2/engine-client/test/fixtures/typed-answers.json PYTHONPATH=/home/user/step2/python:/home/user/step2/python/tests LEGENDLITE_PCT_CLOUD_PROPERTIES=$HOME/.legendlite/cloud-pct.properties LEGEND_LITE_LIBRARY=$PWD/lib2.so timeout 900 venv/bin/python -W ignore -m unittest -v test_teams_snowflake_live.OnAnAccount.$1 > s2_$1.log 2>&1

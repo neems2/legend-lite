@@ -1,0 +1,56 @@
+{
+"table latest day": [
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+"undated class, latest day": [
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+"own day, extend": [
+"[\"x1\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+"own day, dateDiff": [
+"[\"x1\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+"own day, day as time": [
+"[\"x1\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+"point with own day": [
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+],
+"point latest": [
+"[\"AAA\", 125]",
+"[\"BBB\", 60]"
+],
+"point joined": [
+"[\"x1\", 100]",
+"[\"x2\", 125]",
+"[\"x3\", null]"
+],
+"point range": [
+"[\"AAA\", 100]",
+"[\"AAA\", 125]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]"
+],
+"point prange": [
+"[\"AAA\", 100]",
+"[\"AAA\", 100]",
+"[\"AAA\", 120]",
+"[\"BBB\", 11]",
+"[\"CCC\", 7]",
+"[\"CCC\", 7]"
+],
+"undated over the point of a day": [
+"[\"AAA\", 100]",
+"[\"BBB\", 11]"
+]
+}

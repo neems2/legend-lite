@@ -1,0 +1,179 @@
+{
+"plain": [
+"ROWS ['[\"A\", 1]', '[\"B\", 3]', '[\"C\", 2]']"
+],
+"never deployed": [
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED Catalog Error: Table with name \"g.T\" does not exist because schema \"g\" does not exist. LINE 2: FROM \"g\".\"T\" AS t0 ^^^^^^^^^^^^^"
+],
+"no deployment names it": [
+"ROWS ['[\"A\", 1]', '[\"B\", 3]', '[\"C\", 2]']"
+],
+"its deployment names it, model changed since": [
+"ROWS ['[\"A\", 1, \"5\"]', '[\"B\", 3, \"x\"]', '[\"C\", 2, \"7\"]']"
+],
+"an access point added since": [
+"ROWS ['[\"A\"]', '[\"B\"]', '[\"C\"]']"
+],
+"filter changed since, same columns": [
+"ROWS ['[\"B\", 3]', '[\"C\", 2]']"
+],
+"sorted by a hidden column": [
+"ROWS ['[\"B\"]', '[\"C\"]', '[\"A\"]']"
+],
+"sorted, then distinct": [
+"ROWS ['[\"B\", 3]', '[\"C\", 2]', '[\"A\", 1]']"
+],
+"sorted, then grouped": [
+"ROWS ['[\"A\", 1]', '[\"B\", 3]', '[\"C\", 2]']"
+],
+"sorted by a shown column": [
+"ROWS ['[\"B\", 3]', '[\"C\", 2]', '[\"A\", 1]']"
+],
+"takes a LatestDate[1]": [
+"deploy t::On REFUSED parameter 'p' (LatestDate): a Byte, LatestDate or StrictTime value is not bound as a plan's parameter (PARK-21)",
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED Catalog Error: Table with name \"g.T\" does not exist because schema \"g\" does not exist. LINE 2: FROM \"g\".\"T\" AS t0 ^^^^^^^^^^^^^"
+],
+"takes a StrictDate[1]": [
+"ROWS ['[\"A\", 1]', '[\"B\", 3]', '[\"C\", 2]']"
+],
+"takes a Date[1]": [
+"ROWS ['[\"A\", 1]', '[\"B\", 3]', '[\"C\", 2]']"
+],
+"takes a DateTime[1]": [
+"ROWS ['[\"A\", 1]', '[\"B\", 3]', '[\"C\", 2]']"
+],
+"takes a StrictTime[1]": [
+"deploy t::On REFUSED parameter 'p' (StrictTime): a Byte, LatestDate or StrictTime value is not bound as a plan's parameter (PARK-21)",
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED Catalog Error: Table with name \"g.T\" does not exist because schema \"g\" does not exist. LINE 2: FROM \"g\".\"T\" AS t0 ^^^^^^^^^^^^^"
+],
+"takes a Float[*]": [
+"deploy t::On REFUSED parameter 'p' (Float[*]): a list of decimals, Dates or Numbers has no one element type a driver's array keeps exactly (DuckDB's rounds a decimal to 3 places): not bound (PARK-20)",
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED Catalog Error: Table with name \"g.T\" does not exist because schema \"g\" does not exist. LINE 2: FROM \"g\".\"T\" AS t0 ^^^^^^^^^^^^^"
+],
+"takes a Decimal[*]": [
+"deploy t::On REFUSED parameter 'p' (Decimal[*]): a list of decimals, Dates or Numbers has no one element type a driver's array keeps exactly (DuckDB's rounds a decimal to 3 places): not bound (PARK-20)",
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED Catalog Error: Table with name \"g.T\" does not exist because schema \"g\" does not exist. LINE 2: FROM \"g\".\"T\" AS t0 ^^^^^^^^^^^^^"
+],
+"takes a DateTime[*]": [
+"deploy t::On REFUSED the access point t::Desk.y takes p: DateTime[*], and a function's parameter is one value or none of a String, an Integer, a Float, a Decimal, a Number, a Boolean, a StrictDate, a DateTime, a Date or an enumeration, or a list of String, Integer, StrictDate or an enumeration",
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED Catalog Error: Table with name \"g.T\" does not exist because schema \"g\" does not exist. LINE 2: FROM \"g\".\"T\" AS t0 ^^^^^^^^^^^^^"
+],
+"takes a Boolean[*]": [
+"deploy t::On REFUSED the access point t::Desk.y takes p: Boolean[*], and a function's parameter is one value or none of a String, an Integer, a Float, a Decimal, a Number, a Boolean, a StrictDate, a DateTime, a Date or an enumeration, or a list of String, Integer, StrictDate or an enumeration",
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED Catalog Error: Table with name \"g.T\" does not exist because schema \"g\" does not exist. LINE 2: FROM \"g\".\"T\" AS t0 ^^^^^^^^^^^^^"
+],
+"takes a String[*]": [
+"ROWS ['[\"A\", 1]', '[\"B\", 3]', '[\"C\", 2]']"
+],
+"takes a Integer[2]": [
+"deploy t::On REFUSED the access point t::Desk.y takes p: Integer[2], and a function's parameter is one value or none of a String, an Integer, a Float, a Decimal, a Number, a Boolean, a StrictDate, a DateTime, a Date or an enumeration, or a list of String, Integer, StrictDate or an enumeration",
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED Catalog Error: Table with name \"g.T\" does not exist because schema \"g\" does not exist. LINE 2: FROM \"g\".\"T\" AS t0 ^^^^^^^^^^^^^"
+],
+"takes a String[1..3]": [
+"deploy t::On REFUSED the access point t::Desk.y takes p: String[1..3], and a function's parameter is one value or none of a String, an Integer, a Float, a Decimal, a Number, a Boolean, a StrictDate, a DateTime, a Date or an enumeration, or a list of String, Integer, StrictDate or an enumeration",
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED Catalog Error: Table with name \"g.T\" does not exist because schema \"g\" does not exist. LINE 2: FROM \"g\".\"T\" AS t0 ^^^^^^^^^^^^^"
+],
+"takes a t::E[1]": [
+"ROWS ['[\"A\", 1]', '[\"B\", 3]', '[\"C\", 2]']"
+],
+"takes a Number[*]": [
+"deploy t::On REFUSED parameter 'p' (Number[*]): a list of decimals, Dates or Numbers has no one element type a driver's array keeps exactly (DuckDB's rounds a decimal to 3 places): not bound (PARK-20)",
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED Catalog Error: Table with name \"g.T\" does not exist because schema \"g\" does not exist. LINE 2: FROM \"g\".\"T\" AS t0 ^^^^^^^^^^^^^"
+],
+"latestdate used": [
+"deploy t::On REFUSED in the access point 't::Desk.y': asOf(...) keeps the rows that hold on a day, by LAKE_FROM and LAKE_THRU, of a dataset that keeps business dates (writeMode=BatchMilestonedBusinessTemporal): this relation has no column LAKE_FROM that is DateTime, but [ID, QTY, TXT, AT, LAKE_DIGEST, LAKE_IN_ID, LAKE_OUT_ID]",
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED in the access point 't::Desk.y': asOf(...) keeps the rows that hold on a day, by LAKE_FROM and LAKE_THRU, of a dataset that keeps business dates (writeMode=BatchMilestonedBusinessTemporal): this relation has no column LAKE_FROM that is DateTime, but [ID, QTY, TXT, AT, LAKE_DIGEST, LAKE_IN_ID, LAKE_OUT_ID]"
+],
+"a function that says Relation<Any>, reworked": [
+"deploy t::On REFUSED in the access point 't::Desk.y': eval expects a lambda, a function reference, ~col, or a function-typed value; got meta::pure::metamodel::type::Any",
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED in the access point 't::Desk.y': eval expects a lambda, a function reference, ~col, or a function-typed value; got meta::pure::metamodel::type::Any"
+],
+"a function that says Relation<Any>, straight": [
+"ROWS ['[\"A\", 1, \"5\", \"2026-11-01 00:00:00\", \"fc2721b27cd350b7b784144154850094\", 1, 999999999]', '[\"B\", 3, \"x\", \"2026-11-02 00:00:00\", \"46eaa6be11ed121ec226754a09321ee6\", 1, 999999999]', '[\"C\", 2, \"7\", \"2026-11-03 00:00:00\", \"e136ba2ba9d79e4a7b2070971a8040bb\", 1, 999999999]']"
+],
+"a function that says Relation<Any>, limited": [
+"deploy t::On REFUSED the access point t::Desk.y is not deployed on DuckDB: it does more with the rows of a function that says of them only Relation<Any>, and lite does not tell their columns there so far. Have that function say them, as in Relation<(ID: Integer[1])>[1]",
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED scalar lowering not yet implemented for TypedLimit"
+],
+"a let": [
+"ROWS ['[\"B\", 3]', '[\"C\", 2]']"
+],
+"pivot": [
+"deploy t::On REFUSED the access point t::Desk.y has columns that only its rows can name, and the deployment t::On deploys it: write the values of its pivot, as in pivot(~A, ['x', 'y'], ...), so that its columns are fixed",
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED Catalog Error: Table with name \"g.T\" does not exist because schema \"g\" does not exist. LINE 4: FROM \"g\".\"T\" AS t0 ^^^^^^^^^^^^^"
+],
+"a raise, toOne": [
+"ROWS ['[\"A\", 2]', '[\"B\", 6]', '[\"C\", 4]']"
+],
+"a raise, parse": [
+"ROWS ['[\"A\", 5]']"
+],
+"a raise, match or cast": [
+"ROWS ['[\"A\", \"5\"]', '[\"B\", \"x\"]', '[\"C\", \"7\"]']"
+],
+"assert in it": [
+"ROWS ['[\"A\", 1]', '[\"B\", 1]', '[\"C\", 1]']"
+],
+"toOne with message": [
+"ROWS ['[\"A\", 2]', '[\"B\", 4]', '[\"C\", 3]']"
+],
+"division by written zero": [
+"ROWS ['[\"A\", 0.5]', '[\"B\", 1.5]', '[\"C\", 1.0]']"
+],
+"today": [
+"ROWS ['[\"A\", true]', '[\"B\", true]', '[\"C\", true]']"
+],
+"a time past the microsecond": [
+"ROWS ['[\"B\", 3]', '[\"C\", 2]']"
+],
+"two names in one but for case": [
+"deploy t::On REFUSED the access points t::Desk.y and t::Desk.Y would be deployed under one name, t__Desk.Y: a database reads a name in any case",
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED Catalog Error: Table with name \"g.T\" does not exist because schema \"g\" does not exist. LINE 2: FROM \"g\".\"T\" AS t0 ^^^^^^^^^^^^^"
+],
+"two columns in one but for case": [
+"deploy t::On REFUSED the access point t::Desk.y has two columns that are one name to a database, QTY and qty, and the deployment t::On deploys it: give one of them another name",
+"load REFUSED t::In has no table g.T yet: deploy t::On first",
+"ask REFUSED Catalog Error: Table with name \"g.T\" does not exist because schema \"g\" does not exist. LINE 2: FROM \"g\".\"T\" AS t0 ^^^^^^^^^^^^^"
+],
+"a long name": [
+"ROWS ['[\"A\", 1]', '[\"B\", 3]', '[\"C\", 2]']"
+],
+"TDS rows in it": [
+"ROWS ['[\"A\", 1]']"
+],
+"random": [
+"ROWS ['[\"A\", 36]', '[\"B\", 36]', '[\"C\", 36]']"
+],
+"a view over an own product": [
+"ROWS ['[\"A\", 1]', '[\"B\", 3]', '[\"C\", 2]']"
+],
+"a view over a product no deployment names": [
+"ROWS ['[\"A\", 1]', '[\"B\", 3]', '[\"C\", 2]']"
+],
+"a view over another deployment's product": [
+"deploy t::Two REFUSED the query reads the dataset t::In.T: the deployment t::Two does not load it",
+"refresh REFUSED the query reads the dataset t::In.T: the deployment t::Two does not load it",
+"ask REFUSED Catalog Error: Table with name \"w.V\" does not exist because schema \"w\" does not exist. LINE 2: FROM \"w\".\"V\" AS t0 ^^^^^^^^^^^^^"
+],
+"a product deployed beside its data's deployment, asked there": [
+"ROWS ['[\"A\", 1]', '[\"B\", 3]', '[\"C\", 2]']"
+],
+"a product deployed beside its data's deployment, asked on the data's": [
+"ROWS ['[\"A\", 1]', '[\"B\", 3]', '[\"C\", 2]']"
+]
+}
