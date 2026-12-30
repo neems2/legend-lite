@@ -38,6 +38,7 @@ import com.legend.model.SignatureMangle;
 import com.legend.protocol.ModelComposer;
 import com.legend.protocol.Protocol;
 import com.legend.protocol.TypeExpression;
+import com.legend.protocol.spec.PackageableElementPtr;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -205,9 +206,11 @@ public final class PublicFile {
     private List<String> inTexts(FunctionDefinition function) {
         List<String> its = new ArrayList<>();
         com.legend.model.FunctionId id = com.legend.model.FunctionId.of(function);
+        com.legend.compiler.spec.SpecCompiler specs = Compiler.queryResolved(ctx, new PackageableElementPtr(
+                function.qualifiedName())).specs();
         for (com.legend.compiler.element.TypedFunction f : ctx.findFunction(function.qualifiedName())) {
             if (id.equals(f.id())) {
-                new com.legend.compiler.spec.SpecCompiler(ctx).compile(f).body().forEach(statement -> read(statement, its));
+                specs.compile(f).body().forEach(statement -> read(statement, its));
             }
         }
         return its;
