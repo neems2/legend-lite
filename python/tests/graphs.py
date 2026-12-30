@@ -61,8 +61,10 @@ class Landed:
 class World:
     """The teams' feeds, texts and deploys, with no database."""
 
-    def __init__(self, nodes: list[Node], says: dict[int, Says], teams: int):
+    def __init__(self, nodes: list[Node], says: dict[int, Says], teams: int, deltas: frozenset[int]):
         self.nodes, self.teams = nodes, teams
+        # the teams whose feeds bring what has changed, and not all there is
+        self.deltas = deltas
         self.text = dict(says)
         self.deployed: dict[int, Says] = {}
         self.feeds: list[Rows] = [{} for _ in range(teams)]
@@ -72,7 +74,7 @@ class World:
         self.landed = {node.name: Landed() for node in nodes if node.kept}
 
     def copy(self):
-        its = World(self.nodes, self.text, self.teams)
+        its = World(self.nodes, self.text, self.teams, self.deltas)
         its.deployed, its.feeds = dict(self.deployed), list(self.feeds)
         its.batches, its.changes = list(self.batches), list(self.changes)
         its.landed = dict(self.landed)
@@ -217,7 +219,7 @@ def made_up(random_: random.Random) -> World:
             )
         )
         says[name] = Says(random_.randint(1, 3), random_.choice([-1000, -1000, -1000, 5]))
-    return World(nodes, says, teams)
+    return World(nodes, says, teams, frozenset(team for team in range(teams) if random_.random() < 0.5))
 
 
 class Graphs(unittest.TestCase):
@@ -281,10 +283,15 @@ class Graphs(unittest.TestCase):
             its = [node for node in world.of(team) if upto is None or node.name <= upto]
             # in another order than each stands on the next, which nobody has to write them in
             views = sorted((node for node in its if node.kept), key=lambda node: node.name * 7 % 5)
+            csv = "CSV(parseHeader=true, quoteCharacter='\"')"
+            brings, gone = f"Snapshot<{csv}>", ""
+            if team in world.deltas:
+                brings = f"Delta<{csv}> deleteIndicator=DeleteIndicator(deleteField='GONE', deleteValues=['1'])"
+                gone = ", GONE: Varchar(1)[1]"
             parts.append(
-                f"###Lakehouse\nIngest {at}::Feed Snapshot<CSV(parseHeader=true, quoteCharacter='\"')> "
+                f"###Lakehouse\nIngest {at}::Feed {brings} "
                 f"writeMode=BatchMilestoned datasetGroup={self.group.format(letter.lower())}\n"
-                f"[ ROWS_{letter}( ID: Varchar(20)[1], N: BigInt[1] ) pk=[ ID ]; ]\n"
+                f"[ ROWS_{letter}( ID: Varchar(20)[1], N: BigInt[1]{gone} ) pk=[ ID ]; ]\n"
             )
             if views:
                 kept = "".join(
@@ -346,7 +353,11 @@ class Graphs(unittest.TestCase):
     def load(self, world: World, team: int, rows: Rows, session=None):
         self.files += 1
         path = self.folder / f"{LETTERS[team]}{self.files}.csv"
-        path.write_text("ID,N\n" + "".join(f"{key},{number}\n" for key, number in rows.items()), encoding="utf-8")
+        lines = [f"{key},{number}" for key, number in rows.items()]
+        if team in world.deltas:
+            lines = [f"{line},0" for line in lines] + [f"{key},0,1" for key in world.feeds[team] if key not in rows]
+        head = "ID,N,GONE" if team in world.deltas else "ID,N"
+        path.write_text("\n".join([head, *lines, ""]), encoding="utf-8")
         given = {f"ROWS_{LETTERS[team]}": path}
         its = session or self.session(team)
         ll.load(self.text(world), f"{self.at(team)}::On", f"{self.at(team)}::Feed", given, **its)

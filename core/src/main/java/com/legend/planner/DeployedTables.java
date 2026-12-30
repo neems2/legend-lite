@@ -130,6 +130,13 @@ final class DeployedTables {
                 .toList();
     }
 
+    /** What a deploy waits for another by, before it reads or makes anything: it is given what others deployed as it reads that,
+     *  and one that held it while it waited would keep them from replacing it. */
+    List<ExecutionPlan.Node> locked() {
+        return undone() && on instanceof LandingInSteps landing ? landing.locksADeploy().stream().<ExecutionPlan.Node>map(s ->
+                new ExecutionPlan.Effect(PlanMaker.text("a lock", s, target))).toList() : List.of();
+    }
+
     /** The steps that make those that are missing and give the others what they lack. */
     List<ExecutionPlan.Node> made() {
         List<ExecutionPlan.Node> steps = new ArrayList<>();
@@ -143,8 +150,6 @@ final class DeployedTables {
                 List<String> growing = landing.growing(once(kept.stream().map(Kept::ingest)), kept.stream().map(Kept::deployed)
                         .toList());
                 if (undone()) {
-                    landing.locksADeploy().stream().map(s -> new ExecutionPlan.Effect(PlanMaker.text("a lock", s, target)))
-                            .forEach(steps::add);
                     making.map(this::sent).forEach(steps::add);
                     for (Kept k : kept) {
                         SqlDdl.CreateTable model = InSteps.modelOf(k);

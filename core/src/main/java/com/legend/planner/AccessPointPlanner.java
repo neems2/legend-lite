@@ -359,7 +359,7 @@ public final class AccessPointPlanner {
                     Map<String, String> none = new LinkedHashMap<>();
                     for (DeployedViews.Made point : its) {
                         String id = point.path().substring(name.length() + 1);
-                        String why = noState(product, id, names);
+                        String why = noState(id, names);
                         if (why != null) {
                             none.put(id, why);
                             unmade.add(new DeployedViews.Unmade(point.path() + RefreshedView.STATE, null, why + ", so no other"
@@ -386,6 +386,7 @@ public final class AccessPointPlanner {
         List<ExecutionPlan.Node> asking = tables.alone() ? alone : steps;
         String whole = "the deployment " + deployment;
         Asked asked = new Asked(whole, names.database, dialect, target);
+        asking.addAll(tables.locked());
         if (views == null) {
             asking.addAll(tables.asked());
             asking.addAll(tables.made());
@@ -441,14 +442,12 @@ public final class AccessPointPlanner {
                 .longestName(), on.name()));
     }
 
-    /** Why no view says which state the access point {@code id} of {@code product} is in, as a deploy makes one of its name and
-     *  {@link RefreshedView#STATE} beside each; null where one does. */
-    private static @Nullable String noState(DataProductDefinition product, String id, Names names) {
+    /** Why no view says which state the access point {@code id} is in, as a deploy makes one of its name and {@link
+     *  RefreshedView#STATE} beside each; null where one does. */
+    private static @Nullable String noState(String id, Names names) {
         String name = id + RefreshedView.STATE;
-        return product.dataProduct().accessPointGroups().stream().flatMap(g -> g.accessPoints().stream()).anyMatch(ap -> ap.id()
-                .equalsIgnoreCase(name)) ? "the data product has an access point of its own named " + name : names.isLonger(name)
-                        ? "its name, " + name + ", would be longer than " + names.database + " keeps (" + names.longest + " bytes)"
-                        : null;
+        return names.isLonger(name) ? "its name, " + name + ", would be longer than " + names.database + " keeps (" + names.longest
+                + " bytes)" : null;
     }
 
     private static Map<OthersRead, List<String>> others(ModelContext ctx, String deployment, Names names) {
@@ -469,7 +468,7 @@ public final class AccessPointPlanner {
         Map<OthersRead, List<String>> all = new java.util.LinkedHashMap<>();
         readers.forEach((path, by) -> {
             String product = path.substring(0, path.lastIndexOf('.'));
-            String none = noState(ctx.findDataProduct(product).orElseThrow(), path.substring(product.length() + 1), names);
+            String none = noState(path.substring(product.length() + 1), names);
             if (none != null) {
                 throw new NotImplementedException(LakehouseFeature.VIEWS_AND_FUNCTIONS, "what is worked out over " + path + " of another"
                         + " team is not kept or shared, for nothing there says which state that is in: " + none + ". Its team can"

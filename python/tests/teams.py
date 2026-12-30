@@ -178,6 +178,8 @@ class Teams(unittest.TestCase):
     schemas: Mapping[str, str] = MappingProxyType({"d": "desk_tables", "r": "risk_tables", "f": "fin_tables"})
     # whether a database has accounts, so that a team given nothing is refused
     accounts = True
+    # the bytes of a name that it keeps, where that is few
+    longest: int | None = None
 
     def setUp(self):
         folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
@@ -449,6 +451,55 @@ class Teams(unittest.TestCase):
             desk.join()
         self.refresh()
         self.assertEqual(self.held()["MSFT"], (Decimal(50 * price), 50))
+
+    def test_a_product_that_an_earlier_lite_deployed_is_read_as_ever_and_built_on_once_it_is_deployed_again(self):
+        self.all_there()
+        self.give("desk", "desk::Book", ["positions"], ["trades_of"], to="risk")
+        schema = (self.own + "desk::Book").replace("::", "__")
+        points = "positions", "trades_of", "known"
+        for name in ("refreshed", "refreshed_from", *(f"{point}_refreshed" for point in points)):
+            self.sql("desk", f"DROP VIEW {schema}.{name}")
+        asked = "|#P{@desk::Book.positions}#->select(~[SYMBOL, VALUE])->sort(ascending(~SYMBOL))"
+        self.assertEqual(self.ask("risk", asked), list(WORTH.items()))
+        words = ["@desk::Book.positions_refreshed", "is not there as this model has it", "deploy @desk::On first"]
+        self.refused(words, self.deploy, "risk", deployment="Shares")
+        # what was given on the access points stays, and what is new is given
+        self.deploy("desk")
+        self.assertEqual(self.ask("risk", asked), list(WORTH.items()))
+        self.give("desk", "desk::Book", ["positions_refreshed", "trades_of_refreshed"], [], to="risk")
+        self.deploy("risk", deployment="Shares")
+        self.assertEqual({done for done, _ in self.refresh().values()}, {False})
+
+    def test_the_name_of_an_access_points_state_is_lites_and_needs_room(self):
+        self.all_there()
+        point = f"%s: LH(|#I{{{self.own}desk::Prices.PRICE}}#->latest()->select(~[SYM])),\n      known ('The"
+        clashes = self.model(("known ('The", point % "Known_Refreshed"))
+        words = [
+            "@desk::Book.Known_Refreshed has the name of the view that legend-lite makes beside known",
+            "another name",
+        ]
+        self.refused(words, self.deploy, "desk", clashes)
+        # one that ends so and stands beside none is anybody's
+        self.deploy("desk", self.model(("known ('The", point % "last_refreshed")))
+        if self.longest is None:
+            return
+        long = "p" * (self.longest - len("_refreshed") + 1)
+        text = self.model(
+            ("known ('The", point % long),
+            (
+                "Book.positions}#->select(~[SYMBOL, VALUE]) )",
+                f"Book.{long}}}#->extend(~[VALUE: p|1])->rename(~SYM, ~SYMBOL) )",
+            ),
+        )
+        told = {row["access_point"]: row["kind"] for row in self.deploy("desk", text) if row["access_point"]}
+        self.assertIn("would be longer than", told[f"{self.own}desk::Book.{long}_refreshed"])
+        self.refused(
+            [f"@desk::Book.{long}", "is not kept or shared", "would be longer than"],
+            self.deploy,
+            "risk",
+            text,
+            "Shares",
+        )
 
     def test_a_view_of_anothers_past_and_of_a_column_that_is_not_deployed(self):
         self.all_there()

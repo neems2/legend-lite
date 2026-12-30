@@ -50,8 +50,8 @@ public interface Statements {
     <T> T inTransaction(java.util.function.Supplier<T> work);
 
     /** Whether {@code failure} is the database refusing a transaction only because another changed the same thing
-     *  first: rolled back whole, it may go through when it is run again. No, where the database has a write wait for
-     *  the other instead. */
+     *  first: rolled back whole, it may go through when it is run again. Where the database has a write wait for
+     *  the other instead, only one of two that wait for each other is. */
     default boolean clashed(com.legend.error.DataError failure) {
         return false;
     }

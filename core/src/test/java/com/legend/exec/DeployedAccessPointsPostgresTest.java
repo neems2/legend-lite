@@ -274,6 +274,31 @@ class DeployedAccessPointsPostgresTest extends DeployedAccessPointsPast {
         assertEquals(List.of("1", "2"), p.read(UTC, "ID", p.deployed("two_as_of") + "(2, " + NOW + ")"));
     }
 
+    /** One who reads two of them the other way round than a deploy replaces them waits for it while it waits for them: Postgres
+     *  takes one of the two back, and a deploy goes through all the same. */
+    @Test
+    void aDeployThatIsTakenBackForADeadlockRunsAgain() throws Exception {
+        Project p = new Project(database(), "one: LH(|#I{%1$s::Trades.TRADE}#->latest()->select(~[ID])), two: LH(|#I{%1$s::Trades.TRADE}#"
+                + "->latest()->select(~[ID]))");
+        p.load(TRADES);
+        p.deploy();
+        // fewer times than a deploy runs again
+        java.util.concurrent.CompletableFuture<Void> reader = java.util.concurrent.CompletableFuture.runAsync(() -> {
+            for (int i = 0; i < 5; i++) {
+                try {
+                    p.change("BEGIN; SELECT * FROM t__desk.two; SELECT pg_sleep(0.3); SELECT * FROM t__desk.one; COMMIT");
+                } catch (RuntimeException refused) {
+                    assertTrue(String.valueOf(refused.getMessage()).contains("deadlock detected"), refused.getMessage());
+                }
+            }
+        });
+        while (!reader.isDone()) {
+            p.deploy();
+        }
+        reader.join();
+        assertEquals(List.of("1", "2", "3"), p.read(UTC, "ID", p.deployed("two")));
+    }
+
     /** One that an earlier lite made, where the model has a view of its name now, is taken away by what the refusal says, run as
      *  the one text it is: that function returns no type of its name. */
     @Test

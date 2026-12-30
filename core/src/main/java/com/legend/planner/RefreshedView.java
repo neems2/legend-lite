@@ -4,6 +4,7 @@
 package com.legend.planner;
 
 import com.legend.compiler.element.ModelContext;
+import com.legend.compiler.spec.AccessPointReads;
 import com.legend.cache.Hash;
 import com.legend.lowering.EqSame;
 import com.legend.model.DataProductDefinition;
@@ -42,7 +43,7 @@ import java.util.stream.Stream;
  */
 final class RefreshedView {
 
-    static final String STATE = "_refreshed";
+    static final String STATE = AccessPointReads.STATE;
     static final String REFRESHED = "refreshed";
     static final String BEHIND = "refreshed_from";
 
@@ -88,11 +89,12 @@ final class RefreshedView {
                 all.add(view(product, schema, id + STATE, "When " + id + " was refreshed last, and what it stands on", OF_ONE.stream()
                         .map(Column::name).toList(), state, false));
             }
-            SqlSource said = none.containsKey(id) ? new SqlSource.Subselect(state, "o", null) : theirs(its.path(), of -> schema);
+            // not by the view just made: a database that asks of each before it makes any would find that one missing
+            SqlSource said = new SqlSource.Subselect(state, "o", null);
             SqlExpr path = new SqlExpr.Cast(InSteps.text(its.path()), SqlType.Scalar.VARCHAR, SqlExpr.Reason.CARRIER);
-            own.add(InSteps.select(said, ITSELF, List.of(InSteps.value("access_point", SqlType.Scalar.VARCHAR, path), of("number"),
+            own.add(InSteps.select(said, itsOwn(true), List.of(InSteps.value("access_point", SqlType.Scalar.VARCHAR, path), of("number"),
                     of("refreshed_at"), of("digest"))));
-            others.add(InSteps.select(said, ANOTHER, List.of(InSteps.value("access_point", SqlType.Scalar.VARCHAR, path),
+            others.add(InSteps.select(said, itsOwn(false), List.of(InSteps.value("access_point", SqlType.Scalar.VARCHAR, path),
                     named("reads", "access_point"), of("direct"), of("number"), of("digest"), named("read_at", "refreshed_at"))));
         }
         all.add(view(product, schema, REFRESHED, "When each access point was refreshed last", List.of("access_point", "number",
@@ -107,6 +109,11 @@ final class RefreshedView {
     static final SqlExpr ITSELF = SqlExpr.Call.of(SqlFn.IS_NULL, InSteps.column("o", "direct"));
     static final SqlExpr ANOTHER = SqlExpr.Call.of(SqlFn.IS_NOT_NULL, InSteps.column("o", "direct"));
 
+    /** {@link #ITSELF}, or not, of a row {@code o} of the query that a state view is. */
+    private static SqlExpr itsOwn(boolean own) {
+        return SqlExpr.Call.of(own ? SqlFn.IS_NULL : SqlFn.IS_NOT_NULL, InSteps.inner("o", "direct"));
+    }
+
     static SqlType typeOf(String column) {
         return OF_ONE.stream().filter(c -> c.name().equals(column)).findFirst().orElseThrow().type();
     }
@@ -116,7 +123,7 @@ final class RefreshedView {
     }
 
     private static SqlSelect.Projection named(String as, String column) {
-        return InSteps.value(as, typeOf(column), InSteps.column("o", column));
+        return InSteps.value(as, typeOf(column), InSteps.inner("o", column));
     }
 
     /** The materialized views that {@code read} stands on, and those they do. */

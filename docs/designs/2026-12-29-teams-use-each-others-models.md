@@ -91,16 +91,17 @@ two views that read each other, which every database refuses: tests/graphs.py fo
   other's would each have been behind for ever.
 - **A refresh reads the state in the statement that reads the rows**, and each view's statement asks again for what the views
   before it read, so that the whole refresh is of one state of the others. Where one has moved nothing lands, and the
-  refresh runs again by itself, a few times.
+  refresh runs again by itself, a few times; so does a command that Postgres takes back for a deadlock.
 - **What a kept view stands on further back is named without a number**: only its state now is known, not the one RISK read.
 - **A circle** is refused by the deploy that would close it, by what the other products say they stand on, from their deploy on
-  and before any refresh: no model has to have it whole. A refresh asks the same, of a text that is not deployed. Two deploys
-  at one moment can still close one between them; each database then refuses to read the state views of either.
+  and before any refresh: no model has to have it whole. A refresh asks the same, of a text that is not deployed. On Postgres
+  deploys wait for one another, and a DuckDB file is one writer's at a time. On Snowflake two at one moment can still close
+  one between them; it then refuses to read the state views of either.
 - **What is not there, or may not be read, is refused by the deploy and by the refresh** before anything is made: each access
   point with the columns that are read, then its state. A column that the desk has not deployed is refused so too.
 - **Refused of a kept view:** another team's access point that asks for the time, for its reader or for a random value.
-- `refreshed`, `refreshed_from` and `refreshes` are names no access point may have. Where a product has an access point named
-  `x_refreshed` beside `x`, or the name is longer than its database keeps, the deploy says that nobody can build on `x`.
+- `refreshed`, `refreshed_from` and `refreshes` are names no access point may have. Nor is `x_refreshed`
+  beside an access point `x`. Where that name is longer than the database keeps, the deploy says that nobody can build on `x`.
 - **An access point that reads another team's directly has no past of its own** (no `_as_of` beside it), and the deploy's answer
   says whose it is to ask for. The past of a product is given apart from its rows, so an owner may give the one and not the
   other, and what a deploy makes should not turn on that. What a team keeps in a view of its own has its past.

@@ -1,5 +1,6 @@
 """Teams that use each other's data (teams.py) on a Postgres server, each team an account of its own."""
 
+import concurrent.futures
 import functools
 import unittest
 
@@ -22,6 +23,7 @@ def setUpModule():
 
 class OnPostgres(teams.Teams):
     databases = 0
+    longest = 63
 
     def setUp(self):
         super().setUp()
@@ -48,7 +50,8 @@ class OnPostgres(teams.Teams):
 
     def sql(self, team, statement):
         with self.opens(team) as c:
-            return c.execute(statement).fetchall()
+            said = c.execute(statement)
+            return said.fetchall() if said.description else []
 
     def give(self, team, product, views, functions, to):
         schema, reader = product.replace("::", "__").lower(), Identifier(to)
@@ -64,3 +67,20 @@ class OnPostgres(teams.Teams):
         call = SQL("GRANT EXECUTE ON FUNCTION {}(TIMESTAMP) TO {}")
         with self.opens(team) as c:
             c.execute(call.format(Identifier(product.replace("::", "__").lower(), function), Identifier(to)))
+
+    def test_teams_that_deploy_and_refresh_at_once_each_go_through(self):
+        self.shared()
+        # its refresh reads the desk's in another order than the desk deploys them
+        first = "FIRST( |#P{desk::Book.known}#->select(~[ID]) ) pk=[ ID ] writeMode=BatchMilestoned;"
+        both = self.model(("[\n  WORTH(", f"[\n  {first}\n  WORTH("))
+        self.give("desk", "desk::Book", ["known", "known_refreshed"], [], to="risk")
+        self.deploy("risk", both, "Shares")
+        acts = (
+            lambda: self.deploy("desk", both),
+            lambda: self.deploy("risk", both, "Shares"),
+            lambda: self.refresh(both),
+        )
+        with concurrent.futures.ThreadPoolExecutor(len(acts)) as teams_:
+            done = [teams_.submit(lambda act=act: [act() for _ in range(12)]) for act in acts]
+        for each in done:
+            self.assertEqual(len(each.result()), 12)

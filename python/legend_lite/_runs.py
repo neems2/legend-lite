@@ -247,7 +247,9 @@ _CLASHES = (
 def _clashed(failure: BaseException) -> bool:
     """Whether DuckDB refused a transaction only because another changed the same thing first: its kind does not say it
     alone (a commit whose log could not be written has it too), so its words are read, as Java's runner reads them
-    (DuckException.clash)."""
+    (DuckException.clash). Or whether Postgres took one back that waited for another which waited for it."""
+    if getattr(failure, "sqlstate", None) == "40P01":
+        return True
     words = str(failure)
     # a catalog's answer that another has made the table first, as it is made or as that is committed
     made = "(Conflict_409)" in words and "AlreadyExistsException" in words
