@@ -493,7 +493,7 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
     /** {@link #raise(RaiseKind, String...)} of {@code file}, its first fact. */
     final String raise(RaiseKind kind, Named file, String... facts) {
         return raise(kind, Stream.of(file.place() == null ? new SqlExpr.StringLit(file.only()) : file.place()),
-                file.place() == null ? Map.of() : Map.of(0, file.names()), Stream.ofNullable(file.row()), facts);
+                file.place() == null ? Map.of() : Map.of(0, file.names()), file.row() == null ? Stream.empty() : Stream.of(file.row()), facts);
     }
 
     private String raise(RaiseKind kind, Stream<SqlExpr> first, Map<Integer, List<String>> among, Stream<SqlExpr> last,

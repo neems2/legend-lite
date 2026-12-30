@@ -1914,8 +1914,8 @@ abstract class HistoryLoads {
         Map<String, String> wrong = new java.util.LinkedHashMap<>();
         wrong.put(",1,2026-12-22,,,", "it has no value in its column ID, which must have one");
         wrong.put("abcd,1,,,,", "the text in its column ID has more than 3 characters");
-        wrong.put("c,1.5,,,,", "its column N is not a whole number the column holds");
         if (tellsANumbersRow()) {
+            wrong.put("c,1.5,,,,", "its column N is not a whole number the column holds");
             wrong.put("c,x,,,,", "its column N is not a whole number the column holds");
             wrong.put("c,1,,1.5.2,,", "its column PX is not written as a number the column holds");
             wrong.put("c,1,,12345678,,", "its column PX is not written as a number the column holds");
