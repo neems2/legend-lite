@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class SourceIsNotCheckedTest {
 
-    private static final String CLASSES = """
+    private static final String TABLES = """
             ###Pure
             Class s::P {
               id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*];
@@ -33,14 +33,6 @@ class SourceIsNotCheckedTest {
             Class m::P { i: Integer[1]; n: String[1]; }
             Class t::P { k: Integer[1]; c: String[0..1]; os: t::O[*]; }
             Class t::O { it: String[1]; q: Integer[1]; }
-            """;
-
-    private static final String SETS = """
-              *t::P: Pure { ~src s::P k: $src.id, c: $src.firm.city, os: $src.orders }
-              *t::O: Pure { ~src s::O it: $src.item, q: $src.qty }
-            """;
-
-    private static final String TABLES = CLASSES + """
             ###Relational
             Database t::DB
             (
@@ -54,7 +46,8 @@ class SourceIsNotCheckedTest {
             ###Mapping
             Mapping t::M
             (
-            """ + SETS + """
+              *t::P: Pure { ~src s::P k: $src.id, c: $src.firm.city, os: $src.orders }
+              *t::O: Pure { ~src s::O it: $src.item, q: $src.qty }
               *s::P[p]: Relational
               {
                 ~primaryKey ([t::DB]PE.ID) ~mainTable [t::DB]PE
@@ -77,13 +70,23 @@ class SourceIsNotCheckedTest {
             Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
             """;
 
-    private static final String RECORDS = CLASSES + """
+    private static final String RECORDS = """
+            ###Pure
+            Class s::P {
+              id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: s::F[0..1]; orders: s::O[*];
+              full() {$this.first + ' ' + $this.last}: String[1];
+            }
+            Class s::F { name: String[1]; city: String[1]; }
+            Class s::O { item: String[1]; qty: Integer[1]; }
+            Class t::P { k: Integer[1]; c: String[0..1]; os: t::O[*]; }
+            Class t::O { it: String[1]; q: Integer[1]; }
             ###Relational
             Database t::DB ()
             ###Mapping
             Mapping t::M
             (
-            """ + SETS + """
+              *t::P: Pure { ~src s::P k: $src.id, c: $src.firm.city, os: $src.orders }
+              *t::O: Pure { ~src s::O it: $src.item, q: $src.qty }
             )
             ###Connection
             RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
@@ -98,10 +101,10 @@ class SourceIsNotCheckedTest {
             """;
 
     /** The class {@code t::P} made of {@code m::P}, which the mapping makes of {@code s::P}. */
-    private static final String LAYERS = TABLES.replace(SETS, """
-              *t::P: Pure { ~src m::P k: $src.i }
-              *m::P: Pure { ~src s::P i: $src.id, n: $src.last }
-            """);
+    private static final String LAYERS = changed(changed(TABLES,
+            "  *t::P: Pure { ~src s::P k: $src.id, c: $src.firm.city, os: $src.orders }\n",
+            "  *t::P: Pure { ~src m::P k: $src.i }\n  *m::P: Pure { ~src s::P i: $src.id, n: $src.last }\n"),
+            "  *t::O: Pure { ~src s::O it: $src.item, q: $src.qty }\n", "");
 
     private static final String ONE = "t::P.all()->graphFetchChecked(#{t::P{k}}#)->serialize(#{t::P{k}}#)";
     private static final String ALL =
