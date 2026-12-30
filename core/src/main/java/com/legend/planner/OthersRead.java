@@ -48,7 +48,11 @@ record OthersRead(String accessPoint, String deployment, String schema) {
             InSteps.declared("view_name", InSteps.plain(SqlDdl.ColumnType.Kind.VARCHAR), false),
             InSteps.declared("access_point", InSteps.plain(SqlDdl.ColumnType.Kind.VARCHAR), false),
             InSteps.declared("number", InSteps.plain(SqlDdl.ColumnType.Kind.BIGINT), false),
-            InSteps.declared("digest", InSteps.plain(SqlDdl.ColumnType.Kind.VARCHAR), false)));
+            InSteps.declared("digest", InSteps.plain(SqlDdl.ColumnType.Kind.VARCHAR), false),
+            InSteps.declared("refreshed_at", InSteps.plain(SqlDdl.ColumnType.Kind.TIMESTAMP), false)));
+
+    /** Those that a row of a view's says. */
+    private static final List<String> OF_A_VIEW = List.of("view_name", "access_point", "number", "digest");
 
     /** Whether a row is the function's: where it gives none, one stands for what was read all the same. */
     private static final String GIVEN = "__given";
@@ -204,8 +208,7 @@ record OthersRead(String accessPoint, String deployment, String schema) {
     static List<SqlDml> kept(String view, String table, List<OthersRead> others) {
         List<SqlDml> all = new ArrayList<>();
         for (int i = 0; i < others.size(); i++) {
-            all.add(new SqlDml.InsertSelect(null, TABLE, NameQuoting.BARE, READ.columns().stream().map(SqlDdl.Column::name)
-                    .toList(), Set.of(), InSteps.select(InSteps.read(InSteps.temporary(table, List.of()), "s"), null, List.of(
+            all.add(new SqlDml.InsertSelect(null, TABLE, NameQuoting.BARE, OF_A_VIEW, Set.of(), InSteps.select(InSteps.read(InSteps.temporary(table, List.of()), "s"), null, List.of(
                             InSteps.value("view_name", SqlType.Scalar.VARCHAR, InSteps.text(view)),
                             InSteps.value("access_point", SqlType.Scalar.VARCHAR, InSteps.text(others.get(i).accessPoint())),
                             InSteps.value("number", SqlType.Scalar.BIGINT, InSteps.column("s", number(i))),
@@ -216,6 +219,18 @@ record OthersRead(String accessPoint, String deployment, String schema) {
         return all;
     }
 
+    /** What puts its state now into {@link #READ}, as the one that the barrier of {@code ingest} is asked of, where {@code where}
+     *  holds. */
+    SqlDml.InsertSelect given(String ingest, @Nullable SqlExpr where) {
+        return new SqlDml.InsertSelect(null, TABLE, NameQuoting.BARE, READ.columns().stream().map(SqlDdl.Column::name).toList(),
+                Set.of(), InSteps.select(theirs(), where == null ? RefreshedView.ITSELF : InSteps.and(RefreshedView.ITSELF, where),
+                        List.of(InSteps.value("view_name", SqlType.Scalar.VARCHAR, InSteps.text(ingest)), InSteps.value("access_point",
+                                SqlType.Scalar.VARCHAR, InSteps.text(accessPoint)), InSteps.value("number", SqlType.Scalar.BIGINT,
+                                        InSteps.column("o", "number")), InSteps.value("digest", SqlType.Scalar.VARCHAR, InSteps.column(
+                                                "o", "digest")), InSteps.value("refreshed_at", SqlType.Scalar.TIMESTAMP, InSteps.column("o",
+                                                        "refreshed_at")))));
+    }
+
     /** What the rows of {@code view} were read with, as {@link #READ} says it. */
     SqlExpr read(String view, String column) {
         return new SqlExpr.ScalarSubquery(InSteps.select(InSteps.read(READ, "q"), InSteps.and(EqSame.ofThePlansOwn(InSteps.column(
@@ -223,15 +238,16 @@ record OthersRead(String accessPoint, String deployment, String schema) {
                         InSteps.column("q", column)))));
     }
 
-    /** Why nothing lands: two views of this refresh, one of which may stand on the other, were read as it was in two states. */
-    SqlExpr.Case.When refused(String ingest) {
-        return new SqlExpr.Case.When(moved(), raised(RaiseKind.PRODUCT_MOVED, accessPoint, ingest));
+    /** Why nothing lands: two views of this refresh, one of which may stand on the other, were read as it was in two states; or a
+     *  view was, and its {@code barrier} of another, which is not held to it where the refresh itself moves it. */
+    SqlExpr.Case.When refused(String ingest, boolean barrier) {
+        return new SqlExpr.Case.When(moved(ingest, barrier), raised(RaiseKind.PRODUCT_MOVED, accessPoint, ingest));
     }
 
     /** {@link #refused} where what moved it is this refresh, by {@code shared}, an access point of this team that it stands on:
      *  it would again each time. */
     SqlExpr.Case.When movedWith(String shared, String ingest) {
-        return new SqlExpr.Case.When(InSteps.and(moved(), standsOn(shared)), raised(RaiseKind.PRODUCT_STANDS_ON, accessPoint, shared,
+        return new SqlExpr.Case.When(InSteps.and(moved(ingest, true), standsOn(shared)), raised(RaiseKind.PRODUCT_STANDS_ON, accessPoint, shared,
                 ingest));
     }
 
@@ -240,8 +256,13 @@ record OthersRead(String accessPoint, String deployment, String schema) {
                 "access_point"), InSteps.text(another))), List.of(InSteps.one())));
     }
 
-    private SqlExpr moved() {
-        SqlExpr other = InSteps.and(InSteps.and(its("q"), its("p")), InSteps.or(InSteps.not(EqSame.ofThePlansOwn(InSteps.column(
+    private SqlExpr moved(String ingest, boolean barrier) {
+        SqlExpr both = InSteps.and(its("q"), its("p"));
+        if (!barrier) {
+            both = Stream.of("q", "p").map(of -> InSteps.not(EqSame.ofThePlansOwn(InSteps.column(of, "view_name"), InSteps.text(ingest))))
+                    .reduce(both, InSteps::and);
+        }
+        SqlExpr other = InSteps.and(both, InSteps.or(InSteps.not(EqSame.ofThePlansOwn(InSteps.column(
                 "q", "number"), InSteps.column("p", "number"))), InSteps.not(EqSame.ofThePlansOwn(InSteps.column("q", "digest"),
                         InSteps.column("p", "digest")))));
         return new SqlExpr.Exists(InSteps.select(InSteps.cross(InSteps.read(READ, "q"), InSteps.read(READ, "p")), other, List.of(

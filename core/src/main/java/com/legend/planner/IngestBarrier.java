@@ -40,12 +40,13 @@ import static com.legend.protocol.spec.IngestBarrier.LAST_BATCH_ID;
 
 /**
  * WHAT A REFRESH ASKS BEFORE IT LANDS (docs/designs/2026-12-24-materialized-views-and-availability.md, step 4): its
- * ingest's barrier, planned as any query is, over a row for each other ingest its views read. {@code latest} answers
+ * ingest's barrier, planned as any query is, over a row for each other ingest its views read, and one for each access point
+ * of another team's product. {@code latest} answers
  * those rows, each ingest's newest batch the one the refresh holds; {@code condition}, whether the barrier holds, reads
  * them by {@link #LATEST}, or is null where the ingest has none: its refresh waits, in a run, while one of {@code first}
- * has landed nothing. {@code feeds}: those ingests, by name.
+ * has landed nothing. {@code feeds}: what each row is of.
  */
-record IngestBarrier(String ingest, DeploymentCommand.AtItsBarrier atItsBarrier, List<String> feeds, List<First> first,
+record IngestBarrier(String ingest, DeploymentCommand.AtItsBarrier atItsBarrier, List<Fed> feeds, List<First> first,
         SqlQuery latest, @Nullable SqlQuery condition) {
 
     /** The last column of a waiting refresh's answer: a batch its barrier was given. */
@@ -56,9 +57,27 @@ record IngestBarrier(String ingest, DeploymentCommand.AtItsBarrier atItsBarrier,
     /** What a barrier's statement reads the rows it is given by. */
     private static final String LATEST = "__latest";
 
+    /** What the views read, by the name a barrier has for it. */
+    sealed interface Fed {
+        String name();
+    }
+
     /** An ingest the views read: its record of batches, and the statement that answers its last batch as the refresh
      *  holds it, 0 where it has landed none. */
-    record Feed(String ingest, SqlDdl.CreateTable metadata, SqlSelect batch) {
+    record Feed(String ingest, SqlDdl.CreateTable metadata, SqlSelect batch) implements Fed {
+        @Override
+        public String name() {
+            return ingest;
+        }
+    }
+
+    /** Another team's access point, as the refresh found it when it began ({@link OthersRead#given}). {@code onItsViews}: whether it
+     *  stands on a view of this ingest, whose landing then moves it. */
+    record Theirs(OthersRead other, boolean onItsViews) implements Fed {
+        @Override
+        public String name() {
+            return other.accessPoint();
+        }
     }
 
     /** A view of an ingest that may itself wait, which the ingest's own read: its name, the one it is recorded by, and
@@ -78,17 +97,20 @@ record IngestBarrier(String ingest, DeploymentCommand.AtItsBarrier atItsBarrier,
     /** {@code declared}'s barrier over {@code feeds}. {@code recorded}: the record of the ingest's own batches, in which
      *  its views are named {@code views}. */
     static IngestBarrier of(ModelContext ctx, String deployment, IngestDefinition declared,
-            DeploymentCommand.AtItsBarrier atItsBarrier, List<Feed> feeds, List<First> first, SqlDdl.CreateTable recorded,
+            DeploymentCommand.AtItsBarrier atItsBarrier, List<Fed> feeds, List<First> first, SqlDdl.CreateTable recorded,
             List<String> views) {
         String ingest = declared.qualifiedName();
         if (feeds.isEmpty()) {
             throw new IllegalArgumentException("the barrier of " + ingest + " waits for no ingest: its views read none but"
-                    + " their own");
+                    + " their own, and no other team's product");
         }
-        List<SqlQuery> rows = feeds.stream().map(f -> row(f, recorded, views)).toList();
+        List<SqlQuery> rows = feeds.stream().map(f -> switch (f) {
+            case Feed its -> row(its, recorded, views);
+            case Theirs theirs -> row(ingest, theirs.other(), recorded, views);
+        }).toList();
         SqlQuery latest = rows.size() == 1 ? rows.getFirst() : new SqlUnion(rows, true, rows.getFirst().outputs());
         LambdaFunction barrier = declared.ingest().barrier();
-        return new IngestBarrier(ingest, atItsBarrier, feeds.stream().map(Feed::ingest).toList(), first, latest, barrier == null ? null : condition(ctx, deployment, ingest,
+        return new IngestBarrier(ingest, atItsBarrier, List.copyOf(feeds), first, latest, barrier == null ? null : condition(ctx, deployment, ingest,
                         barrier, latest));
     }
 
@@ -121,26 +143,49 @@ record IngestBarrier(String ingest, DeploymentCommand.AtItsBarrier atItsBarrier,
                         "table_batch_id"), batch));
         SqlExpr document = SqlExpr.Call.of(SqlFn.VARIANT_GET, SqlExpr.Column.of("m", "additional_metadata",
                 SqlType.Scalar.JSON, false, OutputCol.Origin.PHYSICAL), text(IngestDefinition.RECORDED_ATTRIBUTES));
+        return row(feed.ingest(), batch, one(feed, its, SqlType.Scalar.JSON, document), one(feed, its, SqlType.Scalar.TIMESTAMP,
+                HistoryPlanner.Batch.column("m", "batch_end_ts_utc")), lastRead(SqlType.Scalar.BIGINT, HistoryPlanner.Batch
+                        .recordedRead(feed.ingest()), recorded, views), null);
+    }
+
+    /** The state of {@code other} the refresh began with, and the one that the last refresh of {@code ingest} read. It is new too where
+     *  its logic is another, as its rows are then. */
+    private static SqlQuery row(String ingest, OthersRead other, SqlDdl.CreateTable recorded, List<String> views) {
+        SqlExpr read = lastRead(SqlType.Scalar.VARCHAR, HistoryPlanner.Batch.recordedOther(other.accessPoint(), "digest", SqlType.Scalar
+                .VARCHAR), recorded, views);
+        return row(other.accessPoint(), other.read(ingest, "number"), new SqlExpr.Cast(new SqlExpr.NullLit(), SqlType.Scalar.JSON,
+                SqlExpr.Reason.CARRIER), other.read(ingest, "refreshed_at"), lastRead(SqlType.Scalar.BIGINT, HistoryPlanner.Batch
+                        .recordedOther(other.accessPoint(), "number", SqlType.Scalar.BIGINT), recorded, views), HistoryPlanner.Batch.not(
+                                EqSame.ofThePlansOwn(other.read(ingest, "digest"), read)));
+    }
+
+    /** The row of {@code path}: its newest {@code batch}, 0 where it has landed none, what that says of itself and when it was done,
+     *  the {@code lastRead} one, and whether it is {@code changed} for another cause than its number. */
+    private static SqlQuery row(String path, SqlExpr batch, SqlExpr document, SqlExpr completed, SqlExpr lastRead,
+            @Nullable SqlExpr changed) {
         SqlSelect facts = HistoryPlanner.Batch.select(new SqlSource.Dual(), null, List.of(
                 maybe(BATCH_ID, SqlType.Scalar.BIGINT, new SqlExpr.Case(List.of(new SqlExpr.Case.When(
                         SqlExpr.Call.of(SqlFn.GREATER, batch, new SqlExpr.IntLit(0)), batch)), null,
                         SqlExpr.Reason.OPERATOR)),
-                maybe(BATCH_ATTRIBUTES, SqlType.Scalar.JSON, one(feed, its, SqlType.Scalar.JSON, document)),
-                maybe(COMPLETED, SqlType.Scalar.TIMESTAMP, one(feed, its, SqlType.Scalar.TIMESTAMP,
-                        HistoryPlanner.Batch.column("m", "batch_end_ts_utc"))),
-                maybe(LAST_BATCH_ID, SqlType.Scalar.BIGINT, lastRead(feed.ingest(), recorded, views))));
+                maybe(BATCH_ATTRIBUTES, SqlType.Scalar.JSON, document),
+                maybe(COMPLETED, SqlType.Scalar.TIMESTAMP, completed),
+                maybe(LAST_BATCH_ID, SqlType.Scalar.BIGINT, lastRead)));
         SqlExpr now = inner("b", BATCH_ID);
         SqlExpr last = inner("b", LAST_BATCH_ID);
-        SqlExpr isNew = new SqlExpr.Case(List.of(new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.IS_NULL, now),
+        List<SqlExpr.Case.When> isNew = new ArrayList<>(List.of(new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.IS_NULL, now),
                 new SqlExpr.BoolLit(false)), new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.IS_NULL, last),
-                        new SqlExpr.BoolLit(true))), SqlExpr.Call.of(SqlFn.GREATER, now, last), SqlExpr.Reason.OPERATOR);
+                        new SqlExpr.BoolLit(true))));
+        if (changed != null) {
+            isNew.add(new SqlExpr.Case.When(changed, new SqlExpr.BoolLit(true)));
+        }
         return HistoryPlanner.Batch.select(new SqlSource.Subselect(facts, "b", null), null, List.of(
-                HistoryPlanner.Batch.value(INGEST_PATH, SqlType.Scalar.VARCHAR, text(feed.ingest())),
+                HistoryPlanner.Batch.value(INGEST_PATH, SqlType.Scalar.VARCHAR, text(path)),
                 maybe(BATCH_ID, SqlType.Scalar.BIGINT, now),
                 maybe(BATCH_ATTRIBUTES, SqlType.Scalar.JSON, inner("b", BATCH_ATTRIBUTES)),
                 maybe(COMPLETED, SqlType.Scalar.TIMESTAMP, inner("b", COMPLETED)),
                 maybe(LAST_BATCH_ID, SqlType.Scalar.BIGINT, last),
-                HistoryPlanner.Batch.value(IS_NEW, SqlType.Scalar.BOOLEAN, isNew)));
+                HistoryPlanner.Batch.value(IS_NEW, SqlType.Scalar.BOOLEAN, new SqlExpr.Case(isNew, SqlExpr.Call.of(SqlFn.GREATER, now,
+                        last), SqlExpr.Reason.OPERATOR))));
     }
 
     /** What a row {@code its} of {@code feed}'s record says, the same in each of the batch's rows. */
@@ -149,14 +194,15 @@ record IngestBarrier(String ingest, DeploymentCommand.AtItsBarrier atItsBarrier,
                 List.of(maybe("said", type, value))).withLimit(1L));
     }
 
-    /** The batch of {@code of} that the last refresh recorded in {@code recorded} of any of {@code views} read. */
-    private static SqlExpr lastRead(String of, SqlDdl.CreateTable recorded, List<String> views) {
+    /** What the last refresh recorded in {@code recorded} of any of {@code views} read, as a row {@code m} of it says that: {@code
+     *  read}. */
+    private static SqlExpr lastRead(SqlType type, SqlExpr read, SqlDdl.CreateTable recorded, List<String> views) {
         SqlSelect last = HistoryPlanner.Batch.select(HistoryPlanner.Batch.read(recorded, "x"), among("x", views), List.of(
                 maybe("last", SqlType.Scalar.BIGINT, max(HistoryPlanner.Batch.column("x", "table_batch_id")))));
         return new SqlExpr.ScalarSubquery(HistoryPlanner.Batch.select(HistoryPlanner.Batch.read(recorded, "m"),
                 HistoryPlanner.Batch.and(among("m", views), EqSame.ofThePlansOwn(HistoryPlanner.Batch.column("m",
-                        "table_batch_id"), new SqlExpr.ScalarSubquery(last))), List.of(maybe("read",
-                                SqlType.Scalar.BIGINT, max(HistoryPlanner.Batch.recordedRead(of))))));
+                        "table_batch_id"), new SqlExpr.ScalarSubquery(last))), List.of(maybe("read", type,
+                                max(read)))));
     }
 
     private static SqlExpr max(SqlExpr of) {
@@ -182,10 +228,15 @@ record IngestBarrier(String ingest, DeploymentCommand.AtItsBarrier atItsBarrier,
         return all.stream().reduce(HistoryPlanner.Batch::and).orElseThrow();
     }
 
+    /** What of other teams it is asked of. */
+    List<Theirs> theirs() {
+        return feeds.stream().filter(Theirs.class::isInstance).map(Theirs.class::cast).toList();
+    }
+
     /** The refusal of a refresh where {@code waits}. */
     SqlExpr.Case.When refused(SqlExpr waits) {
         return new SqlExpr.Case.When(waits, SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(
-                RaiseKind.BARRIER_DOES_NOT_HOLD, List.of(text(ingest), text(String.join(" and ", feeds))))));
+                RaiseKind.BARRIER_DOES_NOT_HOLD, List.of(text(ingest), text(String.join(" and ", feeds.stream().map(Fed::name).toList()))))));
     }
 
     /** {@code landed}, a refresh's answer, with {@link #WAITS_FOR} after its columns; or, where the refresh {@code waits},

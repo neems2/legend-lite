@@ -210,7 +210,7 @@ OF_TWO = """
 ###Lakehouse
 Ingest {o}{t}::Feed Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned datasetGroup={g}
 [ {n}_ROWS( ID: Varchar(20)[1] ) pk=[ ID ]; ]
-Ingest {o}{t}::Views datasetGroup={g} [ {views} ]
+Ingest {o}{t}::Views {barrier}datasetGroup={g} [ {views} ]
 Deployment {o}{t}::Round {{ deploys: [ {o}{t}::Feed, {o}{t}::Views, {o}{t}::Out ]; history: {o}{t}::Db; }}
 ###DataProduct
 DataProduct {o}{t}::Out {{ accessPoints: [ tables ('Its tables') [ {points} ] ] }}
@@ -746,8 +746,9 @@ class Teams(unittest.TestCase):
             self.assertTrue(any(each in said for said in told), each)
         self.assertEqual(told[-len(asked)], str([("AAPL", 70), ("MSFT", 50), ("TSLA", 10)]))
 
-    def of_two(self, team, views, points):
-        """``team``'s part, each view and access point of what its text reads: a feed, a view or an access point, by its path."""
+    def of_two(self, team, views, points, barrier=""):
+        """``team``'s part, each view and access point of what its text reads: a feed, a view or an access point, by its path;
+        and the ``barrier`` of its views."""
         name = f"{team.upper()}_ROWS"
 
         def read(of):
@@ -763,9 +764,56 @@ class Teams(unittest.TestCase):
             n=name.removesuffix("_ROWS"),
             g=self.schemas[team[0]],
             c=self.connection(),
+            barrier=barrier and f"barrier={{latest | {barrier}}} ",
             views=" ".join(f"{k}( |{read(of)} ) pk=[ ID ] writeMode=BatchMilestoned;" for k, of in views.items()),
             points=", ".join(f"{p}: LH(|{read(of)})" for p, of in points.items()),
         )
+
+    def load_two(self, team, model, *rows):
+        self.files += 1
+        path = self.folder / f"two{self.files}.csv"
+        path.write_text("\n".join(["ID", *rows, ""]), encoding="utf-8")
+        its = {f"{team.upper()}_ROWS": path}
+        ll.load(model, f"{self.own}{team}::Round", f"{self.own}{team}::Feed", its, **self.session(team))
+
+    def refresh_two(self, model, **more):
+        """RISK's refresh of what it keeps: whether each view had landed already."""
+        place = f"{self.own}risk::Round", f"{self.own}risk::Views"
+        return {row["already_landed"] for row in ll.refresh(model, *place, **self.session("risk"), **more)}
+
+    def test_a_barrier_waits_for_another_teams_product(self):
+        """RISK's view waits until its own feed and the desk's product are both new."""
+        feeds = {team: f"{team}::Feed.{team.upper()}_ROWS" for team in ("desk", "risk")}
+        both = "$latest->filter(r | $r.is_new)->size() == 2"
+        risk = self.of_two("risk", {"BOTH": [feeds["risk"], "desk::Out.one"]}, {"its": ["risk::Views.BOTH"]}, both)
+        model = risk + self.of_two("desk", {"HELD": [feeds["desk"]]}, {"one": [feeds["desk"]]})
+        self.deploy("desk", model, "Round")
+        self.give("desk", "desk::Out", ["one", "one_refreshed"], [], to="risk")
+        self.deploy("risk", model, "Round")
+
+        def kept():
+            rows = self.sql("risk", f"SELECT ID FROM {self.schemas['r']}.BOTH WHERE LAKE_OUT_ID = 999999999")
+            return sorted(row[0] for row in rows)
+
+        def waits(rows):
+            self.refused(["barrier of @risk::Views", "@desk::Out.one"], self.refresh_two, model)
+            self.assertEqual(kept(), rows)
+
+        self.load_two("risk", model, "x")
+        waits([])
+        self.load_two("desk", model, "a")
+        self.assertEqual(self.refresh_two(model), {False})
+        self.assertEqual(kept(), ["a", "x"])
+        self.assertEqual(self.refresh_two(model), {True})
+        self.load_two("desk", model, "b")
+        waits(["a", "x"])
+        self.load_two("risk", model, "y")
+        self.assertEqual(self.refresh_two(model), {False})
+        self.assertEqual(kept(), ["b", "y"])
+        self.load_two("risk", model, "z")
+        waits(["b", "y"])
+        self.assertEqual(self.refresh_two(model, ignore_barrier=True), {False})
+        self.assertEqual(kept(), ["b", "z"])
 
     def test_a_refresh_by_a_text_older_than_what_the_other_team_deployed(self):
         """The desk has come to read a view of RISK's, and RISK's model does not say so yet."""
@@ -789,32 +837,21 @@ class Teams(unittest.TestCase):
                     self.deploy(team, model, "Round")
                     self.give(team, f"{team}::Out", given[team][1], [], to=given[team][0])
 
-                def loaded(team, *rows, model=older):
-                    self.files += 1
-                    path = self.folder / f"two{self.files}.csv"
-                    path.write_text("\n".join(["ID", *rows, ""]), encoding="utf-8")
-                    its = {f"{team.upper()}_ROWS": path}
-                    ll.load(model, f"{self.own}{team}::Round", f"{self.own}{team}::Feed", its, **self.session(team))
-
-                def refreshed(model):
-                    place = f"{self.own}risk::Round", f"{self.own}risk::Views"
-                    return {row["already_landed"] for row in ll.refresh(model, *place, **self.session("risk"))}
-
                 deployed("desk", older)
                 deployed("risk", older)
-                loaded("desk", "a", "b")
-                loaded("risk", f"x{stuck}")
-                self.assertEqual(refreshed(older), {False})
+                self.load_two("desk", older, "a", "b")
+                self.load_two("risk", older, f"x{stuck}")
+                self.assertEqual(self.refresh_two(older), {False})
                 deployed("desk", newer)
-                loaded("risk", f"y{stuck}")
+                self.load_two("risk", older, f"y{stuck}")
                 if stuck:
                     words = [
                         "@desk::Out.one stands on @risk::Out.own as it is deployed",
                         "refresh @risk::Views by a model",
                     ]
-                    self.refused(words, refreshed, older)
+                    self.refused(words, self.refresh_two, older)
                 by = newer if stuck else older
-                self.assertEqual(refreshed(by), {False})
+                self.assertEqual(self.refresh_two(by), {False})
                 rows = self.sql("risk", f"SELECT ID FROM {self.schemas['r']}.FIRST WHERE LAKE_OUT_ID = 999999999")
                 self.assertEqual(sorted(row[0] for row in rows), ["a", "b", f"y{stuck}"])
-                self.assertEqual(refreshed(by), {True})
+                self.assertEqual(self.refresh_two(by), {True})
