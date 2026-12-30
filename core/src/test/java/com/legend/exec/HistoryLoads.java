@@ -605,6 +605,11 @@ abstract class HistoryLoads {
         return true;
     }
 
+    /** Whether a row of more or fewer values than its file's header is refused in lite's words, and not in the database's own. */
+    boolean wordsAWidth() {
+        return true;
+    }
+
     /** Whether the database tells which row of a file a refusal is about. */
     boolean tellsARow() {
         return true;
@@ -1413,7 +1418,7 @@ abstract class HistoryLoads {
         }
     }
 
-    private static String[] many(List<String> names, String some, java.util.Collection<String> of) {
+    static String[] many(List<String> names, String some, java.util.Collection<String> of) {
         return names.stream().flatMap(n -> java.util.stream.Stream.of(n, of.contains(n) ? some
                 : "ID,N\na,1\n")).toArray(String[]::new);
     }
@@ -1961,6 +1966,11 @@ abstract class HistoryLoads {
             for (Map.Entry<String, String> row : wrong.entrySet()) {
                 String said = refused(row.getKey(), () -> p.load(null, "T", top + good + row.getKey() + "\nd,1,,,,\n"));
                 assertTrue(said.contains(".csv', line " + (named ? 5 : 3) + ": " + row.getValue()), said);
+            }
+            for (String row : List.of("c,1", "c,1,,,,,7")) {
+                String said = refused(row, () -> p.load(null, "T", top + good + row + "\nd,1,,,,\n"));
+                assertTrue(said.contains("the file 'T-" + files + ".csv'") && said.contains("line " + (named ? 5 : 3) + (wordsAWidth()
+                        ? ": it has more values than the header, or fewer" : ": \"" + row)), said);
             }
             String said = refused("in the second file", () -> p.load(null, "T", top + good, "T", top + "e,1,,,,\nabcd,,,,,\n"));
             assertTrue(said.contains("the file 'T-" + files + ".csv', line " + (named ? 3 : 2) + ": the text in its column ID has more than 3"), said);
@@ -2793,6 +2803,37 @@ abstract class HistoryLoads {
         // and each was recorded after the one before it, however long it had waited
         assertEquals(List.of("0"), p.rows("SELECT count(*) FROM batch_metadata a JOIN batch_metadata b ON a.table_batch_id <"
                 + " b.table_batch_id WHERE a.batch_end_ts_utc > b.batch_end_ts_utc"));
+    }
+
+    /** So does each of many datasets, whose parts a database may land side by side: every dataset has every batch. */
+    @Test
+    void loadsOfManyDatasetsAtOnceNeverMix() throws Exception {
+        if (!landsAtOnce()) {
+            return;
+        }
+        List<String> names = List.of("D0", "D1", "D2", "D3", "D4", "D5");
+        Project p = many("Delta", names);
+        List<Planned> loads = new ArrayList<>();
+        for (int i = 1; i <= 6; i++) {
+            loads.add(p.planned(null, many(names, "ID,N\na," + i + "\n", names)));
+        }
+        int landed = together(loads).size() / names.size();
+        landed(landed);
+        for (String name : names) {
+            assertEquals(List.of(landed + "," + landed + ",1"), p.rows("SELECT count(*), max(lake_in_id), count(CASE WHEN "
+                    + HistorySnapshots.OPEN + " THEN 1 END) FROM " + name));
+            // of one load, the same rows in every dataset
+            assertEquals(p.rows("SELECT lake_in_id, n FROM d0 ORDER BY 1"), p.rows("SELECT lake_in_id, n FROM " + name
+                    + " ORDER BY 1"), name);
+        }
+        assertEquals(List.of(landed + "," + landed * names.size()), p.rows("SELECT max(table_batch_id), count(*) FROM"
+                + " batch_metadata"));
+    }
+
+    /** An ingest of the datasets {@code names}, each its history by ID. */
+    final Project many(String kind, List<String> names) throws Exception {
+        return new Project(database(), "t::Many", kind + "<" + HEADED + "> writeMode=BatchMilestoned", "[ " + String.join("; ",
+                names.stream().map(n -> n + "( ID: Varchar(8)[1], N: BigInt ) pk=[ ID ]").toList()) + "; ]", "");
     }
 
     /** The same delivery sent several times at once lands once, and each sending that is not refused is answered with

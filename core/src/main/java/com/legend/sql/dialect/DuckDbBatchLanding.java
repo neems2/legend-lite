@@ -202,6 +202,17 @@ class DuckDbBatchLanding extends LandingInSteps {
     /** The variable of the session's that says how many lines a file has. */
     private static final String LINES_THERE = "lite_lines";
 
+    /** The table its reader writes the rows of a file it cannot read to, each with its line. */
+    private static final String NOT_READ = "lite_not_read";
+
+    /** The most bytes of a file that are held at once to count its lines: its reader says at which byte a row it cannot read is,
+     *  and no line. Of a larger file such a row is told in the reader's words. */
+    private static final long MOST_BYTES_HELD = 1_000_000_000;
+
+    private static int headerRows(Layout layout) {
+        return layout.named() ? 1 : layout.header();
+    }
+
     /** {@code rows}, those of a CSV {@code file} whose cells are {@code cells}, texts, each with the line it begins on where
      *  the file has as many lines as its rows take. */
     private String numbered(String rows, Delivered.Csv file, List<String> names, List<String> cells) {
@@ -481,10 +492,22 @@ class DuckDbBatchLanding extends LandingInSteps {
                     .mapToObj(i -> "c" + i + " IS NOT DISTINCT FROM " + literal(names.get(i)))
                     .collect(Collectors.joining(" AND ")) + ") THEN NULL ELSE "
                     + raise(RaiseKind.FILE_HEADER_DIFFERS, file.name(), String.join(", ", names))
-                    + " END FROM (SELECT * FROM read_csv(?, header = false" + options + IntStream.range(0, names.size())
+                    // a row its reader cannot read is told below, by its line
+                    + " END FROM (SELECT * FROM read_csv(?, header = false" + (isByRow(file) ? ", ignore_errors = true" : "") + options
+                    + IntStream.range(0, names.size())
                             .mapToObj(i -> "'c" + i + "': 'VARCHAR'").collect(Collectors.joining(", ")) + "}) LIMIT 1)");
         }
         if (isByRow(file)) {
+            statements.add("DROP TABLE IF EXISTS temp." + NOT_READ);
+            // counted, so that every row is read
+            statements.add("SET VARIABLE " + LINES_THERE + " = (SELECT count(*) FROM read_csv(?, header = false, skip = " + headerRows(layout)
+                    + ", store_rejects = true, rejects_table = " + literal(NOT_READ) + ", rejects_scan = " + literal(NOT_READ + "_of")
+                    + options + IntStream.range(0, names.size()).mapToObj(i -> "'c" + i + "': 'VARCHAR'").collect(Collectors.joining(
+                            ", ")) + "}))");
+            statements.add("SELECT CASE WHEN " + LINE + " IS NULL THEN NULL ELSE " + raise(RaiseKind.FILE_ROW_WIDTH_DIFFERS, file.name())
+                    + " END FROM (SELECT 1 + length(before) - length(replace(before, chr(10), '')) AS " + LINE + ", CAST(NULL AS BIGINT) AS "
+                    + ROW + " FROM (SELECT decode(content[1:(SELECT min(line_byte_position) - 1 FROM temp." + NOT_READ + " WHERE error_type IN"
+                    + " ('MISSING COLUMNS', 'TOO MANY COLUMNS'))]) AS before FROM read_blob(?) WHERE size < " + MOST_BYTES_HELD + "))");
             statements.add("SET VARIABLE " + LINES_THERE + " = (SELECT count(*) FROM read_csv(?, header = false" + options(LINES)
                     + "'line': 'VARCHAR'}))");
         }

@@ -1063,8 +1063,8 @@ class HistoryPlannerTest {
             assertEquals(again, DeploymentCommand.toldByRow(ctx, "t::D", load).contains("FILE_NUMBER_NOT_WHOLE"));
             assertEquals(Set.of(), DeploymentCommand.toldByRow(ctx, "t::D", load.readByRow()));
             assertEquals(Set.of(), DeploymentCommand.toldByRow(ctx, "t::D", new DeploymentCommand.Deploy()));
-            assertEquals(!again, PlanJson.write(DeploymentCommand.plan(ctx, "t::D", load)).contains("__row_number"));
-            assertTrue(PlanJson.write(DeploymentCommand.plan(ctx, "t::D", load.readByRow())).contains("__row_number"));
+            assertEquals(!again, PlanJson.write(DeploymentCommand.plan(ctx, "t::D", load)).contains("__line_number"));
+            assertTrue(PlanJson.write(DeploymentCommand.plan(ctx, "t::D", load.readByRow())).contains("__line_number"));
         }
     }
 
@@ -1107,7 +1107,7 @@ class HistoryPlannerTest {
                     null));
             assertEquals(1, times("COPY INTO ", all), format);
             // which row is wrong is asked of them where it failed alone
-            assertTrue(all.indexOf("METADATA$FILE_ROW_NUMBER - ") > all.indexOf("COPY INTO "), all);
+            assertTrue(all.indexOf("__line_number") > all.indexOf("COPY INTO "), all);
             String located = text(HistoryPlanner.load(ctx, "t::D", "t::Trades", Map.of("TRADES", there), Map.of(), Set.of(),
                     "day"));
             assertEquals(2, times("COPY INTO ", located), format);

@@ -567,6 +567,35 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
         assertEquals(List.of("1,1", "2,2", "3,2", "4,3"), p.rows("SELECT id, lake_in_id FROM t ORDER BY id"));
     }
 
+    /** A load whose text is ended while its datasets land side by side leaves nothing of any, and the next run lands it. */
+    @Test
+    void aLoadEndedWhileItsDatasetsLandLeavesNothing() throws Exception {
+        List<String> names = List.of("D0", "D1", "D2", "D3");
+        Project p = many("Delta", names);
+        String[] first = many(names, "ID,N\na,1\n", names);
+        String[] second = many(names, "ID,N\na,2\n", names);
+        p.load(null, first);
+        Planned load = p.planned(null, second);
+        List<String> before = p.everything();
+        Fixture holds = holding(p.database.own() + ".d2", "n");
+        CompletableFuture<List<String>> running = CompletableFuture.supplyAsync(() -> {
+            try {
+                return load.run(new RunControl());
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+        String transaction = untilOneWaits(holds, p.database);
+        Fixture ends = account();
+        String session = ends.texts("SHOW TRANSACTIONS").stream().filter(t -> t.contains(transaction)).findFirst().orElseThrow()
+                .get(2);
+        ends.texts("SELECT SYSTEM$CANCEL_ALL_QUERIES(" + session + ")");
+        assertThrows(ExecutionException.class, () -> running.get(60, TimeUnit.SECONDS));
+        holds.execute("ROLLBACK");
+        assertEquals(before, p.everything());
+        assertEquals(names.stream().map(n -> n + ",2,false,1,0,1,0").toList(), p.load(null, second));
+    }
+
     /** A program that runs the plan its first argument's file holds, of the file its second names. */
     static final class Loads {
         public static void main(String[] args) throws IOException {
@@ -578,16 +607,26 @@ class HistoryLoadsSnowflakeTest extends HistoryLoads {
 
     /** The suite's session, in the middle of a batch of the ingest t::One. */
     private static Fixture landing(Db database) {
-        Fixture landing = account();
-        landing.execute("BEGIN");
-        landing.execute("UPDATE " + database.own() + ".batch_lock_t__one SET batch_id = batch_id");
-        return landing;
+        return holding(database.own() + ".batch_lock_t__one", "batch_id");
     }
 
-    private static void untilOneWaits(Fixture landing, Db database) throws InterruptedException {
+    /** The suite's session, in a transaction that has written {@code table}'s rows as they are. */
+    private static Fixture holding(String table, String column) {
+        Fixture holds = account();
+        holds.execute("BEGIN");
+        holds.execute("UPDATE " + table + " SET " + column + " = " + column);
+        return holds;
+    }
+
+    /** The transaction of the first load of {@code database}'s that waits for another. */
+    private static String untilOneWaits(Fixture landing, Db database) throws InterruptedException {
         long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
-        while (landing.texts("SHOW LOCKS").stream().noneMatch(lock -> lock.getFirst().contains("." + database.own() + ".")
-                && lock.contains("WAITING"))) {
+        while (true) {
+            for (List<String> lock : landing.texts("SHOW LOCKS")) {
+                if (lock.getFirst().contains("." + database.own() + ".") && lock.contains("WAITING")) {
+                    return lock.get(2);
+                }
+            }
             assertTrue(System.nanoTime() < limit, "no load waits");
             Thread.sleep(200);
         }

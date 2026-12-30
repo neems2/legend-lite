@@ -153,7 +153,7 @@ public final class TypeFacts {
     /** Each raise kind that sends counts, its name inside {@code quote}, and how many of so many operands. */
     private static String counts(String quote) {
         return java.util.Arrays.stream(com.legend.sql.RaiseKind.values()).map(k -> {
-            String its = com.legend.error.ErrorKind.valueOf(k.name()).forms().stream().map(f -> f.arity()).filter(n -> k.counts(
+            String its = com.legend.error.ErrorKind.valueOf(k.name()).forms().stream().map(f -> f.arity()).distinct().filter(n -> k.counts(
                     n) > 0).map(n -> n + ": " + k.counts(n)).collect(java.util.stream.Collectors.joining(", "));
             return its.isEmpty() ? "" : quote + k.name() + quote + ": {" + its + "}";
         }).filter(k -> !k.isEmpty()).collect(java.util.stream.Collectors.joining(", "));
