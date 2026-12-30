@@ -559,7 +559,8 @@ public final class HistoryPlanner {
         Map<String, Object> days = new LinkedHashMap<>();
         for (Protocol.PIngestDataset d : declared.ingest().datasets()) {
             if (landed.datasets().contains(new DataProducts.Dataset(ingest, d.name()))) {
-                files.put(d.name(), new DatasetFile.Handed(new DataRef(DataRef.Namespace.HOST, d.name(), "0".repeat(64), 0,
+                // of some bytes: one of none is not read
+                files.put(d.name(), new DatasetFile.Handed(new DataRef(DataRef.Namespace.HOST, d.name(), "0".repeat(64), 1,
                         DataRef.Csv.DEFAULT)));
                 if (declared.keepsBusinessDates(d) && declared.businessDates(d).ofTheBatch()) {
                     days.put(declared.businessDates(d).from(), "2000-01-01");
