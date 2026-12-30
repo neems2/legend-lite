@@ -109,6 +109,15 @@ The first row did not move: its join is made inside a value by today's lowering,
   by the joined column, a to-many join, a filter on the joined column, sorted by a value computed above) are left alone:
   same rows, same time. Two checks with ties or no order return rows that are each a row of the full answer. One check
   sums floats, and today's SQL differs from itself between two runs in the last digits.
+- **One of the four compared empty answers, so it shows nothing about rows.** The filter on the joined column (C6)
+  asks for `'FILLED'`, and `scripts/load.sql` fills `TRADE_ORDER.STATUS` with `v0` to `v19` only: both sides return no
+  rows. The slice that brings the rewrite needs this check with a value the data holds.
+- **The check of rows is weak.** `scripts/Bench.java` compares `bit_xor(hash(row))`, which ignores order and cancels a
+  pair of equal rows. The design's own comparison (a count, and a checksum in order and out of it) is the one to use.
+- **The rewrite trusts a declared key.** Cutting rows under a left join keeps the answer only where the joined table's
+  declared key is unique in the data: with two orders under one key, a top ten cut first gives more than ten rows,
+  where today's SQL gives ten. The seeded data has no such key, so no check tried it. The slice that brings the
+  rewrite states what it does where a declared key does not hold.
 - **SQL size, 280 queries:** 0 longer than `main`, 33 shorter, 247 the same; 1,172,261 characters to 323,215.
 - **The product's tests with the road and both rewrites on:** 21 tests fail in 6 of 26 targets. 8 failed with the
   trial's road before the spike. 7 are new in the small targets: three counts and shapes `ScaleCostsDuckDbTest` pins
@@ -165,7 +174,8 @@ stage's own functions answer for the mapping, unchanged (`-Dlegend.planroad.dire
   three different and faster.** In the three, a condition on the class lands under the join where it is built, so the
   cut-rows-first rewrite applies; today's tree has it above the join. DuckDB, a million rows a table, the same rows:
   two conditions and a top ten with a joined column 31 ms to 14; a condition and the first 100 with two joined columns
-  114 ms to 13.
+  114 ms to 13. Two of the fourteen ask for a value the data does not hold (`'NEW'`, `'BUY'`) and compared empty
+  answers; the first is in the file again with `'v3'`, the second has no version that returns rows.
 - **Planning time, microseconds a statement on the JVM, the average of 1,500 after as many to warm up
   (`scripts/DirectBench.java`).** Both ways run in one process, and whichever runs second finds the mapping's answers
   for the class already made, so each of the first two columns is from the run where it went first.
@@ -184,4 +194,11 @@ stage's own functions answer for the mapping, unchanged (`-Dlegend.planroad.dire
 ## Not measured
 
 Nothing in Chromium; no database but DuckDB for run time; the hand-written SQL is one person's; the comparison of
-both roads over the corpus; spike C's way for any shape its list leaves out.
+both roads over the corpus; spike C's way for any shape its list leaves out. Whether the fourth hand-written query
+(`hand/4.sql`) gives today's answer for an order with no trades: it gives no value there, and its rows were not
+compared with today's.
+
+Three numbers of the design page's problem list are not from the runs recorded here: class to table as 46% of an
+ordinary query's planning, two thirds of that avoidable, and some fifteen extra walks of the query. They are from a
+sampling profile of ordinary class queries on the JVM, taken on 2026-12-29 before the trial, whose output this record
+does not hold. The table above times the stage itself, a statement at a time.
