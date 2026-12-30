@@ -64,6 +64,9 @@ whose test is the sides before it.**
   AND gave, a NULL side included (`a` NULL still gives `NULL AND b`).
 - **A guard that is TRUE or FALSE by its form is written once** (`IS NULL`, `IS NOT NULL`: `isEmpty()` and
   `isNotEmpty()`): `CASE WHEN a THEN b ELSE FALSE END`.
+- **A chain is one list of sides, however its pairs are nested.** `a && b && c` has three sides, so a guard is written
+  twice and never more. (Found when it was built: read a pair at a time, each pair wrote the pair inside it twice, and
+  one recorded statement of five sides grew from 12,000 characters to 56,000.)
 - **"Can raise" is the laziness rule's own test,** `LetBinding.canRaise`. No second list.
 - **Where no later side can raise, nothing is written differently.** The text of every such query stays as it is.
 - **A test stays an AND:** a filter's, a HAVING's, a QUALIFY's, a join's condition and a CASE's WHEN, and each side of
@@ -101,15 +104,27 @@ whose test is the sides before it.**
   | the size baseline, `size`: objects compared inside a list's lambda, their values read by a cast that can raise | 2.8% on DuckDB, 3.2% on SQLite |
   | the pricing model's four statements (`PricingValuesTest`): two date tests whose later side holds a cast | 280 to 288 characters each on DuckDB, 0.3% to 0.5%. **Measured when it was built:** 326 to 334 on SQLite (0.2% to 0.3%) and 404 to 412 on Postgres (0.3% to 0.6%), whose text for the same guards is longer |
   | **found when it was built, and not in the page the user signed:** the census of casts and cases (`lean-sql/cast-case-census.tsv`), the cases an operator writes | 70 to 72 on each of the 11 databases: the two CASEs of the size baseline's filter, counted there as characters |
+  | **found when it was built:** the corpus's size baseline (`rcorpus/lean-sql-baseline.tsv`), one family of 184 statements, `meta::relational::testDataGeneration::tests` | DuckDB: 4,928 characters, 0.57% (repeated characters 1.58%, the plan 1.43%); H2: 5,520 characters, 0.64% (repeated 1.75%, the plan 1.43%). No other family of the corpus moves |
+  | **found when it was built:** the PCT relation suite's judge statements (`channelb/ratchets.tsv`) | 52 characters of 1,162,907; the plan 390 of 21.3 million |
+
+  **Two more files move that are no size pin** (found when it was built):
+  - `SqlFnSortedTest`'s list of who reads `IS_NULL` gains `SidesInOrder`, with its dated note: the rule reads a guard
+    that is a test of a NULL to write it once, and writes none.
+  - The edge corpus's H2 record (`edge/corpus_h2_host_judge-host.tsv`) holds two tests that fail before and after, for
+    a statement H2 does not parse; their rows record the statement, whose text changes. Its condition is the worst
+    case measured: `(a AND b AND c AND d) OR (e AND f AND g)`, every side a comparison of two results, grows from about
+    6,000 characters to about 15,700. **A guard that is itself an AND or an OR with the CASE is written four times:**
+    the growth doubles with each level of one inside another's guard, and never with a chain's length.
 
   Each rises with a dated note that names this design (2026-12-30, in the commit that moves it: the files hold no
-  notes). No other pin moves, and no statement with no such value changes by a character.
+  notes). No statement with no such value changes by a character.
 
 ## The proof
 
 - **A focused test per placement** (`SidesInOrderTest`): a column, an argument, under a NOT, a lambda's body, a rule's
   verdict are a CASE; a filter, a join's condition, an `if`'s test and an AND with no raising later side are the AND
-  they were; a guard that is TRUE or FALSE by its form is written once.
+  they were; a guard that is TRUE or FALSE by its form is written once; a chain is one list of sides however its
+  pairs are nested.
 - **The three pinned tests of the rules that stand** keep their pins (they pass on the trial, with the lowering's
   other 311 tests):
   `ScaleCostsDuckDbTest.aGuardKeptForARootsCheckIsLeftOutWhenTheCheckIs`,

@@ -59,6 +59,24 @@ class SidesInOrderTest {
     }
 
     @Test
+    void aChainIsOneListOfSidesHoweverItsPairsAreNested() {
+        SqlExpr flat = asAValue(and(NOT_ZERO, RAISES, RAISES_TOO));
+        assertEquals(flat, asAValue(and(and(NOT_ZERO, RAISES), RAISES_TOO)));
+        assertEquals(flat, asAValue(and(NOT_ZERO, and(RAISES, RAISES_TOO))));
+        assertEquals(flat, asAValue(and(new SqlExpr.Group(and(NOT_ZERO, RAISES)), RAISES_TOO)));
+        // five sides, a pair at a time: every guard is written twice and the last side once
+        SqlExpr pairs = and(and(and(and(NOT_ZERO, RAISES), RAISES_TOO), RAISES), RAISES_TOO);
+        assertEquals(asAValue(and(NOT_ZERO, RAISES, RAISES_TOO, RAISES, RAISES_TOO)), asAValue(pairs));
+        assertEquals(4, cases(asAValue(pairs)));
+        // an OR inside an AND is a side of its own, with its own sides in order
+        SqlExpr either = when(ZERO, TRUE, or(ZERO, RAISES));
+        assertEquals(when(not(either), FALSE, and(either, RAISES_TOO)), asAValue(and(or(ZERO, RAISES), RAISES_TOO)));
+        // and a nested chain that no later side of can raise is the chain it was
+        SqlExpr quiet = and(and(SMALL, NOT_ZERO), ZERO);
+        assertEquals(quiet, asAValue(quiet));
+    }
+
+    @Test
     void aGuardThatIsNeverNullIsWrittenOnce() {
         SqlExpr held = Call.of(SqlFn.IS_NOT_NULL, N);
         SqlExpr none = Call.of(SqlFn.IS_NULL, N);
@@ -103,6 +121,17 @@ class SidesInOrderTest {
         assertEquals(not(written), ((SqlSelect) SidesInOrder.of(select(N).withWhere(not(and(NOT_ZERO, RAISES))))).where());
         assertEquals(and(SMALL, Call.of(SqlFn.EQUAL, written, TRUE)), ((SqlSelect) SidesInOrder.of(
                 select(N).withWhere(and(SMALL, Call.of(SqlFn.EQUAL, and(NOT_ZERO, RAISES), TRUE))))).where());
+    }
+
+    private static int cases(SqlExpr e) {
+        int[] n = {0};
+        LetBinding.mapExpr(e, x -> {
+            if (x instanceof SqlExpr.Case) {
+                n[0]++;
+            }
+            return null;
+        });
+        return n[0];
     }
 
     private static SqlExpr asAValue(SqlExpr e) {

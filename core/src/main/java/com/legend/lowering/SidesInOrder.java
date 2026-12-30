@@ -28,22 +28,37 @@ final class SidesInOrder {
     /** {@code e}, a value: null where its children are walked as values. */
     private static @Nullable SqlExpr value(SqlExpr e) {
         return switch (e) {
-            case SqlExpr.Call c when c.fn() == SqlFn.AND || c.fn() == SqlFn.OR ->
-                    inOrder(c, c.args().stream().map(a -> LetBinding.mapExpr(a, SidesInOrder::value)).toList());
-            case SqlExpr.Case c -> {
-                List<SqlExpr.Case.When> whens = c.whens().stream().map(w -> new SqlExpr.Case.When(test(w.condition()),
-                        LetBinding.mapExpr(w.then(), SidesInOrder::value))).toList();
-                yield new SqlExpr.Case(whens, c.otherwise() == null ? null
-                        : LetBinding.mapExpr(c.otherwise(), SidesInOrder::value), c.reason());
+            case SqlExpr.Call c when c.fn() == SqlFn.AND || c.fn() == SqlFn.OR -> {
+                List<SqlExpr> sides = new ArrayList<>();
+                sides(c.fn(), c, sides);
+                yield inOrder(c, sides);
             }
-            case SqlExpr.ScalarSubquery s -> new SqlExpr.ScalarSubquery(of(s.subquery()), s.type());
-            case SqlExpr.Exists x -> new SqlExpr.Exists(of(x.subquery()), x.type());
-            case SqlExpr.InSubquery i -> new SqlExpr.InSubquery(LetBinding.mapExpr(i.value(), SidesInOrder::value),
-                    of(i.subquery()), i.type());
-            case SqlExpr.Quantified q -> new SqlExpr.Quantified(LetBinding.mapExpr(q.value(), SidesInOrder::value),
-                    q.comparison(), q.quantifier(), of(q.subquery()), q.type());
+            case SqlExpr.Case c -> {
+                List<SqlExpr.Case.When> whens = c.whens().stream()
+                        .map(w -> new SqlExpr.Case.When(test(w.condition()), asValue(w.then()))).toList();
+                yield new SqlExpr.Case(whens, c.otherwise() == null ? null : asValue(c.otherwise()), c.reason());
+            }
             default -> null;
         };
+    }
+
+    /** The sides of {@code e}, a chain of {@code fn} however its pairs are nested, each as a value, in the order
+     *  written: a chain read pair by pair would write a guard twice at every pair, each time with every pair inside
+     *  it. */
+    private static void sides(SqlFn fn, SqlExpr e, List<SqlExpr> to) {
+        SqlExpr in = e;
+        while (in instanceof SqlExpr.Group g) {
+            in = g.inner();
+        }
+        if (in instanceof SqlExpr.Call c && c.fn() == fn) {
+            c.args().forEach(a -> sides(fn, a, to));
+        } else {
+            to.add(asValue(e));
+        }
+    }
+
+    private static SqlExpr asValue(SqlExpr e) {
+        return LetBinding.mapExpr(e, SidesInOrder::value, SidesInOrder::test);
     }
 
     /** {@code e}, a test: its AND's and its OR's sides are tests too, and anything else in it is a value. */
@@ -52,11 +67,11 @@ final class SidesInOrder {
             List<SqlExpr> sides = c.args().stream().map(SidesInOrder::test).toList();
             return sides.equals(c.args()) ? c : new SqlExpr.Call(c.fn(), sides);
         }
-        return LetBinding.mapExpr(e, SidesInOrder::value);
+        return asValue(e);
     }
 
-    /** {@code c}, an AND or an OR of {@code sides}, with each run of sides before one that can raise as the test of a
-     *  CASE around the rest. */
+    /** {@code c}, a chain of ANDs or of ORs whose sides are {@code sides}, with each run of sides before one that can
+     *  raise as the test of a CASE around the rest; as it is written where no side after the first can raise. */
     private static SqlExpr inOrder(SqlExpr.Call c, List<SqlExpr> sides) {
         SqlFn fn = c.fn();
         int last = sides.size() - 1;
@@ -64,7 +79,8 @@ final class SidesInOrder {
             last--;
         }
         if (last == 0) {
-            return sides.equals(c.args()) ? c : new SqlExpr.Call(fn, sides);
+            List<SqlExpr> own = c.args().stream().map(SidesInOrder::asValue).toList();
+            return own.equals(c.args()) ? c : new SqlExpr.Call(fn, own);
         }
         SqlExpr rest = join(fn, sides.subList(last, sides.size()));
         int i = last - 1;
@@ -97,8 +113,7 @@ final class SidesInOrder {
         return switch (e) {
             case SqlExpr.Group g -> neverNull(g.inner());
             case SqlExpr.BoolLit b -> true;
-            case SqlExpr.Call c when c.fn() == SqlFn.IS_NULL || c.fn() == SqlFn.IS_NOT_NULL
-                    || c.fn() == SqlFn.IS_DISTINCT_FROM -> true;
+            case SqlExpr.Call c when c.fn() == SqlFn.IS_NULL || c.fn() == SqlFn.IS_NOT_NULL -> true;
             case SqlExpr.Call c when c.fn() == SqlFn.AND || c.fn() == SqlFn.OR || c.fn() == SqlFn.NOT ->
                     c.args().stream().allMatch(SidesInOrder::neverNull);
             default -> false;
