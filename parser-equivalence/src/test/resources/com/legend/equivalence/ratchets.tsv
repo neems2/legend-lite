@@ -413,11 +413,13 @@ own_corpus.matched:src/test/java/com/legend/integration/IsDistinctByTreeIntegrat
 
 own_corpus.matched:src/test/java/com/legend/integration/JoinedTablesAtADateTest.java	16
 
+own_corpus.matched:src/test/java/com/legend/integration/JsonM2MChainIntegrationTest.java	9
+
 own_corpus.matched:src/test/java/com/legend/integration/JsonM2MIntegrationTest.java	103
 
 own_corpus.matched:src/test/java/com/legend/integration/JsonMappingIntegrationTest.java	44
 
-own_corpus.matched:src/test/java/com/legend/integration/LegendLiteGapTest.java	25
+own_corpus.matched:src/test/java/com/legend/integration/LegendLiteGapTest.java	27
 
 own_corpus.matched:src/test/java/com/legend/integration/LetSharingTest.java	5
 
@@ -595,6 +597,8 @@ own_corpus.matched:src/test/java/com/legend/lowering/QuotedColumnNameTest.java	3
 
 own_corpus.matched:src/test/java/com/legend/lowering/ReadThroughExecuteValuesTest.java	5
 
+own_corpus.matched:src/test/java/com/legend/lowering/ScaleCostsDuckDbTest.java	4
+
 own_corpus.matched:src/test/java/com/legend/lowering/TdsTemporalCellTest.java	3
 
 own_corpus.matched:src/test/java/com/legend/model/ConnectionWireTest.java	3
@@ -739,7 +743,7 @@ own_corpus.matched:src/test/java/com/legend/protocol/ModelReaderRoundTripTest.ja
 
 own_corpus.matched:src/test/java/com/legend/protocol/OlderModelShapesTest.java	7
 
-own_corpus.matched:src/test/java/com/legend/protocol/OnePassReaderTest.java	4
+own_corpus.matched:src/test/java/com/legend/protocol/OnePassReaderTest.java	6
 
 own_corpus.matched:src/test/java/com/legend/protocol/PrintedFormsReadTest.java	14
 
@@ -753,7 +757,7 @@ own_corpus.matched:src/test/java/com/legend/resolver/ChainTypeDispatchTest.java	
 
 own_corpus.matched:src/test/java/com/legend/resolver/ClassSourceTest.java	11
 
-own_corpus.matched:src/test/java/com/legend/resolver/JsonSourceFrameArrayTextTest.java	1
+own_corpus.matched:src/test/java/com/legend/resolver/JsonSourceFrameArrayTextTest.java	2
 
 own_corpus.matched:src/test/java/com/legend/resolver/NavigationDepthTest.java	13
 
