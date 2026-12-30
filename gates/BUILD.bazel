@@ -44,6 +44,9 @@ test_suite(
         # the data delivery matrix on the embedded Postgres 16, unprivileged: every door's data kinds and failure cells
         # (A1, 2026-11-10; in no gate suite until the A checkpoint's tenets audit, 12)
         "//compatibility/test-runner:data_delivery_matrix_postgres_test",
+        # each account of a deployment with the rights that `rights` prints for it, and no other, on the embedded Postgres 16
+        # (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6)
+        "//core:account_rights_postgres_test",
         # the Arrow writer's round-trip gate (track A, 2026-10-29): lite's Arrow stream against its JSON rows, read by
         # pyarrow on the platforms that have its wheel
         "//core:arrow_writer_test",
@@ -57,9 +60,6 @@ test_suite(
         "//core:core_tests_lanes",
         # the cross-engine differential over the stress corpus (P3-18): seconds
         "//core:corpus_differential_test",
-        # each account of a deployment with the rights that `rights` prints for it, and no other, on the embedded Postgres 16
-        # (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6)
-        "//core:account_rights_postgres_test",
         # the same corpus over the native graph store (graph B, docs/WRITES_DESIGN_2026_10_18.md §3; 2026-10-22, PR
         # #67's audit: the one test judging B's writes was in no lane, so the lane guard would have failed the push)
         "//core:cypher_parity_native_test",

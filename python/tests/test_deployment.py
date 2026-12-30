@@ -280,7 +280,9 @@ class TheRights(OnAFile):
         self.assertRegex(on_a_file["says"], "^DuckDB has no accounts")
         self.assertEqual(on_a_file["accounts"], [])
         self.assertFalse((self.folder / "history.duckdb").exists())
-        server = "type: Postgres; specification: Static { name: 'lake'; host: 'nowhere.invalid'; port: 5432; }; auth: Test;"
+        server = (
+            "type: Postgres; specification: Static { name: 'lake'; host: 'nowhere.invalid'; port: 5432; }; auth: Test;"
+        )
         # Postgres reads no Parquet file, which one of the shared cases' ingests has
         model = FIXTURE["model"].replace("{CONNECTION}", server).replace("Delta<Parquet>", "Delta<CSV>")
         listed = {each["account"]: each for each in ll.rights(model, DEPLOYMENT)["accounts"]}
