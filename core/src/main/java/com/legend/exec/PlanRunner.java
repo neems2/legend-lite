@@ -653,9 +653,11 @@ public final class PlanRunner {
     /** The first of {@code sending} waited for, until {@code left} of them are on their way. */
     private static void ended(java.util.Deque<OnItsWay> sending, int left) {
         while (sending.size() > left) {
-            OnItsWay first = sending.removeFirst();
+            // one of them until it has ended: a run that stops before this drops it with the others
+            OnItsWay first = sending.getFirst();
             try {
                 first.sending().ended();
+                sending.removeFirst();
             } catch (com.legend.error.DataError e) {
                 throw e.databaseMessage() == null ? e : inFile(first.file(), e);
             } catch (java.io.IOException e) {

@@ -676,7 +676,7 @@ final class BigQueryBatchLanding extends LandingInOneText {
 
     /** {@inheritDoc} It reads seconds always, six digits after them at most, and an offset's minutes after a colon alone. */
     @Override
-    String iso(String text, boolean day, boolean tells) {
+    String iso(String text, boolean day, boolean tells, Delivered file) {
         if (day) {
             return "SAFE_CAST(" + text + " AS DATE)";
         }
@@ -702,7 +702,7 @@ final class BigQueryBatchLanding extends LandingInOneText {
 
     /** {@inheritDoc} The half of the day it reads with points alone. */
     @Override
-    String read(String text, List<Field> format) {
+    String read(String text, List<Field> format, Delivered file) {
         boolean halves = format.stream().anyMatch(f -> f.part() == DateFmt.Part.AMPM);
         return "SAFE_CAST(" + (halves ? replaced(text, "(?i)([AP])M", "\\1.M.") : text) + " AS DATETIME FORMAT "
                 + words(format, "A.M.") + ")";

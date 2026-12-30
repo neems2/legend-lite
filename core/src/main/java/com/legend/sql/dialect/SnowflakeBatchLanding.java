@@ -1187,16 +1187,21 @@ class SnowflakeBatchLanding extends LandingInOneText {
 
     /** {@inheritDoc} It reads an offset's minutes after a colon alone, and an offset of hours alone after some times only. */
     @Override
-    String iso(String text, boolean day, boolean tells) {
+    String iso(String text, boolean day, boolean tells, Delivered file) {
         if (day) {
-            return "TO_DATE(" + text + ", 'YYYY-MM-DD')";
+            return converting(file) + "DATE(" + text + ", 'YYYY-MM-DD')";
         }
         if (!tells) {
-            return "TO_TIMESTAMP_NTZ(" + text + ", 'AUTO')";
+            return converting(file) + "TIMESTAMP_NTZ(" + text + ", 'AUTO')";
         }
         String hours = "REGEXP_REPLACE(" + text + ", '(:[0-9.]+[+-][0-9]{2})$', " + literal("\\1:00") + ")";
         String offset = "REGEXP_REPLACE(" + hours + ", '(:[0-9.]+[+-][0-9]{2})([0-9]{2})$', " + literal("\\1:\\2") + ")";
-        return "CAST(CONVERT_TIMEZONE('UTC', TO_TIMESTAMP_TZ(" + offset + ", 'AUTO')) AS TIMESTAMP_NTZ)";
+        return "CAST(CONVERT_TIMEZONE('UTC', " + converting(file) + "TIMESTAMP_TZ(" + offset + ", 'AUTO')) AS TIMESTAMP_NTZ)";
+    }
+
+    /** How its conversions of a text of {@code file} begin: a {@code COPY} takes none that is NULL where the text is no value. */
+    private static String converting(Delivered file) {
+        return isByRow(file) ? "TRY_TO_" : "TO_";
     }
 
     /** {@inheritDoc} It takes the first. Fourteen hours on, any change of the clock near this time is past: the time with the
@@ -1213,8 +1218,8 @@ class SnowflakeBatchLanding extends LandingInOneText {
     }
 
     @Override
-    String read(String text, List<Field> format) {
-        return "TO_TIMESTAMP_NTZ(" + text + ", " + words(format) + ")";
+    String read(String text, List<Field> format, Delivered file) {
+        return converting(file) + "TIMESTAMP_NTZ(" + text + ", " + words(format) + ")";
     }
 
     /** {@inheritDoc} It writes every number with its leading zeros: one without is written by itself. */

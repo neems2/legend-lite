@@ -643,7 +643,12 @@ class DuckDbBatchLanding extends LandingInSteps {
     }
 
     @Override
-    String read(String text, List<Field> format) {
+    String cast(Delivered file) {
+        return isByRow(file) ? "TRY_CAST" : "CAST";
+    }
+
+    @Override
+    String read(String text, List<Field> format, Delivered file) {
         return "try_strptime(" + text + ", " + words(format) + ")";
     }
 

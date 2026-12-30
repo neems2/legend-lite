@@ -851,6 +851,8 @@ legend_java_library(
             "src/test/java/com/legend/exec/CommonsConnectionPoolTest.java",
             # every driver on a server that never answers: :driver_timeouts_test's alone, the drivers its own
             "src/test/java/com/legend/exec/DriverTimeoutsTest.java",
+            # a file's upload, on Snowflake's own driver's types: :driver_timeouts_test's alone
+            "src/test/java/com/legend/exec/SnowflakeUploadTest.java",
             # the legend-engine door's test-data route on Postgres is :pure_meaning_postgres_test's alone (A3, 2026-11-20)
             "src/test/java/com/legend/edge/PureMeaningPostgresTest.java",
             "src/test/java/com/legend/integration/SqlParityTest.java",
@@ -1940,8 +1942,8 @@ junit_test(
 # A server database's pool on Postgres (the serving path's step 6, pooling; PR #276): a connection set up once as it
 # opens, lite's own query leaving nothing on it, one a program's own SQL ran on closed, a killed one not lent, a full
 # pool's busy answer, the lifetime and the idle close
-# No driver waits forever: each database reached over a network, on a server that accepts and never answers. Its time is
-# mostly spent waiting, on threads of its own.
+# No driver waits forever: each database reached over a network, on a server that accepts and never answers; and a file's
+# upload to Snowflake ends where its run stops. Its time is mostly spent waiting, on threads of its own.
 junit_test(
     name = "driver_timeouts_test",
     memory_mb = 512,
@@ -1950,20 +1952,26 @@ junit_test(
         "src/test/java/com/legend/exec/ConnectorsTest.java",
         "src/test/java/com/legend/exec/DriverTimeoutsTest.java",
         "src/test/java/com/legend/exec/JdbcDecodeCases.java",
+        "src/test/java/com/legend/exec/SnowflakeUploadTest.java",
     ],
-    select = ["--select-class=com.legend.exec.DriverTimeoutsTest"],
+    select = [
+        "--select-class=com.legend.exec.DriverTimeoutsTest",
+        "--select-class=com.legend.exec.SnowflakeUploadTest",
+    ],
     runtime_deps = [
         ":drivers",
         "@bigquery_jdbc//jar",
         "@mariadb_jdbc//jar",
-        "@snowflake_jdbc//jar",
         "@trino_jdbc//jar",
     ],
     deps = [
         ":core",
+        ":plan",
+        ":snowflake_cells",
         ":test_backends",
         "//base",
         "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+        "@snowflake_jdbc//jar",
     ],
     visibility = ["//gates:__pkg__"],
 )

@@ -36,7 +36,7 @@ public interface DriverCells {
          *  them. Where the database would read one of the file's lines as another, the file is refused by name. */
         void send(PlannedSql statement, DataRef file, InputStream bytes) throws SQLException, IOException;
 
-        /** What {@link #send} left to go by itself is there: asked once, whatever became of it. */
+        /** What {@link #send} left to go by itself is there, or will not be; asked again, nothing is left of it. */
         default void ended() throws SQLException, IOException {
         }
 

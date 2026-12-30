@@ -4,12 +4,15 @@
 package com.legend.sql.dialect;
 
 import com.legend.base.Nullable;
+import com.legend.sql.DateFmt;
 import com.legend.sql.RaiseKind;
 import com.legend.sql.SqlDdl;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -402,8 +405,68 @@ final class PostgresBatchLanding extends LandingInSteps {
     }
 
     @Override
-    String read(String text, List<Field> format) {
+    String read(String text, List<Field> format, Delivered file) {
         return "(to_timestamp(" + text + ", " + words(format) + ") AT TIME ZONE 'UTC')";
+    }
+
+    /** {@inheritDoc} Whether it can read a text it is asked of its own form of one alone, so a text in a file's format is put in
+     *  that form. */
+    @Override
+    @Nullable String converts(String text, boolean day, @Nullable List<Field> format, Delivered file) {
+        if (!isByRow(file)) {
+            return null;
+        }
+        if (format == null) {
+            return "pg_input_is_valid(" + text + ", " + (day ? "'date'" : "'timestamptz'") + ")";
+        }
+        StringBuilder form = new StringBuilder("^");
+        Map<DateFmt, Integer> places = new HashMap<>();
+        for (Field f : format) {
+            form.append(form(f));
+            if (!(f.part() instanceof DateFmt.Text)) {
+                places.put(f.part(), places.size() + 1);
+            }
+        }
+        String month = place(places, DateFmt.Part.MONTH2, DateFmt.Part.MONTH_ABBREV, DateFmt.Part.MONTH_NAME);
+        String hour = place(places, DateFmt.Part.HOUR2, DateFmt.Part.HOUR12);
+        String minute = place(places, DateFmt.Part.MIN2);
+        String second = place(places, DateFmt.Part.SEC2);
+        String part = place(places, DateFmt.Part.SUBSEC_MIN, DateFmt.Part.SUBSEC_MICRO, DateFmt.Part.SUBSEC_NANO);
+        String half = place(places, DateFmt.Part.AMPM);
+        String its = place(places, DateFmt.Part.YEAR4) + "-" + month + "-" + place(places, DateFmt.Part.DAY2)
+                + (hour.isEmpty() ? "" : " " + hour + ":" + (minute.isEmpty() ? "00" : minute) + (second.isEmpty() ? "" : ":"
+                        + second) + (part.isEmpty() ? "" : "." + part) + (half.isEmpty() ? "" : " " + half));
+        String pattern = literal(form.append("$").toString());
+        return text + " ~* " + pattern + " AND pg_input_is_valid(regexp_replace(" + text + ", " + pattern + ", " + literal(its)
+                + ", 'i'), 'timestamp')";
+    }
+
+    /** Where a pattern finds the one of {@code parts} a format has, as its replacement writes it; nothing where it has none. */
+    private static String place(Map<DateFmt, Integer> places, DateFmt.Part... parts) {
+        return Stream.of(parts).filter(places::containsKey).map(p -> "\\" + places.get(p)).collect(Collectors.joining());
+    }
+
+    /** The pattern of the texts {@code f} writes, in capitals or not. */
+    private static String form(Field f) {
+        String zero = f.bare() ? "" : "0";
+        return switch (f.part()) {
+            case DateFmt.Text t -> t.s().replace(".", "[.]");
+            case DateFmt.Part p -> switch (p) {
+                case YEAR4 -> "([0-9]{4})";
+                case MONTH2 -> "(" + zero + "[1-9]|1[0-2])";
+                case DAY2 -> "(" + zero + "[1-9]|[12][0-9]|3[01])";
+                case HOUR2 -> "(" + zero + "[0-9]|1[0-9]|2[0-3])";
+                case HOUR12 -> "(" + zero + "[1-9]|1[0-2])";
+                case MIN2, SEC2 -> "([0-5][0-9])";
+                case SUBSEC_MIN -> "([0-9]{3})";
+                case SUBSEC_MICRO -> "([0-9]{6})";
+                case SUBSEC_NANO -> "([0-9]{9})";
+                case MONTH_ABBREV -> "(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)";
+                case MONTH_NAME -> "(January|February|March|April|May|June|July|August|September|October|November|December)";
+                case AMPM -> "([AP]M)";
+                case WEEKDAY_NAME, HOUR12_NOPAD -> throw new IllegalStateException("no file's format says a " + p);
+            };
+        };
     }
 
     @Override

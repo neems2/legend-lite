@@ -18,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
@@ -53,6 +54,7 @@ public final class SnowflakeCells implements DriverCells {
 
         private final Connection c;
         private volatile @Nullable Sending sending;
+        private volatile boolean cancelled;
 
         Upload(Connection c) {
             this.c = c;
@@ -94,8 +96,14 @@ public final class SnowflakeCells implements DriverCells {
             }
         }
 
-        private void begun(DataLoads.Staged copy, Closeable reading, ExecutorService threads, List<Callable<Void>> parts) {
-            sending = new Sending(copy, reading, threads, parts.stream().map(threads::submit).toList());
+        private void begun(DataLoads.Staged copy, Closeable reading, ExecutorService threads, List<Callable<Void>> parts)
+                throws IOException {
+            List<Future<Void>> sent = new ArrayList<>();
+            sending = new Sending(copy, reading, threads, sent);
+            if (cancelled) {
+                cancel();   // it came while there was nothing to end
+            }
+            parts.forEach(part -> sent.add(threads.submit(part)));
         }
 
         @Override
@@ -104,7 +112,7 @@ public final class SnowflakeCells implements DriverCells {
             if (its == null) {
                 return;
             }
-            sending = null;
+            // left where a cancel finds it until its parts have ended
             try (DataLoads.Staged copy = its.copy(); ExecutorService threads = its.threads(); Closeable reading = its.reading()) {
                 // the others end where one failed, as what they read is closed
                 for (Future<Void> part : its.parts()) {
@@ -115,6 +123,8 @@ public final class SnowflakeCells implements DriverCells {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new IOException("the sending of a file was interrupted", e);
+            } finally {
+                sending = null;
             }
         }
 
@@ -147,6 +157,7 @@ public final class SnowflakeCells implements DriverCells {
         /** {@inheritDoc} The driver has no call that ends an upload: its reading ends it. */
         @Override
         public void cancel() throws IOException {
+            cancelled = true;
             Sending its = sending;
             if (its != null) {
                 its.reading().close();

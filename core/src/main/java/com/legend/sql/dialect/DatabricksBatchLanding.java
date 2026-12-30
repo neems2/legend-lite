@@ -540,7 +540,7 @@ final class DatabricksBatchLanding extends LandingInOneText {
 
     /** {@inheritDoc} It reads a time of day with its seconds alone where an offset follows. */
     @Override
-    String iso(String text, boolean day, boolean tells) {
+    String iso(String text, boolean day, boolean tells, Delivered file) {
         return day ? "try_cast(" + text + " AS DATE)" : "try_cast(regexp_replace(" + text + ", "
                 + literal("([ T][0-9]{2}:[0-9]{2})($|[Z+-])") + ", '$1:00$2') AS TIMESTAMP)";
     }
@@ -556,7 +556,7 @@ final class DatabricksBatchLanding extends LandingInOneText {
     }
 
     @Override
-    String read(String text, List<Field> format) {
+    String read(String text, List<Field> format, Delivered file) {
         return "try_to_timestamp(" + text + ", " + words(format) + ")";
     }
 

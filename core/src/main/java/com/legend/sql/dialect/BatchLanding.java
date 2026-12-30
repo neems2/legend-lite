@@ -650,9 +650,9 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
         if (written.format() == null) {
             asWritten = matches(text, "^" + ISO_DAY + (day ? "" : "(" + isoTime() + (zone == null ? ISO_OFFSET : "")
                     + ")?") + "$");
-            value = iso(text, day, zone == null);
+            value = iso(text, day, zone == null, file);
         } else {
-            String read = read(text, written.format());
+            String read = read(text, written.format(), file);
             String back = write(read, written.format());
             // a month's name, or the half of the day, in capitals or not
             boolean named = written.format().stream().anyMatch(f -> f.part() == DateFmt.Part.MONTH_ABBREV
@@ -664,7 +664,9 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
             value = inUtc(value, literal(zone));
         }
         String within = day ? value + " BETWEEN DATE '0001-01-01' AND DATE '9999-12-31'" : holdsTime(c, value);
-        return either("CASE WHEN " + text + " IS NULL THEN true WHEN " + asWritten + " THEN " + within + " ELSE false END",
+        String converts = converts(text, day, written.format(), file);
+        return either("CASE WHEN " + text + " IS NULL THEN true" + (converts == null ? "" : " WHEN NOT (" + converts
+                + ") THEN false") + " WHEN " + asWritten + " THEN " + within + " ELSE false END",
                 value, c, file, RaiseKind.FILE_DATE_WRITTEN_OTHERWISE, written.words());
     }
 
@@ -848,9 +850,21 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
     abstract String matches(String text, String pattern);
 
     /** {@code text}, a date or a time in ISO 8601's form, as one of its column's type; where it {@code tells} an offset, or
-     *  may, in UTC. */
-    String iso(String text, boolean day, boolean tells) {
-        return "CAST(" + text + (day ? " AS DATE)" : tells ? " AS TIMESTAMPTZ) AT TIME ZONE 'UTC'" : " AS TIMESTAMP)");
+     *  may, in UTC. One no calendar has is NULL or an error; never an error where {@code file} is read by its rows and
+     *  {@link #converts} does not ask: the database's own words do not tell the row. */
+    String iso(String text, boolean day, boolean tells, Delivered file) {
+        return cast(file) + "(" + text + (day ? " AS DATE)" : tells ? " AS TIMESTAMPTZ) AT TIME ZONE 'UTC'" : " AS TIMESTAMP)");
+    }
+
+    /** The conversion of a value of {@code file} written as a text. */
+    String cast(Delivered file) {
+        return "CAST";
+    }
+
+    /** Whether {@code text}, a date or a time in {@code format}, or in ISO 8601's form where that is null, is one the database
+     *  can convert, where that is asked before it does, since it has no conversion that is NULL where it cannot be. */
+    @Nullable String converts(String text, boolean day, @Nullable List<Field> format, Delivered file) {
+        return null;
     }
 
     /** The time {@code value} by the clock of {@code zone}, a literal, in UTC: of an hour that clock shows twice, the
@@ -859,8 +873,9 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
         return value + " AT TIME ZONE " + zone + " AT TIME ZONE 'UTC'";
     }
 
-    /** {@code text} read by a file's own {@code format}, a time of no zone: NULL or an error where it cannot be. */
-    abstract String read(String text, List<Field> format);
+    /** {@code text} read by its {@code file}'s own {@code format}, a time of no zone: NULL or an error where it cannot be, as
+     *  {@link #iso} has it. */
+    abstract String read(String text, List<Field> format, Delivered file);
 
     /** {@code value} written by a file's own {@code format}. */
     abstract String write(String value, List<Field> format);

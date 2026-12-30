@@ -1648,8 +1648,8 @@ abstract class HistoryLoads {
             otherwise.put("1,,2026-12-22 " + time, "a value in its column AT is not written as yyyy-MM-dd HH:mm:ss");
         }
         for (String never : List.of("2026-02-30", "0000-12-31")) {
-            otherwise.put("1," + never + ",", "");
-            otherwise.put("1,," + never, "");
+            otherwise.put("1," + never + ",", "a value in its column DAY is not written as yyyy-MM-dd");
+            otherwise.put("1,," + never, "a value in its column AT is not written as yyyy-MM-dd HH:mm:ss");
         }
         refused(p, "ID,DAY,AT", otherwise);
         assertEquals(List.of(), p.everything());
@@ -1712,13 +1712,15 @@ abstract class HistoryLoads {
                 "1,,2026074,,", "a value in its column BOOKED is not written as yyyyMMdd",
                 "1,,,04-Jul-2026 1:05:09 PM,", "a value in its column AT is not written as dd-MMM-yyyy hh:mm:ss a",
                 "1,,,,2026-07-04 13:05:09.120", "a value in its column SEEN is not written as yyyy-MM-dd'T'H:mm:ss.SSS"));
+        List<String> dated = List.of("DAY", "BOOKED", "AT", "SEEN");
         for (String row : List.of("7/4/26,,,", "2026-07-04,,,", " 7/4/2026,,,", "7/4/2026 ,,,", "7/4/20260,,,", "0/4/2026,,,",
                 "2/30/2026,,,", "13/1/2026,,,", ",2026-07-04,,", ",202607040,,", ",260704,,", ",20261301,,",
                 ",,4-Jul-2026 01:05:09 PM,", ",,04-July-2026 01:05:09 PM,", ",,04-Jul-2026 01:05:09,",
                 ",,04-Jul-2026 01:05:09 PM EST,", ",,04-Jul-2026 13:00:00 PM,", ",,31-Jun-2026 01:00:00 AM,",
                 ",,,2026-07-04T13:05:09", ",,,2026-07-04T13:05:09.1201", ",,,2026-07-04T13:05:09.120Z",
                 ",,,2026-07-04T24:00:00.000")) {
-            otherwise.put("1," + row, "");
+            otherwise.put("1," + row, "a value in its column " + dated.get(row.length() - row.replaceAll("^,+", "").length())
+                    + " is not written as ");
         }
         refused(p, header, otherwise);
         assertEquals(List.of(), p.everything());
@@ -2019,6 +2021,7 @@ abstract class HistoryLoads {
             wrong.put("c,1,,,,maybe", "its column OK is not written as true or false");
         }
         wrong.put("c,1,22/12/2026,,,", "its column DAY is not written as yyyy-MM-dd");
+        wrong.put("c,1,2026-02-30,,,", "its column DAY is not written as yyyy-MM-dd");
         wrong.put("c,1", "it has more values than the header, or fewer");
         wrong.put("c,1,,,,,7", "it has more values than the header, or fewer");
         // rows read straight into their table, and rows that wait to be compared; and lines that end as Windows ends them, but
@@ -2054,6 +2057,7 @@ abstract class HistoryLoads {
         wrong.clear();
         wrong.put("{\"N\": 1}", "it has no value in its column ID, which must have one");
         wrong.put("{\"ID\": \"c\", \"N\": 1.5}", "its column N is not a whole number the column holds");
+        wrong.put("{\"ID\": \"c\", \"DAY\": \"2026-02-30\"}", "its column DAY is not written as yyyy-MM-dd");
         wrong.put("[1]", "it is not one JSON object, or has a name twice");
         for (Map.Entry<String, String> row : wrong.entrySet()) {
             String said = refused(row.getKey(), () -> json.load(null, "T", "{\"ID\": \"a\", \"N\": 1, \"DAY\": null}\n"
