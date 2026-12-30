@@ -2220,6 +2220,7 @@ legend_java_library(
     nullaway = False,
     srcs = [
         "src/test/java/com/legend/server/KerberosPythonPostgresTest.java",
+        "src/test/java/com/legend/server/KerberosTeamsPostgresTest.java",
         "src/test/java/com/legend/server/Served.java",
     ],
     runtime_deps = [":drivers"],
