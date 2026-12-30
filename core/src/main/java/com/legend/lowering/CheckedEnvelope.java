@@ -76,8 +76,11 @@ final class CheckedEnvelope {
         return new SqlExpr.CheckedChildValue(h.envelope(), h.toMany());
     }
 
+    /** The checked object of {@code obj}: its defects, {@code source}, what it was made of, where it is not null, and
+     *  its value. */
     static SqlExpr wrap(TypedSerializeGraph g, SqlExpr obj,
-            Function<TypedFuncCol, SqlExpr> render, List<SqlExpr.CheckedDefects.Hoist> hoists) {
+            Function<TypedFuncCol, SqlExpr> render, List<SqlExpr.CheckedDefects.Hoist> hoists,
+            @com.legend.base.Nullable SqlExpr source) {
         List<SqlExpr> cases = new ArrayList<>();
         for (var cc : java.util.Objects.requireNonNull(
                 g.checkedConstraints(), "wrap() requires checked constraints")) {
@@ -111,9 +114,12 @@ final class CheckedEnvelope {
         SqlExpr defects = SqlExpr.Call.of(SqlFn.TO_VARIANT,
                 hoists.isEmpty() ? own : new SqlExpr.CheckedDefects(own, hoists.stream()
                         .sorted(java.util.Comparator.comparing(h -> String.join("\0", h.path()))).toList()));
-        return new SqlExpr.JsonObject(List.of(
-                new SqlExpr.StringLit("defects"), defects,
-                new SqlExpr.StringLit("value"), obj));
+        List<SqlExpr> parts = new ArrayList<>(List.of(new SqlExpr.StringLit("defects"), defects));
+        if (source != null) {
+            parts.addAll(List.of(new SqlExpr.StringLit("source"), source));
+        }
+        parts.addAll(List.of(new SqlExpr.StringLit("value"), obj));
+        return new SqlExpr.JsonObject(parts);
     }
 
     /** Whether {@code e} is true or false of any row, as a test of whether a value is there is: never missing. */

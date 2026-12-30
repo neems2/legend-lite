@@ -1074,5 +1074,15 @@ WorkedAnswersTest#answers[#3909]	measured 2026-12-30 (a new test): relation-colu
 WorkedAnswersTest#answers[#3910]	measured 2026-12-30 (a new test): relation-column: added/sizes answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
 WorkedAnswersTest#answers[#3911]	measured 2026-12-30 (a new test): relation-column: added/computed answers !! DialectCapability: a list's places over a list that is no literal reached H2,
 WorkedAnswersTest#answers[#3912]	measured 2026-12-30 (a new test): relation-column: added/computed_values answers !! DialectCapability: a list's places over a list that is no literal reac
+WorkedAnswersTest#answers[#3917]	measured 2026-12-30 (a new test): mapped-checked: ruleJ/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::P.all(
+WorkedAnswersTest#answers[#3918]	measured 2026-12-30 (a new test): mapped-checked: ruleT/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::P.all(
+WorkedAnswersTest#answers[#3923]	measured 2026-12-30 (a new test): mapped-checked: childJ/q answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+WorkedAnswersTest#answers[#3925]	measured 2026-12-30 (a new test): mapped-checked: childruleJ/q answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#3926]	measured 2026-12-30 (a new test): mapped-checked: childruleT/q answers !! DialectCapability: nested checked defects reached a dialect without list lambdas
+WorkedAnswersTest#answers[#3943]	measured 2026-12-30 (a new test): mapped-checked: ownguardJ/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::P.
+WorkedAnswersTest#answers[#3944]	measured 2026-12-30 (a new test): mapped-checked: ownguardT/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::P.
+WorkedAnswersTest#answers[#3945]	measured 2026-12-30 (a new test): mapped-checked: rowruleC/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::P.a
+WorkedAnswersTest#answers[#3946]	measured 2026-12-30 (a new test): mapped-checked: docruleC/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::P.a
+WorkedAnswersTest#answers[#3947]	measured 2026-12-30 (a new test): mapped-checked: listruleC/q answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
 BindingMappingIntegrationTest#readsItsLists	measured 2026-12-29 (a new test): a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 BindingMappingIntegrationTest#aPropertyDeclaredAgainIsTheSubclasss	measured 2026-12-29 (it answers on DuckDB, where it was refused): a list's places over a list that is no literal reached H2, which writes a literal's places alone here
