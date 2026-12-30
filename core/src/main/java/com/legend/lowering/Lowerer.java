@@ -890,12 +890,43 @@ public final class Lowerer {
     boolean plannedHere;
     boolean planGuard;
 
-    int aliasMark() {
-        return aliasCounter;
+    /** What a plan's attempt may have changed, to put back where the old road writes the statement after all. */
+    record PlanMark(int alias, Map<String, List<String>> keys, Map<String, SqlQuery> swapped, java.util.Set<String> tied,
+            java.util.@com.legend.base.Nullable Set<TypedSpec> nodes,
+            @com.legend.base.Nullable Map<TypedSpec, SqlSource.Cte> read,
+            @com.legend.base.Nullable List<SqlWith.Cte> written, java.util.@com.legend.base.Nullable Set<String> said) {
     }
 
-    void aliasReset(int mark) {
-        aliasCounter = mark;
+    PlanMark planMark() {
+        SharedRelations.Frame f = sharing;
+        if (f == null || f.nodes.isEmpty()) {
+            return new PlanMark(aliasCounter, new HashMap<>(tableKeys), new HashMap<>(swappedScans),
+                    new java.util.HashSet<>(tied), null, null, null, null);
+        }
+        return new PlanMark(aliasCounter, new HashMap<>(tableKeys), new HashMap<>(swappedScans),
+                new java.util.HashSet<>(tied), new java.util.HashSet<>(f.nodes),
+                new java.util.IdentityHashMap<>(f.read), new ArrayList<>(f.written), new java.util.HashSet<>(f.said));
+    }
+
+    void planReset(PlanMark m) {
+        aliasCounter = m.alias();
+        tableKeys.clear();
+        tableKeys.putAll(m.keys());
+        swappedScans.clear();
+        swappedScans.putAll(m.swapped());
+        tied.clear();
+        tied.addAll(m.tied());
+        SharedRelations.Frame f = sharing;
+        if (f != null && m.nodes() != null && m.read() != null && m.written() != null && m.said() != null) {
+            f.nodes.clear();
+            f.nodes.addAll(m.nodes());
+            f.read.clear();
+            f.read.putAll(m.read());
+            f.written.clear();
+            f.written.addAll(m.written());
+            f.said.clear();
+            f.said.addAll(m.said());
+        }
     }
 
     boolean sharedHere(TypedSpec spec) {

@@ -299,6 +299,7 @@ final class PlanRoad {
     private int steps;
     private boolean opaque;
     private boolean ordered;
+    private boolean notPlain;
 
     private PlanRoad(Lowerer lowerer) {
         this.lowerer = lowerer;
@@ -327,6 +328,11 @@ final class PlanRoad {
     /** The column as a value reads it before the layout: its number in a column's clothes. */
     private SqlExpr place(int id) {
         OutputCol oc = fact[id];
+        if (made[id] != NO_VALUE && made[id].type() instanceof TypeFact.Typed t) {
+            // a computed column is read as its value is typed, as a read through the old road's projection is
+            return new SqlExpr.Column(PLACE, Integer.toString(id),
+                    padded[id] && !t.nullable() ? new TypeFact.Typed(t.type(), true) : t, oc.origin());
+        }
         return SqlExpr.Column.of(PLACE, Integer.toString(id), oc.type(), oc.nullable() || padded[id], oc.origin());
     }
 
@@ -374,15 +380,13 @@ final class PlanRoad {
             return null;
         }
         PlanRoad road = new PlanRoad(lowerer);
-        int aliases = lowerer.aliasMark();
+        Lowerer.PlanMark mark = lowerer.planMark();
         try {
             SqlSelect out = road.planned(root);
             count(road.opaque ? "new over an old part" : "new, whole");
             return out;
         } catch (Unplanned u) {
-            if (!road.opaque) {
-                lowerer.aliasReset(aliases);
-            }
+            lowerer.planReset(mark);
             count("old: " + u.getMessage());
             return null;
         }
@@ -393,6 +397,9 @@ final class PlanRoad {
         Row row = build(root, chain);
         if (ordered) {
             throw new Unplanned("an ordered part alone");
+        }
+        if (notPlain && !System.getProperty("legend.planroad.wrap", "").equals("1")) {
+            throw new Unplanned("a step over an old part that is not a plain source");
         }
         List<OutputCol> contract = lowerer.outputsOf(root.info());
         int[] rootIds = new int[contract.size()];
@@ -452,10 +459,12 @@ final class PlanRoad {
 
     private Row leaf(TypedSpec s, List<Step> into) {
         SqlSelect sel;
+        boolean opaqueHere = false;
         if (s instanceof TypedTableReference t && !lowerer.sharedHere(s)) {
             sel = lowerer.tableRead(t);
         } else {
             opaque = true;
+            opaqueHere = true;
             count("old part: " + s.getClass().getSimpleName());
             boolean was = lowerer.planGuard;
             lowerer.planGuard = false;
@@ -473,6 +482,10 @@ final class PlanRoad {
         // the old road's folding carries, which the trial leaves to it
         if (!bare(sel) && (sel.qualify() != null || windowed(sel))) {
             ordered = true;
+        }
+        if (opaqueHere && !bare(sel)) {
+            // the old road folds the next step into such a part; wrapped, it is a sub-query more
+            notPlain = true;
         }
         SqlSource source = bare(sel) && !(sel.from() instanceof SqlSource.Join)
                 ? sel.from() : new SqlSource.Subselect(sel, lowerer.nextAlias(), null);
@@ -795,9 +808,11 @@ final class PlanRoad {
 
     private final class Placed extends SqlRewriter {
         int weight;
+        boolean draws;
 
         SqlExpr run(SqlExpr e) {
             weight = 0;
+            draws = false;
             return rewriteExpr(e);
         }
 
@@ -813,6 +828,7 @@ final class PlanRoad {
                 return at;
             }
             weight++;
+            draws = draws || Fold.nondeterministic(e);
             return e;
         }
     }
@@ -843,7 +859,9 @@ final class PlanRoad {
                         b.ids.add(id);
                         if (!(e instanceof SqlExpr.Column)) {
                             computed[id] = true;
-                            if (uses[id] > 1 && (long) (uses[id] - 1) * placed.weight > INLINE) {
+                            // a value read more than once is written at each read only while the copies are small, and
+                            // one that draws afresh wherever it is written (a random number) never
+                            if (placed.draws || (uses[id] > 1 && (long) (uses[id] - 1) * placed.weight > INLINE)) {
                                 name = true;
                             }
                         }
