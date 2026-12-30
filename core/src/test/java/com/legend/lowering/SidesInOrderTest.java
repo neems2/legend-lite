@@ -146,6 +146,30 @@ class SidesInOrderTest {
         assertEquals(SMALL, outer.having());
     }
 
+    /** The price of keeping a guard's NULL: a guard that is itself such a CASE is written twice, so the first side of
+     *  {@code ((((a AND r1) OR r2) AND r3) OR r4)} doubles at each level. In a list's lambda nothing shares the
+     *  copies; a form that writes such a guard once makes every count here 2. */
+    @Test
+    void aGuardThatIsItselfSuchACaseDoublesAtEachLevel() {
+        SqlExpr nest = NOT_ZERO;
+        for (int level = 1; level <= 8; level++) {
+            nest = level % 2 == 1 ? and(nest, RAISES) : or(nest, RAISES);
+            SqlExpr body = ((SqlExpr.Lambda) asAValue(new SqlExpr.Lambda(List.of("a"), nest))).body();
+            assertEquals(1 << level, copies(body, NOT_ZERO), "levels: " + level);
+        }
+    }
+
+    private static int copies(SqlExpr e, SqlExpr part) {
+        int[] n = {0};
+        LetBinding.mapExpr(e, x -> {
+            if (x.equals(part)) {
+                n[0]++;
+            }
+            return null;
+        });
+        return n[0];
+    }
+
     private static int cases(SqlExpr e) {
         int[] n = {0};
         LetBinding.mapExpr(e, x -> {
