@@ -202,7 +202,8 @@ class DuckDbBatchLanding extends LandingInSteps {
     /** The variable of the session's that says how many lines a file has. */
     private static final String LINES_THERE = "lite_lines";
 
-    /** The table its reader writes the rows of a file it cannot read to, each with its line. */
+    /** The table its reader writes the rows of a file it cannot read to. A load with any is refused, and the table undone with
+     *  its transaction: it holds no other file's. */
     private static final String NOT_READ = "lite_not_read";
 
     /** The most bytes of a file that are held at once to count its lines: its reader says at which byte a row it cannot read is,
@@ -498,16 +499,16 @@ class DuckDbBatchLanding extends LandingInSteps {
                             .mapToObj(i -> "'c" + i + "': 'VARCHAR'").collect(Collectors.joining(", ")) + "}) LIMIT 1)");
         }
         if (isByRow(file)) {
-            statements.add("DROP TABLE IF EXISTS temp." + NOT_READ);
             // counted, so that every row is read
-            statements.add("SET VARIABLE " + LINES_THERE + " = (SELECT count(*) FROM read_csv(?, header = false, skip = " + headerRows(layout)
+            statements.add("SET VARIABLE " + LINES_THERE + " = (SELECT count(*) FROM read_csv(?, header = false, skip = "
+                    + headerRows(layout)
                     + ", store_rejects = true, rejects_table = " + literal(NOT_READ) + ", rejects_scan = " + literal(NOT_READ + "_of")
                     + options + IntStream.range(0, names.size()).mapToObj(i -> "'c" + i + "': 'VARCHAR'").collect(Collectors.joining(
                             ", ")) + "}))");
             statements.add("SELECT CASE WHEN " + LINE + " IS NULL THEN NULL ELSE " + raise(RaiseKind.FILE_ROW_WIDTH_DIFFERS, file.name())
                     + " END FROM (SELECT 1 + length(before) - length(replace(before, chr(10), '')) AS " + LINE + ", CAST(NULL AS BIGINT) AS "
-                    + ROW + " FROM (SELECT decode(content[1:(SELECT min(line_byte_position) - 1 FROM temp." + NOT_READ + " WHERE error_type IN"
-                    + " ('MISSING COLUMNS', 'TOO MANY COLUMNS'))]) AS before FROM read_blob(?) WHERE size < " + MOST_BYTES_HELD + "))");
+                    + ROW + " FROM (SELECT decode(content[1:(SELECT min(line_byte_position) - 1 FROM temp." + NOT_READ + " WHERE"
+                    + " error_type IN ('MISSING COLUMNS', 'TOO MANY COLUMNS'))]) AS before FROM read_blob(?) WHERE size < " + MOST_BYTES_HELD + "))");
             statements.add("SET VARIABLE " + LINES_THERE + " = (SELECT count(*) FROM read_csv(?, header = false" + options(LINES)
                     + "'line': 'VARCHAR'}))");
         }
