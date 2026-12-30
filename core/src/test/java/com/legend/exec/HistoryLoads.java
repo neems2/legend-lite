@@ -2011,7 +2011,9 @@ abstract class HistoryLoads {
         String columns = "ID: Varchar(3)[1], N: BigInt, DAY: StrictDate, PX: Decimal(8,2), D: Double, OK: Boolean";
         Map<String, String> wrong = new java.util.LinkedHashMap<>();
         wrong.put(",1,2026-12-22,,,", "it has no value in its column ID, which must have one");
-        wrong.put("abcd,1,,,,", "the text in its column ID has more than 3 characters");
+        if (holdsATextToItsLength()) {
+            wrong.put("abcd,1,,,,", "the text in its column ID has more than 3 characters");
+        }
         if (tellsANumbersRow()) {
             wrong.put("c,1.5,,,,", "its column N is not a whole number the column holds");
             wrong.put("c,x,,,,", "its column N is not a whole number the column holds");
