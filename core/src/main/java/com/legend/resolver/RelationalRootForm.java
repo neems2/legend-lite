@@ -4,6 +4,7 @@
 package com.legend.resolver;
 
 import com.legend.compiler.element.ModelContext;
+import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedTableReference;
 import com.legend.model.MappingDefinition;
@@ -45,6 +46,17 @@ public final class RelationalRootForm {
                     }
                 }
             }
+        }
+        return ofItsRows(source, ctx);
+    }
+
+    /** The columns that tell the rows of {@code source} apart with no mapping asked: the keys of the document they are
+     *  of, else the primary key of the table they start at; none where neither is. */
+    static List<String> ofItsRows(TypedSpec source, ModelContext ctx) {
+        // what a document holds is told apart by its own keys, in a table's column too
+        List<Type.Column> held = JsonSourceFrame.keys(source);
+        if (!held.isEmpty()) {
+            return held.stream().map(Type.Column::name).toList();
         }
         TypedSpec cur = source;
         TypedTableReference tref = null;
