@@ -21,6 +21,11 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
     private int databases;
 
     @Override
+    boolean readsAnyHeader() {
+        return false;
+    }
+
+    @Override
     DatabaseType type() {
         return DatabaseType.DuckDB;
     }
@@ -195,6 +200,18 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
         }
         String said = refused("no number", () -> p.load(null, "T", "ID,N\r1,1\r2,x\r"));
         assertTrue(said.contains(".csv', line 3: its column N"), said);
+        // a line break inside a value ends a line where it is a line feed, and not where it is a carriage return alone
+        Project texts = new Project(database(), "t::One", "[ T( ID: BigInt[1], NAME: String, N: BigInt ); ]");
+        for (String within : List.of("\n", "\r", "\r\n")) {
+            for (String end : List.of("\n", "\r\n", "\r")) {
+                String top = "ID,NAME,N\n1,\"p|q \"\"r\"\"\",1\n".replace("\n", end).replace("|", within);
+                String at = ".csv', line " + (within.contains("\n") ? 4 : 3) + ": ";
+                String width = refused("a short row", () -> texts.load(null, "T", top + "3" + end));
+                assertTrue(width.contains(at + "it has more values than the header"), width);
+                String wrong = refused("no number", () -> texts.load(null, "T", top + "3,x,y" + end));
+                assertTrue(wrong.contains(at + "its column N"), wrong);
+            }
+        }
     }
 
     /** Its reader finds no rows, without an error, in a file whose header has a line break of another kind than its lines end in:
@@ -204,9 +221,19 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
         Project p = new Project(database(), "t::One", "Snapshot<" + HEADED + "> writeMode=BatchMilestoned", "[ T( ID: BigInt[1], N: BigInt )"
                 + " pk=[ ID ]; ]", "");
         p.load(null, "T", "ID,N\n1,1\n");
-        for (String file : List.of("ID,\"a\nb\",N\r\n1,x,2\r\n", "ID,N,\"a\r\nb\"\n1,2,x\n")) {
-            String said = refused(file, () -> p.loadMaybeEmpty(null, "T", file));
-            assertTrue(said.contains("the file 'T-"), said);
+        List<String> kinds = List.of("\n", "\r\n", "\r");
+        for (String end : kinds) {
+            for (String within : kinds) {
+                String file = "ID,N,\"a|b\"\n1,2,\"x\"\n".replace("\n", end).replace("|", within);
+                if (end.equals(within)) {
+                    p.load("breaks " + kinds.indexOf(end), "T", file);
+                    assertEquals(List.of("1,2"), p.rows("SELECT id, n FROM t WHERE lake_out_id = 999999999"));
+                    p.load("again " + kinds.indexOf(end), "T", "ID,N\n1,1\n");
+                    continue;
+                }
+                String said = refused(file, () -> p.loadMaybeEmpty(null, "T", file));
+                assertTrue(said.contains(".csv' has a line break in the name of a column, and its lines end in another kind"), said);
+            }
         }
         assertEquals(List.of("1,1"), p.rows("SELECT id, n FROM t WHERE lake_out_id = 999999999"));
     }

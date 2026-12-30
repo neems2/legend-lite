@@ -184,6 +184,9 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
   FILE_NOT_WHOLE: [
     { arity: 1, emptySlot: -1, template: 'the file \'%1$s\' is not a whole Parquet file', slots: [], shape: 'TEMPLATE' },
   ],
+  FILE_HEADER_BREAKS_OTHERWISE: [
+    { arity: 1, emptySlot: -1, template: 'the file \'%1$s\' has a line break in the name of a column, and its lines end in another kind of line break, which its database cannot read: write the names of its columns on one line', slots: [], shape: 'TEMPLATE' },
+  ],
   FILE_COLUMN_TWICE: [
     { arity: 2, emptySlot: -1, template: 'the file \'%1$s\' has two columns named %2$s', slots: [], shape: 'TEMPLATE' },
   ],

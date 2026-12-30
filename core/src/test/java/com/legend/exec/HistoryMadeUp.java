@@ -94,7 +94,7 @@ abstract class HistoryMadeUp {
     }
 
     private static final LocalDate FIRST = LocalDate.of(2026, 11, 1);
-    private static final List<String> NAMES = List.of("null", "a", "b,c", "\"q\"", "two\nlines", "é", " led");
+    private static final List<String> NAMES = List.of("null", "a", "b,c", "\"q\"", "two\nlines", "two\r\nmore", "re\rturn", "é", " led");
 
     private static String day(int n) {
         return FIRST.plusDays(n).toString();
@@ -141,13 +141,15 @@ abstract class HistoryMadeUp {
     }
 
     private static String cell(String value) {
-        return value.equals("null") ? "" : value.matches("(?s).*[,\"\n].*") ? '"' + value.replace("\"", "\"\"") + '"' : value;
+        return value.equals("null") ? "" : value.matches("(?s).*[,\"\n\r].*") ? '"' + value.replace("\"", "\"\"") + '"' : value;
     }
 
-    /** A file of {@code rows}, its lines ended in one of two ways and its columns in some order, with one that the dataset has not
-     *  now and then; {@code wrong}: what is
-     *  in the place of a column of its last row, or null. */
-    private static String file(Kind kind, List<Row> rows, boolean more, Random random, Map.@Nullable Entry<String, String> wrong) {
+    /** The line that the last row of the last {@link #file} begins on. */
+    private long lastRow;
+
+    /** A file of {@code rows}, its lines ended in one of three ways and its columns in some order, with one that the dataset has
+     *  not now and then; {@code wrong}: what is in the place of a column of its last row, or null. */
+    private String file(Kind kind, List<Row> rows, boolean more, Random random, Map.@Nullable Entry<String, String> wrong) {
         List<String> columns = new ArrayList<>(List.of("P", "ID", "N", "NAME", "PX"));
         if (more) {
             columns.add("X");
@@ -162,21 +164,33 @@ abstract class HistoryMadeUp {
         if (kind.changes()) {
             columns.add("GONE");
         }
-        String end = random.nextInt(4) == 0 ? "\r\n" : "\n";
-        StringBuilder file = new StringBuilder(String.join(",", columns.stream().map(HistoryMadeUp::cell).toList()).replace("\n",
-                end)).append(end);
+        String end = List.of("\n", "\n", "\r\n", on.endsLinesByAReturn() ? "\r" : "\n").get(random.nextInt(4));
+        String within = on.readsAnyHeader() ? BREAKS.get(random.nextInt(3)) : end;
+        String header = String.join(",", columns.stream().map(HistoryMadeUp::cell).toList()).replace("\n", within);
+        StringBuilder file = new StringBuilder(header).append(end);
+        long line = 2 + lineFeeds(header);
         for (Row row : rows) {
             List<String> says = row.says() != null ? row.says() : says(random, more);
             Map<String, String> cells = new HashMap<>(Map.of("P", row.part(), "ID", row.key(), "N", says.get(0), "NAME",
                     says.get(1), "PX", says.get(2), "AS_OF", day(row.day()), "NOTE", "n", "", "7", "GONE", row.says() == null ? "Y" : "N",
                     "X", more ? says.get(3) : ""));
-            cells.put("a\nnote", "two\nlines");
+            cells.put("a\nnote", "two" + BREAKS.get(random.nextInt(3)) + "lines");
             if (wrong != null && row == rows.getLast()) {
                 cells.put(wrong.getKey(), wrong.getValue());
             }
-            file.append(String.join(",", columns.stream().map(c -> cell(cells.get(c))).toList())).append(end);
+            String its = String.join(",", columns.stream().map(c -> cell(cells.get(c))).toList());
+            file.append(its).append(end);
+            lastRow = line;
+            line += 1 + lineFeeds(its);
         }
         return file.toString();
+    }
+
+    private static final List<String> BREAKS = List.of("\n", "\r\n", "\r");
+
+    /** How many lines end inside {@code text}'s values: a carriage return alone ends none there. */
+    private static long lineFeeds(String text) {
+        return text.chars().filter(c -> c == '\n').count();
     }
 
     // ---- the history it leaves
@@ -483,13 +497,10 @@ abstract class HistoryMadeUp {
                 its.add(new Row("z" + i, kind.dated() ? 1 : 0, says(random, more)));
             }
             String bad = file(kind, its, more, random, wrong);
+            long line = lastRow;
             delivery.set(at, bad);
             String name = delivery.get(at - 1) + "-" + (on.files + 1 + at / 2) + ".csv";
             String said = told(id, delivery, null);
-            List<String> lines = List.of(bad.split("\n", -1));
-            String last = its.getLast().says().get(1);
-            long line = lines.size() - 1 - (wrong.getKey().equals("NAME") ? 0 : last.chars().filter(c -> c == '\n').count())
-                    - (bad.contains("a\nnote") || bad.contains("a\r\nnote") ? 1 : 0);
             assertTrue(!on.tellsARow() || said.contains("the file '" + name + "', line " + line + ": "), told + name + ", line " + line
                     + ": " + said);
             assertTrue(said.contains("column " + wrong.getKey()), told + said);

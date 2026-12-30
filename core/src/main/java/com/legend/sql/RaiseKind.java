@@ -94,8 +94,11 @@ public enum RaiseKind {
     /** A delivered file that has not one of its dataset's columns by its name, or has it holding another kind of value.
      *  Operands: the file, the declared column it has not and what such a column holds. */
     FILE_NOT_AS_DECLARED,
-    /** A delivered file with two columns of the name of one of its dataset's. Operands: the file, the column. */
     FILE_NOT_WHOLE,
+    /** A delivered file whose header has a line break in a name, and whose lines end in another, which its database's reader
+     *  cannot read. Operand: the file. */
+    FILE_HEADER_BREAKS_OTHERWISE,
+    /** A delivered file with two columns of the name of one of its dataset's. Operands: the file, the column. */
     FILE_COLUMN_TWICE,
     /** A delivered file's row with more values than its header has, or fewer. Operand: the file. */
     FILE_ROW_WIDTH_DIFFERS,

@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /** DuckDB's {@link BatchLanding}: it reads the file itself. */
 class DuckDbBatchLanding extends LandingInSteps {
@@ -199,12 +200,23 @@ class DuckDbBatchLanding extends LandingInSteps {
                 + rows + ")" : rows;
     }
 
-    /** The variable of the session's that holds the last character of a file's line ends: a line feed, or a carriage return where
-     *  the file has none. */
-    private static final String LINE_END = "lite_line_end";
+    /** How many lines of a file laid out as {@code layout} end in {@code text}, its top: a line ends where a row does, whichever
+     *  character ends it, or at a line feed inside a value. */
+    private String lineEnds(String text, Layout layout) {
+        String returns = "replace(" + outsideQuotes(text, layout) + ", chr(13) || chr(10), '')";
+        return "length(" + text + ") - length(replace(" + text + ", chr(10), '')) + length(" + returns + ") - length(replace(" + returns
+                + ", chr(13), ''))";
+    }
 
-    private static String lineEnds(String text) {
-        return "length(" + text + ") - length(replace(" + text + ", getvariable('" + LINE_END + "'), ''))";
+    private String outsideQuotes(String text, Layout layout) {
+        if (layout.quote() == null) {
+            return text;
+        }
+        String quote = "\\x" + String.format(java.util.Locale.ROOT, "%02x", (int) layout.quote());
+        String escape = layout.escape() == null || layout.escape().equals(layout.quote()) ? null
+                : "\\x" + String.format(java.util.Locale.ROOT, "%02x", (int) layout.escape());
+        return "regexp_replace(" + text + ", " + literal(escape == null ? quote + "[^" + quote + "]*" + quote
+                : quote + "(?:[^" + quote + escape + "]|" + escape + "[\\s\\S])*" + quote) + ", '', 'g')";
     }
 
     /** The variable of the session's that says how many lines a file has. */
@@ -217,6 +229,11 @@ class DuckDbBatchLanding extends LandingInSteps {
     /** The most bytes of a file that are held at once to count its lines. Of a larger one a row it cannot read is told in its
      *  reader's words, and any other that is wrong by which row it is. */
     private static final long MOST_BYTES_HELD = 1_000_000_000;
+
+    /** {@code text}, of control characters, as SQL says it. */
+    private static String characters(String text) {
+        return text.chars().mapToObj(c -> "chr(" + c + ")").collect(Collectors.joining(" || "));
+    }
 
     private static int headerRows(Layout layout) {
         return layout.named() ? 1 : layout.header();
@@ -499,9 +516,16 @@ class DuckDbBatchLanding extends LandingInSteps {
         String options = options(layout);
         List<String> names = file.names(columns);
         List<String> statements = new ArrayList<>();
+        String all = String.join("", names);
+        String alone = all.replace("\r\n", "");
+        List<String> breaks = Stream.of("\r\n", "\r", "\n").filter(b -> (b.length() > 1 ? all : alone).contains(b)).toList();
+        if (layout.named() && !breaks.isEmpty()) {
+            String ends = "regexp_extract(" + outsideQuotes("decode(content)", layout) + ", '\\r\\n|\\r|\\n')";
+            statements.add("SELECT CASE WHEN " + ends + (breaks.size() > 1 ? " <> ''" : " NOT IN ('', " + characters(breaks.getFirst()) + ")")
+                    + " THEN " + raise(RaiseKind.FILE_HEADER_BREAKS_OTHERWISE, file.name()) + " ELSE NULL END FROM read_blob(?) WHERE size < "
+                    + MOST_BYTES_HELD);
+        }
         if (isByRow(file)) {
-            statements.add("SET VARIABLE " + LINE_END + " = (SELECT CASE WHEN contains(decode(content), chr(10)) THEN chr(10) ELSE"
-                    + " chr(13) END FROM read_blob(?) WHERE size < " + MOST_BYTES_HELD + ")");
             // counted, so that every row is read
             statements.add("SET VARIABLE " + LINES_THERE + " = (SELECT count(*) FROM read_csv(?, header = false, skip = "
                     + headerRows(layout)
@@ -509,17 +533,17 @@ class DuckDbBatchLanding extends LandingInSteps {
                     + options + IntStream.range(0, names.size()).mapToObj(i -> "'c" + i + "': 'VARCHAR'").collect(Collectors.joining(
                             ", ")) + "}))");
             statements.add("SELECT CASE WHEN " + LINE + " IS NULL THEN NULL ELSE " + raise(RaiseKind.FILE_ROW_WIDTH_DIFFERS, file.name())
-                    + " END FROM (SELECT 1 + " + lineEnds("before") + " AS " + LINE + ", CAST(NULL AS BIGINT) AS " + ROW + " FROM (SELECT decode("
+                    + " END FROM (SELECT 1 + " + lineEnds("before", layout) + " AS " + LINE + ", CAST(NULL AS BIGINT) AS " + ROW + " FROM (SELECT decode("
                     // it says where the empty lines before a row begin, or the second character of the end of the line before it
                     + "content[1:__at - 1 + length(regexp_extract(decode(content[__at:]), '^[\\r\\n]*'))]) AS before FROM (SELECT"
                     + " content, (SELECT min(line_byte_position) FROM temp." + NOT_READ + " WHERE error_type IN ('MISSING COLUMNS',"
                     + " 'TOO MANY COLUMNS')) AS __at FROM read_blob(?) WHERE size < " + MOST_BYTES_HELD + ")))");
             // of its bytes: its reader of text reads no file whose lines end in two ways
-            statements.add("SET VARIABLE " + LINES_THERE + " = (SELECT " + lineEnds("t") + " + CASE WHEN t = '' OR ends_with(t, getvariable("
-                    + "'" + LINE_END + "')) THEN 0 ELSE 1 END FROM (SELECT decode(content) AS t FROM read_blob(?) WHERE size < "
+            statements.add("SET VARIABLE " + LINES_THERE + " = (SELECT " + lineEnds("t", layout) + " + CASE WHEN t = '' OR right(t, 1) IN"
+                    + " (chr(10), chr(13)) THEN 0 ELSE 1 END FROM (SELECT decode(content) AS t FROM read_blob(?) WHERE size < "
                     + MOST_BYTES_HELD + "))");
         }
-        // of a header whose own line ends otherwise than the file's it finds no end, and reads such a file as if it had no rows
+        // where the file is too large to be asked how its lines end, this reading of its header fails, and the one of its rows does not
         if (layout.named()) {
             statements.add("SELECT CASE WHEN bool_and(" + IntStream.range(0, names.size())
                     // its reader has nothing for an empty name

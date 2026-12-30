@@ -740,6 +740,16 @@ abstract class HistoryLoads {
         return 8;
     }
 
+    /** Whether the database's reader ends a line at a carriage return alone. */
+    boolean endsLinesByAReturn() {
+        return true;
+    }
+
+    /** Whether the database's reader reads a header that has a line break of another kind than its file's lines end in. */
+    boolean readsAnyHeader() {
+        return true;
+    }
+
     /** Within how many milliseconds a load that is stopped on its way is stopped: about as long as one takes. */
     int stopsWithin() {
         return 60;

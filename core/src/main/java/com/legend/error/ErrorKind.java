@@ -165,6 +165,9 @@ public enum ErrorKind implements ErrorCode {
     FILE_NOT_AS_DECLARED(Form.of(3, "the file '%1$s' has no column %2$s that holds %3$s, which the model declares")),
     /** [the file]: lite's own. */
     FILE_NOT_WHOLE(Form.of(1, "the file '%1$s' is not a whole Parquet file")),
+    /** [the file]: lite's own, of a database whose reader finds no end of such a header. */
+    FILE_HEADER_BREAKS_OTHERWISE(Form.of(1, "the file '%1$s' has a line break in the name of a column, and its lines end in another"
+            + " kind of line break, which its database cannot read: write the names of its columns on one line")),
     /** [the file, the column]: lite's own. */
     FILE_COLUMN_TWICE(Form.of(2, "the file '%1$s' has two columns named %2$s")),
     /** [the file]; of a row whose place is known, the forms of {@link #ofARow} too: lite's own, as of the six after it. */
