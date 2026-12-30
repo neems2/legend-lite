@@ -160,15 +160,21 @@ public final class DataSpaceIncludes {
                 .filter(c -> c.name().equals(name)).findFirst()
                 .orElseThrow(() -> new ModelException(LegendCompileException.Phase.MODEL,
                         CompileKind.DATA_SPACE_DEFAULT_CONTEXT_UNKNOWN, List.of(name, path)));
+        return mappingOf(ds, context, product ->
+                byPath.get(product) instanceof DataProductDefinition dp ? Optional.of(dp) : Optional.empty());
+    }
+
+    /** The mapping {@code context} of {@code space} names, or its data product's. */
+    public static String mappingOf(DataSpaceDefinition space, DataSpaceDefinition.ExecutionContext context,
+            Function<String, Optional<DataProductDefinition>> products) {
         if (context.mapping() != null) {
             return context.mapping();
         }
         if (context.mappingProvider() != null) {
-            return providedMapping(context.mappingProvider(), product ->
-                    byPath.get(product) instanceof DataProductDefinition dp ? Optional.of(dp) : Optional.empty());
+            return providedMapping(context.mappingProvider(), products);
         }
         throw new ModelException(LegendCompileException.Phase.MODEL, CompileKind.DATA_SPACE_CONTEXT_NO_MAPPING,
-                List.of(name, path));
+                List.of(context.name(), space.qualifiedName()));
     }
 
     private static List<MappingInclude> includesOf(PackageableElement el) {

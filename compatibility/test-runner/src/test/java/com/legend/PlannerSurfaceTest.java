@@ -864,7 +864,7 @@ class PlannerSurfaceTest {
             Map.entry("/api/lite/v1/query/parse", "a query's text"),
             Map.entry("/api/lite/v1/query/print", "a query's protocol JSON and a style"),
             Map.entry("/api/lite/v1/query/type", "a model's text and a query's protocol JSON"),
-            Map.entry("/api/lite/v1/query/plan", "a model's text, a query's protocol JSON and a runtime"),
+            Map.entry("/api/lite/v1/query/plan", "a model's text, a query's protocol JSON and, where the caller says it, a runtime"),
             // 2026-12-25 (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, its first step)
             Map.entry("/api/lite/v1/deployment/plan", "a model's text, a deployment's name and a command on it: a load,"
                     + " a refresh or a deploy"),
@@ -874,7 +874,7 @@ class PlannerSurfaceTest {
             // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6)
             Map.entry("/api/lite/v1/deployment/rights", "a model's text and a deployment's name: answered with the rights its"
                     + " accounts need, as text for whoever gives them, which nothing of lite's runs"),
-            Map.entry("/api/lite/v1/query/run", "a model's text, a query's protocol JSON, a runtime, its parameters'"
+            Map.entry("/api/lite/v1/query/run", "a model's text, a query's protocol JSON, a runtime where the caller says it, its parameters'"
                     + " values and a format"),
             // #TS's two lite operations (upstream has no #TS; merged main 3a217086a (#81), 2026-11-14)
             Map.entry("/api/lite/v1/ts/item", "one #TS item's text, read by core's parser"),
@@ -1049,7 +1049,9 @@ class PlannerSurfaceTest {
             Map.entry("/api/lite/v1/query/parse", "CLOSED \"a query/parse request\": text"),
             Map.entry("/api/lite/v1/query/print", "CLOSED \"a query/print request\": query; optional style"),
             Map.entry("/api/lite/v1/query/type", "CLOSED \"a query/type request\": model, query"),
-            Map.entry("/api/lite/v1/query/plan", "CLOSED \"a query/plan request\": model, query, runtime"),
+            // 2026-12-30 (docs/designs/2026-12-29-teams-use-each-others-models.md, build order 4: whoever only asks writes
+            // nothing): runtime is optional, a query runs where it says itself or where its products are deployed
+            Map.entry("/api/lite/v1/query/plan", "CLOSED \"a query/plan request\": model, query; optional runtime"),
             // 2026-12-25 (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, its first step); the command's own
             // object is closed in CommandRequest.java
             Map.entry("/api/lite/v1/deployment/plan", "CLOSED \"a deployment/plan request\": model, deployment, command"),
@@ -1058,9 +1060,9 @@ class PlannerSurfaceTest {
             // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6)
             Map.entry("/api/lite/v1/deployment/rights", "CLOSED \"a deployment/rights request\": model, deployment"),
             // 2026-11-17 (the orchestrator's ruling on lite's API v1 §4: format is the caller's ask, never defaulted): format
-            // required
-            Map.entry("/api/lite/v1/query/run", "CLOSED \"a query/run request\": model, query, runtime, format; optional"
-                    + " params"),
+            // required; runtime optional as query/plan's (2026-12-30)
+            Map.entry("/api/lite/v1/query/run", "CLOSED \"a query/run request\": model, query, format; optional"
+                    + " params, runtime"),
             Map.entry("/api/lite/v1/ts/item", "CLOSED \"a ts/item request\": text"),
             Map.entry("/api/lite/v1/ts/statement", "CLOSED \"a ts/statement request\": model, query"),
             Map.entry("/api/lite/v1/model/createClass", "CLOSED FILE ModelChanges.java"),

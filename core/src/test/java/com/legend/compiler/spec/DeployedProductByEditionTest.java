@@ -92,6 +92,20 @@ class DeployedProductByEditionTest {
                 "SELECT"));
     }
 
+    /** One whose function says nothing of its columns is read by those it is deployed with. */
+    @Test
+    void whatAFunctionLeavesUnsaidIsReadAsItIsDeployed() {
+        String model = model("t::wide()", ROWS + "->select(~[ID, VENUE])", true);
+        for (String type : List.of("type: DuckDB; specification: DuckDB { path: '/tmp/x.duckdb'; }",
+                "type: Postgres; specification: Static { name: 'd'; host: 'h'; port: 1; }",
+                "type: Snowflake; specification: Snowflake { name: 'D'; account: 'a'; warehouse: 'w'; region: 'r'; }")) {
+            String on = model.replaceFirst("(?s)type: DuckDB;.*?};", type + ";");
+            String sql = String.valueOf(Compiler.query(Compiler.compileModel(on), "|#P{t::Desk.p}#").plan("t::On").sql())
+                    .replace("\"", "").replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
+            assertEquals("select t0.id as id, t0.venue as venue from t__desk.p as t0", sql, type);
+        }
+    }
+
     /** What lite does not tell yet of a product is no error of its model's: its deploy says it, and what to write. */
     @Test
     void whatLiteDoesNotTellIsTheDeploysToSay() {

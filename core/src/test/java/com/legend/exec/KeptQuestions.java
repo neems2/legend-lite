@@ -44,12 +44,12 @@ final class KeptQuestions {
         return "V" + (i + 1);
     }
 
-    /** Refreshes the views, and compares each with its question asked now. */
+    /** Refreshes the views, and compares each with its question asked now, of the tables that a refresh reads. */
     void holdTheirAnswers(HistoryLoads.Project p) throws Exception {
         p.refresh("t::Kept", IntStream.range(0, asked.size()).mapToObj(KeptQuestions::name)
                 .toArray(String[]::new));
         for (int i = 0; i < asked.size(); i++) {
-            assertEquals(p.query(asked.get(i), "t::Deployed").stream().sorted().toList(), held(p, i), asked.get(i));
+            assertEquals(p.ofItsTables().query(asked.get(i), "t::Deployed").stream().sorted().toList(), held(p, i), asked.get(i));
         }
     }
 

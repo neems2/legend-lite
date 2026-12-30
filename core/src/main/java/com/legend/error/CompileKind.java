@@ -606,11 +606,18 @@ public enum CompileKind implements ErrorCode {
      *  2026-12-20). */
     DATA_SPACE_INCLUDE_NOT_A_DATA_SPACE("'%1$s' is not a data space, so a mapping cannot include it as one",
             Raised.COMPILING),
-    /** A mapping's {@code include dataspace} of a data space whose default execution context names neither a mapping
-     *  nor a mapping provider: the context, the data space (lite's own words: the grammar refuses such a context, so
+    /** A mapping's {@code include dataspace} of a data space, or a query asked through one, whose execution context names
+     *  neither a mapping nor a mapping provider: the context, the data space (lite's own words: the grammar refuses such a context, so
      *  only a model given as JSON writes one). */
     DATA_SPACE_CONTEXT_NO_MAPPING("The execution context '%1$s' of data space %2$s names no mapping and no mapping"
-            + " provider, so it cannot be included as a mapping", Raised.COMPILING);
+            + " provider, so no class can be read through it", Raised.COMPILING),
+    /** A query asked through a data space, {@code ->from(space)}, that has no default execution context: the data space
+     *  (lite's own words: legend-engine declares that {@code from} and registers no handler for it). */
+    DATA_SPACE_ASKED_NO_DEFAULT("The data space %1$s has no default execution context: name the one to ask through,"
+            + " ->from(%1$s->get('...'))", Raised.COMPILING),
+    /** A data space read at a key that none of its execution contexts has: the key, the data space (an {@code assert} of
+     *  {@code meta::pure::metamodel::dataSpace::get}). */
+    DATA_SPACE_KEY_UNKNOWN("The key value provided is not present in the dataspace contexts", Raised.RUNNING);
 
     private final String sentence;
     private final Raised raised;

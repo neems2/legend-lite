@@ -30,14 +30,15 @@ from .server import LiteServer
 def run_query(
     model: str,
     query: str | compiler.Tree,
-    runtime: str,
+    runtime: str | None = None,
     params: dict[str, Any] | None = None,
     *,
     opens: Callable[[], Any] | None = None,
     server: LiteServer | None = None,
 ) -> list[dict[str, Any]]:
     """``query`` of ``model``, Pure text or its tree, run on ``runtime``, a deployment or a runtime: its rows, each by its
-    columns' names. A whole number is an ``int`` of any size, a decimal a ``Decimal`` with its digits, a date-time a
+    columns' names. With none it runs where it says itself, by its data space or its runtime, or where the data products it
+    reads are deployed. A whole number is an ``int`` of any size, a decimal a ``Decimal`` with its digits, a date-time a
     ``datetime`` in UTC with no zone, and a document its JSON.
 
     ``params`` are the query's parameters by their names, each as an answer has one of its type, or as its text: every one
@@ -50,7 +51,7 @@ def run_query(
         one_road(opens)
         return server.rows_of(model, query, runtime, {name: plain(v) for name, v in (params or {}).items()})
     tree = compiler.parse(query) if isinstance(query, str) else query
-    plan = compiler.operation("query/plan", {"model": model, "query": tree, "runtime": runtime})["plan"]
+    plan = compiler.query_plan(model, tree, runtime)
     given = Given(plan, params)
     if (held := constant_rows(plan)) is not None:
         return held
@@ -60,6 +61,8 @@ def run_query(
     target = root["keys" if root["_type"] == "keyed" else "sql"]["target"]
     connection = target["database"].get("connection")
     if connection is None or target["loads"]:
-        raise LoadRefused(f"{runtime} names no database that holds its rows already, and a query runs on one")
+        raise LoadRefused(
+            f"{runtime or 'the query'} names no database that holds its rows already, and a query runs on one"
+        )
     with session(connection, opens, query=True) as database:
         return run_rows(plan, given, database)

@@ -174,7 +174,11 @@ public final class PreludeGenerator {
             // the service metamodel (core_service): ^Service(...) in the
             // execution-strategy tests (batch 57)
             "legend-engine-xts-service/legend-engine-language-pure-dsl-service-pure/"
-                    + "src/main/resources/core_service");
+                    + "src/main/resources/core_service",
+            // the data space metamodel, what from(space) and space->get(key) are signed with, and the diagrams it names
+            "legend-engine-xts-data-space/legend-engine-xt-data-space-pure-metamodel/"
+                    + "src/main/resources/core_data_space_metamodel",
+            "legend-engine-xts-diagram/legend-engine-xt-diagram-pure-metamodel/src/main/resources/core_diagram_metamodel");
     /** The relational corpus root the generator scans for DEMAND — the same
      *  directory as {@code Corpus.RELATIONAL}, declared separately on purpose
      *  (the two can go stale independently). */

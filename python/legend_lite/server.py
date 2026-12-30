@@ -50,7 +50,7 @@ from ._types import (
     is_strict_date,
     is_strict_time,
 )
-from .compiler import LegendError, Tree
+from .compiler import LegendError, Tree, on
 
 
 class NoAnswer(OSError):
@@ -128,11 +128,11 @@ class LiteServer:
         return f"LiteServer({self.address!r})"
 
     def rows_of(
-        self, model: str, query: str | Tree, runtime: str, params: Mapping[str, Any] | None = None
+        self, model: str, query: str | Tree, runtime: str | None, params: Mapping[str, Any] | None = None
     ) -> list[dict[str, Any]]:
         """``run_query``'s rows (queries.py), run there."""
         tree = self._asked("query/parse", {"text": query}, None)["query"] if isinstance(query, str) else query
-        asked = {"model": model, "query": tree, "runtime": runtime, "format": "json"}
+        asked = on({"model": model, "query": tree, "format": "json"}, runtime)
         answer = self._asked("query/run", asked | ({"params": params} if params else {}), self._token())
         columns = [(c["name"], _reader(c["type"])) for c in answer["columns"]]
         return [

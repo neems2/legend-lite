@@ -6,9 +6,13 @@ package com.legend.exec;
 import com.legend.model.ConnectionDefinition.DatabaseType;
 import com.legend.testbackend.Fixture;
 import com.legend.testbackend.TestBackends;
+import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** {@link DeployedAccessPoints} on a DuckDB file: a function is a table macro. A reader is in a schema of its own that
  *  holds a table named as the access points' own. */
@@ -24,7 +28,7 @@ class DeployedAccessPointsDuckDbTest extends DeployedAccessPoints {
 
     /** {@inheritDoc} A file has no accounts, and nobody to keep its tables from. */
     @Override
-    boolean readsWhatIsDeployed() {
+    boolean datedClassesReadWhatIsDeployed() {
         return false;
     }
 
@@ -142,6 +146,72 @@ class DeployedAccessPointsDuckDbTest extends DeployedAccessPoints {
             org.junit.jupiter.api.Assertions.assertEquals(inOrder(p.query("|#P{" + p.point(point) + "}#")), inOrder(read(p,
                     java.util.Map.of("default_order", "'DESC'", "default_null_order", "'NULLS_FIRST_ON_ASC_LAST_ON_DESC'"),
                     "SELECT ROW_TEXT FROM " + p.deployed(point))), point);
+        }
+    }
+
+    /** What the text of a view or a macro of {@code p} calls {@code table}, an ingest's. */
+    String kept(Project p, String table) {
+        return "\"main\".\"" + table + '"';
+    }
+
+    /** A macro as an earlier lite made it: its text calls its rows as the statement that asks calls its own. */
+    private String made(Project p, String called, String where) {
+        return "CREATE OR REPLACE MACRO t__Desk." + called + " AS TABLE SELECT * FROM (SELECT t0.ID AS ID FROM " + kept(p, "FILL") + " AS t0 WHERE"
+                + " t0.LAKE_OUT_ID = 999999999 AND " + where + ") AS \"of\" (ID)";
+    }
+
+    private static String given(String name, String type) {
+        return "CASE WHEN CAST(" + name + " AS " + type + ") IS NULL THEN error(chr(31) || ('no value is given for " + name
+                + ", which takes one') || chr(31)) ELSE CAST(" + name + " AS " + type + ") END";
+    }
+
+    /** A function given values of the row beside it answers for that row, by what an earlier lite deployed too: nobody has to
+     *  deploy again to be told right. */
+    @Test
+    void aMacroOfAnEarlierLiteIsGivenTheValuesOfTheRowBesideIt() throws Exception {
+        Db database = database();
+        String section = "###Pure\n";
+        String of = "function " + database.own();
+        Project p = new Project(database, "rows: LH(|" + FILL + "->select(~[ID, DESK])), up_to: LH(most: Integer[1]|" + FILL
+                + "->filter(x|$x.ID <= $most)->select(~[ID])), of: LH({desk: String[1], least: Integer[1]|" + FILL
+                + "->filter(x|($x.DESK == $desk) && ($x.ID >= $least))->select(~[ID])})", null, model -> model.replace(section, section + of
+                        + "::upTo(most: Integer[1]): Integer[1] { #P{t::Desk.up_to($most)}#->size() }\n" + of
+                        + "::of(desk: String[1], least: Integer[1]): Integer[1] { #P{t::Desk.of($desk, $least)}#->size() }\n"));
+        p.load("Fills", "FILL", FILLS);
+        p.deploy();
+        // desk A has 1 to 4, B 5 to 8 and C 9
+        List<String> left = List.of("1,4", "2,3", "3,2", "4,1", "5,4", "6,3", "7,2", "8,1", "9,1");
+        String each = "#P{t::Desk.rows}#";
+        List<String> same = java.util.stream.IntStream.rangeClosed(1, 9).mapToObj(n -> n + "," + n).toList();
+        List<String> ones = java.util.stream.IntStream.rangeClosed(1, 9).mapToObj(n -> n + ",1").toList();
+        List<String> all = java.util.stream.IntStream.rangeClosed(1, 9).mapToObj(n -> n + ",9").toList();
+        Map<String, List<String>> asked = new java.util.LinkedHashMap<>();
+        asked.put("t::upTo($x.ID->toOne())", same);
+        asked.put("t::of($x.DESK->toOne(), $x.ID->toOne())", left);
+        asked.put("t::upTo(t::of($x.DESK->toOne(), $x.ID->toOne()))", left);
+        asked.put("t::of($x.DESK->toOne(), t::upTo($x.ID->toOne()))", left);
+        // DuckDB writes no macro into its own argument
+        asked.put("t::upTo(t::upTo($x.ID->toOne()))", same);
+        asked.put("t::upTo(t::of($x.DESK->toOne(), t::upTo(t::upTo($x.ID->toOne()))))", left);
+        // a query whose own columns no name stands before
+        asked.put("t::upTo(" + each + "->select(~[ID])->sort()->size())", all);
+        asked.put("t::upTo(" + each + "->filter(y|$y.ID <= $x.ID)->pivot(~DESK, ['A', 'B'], ~c: y|$y.ID : z|$z->sum())->size())", ones);
+        for (boolean earlier : new boolean[] {false, true}) {
+            if (earlier) {
+                p.change(made(p, "up_to(most)", "t0.ID <= " + given("most", "BIGINT")), made(p, "of(desk, least)", "t0.DESK = " + given("desk",
+                        "VARCHAR") + " AND t0.ID >= " + given("least", "BIGINT")));
+                // by the names those texts hold, as a statement that did not set its own apart would ask
+                assertEquals(java.util.Collections.nCopies(9, "9"), p.read(UTC, "(SELECT COUNT(*) FROM t__Desk.up_to(t0.ID))", "t__Desk.rows AS t0"));
+            }
+            assertEquals(List.of("3"), p.query("|t::upTo(t::upTo(3))"));
+            assertEquals(List.of("8", "9"), inOrder(p.query("|#P{t::Desk.rows}#->filter(x|t::upTo(t::upTo($x.ID->toOne())) > 7)->select(~[ID])")));
+            for (Map.Entry<String, List<String>> one : asked.entrySet()) {
+                assertEquals(one.getValue(), inOrder(p.query("|#P{t::Desk.rows}#->extend(~[N: x|" + one.getKey()
+                        + "])->select(~[ID, N])")), one.getKey() + (earlier ? " of an earlier lite's" : ""));
+                assertEquals(one.getValue(), inOrder(p.query("|let rows = #P{t::Desk.rows}#->filter(x|$x.ID > 0)->limit(100);"
+                        + " $rows->join($rows->select(~[ID])->rename(~ID, ~K), JoinKind.INNER, {x, k|$x.ID == $k.K})->extend(~[N: x|"
+                        + one.getKey() + "])->select(~[ID, N]);")), one.getKey() + " of a named query's rows");
+            }
         }
     }
 }

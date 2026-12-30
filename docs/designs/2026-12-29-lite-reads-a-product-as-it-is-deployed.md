@@ -22,7 +22,8 @@ So whoever uses a product in DataCube or Python must be given the raw tables too
    to do: deploy it, or ask for access to it. Lite never goes to the tables instead.
 4. **Everything else reads tables as today**: a query of an ingest or a materialized view, a materialized view's refresh, and
    a deploy's own text, a product that reads another product among them.
-5. **DuckDB stays as it is.** It has no accounts, so a view there protects nothing; and with Iceberg the views are in the
+5. *Amended 2026-12-29: DuckDB too reads what `deploy` made (`2026-12-29-teams-use-each-others-models.md`), so the next
+   two sentences no longer hold.* **DuckDB stays as it is.** It has no accounts, so a view there protects nothing; and with Iceberg the views are in the
    file of whoever deployed, which nobody else has. There the catalog gives rights on tables alone.
 6. **A product served from somewhere else than its history** (a live target, a runtime that is no deployment) stays as it is.
 

@@ -58,6 +58,11 @@ class DeployedAccessPointsDuckDbIcebergTest extends DeployedAccessPointsDuckDbTe
         return named(p) + ".main.batch_metadata_t__" + table.toLowerCase(Locale.ROOT) + "s";
     }
 
+    @Override
+    String kept(Project p, String table) {
+        return named(p) + ".main." + table.toLowerCase(Locale.ROOT);
+    }
+
     /** What the statements of {@code p}'s deployment call its catalog. */
     private static String named(Project p) {
         return '"' + ((ExecutionPlan.Database.Declared) p.target.database()).connection().catalogs().getFirst().name() + '"';
@@ -69,8 +74,9 @@ class DeployedAccessPointsDuckDbIcebergTest extends DeployedAccessPointsDuckDbTe
     }
 
     @Override
-    void answer(Project p, String deployment, String query, Output output) throws IOException {
-        Execution.runOnProjectDatabases(Compiler.query(p.ctx, query), deployment, null, Map.of(), new SignIn.Environment(
+    void answer(Project p, com.legend.compiler.element.ModelContext model, String deployment, String query,
+            Output output) throws IOException {
+        Execution.runOnProjectDatabases(Compiler.query(model, query), deployment, null, Map.of(), new SignIn.Environment(
                 environment()), output, new RunControl());
     }
 

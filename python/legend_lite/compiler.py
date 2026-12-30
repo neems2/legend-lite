@@ -240,10 +240,21 @@ def read_planned(answer: str) -> Plan:
     return read_plan_data(_json.loads(_answer(answer))["plan"])
 
 
-def plan(model: str, tree: Tree, runtime: str) -> Plan:
-    """A relation query planned against ``model`` through ``runtime`` (``query/plan``): lite's plan, which is data -- its
-    SQL, its parameters' slots and its columns (``read_plan_data``)."""
-    return read_plan_data(operation("query/plan", {"model": model, "query": tree, "runtime": runtime})["plan"])
+def plan(model: str, tree: Tree, runtime: str | None = None) -> Plan:
+    """A relation query planned against ``model`` through ``runtime``, or where the query says when none is given
+    (``query/plan``): lite's plan, which is data -- its SQL, its parameters' slots and its columns (``read_plan_data``)."""
+    return read_plan_data(query_plan(model, tree, runtime))
+
+
+def query_plan(model: str, tree: Tree, runtime: str | None) -> dict[str, Any]:
+    """``query/plan``'s answer: the plan as it stands."""
+    return operation("query/plan", on({"model": model, "query": tree}, runtime))["plan"]
+
+
+def on(asked: dict[str, Any], runtime: str | None) -> dict[str, Any]:
+    """``asked`` with the place it is asked on, where one is given: without one it runs where the query says, or where the
+    data products it reads are deployed."""
+    return asked if runtime is None else asked | {"runtime": runtime}
 
 
 def deployment_plan(model: str, deployment: str, command: dict[str, Any]) -> dict[str, Any]:
@@ -314,7 +325,7 @@ def read_plan_data(plan: dict[str, Any]) -> Plan:
     return Plan(from_plan(statement["statement"]), columns, payloads, parameters, slots)
 
 
-def plan_text(model: str, text: str, runtime: str) -> Plan:
+def plan_text(model: str, text: str, runtime: str | None = None) -> Plan:
     """The same, from Pure text: ``query/parse`` then ``query/plan`` (the lite API spec's §7)."""
     return plan(model, parse(text), runtime)
 
@@ -346,10 +357,10 @@ class HeldModel:
         """The library's handle of the model held: what a planner request of a held kind names (legend_lite._planner)."""
         return self._held()
 
-    def plan(self, tree: Tree, runtime: str) -> Plan:
+    def plan(self, tree: Tree, runtime: str | None = None) -> Plan:
         """A relation query planned against the model held, through ``runtime`` (``query/plan`` over the binding's cache,
         the spec's §7a): lite's plan read as a Plan."""
-        request = _json.dumps({"query": tree, "runtime": runtime})
+        request = _json.dumps(on({"query": tree}, runtime))
         return read_planned(library().call("lite_query_plan_held", self._held(), request))
 
     def relation_type(self, tree: Tree) -> tuple[Column, ...]:

@@ -99,10 +99,11 @@ class DeployedAccessPointsSnowflakeTest extends DeployedAccessPoints {
 
     /** {@inheritDoc} Its server signs in to no such database, so on the suite's session. */
     @Override
-    void answer(Project p, String deployment, String query, Output output) throws IOException {
+    void answer(Project p, com.legend.compiler.element.ModelContext model, String deployment, String query,
+            Output output) throws IOException {
         account();
         try (Sessions.Session held = session(p)) {
-            Execution.run(Compiler.query(p.ctx, query), deployment, SessionSource.given(held), PlanSessions.refusing("a read"),
+            Execution.run(Compiler.query(model, query), deployment, SessionSource.given(held), PlanSessions.refusing("a read"),
                     ProductRun.Establish.AS_GIVEN, output);
         }
     }
@@ -243,12 +244,12 @@ class DeployedAccessPointsSnowflakeTest extends DeployedAccessPoints {
                 + "\"{\"\"name\"\":\"\"a name\"\",\"\"o\"\":{\"\"b\"\":1,\"\"a\"\":[1.50,null]},\"\"l\"\":[\"\"x y\"\",{\"\"c\"\":true}],\"\"px\"\":2.5}\"\n");
         p.deploy();
         com.legend.compiler.element.ModelContext classes = classes(p.database);
-        // of a product what is deployed, and, on a deployment that does not deploy it, what its own query asks of the tables
+        // of a product what is deployed, and, as a deploy reads it, what its own query asks of the tables
         String asDeployed = "as it is deployed ";
         java.util.function.Function<String, com.legend.executionplan.ExecutionPlan.Sql> planned = query ->
                 query.startsWith(asDeployed) ? sql(p, p.deployment(), query.substring(asDeployed.length())) : query.contains(".all()")
                         ? ((com.legend.executionplan.ExecutionPlan.TdsResult) Compiler.query(classes, query).plan(p.database.own()
-                                + "::Classes").plan().root()).sql() : sql(p, p.database.own() + "::Tables", query);
+                                + "::Classes").plan().root()).sql() : sql(p.ctx.onHistoryOf(p.deployment()), p.deployment(), query);
         List<String> asked = new java.util.ArrayList<>();
         // one that holds a table written in it is sent after its session's settings, as before
         read().entrySet().stream().filter(e -> !e.getKey().equals("written")).forEach(e -> asked.add("|#P{" + p.point(e.getKey()) + (e.getKey().equals("up_to") ? "(2)" : "") + "}#->select(~["
@@ -293,7 +294,12 @@ class DeployedAccessPointsSnowflakeTest extends DeployedAccessPoints {
     }
 
     private static com.legend.executionplan.ExecutionPlan.Sql sql(Project p, String deployment, String query) {
-        return ((com.legend.executionplan.ExecutionPlan.TdsResult) Compiler.query(p.ctx, query).plan(deployment).plan().root())
+        return sql(p.ctx, deployment, query);
+    }
+
+    private static com.legend.executionplan.ExecutionPlan.Sql sql(com.legend.compiler.element.ModelContext model, String deployment,
+            String query) {
+        return ((com.legend.executionplan.ExecutionPlan.TdsResult) Compiler.query(model, query).plan(deployment).plan().root())
                 .sql();
     }
 

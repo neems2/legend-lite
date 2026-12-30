@@ -487,11 +487,8 @@ final class TailReader {
                 default -> throw w.unknown();
             }
         }
-        // what the text refuses, the JSON refuses too: a deployment deploys something, on a target
+        // what the text refuses, the JSON refuses too: a deployment says what it deploys, on a target
         List<String> deployed = w.need(deploys, "deploys");
-        if (deployed.isEmpty()) {
-            throw Fields.refuse("a deployment that deploys nothing ('deploys' is empty)");
-        }
         if (live == null && history == null) {
             throw Fields.refuse("a deployment that names no target ('live', 'history')");
         }

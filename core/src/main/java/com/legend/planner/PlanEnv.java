@@ -29,8 +29,7 @@ import java.util.Set;
  *
  * <p>{@code queryLets} and {@code planRows} are the body's run-scoped accumulators (the inliner's consumed lets, the
  * handles' lineage rows), shared by every environment derived from the body's: a derived environment changes what
- * it names, never the maps it was handed. {@code accessPoints} is a third: those that the body reads by their functions,
- * as {@link #served} met them.
+ * it names, never the maps it was handed. {@code answers} says what stands in an access point's place ({@link #served}).
  */
 public record PlanEnv(ModelContext ctx, @Nullable String runtimeFqn,
         com.legend.sql.dialect.@Nullable SqlDialect dialect,
@@ -43,7 +42,7 @@ public record PlanEnv(ModelContext ctx, @Nullable String runtimeFqn,
         Set<Feature> features,
         Set<com.legend.platform.PlanOption> options,
         List<String> stamps,
-        Set<String> accessPoints) {
+        com.legend.compiler.spec.AccessPointReads.Served answers) {
 
     /** A body's planning environment at its start: empty accumulators, no renames, no frame, no protocol body.
      *  {@code stamps} (the third run-scoped accumulator, the test-is-the-product plan's M9c): the execution-trace stamp
@@ -59,14 +58,15 @@ public record PlanEnv(ModelContext ctx, @Nullable String runtimeFqn,
                 // the body is one program: one minter for its objects (B9); the test road's ids keep their own
                 // spelling until its layouts converge on the product's (the plan's M5)
                 new ObjectSites("i"), new LinkedHashMap<>(), List.of(), null,
-                features, Set.of(), new java.util.ArrayList<>(), new java.util.LinkedHashSet<>());
+                features, Set.of(), new java.util.ArrayList<>(),
+                (read, dated) -> DataProducts.served(ctx, read, dated, runtimeFqn));
     }
 
     /** This environment reading and registering the plan rows {@code rows} (a program's, shared by its statements:
      *  the test-is-the-product plan's M3f). */
     public PlanEnv withPlanRows(Map<String, Map<String, List<List<String>>>> rows) {
         return new PlanEnv(ctx, runtimeFqn, dialect, queryLets, tableReplace, instanceIds, rows, protocolBody, frame,
-                features, options, stamps, accessPoints);
+                features, options, stamps, answers);
     }
 
     /** This environment writing its statements in {@code d}: a test's program on the product's road, its runtime
@@ -86,12 +86,14 @@ public record PlanEnv(ModelContext ctx, @Nullable String runtimeFqn,
     /** What answers a data product's access point that a statement planned on this environment reads, on its runtime
      *  ({@link DataProducts#served}): what every inliner and resolver of the statement is made with. */
     public com.legend.compiler.spec.typed.@com.legend.base.Nullable TypedSpec served(
-            com.legend.compiler.spec.typed.TypedAccessPointRead read) {
-        TypedSpec deployed = DataProducts.served(ctx, read, runtimeFqn);
-        if (deployed == null) {
-            accessPoints.add(read.product() + "." + read.accessPoint());
-        }
-        return deployed;
+            com.legend.compiler.spec.typed.TypedAccessPointRead read, boolean dated) {
+        return answers.served(read, dated);
+    }
+
+    /** This environment with {@code by} saying what stands in an access point's place. */
+    PlanEnv answering(com.legend.compiler.spec.AccessPointReads.Served by) {
+        return new PlanEnv(ctx, runtimeFqn, dialect, queryLets, tableReplace, instanceIds, planRows, protocolBody, frame,
+                features, options, stamps, by);
     }
 
     /** This environment with a copy of its query lets of its own (a planning that adds lets leaves this one's alone). */
@@ -101,12 +103,12 @@ public record PlanEnv(ModelContext ctx, @Nullable String runtimeFqn,
 
     public PlanEnv withQueryLets(Map<String, TypedSpec> lets) {
         return new PlanEnv(ctx, runtimeFqn, dialect, lets, tableReplace, instanceIds, planRows, protocolBody,
-                frame, features, options, stamps, accessPoints);
+                frame, features, options, stamps, answers);
     }
 
     public PlanEnv withDialect(SqlDialect d) {
         return new PlanEnv(ctx, runtimeFqn, d, queryLets, tableReplace, instanceIds, planRows, protocolBody, frame,
-                features, options, stamps, accessPoints);
+                features, options, stamps, answers);
     }
 
     /** The run's feature flags (the caller's execute options'). */
@@ -122,12 +124,12 @@ public record PlanEnv(ModelContext ctx, @Nullable String runtimeFqn,
     public PlanEnv withOptions(Set<com.legend.platform.PlanOption> o) {
         return new PlanEnv(ctx, runtimeFqn, dialect, queryLets, tableReplace, instanceIds, planRows, protocolBody,
                 frame, features, o.isEmpty() ? Set.of() : java.util.Collections.unmodifiableSet(java.util.EnumSet.copyOf(o)),
-                stamps, accessPoints);
+                stamps, answers);
     }
 
     public PlanEnv withFeatures(Set<Feature> f) {
         return new PlanEnv(ctx, runtimeFqn, dialect, queryLets, tableReplace, instanceIds, planRows, protocolBody,
-                frame, f, options, stamps, accessPoints);
+                frame, f, options, stamps, answers);
     }
 
     /** The dialect this environment's statements are written in: a test body's environment always names one; the
@@ -142,19 +144,19 @@ public record PlanEnv(ModelContext ctx, @Nullable String runtimeFqn,
      *  entered. */
     public PlanEnv withFrame(ExecutionContext f) {
         return new PlanEnv(ctx, runtimeFqn, dialect, queryLets, tableReplace, instanceIds, planRows, protocolBody, f,
-                features, options, stamps, accessPoints);
+                features, options, stamps, answers);
     }
 
     public PlanEnv withTableReplace(Map<String, String> tr) {
         return new PlanEnv(ctx, runtimeFqn, dialect, queryLets, tr, instanceIds, planRows, protocolBody, frame,
-                features, options, stamps, accessPoints);
+                features, options, stamps, answers);
     }
 
     /** The query's PROTOCOL statements (the source-shaped lets a handle's rows are built from -- the lineage scan
      *  walks the raw query lambda). */
     public PlanEnv withProtocolBody(List<ValueSpecification> body) {
         return new PlanEnv(ctx, runtimeFqn, dialect, queryLets, tableReplace, instanceIds, planRows, body, frame,
-                features, options, stamps, accessPoints);
+                features, options, stamps, answers);
     }
 
     public ExecutionContext.PostProcessors postProcessors() {

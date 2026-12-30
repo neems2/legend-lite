@@ -432,7 +432,12 @@ class OwnCorpusConformanceTest {
                 // by the user on 2026-12-28; the same standing word):
                 // RightsCommandTest's model, an ingest and its deployments
                 // (OWN_CORPUS_DECISIONS §16)
-                Map.entry("LITE-DESIGN-lakehouse", 26),
+                // 26 -> 27 (2026-12-30, build order 4 of
+                // docs/designs/2026-12-29-teams-use-each-others-models.md,
+                // signed by the user on 2026-12-29; the same standing word):
+                // AskedThroughADataSpaceTest's model, a product and the data
+                // space that names it (OWN_CORPUS_DECISIONS §16)
+                Map.entry("LITE-DESIGN-lakehouse", 27),
                 // 0 -> 1 (2026-12-18, phase 2 of
                 // docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its first unit;
                 // REVIEWED on claude/deephaven-3-browser 2026-10-29):

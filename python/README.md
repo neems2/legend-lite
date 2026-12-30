@@ -114,6 +114,15 @@ ll.run_query(model_text, "{desk: String[1], day: StrictDate[1]|#I{trades::Trades
 
 `opens=` is the same as a load's, and so is the way to tables in a catalog.
 
+Another team's product is asked by the name of the data space that its team publishes, with nothing written and no deployment
+named: the query runs where the product is deployed.
+
+```python
+ll.run_query(model_text, "|desk::Position.all()->project(~[symbol: p|$p.symbol, value: p|$p.value])->from(desk::Positions)", opens=...)
+```
+
+Where it is deployed in more than one database, as test and production, that is refused, and the name of a deployment says which.
+
 Give lite's server in place of a connection, and it plans and runs each of these itself, in any database it reaches, as
 whoever asks. This package then needs no database driver:
 
