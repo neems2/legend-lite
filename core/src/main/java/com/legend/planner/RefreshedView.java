@@ -185,12 +185,13 @@ final class RefreshedView {
         List<SqlQuery> of = new ArrayList<>();
         boolean may = !read.products().isEmpty();
         for (DataProducts.Dataset dataset : read.datasets()) {
-            boolean says = FeedsSay.may(ctx, deployment, dataset.ingest());
+            boolean says = FeedsSay.may(ctx, deployment, dataset);
             may |= says;
             HistoryPlanner.Recorded in = HistoryPlanner.recorded(ctx, deployment, dataset);
             of.add(part(0, InSteps.read(in.records(), "m"), InSteps.is("table_name", in.name()), none, none, reduced(SqlAgg.Fn.MAX,
                     reads(its.text().body(), in.records()) ? InSteps.column("m", "table_batch_id") : changed()), none, reduced(
-                            SqlAgg.Fn.MAX, InSteps.column("m", "batch_end_ts_utc")), says ? FeedsSay.last(in, null) : none));
+                            SqlAgg.Fn.MAX, InSteps.column("m", "batch_end_ts_utc")), says ? FeedsSay.last(in, ctx.findIngestView(
+                                    dataset.ingest(), dataset.name()).isPresent(), null) : none));
         }
         // those it reads itself come first, so that a place tells which one is
         List<String> others = new ArrayList<>(Stream.concat(read.products().stream(), throughViews.stream()).collect(

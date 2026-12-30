@@ -24,15 +24,19 @@ import java.util.Set;
 /**
  * WHAT ROWS SAY OF THEMSELVES WHERE NOBODY SAID IT (docs/designs/2026-12-29-data-products-are-the-public-interface.md, rule 4):
  * the batch attributes of all that they are worked out from, where those are the same, and nothing where two differ or one
- * says none. A feed whose ingest has no class for them is not asked: it never says any. Lite reads no name in them.
+ * says none. A feed whose ingest has no class for them is not asked: it never says any. Lite reads no name in them. A view's
+ * record keeps it as {@link #RECORDED}, beside what its refresh was given: that is of the batch, and of the rows only where
+ * no feed may say. A refresh that a load set off carries that load's, whatever the other feeds hold.
  */
 final class FeedsSay {
+
+    static final String RECORDED = "rows_attributes";
 
     /** One that rows are worked out from. */
     sealed interface Feed {
 
-        /** A dataset, by the record of its batches, read as of the batch held for its {@code ingest}. */
-        record Landed(String ingest, HistoryPlanner.Recorded in) implements Feed {
+        /** A dataset, {@code aView} or loaded, by the record of its batches, read as of the batch held for its {@code ingest}. */
+        record Landed(String ingest, HistoryPlanner.Recorded in, boolean aView) implements Feed {
         }
 
         /** Another team's access point, as the view recorded as {@code view} read it in this refresh. */
@@ -43,36 +47,32 @@ final class FeedsSay {
     private FeedsSay() {
     }
 
-    /** Whether a batch of {@code ingest} may say something: a load where the ingest names a class for it, a refresh where something its
-     *  views read may. */
-    static boolean may(ModelContext ctx, String deployment, String ingest) {
-        return may(ctx, deployment, ingest, new LinkedHashSet<>());
+    /** Whether the rows of {@code dataset} may say something: where its ingest names a class for what its batches say, and a view's too
+     *  where something it reads may. */
+    static boolean may(ModelContext ctx, String deployment, DataProducts.Dataset dataset) {
+        return may(ctx, deployment, dataset, new LinkedHashSet<>());
     }
 
-    private static boolean may(ModelContext ctx, String deployment, String ingest, Set<String> asked) {
-        IngestDefinition its = ctx.findIngest(ingest).orElseThrow();
-        if (its.ingest().batchAttributesType() != null) {
+    private static boolean may(ModelContext ctx, String deployment, DataProducts.Dataset dataset, Set<DataProducts.Dataset> asked) {
+        if (ctx.findIngest(dataset.ingest()).orElseThrow().ingest().batchAttributesType() != null) {
             return true;
         }
-        return asked.add(ingest) && its.ingest().datasets().stream().filter(ctx::isView).anyMatch(d -> {
-            DataProducts.Read read = DataProducts.whole(ctx, deployment, new IngestDefinition.View(its, d));
-            return !read.products().isEmpty() || read.datasets().stream().anyMatch(of -> may(ctx, deployment, of.ingest(), asked));
-        });
+        IngestDefinition.View view = ctx.findIngestView(dataset.ingest(), dataset.name()).orElse(null);
+        if (view == null || !asked.add(dataset)) {
+            return false;
+        }
+        DataProducts.Read read = DataProducts.whole(ctx, deployment, view);
+        return !read.products().isEmpty() || read.datasets().stream().anyMatch(of -> may(ctx, deployment, of, asked));
     }
 
-    /** What the last batch of {@code in}, none after {@code upTo} where that is given, says of itself: text, empty where it says
-     *  nothing. */
-    static SqlExpr last(HistoryPlanner.Recorded in, @Nullable SqlExpr upTo) {
+    /** What the rows of the last batch of {@code in}, none after {@code upTo} where that is given, say of themselves: text, empty where
+     *  they say nothing. */
+    static SqlExpr last(HistoryPlanner.Recorded in, boolean aView, @Nullable SqlExpr upTo) {
         SqlExpr its = InSteps.is("table_name", in.name());
         SqlSelect last = InSteps.select(InSteps.read(in.records(), "m"), upTo == null ? its : InSteps.and(its, SqlExpr.Call.of(
                 SqlFn.LESS_EQUAL, InSteps.column("m", "table_batch_id"), upTo)), List.of(InSteps.value("said", SqlType.Scalar.VARCHAR,
-                        ofABatch()))).withOrderBy(List.of(SqlSelect.SortKey.desc(InSteps.column("m", "table_batch_id")))).withLimit(1L);
+                        InSteps.member("additional_metadata", aView ? RECORDED : IngestDefinition.RECORDED_ATTRIBUTES)))).withOrderBy(List.of(SqlSelect.SortKey.desc(InSteps.column("m", "table_batch_id")))).withLimit(1L);
         return orNothing(new SqlExpr.ScalarSubquery(last));
-    }
-
-    /** What the row {@code m} of a record says its batch said. */
-    static SqlExpr ofABatch() {
-        return InSteps.member("additional_metadata", IngestDefinition.RECORDED_ATTRIBUTES);
     }
 
     static SqlExpr orNothing(SqlExpr said) {

@@ -207,11 +207,13 @@ RelationalDatabaseConnection {o}risk::Db {{ store: {o}risk::DB; {c} }}
 
 
 # one of two teams that read each other, with nothing in a circle: its views, and its access points
+MONDAY, TUESDAY = ({"attributes": {"businessDate": f"2026-11-{day}"}} for day in (23, 24))
+
 OF_TWO = """
 ###Lakehouse
 Ingest {o}{t}::Feed Snapshot<CSV(parseHeader=true, quoteCharacter='"')> {says}writeMode=BatchMilestoned datasetGroup={g}
 [ {n}_ROWS( ID: Varchar(20)[1] ) pk=[ ID ]; ]
-Ingest {o}{t}::Views {barrier}datasetGroup={g} [ {views} ]
+Ingest {o}{t}::Views {follows}{barrier}datasetGroup={g} [ {views} ]
 Deployment {o}{t}::Round {{ deploys: [ {o}{t}::Feed, {o}{t}::Views, {o}{t}::Out ]; history: {o}{t}::Db; }}
 ###DataProduct
 DataProduct {o}{t}::Out {{ accessPoints: [ tables ('Its tables') [ {points} ] ] }}
@@ -747,9 +749,10 @@ class Teams(unittest.TestCase):
             self.assertTrue(any(each in said for said in told), each)
         self.assertEqual(told[-len(asked)], str([("AAPL", 70), ("MSFT", 50), ("TSLA", 10)]))
 
-    def of_two(self, team, views, points, barrier="", says=""):
+    def of_two(self, team, views, points, barrier="", says="", follows=False):
         """``team``'s part, each view and access point of what its text reads: a feed, a view or an access point, by its path;
-        the ``barrier`` of its views, and the class of what its loads ``say`` of themselves."""
+        the ``barrier`` of its views, and the class of what its loads ``say`` of themselves; its views' too where they
+        ``follow`` them."""
         name = f"{team.upper()}_ROWS"
 
         def read(of):
@@ -769,6 +772,7 @@ class Teams(unittest.TestCase):
             c=self.connection(),
             barrier=barrier and f"barrier={{latest | {barrier}}} ",
             says=says and f"batchAttributesType={self.own}{says} ",
+            follows=f"batchAttributesType={self.own}{says} autoTrigger=true " if follows else "",
             views=" ".join(f"{k}( |{read(of)} ) pk=[ ID ] writeMode=BatchMilestoned;" for k, of in views.items()),
             points=", ".join(f"{p}: LH(|{read(of)}{as_text})" for p, of in points.items()),
         )
@@ -820,9 +824,21 @@ class Teams(unittest.TestCase):
         self.assertEqual(self.refresh_two(model, ignore_barrier=True), {False})
         self.assertEqual(kept(), ["b", "z"])
 
+    def of_days(self, desk, risk):
+        """Both teams' parts, deployed, with the class that their loads' days are of, and RISK let read the desk's ``one``."""
+        model = f"\n###Pure\nClass {self.own}shared::Day {{ businessDate: StrictDate[1]; }}\n{desk}{risk}"
+        self.deploy("desk", model, "Round")
+        self.give("desk", "desk::Out", ["one", "one_refreshed"], [], to="risk")
+        self.deploy("risk", model, "Round")
+        return model
+
+    def day_of(self, team, point):
+        state = f"{self.own}{team}__Out.{point}_refreshed"
+        said = self.sql(team, f"SELECT batch_attributes FROM {state} WHERE direct IS NULL")[0][0]
+        return (json.loads(said) if isinstance(said, str) else said or {}).get("businessDate")
+
     def test_a_product_says_which_day_it_holds(self):
         """What the loads behind a product say of themselves, where they all say the same, however many teams it goes through."""
-        day = f"\n###Pure\nClass {self.own}shared::Day {{ businessDate: StrictDate[1]; }}\n"
         feeds = {team: f"{team}::Feed.{team.upper()}_ROWS" for team in ("desk", "risk")}
         its = f"$latest->extend(~DAY: r | $r.batch_attributes->to(@{self.own}shared::Day).businessDate)"
         same = f"$latest->filter(r | $r.batch_id->isEmpty())->size() == 0 && {its}->distinct(~[DAY])->size() == 1"
@@ -830,20 +846,13 @@ class Teams(unittest.TestCase):
         points = {"both": ["risk::Views.BOTH"], "mine": ["risk::Views.MINE"], "live": [feeds["risk"], "desk::Out.one"]}
         risk = self.of_two("risk", views, points, same, "shared::Day")
         desk = self.of_two("desk", {"HELD": [feeds["desk"]]}, {"one": [feeds["desk"]]}, says="shared::Day")
-        model = day + desk + risk
-        self.deploy("desk", model, "Round")
-        self.give("desk", "desk::Out", ["one", "one_refreshed"], [], to="risk")
-        self.deploy("risk", model, "Round")
-
-        def says(team, point):
-            state = f"{self.own}{team}__Out.{point}_refreshed"
-            said = self.sql(team, f"SELECT batch_attributes FROM {state} WHERE direct IS NULL")[0][0]
-            return (json.loads(said) if isinstance(said, str) else said or {}).get("businessDate")
+        model = self.of_days(desk, risk)
+        says = self.day_of
 
         def of_risk():
             return [says("risk", point) for point in ("both", "mine", "live")]
 
-        monday, tuesday = ({"attributes": {"businessDate": f"2026-11-{day}"}} for day in (23, 24))
+        monday, tuesday = MONDAY, TUESDAY
         self.assertEqual([says("desk", "one"), *of_risk()], [None] * 4)
         self.load_two("desk", model, "a", **monday)
         self.assertEqual([says("desk", "one"), *of_risk()], ["2026-11-23", None, None, None])
@@ -863,6 +872,24 @@ class Teams(unittest.TestCase):
         self.load_two("risk", model, "x", "y", **monday)
         self.assertEqual(self.refresh_two(model, ignore_barrier=True), {False})
         self.assertEqual(of_risk(), [None, "2026-11-23", None])
+
+    def test_a_load_says_nothing_of_the_rows_that_other_loads_brought(self):
+        """A view that follows its team's feed: the batch that lands carries what that load said, and its rows are another's too."""
+        feeds = {team: f"{team}::Feed.{team.upper()}_ROWS" for team in ("desk", "risk")}
+        views, points = {"BOTH": [feeds["risk"], "desk::Out.one"]}, {"both": ["risk::Views.BOTH"]}
+        model = self.of_days(
+            self.of_two("desk", {"HELD": [feeds["desk"]]}, {"one": [feeds["desk"]]}, says="shared::Day"),
+            self.of_two("risk", views, points, says="shared::Day", follows=True),
+        )
+
+        def shown():
+            return sorted(row[0] for row in self.sql("risk", f"SELECT ID FROM {self.own}risk__Out.both"))
+
+        self.load_two("desk", model, "a", **MONDAY)
+        self.load_two("risk", model, "x", **MONDAY)
+        self.assertEqual((self.day_of("risk", "both"), shown()), ("2026-11-23", ["a", "x"]))
+        self.load_two("risk", model, "y", **TUESDAY)
+        self.assertEqual((self.day_of("risk", "both"), shown()), (None, ["a", "y"]))
 
     def test_a_refresh_by_a_text_older_than_what_the_other_team_deployed(self):
         """The desk has come to read a view of RISK's, and RISK's model does not say so yet."""

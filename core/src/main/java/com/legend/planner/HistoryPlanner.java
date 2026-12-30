@@ -689,7 +689,7 @@ public final class HistoryPlanner {
         }
         Map<String, IngestBarrier.Feed> feeds = new LinkedHashMap<>();
         reads.held.forEach((i, h) -> feeds.put(i, new IngestBarrier.Feed(h.ingest(), h.metadata(), reads.places.batch(
-                h.ingest()), ctx.findIngest(i).orElseThrow().ingest().datasets().stream().anyMatch(ctx::isView))));
+                h.ingest()))));
         // one that a run goes on to waits too while a view it reads, of another ingest that may itself wait, has not landed
         List<IngestBarrier.First> first = new ArrayList<>();
         if (atItsBarrier == DeploymentCommand.AtItsBarrier.WAITS) {
@@ -1094,8 +1094,9 @@ public final class HistoryPlanner {
                 IngestDefinition.View another = of.ingest().equals(ingest) ? ctx.findIngestView(ingest, of.name()).orElse(null) : null;
                 if (another != null) {
                     all.addAll(feeds(another));
-                } else if (FeedsSay.may(ctx, deployment, of.ingest())) {
-                    all.add(new FeedsSay.Feed.Landed(of.ingest(), recorded(ctx, deployment, of)));
+                } else if (FeedsSay.may(ctx, deployment, of)) {
+                    all.add(new FeedsSay.Feed.Landed(of.ingest(), recorded(ctx, deployment, of), ctx.findIngestView(of.ingest(), of.name())
+                            .isPresent()));
                 }
             }
             its.products().forEach(p -> all.add(new FeedsSay.Feed.Theirs(name, p)));
@@ -3060,9 +3061,10 @@ public final class HistoryPlanner {
                 file.addAll(List.of(text(ATTRIBUTES_DIGEST), text(document.digest())));
                 more.addAll(List.of(text(IngestDefinition.RECORDED_ATTRIBUTES), new SqlExpr.Cast(text(document.text()),
                         SqlType.Scalar.JSON, SqlExpr.Reason.CARRIER)));
-            } else if (l.from() instanceof Source.View v && !v.feeds().isEmpty()) {
-                more.addAll(List.of(text(IngestDefinition.RECORDED_ATTRIBUTES), FeedsSay.document(FeedsSay.agreed(v.feeds().stream().map(
-                        this::said).toList()))));
+            }
+            if (l.from() instanceof Source.View v && (document != null || !v.feeds().isEmpty())) {
+                more.addAll(List.of(text(FeedsSay.RECORDED), FeedsSay.document(v.feeds().isEmpty() ? text(document.text())
+                        : FeedsSay.agreed(v.feeds().stream().map(this::said).toList()))));
             }
             // a delivery's request; a refresh has none, what it lands being told by its function and what it read
             SqlExpr request = switch (asked) {
@@ -3090,7 +3092,8 @@ public final class HistoryPlanner {
         /** What {@code feed} says of the rows that this refresh read of it. */
         private SqlExpr said(FeedsSay.Feed feed) {
             return switch (feed) {
-                case FeedsSay.Feed.Landed its -> FeedsSay.last(its.in(), its.ingest().equals(ingest) ? null : batchRead(its.ingest()));
+                case FeedsSay.Feed.Landed its -> FeedsSay.last(its.in(), its.aView(), its.ingest().equals(ingest) ? null : batchRead(its
+                        .ingest()));
                 case FeedsSay.Feed.Theirs its -> FeedsSay.orNothing(OthersRead.said(its.view(), its.accessPoint()));
             };
         }

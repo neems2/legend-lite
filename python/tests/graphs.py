@@ -4,6 +4,7 @@ the database after every step."""
 
 import contextlib
 import dataclasses
+import json
 import random
 import tempfile
 import unittest
@@ -56,12 +57,13 @@ class Node:
 @dataclasses.dataclass
 class Landed:
     """What a view last landed: its rows, how often they have changed, its team's part of what it is worked out from (None where it
-    has never landed), and the state of each other team's access point it read."""
+    has never landed), the state of each other team's access point it read, and the day that all of that was of."""
 
     rows: Rows = dataclasses.field(default_factory=dict)
     changes: int = 0
     of: Any = None
     others: dict[int, Any] = dataclasses.field(default_factory=dict)
+    day: str = ""
 
 
 class World:
@@ -78,6 +80,10 @@ class World:
         self.batches = [0] * teams
         self.changes = [0] * teams
         self.landed = {node.name: Landed() for node in nodes if node.kept}
+        # the teams whose loads say which day they are of, those whose views may be told one, and the day of each team's last load
+        self.dated: frozenset[int] = frozenset()
+        self.told: frozenset[int] = frozenset()
+        self.days = [""] * teams
         # the barrier of each team that has one, and what the last refresh of each read: None its own feed's batch
         self.barriers: dict[int, str] = {}
         self.last: dict[int, dict[int | None, Any]] = {}
@@ -88,6 +94,7 @@ class World:
         its.batches, its.changes = list(self.batches), list(self.changes)
         its.landed = dict(self.landed)
         its.barriers, its.last = self.barriers, dict(self.last)
+        its.dated, its.told, its.days = self.dated, self.told, list(self.days)
         return its
 
     def of(self, team):
@@ -120,20 +127,55 @@ class World:
         its = self.nodes[source]
         return self.shown(source) if its.kept or its.team != node.team else self.worked(its, by)
 
-    # ---- states: two are equal where nothing that the rows are worked out from has moved
+    # ---- the day that rows are of: that of all they are worked out from, where it is one, and else none
+
+    def day(self, name: int) -> str:
+        node = self.nodes[name]
+        return self.landed[name].day if node.kept else self.one_day(self.days_behind(node, False))
+
+    @staticmethod
+    def one_day(days: list[str]) -> str:
+        return days[0] if len(set(days)) == 1 else ""
+
+    def days_behind(self, node: Node, landing: bool) -> list[str]:
+        """Of each thing that ``node`` is worked out from and that may say one. ``landing``: whether its team's views land with it."""
+        days = []
+        for source in node.of:
+            its = None if source is None else self.nodes[source]
+            if its is None:
+                days += [self.days[node.team]] if node.team in self.dated else []
+            elif its.team != node.team:
+                days.append(self.day(its.name))
+            elif its.kept and not landing:
+                days += [self.landed[its.name].day] if self.may_say(its) else []
+            else:
+                days += self.days_behind(its, landing)
+        return days
+
+    def may_say(self, node: Node) -> bool:
+        return node.team in self.told or any(
+            node.team in self.dated
+            if source is None
+            else self.nodes[source].team != node.team or self.may_say(self.nodes[source])
+            for source in node.of
+        )
+
+    # ---- states: two are equal where nothing that the rows are worked out from has moved, and they are of one day
 
     def state(self, name: int) -> Any:
         node = self.nodes[name]
         if node.kept:
-            return ("view", name, self.landed[name].changes)
-        return (self.deployed[name], tuple(self.source(node, source) for source in node.of))
+            return ("view", name, self.landed[name].changes, self.day(name))
+        return (self.deployed[name], tuple(self.source(node, source) for source in node.of), self.day(name))
 
     def source(self, node: Node, source: int | None) -> Any:
         if source is None:
             return ("feed", node.team, self.changes[node.team])
         its = self.nodes[source]
-        if its.kept or its.team != node.team:
+        if its.team != node.team:
             return self.state(source)
+        if its.kept:
+            return ("view", source, self.landed[source].changes)
         return (self.deployed[source].worked(), tuple(self.source(its, of) for of in its.of))
 
     def own(self, node: Node) -> Any:
@@ -233,7 +275,8 @@ class World:
             if not rows and not may_be_empty:
                 return None
             others = {other: after.state(other) for other in self.direct(node)}
-            after.landed[node.name] = Landed(rows, was.changes + (rows != was.rows), self.own(node), others)
+            day = after.one_day(after.days_behind(node, True))
+            after.landed[node.name] = Landed(rows, was.changes + (rows != was.rows), self.own(node), others, day)
         self.landed = after.landed
         self.last[team] = self.read_now(team)
         return {node.name: False for node in views}
@@ -272,6 +315,8 @@ def made_up(random_: random.Random) -> World:
         says[name] = Says(random_.randint(1, 3), random_.choice([-1000, -1000, -1000, 5]))
     world = World(nodes, says, teams, frozenset(team for team in range(teams) if random_.random() < 0.5))
     world.barriers.update({team: random_.choice(sorted(BARRIERS)) for team in range(teams) if random_.random() < 0.4})
+    world.dated = frozenset(team for team in range(teams) if random_.random() < 0.7)
+    world.told = frozenset(team for team in range(teams) if random_.random() < 0.5)
     return world
 
 
@@ -330,7 +375,7 @@ class Graphs(unittest.TestCase):
     def text(self, world: World, upto: int | None = None, says: dict[int, Says] | None = None, edges=()) -> str:
         """The one model of all the teams. ``edges``: nodes whose sources are others than theirs."""
         by, instead = says or world.text, dict(edges)
-        parts = []
+        parts = [f"###Pure\nClass {self.own}shared::Day {{ businessDate: StrictDate[1]; }}\n"]
         for team in range(world.teams):
             at, letter = self.at(team), LETTERS[team]
             its = [node for node in world.of(team) if upto is None or node.name <= upto]
@@ -341,9 +386,11 @@ class Graphs(unittest.TestCase):
             if team in world.deltas:
                 brings = f"Delta<{csv}> deleteIndicator=DeleteIndicator(deleteField='GONE', deleteValues=['1'])"
                 gone = ", GONE: Varchar(1)[1]"
+            of_a_day = f"batchAttributesType={self.own}shared::Day "
+            says, told = (of_a_day if team in those else "" for those in (world.dated, world.told))
             parts.append(
                 f"###Lakehouse\nIngest {at}::Feed {brings} "
-                f"writeMode=BatchMilestoned datasetGroup={self.group.format(letter.lower())}\n"
+                f"{says}writeMode=BatchMilestoned datasetGroup={self.group.format(letter.lower())}\n"
                 f"[ ROWS_{letter}( ID: Varchar(20)[1], N: BigInt[1]{gone} ) pk=[ ID ]; ]\n"
             )
             if views:
@@ -353,7 +400,7 @@ class Graphs(unittest.TestCase):
                 )
                 waits = f"barrier={BARRIERS[world.barriers[team]]} " if team in world.barriers else ""
                 parts.append(
-                    f"Ingest {at}::Views {waits}datasetGroup={self.group.format(letter.lower())}\n[\n{kept}]\n"
+                    f"Ingest {at}::Views {told}{waits}datasetGroup={self.group.format(letter.lower())}\n[\n{kept}]\n"
                 )
             deploys = [f"{at}::Feed", *([f"{at}::Views"] if views else []), *([f"{at}::Out"] if its else [])]
             parts.append(f"Deployment {at}::On {{ deploys: [ {', '.join(deploys)} ]; history: {at}::Db; }}\n")
@@ -416,6 +463,9 @@ class Graphs(unittest.TestCase):
         path.write_text("\n".join([head, *lines, ""]), encoding="utf-8")
         given = {f"ROWS_{LETTERS[team]}": path}
         its = session or self.session(team)
+        if team in world.dated:
+            world.days[team] = f"2026-11-{23 + sum(rows.values()) % 2}"
+            its = its | {"attributes": {"businessDate": world.days[team]}}
         ll.load(self.text(world), f"{self.at(team)}::On", f"{self.at(team)}::Feed", given, **its)
         world.batches[team] += 1
         world.changes[team] += rows != world.feeds[team]
@@ -464,8 +514,12 @@ class Graphs(unittest.TestCase):
                     sorted((key, int(n)) for key, n in rows), sorted(world.shown(name).items()), f"p{name}, {said}"
                 )
                 reads[name] = []
-            for point, number, digest in sql(f"SELECT access_point, number, digest FROM {self.schema(team)}.refreshed"):
-                states[int(point.rpartition(".p")[2])] = (int(number), digest)
+            columns = "access_point, number, digest, batch_attributes"
+            for point, number, digest, its_day in sql(f"SELECT {columns} FROM {self.schema(team)}.refreshed"):
+                name = int(point.rpartition(".p")[2])
+                states[name] = (int(number), digest)
+                its_day = json.loads(its_day) if isinstance(its_day, str) else its_day or {}
+                self.assertEqual(its_day.get("businessDate", ""), world.day(name), f"the day of p{name}, {said}")
             columns = "access_point, reads, direct, number, digest, read_at"
             for point, *row in sql(f"SELECT {columns} FROM {self.schema(team)}.refreshed_from"):
                 reads[int(point.rpartition(".p")[2])].append(row)
@@ -652,6 +706,7 @@ class Graphs(unittest.TestCase):
         for each in ("feeds", "batches", "changes"):
             getattr(before, each)[other] = getattr(moved, each)[other]
         before.last[other] = moved.last.get(other, {})
+        before.days[other] = moved.days[other]
         wrong = []
         for right, its in orders:
             try:
@@ -676,4 +731,4 @@ class Graphs(unittest.TestCase):
     def become(self, world: World, its: World):
         world.text, world.deployed, world.feeds = its.text, its.deployed, its.feeds
         world.batches, world.changes, world.landed = its.batches, its.changes, its.landed
-        world.last = its.last
+        world.last, world.days = its.last, its.days
