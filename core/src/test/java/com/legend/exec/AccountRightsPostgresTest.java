@@ -420,7 +420,7 @@ class AccountRightsPostgresTest {
             + " create in|has no table \\w+ yet: deploy|everybody may call each new function");
 
     /** Whoever lands an ingest can make, change, drop, empty and give nothing that lasts, and read nothing that is not on
-     *  their list; whoever reads a product can read no table and no other product; and whoever gives rights makes nothing. */
+     *  their list; whoever reads a product can read no table and nothing else that is deployed; and whoever gives rights makes nothing. */
     @Test
     void whoeverHasWhatIsPrintedCanDoNoMore() {
         try (World w = new World(DESK)) {
@@ -434,6 +434,12 @@ class AccountRightsPostgresTest {
             List<String> views = w.administrator().texts("SELECT quote_ident(schemaname) || '.' || quote_ident(viewname) FROM"
                     + " pg_views WHERE schemaname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1").stream().map(
                             List::getFirst).toList();
+            // each as it is called, of nothing
+            List<String> functions = w.administrator().texts("SELECT quote_ident(n.nspname) || '.' || quote_ident(p.proname) || '('"
+                    + " || array_to_string(array_fill('NULL'::text, ARRAY[p.pronargs::int]), ', ') || ')' FROM pg_proc p JOIN"
+                    + " pg_namespace n ON n.oid = p.pronamespace WHERE p.proowner = '" + w.accounts.get("deploys t::On") + "'::regrole"
+                    + " ORDER BY 1").stream().map(List::getFirst).toList();
+            assertFalse(functions.isEmpty());
             List<String> schemas = tables.stream().map(t -> t.substring(0, t.indexOf('.'))).distinct().toList();
             assertEquals(5, schemas.size(), schemas.toString());
             w.administrator().execute("CREATE ROLE " + w.other());
@@ -449,6 +455,11 @@ class AccountRightsPostgresTest {
                 for (String t : Stream.concat(tables.stream(), views.stream()).toList()) {
                     if (!listed.contains(" ON " + t + " TO ")) {
                         refused.add("SELECT * FROM " + t);
+                    }
+                }
+                for (String f : functions) {
+                    if (!listed.contains(" ON FUNCTION " + f.substring(0, f.indexOf('(') + 1))) {
+                        refused.add("SELECT * FROM " + f);
                     }
                 }
                 if (does.startsWith("reads ")) {
