@@ -18,18 +18,19 @@ import java.util.Map;
 import java.util.function.UnaryOperator;
 
 /**
- * A SELECT'S AGGREGATES OVER A SELECT OF THEIR VALUES, WRITTEN AS ONE SELECT. H2 works an aggregate out over the rows
- * of the select it is written in, whatever its arguments read, and a select inside a select reads no row around them
- * there. So the form {@link ValuesFirst} writes for the other databases is written back: each aggregate takes the
- * expression its column stood for, over the rows the inner select had. The inner select only gives values, a row for
- * each of its source's rows that its condition keeps, so the aggregates see the same values of the same rows.
+ * A SELECT'S AGGREGATES OVER A SELECT OF THEIR VALUES THAT READS A ROW AROUND IT, WRITTEN AS ONE SELECT. H2 works an
+ * aggregate out over the rows of the select it is written in, whatever its arguments read, and a select inside a
+ * select reads no row around them there. So the form {@link ValuesFirst} writes for the other databases is written
+ * back: each aggregate takes the expression its column stood for, over the rows the inner select had. The inner
+ * select only gives values, a row for each of its source's rows that its condition keeps, so the aggregates see the
+ * same values of the same rows. A select of values that reads no row around it runs here as it is and is left so.
  */
 final class ValuesInTheirAggregates extends SqlRewriter {
 
     @Override
     protected SqlQuery select(SqlSelect s) {
         if (!(s.from() instanceof SqlSource.Subselect rows) || !(rows.inner() instanceof SqlSelect each)
-                || s.where() != null || !s.groupBy().isEmpty() || s.qualify() != null
+                || !OuterReads.in(each) || s.where() != null || !s.groupBy().isEmpty() || s.qualify() != null
                 || each.distinct() || !each.groupBy().isEmpty() || each.having() != null || each.qualify() != null
                 || !each.orderBy().isEmpty() || each.limit() != null || each.offset() != null) {
             return s;

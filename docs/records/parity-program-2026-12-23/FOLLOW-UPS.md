@@ -535,13 +535,6 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   the value's list is joined to the item's rows as a list of its own. Objects made for each value of a list written
   in place (`[1, 2]->map(i|^O(m = $i))`) are worked out on the list where it is, as on `main`: a question about them
   is right, and read as a column they come as one list in a cell, as a list written in a column does on `main`.
-- **A `sum` or a joined text of values that read only the row around their list, in a grouped query's filter, in a
-  key or inside another aggregate** (`groupBy([t|$t.k], [agg(t|$t.orders->map(x|$t.id)->sum(), y|$y->sum())])`, and
-  the same through a made object whose value is one of its owner's): the inner aggregate's argument reads only the
-  rows around, so DuckDB and SQLite take it for the outer query's and refuse the statement themselves; H2 answers.
-  On `main` too. The cure is to write such a value where its item's row is, so that every aggregate reads its own
-  rows; it belongs with `map` over a list keeping its item (below), on `main`. How many such values there are is
-  answered: a count of values that are each exactly one value is a count of the list's rows, on every database.
 - **A derived property that reads nothing of its object** (`kon() {'c'}: String[1]`), read through an object that
   may not be there: `$t.firm.kon` is `c` for a row with no firm, as a column and in a filter; fetched it is right. On
   `main` too. The step that puts a derived property's body in the call's place does not say where there is an object.
