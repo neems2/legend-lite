@@ -1290,3 +1290,14 @@ WorkedAnswersTest#answers[#4650]	measured 2026-12-31 (a new test): exploded-owne
 WorkedAnswersTest#answers[#4658]	measured 2026-12-31 (a new test): exploded-owners: G/idOnly answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block
 WorkedAnswersTest#answers[#4659]	measured 2026-12-31 (a new test): exploded-owners: G/s answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block.all(
 WorkedAnswersTest#answers[#4661]	measured 2026-12-31 (a new test): exploded-owners: GD/s answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block.all
+WorkedAnswersTest#answers[#4662]	measured 2026-12-31 (a new test): exploded-owners: NP/ids answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::X.all()
+WorkedAnswersTest#answers[#4663]	measured 2026-12-31 (a new test): exploded-owners: NP/val answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::X.all()
+WorkedAnswersTest#answers[#4664]	measured 2026-12-31 (a new test): exploded-owners: NP/flt answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::X.all()
+WorkedAnswersTest#answers[#4665]	measured 2026-12-31 (a new test): exploded-owners: NP/grp answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::X.all()
+WorkedAnswersTest#answers[#4666]	measured 2026-12-31 (a new test): exploded-owners: NP/cnt answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::X.all()
+WorkedAnswersTest#answers[#4667]	measured 2026-12-31 (a new test): exploded-owners: NP/size answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::X.all(
+WorkedAnswersTest#answers[#4668]	measured 2026-12-31 (a new test): exploded-owners: NP/sum answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::X.all()
+WorkedAnswersTest#answers[#4669]	measured 2026-12-31 (a new test): exploded-owners: NP/fetch answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::X.all
+WorkedAnswersTest#answers[#4675]	measured 2026-12-31 (a new test): exploded-owners: ND/size answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::X.all(
+WorkedAnswersTest#answers[#4676]	measured 2026-12-31 (a new test): exploded-owners: ND/sum answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::X.all()
+WorkedAnswersTest#answers[#4677]	measured 2026-12-31 (a new test): exploded-owners: ND/fetch answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::X.all
