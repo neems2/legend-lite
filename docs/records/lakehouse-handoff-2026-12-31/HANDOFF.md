@@ -14,13 +14,14 @@ Python, through lite's server and from the browser: each team with its own model
 |---|---|---|
 | DuckDB | 26 of 51 story steps pass | 44 of 51 |
 | Postgres | 28 of 54 | 47 of 54 |
-| Snowflake | 25 of 53 | 46 of 53 |
+| Snowflake | 27 of 55 | 48 of 55 |
 
-Played on 31 December, but for `main` on Snowflake, played on the 30th. **All of it from Python.** Through lite's server and from the browser,
-parts are tested and the story is not: section 13 has the table.
+Played on 31 December. **All of it from Python.** Through lite's server and from the browser, parts are tested and the story is not:
+section 13 has the table.
 
-The counts differ because a step that means nothing on a database is left out there. Four are about separate accounts: DuckDB has none, and the
-Snowflake test account can show two of the four. One is about a Parquet file cut in half, and Postgres reads no Parquet. **On the 50 steps that
+The counts differ because a step that means nothing on a database is left out there. Four are about separate accounts, and a DuckDB file has none.
+Lite's own DuckDB server has them, and three of the four pass there (section 7). One is about a Parquet file cut in half, and Postgres reads no
+Parquet. **On the 50 steps that
 all three share, the seven steps bring 43 on each,** and `main` has 25, 24 and 23.
 
 The seven steps are eight draft pull requests, each on top of the one before. All are built and reviewed, but for the rest of the seventh, which was
@@ -295,7 +296,8 @@ In this order, unless the owner says otherwise. A piece that needs a design goes
 | What | Story | Where it is |
 |---|---|---|
 | **A class with no dates gives old rows too.** Over a table that keeps history, a query and a data product add old and new rows together, without a word; a kept view gives the current ones. The owner approved the change on 27 December: current rows by default | | Not built: it had dropped out of the list. `work/plain-class.md` has what was approved, `work/plain-class.py` shows it. One page for their sign-off, then the build |
-| **The story through lite's server and from the browser:** the rest of step 7 | all | Not built, so nobody knows what it will find. The table in section 13 says what is tested already. Through the server: the script hands each person's session to lite (`opens`), and has to hand it a server they signed in to (`server`). `python/tests/test_teams_server_kerberos.py` does that for three people on Postgres. On Snowflake `engine-client/test/snowflake-account.ts` makes a token for the length of one test: ask the owner before making one for each role. A page is driven in `datacube/test/history/history.mjs` and `KerberosDataCubePostgresTest.java` |
+| **The story through lite's server and from the browser:** the rest of step 7 | all | Not built, so nobody knows what it will find. The table in section 13 says what is tested already. Through the server: the script hands each person's session to lite (`opens`), and has to hand it a server they signed in to (`server`). `python/tests/test_teams_server_kerberos.py` does that for three people on Postgres. On Snowflake `engine-client/test/snowflake-account.ts` makes a token for the length of one test, for the role that the key's file names. One more, for the user's second role, is enough to play every person through the server, since that role can hold one person's rights at a time (`story/lakes.py`): ask the owner before making it. On DuckDB the server runs no load, refresh or deploy: the next row. A page is driven in `datacube/test/history/history.mjs` and `KerberosDataCubePostgresTest.java` |
+| **DuckDB for many people:** lite's server with one DuckDB inside it that knows who is asking, each with their own rights and their own rows. The owner's idea of 26 December, and DuckDB's part of step 7 | 9.3, 9.16, 9.17, 9.26 on DuckDB | Nothing is built, and the page is not signed: #686, `docs/designs/2026-12-26-one-duckdb-many-people.md` on `claude/deephaven-duckdb-with-people`. **Bring the page up to date before asking for the signature.** It knows an owner, who may do anything, and readers. Two days later the owner of this repository signed four kinds of account (`docs/designs/2026-12-28-who-makes-and-who-loads.md`). By the page as it is, a team that loads would be an owner, and could read and change every team's tables. It also says that lite reads a product from its tables on Postgres and Snowflake, which is no longer so. **What is there today** is lite's own DuckDB server, the warehouse (`warehouse/`, on `main`, designed in `docs/SERVER_PROGRAM_2026_09_26.md`): people sign in with a password, an owner gives rights, a reader reads what they were given and no more, each their own rows. A page's own code can deploy, load, refresh and ask there (`runsOnWarehouse`). Python and lite's server cannot, and a team cannot load, since only an owner writes. `story/duckserver.sh` shows in half a minute who may read what there, over the products that the story deployed |
 | Step 6's points 3 to 6: a view says its own day, a barrier may ask for every batch, a refresh can be told what to expect | 9.30 | `unsigned/2026-12-30-barriers-across-teams.md`. Not built. It waits for the yes in `DECISIONS.md` |
 | **A filter after a window runs before it.** `main` gives a wrong rank, total or previous value, on every database. The owner ruled on it on 13 December (register S16) | | Built: `handoff/window-land` in the bundle, text in `work/window-fix-pull-request.md`. Not run: PCT, `core_tests_exec`, Postgres, the clouds. It replaces #290 |
 | Past dates: a product or a class as it was on a day. Agreed since 29 December: each product is deployed twice from its one query, as it is now and as a function of a time | 9.53 to 9.55 | On hold. A new design, `unsigned/2026-12-30-asking-for-a-past-date.md`, replaces what #752 and `handoff/products-as-of` built. It needs the owner's yes, and the window fix first. The checks that found the faults, and what each is: `work/past-dates-checks.md` |
@@ -355,7 +357,8 @@ Four cores, 16 GB, and little disk: stop a build before 3 GB are left. Never run
 | What | Command | Time here |
 |---|---|---|
 | The story | `story/play.sh <package> duckdb postgres` | 33 s |
-| ... on Snowflake | the same with `snowflake`, below | 15 min 38 s |
+| ... on Snowflake | the same with `snowflake`, below | 16 min 45 s |
+| The rights between teams on lite's own DuckDB server | `story/duckserver.sh <a checkout> <package>`, after `play.sh` | 28 s |
 | Java tests with no Bazel, at a checkout's root, once Bazel has built `//core:core_tests_planner` and `//core:core_tests_exec` there | `tools/java-tests.sh build`, then `tools/java-tests.sh run com.legend.planner.KeptBaseTest` | 1 min 39 s, then seconds |
 | Python tests with no Bazel, on a fresh Postgres | `tools/python-tests.sh <package> test_teams test_teams_postgres` | 81 s |
 | CI of a commit | `tools/wait-for-ci.sh <full sha>`, in the background | |
@@ -373,7 +376,12 @@ mkdir -p /tmp/snow && HOME=/tmp/snow bash tools/cloud-lane-credentials.sh snowfl
 LEGENDLITE_PCT_CLOUD_PROPERTIES=/tmp/snow/.legendlite/cloud-pct.properties /tmp/handoff/story/play.sh /tmp/lite-784.zip snowflake
 ```
 
-It works in schemas named `LITE_WEEK_...` and drops them. For live tests through Bazel add two lines to `~/.bazelrc`:
+It works in schemas and roles named `LITE_WEEK_...`, all inside the test database, and drops them. **Each person of the story is such a role,** with
+the rights that lite's `rights` prints for their account, and no others (one is given by hand: RISK's analyst may read RISK's own tables). Nobody can sign in as a role that a database holds, so the user's second role
+holds one person's at a time (`story/lakes.py`). `story/no_right_too_many.py` takes each of the loading account's 21 rights away in turn: something was
+refused every time, so none is too many (31 December).
+
+For live tests through Bazel add two lines to `~/.bazelrc`:
 `test --test_env=LEGENDLITE_PCT_CLOUD_PROPERTIES=/tmp/snow/.legendlite/cloud-pct.properties` and
 `test --test_env=JAVA_TOOL_OPTIONS --test_env=HTTPS_PROXY --test_env=https_proxy --test_env=NO_PROXY --test_env=no_proxy`.
 
@@ -413,7 +421,8 @@ Paths on #784's branch. The authority on layers is `AGENTS.md` ("Layer ownership
 - Never merge or push to `main` without the owner's yes, nor push to a branch that the first message does not allow.
 - Never record a larger number, move a guard's list or change a test's answer without their yes. Never skip a test to get green.
 - Never print, paste or commit a key, an e-mail address or an account number. **The repository is public.**
-- Never make a token, a user or a role on a cloud account, or change the test bucket's rules, without asking.
+- Never make a token, a user or a role on a cloud account, or change the test bucket's rules, without asking. Roles inside the Snowflake test
+  database, which the tests make and drop, are no such thing.
 - Never drop a Snowflake schema you did not make without looking and asking.
 - Never merge `claude/handover-teams-step-2`, and never touch another session's pull request.
 
@@ -464,8 +473,12 @@ nothing since. All of these passed.
 - Steps 3 to 7 on the cloud databases in CI (`run-cloud` ran on step 2 only). The story and the teams' live tests were run on Snowflake by
   hand.
 - Several teams through lite's server on Snowflake. One person's work is, by a token that the test makes for itself and takes away.
-- Several people on Snowflake at all: the test account is one user with two roles.
-- Several people on one DuckDB through the server: no signed design (#686).
+- Two people of different names on Snowflake. The rights of each account are shown there, but Snowflake sees one user whatever role they hold. So a
+  product that gives each reader their own rows was read there by one person only, and a load says the same name whoever it was. It takes a second
+  user, which only an administrator of the account can make: none of this user's roles may.
+- Two teams that deploy and refresh at the same moment on Snowflake. It is tested on Postgres (`teams_postgres_test`), and can be done with the user's
+  two roles.
+- Several people on one DuckDB through lite's server: not built (section 7).
 - The story through the server or from the browser: it is played from Python alone.
 - The recorded numbers in section 6: they are what CI printed on 30 and 31 December, before the merge of `main`.
 - Older stories (1 to 8) stop at rules that came after them. They were left out, and are not needed.

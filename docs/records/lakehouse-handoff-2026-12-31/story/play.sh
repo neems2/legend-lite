@@ -5,7 +5,8 @@
 # STORY_WORK (/tmp/legend-lite-story) gets everything made here: the Python environment, the files, <database>.txt. The Postgres cluster is in
 # /tmp/legend-lite-story-postgres-<port>, where the postgres user may go; it stays up for the next run (pg_ctl -D <there> stop).
 # DuckDB and Postgres take about a minute, Snowflake about 20. Snowflake reads the properties file that LEGENDLITE_PCT_CLOUD_PROPERTIES
-# names (tools/cloud-lane-credentials.sh snowflake writes it), works in schemas named LITE_WEEK_... and drops them at its end.
+# names (tools/cloud-lane-credentials.sh snowflake writes it), works in schemas and roles named LITE_WEEK_..., all inside the test database, and drops
+# them at its end.
 set -u; here=$(cd "$(dirname "$0")" && pwd); export STORY_WORK=${STORY_WORK:-/tmp/legend-lite-story} STORY_PG_PORT=${STORY_PG_PORT:-15499}; W=$STORY_WORK; mkdir -p "$W"
 from=${1:?the package under trial: a folder that holds legend_lite, a .whl, or the artifact .zip of a CI run}; shift
 case $from in

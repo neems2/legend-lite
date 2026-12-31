@@ -5,6 +5,7 @@ class Lake:
     parquet = accounts = True; p = ''; why = {}
     def login(self, who): return who
     def ddl(self, text): self.sql('admin', text)
+    def deploys(self, who, text, at): return ll.deploy(text, at, opens=self.opens(who))
     def ask(self, who, model, query, at, params=None): return rows(ll.run_query(model, query, at, params, opens=self.opens(who)))
     def tables(self, who, schema): return sorted({r[0].lower() for r in self.sql(who, f"SELECT table_name FROM information_schema.tables WHERE lower(table_schema) = '{schema}'")})
     def columns(self, who, schema): return [(a.lower(), b.lower()) for a, b in self.sql(who, f"SELECT table_name, column_name FROM information_schema.columns WHERE lower(table_schema) = '{schema}' ORDER BY table_name, ordinal_position")]
@@ -34,15 +35,16 @@ class DuckDB(Lake):
     def reads(self, *a): pass
     def drop(self): [f.unlink() for f in FILES.glob('week.duckdb*')]
 class Snowflake(Lake):
-    """One user, by the properties file that tools/cloud-lane-credentials.sh writes. Whoever deploys and whoever loads is the role that the file names; the people who read are a second role of the same user's, which is given what each needs, and no more."""
+    """One user, by the properties file that tools/cloud-lane-credentials.sh writes. Each account of the story is a role made inside the database. Nobody signs in as such a role, so the user's second role wears one at a time and has nothing else of the story's.
+    The role that the file names is whoever gives rights: it makes the schemas and gives each account what lite's `rights` prints for it. What the second role makes as a deploying account is that account's from the end of the deploy."""
     name, p = 'Snowflake', 'lite_week_'
-    why = {'loaders': 'one user here: whoever deploys and loads is the owner, so their rights prove nothing', 'limited': 'the people who read share one role here, and it holds RISK\'s own rights'}
+    PEOPLE = ('desk_deploy', 'desk_load', 'desk_ann', 'risk_deploy', 'risk_load', 'risk_bob', 'fin_cat')
     def __init__(self):
         file = pathlib.Path(os.environ.get('LEGENDLITE_PCT_CLOUD_PROPERTIES', pathlib.Path.home() / '.legendlite/cloud-pct.properties'))
         self.said = {n.strip(): re.sub(r'\\(.)', r'\1', v.strip()) for n, _, v in (l.partition('=') for l in file.read_text().split('\n') if '=' in l and not l.startswith('#'))}
         self.account, self.region, self.cloud, self.role = re.search(r'//([^.]+)\.([^.]+)\.([^.]+)\.snowflakecomputing\.com/.*[?&]role=([^&]+)', self.said['snowflake.url']).groups()
         os.environ.update(LAKE_KEY=pathlib.Path(self.said['snowflake.property.private_key_file']).read_text(), LAKE_PASS=self.said['snowflake.property.private_key_file_pwd'])
-        self.limited, self.house = self.second()
+        self.limited, self.house = self.second(); self.worn, self.live, self.lists = None, {}, {}
         HIDE.extend(sorted({self.account, self.limited, self.house, self.role, *(self.said[f'snowflake.{k}'] for k in ('database', 'warehouse', 'property.user', 'property.private_key_file'))}, key=len, reverse=True))
     def connect(self):
         import snowflake.connector as sc; s = self.said
@@ -55,13 +57,20 @@ class Snowflake(Lake):
             if houses and ('DATABASE', self.said['snowflake.database']) in may: return role, houses[0]
         raise SystemExit('the user has no second role that may use the database and a warehouse')
     def login(self, who): return self.said['snowflake.property.user']
-    def fresh(self): self.drop()
+    def its(self, who): return f'DATABASE ROLE "{self.said["snowflake.database"]}"."{self.p.upper()}{who.upper()}"'
+    def give(self, *statements):
+        with contextlib.closing(self.connect()) as c:
+            for s in statements: c.cursor().execute(s)
+    def fresh(self): self.drop(); self.give(*(f'CREATE {self.its(w)}' for w in self.PEOPLE), *(f'GRANT {self.its(w)} TO ROLE "{self.role}"' for w in self.PEOPLE if w.endswith('_deploy')))
     def drop(self):
         for (s,) in self.sql('admin', f"SELECT schema_name FROM information_schema.schemata WHERE startswith(schema_name, '{self.p.upper()}')"): self.ddl(f'DROP SCHEMA IF EXISTS "{s}"')
+        self.give(*(f'DROP DATABASE ROLE IF EXISTS {self.its(w)[14:]}' for w in self.PEOPLE)); self.worn = None
+    def wear(self, who):
+        if self.worn != who: self.give(*([f'REVOKE {self.its(self.worn)} FROM ROLE "{self.limited}"'] if self.worn else []), f'GRANT {self.its(who)} TO ROLE "{self.limited}"'); self.worn = who
     def opens(self, who):
-        if who in ('admin', 'desk_deploy', 'desk_load', 'desk_ann', 'risk_deploy', 'risk_load'): return self.connect
+        if who == 'admin': return self.connect
         def limited():
-            c = self.connect(); cur = c.cursor()
+            self.wear(who); c = self.connect(); cur = c.cursor()
             for s in (f'USE ROLE "{self.limited}"', 'USE SECONDARY ROLES NONE', f'USE WAREHOUSE "{self.house}"'): cur.execute(s)
             return c
         return limited
@@ -70,9 +79,20 @@ class Snowflake(Lake):
     def connection(self, name, store):
         s = self.said; return (f"RelationalDatabaseConnection {name}\n{{ store: {store}; type: Snowflake; specification: Snowflake {{ name: '{s['snowflake.database']}'; account: '{self.account}'; warehouse: '{s['snowflake.warehouse']}'; region: '{self.region}'; cloudType: '{self.cloud}'; role: '{self.role}'; }};\n"
             f"  auth: SnowflakePublic {{ publicUserName: '{s['snowflake.property.user']}'; privateKeyVaultReference: 'LAKE_KEY'; passPhraseVaultReference: 'LAKE_PASS'; }}; }}\n")
-    def loads(self, *a): pass
+    def printed(self, model, at, who, *does):
+        """What lite prints for whoever does one of `does`, given to `who`; the second role has the warehouse and the database already, which no role of a database's own can be given."""
+        if (model, at) not in self.lists: self.lists[model, at] = ll.rights(model, at)['accounts']
+        lines = [r['statement'] for a in self.lists[model, at] if a['account'].startswith(does) for r in a['rights']]; assert lines, (at, does)
+        self.give(*(re.sub(r'TO ROLE <[^>]+>', lambda _: f'TO {self.its(who)}', s) for s in lines if not re.match('GRANT USAGE ON (WAREHOUSE|DATABASE) ', s)))
+    def deploys(self, who, text, at):
+        self.printed(text, at, who, 'deploys ')
+        try: got = ll.deploy(text, at, opens=self.opens(who)); self.live[at] = text; return got
+        finally: self.give(*(f'GRANT OWNERSHIP ON ALL {k} IN SCHEMA "{s}" TO {self.its(who)} COPY CURRENT GRANTS' for (s,) in self.sql('admin', f"SELECT schema_name FROM information_schema.schemata WHERE startswith(schema_name, '{at.split('::')[0].upper()}')") for k in ('TABLES', 'VIEWS', 'FUNCTIONS')))
+    def loads(self, schema, who): self.printed(self.live[f'{schema}::Live'], f'{schema}::Live', who, 'loads ', 'refreshes ')
     def reads(self, schema, *who):
-        with contextlib.closing(self.opens('admin')()) as c:
-            for s in (f'GRANT USAGE ON SCHEMA {schema} TO ROLE "{self.limited}"', *(f'GRANT SELECT ON ALL {k} IN SCHEMA {schema} TO ROLE "{self.limited}"' for k in ('TABLES', 'VIEWS')), f'GRANT USAGE ON ALL FUNCTIONS IN SCHEMA {schema} TO ROLE "{self.limited}"'): c.cursor().execute(s)
+        team, _, product = schema.partition('__'); at = f'{team}::Live'
+        for w in who:
+            if product: self.printed(self.live[at], at, w, f'reads {team}::{product.capitalize()}')
+            else: self.give(f'GRANT USAGE ON SCHEMA {schema} TO {self.its(w)}', f'GRANT SELECT ON ALL TABLES IN SCHEMA {schema} TO {self.its(w)}')
     def call(self, f, *args): return f"TABLE({f}({', '.join(args)}))"
 LAKES = {'postgres': Postgres, 'duckdb': DuckDB, 'snowflake': Snowflake}

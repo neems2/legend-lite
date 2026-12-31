@@ -110,7 +110,7 @@ def pricesfile(name, its):
 def main():
     L.fresh(); known, shown = Known(), None; whole = private() + book() + public(); live = {'desk': whole}
     BOOK, WATCH = p + 'desk__book', p + 'risk__watch'
-    dep = lambda who, text, at: ll.deploy(text, at, opens=L.opens(who))
+    dep = L.deploys
     def put(feed, path, day, last=True, name=None, model=None):
         return ll.load(model or live['desk'], DESK, p + f'desk::{feed}', {dict(Trades='TRADE', Prices='PRICE')[feed]: path}, request=name, attributes={'businessDate': day.isoformat(), 'last': last}, opens=L.opens('desk_load'))
     def region(day, r, last, name=None):
@@ -144,7 +144,7 @@ def main():
     S('9.1', 'rights', 'E4', "the administrator asks lite what rights the desk's two service accounts need", lambda: (has('rights', 'grants', 'needed_rights') or missing('lite has no command that says it: the rights are found by trial, one refusal after another'))(whole, DESK), lambda r: r)
     S('9.2', 'products', 'I1 P1', "the desk's service account deploys: two feeds, a view that joins them, a product", lambda: dep('desk_deploy', whole, DESK), lambda r: {x['access_point'].split('.')[-1] for x in r if x.get('access_point')} >= {'positions', 'trades', 'day'})
     L.loads(p + 'desk', 'desk_load'); L.reads(BOOK, 'desk_ann')
-    S('9.3', 'rights', 'I21 E2 I17', 'the loading account may load, and cannot make a table of its own', lambda: L.sql('desk_load', f'CREATE TABLE {p}desk.mine (x int)'), refused='permission denied', needs='accounts' if not L.accounts else 'loaders')
+    S('9.3', 'rights', 'I21 E2 I17', 'the loading account may load, and cannot make a table of its own', lambda: L.sql('desk_load', f'CREATE TABLE {p}desk.mine (x int)'), refused='insufficient privileges' if WHERE == 'snowflake' else 'permission denied', needs='accounts')
     month = lambda f, ext: [f(d, ext) for d in HISTORY]
     old = [tradesfile(f'trades-{r}-{d}', traded(d, r)) for d in HISTORY for r in REGIONS]; past = [pricesfile(f'prices-{d}', priced(d)) for d in HISTORY]
     S('9.4', 'ingest', 'I10 I18', f'four weeks of trades: {len(old)} CSV files, given to one load', lambda: put('Trades', old, HISTORY[-1], True, 'history'), lambda r: r[0]['inserted'] == 240)
@@ -214,7 +214,7 @@ def main():
     S('9.24', 'query', 'Q10 P8', "... and its data space, by RISK's class, in Python", lambda: L.ask('fin_cat', kept + live['handed'], BR + mine('->from(risk::Breaches)'), None), big)
     if not ok(): S('9.24b', 'query', 'Q10', '... naming the mapping and the deployment', lambda: L.ask('fin_cat', kept + live['handed'], BR + mine('->withMapping(risk::BreachMap)'), RISK), big, way=True)
     S('9.25', 'availability', 'A2 A3', '... and asks, by what lite says, whether the number is of Monday', lambda: fresh_of('fin_cat', WATCH), MON23)
-    S('9.26', 'rights', 'Q2 P11', "the third person cannot read the desk's product, which nobody gave them", lambda: L.sql('fin_cat', f'SELECT count(*) FROM {BOOK}.positions'), refused='permission denied', needs='accounts' if not L.accounts else 'limited')
+    S('9.26', 'rights', 'Q2 P11', "the third person cannot read the desk's product, which nobody gave them", lambda: L.sql('fin_cat', f'SELECT count(*) FROM {BOOK}.positions'), refused='not authorized' if WHERE == 'snowflake' else 'permission denied', needs='accounts')
     L.reads(BOOK, 'fin_cat')
 
     print("\n-- Tuesday evening: New York's file does not come. It comes on Wednesday morning", flush=True)

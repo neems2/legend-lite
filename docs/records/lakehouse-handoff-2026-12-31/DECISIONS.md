@@ -189,10 +189,12 @@ what the tables above say: `history-target`, `ingest-csv-layout`, `ingest-keep-a
   Postgres.
 - **Several teams through lite's server on Snowflake.** The server signs a person in there with a token of their own. One
   person's work is tested so, by a token that the test makes for your Snowflake user and takes away; for the teams it
-  takes one for each role, which nobody should make unasked.
-- **DuckDB through the server for several people** has no signed design.
-- **On Snowflake the teams are one user with two roles.** The rights between teams are proven on Postgres, with an
-  account for each person.
+  takes one more, for the user's second role, which nobody should make unasked.
+- **DuckDB through lite's server for several people** is your idea of 26 December, and not built. Its page (#686) has to be
+  brought in line with the four accounts you signed on the 28th before it is ready to sign (`HANDOFF.md`, section 7).
+- **On Snowflake every person of the story has rights of their own, and one name.** Each is a role inside the test database,
+  held one at a time by one user. So who may do what is proven there. That two people read different rows of one product
+  is proven on Postgres alone: it takes a second Snowflake user, which only an administrator can make.
 - **The cloud databases' lane** has run on step 2's head, which holds step 1, and passed. It runs once on each later
   step's final commit.
 - **`main` itself is red since the date turned to 31 December:** one dated test case of the calendar
