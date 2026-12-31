@@ -6,7 +6,6 @@ import com.legend.base.Nullable;
 import com.legend.compiler.ModelBuilder;
 import com.legend.error.CatalogFeature;
 import com.legend.error.UnsupportedMappingException;
-import com.legend.model.AssociationDefinition;
 import com.legend.model.ClassDefinition;
 import com.legend.model.ClassMapping;
 import com.legend.model.EnumerationMapping;
@@ -74,6 +73,7 @@ record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<Str
             return new ResolvedPure(null, List.of(), List.of(), List.of());
         }
         ClassDefinition tgt = MissProbe.knownMiss(model.knowledge().hierarchyClass(pcm.className()));
+        ClassDefinition from = MissProbe.knownMiss(model.knowledge().hierarchyClass(pcm.sourceClass()));
         List<Line> lines = new ArrayList<>(pcm.propertyBindings().size());
         Set<String> mapped = new HashSet<>();
         List<String> again = new ArrayList<>(0);
@@ -111,7 +111,7 @@ record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<Str
                 again.add(key);
             }
             if (pb.explode()) {
-                lines.add(explosion(pb, key, pcm.sourceClass(), tgt, em, model));
+                lines.add(explosion(pb, key, from, tgt, em, model));
                 continue;
             }
             // a class-typed property whose class no set maps is no name to decide: the value passes through as
@@ -119,19 +119,12 @@ record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<Str
             lines.add(new Value(pb, key, em, em != null ? null : MappingNormalizer.m2mTargetClass(pb, tgt, model),
                     several(tgt, key, model)));
         }
-        return new ResolvedPure(tgt, lines, again, taken(pcm.sourceClass(), tgt, mapped, model));
+        return new ResolvedPure(tgt, lines, again, taken(from, tgt, mapped, model));
     }
 
     /** Whether the property {@code name} of {@code target} is known to hold more than one. */
     private static boolean several(@Nullable ClassDefinition target, String name, ModelBuilder model) {
-        if (target == null) {
-            return false;
-        }
-        ClassDefinition.PropertyDefinition stored = model.knowledge().propertyDef(target, name);
-        AssociationDefinition.AssociationEndDefinition end = stored != null ? null
-                : MissProbe.knownMiss(model.findAssociationEnd(target.qualifiedName(), name));
-        com.legend.protocol.Multiplicity declared = stored != null ? stored.multiplicity()
-                : end != null ? end.multiplicity() : null;
+        com.legend.protocol.Multiplicity declared = model.knowledge().propertyHolds(target, name);
         return declared != null && com.legend.compiler.element.type.Multiplicity.from(declared).isMany();
     }
 
@@ -140,8 +133,9 @@ record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<Str
      * source that comes to a list at one step. Legend-engine works a starred line out with every value that is not
      * there kept as nothing in its place, which a path through one list is and no other expression is known to be.
      */
-    private static Explosion explosion(ClassMapping.Pure.PropertyBinding pb, String key, String source,
-            @Nullable ClassDefinition target, @Nullable EnumerationMapping decode, ModelBuilder model) {
+    private static Explosion explosion(ClassMapping.Pure.PropertyBinding pb, String key,
+            @Nullable ClassDefinition source, @Nullable ClassDefinition target, @Nullable EnumerationMapping decode,
+            ModelBuilder model) {
         ClassDefinition.PropertyDefinition given = model.knowledge().propertyDef(target, key);
         boolean one = given != null && com.legend.compiler.element.type.Multiplicity.Bounded.ONE.equals(
                 com.legend.compiler.element.type.Multiplicity.from(given.multiplicity()));
@@ -154,19 +148,15 @@ record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<Str
         }
         String gap = at instanceof Variable src && "src".equals(src.name()) ? null : "is no path of properties from $src";
         int list = -1;
-        ClassDefinition of = MissProbe.knownMiss(model.knowledge().hierarchyClass(source));
+        ClassDefinition of = source;
         for (int i = 0; gap == null && i < path.size(); i++) {
             String name = path.get(i);
-            ClassDefinition.PropertyDefinition stored = model.knowledge().propertyDef(of, name);
-            AssociationDefinition.AssociationEndDefinition end = stored != null || of == null ? null
-                    : MissProbe.knownMiss(model.findAssociationEnd(of.qualifiedName(), name));
-            if (stored == null && end == null) {
+            com.legend.protocol.Multiplicity held = model.knowledge().propertyHolds(of, name);
+            TypeExpression to = model.knowledge().propertyType(of, name);
+            if (held == null || to == null) {
                 gap = "reads '" + name + "', which is no property or association end its class declares";
                 break;
             }
-            com.legend.protocol.Multiplicity held = stored != null ? stored.multiplicity()
-                    : java.util.Objects.requireNonNull(end).multiplicity();
-            TypeExpression to = stored != null ? stored.type() : java.util.Objects.requireNonNull(end).targetClass();
             if (com.legend.compiler.element.type.Multiplicity.from(held).isMany()) {
                 gap = list < 0 ? null : "reads a list of each item of a list";
                 list = i;
@@ -181,9 +171,9 @@ record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<Str
                         List.copyOf(path.subList(list + 1, path.size())), one, decode, valueClass, null);
     }
 
-    /** Whether it has a starred line. */
-    boolean starred() {
-        return lines.stream().anyMatch(Explosion.class::isInstance);
+    /** Whether {@code set} has a starred line: as it is written, so of a set of any mapping. */
+    static boolean starred(ClassMapping.Pure set) {
+        return set.propertyBindings().stream().anyMatch(line -> !line.local() && line.explode());
     }
 
     /**
@@ -215,9 +205,8 @@ record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<Str
      * name for, which can hold its values. As legend-engine (noMappingPassThruSourceProperty) and Pure's own executor
      * have it.
      */
-    private static List<String> taken(String source, @Nullable ClassDefinition target, Set<String> given,
-            ModelBuilder model) {
-        ClassDefinition from = MissProbe.knownMiss(model.knowledge().hierarchyClass(source));
+    private static List<String> taken(@Nullable ClassDefinition from, @Nullable ClassDefinition target,
+            Set<String> given, ModelBuilder model) {
         if (from == null || target == null) {
             return List.of();
         }

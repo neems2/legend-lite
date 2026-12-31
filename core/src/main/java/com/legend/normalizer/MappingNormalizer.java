@@ -1118,7 +1118,7 @@ public final class MappingNormalizer {
         // type against the property's)
         return setId == null || !md.writes(setId) ? b.fieldAsWritten(line.key(), false, null, pb.expression(), row)
                 : b.field(line.key(), false, null, () -> {
-                    if (!line.several() && md.set(setId) instanceof ClassMapping.Pure to && md.resolved(to).starred()) {
+                    if (!line.several() && md.set(setId) instanceof ClassMapping.Pure to && ResolvedPure.starred(to)) {
                         throw new UnsupportedMappingException(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "property '"
                                 + pb.propertyName() + "' of '" + owner + "' holds at most one object, and its line"
                                 + " gives it the objects of the set of '" + innerFqn + "', which makes one for each"
