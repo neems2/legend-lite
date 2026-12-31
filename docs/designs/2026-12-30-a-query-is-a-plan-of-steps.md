@@ -115,24 +115,30 @@ Parts two and three each open with their trial's results added to this page, on 
 
 ## Amended 2026-12-31: part one lands whole, hardest first
 
-**Signed off:** the user, 2026-12-31: "Yes let's go, let's do it - follow the plan and let's get it done"
+**Signed off:** the user, 2026-12-31: "Yes let's go, let's do it - follow the plan and let's get it done unless you
+think better in fresh session"
 
 The fear it answers: the first slices land, the rest prove too hard, and `main` is left with two roads. So how part
-one lands changes; its design does not. This replaces "the comparison lands first" above.
+one lands changes; its design does not. This replaces "the comparison lands first" above, and the order of part one's
+last two slices.
 
 - **Nothing of part one lands on `main` before the PR that deletes the old road is ready.** A slice is still one PR,
-  through CI and its review when it is built, stacked on the slice under it. The stack lands in order in one run, each
-  PR by the merge flow's rule for a stacked PR, and the last is the deletion. `main` holds one road throughout.
+  through CI and its review when it is built, stacked on the slice under it.
+- **Part one lands as one merge.** When the last PR, the deletion, is ready, the PRs under it are closed and it lands
+  alone, holding every slice, by the merge flow's rule for a stacked PR: a merge of `main`, then a review of its whole
+  diff. `main` holds one road before that merge and one after it, never two, and one revert undoes it.
 - **A fix to today's road that adds no second road lands when it is ready** (as #779, #785 and #786 did).
 - **Hardest first.** Each family left opens with a trial of two hours, its pass mark fixed before it starts: the
-  family's statements become plans; both roads write the same SQL on every statement the tests plan; no ordinary
-  statement plans slower. The order: a table query inside a value, graph fetch, group and totals, then by size.
+  family's statements become plans; on every statement the tests plan the two roads write the same SQL, or SQL no
+  larger that answers the same rows; no ordinary statement plans slower by more than two builds of the same code
+  differ. The order: a table query inside a value, graph fetch, group and totals, then by size.
 - **The stop rule.** A trial that misses its mark stops there and goes to the user with what blocked it. The choices
   are the user's: another design for that family, or the stack closed. `main` is untouched by either.
 - **A review point.** After the first two trials the user is told what each cost and what the rest is expected to
   cost, before the rest is built.
 - **No tuning pass is built until the old road is deleted.** "Cut rows first" (#788) is built and shows a pass pays; it
-  waits beside the stack and lands after the deletion, on the user's rulings on it.
+  waits beside the stack and lands after the deletion, on the user's rulings on it. So in the table of parts above,
+  the first tuning pass comes after "the old road deleted", not before it.
 - **The stack is kept fresh:** `main` is merged in, bottom up, whenever `main` changes the lowering, and at least
   twice a week.
 - **Every slice's PR leads with one line:** "statements the old road still writes N -> 0", counted as below.
