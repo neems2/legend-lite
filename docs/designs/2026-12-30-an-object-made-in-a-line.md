@@ -121,13 +121,16 @@ it.*
 
 Part 1, and the first shape of part 2 (an `if` that makes an object on both sides: it is one more line of the one
 function, and needed nothing new). `SourceQueries.madeIn` reads a line as the form; `SourceTrees.made` is the tree
-builder's one branch. 184 recorded questions (`core/src/test/resources/worked-answers/mapped-made.txt`): 47 ways, from
-JSON and from tables, fetched and as columns. `main` refused or failed 143 of them, and 35 are refused now. 110 that
+builder's one branch. 188 recorded questions (`core/src/test/resources/worked-answers/mapped-made.txt`): 48 ways, from
+JSON and from tables, fetched and as columns. `main` refused or failed 146 of them, and 37 are refused now. 111 that
 `main` refused answer; 14 that `main` answered wrongly, with no object made, answer as Pure does (a value for an
-object that is not there); 25 answer as before. Refused, each by name but the last:
+object that is not there); 1 that `main` answered with a list in one cell gives a row for each object; 25 answer as
+before. Refused, each by name but the last:
 
 - an object made only for some rows **of a table**, fetched (from JSON it answers, and as columns from both);
 - one for each of a list whose values also read the list's owner, fetched (as columns it answers);
+- one for each of a list of values that are no objects (`$src.orders.item->map(i|^O(n = $i))`), fetched (as columns
+  it answers);
 - a list of made objects written out, fetched;
 - a made object handed to a set that has a `~filter` (refused, not recorded);
 - a checked fetch of a made object (its rules: not in this design);

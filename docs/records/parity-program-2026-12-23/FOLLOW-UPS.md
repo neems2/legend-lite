@@ -516,6 +516,9 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   row for each: to be looked at with it.
 - **One for each of a list, from values of the list's owner too, fetched:** `l: $src.orders->map(x|^O(n = $src.first +
   ':' + $x.item))`. As columns it answers. A list's node reads the list's objects alone.
+- **One for each of a list of values that are no objects, fetched:** `l: $src.orders.item->map(i|^O(n = $i))`. As
+  columns it answers a row for each. A fetch writes a list of such values as they are, so a graph of objects made of
+  them has no rows to be read off yet.
 - **A made object handed to a set that has a `~filter`:** refused, fetched and as columns (as columns with a message
   that does not name it: "auto-map mapper body node TypedNewInstance is not inlinable yet").
 - **A fixed value of each object of a sorted list, as a column:** `l: $src.orders->sortBy(z|$z.item)->map(x|^O(n =
