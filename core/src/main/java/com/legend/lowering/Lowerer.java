@@ -1580,7 +1580,55 @@ public final class Lowerer {
         return table;
     }
 
+    /** The plan being written whose values hold table queries, each written from the plan of it; null for none. */
+    private @com.legend.base.Nullable Plan writing;
+
+    /** Makes {@code plan} the plan whose table queries inside values are written from their plans; gives the one
+     *  that was. */
+    @com.legend.base.Nullable Plan writing(@com.legend.base.Nullable Plan plan) {
+        Plan was = writing;
+        writing = plan;
+        return was;
+    }
+
+    /** The rows a query inside a value may read outside its own, nearest first. */
+    List<ColumnResolver> outside() {
+        return enclosing.isEmpty() ? List.of() : List.copyOf(enclosing);
+    }
+
+    /**
+     * {@code $var.name} read of the nearest of {@code outside} that has it. Where none has, the read is the signal a
+     * fold rule's scope gives of a row it cannot read in place, which the rule that holds the row answers by making
+     * its rows a table of their own: an empty answer would be taken for the read.
+     */
+    SqlExpr readOutside(List<ColumnResolver> outside, String var, @com.legend.base.Nullable String name) {
+        for (ColumnResolver outer : outside) {
+            if (attempt(() -> correlated(() -> outer.resolve(var, name))) instanceof Resolution.Resolved found) {
+                return found.expr();
+            }
+        }
+        throw new UnfoldableRef(name == null ? "<whole variable>" : name, !outside.isEmpty());
+    }
+
+    /** A mapping's own condition over rows read of {@code rows}: its equality as the mapping wrote it. */
+    SqlExpr mappingCondition(TypedSpec condition, ColumnResolver columns, SqlSelect rows) {
+        boolean was = verbatimEquality;
+        verbatimEquality = true;
+        try {
+            return predicate(condition, true, columns);
+        } finally {
+            verbatimEquality = was;
+            tied.addAll(com.legend.sql.OuterReads.aliases(rows.from()));
+        }
+    }
+
     SqlSelect relation(TypedSpec spec) {
+        if (writing != null) {
+            Plan plan = writing.inside(spec);
+            if (plan != null) {
+                return PlanWriter.write(this, plan);
+            }
+        }
         // a relation the statement reads more than once: written once, read by name (SharedRelations)
         SharedRelations.Frame frame = sharing;
         if (frame != null && frame.nodes.contains(spec) && !frame.lowering.contains(spec)) {
@@ -2617,7 +2665,12 @@ public final class Lowerer {
         boolean prevVerbatim = verbatimEquality;
         verbatimEquality = verbatimEquality || f.stamp() == TypedFilter.Stamp.CORRELATION;
         try {
-        if (tryPredicate(src, f.predicate(), true) instanceof Resolution.Resolved r) {
+        // rows that are cut, or each once, are a table of their own whatever the condition reads: it is written once,
+        // over that table
+        if (Fold.filterSlot(src, false) == Fold.FilterSlot.ISOLATE) {
+            src = isolate(src);
+            predicate = predicateOrThrow(src, f.predicate(), "filter", true);
+        } else if (tryPredicate(src, f.predicate(), true) instanceof Resolution.Resolved r) {
             predicate = r.expr();
         } else if (src.groupBy().isEmpty()) {
             // Window-aware path: refs to window-column aliases substitute the
@@ -2628,7 +2681,7 @@ public final class Lowerer {
                 windowRef = true;
             }
         }
-        if (predicate == null || Fold.filterSlot(src, windowRef) == Fold.FilterSlot.ISOLATE) {
+        if (predicate == null) {
             src = isolate(src);
             predicate = predicateOrThrow(src, f.predicate(), "filter", true);
             windowRef = false;

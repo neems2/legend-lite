@@ -36,10 +36,13 @@ final class PlanWriter {
     private final SqlExpr[] own;
     private final SqlSource[] ownOf;
     private final boolean[] ownAbsent;
+    /** The rows outside this plan's own that its values may read, where it stands inside a value: nearest first. */
+    private final List<ColumnResolver> outside;
 
     private PlanWriter(Lowerer lowerer, Plan plan) {
         this.lowerer = lowerer;
         this.plan = plan;
+        this.outside = lowerer.outside();
         this.rows = new SqlSource[plan.reads()];
         this.padded = new boolean[plan.reads()];
         this.placed = new SqlExpr[plan.columns()];
@@ -51,7 +54,20 @@ final class PlanWriter {
     /** {@code plan} as a select giving the columns of {@code asked}, the query's own type. */
     static SqlSelect write(Lowerer lowerer, Plan plan) {
         PlanWriter writer = new PlanWriter(lowerer, plan);
-        return writer.finished(writer.listed(writer.rowsOf(plan.steps)));
+        if (!plan.holdsQueries()) {
+            return writer.finished(writer.listed(writer.rowsOf(plan.steps)));
+        }
+        return writer.withQueries();
+    }
+
+    /** The plan's select, each table query inside its values written from the plan of it. */
+    private SqlSelect withQueries() {
+        Plan was = lowerer.writing(plan);
+        try {
+            return finished(listed(rowsOf(plan.steps)));
+        } finally {
+            lowerer.writing(was);
+        }
     }
 
     /** {@code plan}, whose rows are those of several queries put together and nothing over them, as the statement's
@@ -107,7 +123,10 @@ final class PlanWriter {
                     select = lowerer.isolate(write(lowerer, r.plan));
                     rows[r.number] = select.from();
                 }
-                case Plan.Filter f -> held.add(lowerer.predicate(f.condition.body, true, reader(f.condition)));
+                case Plan.Filter f -> held.add(f.mapping
+                        ? lowerer.mappingCondition(f.condition.body, reader(f.condition),
+                                java.util.Objects.requireNonNull(select))
+                        : lowerer.predicate(f.condition.body, true, reader(f.condition)));
                 case Plan.Join j -> {
                     select = joined(where(select, held), ((Plan.Source) steps.get(0)).number(), j);
                     held.clear();
@@ -245,12 +264,12 @@ final class PlanWriter {
     }
 
     /** A value's reads of its rows: each a column its step said it reads, as the statement has it. A variable that is
-     *  not one of the value's rows is another scope's to answer. */
+     *  not one of the value's rows is a scope's outside this plan to answer, and one that none has is signalled. */
     private ColumnResolver reader(Plan.Value value) {
         return (var, name) -> {
             int through = var == null ? -1 : value.through.indexOf(var);
             if (var != null && through < 0) {
-                return null;
+                return lowerer.readOutside(outside, var, name);
             }
             if (through >= 0 && name != null) {
                 int id = value.rows.get(through).find(name);

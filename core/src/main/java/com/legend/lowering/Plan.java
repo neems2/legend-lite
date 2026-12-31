@@ -169,9 +169,12 @@ final class Plan {
     /** The rows its condition holds for. */
     static final class Filter implements Step {
         final Value condition;
+        /** Whether the condition is a mapping's own, which ties these rows to a row outside them. */
+        final boolean mapping;
 
-        Filter(Value condition) {
+        Filter(Value condition, boolean mapping) {
             this.condition = condition;
+            this.mapping = mapping;
         }
     }
 
@@ -444,8 +447,13 @@ final class Plan {
     private final BitSet picked;
     /** The rows' type as the last step that lists their columns gives it: what each column of the answer carries. */
     final ExprType type;
+    /** The table queries inside this plan's values, and for each the plan of it: none for most plans. */
+    private final List<TypedSpec> queries;
+    private final List<Plan> inside;
 
     private Plan(Draft draft, ExprType type, int[] answer, int whole, BitSet picked) {
+        this.queries = draft.queries == null ? List.of() : draft.queries;
+        this.inside = draft.inside == null ? List.of() : draft.inside;
         this.steps = List.copyOf(draft.steps);
         this.names = Arrays.copyOf(draft.names, draft.columns);
         this.from = Arrays.copyOf(draft.from, draft.columns);
@@ -455,6 +463,21 @@ final class Plan {
         this.whole = whole;
         this.picked = picked;
         this.type = type;
+    }
+
+    /** Whether a value of this plan holds a table query. */
+    boolean holdsQueries() {
+        return !queries.isEmpty();
+    }
+
+    /** The plan of {@code query}, a table query inside one of this plan's values; null where it is none of them. */
+    @com.legend.base.Nullable Plan inside(TypedSpec query) {
+        for (int i = 0; i < queries.size(); i++) {
+            if (queries.get(i) == query) {
+                return inside.get(i);
+            }
+        }
+        return null;
     }
 
     /** How many tables the plan reads. */
@@ -512,6 +535,13 @@ final class Plan {
      * ({@link Held#holds}). Nothing is lowered and no name is taken here, so a null costs the query nothing.
      */
     static @com.legend.base.Nullable Plan of(Lowerer lowerer, TypedSpec query) {
+        return of(lowerer, query, null);
+    }
+
+    /** {@code query} as a plan where it stands inside a value that {@code outer} reads: its values may read the rows
+     *  that value reads, and a mapping's own condition ties its rows to them. */
+    private static @com.legend.base.Nullable Plan of(Lowerer lowerer, TypedSpec query,
+            @com.legend.base.Nullable Reads outer) {
         TypedSpec root = query;
         while (root instanceof TypedFrom from) {
             root = from.source();
@@ -533,7 +563,8 @@ final class Plan {
                 case TypedProject p -> p.source();
                 case TypedExtend e -> e.source();
                 case TypedSelect sel when Fold.restrictOverWholeRowDistinct(sel) == null -> sel.source();
-                case TypedFilter f when f.stamp() == TypedFilter.Stamp.NONE -> f.source();
+                case TypedFilter f when f.stamp() == TypedFilter.Stamp.NONE
+                        || (outer != null && f.stamp() == TypedFilter.Stamp.CORRELATION) -> f.source();
                 case TypedJoin j -> j.left();
                 default -> null;
             };
@@ -543,7 +574,7 @@ final class Plan {
             over.add(source);
             source = under;
         }
-        Draft draft = new Draft(lowerer, List.of());
+        Draft draft = new Draft(lowerer, List.of(), outer);
         int next = over.size() - 1;
         Row row;
         Held held = Held.NOTHING;
@@ -570,7 +601,7 @@ final class Plan {
                     return null;
                 }
                 // a sort is stable: the order the rows had decides among the rows its own keys leave equal
-                draft = new Draft(lowerer, node instanceof TypedSort ? held.order : List.of());
+                draft = new Draft(lowerer, node instanceof TypedSort ? held.order : List.of(), outer);
                 held = Held.NOTHING;
                 row = draft.rows(made, draft.steps);
             }
@@ -712,10 +743,15 @@ final class Plan {
         final BitSet renames = new BitSet();
         /** The order the rows under this plan's were in, which a sort of them keeps among equal rows. */
         private final List<TypedSort.TypedSortKey> had;
+        /** What the value this plan stands inside reads; null for a query that stands in none. */
+        private final @com.legend.base.Nullable Reads outer;
+        @com.legend.base.Nullable ArrayList<TypedSpec> queries;
+        @com.legend.base.Nullable ArrayList<Plan> inside;
 
-        Draft(Lowerer lowerer, List<TypedSort.TypedSortKey> had) {
+        Draft(Lowerer lowerer, List<TypedSort.TypedSortKey> had, @com.legend.base.Nullable Reads outer) {
             this.lowerer = lowerer;
             this.had = had;
+            this.outer = outer;
         }
 
         /** {@code node} as the next step over {@code row}, in a select that holds {@code held} so far: the row it
@@ -887,7 +923,7 @@ final class Plan {
             ArrayList<TypedSpec> queries = new ArrayList<>();
             Lowerer.together(together, queries);
             for (TypedSpec query : queries) {
-                Plan plan = Plan.of(lowerer, query);
+                Plan plan = Plan.of(lowerer, query, outer);
                 if (plan == null) {
                     return false;
                 }
@@ -985,7 +1021,7 @@ final class Plan {
                 return null;
             }
             Value condition = value(f.predicate(), LambdaBinding.last(f.predicate()), List.of(row));
-            return condition == null ? null : new Filter(condition);
+            return condition == null ? null : new Filter(condition, f.stamp() == TypedFilter.Stamp.CORRELATION);
         }
 
         /**
@@ -1110,6 +1146,9 @@ final class Plan {
                 case TypedPropertyAccess p when p.source() instanceof TypedVariable var
                         && through.contains(var.name()) && !inner.contains(var.name()) ->
                         column(p, rows.get(through.indexOf(var.name())));
+                case TypedPropertyAccess p when draft.outer != null && p.source() instanceof TypedVariable var
+                        && !inner.contains(var.name()) && draft.outer.binds(var.name()) ->
+                        draft.outer.outside(var.name(), p);
                 case TypedPropertyAccess p -> of(p.source());
                 // a total with no rule of its own as a value is its group's to write, and a calendar's total likewise
                 case TypedNativeCall c -> (Scalars.ruled(c) || Aggregates.reducerOrNull(c.callee()) == null)
@@ -1118,8 +1157,50 @@ final class Plan {
                 case TypedCollection c -> all(c.children());
                 case TypedCast c -> all(c.children());
                 case TypedLambda l -> lambda(l);
-                default -> false;
+                default -> inside(v);
             };
+        }
+
+        /** Whether {@code name} is a row this value, or one it stands inside, reads through. */
+        private boolean binds(String name) {
+            return inner.contains(name) || through.contains(name) || (draft.outer != null && draft.outer.binds(name));
+        }
+
+        /**
+         * A read of {@code p} made by a plan inside this value, of the row {@code name} that is not that plan's. A row
+         * that a function inside the value binds is no plan's: whether a column of it can be read in place is found
+         * only as the value is written, so a plan that reads one is refused.
+         */
+        private boolean outside(String name, TypedPropertyAccess p) {
+            if (inner.contains(name)) {
+                return false;
+            }
+            if (through.contains(name)) {
+                return column(p, rows.get(through.indexOf(name)));
+            }
+            return draft.outer != null && draft.outer.outside(name, p);
+        }
+
+        /** A table query inside the value: a plan of its own, which reads this value's rows where it reads outside
+         *  its own. */
+        private boolean inside(TypedSpec v) {
+            if (!(v instanceof TypedProject || v instanceof TypedFilter || v instanceof TypedTableReference
+                    || v instanceof TypedLimit || v instanceof TypedSort || v instanceof TypedDistinct
+                    || v instanceof TypedSelect || v instanceof TypedJoin || v instanceof TypedExtend
+                    || v instanceof TypedSlice || v instanceof TypedDrop || v instanceof TypedConcatenate)) {
+                return false;
+            }
+            Plan plan = Plan.of(lowerer, v, this);
+            if (plan == null) {
+                return false;
+            }
+            if (draft.queries == null || draft.inside == null) {
+                draft.queries = new ArrayList<>(2);
+                draft.inside = new ArrayList<>(2);
+            }
+            draft.queries.add(v);
+            draft.inside.add(plan);
+            return true;
         }
 
         private boolean column(TypedPropertyAccess p, Row row) {

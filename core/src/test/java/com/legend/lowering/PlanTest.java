@@ -22,6 +22,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -46,7 +47,11 @@ class PlanTest {
 
     private static final String PERSON = "#>{test::DB.T_PERSON}#";
     private static final String FIRM = "#>{test::DB.T_FIRM}#";
+    /** The firms that the person read as {@code x} works at. */
+    private static final String THEIR_FIRMS = FIRM + "->filter(f|$f.F_NAME == $x.FIRM)";
     private static final String CITY = "#>{test::DB.T_CITY}#";
+    /** The cities that the firm read as {@code t} is in. */
+    private static final String THEIR_CITIES = CITY + "->filter(d|$d.C_NAME == $t.CITY)";
     /** A person's firm beside them, its columns under {@code f_}. */
     private static final String EMPLOYED = "->join(" + FIRM + ", JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME}, 'f_')";
     /** A firm with its city beside it, the city's columns under {@code c_}. */
@@ -585,12 +590,152 @@ class PlanTest {
         PERSON + "->select(~[NAME, FIRM])" + EMPLOYED,
         // steps of other kinds
         PERSON + "->groupBy(~FIRM, ~n: x|$x.AGE: y|$y->sum())",
-        // a table query inside a value
-        PERSON + "->filter(x|#>{test::DB.T_FIRM}#->filter(f|$f.F_NAME == $x.FIRM)->isNotEmpty())",
+        // a total over a table query inside a value
+        PERSON + "->extend(~last: x|" + THEIR_FIRMS + "->map(f|$f.CITY)->max())",
+        // a table query inside a value that reads a column worked out in the same select
+        PERSON + "->extend(~older: x|$x.AGE + 1)->filter(x|" + FIRM
+                + "->filter(f|($f.F_NAME == $x.FIRM) && ($x.older > 40))->isNotEmpty())",
+        // a table query that reads a row a function inside the value binds: a column of it, plain or worked out
+        PERSON + "->filter(x|" + FIRM + "->exists(t|" + THEIR_CITIES + "->isNotEmpty()))",
+        PERSON + "->filter(x|" + FIRM + "->limit(5)->exists(t|" + THEIR_CITIES + "->isNotEmpty()))",
+        PERSON + "->filter(x|" + FIRM + "->distinct()->forAll(t|" + THEIR_CITIES + "->isNotEmpty()))",
+        PERSON + "->filter(x|" + FIRM + "->extend(~n: f|" + CITY + "->filter(c|$c.C_NAME == $f.CITY)->size())"
+                + "->exists(t|" + CITY + "->filter(d|$d.C_NAME->length() == $t.n)->isNotEmpty()))",
+        PERSON + "->filter(x|" + FIRM + "->extend(~n: f|" + CITY + "->filter(c|$c.C_NAME == $f.CITY)->isNotEmpty())"
+                + "->exists(t|" + CITY + "->filter(d|($d.C_NAME == $x.NAME) && $t.n)->isNotEmpty()))",
     })
     void leftToTheFolds(String query) {
         assertNull(planOf(query), query);
         assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    // ------------------------------------------------------------------ a table query inside a value
+
+    /** Whether a value of {@code plan}, or of a plan its rows begin at the rows of, holds a table query. */
+    private static boolean holdsQueries(Plan plan) {
+        return plan.holdsQueries() || (plan.steps.get(0) instanceof Plan.Rows under && holdsQueries(under.plan));
+    }
+
+    @ParameterizedTest
+    @DisplayName("a table query inside a value is a plan of its own, which reads the rows outside it")
+    @ValueSource(strings = {
+        PERSON + "->filter(x|" + THEIR_FIRMS + "->isNotEmpty())",
+        PERSON + "->filter(x|" + THEIR_FIRMS + "->isEmpty())",
+        PERSON + "->filter(x|!" + THEIR_FIRMS + "->isEmpty() && ($x.AGE > 30))",
+        PERSON + "->filter(x|" + FIRM + "->exists(f|$f.F_NAME == $x.FIRM))",
+        PERSON + "->filter(x|$x.FIRM->in(" + FIRM + "->select(~[F_NAME])))",
+        PERSON + "->filter(x|" + THEIR_FIRMS + "->size() > 1)",
+        // the steps a select holds, inside the value
+        PERSON + "->filter(x|" + THEIR_FIRMS + "->select(~[CITY])->isNotEmpty())",
+        PERSON + "->filter(x|" + THEIR_FIRMS + "->project(~[place: f|$f.CITY->toUpper()])->isNotEmpty())",
+        PERSON + "->filter(x|" + THEIR_FIRMS + "->sort(~CITY->ascending())->limit(2)->isNotEmpty())",
+        PERSON + "->filter(x|" + THEIR_FIRMS + "->distinct()->isNotEmpty())",
+        PERSON + "->filter(x|" + PLACED + "->filter(f|$f.F_NAME == $x.FIRM)->isNotEmpty())",
+        PERSON + "->filter(x|" + THEIR_FIRMS + "->concatenate(" + FIRM
+                + "->filter(f|$f.CITY == $x.NAME))->isNotEmpty())",
+        // in a column, and under a select's last parts
+        PERSON + "->extend(~employed: x|" + THEIR_FIRMS + "->isNotEmpty())",
+        PERSON + "->project(~[name: x|$x.NAME, firms: x|" + THEIR_FIRMS + "->size()])",
+        PERSON + "->filter(x|" + THEIR_FIRMS + "->isNotEmpty())->sort(~NAME->ascending())->limit(10)",
+        // over a joined row
+        PERSON + EMPLOYED + "->filter(x|" + CITY + "->filter(c|$c.C_NAME == $x.f_CITY)->isNotEmpty())",
+        // inside a function that binds a row of its own, which the query does not read
+        PERSON + "->filter(x|" + FIRM + "->exists(t|($t.F_NAME == $x.FIRM) && " + CITY
+                + "->filter(d|$d.C_NAME == $x.NAME)->isNotEmpty()))",
+        // a function inside such a function, which reads the row the outer one binds: a column of it, plain or
+        // worked out by a table query
+        PERSON + "->filter(x|" + FIRM + "->exists(t|" + CITY + "->exists(d|$d.C_NAME == $t.CITY)))",
+        PERSON + "->filter(x|" + FIRM + "->extend(~n: f|" + CITY + "->filter(c|$c.C_NAME == $f.CITY)->size())"
+                + "->exists(t|" + CITY + "->exists(d|$d.C_NAME->length() == $t.n)))",
+        PERSON + "->filter(x|" + FIRM + "->extend(~n: f|" + CITY + "->filter(c|$c.C_NAME == $f.CITY)->isNotEmpty())"
+                + "->exists(t|" + CITY + "->exists(d|($d.C_NAME == $x.NAME) && $t.n)))",
+        // in a join's condition, reading both sides
+        PERSON + "->join(" + FIRM + ", JoinKind.INNER, {x, f|" + CITY
+                + "->filter(c|($c.C_NAME == $f.CITY) && ($x.FIRM == $f.F_NAME))->isNotEmpty()}, 'f_')",
+        // on rows that are a table of their own first: each once, cut, joined and cut, and so inside the value
+        PERSON + "->distinct()->filter(x|" + THEIR_FIRMS + "->isNotEmpty())",
+        PERSON + "->sort(~AGE->ascending())->limit(5)->filter(x|!" + THEIR_FIRMS + "->isEmpty())",
+        PERSON + "->limit(5)->project(~[name: x|$x.NAME, employed: x|" + THEIR_FIRMS + "->isNotEmpty()])",
+        PERSON + EMPLOYED + "->limit(5)->filter(x|" + CITY + "->filter(c|$c.C_NAME == $x.f_CITY)->isNotEmpty())",
+        PERSON + "->filter(x|" + THEIR_FIRMS + "->isNotEmpty())->limit(5)->filter(x|" + CITY
+                + "->filter(c|$c.C_NAME == $x.NAME)->isNotEmpty())",
+        PERSON + "->filter(x|" + FIRM + "->limit(3)->filter(f|$f.F_NAME == $x.FIRM)->isNotEmpty())",
+        PERSON + "->filter(x|" + FIRM + "->distinct()->filter(f|($f.F_NAME == $x.FIRM) && " + CITY
+                + "->filter(c|$c.C_NAME == $f.CITY)->isNotEmpty())->isNotEmpty())",
+        // two in one value, and one inside another that reads both rows outside it
+        PERSON + "->filter(x|" + THEIR_FIRMS + "->isNotEmpty() || " + CITY
+                + "->filter(c|$c.C_NAME == $x.NAME)->isNotEmpty())",
+        PERSON + "->filter(x|" + FIRM + "->filter(f|($f.F_NAME == $x.FIRM) && " + CITY
+                + "->filter(c|($c.C_NAME == $f.CITY) && ($c.COUNTRY == $x.NAME))->isNotEmpty())->isNotEmpty())",
+    })
+    void queriesInsideValues(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertTrue(holdsQueries(plan), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @Test
+    @DisplayName("what a query inside a value reads of the row outside it is a read of the value")
+    void aQueryInsideAValueReadsTheRowOutside() {
+        Plan plan = planOf(PERSON + "->filter(x|" + THEIR_FIRMS + "->isNotEmpty())");
+        assertNotNull(plan);
+        Plan.Filter kept = assertInstanceOf(Plan.Filter.class, plan.steps.get(1));
+        // only the query inside the condition names the person's FIRM
+        assertEquals(List.of("FIRM"), Arrays.stream(kept.condition.reads).mapToObj(plan::nameOf).toList());
+        Plan firms = plan.inside(kept.condition.body.children().get(0));
+        assertNotNull(firms);
+        assertEquals(List.of(Plan.Read.class, Plan.Filter.class), steps(firms));
+        assertFalse(firms.holdsQueries());
+    }
+
+    @Test
+    @DisplayName("a query inside a query inside a value is the inner plan's, and reads each row outside it")
+    void aQueryInsideAQueryInsideAValue() {
+        Plan plan = planOf(PERSON + "->filter(x|" + FIRM + "->filter(f|($f.F_NAME == $x.FIRM) && " + CITY
+                + "->filter(c|($c.C_NAME == $f.CITY) && ($c.COUNTRY == $x.NAME))->isNotEmpty())->isNotEmpty())");
+        assertNotNull(plan);
+        Plan.Filter kept = assertInstanceOf(Plan.Filter.class, plan.steps.get(1));
+        // the person's NAME is read two queries in
+        assertEquals(List.of("FIRM", "NAME"),
+                Arrays.stream(kept.condition.reads).mapToObj(plan::nameOf).sorted().toList());
+        Plan firms = plan.inside(kept.condition.body.children().get(0));
+        assertNotNull(firms);
+        assertTrue(firms.holdsQueries());
+        Plan.Filter theirs = assertInstanceOf(Plan.Filter.class, firms.steps.get(1));
+        assertEquals(List.of("CITY", "F_NAME"),
+                Arrays.stream(theirs.condition.reads).mapToObj(firms::nameOf).sorted().toList());
+    }
+
+    /** People cut, kept where firms cut, kept where people cut, and so on {@code deep} times, have one of theirs. */
+    private static String cutAndAsked(int level, int deep) {
+        boolean people = level % 2 == 0;
+        String row = "r" + level;
+        String tie = level == 0 ? "" : people ? "($" + row + ".FIRM == $r" + (level - 1) + ".F_NAME)"
+                : "($" + row + ".F_NAME == $r" + (level - 1) + ".FIRM)";
+        String asked = level == deep ? "" : cutAndAsked(level + 1, deep) + "->isNotEmpty()";
+        String kept = tie.isEmpty() ? asked : asked.isEmpty() ? tie : tie + " && " + asked;
+        return (people ? PERSON : FIRM) + "->limit(100)->filter(" + row + "|" + kept + ")";
+    }
+
+    @Test
+    @DisplayName("a condition on rows cut is written once, however deep it stands: a table and its cut rows a level")
+    void aConditionOnRowsCutIsWrittenOnce() {
+        for (int deep : new int[] {1, 4, 12}) {
+            Lowerer lowerer = lowerer();
+            lowerer.lower(List.of(typed(cutAndAsked(0, deep))));
+            assertEquals("t" + 2 * (deep + 1), lowerer.nextAlias(), deep + " deep");
+        }
+    }
+
+    @Test
+    @DisplayName("a query inside a condition is written where the condition is, in the one statement")
+    void aQueryInsideAValueIsWrittenInItsPlace() {
+        SqlSelect people = written(PERSON + "->filter(x|" + THEIR_FIRMS + "->isNotEmpty())");
+        SqlExpr.Exists asked = assertInstanceOf(SqlExpr.Exists.class, people.where());
+        SqlSelect firms = assertInstanceOf(SqlSelect.class, asked.subquery());
+        assertInstanceOf(SqlSource.Table.class, firms.from());
+        assertNotNull(firms.where());
     }
 
     /** How many selects {@code plan} is: itself, and each plan its rows begin at the rows of. */
