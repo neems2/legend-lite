@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.legend.resolver;
 
+import com.legend.builtin.Comparisons;
 import com.legend.builtin.Pure;
 import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Multiplicity;
@@ -33,12 +34,11 @@ final class UnlinedReads {
     private static final FunctionId OR = FunctionId.of(Pure.OR__BOOLEAN_1__BOOLEAN_1);
     private static final ExprType KNOWN_OR_NOT = new ExprType(Type.Primitive.BOOLEAN, Multiplicity.Bounded.ZERO_ONE);
 
-    /** The functions that work out every argument before they answer. */
-    private static final Set<String> WORK_OUT_ALL = Set.of(Pure.EQUAL__ANY_MANY__ANY_MANY.qualifiedName(),
-            Pure.EQ__ANY_1__ANY_1.qualifiedName(), Pure.NOT__BOOLEAN_1.qualifiedName(),
-            Pure.LESS_THAN__NUMBER_1__NUMBER_1.qualifiedName(), Pure.LESS_THAN_EQUAL__NUMBER_1__NUMBER_1.qualifiedName(),
-            Pure.GREATER_THAN__NUMBER_1__NUMBER_1.qualifiedName(),
-            Pure.GREATER_THAN_EQUAL__NUMBER_1__NUMBER_1.qualifiedName());
+    /** The functions that work out every argument before they answer: the comparisons, as every edition writes them,
+     *  and {@code !}. */
+    private static final Set<FunctionId> WORK_OUT_ALL = Set.copyOf(FunctionId.all(Comparisons.EQUAL, Comparisons.EQ,
+            Comparisons.LESS_THAN, Comparisons.LESS_THAN_EQUAL, Comparisons.GREATER_THAN,
+            Comparisons.GREATER_THAN_EQUAL, Pure.AT_BOOLEAN_NOT));
 
     private UnlinedReads() {
     }
@@ -112,7 +112,7 @@ final class UnlinedReads {
         if (AND.equals(call.callee().id()) || OR.equals(call.callee().id())) {
             return always(call.args().get(0));
         }
-        if (!WORK_OUT_ALL.contains(call.callee().qualifiedName())) {
+        if (!WORK_OUT_ALL.contains(call.callee().id())) {
             return false;
         }
         for (TypedSpec argument : call.args()) {

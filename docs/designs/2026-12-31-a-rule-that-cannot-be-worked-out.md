@@ -80,7 +80,7 @@ was the default, so the default is turned round. A rule is answered only where a
   with no parameters, `$this.number`), and the rule reads one such property only;
 - the read stands under comparisons and `!` only (`==`, `<`, `<=`, `>`, `>=`), which work out both sides whoever
   runs them, and what stands before it in the comparison is a value as written or a plain read, which cannot fail
-  first;
+  first (the comparisons are every edition's: legend-engine's code is typed with functions of its own for them);
 - around that, `&&`, `||` and `if`, whose first side reads no missing property: the defect is then for the objects
   that get past the first side;
 - the rule's code gives no value a name (no `let`, no function called with more than a variable): a named value
