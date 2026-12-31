@@ -521,11 +521,14 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   class's objects, where there may be none or several). The same list unsorted answers: a row an object.
 - **A question about a list's values that read only the row the list is of:** `$t.orders->map(x|$t.id)->sum()`, and
   so `$t.l.n->joinStrings(',')` where `l: $src.orders->map(x|^O(n = $src.first))`; `size` and `max` too, and such a
-  list fetched over tables. Refused by name, in the lowering (`OwnAggregates`). A database takes an aggregate that
-  reads only the rows around its query as the outer query's: on `main` SQLite answered one row for the whole table,
-  with no error, and DuckDB refused the statement; H2 alone answered. To answer it, the value is made a column of
-  the list's rows before it is aggregated. A value that reads the list's item too (`$x.qty + $t.id`), and a fixed
-  one, answer. Under a grouped query the check lets such an aggregate through, as a group's own is one. In the
+  list fetched over tables. A database takes an aggregate that reads only the rows around its query, itself or
+  through a query inside it, as the outer query's: on `main` SQLite answered one row for the whole table, with no
+  error, and DuckDB refused the statement; H2 alone answered. Where the value is the whole number that joins the
+  list's rows to the row (`$t.id`, with `t0.ID = t1.PID`), the lowering (`OwnAggregates`) writes the list's own
+  column in its place and it answers on every database. Any other value (`$src.first`, text; another column of the
+  row; a list from JSON) is refused by name there. To answer those, the value is made a column of the list's rows
+  before it is aggregated. A value that reads the list's item too (`$x.qty + $t.id`), and a fixed one, answer.
+  Under a grouped query such an aggregate is let through as it is, as a group's own is one. In the
   grouped query's filter, in a key or inside another aggregate (`groupBy([t|$t.orders->map(x|$t.id)->sum()], …)`) it
   is no group's own: DuckDB and SQLite refuse the statement themselves, and H2 answers it, on `main` too. Refusing it
   by name in the lowering takes H2's answers away; a check that knew the database would keep them.
