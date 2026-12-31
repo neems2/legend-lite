@@ -2,8 +2,9 @@
 
 **Not signed off yet.** A draft for the user. Pieces A and B are built as a trial, not pushed (see "The trial");
 piece C is not built. It is the plan's row "the other ways to fill an object", its largest part: legend-engine's
-starred lines (11 of its model to model tests) and part 2 of `docs/designs/2026-12-30-an-object-made-in-a-line.md`
-("one for each of a list whose values also read the list's owner, fetched").
+starred lines (11 of its model to model tests, and the 18 "row explosion" tests of its mapping features) and part 2
+of `docs/designs/2026-12-30-an-object-made-in-a-line.md` ("one for each of a list whose values also read the list's
+owner, fetched").
 
 ## The problem
 
@@ -38,6 +39,9 @@ About 115 lines in the resolver. 20 ways were asked from JSON and from tables an
 (`//tools/reference:pure_ask`): the 18 that lite answers are Pure's, lists two deep among them. Recorded:
 `core/src/test/resources/worked-answers/owner-reads.txt`, 46 questions.
 
+The source that a checked fetch reports holds what the list's objects read of the owner too: the walker of a tree's
+reads (`SourceTrees.read`) is told the objects of the graphs around the one it walks.
+
 ## Piece B, built: a set with starred lines, read at a property
 
 Legend-engine works each starred line out as a list in which a value that is not there is kept as nothing in its
@@ -58,8 +62,9 @@ nothing is paired by place. So:
 Two files of the normalizer and three of the resolver, about 230 lines; no new kind of node, nothing in the lowering,
 the SQL of piece A.
 
-Asked of legend-engine itself (`//tools/engine-runner:testable`), 25 questions: every one that lite answers is
-legend-engine's answer. Recorded: `worked-answers/starred-lines.txt`, 50 questions.
+Asked of legend-engine itself (`//tools/engine-runner:testable`), 25 questions: every one of them that lite answers
+is legend-engine's answer. Recorded: `worked-answers/starred-lines.txt`, 50 questions, and
+`worked-answers/owner-reads-more.txt`, 21, the shapes an independent look found faults in (below).
 
 **Refused, each by name:**
 
@@ -72,14 +77,30 @@ legend-engine's answer. Recorded: `worked-answers/starred-lines.txt`, 50 questio
 - the made objects of a list of plain values (`$src.orders.item->map(i | ^Line(item = $i))`), fetched. The
   `^Class` commit that waits (pull request #777) wrote the bare values there, wrongly; it refuses by name now;
 - of tables only: the made objects fetched with a value of the owner and none of the item (a database takes such an
-  aggregate as the outer query's; from JSON it answers).
+  aggregate as the outer query's; from JSON it answers);
+- such objects read through a second mapping (the source class is itself mapped in Pure), fetched; as columns they
+  answer;
+- a value of the owner that is a question (`n: $src.orders->size()`), fetched; as columns it answers;
+- a line that reads the starred list again (`all: $src.orders.item` beside `item*: $src.orders.item`), as columns;
+  fetched, it answers. It is a list read again inside a function of each of its items, which `main` answers wrongly
+  in a query with no mapping at all (one value an item, where it is every item's): the planner refuses it for every
+  query now, and the refusal is part of pull request #777's commit that waits.
+
+**An independent look failed the first build on five faults,** each fixed where it came from and not where it
+showed: the list read again, above (a wrong answer, refused in the planner); a checked fetch's source that left out
+what the list's objects read of the owner (the walker of reads, above); an internal error through a second mapping
+(refused by name, above); an internal error where a line's own lambda used the name the normalizer gave the item
+(the item is named afresh where the set's function is put in a line); an item's absent value read through an
+enumeration mapping raising, where legend-engine keeps nothing (the starred value is read through the same function
+as any line's).
 
 ## Piece C, not built: the set asked at the root
 
     Line.all()->graphFetch(#{Line{owner, item}}#)->serialize(...)
 
-The rows of the query are the items of every source object's list, each with its owner's values. Seven of
-legend-engine's tests ask this. What `main` has: a query whose rows are a list's own objects
+The rows of the query are the items of every source object's list, each with its owner's values. Three of
+legend-engine's model to model tests ask this, and the 18 "row explosion" tests of its mapping features ask it of a
+list of plain values (`description*: $src.description`). What `main` has: a query whose rows are a list's own objects
 (`SPerson.all().orders->graphFetch(...)`) and one whose rows are a value of both
 (`SPerson.all()->map(p | $p.orders->map(o | $p.first + ':' + $o.item))`). What is missing is the fetch of made objects
 over such rows.
@@ -96,5 +117,5 @@ piece here was, and a query over made objects that asks more than a fetch or col
 
 ## The trial
 
-The tag `trial-own2`, in this session's container only. On top of the earlier local work (the JSON column pieces and
+The tag `trial-own4`, in this session's container only. On top of the earlier local work (the JSON column pieces and
 the rule trial) and of the `^Class` commit that waits.

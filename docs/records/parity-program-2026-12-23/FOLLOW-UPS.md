@@ -554,8 +554,8 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
 Built, as a trial: an object of a list that reads the list's owner, fetched (`l: $src.orders->map(x|^O(n = $src.first
 + ':' + $x.item))`), and a set with starred lines read at a property of another set (`es: $src` beside `*E: Pure {
 ~src S owner: $src.first, item*: $src.orders.item }`), which the normalizer writes as that shape. The design draft:
-`docs/designs/2026-12-31-one-object-for-each-item-of-a-list.md`. Recorded: `worked-answers/owner-reads` and
-`worked-answers/starred-lines`. Each of these is refused by name:
+`docs/designs/2026-12-31-one-object-for-each-item-of-a-list.md`. Recorded: `worked-answers/owner-reads`,
+`worked-answers/starred-lines` and `worked-answers/owner-reads-more`. Each of these is refused by name:
 
 - **The set asked at the root** (`E.all()->graphFetch(…)`, and as columns), where no line gives it a source object:
   the design's piece C, and seven of legend-engine's tests with the eighteen of its mapping features' "row explosion".
@@ -571,6 +571,13 @@ Built, as a trial: an object of a list that reads the list's owner, fetched (`l:
   objects for property"), and answers where it has one.
 - **How many there are, and whether one is there** (`$t.es->size()`, `->isNotEmpty()` in a filter), with the made
   objects' own limit above.
+- **Such objects read through a second mapping, fetched** (the source class is itself mapped in Pure): a value an
+  earlier layer wrote is read through the next mapping as a function of its own object alone, and the owner it
+  reads is not carried there. As columns it answers.
+- **A value of the owner that is a question, fetched** (`n: $src.orders->size()`, `$src.firm->isEmpty()` beside the
+  item's values). As columns it answers.
+- **A line that reads the starred list again, as columns** (`all: $src.orders.item` beside `item*:
+  $src.orders.item`): the planner's fault k of section 1, refused for every query. Fetched, it answers.
 
 ### What is left of a JSON column's lists and their items (step 2d's third piece)
 
