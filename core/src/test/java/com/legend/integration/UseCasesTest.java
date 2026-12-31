@@ -4,10 +4,11 @@
 package com.legend.integration;
 
 import com.legend.exec.Sessions;
-import com.legend.integration.RecordedAnswers.Asked;
-import com.legend.integration.RecordedAnswers.Read;
 import com.legend.testing.LaneFloor;
 import com.legend.testing.Lean;
+import com.legend.testing.RecordedAnswers;
+import com.legend.testing.RecordedAnswers.Asked;
+import com.legend.testing.RecordedAnswers.Read;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -33,22 +34,20 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * {@code use-cases/} are {@link RecordedAnswers}'; {@code KNOWN.txt} lists every query whose answer is not the right
  * one, and a query leaves that list by being answered rightly.
  *
- * <p>A lane's floor names a query by its place in {@link #FILES}' order ({@code answers[#N]}), so a new query goes at
- * the end of the last file, or in a new file after it.
+ * <p>A lane's floor names a query by its place in the order of {@code FILES.txt} ({@code answers[#N]}), so a new
+ * query goes at the end of the last file, or in a new file after it.
  */
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class UseCasesTest {
 
-    static final List<String> FILES = List.of("sheet-model-to-model", "sheet-lists",
-            "sheet-model-to-model-dirty", "sheet-lists-dirty", "sheet-model-to-model-mixed", "reviews-777",
-            "reviews-780", "reviews-789", "reviews-790", "reviews-791");
+    private static final List<String> FILES = RecordedAnswers.files("use-cases");
 
     private static final Map<String, Read> READ = new LinkedHashMap<>();
     private static final Lean.Held HELD = new Lean.Held();
     private static String open;
     private static Sessions.Session session;
 
-    static Read read(String file) {
+    private static Read read(String file) {
         return READ.computeIfAbsent(file, f -> RecordedAnswers.parse("use-cases", f));
     }
 

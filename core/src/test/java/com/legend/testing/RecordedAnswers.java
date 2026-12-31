@@ -1,7 +1,7 @@
 // Copyright 2026 Legend Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-package com.legend.integration;
+package com.legend.testing;
 
 import com.legend.Compiler;
 import com.legend.base.Nullable;
@@ -29,13 +29,13 @@ import java.util.Objects;
  * {@code @@wrong <why>} after an answer says the answer recorded is known not to be the right one. The queries after
  * {@code @@from <file>} are asked of the models of that file.
  */
-final class RecordedAnswers {
+public final class RecordedAnswers {
 
     private RecordedAnswers() {}
 
     /** {@code from}: the file that has the model. {@code wrong}: why the answer is not the right one; null where it
      *  is, or is a refusal. */
-    record Asked(String file, String from, String model, String name, String runtime, Map<String, LocalDate> dates,
+    public record Asked(String file, String from, String model, String name, String runtime, Map<String, LocalDate> dates,
             String query, String answer, boolean inOrder, @Nullable String wrong) {
         @Override
         public String toString() {
@@ -43,9 +43,19 @@ final class RecordedAnswers {
         }
     }
 
-    record Read(Map<String, String> models, Map<String, Map<String, List<List<String>>>> seeds, List<Asked> asked) {}
+    public record Read(Map<String, String> models, Map<String, Map<String, List<List<String>>>> seeds, List<Asked> asked) {}
 
-    static Read parse(String folder, String file) {
+    /** The files of {@code folder}, in the order its {@code FILES.txt} lists them. */
+    public static List<String> files(String folder) {
+        try (InputStream in = RecordedAnswers.class.getResourceAsStream("/" + folder + "/FILES.txt")) {
+            return new String(Objects.requireNonNull(in, folder + "/FILES.txt").readAllBytes(), StandardCharsets.UTF_8)
+                    .lines().filter(l -> !l.isBlank()).toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    public static Read parse(String folder, String file) {
         Map<String, String> models = new LinkedHashMap<>();
         Map<String, Map<String, List<List<String>>>> seeds = new LinkedHashMap<>();
         List<Asked> asked = new ArrayList<>();
@@ -93,7 +103,7 @@ final class RecordedAnswers {
     }
 
     /** The tables of {@code model} made and filled in {@code session}. */
-    static void seed(Sessions.Session session, Read read, String model) {
+    public static void seed(Sessions.Session session, Read read, String model) {
         Map<String, List<List<String>>> rows = read.seeds().get(model);
         if (rows != null) {
             String text = read.models().get(model);

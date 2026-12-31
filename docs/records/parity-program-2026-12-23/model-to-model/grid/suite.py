@@ -2,7 +2,7 @@
 # core/src/test/resources/use-cases). It needs the ask tool (../ask/ask.sh: a build of this checkout's core).
 #
 #   suite.py file <name> <note> <questions.q>...   a file of the suite from question files, each model and question
-#                                                  once, with no answers yet; its name goes last in UseCasesTest.FILES
+#                                                  once, with no answers yet; its name goes last in FILES.txt
 #   suite.py sheets                                the five sheets' files, from what grid.py and lists.py wrote
 #   suite.py record <build>                        every file asked of <build> on DuckDB, H2 and SQLite, twice; the
 #                                                  answers, the lanes' floor lines and KNOWN.txt written from them
@@ -15,7 +15,6 @@ HERE = os.path.dirname(os.path.abspath(__file__)) + '/'
 REPO = subprocess.check_output(['git', '-C', HERE, 'rev-parse', '--show-toplevel'], text=True).strip() + '/'
 T = REPO + 'core/src/test/'
 U = T + 'resources/use-cases/'
-TEST = T + 'java/com/legend/integration/UseCasesTest.java'
 ASK = os.environ.get('ASK_SH', HERE + '../ask/ask.sh')
 SHEETS = [('sheet-model-to-model', 'grid.q', 'The model-to-model sheet: the ways a mapping fills a property, read every usual way.'),
           ('sheet-lists', 'lists.q', 'The lists sheet: the ways to write a list of an object, read every usual way.'),
@@ -27,28 +26,13 @@ SHEETS = [('sheet-model-to-model', 'grid.q', 'The model-to-model sheet: the ways
 
 
 def files():
-    src = io.open(TEST, encoding='utf-8').read()
-    a = src.index('FILES = List.of('); b = src.index(');', a)
-    return re.findall(r'"([a-z0-9-]+)"', src[a:b])
+    return io.open(U + 'FILES.txt', encoding='utf-8').read().split()
 
 
 def listed(name):
-    """<name> is in UseCasesTest.FILES, last if it was not there."""
-    names = files()
-    if name in names:
-        return
-    names.append(name)
-    lines = ['']
-    for part in ['"%s"' % n for n in names]:
-        add = (', ' if lines[-1] else '') + part
-        first = '    static final List<String> FILES = List.of(' if len(lines) == 1 else '            '
-        if len(first) + len(lines[-1]) + len(add) > 116:
-            lines[-1] += ','; lines.append(part)
-        else:
-            lines[-1] += add
-    src = io.open(TEST, encoding='utf-8').read()
-    a = src.index('FILES = List.of('); b = src.index(');', a)
-    io.open(TEST, 'w', encoding='utf-8').write(src[:a] + 'FILES = List.of(' + '\n            '.join(lines) + src[b:])
+    """<name> is in FILES.txt, last if it was not there."""
+    if name not in files():
+        io.open(U + 'FILES.txt', 'a', encoding='utf-8').write(name + '\n')
 
 
 def parse(path):
@@ -259,12 +243,12 @@ def plans(build):
     out = '/tmp/use-cases.plans.%d/' % os.getpid(); os.makedirs(out + 'res')
     os.symlink(U.rstrip('/'), out + 'res/use-cases')
     env = {k: v for k, v in os.environ.items() if k != 'JAVA_TOOL_OPTIONS'}
-    here = T + 'java/com/legend/integration/'
+    here = T + 'java/com/legend/'
     subprocess.check_call([jdk + '/javac', '-proc:none', '-nowarn', '-d', out + 'cls', '-cp', build_dir + ':' + jars,
-                           here + 'RecordedAnswers.java', here + 'UseCasesTest.java', here + 'UseCasesOnEveryDatabaseTest.java'], env=env)
+                           here + 'testing/RecordedAnswers.java', here + 'planner/UseCasesOnEveryDatabaseTest.java'], env=env)
     os.makedirs(U + 'plans', exist_ok=True)
     subprocess.check_call([jdk + '/java', '-Xmx1400m', '-cp', out + 'cls:' + out + 'res:' + build_dir + ':' + jars,
-                           'com.legend.integration.UseCasesOnEveryDatabaseTest', U + 'plans'], env=env)
+                           'com.legend.planner.UseCasesOnEveryDatabaseTest', U + 'plans'], env=env)
 
 
 if __name__ == '__main__':

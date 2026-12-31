@@ -61,11 +61,11 @@ before a reviewer finds it.
   answer says why), `refused` (lite says by name what it does not do) or `fails inside` (a database refused lite's
   statement). A test holds the list to the files. A query leaves it by being answered rightly; not fixing one is
   allowed, not knowing of one is not. A reviewer is given the list.
-- **`plans/<database>.txt`** (`UseCasesOnEveryDatabaseTest`): of the queries DuckDB answers, those each database that
-  no lane runs refuses to plan (Postgres, Databricks, Snowflake, BigQuery, MariaDB, MySQL, Trino, ClickHouse), by the
-  refusal. A change that takes a feature from a database adds a line there.
-- **Every query a review asks goes in**, in a new file after the last (`reviews-<pull request>-<round>`): a lane's
-  floor names a query by its place.
+- **`plans/<database>.txt`** (`UseCasesOnEveryDatabaseTest`, a planner test: it opens no database): of the queries
+  DuckDB answers, those each other database lite writes SQL for refuses to plan, by the refusal. A database with no
+  file refuses none. A change that takes a feature from a database adds a line there.
+- **Every query a review asks goes in**, in a new file after the last in `FILES.txt`
+  (`reviews-<pull request>-<round>`): a lane's floor names a query by its place.
 - **What it does not hold.** The order of rows: the test compares them sorted. The sheets are judged on the rows as
   DuckDB gives them, so a `wrong` there may be of the order alone. And **`LEFT-OUT.txt`** lists the queries a test
   cannot hold, which `suite.py record` keeps out: one whose answer changes from one run to the next, one whose rows a

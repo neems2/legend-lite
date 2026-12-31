@@ -1,15 +1,15 @@
 // Copyright 2026 Legend Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-package com.legend.integration;
+package com.legend.planner;
 
 import com.legend.Compiler;
 import com.legend.compiler.element.ModelContext;
 import com.legend.database.Databases;
-import com.legend.integration.RecordedAnswers.Asked;
 import com.legend.model.ConnectionDefinition.DatabaseType;
-import com.legend.testing.LaneFloor;
-import org.junit.jupiter.api.Assumptions;
+import com.legend.testing.RecordedAnswers;
+import com.legend.testing.RecordedAnswers.Asked;
+import com.legend.testing.RecordedAnswers.Read;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -20,32 +20,34 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Every query of the use cases that DuckDB answers, planned for each database lite writes SQL for and no lane runs.
- * {@code use-cases/plans/<database>.txt} holds the queries a database refuses: a file, the refusal, the queries. A
- * change that takes a feature from a database adds a line there.
+ * Every query of the use cases that the platform's database answers ({@code com.legend.integration.UseCasesTest}),
+ * planned for each other database lite writes SQL for. {@code use-cases/plans/<database>.txt} holds the queries a
+ * database refuses: a file, the refusal, the queries. A change that takes a feature from a database adds a line there.
  */
 class UseCasesOnEveryDatabaseTest {
 
-    private static final Set<DatabaseType> RUN_BY_A_LANE = Set.of(Databases.PLATFORM, DatabaseType.H2,
-            DatabaseType.SQLite);
+    private static final Map<String, Read> READ = new HashMap<>();
+
+    private static Read read(String file) {
+        return READ.computeIfAbsent(file, f -> RecordedAnswers.parse("use-cases", f));
+    }
 
     static Stream<DatabaseType> databases() {
-        return Databases.relational().stream().filter(t -> !RUN_BY_A_LANE.contains(t));
+        return Databases.relational().stream().filter(t -> t != Databases.PLATFORM);
     }
 
     @ParameterizedTest
     @MethodSource("databases")
     void refusesWhatIsRecorded(DatabaseType database) {
-        Assumptions.assumeTrue(LaneFloor.lane() == null, "a plan is the same on every lane");
         String recorded;
         try (InputStream in = getClass().getResourceAsStream("/use-cases/plans/" + database.name() + ".txt")) {
             recorded = in == null ? "" : new String(in.readAllBytes(), StandardCharsets.UTF_8);
@@ -53,17 +55,17 @@ class UseCasesOnEveryDatabaseTest {
             throw new UncheckedIOException(e);
         }
         assertEquals(recorded, refused(database), "use-cases/plans/" + database.name() + ".txt is what "
-                + database.name() + " refuses of the use cases DuckDB answers");
+                + database.name() + " refuses of the use cases that are answered");
     }
 
     /** The queries {@code database} refuses to plan, a line for each file and refusal. */
     static String refused(DatabaseType database) {
         Map<String, List<String>> refused = new TreeMap<>();
-        for (String file : UseCasesTest.FILES) {
+        for (String file : RecordedAnswers.files("use-cases")) {
             String open = null;
             ModelContext ctx = null;
             String broken = null;
-            for (Asked a : UseCasesTest.read(file).asked()) {
+            for (Asked a : read(file).asked()) {
                 if (a.answer().startsWith("!! ") && !a.answer().startsWith("!! DataError: ")) {
                     continue;
                 }
@@ -72,8 +74,8 @@ class UseCasesOnEveryDatabaseTest {
                     ctx = null;
                     broken = null;
                     try {
-                        ctx = Compiler.compileModel(UseCasesTest.read(a.from()).models().get(open)
-                                .replaceAll("type:\\s*DuckDB;", "type: " + database.name() + ";"));
+                        ctx = Compiler.compileModel(read(a.from()).models().get(open).replaceAll(
+                                "type:\\s*" + Databases.PLATFORM.name() + ";", "type: " + database.name() + ";"));
                     } catch (RuntimeException e) {
                         broken = said(e);
                     }
