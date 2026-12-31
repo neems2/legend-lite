@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 
 /** The properties a class's constraints read of an object, as a tree: {@code $this.lines->exists(l|$l.qty > 0)} reads
  *  {@code lines {qty}} (legend-engine's {@code scanProperties}). */
@@ -26,6 +27,28 @@ public final class ConstraintReads {
     private final TreeMap<String, ConstraintReads> children = new TreeMap<>();
     private final Set<String> dated = new TreeSet<>();
     private final TreeMap<String, Set<String>> readAs = new TreeMap<>();
+    private final boolean ofARecord;
+    private final Predicate<String> records;
+
+    public ConstraintReads() {
+        this(false, property -> false);
+    }
+
+    private ConstraintReads(boolean ofARecord, Predicate<String> records) {
+        this.ofARecord = ofARecord;
+        this.records = records;
+    }
+
+    /** The reads of a JSON record's object: what an arm of a {@code match} reads of the object it is handed is read of
+     *  it, and of the objects it holds, as its source shows them. A table's row is read without. */
+    public static ConstraintReads ofARecord() {
+        return new ConstraintReads(true, property -> true);
+    }
+
+    /** The reads of a table's row, whose properties that {@code records} tells of lead to JSON records. */
+    public static ConstraintReads ofARow(Predicate<String> records) {
+        return new ConstraintReads(false, records);
+    }
 
     public Map<String, ConstraintReads> children() {
         return children;
@@ -50,7 +73,7 @@ public final class ConstraintReads {
     }
 
     public ConstraintReads child(String property) {
-        return children.computeIfAbsent(property, k -> new ConstraintReads());
+        return children.computeIfAbsent(property, k -> records.test(k) ? ofARecord() : new ConstraintReads());
     }
 
     public ConstraintReads childOrNone(String property) {
@@ -152,17 +175,20 @@ public final class ConstraintReads {
             }
             case TypedMatchRuntime m -> {
                 List<ConstraintReads> matched = collect(m.input(), env);
-                m.dynamicArms().ifPresent(arms -> collect(arms, env));
-                List<ConstraintReads> passed = m.extra().map(x -> collect(x, env)).orElse(List.of());
-                Map<String, List<ConstraintReads>> inner = new HashMap<>(env);
-                m.extraParam().ifPresent(name -> inner.put(name, passed));
-                List<ConstraintReads> results = new ArrayList<>();
-                for (TypedMatchRuntime.Arm arm : m.arms()) {
-                    Map<String, List<ConstraintReads>> of = new HashMap<>(inner);
-                    of.put(arm.param(), matched);
-                    results.addAll(collect(arm.body(), of));
+                // of a table's row an arm is read as any other part: what it reads of its object is not asked for
+                if (matched.stream().anyMatch(o -> o.ofARecord)) {
+                    m.dynamicArms().ifPresent(arms -> collect(arms, env));
+                    List<ConstraintReads> passed = m.extra().map(x -> collect(x, env)).orElse(List.of());
+                    Map<String, List<ConstraintReads>> inner = new HashMap<>(env);
+                    m.extraParam().ifPresent(name -> inner.put(name, passed));
+                    List<ConstraintReads> results = new ArrayList<>();
+                    for (TypedMatchRuntime.Arm arm : m.arms()) {
+                        Map<String, List<ConstraintReads>> of = new HashMap<>(inner);
+                        of.put(arm.param(), matched);
+                        results.addAll(collect(arm.body(), of));
+                    }
+                    return Type.asClassType(m.info().type()) instanceof Type.ClassType ? results : List.of();
                 }
-                return Type.asClassType(m.info().type()) instanceof Type.ClassType ? results : List.of();
             }
             default -> {
             }

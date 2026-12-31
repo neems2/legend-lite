@@ -577,8 +577,8 @@ The step's own list is in the plan ("Step 5"). Found with its first piece:
   `checked-source-of-nested-classes`: **waits for the user's word**).
 - **Over tables a checked source shows the declared class's values,** as on `main`, and nothing of a subclass the
   mapping read the row as. What legend-engine shows there has to be asked before anything is built: the third
-  review's run of it lacked the model chain connection such a mapping needs. A declared class's value that only a
-  `match` arm reads is shown there, where `main` leaves it out: to be asked with it.
+  review's run of it lacked the model chain connection such a mapping needs. What only a `match` arm or a cast
+  reads of a row is not asked for there either, as on `main`.
 - **A checked fetch of a JSON record read as two classes that one class is under both of** is refused by name: which
   of the two nodes such a record shows is not asked of legend-engine yet. No test of legend-engine's has it. Over
   tables the fetch answers as on `main`.

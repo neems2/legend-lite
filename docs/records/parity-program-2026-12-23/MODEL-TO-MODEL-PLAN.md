@@ -360,11 +360,13 @@ class, which the first piece refused by name.
   second review; the rule above had been taken from sampled answers, none of them with two such classes. Register row
   `checked-source-of-nested-classes`: **waits for the user's word**, the recommendation is to keep lite's answer.
 - **How.** What a mapping's lines read of the source is now recorded with the class each property was read as
-  (`ConstraintReads`, which also reads a `match`'s arms). The source's tree gets a node for each class under the
-  record's own that added something (`SourceTrees.asked`): a node of the source, and no view of the class that a
-  query's tree asks. Only a JSON record that says its class shows it (`GraphEmission.readAs`): the fetch writes one
-  CASE over "the record is of this class", lowest class first, the node's values and its test the first piece's
-  (`JsonSourceFrame.as`). Of any other source the node shows nothing.
+  (`ConstraintReads`), and of a JSON record what a `match`'s arms read is read too. A record's source tree gets a
+  node for each class under the record's own that added something (`SourceTrees.asked`): a node of the source, and no
+  view of the class that a query's tree asks. The fetch writes one CASE over "the record is of this class", lowest
+  class first, the node's values and its test the first piece's (`GraphEmission.readAs`, `JsonSourceFrame.as`). The
+  choice of record or table is made once for each object, where the source's tree is built
+  (`SourceTrees.withSource`): a table's row is read as `main` reads it, without a `match`'s arms, and its tree has no
+  node of a class; a document in a column of the row is a record.
 - **Measured.** Legend-engine's model to model tests: 85 to 87 of 231, none lost. Of the ten tests it aimed at: 2 pass;
   4 (`sourceRoot::*_Checked`) answer as legend-engine's own runner does, and their expected answer is not JSON, a comma
   or a quote missing in legend-engine's test, so nothing judges them; 2 are the name alone below; 1 reads an object a
@@ -381,9 +383,8 @@ class, which the first piece refused by name.
   showing what the declared class holds, whatever the tables (a union's row, an inheritance's, one table).
   Legend-engine was not asked what a source shows there, so nothing is built before it is: two reviews found a table
   shape each that a source read as a subclass got wrong or refused (a property a join gives, a class and one under it
-  mapping a property to two columns). One thing differs from `main` there: a value of the declared class itself that
-  only a `match` arm reads (`l: Loc[1]|$l.coord`) is in the source, as one read outside a `match` is, since a
-  `match`'s arms are now read (`ConstraintReads`).
+  mapping a property to two columns), and a fifth found what was built around the nodes that were dropped late (an
+  empty object, a value only a `match` arm reads, a refusal for an unmapped object that only such an arm reads).
 
 **What is left of the step,** by legend-engine's tests (15, and 4 that nothing judges):
 
