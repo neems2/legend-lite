@@ -225,6 +225,7 @@ final class QuestionPlanner {
                     return value.withInfo(m.info());
                 }
                 return each.there() == null || Type.asClassType(value.info().type()) instanceof Type.ClassType
+                        || Multiplicity.Bounded.ONE.equals(m.source().info().multiplicity())
                         ? value : questions.whereThere(each.there(), value);
             }
         }

@@ -51,6 +51,45 @@ final class ExplodedJoin {
         this.flat = flat;
     }
 
+    /** A hop by a join that explodes a list: the join; what the table it lands on is; and, of the last hop of a line
+     *  that holds instances, the set those are of. */
+    record Hop(ExplodedJoin join, StoreRelation other, @Nullable Found<String> set) {
+    }
+
+    /** Each hop of {@code chain}, which starts at the table {@code from}, whose join explodes a list, found: nothing
+     *  where the condition the hop reads explodes none. Null where no join does. {@code property}: the one the chain
+     *  is a line of, for a gap's words. */
+    static @Nullable List<@Nullable Found<Hop>> hops(ResolvedSet.Chain chain, String from, @Nullable String property,
+            @Nullable ResolvedMapping md, LiftedViews views) {
+        int joins = chain.joins().size();
+        boolean any = false;
+        for (int at = 0; at < joins; at++) {
+            any |= explodes(chain.joins().get(at).on());
+        }
+        if (!any) {
+            return null;
+        }
+        List<@Nullable Found<Hop>> out = new ArrayList<>(joins);
+        Found<Landing.Place> before = null;
+        for (int at = 0; at < joins; at++) {
+            int hop = at;
+            String reached = before == null ? from : before.value() == null ? null : before.value().table();
+            Found<Landing.Place> place = before != null && before.failure() != null ? before : Found.of(() -> {
+                Landing landing = chain.landing(hop);
+                return landing == null ? Landing.byItsJoin(chain, hop, reached, property, md)
+                        : landing.place().found();
+            });
+            out.add(!explodes(chain.joins().get(at).on()) ? null : Found.of(() -> {
+                Landing.Place landed = place.found();
+                String db = chain.db(hop);
+                ExplodedJoin join = of(chain.written().get(hop).joinName(), landed.on(), db, views);
+                return join == null ? null : new Hop(join, views.relation(db, landed.table()), null);
+            }));
+            before = place;
+        }
+        return out;
+    }
+
     /** Whether {@code on} explodes a list. */
     static boolean explodes(RelationalOperation on) {
         for (RelationalOperation op : on.descendants()) {
@@ -63,7 +102,7 @@ final class ExplodedJoin {
 
     /** The join {@code name} of {@code db}, whose condition a hop reads as {@code on}; null where it explodes no
      *  list. */
-    static @Nullable ExplodedJoin of(String name, RelationalOperation on, String db, LiftedViews views) {
+    private static @Nullable ExplodedJoin of(String name, RelationalOperation on, String db, LiftedViews views) {
         Set<RelationalOperation.FunctionCall> found = new LinkedHashSet<>();
         lists(on, found);
         if (found.isEmpty()) {

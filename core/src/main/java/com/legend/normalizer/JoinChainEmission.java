@@ -171,8 +171,9 @@ final class JoinChainEmission {
                     : (emitNavigate && several == null && landing.ofItsClass() != null ? landing.ofItsClass()
                             : landing.place()).found();
             RelOpTranslator.PipelineView outside = RelOpTranslator.PipelineView.outside(md != null, p.names);
-            ExplodedJoin exploded = explodes ? ExplodedJoin.of(hop.joinName(), place.on(), hopDb, p.views) : null;
-            StoreRelation other = exploded == null ? null : p.views.relation(hopDb, place.table());
+            ExplodedJoin.Hop lists = explodes ? chain.exploding(i) : null;
+            ExplodedJoin exploded = lists == null ? null : lists.join();
+            StoreRelation other = lists == null ? null : lists.other();
             RelationalOperation joinCond = exploded == null ? place.on()
                     : exploded.on(prevTable, place.table(), Objects.requireNonNull(other));
             if (prevAlias == null) {
@@ -211,9 +212,8 @@ final class JoinChainEmission {
                 Joined same = new Joined(hop.joinName(), exploded.same(targetTable, Objects.requireNonNull(other)),
                         targetTable, through, targetTable, outside);
                 String target = Objects.requireNonNull(targetClassFqn);
-                String set = exploded.itsSet(target,
-                        pin == null || com.legend.model.SetId.isDefault(pin.setId(), target) ? null : pin.setId(),
-                        p.views.relation(hopDb, targetTable), Objects.requireNonNull(md), p.views);
+                String set = Objects.requireNonNull(Objects.requireNonNull(lists).set(),
+                        "the set of a line that holds instances").found();
                 p.make(new Hop(slot, target, set, same.on(), same.fromTable(), same.fromAlias(), targetTable, hopDb,
                         place.view()), () -> p.b.instances(p.rows(), slot, target, rows(p, hopDb, place), through,
                                 (row, found) -> same.on(p.b, row, found), set));

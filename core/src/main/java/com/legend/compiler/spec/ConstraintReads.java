@@ -75,7 +75,8 @@ public final class ConstraintReads {
         children.forEach((name, below) -> {
             ConstraintReads at = out;
             List<String> path = steps.apply(name);
-            if (!readAs(name).isEmpty()) {
+            // a name of no step is the object's own: what is read below it is read of the object
+            if (!path.isEmpty() && !readAs(name).isEmpty()) {
                 out.readAs.computeIfAbsent(path.get(0), n -> new TreeSet<>()).addAll(readAs(name));
             }
             for (int i = 0; i < path.size(); i++) {

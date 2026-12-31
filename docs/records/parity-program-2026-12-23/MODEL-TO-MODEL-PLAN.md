@@ -58,8 +58,8 @@ into the same query over its source, and the ordinary planner answers it.
    wrong or refused are in `FOLLOW-UPS.md`.
 2. **Land `^Class` if it has not merged** (pull request #777, of `claude/sleepy-cray-7wgmr2`), then subtypes' first
    piece (the pull request of `claude/optimistic-clarke-4jpkaz`, stacked on it: it lands after #777 has, with a merge of
-   `main` and a review of its whole diff; its register row `json-record-class-read-where-asked` waits for the user's
-   word).
+   `main` and a review of its whole diff; its register rows `json-record-class-read-where-asked` and
+   `checked-source-of-nested-classes` wait for the user's word).
 3. **Then the pieces of "The order", one at a time,** each from the latest `main` and each a small pull request (the user,
    2026-12-30: the big pieces first, no edge cases before them). Before any code, ask `main` around the piece; where a
    step's numbers come from an old trial (steps 4 and 5: 560 commits behind `main`), make a fresh trial first. Before its
@@ -352,6 +352,13 @@ class, which the first piece refused by name.
   record's own class holds, of every record, though the mapping read it through a cast; what a class under it adds, of
   a record of the class the mapping read it as. `$src->cast(@Lane).street` shows the street of a Lane, and not of a
   plain Street.
+- **A record read as a class and as one under it** (a `Lane` is a `Street`; `match([l: Lane[1]|$l.lane, s:
+  Street[1]|$s.street, …])`): lite's source shows every value read of the record, `lane` and `street`. Legend-engine's
+  shows what was read as one of the two classes, the first by the classes' names that the record is of: it sorts the
+  source's subclass nodes by name and writes the first that fits (`graphExtension.pure`, `sortTree`; `serialize.pure`,
+  `treeSerialiseMethods`). So it leaves out a value the mapping used, and renaming a class changes it. Found by the
+  second review; the rule above had been taken from sampled answers, none of them with two such classes. Register row
+  `checked-source-of-nested-classes`: **waits for the user's word**, the recommendation is to keep lite's answer.
 - **How.** What a mapping's lines read of the source is now recorded with the class each property was read as
   (`ConstraintReads`, which also reads a `match`'s arms). The source's tree gets a node for each class under the
   record's own that added something (`SourceTrees.asked`), and the fetch writes such a node as it writes one a query's
@@ -360,7 +367,7 @@ class, which the first piece refused by name.
 - **Measured.** Legend-engine's model to model tests: 85 to 87 of 231, none lost. Of the ten tests it aimed at: 2 pass;
   4 (`sourceRoot::*_Checked`) answer as legend-engine's own runner does, and their expected answer is not JSON, a comma
   or a quote missing in legend-engine's test, so nothing judges them; 2 are the name alone below; 1 reads an object a
-  subclass holds; 1 is a `match` that gives a list. 49 questions recorded, 46 answered on DuckDB.
+  subclass holds; 1 is a `match` that gives a list. 54 questions recorded, 51 answered on DuckDB.
 - **It replaces the first piece's refusal,** which the first piece's review found too narrow: it looked for the
   question in the fetched lines alone, so a query's filter, a rule of the class, or the set of a nested object that
   asked the class got a source without the subclass's values. Nothing is refused for it now: whatever reads a
@@ -422,12 +429,15 @@ it is read as columns.
   and that set reads what the object was given; nothing is built, the database works out its values. One function reads
   a line as "for each of some objects, an object made of it" (`SourceQueries.madeIn`), and one branch of the fetch's
   tree builder writes it (`SourceTrees.made`).
-- **Measured:** 116 recorded questions (`worked-answers/mapped-made`: 30 ways, from JSON and from tables, fetched and
-  as columns): `main` refused 102, 13 are refused now, each by name, and no answer `main` gave moved. Four recorded
-  refusals elsewhere turned into right answers. Legend-engine's own tests: 75 to 76, none lost.
+- **Measured:** 188 recorded questions (`worked-answers/mapped-made`: 48 ways, from JSON and from tables, fetched and
+  as columns): `main` refused or failed 146, and 37 are refused now, each by name but the 4 whose mapping does not
+  compile, as in Pure. 14 answers that `main` got wrong with no object made (a value for an object that is not there)
+  are Pure's now; 2 it gave once a row, wrongly, are refused. Four recorded refusals elsewhere turned into right
+  answers. Legend-engine's own tests: 75 to 76, none lost.
 - **Left of it, each tried before it is built:** fetched, an object made only for some rows of a table (from JSON it
-  answers); a list of made objects written out; one for each of a list whose values also read the list's owner. A
-  checked fetch of a made object waits for the rules (row 7 of the order).
+  answers); a list of made objects written out; one for each of a list whose values also read the list's owner; one
+  for each of a list of values that are no objects. A checked fetch of a made object waits for the rules (row 7 of
+  the order).
 - **The right answer was known,** and legend-engine does not have it. 19 ways to make an object in a line were asked of
   legend-pure, legend-engine and lite (`model-to-model/step-8/ANSWERS.md`, 2026-12-29, with 23 other shapes): Pure answers 17 and
   refuses 2 when the mapping is compiled; legend-engine has 10 right, gives a wrong value with no error for 4 (a value inside the
@@ -476,8 +486,9 @@ What the rewrite cannot say yet falls to the old composition: `SourceQueries.Not
    object of a class that no set maps handed on as it was made; and legend-engine's wrong values are fixed, "Yes we should
    fix wrong answers like #2". The page: `docs/designs/2026-12-30-an-object-made-in-a-line.md`.)*
 2. Step 4's design page. 3. Step 5: the register row `json-record-class-read-where-asked` (a name alone that two
-   classes share is refused only where the query asks the object's class; the recommendation is to keep it). Its other
-   question is closed: a `"@type"` that names nothing usable is read as legend-engine reads it, in every edition.
+   classes share is refused only where the query asks the object's class; the recommendation is to keep it), and the
+   row `checked-source-of-nested-classes` (a checked source shows every value read of a record that is read as a class
+   and as one under it; the recommendation is to keep it). Its other question is closed: a `"@type"` that names nothing usable is read as legend-engine reads it, in every edition.
 4. Step 7: the one old answer that changes with `!=` (`ResolveTemporalContextTest.liftedFilterUnderNotEqualExcludesUnmatchedParents`).
 5. After the plan: should a sum and a joined text of nothing be `0` and `''` over tables too, as Pure has them?
 
