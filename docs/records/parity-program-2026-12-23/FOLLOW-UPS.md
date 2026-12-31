@@ -514,8 +514,6 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
 - **A list of made objects written out, fetched:** `l: [^O(n = $src.first), ^O(n = $src.last)]`. Read as columns it
   answers one row with the list in a cell (`[1, [Ann, Lee]]`), on `main` too, where a list of a class's objects gives a
   row for each: to be looked at with it.
-- **One for each of a list, from values of the list's owner too, fetched:** `l: $src.orders->map(x|^O(n = $src.first +
-  ':' + $x.item))`. As columns it answers. A list's node reads the list's objects alone.
 - **One for each of a list of values that are no objects, fetched:** `l: $src.orders.item->map(i|^O(n = $i))`. As
   columns it answers a row for each. A fetch writes a list of such values as they are, so a graph of objects made of
   them has no rows to be read off yet.
@@ -543,6 +541,29 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   f|$o.item) == 'pen')`, with `firm` `[0..1]`. Refused: that the firm is there cannot be read from inside the list's
   filter yet. `main` answered it, keeping an order whose owner has no firm. With `firm` `[1]` it answers.
 - **A checked fetch of a made object:** its rules, with the rules' own piece.
+
+### What is left of one object for each item of a list (step 4, its first part)
+
+Built, as a trial: an object of a list that reads the list's owner, fetched (`l: $src.orders->map(x|^O(n = $src.first
++ ':' + $x.item))`), and a set with starred lines read at a property of another set (`es: $src` beside `*E: Pure {
+~src S owner: $src.first, item*: $src.orders.item }`), which the normalizer writes as that shape. The design draft:
+`docs/designs/2026-12-31-one-object-for-each-item-of-a-list.md`. Recorded: `worked-answers/owner-reads` and
+`worked-answers/starred-lines`. Each of these is refused by name:
+
+- **The set asked at the root** (`E.all()->graphFetch(…)`, and as columns), where no line gives it a source object:
+  the design's piece C, and seven of legend-engine's tests with the eighteen of its mapping features' "row explosion".
+  Legend-engine answers an object for each item, none for a source with no items.
+- **A starred line that is no path of properties through one list:** a list written out (`side*: [$src.a, $src.b]`), a
+  filtered list, two lists (`a*: $src.orders.item, b*: $src.tags`), a list of each item of a list. Legend-engine works
+  each line out as a list, pairs them by their place and raises where their sizes differ ("Explode properties do not
+  have the same size"); a list over tables has no place to pair by. Four of legend-engine's tests.
+- **Such a set with a `~filter`, or among the sets of a union.**
+- **An object of another set that each made object holds** (`firm: $src.firm` beside the starred lines), fetched; as
+  columns, with a message that does not name it ("auto-map mapper body node TypedNewInstanceCast is not inlinable").
+- **A property of at most one, given such a set.** Legend-engine raises where a source has two items ("Found multiple
+  objects for property"), and answers where it has one.
+- **How many there are, and whether one is there** (`$t.es->size()`, `->isNotEmpty()` in a filter), with the made
+  objects' own limit above.
 
 ### What is left of a JSON column's lists and their items (step 2d's third piece)
 

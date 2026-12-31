@@ -26,11 +26,12 @@ second: "M2M explosion 'item*' is a roadmap feature".
 A list inside a fetch is already asked as a question of its own, a subquery, and the values it needs of the row
 around it are handed in as its places (`resolver/Questions`, on `main`). The values of the list's objects were not
 opened that way; now they are, tree and all, to any depth. Nothing else changes: no new kind of node, nothing in the
-lowering, and the SQL is one statement that reads the owner's column inside the list's subquery:
+lowering, and the SQL is one statement that reads the owner's column inside the list's subquery (the two mappings
+above, over tables, as lite writes them on DuckDB):
 
-    SELECT ..., (SELECT coalesce(json_group_array(json_object(
-                     'n', concat(t0.FI, ':', t1.ITEM), 'q', t1.QTY + t0.ID)), '[]')
-                 FROM ORD AS t1 WHERE t0.ID = t1.PID) ...
+    SELECT CAST(json_object('k', t0.ID, 'lines',
+               (SELECT coalesce(json_group_array(json_object('owner', t0.FI, 'item', t1.ITEM)), '[]')
+                FROM ORD AS t1 WHERE t0.ID = t1.PID)) AS VARCHAR) AS result
     FROM PE AS t0
 
 About 115 lines in the resolver. 20 ways were asked from JSON and from tables and compared with Pure's own answers
