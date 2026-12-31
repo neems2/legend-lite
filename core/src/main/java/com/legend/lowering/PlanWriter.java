@@ -50,8 +50,54 @@ final class PlanWriter {
 
     /** {@code plan} as a select giving the columns of {@code asked}, the query's own type. */
     static SqlSelect write(Lowerer lowerer, Plan plan) {
+        if (plan.uncut != null) {
+            SqlSelect uncut = whereItRaises(lowerer, plan.uncut);
+            if (uncut != null) {
+                return uncut;
+            }
+        }
         PlanWriter writer = new PlanWriter(lowerer, plan);
         return writer.finished(writer.listed(writer.rowsOf(plan.steps)));
+    }
+
+    /**
+     * The statement of {@code uncut}, where a value its cut plan computes for fewer rows can raise; else null, with
+     * the lowerer as it was. The plan before the cut is the one written first, so the statement a pass leaves as it
+     * was is written once.
+     */
+    private static @com.legend.base.Nullable SqlSelect whereItRaises(Lowerer lowerer, Plan uncut) {
+        Lowerer.Names start = lowerer.names();
+        PlanWriter writer = new PlanWriter(lowerer, uncut);
+        SqlSelect rows = writer.rowsOf(uncut.steps);
+        if (!writer.raisesNothing(rows)) {
+            return writer.finished(writer.listed(rows));
+        }
+        lowerer.back(start);
+        return null;
+    }
+
+    /** Whether no join's condition of {@code rows} and no value the plan's steps made can raise: what a plan that
+     *  cuts the table's rows first would compute for fewer rows than this plan does. */
+    private boolean raisesNothing(SqlSelect rows) {
+        for (SqlSource from = rows.from(); from instanceof SqlSource.Join join; from = join.left()) {
+            if (join.on() != null && !raisesNothing(join.on())) {
+                return false;
+            }
+        }
+        for (Plan.Step step : plan.steps) {
+            if (step instanceof Plan.Compute made) {
+                for (int column : made.makes) {
+                    if (!raisesNothing(placed[column])) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean raisesNothing(SqlExpr value) {
+        return SqlExpr.raisesNothing(value) && !LetBinding.canRaise(value);
     }
 
     /** {@code plan}, whose rows are those of several queries put together and nothing over them, as the statement's

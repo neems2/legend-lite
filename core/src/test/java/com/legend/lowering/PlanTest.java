@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class PlanTest {
 
-    private static final String MODEL = """
+    static final String MODEL = """
             ###Relational
             Database test::DB
             (
@@ -44,11 +44,11 @@ class PlanTest {
             )
             """;
 
-    private static final String PERSON = "#>{test::DB.T_PERSON}#";
-    private static final String FIRM = "#>{test::DB.T_FIRM}#";
-    private static final String CITY = "#>{test::DB.T_CITY}#";
+    static final String PERSON = "#>{test::DB.T_PERSON}#";
+    static final String FIRM = "#>{test::DB.T_FIRM}#";
+    static final String CITY = "#>{test::DB.T_CITY}#";
     /** A person's firm beside them, its columns under {@code f_}. */
-    private static final String EMPLOYED = "->join(" + FIRM + ", JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME}, 'f_')";
+    static final String EMPLOYED = "->join(" + FIRM + ", JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME}, 'f_')";
     /** A firm with its city beside it, the city's columns under {@code c_}. */
     private static final String PLACED = FIRM + "->join(" + CITY + ", JoinKind.LEFT, {f, c|$f.CITY == $c.C_NAME}, 'c_')";
 
@@ -57,11 +57,11 @@ class PlanTest {
     private static final String CITIES = CITY + "->project(~[name: c|$c.C_NAME, place: c|$c.COUNTRY])";
     private static final String PLACES = FIRMS + "->concatenate(" + CITIES + ")";
 
-    private static TypedSpec typed(String query) {
+    static TypedSpec typed(String query) {
         return Compiler.query(Compiler.compileModel(MODEL), query).expression();
     }
 
-    private static Lowerer lowerer() {
+    static Lowerer lowerer() {
         return new Lowerer(PlatformRegistrations.catalogTable());
     }
 

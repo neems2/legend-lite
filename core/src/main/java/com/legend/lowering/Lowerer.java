@@ -870,15 +870,21 @@ public final class Lowerer {
         // a statement that shares a relation is the fold rules' to write, and no plan is made of it: the relation
         // is one node however often it is read, and a plan of each read is a plan of the node again
         Plan plan = shared.isEmpty() ? Plan.of(this, root) : null;
+        Plan tuned = plan == null ? null : plan.tuned();
         if (plan == null || !BothRoads.COMPARED) {
-            return statement(root, plan, shares, shared);
+            return statement(root, tuned, shares, shared);
         }
         Names start = names();
         SqlQuery planned = statement(root, plan, shares, shared);
         Names end = names();
         back(start);
         BothRoads.same(planned, statement(root, null, shares, shared), end.equals(names()));
-        return planned;
+        if (tuned == plan) {
+            return planned;
+        }
+        // the fold rules write the query as it is said, and so are compared with the plan as it was made
+        back(start);
+        return statement(root, tuned, shares, shared);
     }
 
     /** {@code root} as its statement, tidied by the passes over a whole statement: its rows written from
@@ -1245,16 +1251,16 @@ public final class Lowerer {
     }
 
     /** The names a statement's writing takes and notes, to write the statement again from where it started. */
-    private record Names(int alias, int tds, Map<String, List<String>> keys, Map<String, SqlQuery> swapped,
+    record Names(int alias, int tds, Map<String, List<String>> keys, Map<String, SqlQuery> swapped,
             java.util.Set<String> tied) {
     }
 
-    private Names names() {
+    Names names() {
         return new Names(aliasCounter, tdsCounter, new HashMap<>(tableKeys), new HashMap<>(swappedScans),
                 new java.util.HashSet<>(tied));
     }
 
-    private void back(Names to) {
+    void back(Names to) {
         aliasCounter = to.alias();
         tdsCounter = to.tds();
         tableKeys.clear();
