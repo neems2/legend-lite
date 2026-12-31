@@ -325,13 +325,14 @@ public final class PlanMaker {
             if (!places.contains(i)) {
                 continue;
             }
-            List<TypedSpec> meant = unders.stream().map(under -> under.<TypedSpec>map(from -> from.withSource(value,
-                    value.info())).orElse(value)).distinct().toList();
-            if (meant.size() != 1) {
+            java.util.function.Function<Optional<TypedFrom>, TypedSpec> meant = under -> under.<TypedSpec>map(
+                    from -> from.withSource(value, value.info())).orElse(value);
+            TypedSpec one = meant.apply(unders.get(0));
+            if (!unders.stream().allMatch(under -> one.equals(meant.apply(under)))) {
                 throw new NotImplementedException("the relation let " + let.name() + ", kept on " + database
                         + ", is read under more than one from(): a kept let's statement is one");
             }
-            planned.put(i, meant.get(0));
+            planned.put(i, one);
         }
         return planned;
     }
