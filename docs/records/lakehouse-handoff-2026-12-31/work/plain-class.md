@@ -39,6 +39,8 @@ So the ordinary thing, a team's product over its own class, adds old and new row
 ## What is to be done
 
 - Read in the pinned sources what legend-engine gives here. If it gives every version, this is a deliberate difference: a register row.
+- Two things that were not asked, for that page to say: which editions change, and what a class with no dates gives when it is made from a dated class.
+  Today that is every version (`SourceQueries.everyVersion`).
 - One page in `docs/designs/` with the above, and the owner's words on that page. It also amends
   `docs/designs/2026-12-26-any-query-as-a-view-or-a-product.md`, which leaves the question open under "What it will not do".
 - Build it on DuckDB, Postgres and Snowflake, with a list of the answers that change, and a new step in the story: a class with no dates.

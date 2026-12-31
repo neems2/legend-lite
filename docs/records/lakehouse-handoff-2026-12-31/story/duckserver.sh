@@ -1,9 +1,10 @@
 #!/bin/bash
 # The rights between teams on lite's own DuckDB server, with three people who sign in to it (duckserver.py): about a minute.
-#   duckserver.sh <a checkout of the repository> <a folder that holds legend_lite>
+#   duckserver.sh <a checkout of the repository> <the package that play.sh was given>
 # It plays the desk's week on a DuckDB file (play.sh has made the Python environment), keeps the file, starts the server on it with Bazel, asks, and stops it.
-set -u; here=$(cd "$(dirname "$0")" && pwd); at=$(cd "${1:?a checkout}" && pwd); export PACKAGE=$(cd "${2:?the package}" && pwd)
-W=${STORY_WORK:-/tmp/legend-lite-story}; py=$W/venv/bin/python; port=${WAREHOUSE_PORT:-18765}; [ -x "$py" ] || { echo "run play.sh first: it makes $py"; exit 2; }
+set -u; here=$(cd "$(dirname "$0")" && pwd); at=$(cd "${1:?a checkout}" && pwd); from=${2:?the package}; W=${STORY_WORK:-/tmp/legend-lite-story}
+case $from in *.zip|*.whl) from=$W/pkg-$(sha256sum "$from" | cut -c1-12) ;; esac   # where play.sh unpacked it
+export PACKAGE=$(cd "$from" && pwd); py=$W/venv/bin/python; port=${WAREHOUSE_PORT:-18765}; [ -x "$py" ] || { echo "run play.sh first: it makes $py"; exit 2; }
 export STORY_WORK=$W/duckserver PYTHONDONTWRITEBYTECODE=1; mkdir -p "$STORY_WORK/data"; cd "$here"
 KEEP=1 ON=duckdb env -u PYTHONPATH "$py" -W ignore s9.py > "$STORY_WORK/week.txt" 2>&1; mv "$STORY_WORK/files/week.duckdb" "$STORY_WORK/data/lake.duckdb" || exit 2
 people=(--user platform:p1 --user risk_bob:p2 --user fin_cat:p3 --user risk_load:p4 --owner platform)

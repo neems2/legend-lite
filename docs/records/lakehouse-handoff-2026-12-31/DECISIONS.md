@@ -101,7 +101,7 @@ Until they are updated, eight tests of this step stay red, and with them every s
 | Stereotypes on an access point, `positions <<p.s>> ('...'): LH(...)` | Refused | Carried | The four facts are written so, and legend-studio's own access point has the field |
 | The words for a wrong request to the API | Name its keys | Name `dependencies` among them | |
 
-Two register rows are new, both for the owner's word: `published-access-point` (how a product is spelled without its logic: Legend has no form for it) and `other-teams-elements` (what a project may use of one it depends on; in Legend it may use everything).
+Two register rows are new. `published-access-point` is for the owner's word: how a product is spelled without its logic, for which Legend has no form. `other-teams-elements` records what you signed on 29 December: what a project may use of one it depends on, where Legend lets it use everything.
 
 ## Step 6 (#782): which day is it, and may I start
 
