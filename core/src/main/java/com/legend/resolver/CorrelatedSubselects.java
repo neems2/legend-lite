@@ -2401,7 +2401,8 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
     /** Refuses what {@code n} asks of the one item of a held list that {@code at} takes by its place, but a plain
      *  value of the item's own: that one is read of the list where it is read, and Pure's {@code at} raises there past
      *  the end. What the item holds in its turn would be rows of their own, worked out for every record, and whether
-     *  the item is there would ask no value of it. */
+     *  the item is there would ask no value of it. A list read of each object of another list is one list to Pure,
+     *  and its items are found here an object at a time: an item of it is refused too. */
     private void onlyValuesOfAnItem(TypedSpec n, StoreResolver.Context context, Function<String, String> mappingOf) {
         if (through(n) != n) {
             return;
@@ -2409,13 +2410,19 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
         for (TypedSpec asked : n.children()) {
             if (through(asked) instanceof TypedNativeCall at && Anchors.isStaticAt(at)
                     && led(at.args().get(0)) instanceof Type.ClassType rows
-                    && castTarget(context, mappingOf, rows) == null
-                    && !(n instanceof TypedPropertyAccess read && read.source() == asked
-                            && Type.asClassType(read.info().type()) == null)) {
-                throw new NotImplementedException(com.legend.error.CatalogFeature.BINDING, "the item at place "
-                        + ((com.legend.compiler.spec.typed.TypedCInteger) at.args().get(1)).value() + " of a list of '"
-                        + rows.fqn() + "' that a record holds is read for a plain value of its own: any other use of"
-                        + " it is not supported yet");
+                    && castTarget(context, mappingOf, rows) == null) {
+                String item = "the item at place " + ((com.legend.compiler.spec.typed.TypedCInteger) at.args().get(1))
+                        .value() + " of a list of '" + rows.fqn() + "' that a record holds";
+                if (through(at.args().get(0)) instanceof TypedPropertyAccess list
+                        && list.source().info().multiplicity().isMany()) {
+                    throw new NotImplementedException(com.legend.error.CatalogFeature.BINDING, item
+                            + ", where the list is read of each object of another list, is not supported yet");
+                }
+                if (!(n instanceof TypedPropertyAccess read && read.source() == asked
+                        && Type.asClassType(read.info().type()) == null)) {
+                    throw new NotImplementedException(com.legend.error.CatalogFeature.BINDING, item
+                            + " is read for a plain value of its own: any other use of it is not supported yet");
+                }
             }
         }
     }
