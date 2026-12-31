@@ -370,8 +370,8 @@ public sealed interface SqlSource {
     record Join(SqlSource left, SqlSource right, Kind kind,
             @com.legend.base.Nullable SqlExpr on, List<OutputCol> outputs) implements SqlSource {
 
-        /** A join over {@code left} and {@code right}; its delivered columns are computed here, once
-         *  ({@link #delivered}). The five-argument form is the record's own, which a record cannot hide: its
+        /** A join over {@code left} and {@code right}; its delivered columns are {@link #delivered}'s. The
+         *  five-argument form is the record's own, which a record cannot hide: its
          *  {@code outputs} must be {@code delivered(left, right, kind)}, and no caller passes a list of its own. */
         public Join(SqlSource left, SqlSource right, Kind kind, @com.legend.base.Nullable SqlExpr on) {
             this(left, right, kind, on, delivered(left, right, kind));
@@ -436,13 +436,106 @@ public sealed interface SqlSource {
          * star expansion, wraps) spends the fact instead of running a
          * repair pass — the old Fold.padJoinOutputs is deleted. */
         private static List<OutputCol> delivered(SqlSource left, SqlSource right, Kind kind) {
-            // ONCE, when the join is made, and {@link #outputs} answers the list (2026-10-15): until then every
-            // reader had the list built again, both sides down to the leaves, so a chain of N joins built N levels
-            // at each column lookup -- the tenth line's 250-join report planned in 27-40 s
-            List<OutputCol> all = new ArrayList<>();
-            side(left.outputs(), kind.padsLeft(), all);
-            side(right.outputs(), kind.padsRight(), all);
-            return List.copyOf(all);
+            return new Delivered(left, right, kind);
+        }
+
+        /**
+         * A join's delivered columns, listed when they are first read. A row of joins is one join made over another,
+         * and of those only the joins something reads the columns of list them: listed as each join is made, the
+         * columns of a row of n joins were copied n times over. The list is worked out from the sides alone, so a
+         * second reader that races the first works out the same one.
+         */
+        private static final class Delivered extends java.util.AbstractList<OutputCol> implements java.util.RandomAccess {
+            private final SqlSource left;
+            private final SqlSource right;
+            private final Kind kind;
+            private final int size;
+            private @com.legend.base.Nullable List<OutputCol> listed;
+
+            Delivered(SqlSource left, SqlSource right, Kind kind) {
+                this.left = left;
+                this.right = right;
+                this.kind = kind;
+                this.size = left.outputs().size() + right.outputs().size();
+            }
+
+            @Override
+            public int size() {
+                return size;
+            }
+
+            @Override
+            public OutputCol get(int i) {
+                return listed().get(i);
+            }
+
+            @Override
+            public java.util.Iterator<OutputCol> iterator() {
+                return listed().iterator();
+            }
+
+            @Override
+            public java.util.ListIterator<OutputCol> listIterator(int index) {
+                return listed().listIterator(index);
+            }
+
+            @Override
+            public java.util.Spliterator<OutputCol> spliterator() {
+                return listed().spliterator();
+            }
+
+            @Override
+            public void forEach(java.util.function.Consumer<? super OutputCol> action) {
+                listed().forEach(action);
+            }
+
+            @Override
+            public int indexOf(Object o) {
+                return listed().indexOf(o);
+            }
+
+            @Override
+            public Object[] toArray() {
+                return listed().toArray();
+            }
+
+            @Override
+            public List<OutputCol> subList(int from, int to) {
+                return listed().subList(from, to);
+            }
+
+            private List<OutputCol> listed() {
+                List<OutputCol> all = listed;
+                if (all == null) {
+                    List<OutputCol> out = new ArrayList<>(size);
+                    into(left, kind.padsLeft(), out);
+                    into(right, kind.padsRight(), out);
+                    all = List.copyOf(out);
+                    listed = all;
+                }
+                return all;
+            }
+
+            /** {@code source}'s columns into {@code out}, each one that may be absent where {@code padded}. The joins
+             *  under it that have not listed theirs are read through, in a loop down their left sides, where a row of
+             *  joins is deep. */
+            private static void into(SqlSource source, boolean padded, List<OutputCol> out) {
+                List<Delivered> row = new ArrayList<>();
+                java.util.BitSet paddedAbove = new java.util.BitSet();
+                SqlSource s = source;
+                boolean pad = padded;
+                while (s instanceof Join j && j.outputs() instanceof Delivered d && d.listed == null) {
+                    paddedAbove.set(row.size(), pad);
+                    row.add(d);
+                    pad = pad || d.kind.padsLeft();
+                    s = d.left;
+                }
+                side(s.outputs(), pad, out);
+                for (int i = row.size() - 1; i >= 0; i--) {
+                    Delivered d = row.get(i);
+                    into(d.right, paddedAbove.get(i) || d.kind.padsRight(), out);
+                }
+            }
         }
 
         private static void side(List<OutputCol> outs, boolean padded,
