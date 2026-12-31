@@ -147,11 +147,83 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
   second in words that name no feature.
 - Refused, over the class of the tables too: a fetch of what a step leads to whose tree goes on through a join
   (`S.all().ws->graphFetch(#{W{lab,zs{zz}}}#)`), so a line of two steps (`ws: $src.next.ws`) whose objects are fetched with such a list.
-- Refused, and step 3's, with the checked fetches: a checked fetch of the object itself (`view: $src`), or of an embedded one, whose
+- Refused, and left of step 3: a checked fetch of the object itself (`view: $src`), or of an embedded one, whose
   class has constraints, and of a list of one (`views: $src`) with constraints below it. legend-engine reports them, the path of a list's with
   its index, 0. The place is `GraphEmission.ofTheRow`; `CheckedDefectsToLists.prefixed` writes no index but a path's last.
 - A computed property of a class over tables that gives a list (`$this.tags->map(…)`): refused; with `first()`, `sort()` or
   `distinct()` an internal error; `$this.pets.pn` a raw database error. Over a class mapped in Pure the same lines answer.
+
+**A checked fetch.** Left of step 3 (2026-12-30):
+
+- **The source's own rules are not read or worked out:** its `defects` are empty, where legend-engine lists its class's
+  broken rules, and it holds nothing that only those rules read (register: `checked-source-rules-not-worked-out`; the
+  user, 2026-12-30: "Yes"). Six of legend-engine's tests wait. Switched on after the two fixes below, each a piece of the
+  plan's order. When they are, a rule that reads what the source's mapping leaves out, or that lite cannot read, must not
+  fail the fetch (the third review of pull request 766: read without being worked out, such a rule failed fetches that
+  `main` answers; `mapped-checked`, `unmappedT`), and one that reads a value behind a join to many must not give an
+  object once for each row (the fourth review; `manyruleT`). Two tests that pass while the rules are not read have a
+  source's rule that calls `isDistinct` and `isEqual` by a tree, step 6's. `SourceIsNotCheckedTest` goes with the switch:
+  it holds that a source's rules change nothing.
+- **A raw database error on H2, `main`'s, not met in a fetch any more:** a column of a relation that the statement
+  reads twice, bound at its head (`WITH __let0 AS (…)`), is read there without its quotes where the relation is a
+  connection's records, and H2 does not find it (`Column "t1.U_FRAME_ORD__" not found`). A cut fetch reached it, for an
+  object written over its owner's row counted as a second read of the rows (`me: $src` on `main`; every source of a
+  checked fetch, the fifth review of pull request 766): it is no read now (`SharedRelations`; `mapped-checked`, `cut`,
+  `rest`, `plaincut`). Records that a statement really reads twice still would; the one join the review tried did not.
+- **Fails the fetch, where legend-engine writes a defect:** a rule that raises (a division by zero, a `toOne()` of none or
+  of several). Legend-engine catches it and writes "Unable to evaluate constraint [id]: " with the error's message, or
+  "data not available - check your mappings" for a value that is not there
+  (`legendJavaPlatformBinding/shared/constraints.pure:157-178`). A piece of its own, with its design.
+- A raw database error, `main`'s: a rule that reads the first of a list (`$this.orders->first()->toOne().qty > 1`), "More
+  than one row returned by a subquery used as an expression", in a checked fetch of its class, from JSON and over tables.
+- **Refused, where `main` answers without a source:** a checked fetch of a class made of a row that holds a JSON column,
+  where the source has to write the document's object and cannot yet. Three shapes, six of the 844 recorded graph
+  fetches asked as checked ones (2026-12-30; the other 838 answer as on `main`, 578 of them with their source): a document
+  of another row that a join leads to (`bf: $src.boss.doc.first`, "'doc' used as a whole value is read through a
+  Binding"; `json-column` `col/joined_g`, `table-column` `joined/own_and_boss_first_fetch`); a document of rows that a
+  relation function makes (`~func`; `relation-column`, the three `line_fetch`), what holds such rows not being told to
+  the source; objects of a document's list handed on through a second mapping layer (`json-column` `chainC/g2`, "a graph
+  child whose objects its owner's own record holds"). The way is a graph child that is a JSON column's object, written by
+  the graph fetch itself at any depth (the last item of this list), in place of the source's own top-level case
+  (`SourceTrees.ofAColumn`).
+- **Refused on H2 alone, where `main` answers without a source:** a checked fetch of a class whose line takes the one
+  element of a JSON list (`v: $src.doc.orders->toOne().item` of a JSON column, `json-column`'s `ways`, `t::C`;
+  `x: $src.orders->toOne().item` of a JSON connection's record). The source writes the whole list, which lite's H2 dialect
+  does not write yet ("a list's places over a list that is no literal reached H2"); the line alone needs one element.
+  DuckDB and SQLite answer, with the source. Found by the second look of pull request 766's last review; it goes with the
+  H2 dialect's lists. No recorded question holds it yet.
+- **A condition nested in another's guard doubles in size at each level** (found 2026-12-30 by the second look of the
+  `&&` fix's review, pull request #769). An `&&` or `||` read as a value keeps its guard's NULL by writing the guard
+  twice (`docs/designs/2026-12-30-and-or-in-order.md`), so `((((a && r1) || r2) && r3) || r4)`, each `r` able to
+  raise, writes `a` 16 times. As a column the copies are shared (compute once). In a list's lambda nothing shares them:
+  on DuckDB 4 operators are 2,461 characters (582 on `main`), 8 are 40,100, 12 are 643,000, 14 are 2.6 million and take
+  12 seconds, and 20 ran out of memory. Hand-written conditions rarely nest past a few levels; derived properties
+  that read one another can. No form of SQL's searched CASE reads a guard once and keeps its NULL (the form
+  that drops the NULL was tried and withdrawn: a NULL guard is also an object that is not there, the design page's
+  last section): the way is a CASE that reads its operand once (`CASE g WHEN TRUE THEN r WHEN FALSE THEN FALSE END`,
+  NULL where the guard is; or exact, with `ELSE NULL AND r`, the smaller side written twice), a kind the SQL data
+  does not have and that 26 files of the core would read. The size is pinned at each depth by
+  `SidesInOrderTest.aGuardThatIsItselfSuchACaseDoublesAtEachLevel`.
+- **A group's key read again beside a second condition, `main`'s** (found 2026-12-30 by the review of the `&&` fix,
+  pull request #769): a relation grouped by a condition, then filtered by that key and something more
+  (`->groupBy(~[k], …)->filter(r|$r.k->toOne() || ($r.n > 1))`), or read by an `if`. H2 answers "Column "t0.AGE" must
+  be in the GROUP BY list": it knows a key's reading only where the reading is the whole test. DuckDB does the same
+  where the key is an AND and the filter adds an `&&` (the two are written as one AND of three sides, which is no
+  reading of the key). Four questions of `sides-in-order` are on H2's floor for it.
+- A property that a line reads at a date (`$src.w(%2020-06-01).lab`) is left out of the source. What legend-engine writes
+  there was not asked.
+- An object of the source with nothing read of it (a rule reads `$this.employees->size()`, the tree asks nothing below it):
+  legend-engine writes it empty in the source (`"employees":[]`), lite leaves it out. Two of legend-engine's tests.
+- Refused when the source's rules are worked out: one that reads through a list of the record
+  (`$this.employees.address.street`), "derived graph leaf 'constraint$0' … not inlinable yet". One test.
+- Refused, where legend-engine reports a defect ("Unable to evaluate constraint [0]: No mapping for property 'expected'"): a
+  rule that reads a required property the mapping leaves out. Four tests.
+- An internal error when the rule is worked out: a class whose rule makes an object
+  (`$this.make->in(^CurrentCarData(allowed=[…]).allowed)`), "MULTIPLICITY-STAMP INVARIANT VIOLATED", in a checked fetch of
+  that class itself. Step 8's (`^Class`). As a source its rule is not worked out, and legend-engine's test of it passes.
+- A graph fetch of a table's class that asks the object of its JSON column (`s::Row{doc{id,first}}`) is refused ("'doc' used as
+  a whole value is read through a Binding"); a checked fetch's source writes such an object, as the graph of the document's
+  object, so the way is there.
 
 **Dates.** Asked again the same day:
 

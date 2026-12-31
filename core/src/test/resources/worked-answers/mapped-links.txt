@@ -1108,8 +1108,8 @@ t::V.allVersions()->graphFetch(#{t::V{id}}#)->serialize(#{t::V{id}}#)
 @@q EV checked_at_a_date t::RT
 t::V.all(%2020-06-01)->graphFetchChecked(#{t::V{id}}#)->serialize(#{t::V{id}}#)
 @@a
-[{"defects":[],"value":{"id":1}}]
-[{"defects":[{"id":"one","externalId":null,"message":"Constraint :[one] violated in the Class V","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::V","path":[]}],"value":{"id":2}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":1}},"value":{"id":1}}]
+[{"defects":[{"id":"one","externalId":null,"message":"Constraint :[one] violated in the Class V","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::V","path":[]}],"source":{"defects":[],"value":{"id":2}},"value":{"id":2}}]
 @@seed W1
 S|1|x|5
 S|2|y|null

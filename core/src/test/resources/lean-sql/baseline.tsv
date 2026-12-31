@@ -13,7 +13,7 @@ channel_a	BigQuery	TypedEval	4	245	5313	0	0	0
 channel_a	BigQuery	TypedExtend	23	15223	130502	62	1857	1
 channel_a	BigQuery	TypedExtendAgg	2	841	13827	2	0	0
 channel_a	BigQuery	TypedExtendWindow	201	159446	1777167	204	17380	4
-channel_a	BigQuery	TypedFilter	31	15965	179828	56	971	0
+channel_a	BigQuery	TypedFilter	31	16017	180218	56	971	0
 channel_a	BigQuery	TypedFold	13	8284	40270	36	1727	0
 channel_a	BigQuery	TypedGroupBy	47	28415	349362	55	1712	0
 channel_a	BigQuery	TypedIf	7	569	11892	0	0	5
@@ -323,7 +323,7 @@ channel_a	ClickHouse	TypedEval	4	1475	6563	0	0	0
 channel_a	ClickHouse	TypedExtend	24	21721	142882	1	696	0
 channel_a	ClickHouse	TypedExtendAgg	2	1787	14837	0	0	0
 channel_a	ClickHouse	TypedExtendWindow	201	285816	1911681	0	42337	4
-channel_a	ClickHouse	TypedFilter	31	27486	192440	10	1511	0
+channel_a	ClickHouse	TypedFilter	31	27538	192830	10	1511	0
 channel_a	ClickHouse	TypedFold	13	6353	38431	0	17	0
 channel_a	ClickHouse	TypedGroupBy	47	52642	375013	4	3112	0
 channel_a	ClickHouse	TypedIf	7	2695	14053	0	0	5
@@ -633,7 +633,7 @@ channel_a	Databricks	TypedEval	4	131	5354	0	0	0
 channel_a	Databricks	TypedExtend	24	9161	130625	1	501	0
 channel_a	Databricks	TypedExtendAgg	2	728	13806	0	0	0
 channel_a	Databricks	TypedExtendWindow	201	133343	1760292	0	16826	4
-channel_a	Databricks	TypedFilter	31	12287	177521	13	657	0
+channel_a	Databricks	TypedFilter	31	12339	177911	13	657	0
 channel_a	Databricks	TypedFold	13	2002	34511	0	0	0
 channel_a	Databricks	TypedGroupBy	47	18360	341451	4	138	0
 channel_a	Databricks	TypedIf	7	567	12212	0	0	5
@@ -943,7 +943,7 @@ channel_a	DuckDB	TypedEval	4	121	5368	0	0	0
 channel_a	DuckDB	TypedExtend	24	7503	129113	1	325	0
 channel_a	DuckDB	TypedExtendAgg	2	553	13643	0	0	0
 channel_a	DuckDB	TypedExtendWindow	201	112474	1740629	0	16125	4
-channel_a	DuckDB	TypedFilter	31	9841	175283	9	292	0
+channel_a	DuckDB	TypedFilter	31	9893	175673	9	292	0
 channel_a	DuckDB	TypedFold	13	1411	33998	0	23	0
 channel_a	DuckDB	TypedGroupBy	47	13508	336881	4	20	0
 channel_a	DuckDB	TypedIf	7	555	12242	0	0	5
@@ -1253,7 +1253,7 @@ channel_a	H2	TypedEval	4	201	7576	0	0	0
 channel_a	H2	TypedExtend	14	4044	75924	1	82	10
 channel_a	H2	TypedExtendAgg	2	623	14843	0	0	0
 channel_a	H2	TypedExtendWindow	201	125790	1868651	0	17404	4
-channel_a	H2	TypedFilter	29	12569	184084	11	1385	2
+channel_a	H2	TypedFilter	29	12621	184474	11	1385	2
 channel_a	H2	TypedFold	3	390	8248	0	0	10
 channel_a	H2	TypedGroupBy	46	18840	358623	4	682	1
 channel_a	H2	TypedIf	7	597	16008	0	0	5
@@ -1563,7 +1563,7 @@ channel_a	MariaDB	TypedEval	4	127	7114	0	0	0
 channel_a	MariaDB	TypedExtend	23	21026	148872	74	4925	1
 channel_a	MariaDB	TypedExtendAgg	2	883	14909	2	0	0
 channel_a	MariaDB	TypedExtendWindow	201	189319	1915289	234	39898	4
-channel_a	MariaDB	TypedFilter	31	17139	197300	49	1506	0
+channel_a	MariaDB	TypedFilter	31	17191	197690	49	1506	0
 channel_a	MariaDB	TypedFold	13	9557	48547	33	2408	0
 channel_a	MariaDB	TypedGroupBy	47	25958	371247	55	907	0
 channel_a	MariaDB	TypedIf	7	597	15329	0	0	5
@@ -1873,7 +1873,7 @@ channel_a	MySQL	TypedEval	4	127	6918	0	0	0
 channel_a	MySQL	TypedExtend	24	30609	163330	129	8182	0
 channel_a	MySQL	TypedExtendAgg	2	883	14811	2	0	0
 channel_a	MySQL	TypedExtendWindow	201	191594	1908114	245	39839	4
-channel_a	MySQL	TypedFilter	31	18946	197626	54	2321	0
+channel_a	MySQL	TypedFilter	31	18998	198016	54	2321	0
 channel_a	MySQL	TypedFold	13	12801	51450	68	3288	0
 channel_a	MySQL	TypedGroupBy	47	30130	373319	55	2108	0
 channel_a	MySQL	TypedIf	7	597	14986	0	0	5
@@ -2183,7 +2183,7 @@ channel_a	Postgres	TypedEval	4	277	5404	0	0	0
 channel_a	Postgres	TypedExtend	24	16736	138686	55	3708	0
 channel_a	Postgres	TypedExtendAgg	2	686	13782	0	0	0
 channel_a	Postgres	TypedExtendWindow	201	131404	1761305	7	18888	4
-channel_a	Postgres	TypedFilter	31	13055	178631	20	785	0
+channel_a	Postgres	TypedFilter	31	13107	179021	20	785	0
 channel_a	Postgres	TypedFold	13	4585	36906	33	543	0
 channel_a	Postgres	TypedGroupBy	47	19933	343128	4	759	0
 channel_a	Postgres	TypedIf	7	569	12046	0	0	5
@@ -2493,7 +2493,7 @@ channel_a	SQLite	TypedEval	4	169	5108	0	0	0
 channel_a	SQLite	TypedExtend	24	17132	137010	110	2024	0
 channel_a	SQLite	TypedExtendAgg	2	1151	14308	2	39	0
 channel_a	SQLite	TypedExtendWindow	201	189624	1817911	218	52056	4
-channel_a	SQLite	TypedFilter	31	15286	179207	53	938	0
+channel_a	SQLite	TypedFilter	31	15330	179589	53	938	0
 channel_a	SQLite	TypedFold	13	5511	37125	62	1272	0
 channel_a	SQLite	TypedGroupBy	47	30399	351125	65	2735	0
 channel_a	SQLite	TypedIf	7	566	11714	0	0	5
@@ -2803,7 +2803,7 @@ channel_a	Snowflake	TypedEval	4	167	6875	0	0	0
 channel_a	Snowflake	TypedExtend	24	9101	140048	16	210	0
 channel_a	Snowflake	TypedExtendAgg	2	689	14561	0	0	0
 channel_a	Snowflake	TypedExtendWindow	201	131259	1839253	0	17488	4
-channel_a	Snowflake	TypedFilter	31	12121	189660	19	437	0
+channel_a	Snowflake	TypedFilter	31	12173	190050	19	437	0
 channel_a	Snowflake	TypedFold	13	2729	40089	0	0	0
 channel_a	Snowflake	TypedGroupBy	47	20559	362039	4	833	0
 channel_a	Snowflake	TypedIf	7	567	14760	0	0	5
@@ -3113,7 +3113,7 @@ channel_a	Trino	TypedEval	4	147	5266	0	0	0
 channel_a	Trino	TypedExtend	24	11492	133126	1	930	0
 channel_a	Trino	TypedExtendAgg	2	1052	14144	0	0	0
 channel_a	Trino	TypedExtendWindow	201	188805	1818502	0	32780	4
-channel_a	Trino	TypedFilter	31	15592	181125	12	1055	0
+channel_a	Trino	TypedFilter	31	15644	181515	12	1055	0
 channel_a	Trino	TypedFold	13	2669	35027	0	34	0
 channel_a	Trino	TypedGroupBy	47	27779	351016	4	634	0
 channel_a	Trino	TypedIf	7	569	12032	0	0	5
@@ -3445,7 +3445,7 @@ core	DuckDB	TypedEval	1	26	1279	0	0	0
 core	DuckDB	TypedExtend	174	25037	525041	7	82	0
 core	DuckDB	TypedExtendAgg	25	6129	124307	1	230	0
 core	DuckDB	TypedExtendWindow	124	38915	778954	2	1272	0
-core	DuckDB	TypedFilter	48	12325	230419	23	393	0
+core	DuckDB	TypedFilter	48	12351	230614	23	393	0
 core	DuckDB	TypedFold	26	4068	84174	0	215	0
 core	DuckDB	TypedFrom	68	13261	322312	30	240	0
 core	DuckDB	TypedGetAll	1	80	2041	0	0	0
@@ -3462,7 +3462,7 @@ core	DuckDB	TypedPivot	53	21244	388208	46	522	0
 core	DuckDB	TypedProject	638	91749	6629498	137	2384	0
 core	DuckDB	TypedPropertyAccess	7	5968	79218	6	174	0
 core	DuckDB	TypedRename	4	473	15468	0	0	0
-core	DuckDB	TypedSelect	143	23625	610185	21	1660	0
+core	DuckDB	TypedSelect	143	23677	610575	21	1660	0
 core	DuckDB	TypedSerialize	68	25455	413189	61	1003	0
 core	DuckDB	TypedSlice	12	1841	38629	3	0	0
 core	DuckDB	TypedSort	231	67951	1408281	98	6065	0
@@ -3510,7 +3510,7 @@ core	DuckDB	meta::pure::functions::collection::pair_U_1__V_1__Pair_1_	1	43	2960	
 core	DuckDB	meta::pure::functions::collection::removeDuplicatesBy_T_MANY__Function_1__T_MANY_	1	1229	25864	2	262	0
 core	DuckDB	meta::pure::functions::collection::removeDuplicates_T_MANY__Function_1__T_MANY_	2	1568	35987	2	278	0
 core	DuckDB	meta::pure::functions::collection::removeDuplicates_T_MANY__T_MANY_	4	1860	41753	2	278	0
-core	DuckDB	meta::pure::functions::collection::size_Any_MANY__Integer_1_	27	21803	1433266	9	5455	0
+core	DuckDB	meta::pure::functions::collection::size_Any_MANY__Integer_1_	27	22413	1441210	9	5757	0
 core	DuckDB	meta::pure::functions::collection::sort_T_m__Function_$0_1$__Function_$0_1$__T_m_	1	486	9740	0	72	0
 core	DuckDB	meta::pure::functions::collection::sort_T_m__Function_$0_1$__T_m_	1	108	2086	0	0	0
 core	DuckDB	meta::pure::functions::collection::sort_T_m__T_m_	2	2332	56500	4	511	0
@@ -3736,7 +3736,7 @@ core	SQLite	meta::pure::functions::collection::isDistinct_T_MANY__Boolean_1_	2	7
 core	SQLite	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	68	381176	1	0	0
 core	SQLite	meta::pure::functions::collection::removeDuplicates_T_MANY__Function_1__T_MANY_	1	14942	45082	91	7245	0
 core	SQLite	meta::pure::functions::collection::removeDuplicates_T_MANY__T_MANY_	1	14942	45082	91	7245	0
-core	SQLite	meta::pure::functions::collection::size_Any_MANY__Integer_1_	17	38035	240621	337	9842	0
+core	SQLite	meta::pure::functions::collection::size_Any_MANY__Integer_1_	17	39239	249159	337	10922	0
 core	SQLite	meta::pure::functions::collection::sort_T_m__T_m_	2	21961	75790	126	13031	0
 core	SQLite	meta::pure::functions::date::date_Integer_1__Integer_1__Integer_1__Integer_1__Integer_1__Number_1__DateTime_1_	1	1076	6533	1	375	0
 core	SQLite	meta::pure::functions::math::plus_Integer_MANY__Integer_1_	1	21	2408	0	0	0
