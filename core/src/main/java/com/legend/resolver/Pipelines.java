@@ -594,51 +594,6 @@ public final class Pipelines {
                 || n instanceof TypedSelect s && ofExploded(s.source());
     }
 
-    /** The relation whose rows a join that explodes a list lands on, of {@code n}, what it lands on: the far
-     *  relation's, or those of the list's holder. */
-    static TypedSpec landedOn(TypedSpec n) {
-        return n instanceof TypedSelect s ? landedOn(s.source()) : n instanceof TypedJoin j ? j.left()
-                : exploded(n) ? landedOn(n.children().get(0)) : n;
-    }
-
-    /** The rows that a set's own slots and steps are read from. */
-    static TypedSpec rowsOf(TypedSpec pipeline) {
-        return switch (pipeline) {
-            case TypedJoinSlot slot -> rowsOf(slot.source());
-            case TypedNavigate step -> rowsOf(step.source());
-            default -> pipeline;
-        };
-    }
-
-    /** The relation that {@code rows} are read from, through whatever is made of its rows on the way. */
-    static TypedSpec readFrom(TypedSpec rows) {
-        List<TypedSpec> of = rows.children();
-        return rows instanceof com.legend.compiler.spec.typed.TypedTableReference || of.isEmpty() ? rows
-                : readFrom(of.get(0));
-    }
-
-    /** Whether {@code on} pairs a row with the rows under its slot {@code slot} that have its values in the columns
-     *  it names, each column with the one of its own name: how a join that explodes a list goes from the rows the
-     *  list's items find to the instance each is, by the key of the relation they are rows of. */
-    static boolean toTheSameColumns(TypedLambda on, String slot) {
-        if (on.parameters().size() != 2 || on.body().size() != 1) {
-            return false;
-        }
-        for (TypedSpec same : Questions.conjuncts(on.body().get(0))) {
-            if (!(same instanceof TypedNativeCall equal && equal.args().size() == 2
-                    && com.legend.builtin.Pure.AT_BOOLEAN_EQUAL.contains(equal.callee().id())
-                    && equal.args().get(0) instanceof TypedPropertyAccess found
-                    && found.source() instanceof TypedPropertyAccess under && under.property().equals(slot)
-                    && under.source() instanceof TypedVariable row && row.name().equals(on.parameters().get(0))
-                    && equal.args().get(1) instanceof TypedPropertyAccess its
-                    && its.source() instanceof TypedVariable to && to.name().equals(on.parameters().get(1))
-                    && its.property().equals(found.property()))) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     /** {@code n}, made of the rows of whole relations, each that carries slots walked in its own scope, as a framed
      *  view's rows are where a slot lands on them. */
     private static TypedSpec wholes(TypedSpec n, @com.legend.base.Nullable TargetResolver targets, String classFqn) {

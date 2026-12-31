@@ -2036,10 +2036,8 @@ public final class StoreResolver {
                     && (OccurrenceBundling.perOccurrenceBundles(synthetics,
                             alias, navHeadByAlias, extraNavHeads,
                             head -> JoinDates.between(temporal, cs, null, temporal.root(), head, nav))
-                            || OccurrenceBundling.filteredThroughExploded(synthetics, alias, nav,
-                                    Pipelines.slotSteps(cs.pipeline()), navHeadByAlias, extraNavHeads,
-                                    () -> sources.navTarget(cs, ((TypedGetAll) nav.target()).classFqn(), nav,
-                                            navHeadByAlias.getOrDefault(alias, alias))))) {
+                            || OccurrenceBundling.filteredThroughItsHop(synthetics, alias, nav, navHeadByAlias,
+                                    extraNavHeads))) {
                 compositedNavs.add(alias);
                 continue;   // mid bundles into each occurrence's frame
             }

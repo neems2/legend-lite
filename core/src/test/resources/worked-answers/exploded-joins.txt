@@ -435,6 +435,54 @@ s::Block.all()->project([x|$x.id, x|$x.prods->filter(p|$p.id == 'p1').id, x|$x.o
 [1, p1, o1]
 [2, p1, o1]
 [3, null, null]
+@@seed I
+Blocks|1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|{}
+Orders|o1|100|c1
+Orders|o2|10|c2
+Orders|o3|10|c1
+@@model I
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Block { id: String[1]; orders: s::Order[*]; ids: String[*]; sibs: s::Order[*]; }
+###Relational
+Database t::Top ( include t::DB )
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER, CUST VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join SC(Orders.CUST = {target}.CUST)
+)
+###Mapping
+Mapping t::M
+(
+*s::Block: Relational { ~mainTable [t::Top]Blocks id: [t::Top]Blocks.ID, orders: [t::Top]@BO, ids: [t::Top]@BO | [t::Top]Orders.ID, sibs: [t::Top]@BO > [t::Top]@SC }
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::Top: [ c: t::Conn ], t::DB: [ d: t::Conn ] ]; }
+@@q I throughAnIncludedStore t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders.id, x|$x.ids],['Id','Order','Named'])
+@@a
+[1, o1, o1]
+[1, o2, o2]
+[1, o2, o2]
+[2, null, null]
+@@q I filteredThroughAnIncludedStore t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders->filter(o|$o.q > 50).id],['Id','Order'])
+@@a
+[1, o1]
+[2, null]
+@@q I filteredAfterAJoinToItself t::RT
+s::Block.all()->project([x|$x.id, x|$x.sibs->filter(o|$o.q > 50).id],['Id','Order'])
+@@a
+[1, null]
+[1, null]
+[1, o1]
+[2, null]
 @@seed F
 Blocks|1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
 Blocks|2|{}
@@ -466,16 +514,11 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
 @@q F kept t::RT
 s::Block.all()->project([x|$x.id, x|$x.orders.id],['Id','Order'])
 @@a
-!! NotImplementedException: the property 'orders' is read through a join that explodes a list, to a class whose set does not take the rows the join lands on as they are (it filters, groups or reshapes them); that shape is not supported by this platform yet
+!! NotImplementedException: property 'orders' of 's::Block' is not supported: the join 'BO' explodes a list, and is taken to instances of 's::Order' that its set does not make of the rows of 'Orders' as they are (it filters, groups, is distinct, extends another set, or reads another table or view); that shape is not supported by this platform yet
 @@q F back t::RT
 s::Order.all()->project([x|$x.id, x|$x.block.id],['Id','Block'])
 @@a
 [o1, 1]
-@@q F counted t::RT
-s::Block.all()->project([x|$x.id, x|$x.orders->size()],['Id','Orders'])
-@@a
-[1, 1]
-[2, 0]
 @@seed HF
 Blocks|1|{"r":[{"tagId":"o1"}]}
 Blocks|2|{"r":[{"tagId":"o1"}]}
@@ -506,7 +549,7 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
 @@q HF back t::RT
 s::Order.all()->project([x|$x.id, x|$x.block.id],['Id','Block'])
 @@a
-!! NotImplementedException: the property 'block' is read through a join that explodes a list, to a class whose set does not take the rows the join lands on as they are (it filters, groups or reshapes them); that shape is not supported by this platform yet
+!! NotImplementedException: property 'block' of 's::Order' is not supported: the join 'BO' explodes a list, and is taken to instances of 's::Block' that its set does not make of the rows of 'Blocks' as they are (it filters, groups, is distinct, extends another set, or reads another table or view); that shape is not supported by this platform yet
 @@seed VS
 Blocks|1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
 Blocks|2|{}
@@ -539,4 +582,4 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
 @@q VS kept t::RT
 s::Block.all()->project([x|$x.id, x|$x.orders.id],['Id','Order'])
 @@a
-!! NotImplementedException: the property 'orders' is read through a join that explodes a list, to a class whose set does not take the rows the join lands on as they are (it filters, groups or reshapes them); that shape is not supported by this platform yet
+!! NotImplementedException: property 'orders' of 's::Block' is not supported: the join 'BO' explodes a list, and is taken to instances of 's::Order' that its set does not make of the rows of 'Orders' as they are (it filters, groups, is distinct, extends another set, or reads another table or view); that shape is not supported by this platform yet

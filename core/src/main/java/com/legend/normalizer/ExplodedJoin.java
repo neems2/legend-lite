@@ -6,8 +6,10 @@ package com.legend.normalizer;
 import com.legend.base.Nullable;
 import com.legend.compiler.spec.BodyBuilder;
 import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.model.ClassMapping;
 import com.legend.model.ComparisonOp;
 import com.legend.model.DatabaseDefinition;
+import com.legend.model.LegacyMappingDefinition;
 import com.legend.model.LogicalOp;
 import com.legend.model.RelationalOperation;
 
@@ -189,6 +191,31 @@ final class ExplodedJoin {
                     + " the instance each is, by that key");
         }
         return on;
+    }
+
+    /**
+     * Refuses a hop to the instances of {@code target} that its set {@code setId}, its only one where null, does not
+     * make of the rows of {@code table}, which the join lands on, as they are: the hop goes from those rows to the
+     * instance each is, so a set that leaves some out, or makes its instances of other rows, would leave a row of
+     * the join with no instance. Legend-engine fails on such a set too.
+     */
+    void requireItsRows(String target, @Nullable String setId, String table, ResolvedMapping md) {
+        ClassMapping.Relational of = null;
+        int sets = 0;
+        for (ClassMapping.Relational set : md.relationalSets(target)) {
+            if (setId == null || setId.equals(set.setId())) {
+                of = set;
+                sets++;
+            }
+        }
+        LegacyMappingDefinition.TableReference main = of == null || sets != 1 ? null : md.mainNameOf(of);
+        if (of == null || main == null || !main.table().equals(table) || of.filter() != null || of.distinct()
+                || !of.groupBy().isEmpty() || of.extendsSetId() != null || of.aggregation() != null) {
+            throw RelOpTranslator.gap("the join '" + name + "' explodes a list, and is taken to instances of '"
+                    + target + "' that its set does not make of the rows of '" + table + "' as they are (it filters,"
+                    + " groups, is distinct, extends another set, or reads another table or view); that shape is"
+                    + " not supported by this platform yet");
+        }
     }
 
     /** The holder's rows, each once for each item of the list, and of each list an item holds: the item of each

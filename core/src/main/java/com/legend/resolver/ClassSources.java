@@ -1953,7 +1953,8 @@ public final class ClassSources {
                 || !set.classFqn().equals(all.classFqn())
                 || !(route.rows().children().isEmpty() || viewProjection(route.rows())) ? step
                 : new TypedNavigate(step.source(), step.alias(), all.ofSet(setIdOf(set)), route.cond(),
-                        step.pairedPredicate(), step.frameName(), step.form(), step.info());
+                        step.pairedPredicate(), step.frameName(), step.form(), step.info(), List.of(),
+                        step.sameRowAs());
     }
 
     /** {@code n}, a set's own rows, each table read on the connection of the store the mapping substitutes for its

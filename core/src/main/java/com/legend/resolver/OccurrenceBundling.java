@@ -99,34 +99,15 @@ final class OccurrenceBundling {
         }
     }
 
-    /** Whether the reads of the step {@code alias} each take their own rows of the hop before it: that hop explodes
-     *  a list, the step is its other half (from the rows the list's items find to the instance each is), and one
-     *  of the reads is filtered. A filter is of the rows the list's items find, so it goes inside them with the
+    /** Whether the reads of the step {@code alias} each take their own rows of the hop before it: the step goes from
+     *  the rows that hop found to the instance each is ({@link TypedNavigate#sameRowAs}), so the two are one join,
+     *  and one of the reads is filtered. A filter is of the rows the join finds, so it goes inside them with the
      *  hop, as legend-engine joins a filtered property by a node of its own; reads that share the hop would keep a
-     *  row of it for an item whose row the filter drops. Reads with no filter share the hop, and a step that goes
-     *  on from the hop by a join of its own is read as after any other. */
-    static boolean filteredThroughExploded(SyntheticHeads synthetics, String alias, TypedNavigate nav,
-            Map<String, TypedJoinSlot> slots, Map<String, String> navHeadByAlias,
-            Map<String, String> extraNavHeads, java.util.function.Supplier<ClassSource> target) {
-        TypedSpec landed = null;
-        for (Map.Entry<String, TypedJoinSlot> slot : slots.entrySet()) {
-            if (Pipelines.ofExploded(slot.getValue().target())
-                    && Pipelines.toTheSameColumns(nav.predicate(), slot.getKey())) {
-                landed = Pipelines.landedOn(slot.getValue().target());
-            }
-        }
-        if (landed == null) {
+     *  row of it for a row the filter drops. Reads with no filter share the hop. */
+    static boolean filteredThroughItsHop(SyntheticHeads synthetics, String alias, TypedNavigate nav,
+            Map<String, String> navHeadByAlias, Map<String, String> extraNavHeads) {
+        if (nav.sameRowAs() == null) {
             return false;
-        }
-        TypedSpec rows = Pipelines.rowsOf(target.get().pipeline());
-        if (!rows.equals(landed)) {
-            if (!Pipelines.readFrom(rows).equals(landed)) {
-                return false;
-            }
-            // legend-engine fails on it; shared, the hop would keep a row for an item whose object the set leaves out
-            throw new com.legend.error.NotImplementedException("the property '" + alias + "' is read through a join"
-                    + " that explodes a list, to a class whose set does not take the rows the join lands on as they"
-                    + " are (it filters, groups or reshapes them); that shape is not supported by this platform yet");
         }
         boolean filtered = false;
         for (String h : heads(alias, navHeadByAlias, extraNavHeads)) {

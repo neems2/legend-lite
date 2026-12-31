@@ -54,8 +54,10 @@ Legend-engine's shape, said with what the mapping normalizer already has. No new
    (`$x.orders->filter(o|$o.quantity >= 100).id`): an item whose order the filter drops brings no row, and beside
    another read of the property the two multiply, as legend-engine joins a filtered property by a node of its own.
    It is the resolver's bundling of a chained hop (`OccurrenceBundling`), taken here for the join's own two steps
-   and nothing else: the resolver knows them by what the second is, a step by the same columns to instances made
-   of the very rows the first landed on. A join that goes on from there is a join like any other (below).
+   and nothing else. The resolver does not work out which steps those are: the normalizer, which writes them,
+   says so on the second (`TypedNavigate.sameRowAs`, the slot whose rows the step makes instances of), and it
+   writes that step only to a set that makes its instances of those rows as they are (below). A join that goes
+   on from there is a join like any other.
 
 Everything after the hop is the chained-join machinery as it is: a second join after it, a filter, `exists`, `size`, an
 aggregate, a fetched tree. A table and a view alike (legend-engine's tests read views).
@@ -76,7 +78,16 @@ loop over every pair of rows: 20,000 blocks against 20,000 orders took 322 secon
 
 **The resolver learns two things:** the rows a join slot lands on may be made of whole relations (a pairing, an
 explode, some columns), each a table's rows or a view's, where they were one table's or one view's; and a filtered
-read of such a slot's own class is bundled with it (point 6).
+read of a step that the normalizer marked as its slot's own is bundled with the slot (point 6).
+
+**One join written as two steps, and what that asked for.** Legend-engine has one join here. Lite's two steps are
+one join only while the second finds an instance for every row of the first, so the normalizer checks, from the
+mapping, that the class's set is the plain set over the table or view the join lands on: one set, that relation its
+main table, no `~filter`, `~distinct`, `~groupBy`, no set it extends. Any other is refused by name. Three
+independent looks before any pull request (2026-12-31) each found a fault in an earlier form that had the resolver
+tell the second step, and the set's rows, from the shapes of typed relations: a table named through an included
+store, a view, a join of a table to itself by a column of one name. A fact the normalizer has is now carried, never
+worked out again.
 
 **A chain of joins stays as it is.** A filtered class, or a filtered read, behind `@A > @B` keeps a row for each row
 of the chain's first join, in legend-engine (its runner, 2026-12-31) and in lite alike: there the filter is on the
@@ -95,7 +106,7 @@ steps in lite, needs point 6.
 | The function anywhere but a join's condition | legend-engine has no meaning for it there |
 | The join in an association's mapping, to a class of several routes, to a class read through a view that renames its table's columns, from a set that groups, between a table and itself | not built; none is in legend-engine's tests |
 | A filter that reads the row the property is read from (`$x.orders->filter(o|$o.id == $x.account)`) | it cannot go inside the join's rows |
-| A class whose own set does not take the rows the join lands on as they are: a `~filter` in its mapping, `~distinct`, `~groupBy`, a view of the table the join lands on | shared, the hop would keep a row for an item whose object the set leaves out. Legend-engine fails on these too (its runner: "SelectSQLQuery cannot be cast to Table" for a filter, a SQL error for `~distinct`). A count of them (`$x.orders->size()`) and the other direction answer |
+| A class whose set is not the plain set over the table or view the join lands on: a `~filter` in its mapping, `~distinct`, `~groupBy`, a set that extends another, a set over another view or table | shared, the hop would keep a row for an item whose object the set leaves out. Legend-engine fails on these too (its runner: "SelectSQLQuery cannot be cast to Table" for a filter, a SQL error for `~distinct`). The property's line is refused, so every read of it; the other direction answers |
 | A class behind another join and then this one (`blocks[Block]: @Order_Product > @Block_Order`) | not built: the resolver reads one hop before a step to a class, not two. A value behind the same joins answers |
 
 ## What it costs, and what is left
@@ -113,7 +124,7 @@ Legend-engine's JSON column tests: 91 -> **107 of 156**, none lost. Of the 17 th
 legend-engine's SQL answering otherwise than Pure), and `parseJson` in a line through a join. One more test passes
 by the way: legend-engine's helper reads an empty cell and the text `null` alike, and lite's harness now does.
 20,000 blocks against 20,000 orders: 5 seconds.
-Lite's own questions: `worked-answers/exploded-joins.txt` (38), the same on DuckDB and SQLite. The stress corpus's
+Lite's own questions: `worked-answers/exploded-joins.txt` (40), the same on DuckDB and SQLite. The stress corpus's
 two explode services over DuckDB documents and legend-engine's engine model test of the function
 (`relational-semistructured-explode`) answer their own expected rows.
 

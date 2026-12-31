@@ -565,10 +565,11 @@ JSON column holds, taken by a class's line, a value's line, a chain and a filter
 through two joins (`names: @A > @B | T.NAME`) fails with `UnfoldableRef: <a column>`, lite's own unworded error. A
 chain that begins with an exploded join fails the same way; it is not of this piece.
 
-**A class whose set reshapes the rows an exploded join lands on is refused** (a `~filter` in its mapping, `~distinct`,
-`~groupBy`, a view of the table): legend-engine fails on each. A set that leaves nothing out (`~distinct`, a view with
-no filter) could share the hop as any other class does; one that filters could take its own rows of the join, as a
-query's filter does. Neither is built: nothing of legend-engine's reads one.
+**A class whose set is not the plain set over what an exploded join lands on is refused** (a `~filter` in its
+mapping, `~distinct`, `~groupBy`, a set that extends another, a set over another view of the table): legend-engine
+fails on each that its runner was asked. A set that leaves nothing out could share the hop as a plain one does; one
+that filters could take its own rows of the join, as a query's filter does. Neither is built: nothing of
+legend-engine's reads one.
 
 **Found on the way, a wrong answer on `main` for a plain join:** a to-many join read by a value's line
 (`account: @Block_Order | Blocks.ACCOUNT`) and by a class's line (`block: @Block_Order`) in one projection answers
