@@ -2179,6 +2179,9 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
         if (ofANavigation(n, context, mappingOf, isNotEmpty) instanceof TypedSpec asked) {
             return asked;
         }
+        if (throughSubType(n, context, mappingOf) instanceof TypedSpec read) {
+            return read;
+        }
         // FLATTENED-EMBEDDED leaf (ledger cluster 45): union synthesis
         // publishes an embedded subtype property ONLY as flat per-leaf
         // columns (stc_..._prop__leaf, addStcEmbeddedLeaf) — no plain
@@ -2364,6 +2367,54 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
                     match.info());
         }
         return out;
+    }
+
+    /** What is read through {@code subType} of the objects a navigation leads to, where another's rows hold them, as
+     *  a JSON record's are: read of the navigation itself, what a class under theirs adds by the name its values go by
+     *  ({@code asOne}). {@code subType} only casts, and such rows say under those names what an object of that class
+     *  has, so the read is one of the rows' own steps and is planned as any other of theirs is. Null where {@code n}
+     *  reads no such thing. */
+    private @com.legend.base.Nullable TypedSpec throughSubType(TypedSpec n, StoreResolver.Context context,
+            Function<String, String> mappingOf) {
+        TypedSpec cast = n instanceof TypedPropertyAccess read ? read.source() : n instanceof TypedMap map ? map.source()
+                : null;
+        if (!(cast instanceof TypedNativeCall of) || of.args().isEmpty()
+                || com.legend.builtin.NativeFn.SubtypeForm.of(of.callee().id()).orElse(null)
+                        != com.legend.builtin.NativeFn.SubtypeForm.SUB_TYPE
+                || !(led(of.args().get(0)) instanceof Type.ClassType rows)
+                || castTarget(context, mappingOf, rows) != null
+                || !(Type.asClassType(of.info().type()) instanceof Type.ClassType asked)
+                || !sources.ctx().subtree(rows.fqn()).contains(asked.fqn())) {
+            return null;
+        }
+        if (n instanceof TypedPropertyAccess read) {
+            return asOne(read, of.args().get(0), rows, asked.fqn());
+        }
+        TypedMap map = (TypedMap) n;
+        String each = map.mapper().parameters().get(0);
+        TypedVariable one = new TypedVariable(each, new ExprType(asked, Multiplicity.Bounded.ONE));
+        return new TypedMap(of.args().get(0), new TypedLambda(map.mapper().parameters(), map.mapper().body().stream()
+                .map(b -> ofOne(b, each, one, rows, asked.fqn())).toList(), map.mapper().info()), map.info());
+    }
+
+    /** The class of the objects {@code n} leads to, where it is a way of properties from a variable, each maybe cast
+     *  by {@code subType} or cut to one of its objects; else null. */
+    private static Type.@com.legend.base.Nullable ClassType led(TypedSpec n) {
+        TypedSpec way = n;
+        boolean stepped = false;
+        while (true) {
+            way = Pipelines.unwrapToOne(way);
+            if (way instanceof TypedPropertyAccess step) {
+                stepped = true;
+                way = step.source();
+            } else if (way instanceof TypedNativeCall c && !c.args().isEmpty() && (Anchors.isStaticAt(c)
+                    || ClassSorts.isFirstLike(c) || com.legend.builtin.NativeFn.SubtypeForm.of(c.callee().id())
+                            .orElse(null) == com.legend.builtin.NativeFn.SubtypeForm.SUB_TYPE)) {
+                way = c.args().get(0);
+            } else {
+                return stepped && way instanceof TypedVariable ? Type.asClassType(n.info().type()) : null;
+            }
+        }
     }
 
     /** The class of the one object {@code n} leads to, where it is a way of properties from a variable; else null. */
