@@ -142,6 +142,12 @@ describe('the trading desk\'s model', () => {
     const { query, executionContext } = await trade.read(trade.asks.map((a) => a.value), (text) => planner.parse(text));
     assert.deepEqual(executionContext, { _type: 'dataSpaceExecutionContext', dataSpacePath: 'marketdata::space::MarketData', executionKey: 'model' });
     assert.deepEqual([...await planner.places(model, 'marketdata::mapping::MarketData', lambda([], query))].sort(), [DESK_IN_TAB, DESK_ON_DEEPHAVEN].sort());
+    // and plans on each through its mapping, as a grid's rows are read there: the same columns
+    const [onServer, here] = await Promise.all([DESK_ON_DEEPHAVEN, DESK_IN_TAB].map((on) =>
+      planner.withModel(model, on, { mapping: 'marketdata::mapping::MarketData' }).plan(lambda([], query))));
+    assert.match(here!.sql, /^\s*(SELECT|WITH)\b/i, here!.sql.slice(0, 120));
+    assert.ok(here!.columns.length > 0);
+    assert.deepEqual(here!.columns.map((c) => [c.name, c.type]), onServer!.columns.map((c) => [c.name, c.type]));
   });
 
   it('both its deployments serve every table: each dataset the world writes, and what its data product publishes', async () => {

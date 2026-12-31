@@ -98,7 +98,7 @@ export class RuntimeEngines {
         if (this.#grids === undefined) {
           throw unfetched ?? new Error('unreachable: a model naming a Deephaven server fetches its grids\' code as it is read');
         }
-        return this.#grids.rows(on.engine.server, model, runtime);
+        return this.#grids.rows(on.engine.server, model, runtime, how);
       }
       if (on.engine.kind === 'reached') {
         const { database, name } = on.engine;
@@ -108,7 +108,7 @@ export class RuntimeEngines {
         return road.rows(database, name, model, runtime, how);
       }
       const source = this.#o.served.get(runtime);
-      if (source !== undefined) return liveRows(source, model, runtime);
+      if (source !== undefined) return liveRows(source, model, runtime, how);
       if (on.loads === 'history') return { engine: this.#history(model, runtime) };
       if (on.loads === 'live') throw new Error(`the deployment ${runtime} lands its tables in this tab, and nothing here loads them`);
       return undefined;
