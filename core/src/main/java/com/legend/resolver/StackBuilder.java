@@ -241,6 +241,21 @@ final class StackBuilder {
         return stackOf(mappingFqn, classFqn, mapping, arms, List.of(), true, context);
     }
 
+    /** Refuses {@code arm} where its rows are made through a join that explodes a list: a stack reads each row of an
+     *  arm as one object and joins every slot the arm keeps, so such an arm would hold an object once for each item. */
+    private static void eachRowAnObject(Arm arm) {
+        for (TypedJoinSlot slot : Pipelines.joinSlots(arm.pipe()).values()) {
+            if (Pipelines.ofExploded(slot.target())) {
+                ClassSource of = arm.src();
+                throw new NotImplementedException("the rows of " + (of.setId() == null ? "" : "the set '" + of.setId()
+                        + "' of ") + "'" + of.classFqn() + "' are made through a join that explodes a list ('"
+                        + slot.alias() + "'), and are stacked with another set's: by an operation they are both"
+                        + " members of, or by a property that goes to both; that shape is not supported by this"
+                        + " platform yet");
+            }
+        }
+    }
+
     /** {@code extras}: demanded columns beyond the class's own; {@code lifts}
      * false = the arms' navigate steps stay INSIDE the arms (a mixed union's
      * per-member child dispatch reads them there). */
@@ -252,6 +267,7 @@ final class StackBuilder {
         List<ClassSource> srcs = new ArrayList<>(arms.size());
         List<Type.RelationType> armRows = new ArrayList<>(arms.size());
         for (Arm a : arms) {
+            eachRowAnObject(a);
             srcs.add(a.src());
             armRows.add(Type.requireRelationSchema(a.pipe().info().type()));
         }

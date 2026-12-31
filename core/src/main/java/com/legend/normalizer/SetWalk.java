@@ -131,7 +131,7 @@ final class SetWalk {
                 : extended;
         this.p = new Pipeline(b, md.views(), md.names(), main,
                 rcm.groupBy().isEmpty() ? null : GroupBySynthesis.groupedKeyColumnNames(rcm, mainTable),
-                extended == null ? null : extended.p(), parent != null);
+                rcm.distinct() && rcm.groupBy().isEmpty(), extended == null ? null : extended.p(), parent != null);
     }
 
     /** Whether the filter of {@code set} joins its rows to others, or is none the store has. */
@@ -193,8 +193,8 @@ final class SetWalk {
                 // the main relation: a table, or a VIEW's frame (the engine's
                 // ViewSelectSQLQuery — the filter chain departs from the view's row)
                 p.make(inner, () -> JoinChainEmission.rowsKept(
-                        new Pipeline(p.b, p.views, p.names, p.main, null, null, false), inner, through, tree.kept(),
-                        md));
+                        new Pipeline(p.b, p.views, p.names, p.main, null, p.distinct, null, false), inner, through,
+                        tree.kept(), md));
             }
         }
     }

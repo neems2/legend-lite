@@ -161,11 +161,15 @@ final class JoinChainEmission {
             String slotAlias = emitNavigate ? navAlias : uniqueSlotName(p, prefixPath);
 
             boolean explodes = ExplodedJoin.explodes(join.on());
-            if (explodes && (emitNavigate && (several != null || landing != null && landing.ofItsClass() != null)
-                    || p.groupKeys != null && propName != null)) {
+            if (explodes && !p.takesEachItem(propName != null)) {
+                throw RelOpTranslator.gap("the join '" + hop.joinName() + "' explodes a list, and is taken from a set"
+                        + " that is distinct, or to a class from a set that groups; those shapes are not supported by"
+                        + " this platform yet");
+            }
+            if (explodes && emitNavigate && (several != null || landing != null && landing.ofItsClass() != null)) {
                 throw RelOpTranslator.gap("the join '" + hop.joinName() + "' explodes a list, and is taken to a class"
-                        + " of several routes, to one read through a view that renames its table's columns, or from a"
-                        + " set that groups; those shapes are not supported by this platform yet");
+                        + " of several routes, or to one read through a view that renames its table's columns; those"
+                        + " shapes are not supported by this platform yet");
             }
             Landing.Place place = landing == null ? Landing.byItsJoin(chain, i, prevTable, propName, md)
                     : (emitNavigate && several == null && landing.ofItsClass() != null ? landing.ofItsClass()

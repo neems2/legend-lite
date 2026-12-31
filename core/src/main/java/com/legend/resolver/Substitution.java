@@ -1997,10 +1997,13 @@ final class Substitution {
                 // ->map(b|1)->sum() collapsed to the constant) — reducer
                 // aggregation registers via the demand scan; reaching here
                 // means the scan missed it, which stays a loud wall.
+                // (a list value's map is never inlined: it is worked out
+                // in place, and the reducer is a function of that list)
                 if (CorrelatedSubselects.isAggregate(c)
                         && !c.args().isEmpty()
                         && c.args().get(0) instanceof TypedMap rm
                         && !Type.isRelation(rm.source().info().type())
+                        && !listValueMap(rm)
                         && pathOf(rm.mapper().body().get(0),
                                 rm.mapper().parameters().get(0)) == null) {
                     throw new NotImplementedException(
@@ -2611,6 +2614,13 @@ final class Substitution {
      * (rewriteMultiHop's head-join + embedded-tail arm). */
     private TypedSpec assocBindingRead(AssocSub a, String leaf,
             TypedSpec leafBinding) {
+        return bindingRead(a, leaf, leafBinding, a.readVar() != null ? a.readVar() : target.freshRowVar(),
+                a.readRowType() != null ? a.readRowType() : target.rowType());
+    }
+
+    /** {@code leafBinding}, what {@code a} binds {@code leaf} to, as a read of the row {@code readVar}. */
+    static TypedSpec bindingRead(AssocSub a, String leaf, TypedSpec leafBinding, String readVar,
+            Type.RelationType readRow) {
         TypedSpec leafInner = Pipelines.unwrapToOne(leafBinding);
         if (leafInner instanceof TypedNewInstance) {
             throw new NotImplementedException("class-typed property '" + leaf
@@ -2637,9 +2647,6 @@ final class Substitution {
                     a.targetSlotPrefixes(), Set.of(),
                     v -> new TypedVariable(a.targetRowVar(), v.info()));
         }
-        String readVar = a.readVar() != null ? a.readVar() : target.freshRowVar();
-        Type.RelationType readRow = a.readRowType() != null ? a.readRowType()
-                : target.rowType();
         return Pipelines.prefixColumns(leafBinding, a.targetRowVar(), a.prefix(),
                 v -> new TypedVariable(readVar,
                         new ExprType(readRow, Multiplicity.Bounded.ONE)));

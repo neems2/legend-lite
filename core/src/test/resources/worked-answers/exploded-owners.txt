@@ -1,0 +1,1350 @@
+A join that explodes a list, by the set its line is written in. Block 1's list names o2, o1, o2 and o7 (no such
+order), block 2 has no list, block 3 names o3. Answered: a plain set (P, the questions the review asked of a union,
+here of the same lines in a plain set), an inheritance of one set (SOLE), a value beneath a grouping (G: idOnly, s;
+GD), a union of two Pure sets over a plain set (MU), a union whose lines take one ordinary join (U1), and a set read
+alone that another class also reaches by two routes (RT: count, size). Refused, by name: the join anywhere in the rows
+of a set that is stacked with another, by a union (U a class's line, UV a value's, UE an expression's, UM an embedded
+block's, UF the sets' filter, UX a set that extends the one with the line, UW sets over a view with such a column, UB
+from the other table), by an inheritance of two sets (INH), by an operation of a mapping that includes the sets' (XM),
+by a property of two routes (RT: blocks); the join from a ~distinct set (D a class's line, DV a value's, DE an
+expression's, DF its filter, DI its (INNER) filter); and to a class from a set that groups (G: val). The fetched tree
+(P fetch) leaves block 1 out: a fetched list comes in the database's order.
+@@seed P
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model P
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, one: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q P count t::RT
+s::Block.all()->size()
+@@a
+[3]
+@@q P idOnly t::RT
+s::Block.all()->project([x|$x.id],['a'])
+@@a
+[1]
+[2]
+[3]
+@@q P size t::RT
+s::Block.all()->project([x|$x.id, x|$x.one->size()],['a','b'])
+@@a
+[1, 3]
+[2, 0]
+[3, 1]
+@@q P val t::RT
+s::Block.all()->project([x|$x.id, x|$x.one.id],['a','b'])
+@@a
+[1, o1]
+[1, o2]
+[1, o2]
+[2, null]
+[3, o3]
+@@q P flt t::RT
+s::Block.all()->project([x|$x.id, x|$x.one->filter(o|$o.q>=100).id],['a','b'])
+@@a
+[1, o1]
+[2, null]
+[3, null]
+@@q P sum t::RT
+s::Block.all()->project([x|$x.id, x|$x.one.q->sum()],['a','b'])
+@@a
+[1, 120]
+[2, null]
+[3, 30]
+@@q P exists t::RT
+s::Block.all()->filter(x|$x.one->exists(o|$o.q>=10))->project([x|$x.id],['a'])
+@@a
+[1]
+[3]
+@@q P fetch t::RT
+s::Block.all()->filter(b|$b.id != '1')->graphFetch(#{s::Block{id,one{id}}}#)->serialize(#{s::Block{id,one{id}}}#)
+@@a
+[{"id":"2","one":[]}]
+[{"id":"3","one":[{"id":"o3"}]}]
+@@q P ids t::RT
+s::Block.all()->project([x|$x.id, x|$x.ids],['a','b'])
+@@a
+[1, o1]
+[1, o2]
+[1, o2]
+[2, null]
+[3, o3]
+@@seed U
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model U
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(b1,b2) }
+s::Block[b1]: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, one: [t::DB]@BO }
+s::Block[b2]: Relational { ~mainTable [t::DB]Blocks id: concat('z',[t::DB]Blocks.ID), one: [t::DB]@BO }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q U count t::RT
+s::Block.all()->size()
+@@a
+!! NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list ('BO'), and are stacked with another set's: by an operation they are both members of, or by a property that goes to both; that shape is not supported by this platform yet
+@@q U idOnly t::RT
+s::Block.all()->project([x|$x.id],['a'])
+@@a
+!! NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list ('BO'), and are stacked with another set's: by an operation they are both members of, or by a property that goes to both; that shape is not supported by this platform yet
+@@q U size t::RT
+s::Block.all()->project([x|$x.id, x|$x.one->size()],['a','b'])
+@@a
+!! NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list ('BO'), and are stacked with another set's: by an operation they are both members of, or by a property that goes to both; that shape is not supported by this platform yet
+@@q U flt t::RT
+s::Block.all()->project([x|$x.id, x|$x.one->filter(o|$o.q>=100).id],['a','b'])
+@@a
+!! NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list ('BO'), and are stacked with another set's: by an operation they are both members of, or by a property that goes to both; that shape is not supported by this platform yet
+@@q U fetch t::RT
+s::Block.all()->graphFetch(#{s::Block{id,one{id}}}#)->serialize(#{s::Block{id,one{id}}}#)
+@@a
+!! NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list ('BO'), and are stacked with another set's: by an operation they are both members of, or by a property that goes to both; that shape is not supported by this platform yet
+@@seed UV
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model UV
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(b1,b2) }
+s::Block[b1]: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, ids: [t::DB]@BO | [t::DB]Orders.ID }
+s::Block[b2]: Relational { ~mainTable [t::DB]Blocks id: concat('z',[t::DB]Blocks.ID), ids: [t::DB]@BO | [t::DB]Orders.ID }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q UV count t::RT
+s::Block.all()->size()
+@@a
+!! NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list ('BO'), and are stacked with another set's: by an operation they are both members of, or by a property that goes to both; that shape is not supported by this platform yet
+@@q UV ids t::RT
+s::Block.all()->project([x|$x.id, x|$x.ids],['a','b'])
+@@a
+!! NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list ('BO'), and are stacked with another set's: by an operation they are both members of, or by a property that goes to both; that shape is not supported by this platform yet
+@@seed UE
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model UE
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(b1,b2) }
+s::Block[b1]: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, ids: case(equal([t::DB]@BO | [t::DB]Orders.Q, 100), 'hundred', 'other') }
+s::Block[b2]: Relational { ~mainTable [t::DB]Blocks id: concat('z',[t::DB]Blocks.ID), ids: case(equal([t::DB]@BO | [t::DB]Orders.Q, 100), 'hundred', 'other') }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q UE count t::RT
+s::Block.all()->size()
+@@a
+!! NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list ('BO'), and are stacked with another set's: by an operation they are both members of, or by a property that goes to both; that shape is not supported by this platform yet
+@@seed UM
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model UM
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(b1,b2) }
+s::Block[b1]: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, det( acc: [t::DB]Blocks.ACC, orders: [t::DB]@BO ) }
+s::Block[b2]: Relational { ~mainTable [t::DB]Blocks id: concat('z',[t::DB]Blocks.ID), det( acc: [t::DB]Blocks.ACC, orders: [t::DB]@BO ) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q UM count t::RT
+s::Block.all()->size()
+@@a
+!! NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list ('BO'), and are stacked with another set's: by an operation they are both members of, or by a property that goes to both; that shape is not supported by this platform yet
+@@seed UF
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model UF
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::F: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(f1,f2) }
+s::F[f1]: Relational { ~filter [t::DB]@BO | [t::DB]Any ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID }
+s::F[f2]: Relational { ~filter [t::DB]@BO | [t::DB]Any ~mainTable [t::DB]Blocks id: concat('z',[t::DB]Blocks.ID) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q UF ids t::RT
+s::F.all()->project([x|$x.id],['a'])
+@@a
+!! NotImplementedException: the rows of the set 'f1' of 's::F' are made through a join that explodes a list ('BO'), and are stacked with another set's: by an operation they are both members of, or by a property that goes to both; that shape is not supported by this platform yet
+@@seed UX
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model UX
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(b1,b2) }
+s::Block[b0]: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, one: [t::DB]@BO }
+s::Block[b1] extends [b0]: Relational { }
+s::Block[b2]: Relational { ~mainTable [t::DB]Blocks id: concat('z',[t::DB]Blocks.ID), one: [t::DB]@BO }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q UX count t::RT
+s::Block.all()->size()
+@@a
+!! NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list ('BO'), and are stacked with another set's: by an operation they are both members of, or by a property that goes to both; that shape is not supported by this platform yet
+@@seed UW
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model UW
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+  View BV ( ID: Blocks.ID, OID: @BO | Orders.ID )
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(b1,b2) }
+s::Block[b1]: Relational { ~mainTable [t::DB]BV id: [t::DB]BV.ID, ids: [t::DB]BV.OID }
+s::Block[b2]: Relational { ~mainTable [t::DB]BV id: concat('z',[t::DB]BV.ID), ids: [t::DB]BV.OID }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q UW count t::RT
+s::Block.all()->size()
+@@a
+!! NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list ('BO'), and are stacked with another set's: by an operation they are both members of, or by a property that goes to both; that shape is not supported by this platform yet
+@@seed UB
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model UB
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; blocks: s::Block[*]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID }
+*s::Order: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(o1,o2) }
+s::Order[o1]: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q, blocks[s_Block]: [t::DB]@OB }
+s::Order[o2]: Relational { ~mainTable [t::DB]Orders id: concat('y',[t::DB]Orders.ID), q: [t::DB]Orders.Q, blocks[s_Block]: [t::DB]@OB }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q UB count t::RT
+s::Order.all()->size()
+@@a
+!! NotImplementedException: the rows of the set 'o1' of 's::Order' are made through a join that explodes a list ('OB'), and are stacked with another set's: by an operation they are both members of, or by a property that goes to both; that shape is not supported by this platform yet
+@@seed INH
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model INH
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+*s::BlockS: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, one: [t::DB]@BO }
+*s::BlockT: Relational { ~mainTable [t::DB]Blocks id: concat('z',[t::DB]Blocks.ID), one: [t::DB]@BO }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q INH count t::RT
+s::Block.all()->size()
+@@a
+!! NotImplementedException: the rows of the set 's_BlockS' of 's::BlockS' are made through a join that explodes a list ('BO'), and are stacked with another set's: by an operation they are both members of, or by a property that goes to both; that shape is not supported by this platform yet
+@@seed SOLE
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model SOLE
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+*s::BlockS: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, one: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q SOLE count t::RT
+s::Block.all()->size()
+@@a
+[3]
+@@q SOLE size t::RT
+s::Block.all()->project([x|$x.id, x|$x.one->size()],['a','b'])
+@@a
+[1, 3]
+[2, 0]
+[3, 1]
+@@q SOLE ids t::RT
+s::Block.all()->project([x|$x.id, x|$x.ids],['a','b'])
+@@a
+[1, o1]
+[1, o2]
+[1, o2]
+[2, null]
+[3, o3]
+@@seed XM
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model XM
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::A
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block[b1]: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, one: [t::DB]@BO }
+s::Block[b2]: Relational { ~mainTable [t::DB]Blocks id: concat('z',[t::DB]Blocks.ID), one: [t::DB]@BO }
+)
+Mapping t::M
+(
+ include t::A
+*s::Block[u]: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(b1,b2) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q XM count t::RT
+s::Block.all()->size()
+@@a
+!! NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list ('BO'), and are stacked with another set's: by an operation they are both members of, or by a property that goes to both; that shape is not supported by this platform yet
+@@seed RT
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model RT
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::X: Relational { ~mainTable [t::DB]X id: [t::DB]X.ID, blocks[b1]: [t::DB]@XB, blocks[b2]: [t::DB]@XB2 }
+*s::Block[b1]: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, one: [t::DB]@BO }
+s::Block[b2]: Relational { ~mainTable [t::DB]Blocks id: concat('z',[t::DB]Blocks.ID), one: [t::DB]@BO }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q RT blocks t::RT
+s::X.all()->project([x|$x.id, x|$x.blocks.id],['a','b'])
+@@a
+!! NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list ('BO'), and are stacked with another set's: by an operation they are both members of, or by a property that goes to both; that shape is not supported by this platform yet
+@@q RT count t::RT
+s::Block.all()->size()
+@@a
+[3]
+@@q RT size t::RT
+s::Block.all()->project([x|$x.id, x|$x.one->size()],['a','b'])
+@@a
+[1, 3]
+[2, 0]
+[3, 1]
+@@seed U1
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model U1
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(b1,b2) }
+s::Block[b1]: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, one: [t::DB]@B1 }
+s::Block[b2]: Relational { ~mainTable [t::DB]Blocks id: concat('z',[t::DB]Blocks.ID), one: [t::DB]@B1 }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q U1 count t::RT
+s::Block.all()->size()
+@@a
+[6]
+@@q U1 size t::RT
+s::Block.all()->project([x|$x.id, x|$x.one->size()],['a','b'])
+@@a
+[1, 3]
+[2, 3]
+[3, 3]
+[z1, 3]
+[z2, 3]
+[z3, 3]
+@@seed MU
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model MU
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+Class s::V { id: String[1]; os: s::Order[*]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, one: [t::DB]@BO }
+*s::V: Operation { meta::pure::router::operations::union_OperationSetImplementation_1__SetImplementation_MANY_(v1,v2) }
+s::V[v1]: Pure { ~src s::Block id: $src.id, os: $src.one }
+s::V[v2]: Pure { ~src s::Block id: 'z' + $src.id, os: $src.one }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q MU count t::RT
+s::V.all()->size()
+@@a
+[6]
+@@q MU os t::RT
+s::V.all()->project([x|$x.id, x|$x.os.id],['a','b'])
+@@a
+[1, o1]
+[1, o2]
+[1, o2]
+[2, null]
+[3, o3]
+[z1, o1]
+[z1, o2]
+[z1, o2]
+[z2, null]
+[z3, o3]
+@@seed D
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model D
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Relational { ~distinct ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, one: [t::DB]@BO }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q D idOnly t::RT
+s::Block.all()->project([x|$x.id],['a'])
+@@a
+!! MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, and is taken from a set that is distinct, or to a class from a set that groups; those shapes are not supported by this platform yet)
+@@q D size t::RT
+s::Block.all()->project([x|$x.id, x|$x.one->size()],['a','b'])
+@@a
+!! MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, and is taken from a set that is distinct, or to a class from a set that groups; those shapes are not supported by this platform yet)
+@@q D flt t::RT
+s::Block.all()->project([x|$x.id, x|$x.one->filter(o|$o.q>=100).id],['a','b'])
+@@a
+!! MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, and is taken from a set that is distinct, or to a class from a set that groups; those shapes are not supported by this platform yet)
+@@seed DV
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model DV
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Relational { ~distinct ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, ids: [t::DB]@BO | [t::DB]Orders.ID }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q DV idOnly t::RT
+s::Block.all()->project([x|$x.id],['a'])
+@@a
+!! MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, and is taken from a set that is distinct, or to a class from a set that groups; those shapes are not supported by this platform yet)
+@@seed DE
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model DE
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Relational { ~distinct ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, ids: concat('x', [t::DB]@BO | [t::DB]Orders.ID) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q DE idOnly t::RT
+s::Block.all()->project([x|$x.id],['a'])
+@@a
+!! MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, and is taken from a set that is distinct, or to a class from a set that groups; those shapes are not supported by this platform yet)
+@@seed DF
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model DF
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::F: Relational { ~filter [t::DB]@BO | [t::DB]Big ~distinct ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ACC }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q DF ids t::RT
+s::F.all()->project([x|$x.id],['a'])
+@@a
+!! MappingResolutionException: class 's::F' is not mapped in mapping 't::M' (the join 'BO' explodes a list, and is taken from a set that is distinct, or to a class from a set that groups; those shapes are not supported by this platform yet)
+@@seed DI
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model DI
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::F: Relational { ~filter [t::DB](INNER)@BO | [t::DB]Big ~distinct ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ACC }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q DI ids t::RT
+s::F.all()->project([x|$x.id],['a'])
+@@a
+!! MappingResolutionException: class 's::F' is not mapped in mapping 't::M' (the join 'BO' explodes a list, and is taken from a set that is distinct, or to a class from a set that groups; those shapes are not supported by this platform yet)
+@@seed G
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model G
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Relational { ~groupBy([t::DB]Blocks.ID) ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, s: sum([t::DB]@BO | [t::DB]Orders.Q), one: [t::DB]@BO }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q G idOnly t::RT
+s::Block.all()->project([x|$x.id],['a'])
+@@a
+[1]
+[2]
+[3]
+@@q G s t::RT
+s::Block.all()->project([x|$x.id, x|$x.s],['a','b'])
+@@a
+[1, 120]
+[2, null]
+[3, 30]
+@@q G val t::RT
+s::Block.all()->project([x|$x.id, x|$x.one.id],['a','b'])
+@@a
+!! NotImplementedException: property 'one' of 's::Block' is not supported: the join 'BO' explodes a list, and is taken from a set that is distinct, or to a class from a set that groups; those shapes are not supported by this platform yet
+@@seed GD
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model GD
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Relational { ~distinct ~groupBy([t::DB]Blocks.ID) ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, s: sum([t::DB]@BO | [t::DB]Orders.Q) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q GD s t::RT
+s::Block.all()->project([x|$x.id, x|$x.s],['a','b'])
+@@a
+[1, 120]
+[2, null]
+[3, 30]
