@@ -141,7 +141,10 @@ public enum RaiseKind {
     REQUEST_LANDED_WITH_OTHER_ATTRIBUTES,
     /** A refresh whose ingest's barrier does not hold. Operands: the ingest, those its views read. */
     BARRIER_DOES_NOT_HOLD,
-    /** A snapshot of no rows whose load does not say that it may be. Operand: its dataset. */
+    /** A delivery's file of no rows, whose load does not say that it may be. Operands: the file, its dataset. */
+    FILE_EMPTY,
+    /** A view that gives no rows, whose refresh does not say that it may; or, with its day's column, a file of no rows of
+     *  a dataset whose rows alone say their day. Operand: the dataset. */
     SNAPSHOT_EMPTY,
     /** A snapshot that would leave less than its ingest keeps of the rows its table has now, whose load does not say that
      *  it may. Operands: its dataset, the share, its partitions' columns where it has any, and two counts

@@ -407,6 +407,15 @@ describe("what a deployment's command did, in the window's words", () => {
     assert.deepEqual(commandSaid(answer)[0]!.anyway, { label: 'Refresh it anyway', command: { refresh: { ingest: 'f::Low', mayBeEmpty: ['LOW'] } } });
   });
 
+  it('an empty file, of changes too, is loaded anyway where asked again for its dataset, told without how a command line says so', () => {
+    const load = { ingest: 'f::Prices', files: [], mayBeEmpty: ['TRADE'] };
+    const cause = Object.assign(new Error("the file 'prices.csv' is empty: say that it may be (--may-be-empty PRICE)"), { kind: 'FILE_EMPTY', operands: [{ string: 'prices.csv' }, { string: 'PRICE' }] });
+    const answer = { columns: [], rows: [], next: [{ name: 'f::Prices', command: { load }, failed: cause.message, cause }] } as unknown as Parameters<typeof commandSaid>[0];
+    const [said] = commandSaid(answer);
+    assert.deepEqual(said!.anyway, { label: 'Load it anyway', command: { load: { ...load, mayBeEmpty: ['TRADE', 'PRICE'] } } });
+    assert.match(said!.text, /the file 'prices\.csv' is empty$/);
+  });
+
   it('an empty file whose rows alone would say its day is offered no way on: loaded so, it is refused again', () => {
     const cause = Object.assign(new Error('the snapshot of LOW is empty, and only its rows say its day (AS_OF)'), { kind: 'SNAPSHOT_EMPTY', operands: [{ string: 'LOW' }, { string: 'AS_OF' }] });
     const answer = { columns: [], rows: [], next: [{ name: 'f::Low', command: { load: { ingest: 'f::Low', files: [] } }, failed: cause.message, cause }] } as unknown as Parameters<typeof commandSaid>[0];

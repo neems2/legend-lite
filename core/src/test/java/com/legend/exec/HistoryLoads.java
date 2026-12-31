@@ -1032,7 +1032,7 @@ abstract class HistoryLoads {
                 "c,,,,,,,,,,,,"), p.query("|#I{t::Every.EVERY}#->sort(~ID->ascending())"));
         assertEquals(p.query("|#I{t::Every.EVERY}#->sort(~ID->ascending())"), p.query("|#I{t::Every.EVERY}#"
                 + at("t__Every", 1) + "->sort(~ID->ascending())"), "as of its batch");
-        assertEquals(List.of("EVERY,2,false,0,0,0,0"), p.load(null, "EVERY", header + "\n"), "a file of no rows");
+        assertEquals(List.of("EVERY,2,false,0,0,0,0"), p.loadMaybeEmpty(null, "EVERY", header + "\n"), "a file of no rows");
     }
 
     /** What a batch says of itself, and that each ingest's batches are numbered by themselves. */
@@ -1043,7 +1043,8 @@ abstract class HistoryLoads {
         Project other = new Project(database, "t::Other", "[ C( ID: BigInt ); ]");
         assertEquals(List.of("A,1,false,2,2,0,0", "B,1,false,1,1,0,0"), p.load("eod-1", "A", "ID\n1\n2\n", "B", "ID\n3\n"));
         assertEquals(List.of("C,1,false,1,1,0,0"), other.load(null, "C", "ID\n9\n"));
-        assertEquals(List.of("A,2,false,1,1,0,0", "B,2,false,0,0,0,0"), p.load(null, "A", "ID\n1\n", "B", "ID\n"));
+        assertEquals(List.of("A,2,false,1,1,0,0", "B,2,false,0,0,0,0"), p.loadMaybeEmpty(null, "A", "ID\n1\n", "B",
+                "ID\n"));
         assertEquals(List.of("t::Other,1", "t::Two,2"), last(p, "t::Two", "t::Other"));
         assertEquals(List.of("a,1,DONE,eod-1,t::Two,A", "a,2,DONE,64,t::Two,A", "b,1,DONE,eod-1,t::Two,B",
                         "b,2,DONE,64,t::Two,B", "c,1,DONE,64,t::Other,C"),
@@ -1114,7 +1115,7 @@ abstract class HistoryLoads {
         Project other = new Project(database, "t::Other", "datasetGroup=desk [ C( ID: BigInt ); ]");
         p.load("eod-1", "A", "ID\n1\n2\n", "B", "ID\n3\n");
         other.load("eod-1", "C", "ID\n9\n");
-        p.load("eod-2", "A", "ID\n1\n", "B", "ID\n");
+        p.loadMaybeEmpty("eod-2", "A", "ID\n1\n", "B", "ID\n");
         String read = "->extend(~[rows: r|$r.batch_statistics->get('rowsInserted')->to(@Integer), dataset:"
                 + " r|$r.additional_metadata->get('dataset')->to(@String), at_once: r|$r.batch_start_ts_utc =="
                 + " $r.batch_end_ts_utc])->select(~[table_batch_id, batch_status, ingest_request_id, rows, dataset, at_once])"
@@ -1239,7 +1240,7 @@ abstract class HistoryLoads {
         String[] named = {"A", "ID\n1\n2\n", "B", "ID\n3\n"};
         String[] unnamed = {"A", "ID\n4\n", "B", "ID\n"};
         assertEquals(List.of("A,1,false,2,2,0,0", "B,1,false,1,1,0,0"), p.load("eod's", named));
-        assertEquals(List.of("A,2,false,1,1,0,0", "B,2,false,0,0,0,0"), p.load(null, unnamed));
+        assertEquals(List.of("A,2,false,1,1,0,0", "B,2,false,0,0,0,0"), p.loadMaybeEmpty(null, unnamed));
         List<String> landed = p.everything();
         for (int again = 1; again <= 2; again++) {
             assertEquals(List.of("A,1,true,2,2,0,0", "B,1,true,1,1,0,0"), p.load("eod's", named));
@@ -1300,7 +1301,7 @@ abstract class HistoryLoads {
         p.load(null, "FIRST", "ID\n1\n", "SECOND", "ID,N,AT\na,1,2026-12-22 09:00:00\n");
         whatBreaksLeaves(p.everything(), p);
         // and none of them took a number
-        assertEquals(List.of("FIRST,2,false,1,1,0,0", "SECOND,2,false,0,0,0,0"), p.load(null, "FIRST", "ID\n1\n", "SECOND",
+        assertEquals(List.of("FIRST,2,false,1,1,0,0", "SECOND,2,false,0,0,0,0"), p.loadMaybeEmpty(null, "FIRST", "ID\n1\n", "SECOND",
                 "ID,N,AT\n"));
     }
 
@@ -1511,7 +1512,7 @@ abstract class HistoryLoads {
         assertEquals(List.of("BARS,1,false,4,4,0,0"), bars.load(null, "BARS", "1|a,b\n2|5\" pipe\n3|\"quoted\"\n4|\n"));
         assertEquals(List.of("1,a,b", "2,5\" pipe", "3,\"quoted\"", "4,null"), bars.rows("SELECT id, name FROM bars ORDER BY"
                 + " id"));
-        assertEquals(List.of("BARS,2,false,0,0,0,0"), bars.load(null, "BARS", ""), "a file of no rows has no line");
+        assertEquals(List.of("BARS,2,false,0,0,0,0"), bars.loadMaybeEmpty(null, "BARS", ""), "a file of no rows has no line");
 
         // a format that says nothing: a comma, no header and no quote
         Project commas = new Project(database, "t::Commas", "CSV", "[ COMMAS( ID: BigInt, NAME: String ); ]");
@@ -1924,7 +1925,7 @@ abstract class HistoryLoads {
 
     // ---- JSON files
 
-    private boolean readsJson() {
+    boolean readsJson() {
         return java.util.Objects.requireNonNull(Databases.dialect(type()).batchLanding()).readsJson();
     }
 
@@ -2246,6 +2247,11 @@ abstract class HistoryLoads {
         String said = refused("a version twice", () -> p.load(null, "VERSIONS", header + "5,a,9\n5,b,9\n5,c,8\n"));
         assertTrue(said.contains("two of its rows have the same ID"), said);
         assertEquals(landed, p.everything());
+        // a file of older versions alone is no file without rows, and changes nothing
+        assertEquals(List.of("VERSIONS,3,false,1,0,0,0"), p.load(null, "VERSIONS", header + "1,late,2\n"));
+        assertEquals(List.of("1,new,3", "2,newer,8", "3,first,1"), p.rows(current));
+        assertTrue(refused("no rows", () -> p.load(null, "VERSIONS", header)).contains(
+                "is empty: say that it may be (--may-be-empty VERSIONS)"));
 
         // with no word of increasing, the highest of a delivery lands whatever the table keeps
         Project any = new Project(database(), "t::Latest", "Snapshot<" + HEADED + "> writeMode=BatchMilestoned", cleaned(

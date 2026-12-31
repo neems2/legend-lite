@@ -101,7 +101,7 @@ class RefreshCommandTest {
         Path trades = file("trades.csv", rows);
         ByteArrayOutputStream said = new ByteArrayOutputStream();
         assertEquals(LoadCommand.LANDED, LoadCommand.run(new String[] {"load", "--model", model.toString(), "--deployment",
-            "desk::OnFile", "--ingest", "desk::Trades", "--file", "TRADES=" + trades}, Map.of(), new PrintStream(said, true,
+            "desk::OnFile", "--ingest", "desk::Trades", "--file", "TRADES=" + trades, "--may-be-empty", "TRADES"}, Map.of(), new PrintStream(said, true,
                     StandardCharsets.UTF_8), new PrintStream(said, true, StandardCharsets.UTF_8)), said.toString(
                             StandardCharsets.UTF_8));
     }

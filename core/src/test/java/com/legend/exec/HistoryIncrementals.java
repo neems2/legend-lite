@@ -313,13 +313,66 @@ abstract class HistoryIncrementals {
 
     // ---- what a delta is refused for, and what it is not
 
-    /** One with no rows says that nothing changed. */
     @Test
-    void anEmptyDeltaChangesNothing() throws Exception {
-        HistoryLoads.Project p = project("", "[ T( ID: BigInt[1] ) pk=[ ID ]; ]");
-        p.load(null, "T", "ID\n1\n");
-        assertEquals(List.of("T,2,false,0,0,0,0"), p.load(null, "T", "ID\n"));
+    void anEmptyFileOfChangesIsRefusedUnlessItMayBe() throws Exception {
+        aFileOfNoRowsIsRefusedUnlessItMayBe("BatchMilestoned", "");
+    }
+
+    @Test
+    void anEmptyFileOfAddedRowsIsRefusedUnlessItMayBe() throws Exception {
+        aFileOfNoRowsIsRefusedUnlessItMayBe("AppendOnly", "");
+    }
+
+    @Test
+    void anEmptyFileOfRowsAddedInOrderIsRefusedUnlessItMayBe() throws Exception {
+        aFileOfNoRowsIsRefusedUnlessItMayBe("AppendOnly", " storageLayoutClusterColumns=[ ID ]");
+    }
+
+    /** So is one of JSON lines, of no bytes or of an empty line. */
+    @Test
+    void anEmptyJsonFileIsRefusedUnlessItMayBe() throws Exception {
+        if (!on.readsJson()) {
+            return;
+        }
+        HistoryLoads.Project p = on.new Project(on.database(), "t::Delta", "Delta<JSON> writeMode=BatchMilestoned",
+                "[ T( ID: BigInt[1] ) pk=[ ID ]; ]", "");
+        p.load(null, "T", "{\"ID\":1}\n");
+        for (String none : List.of("", "\n")) {
+            assertTrue(HistoryLoads.refused("json", () -> p.load(null, "T", none)).contains(
+                    "is empty: say that it may be (--may-be-empty T)"));
+        }
+        assertEquals(List.of("T,2,false,0,0,0,0"), p.loadMaybeEmpty(null, "T", ""));
         assertEquals(List.of("1,1,999999999"), p.rows("SELECT id, lake_in_id, lake_out_id FROM t"));
+    }
+
+    /** A file of no rows is refused by its name, whatever its rows do to their table and whichever way they reach it, and
+     *  the other dataset's do not land; one that may be empty changes nothing, and an ingest may say so for good. */
+    private void aFileOfNoRowsIsRefusedUnlessItMayBe(String mode, String order) throws Exception {
+        String some = "ID\n1\n";
+        String more = "ID\n2\n";
+        String none = "ID\n";
+        HistoryLoads.Db database = on.database();
+        String datasets = "[ T( ID: BigInt[1] ) pk=[ ID ]; U( ID: BigInt[1] ) pk=[ ID ]" + order + "; ]";
+        String read = "Delta<" + HistoryLoads.HEADED + "> writeMode=" + mode;
+        HistoryLoads.Project p = on.new Project(database, "t::Delta", read, datasets, "");
+        String first = HistoryLoads.refused(mode, () -> p.load(null, "T", some, "U", none));
+        assertTrue(first.contains("the file 'U-") && first.contains(
+                ".csv' is empty: say that it may be (--may-be-empty U)"), first);
+        p.load(null, "T", some, "U", some);
+        List<String> kept = p.everything();
+        assertTrue(HistoryLoads.refused(mode, () -> p.load(null, "T", none, "U", more)).contains(
+                "is empty: say that it may be (--may-be-empty T)"));
+        assertTrue(HistoryLoads.refused(mode, () -> p.load(null, "T", some, "U", "")).contains(
+                "is empty: say that it may be (--may-be-empty U)"), "a file of no bytes has no header to be wrong");
+        assertEquals(kept, p.everything(), mode);
+        assertEquals(List.of("T,2,false,0,0,0,0", "U,2,false,0,0,0,0"), p.loadMaybeEmpty("none", "T", none, "U", ""));
+        assertEquals(List.of("T,2,true,0,0,0,0", "U,2,true,0,0,0,0"), p.load("none", "T", none, "U", ""),
+                "one that has landed is not asked again");
+        HistoryLoads.Project tagged = on.new Project(database, List.of(new HistoryLoads.Declared(
+                "{lake::landing.keepAtLeast = 'U 0%'} ", "t::Delta", read, datasets)), HistoryLoads.LANDING);
+        assertEquals(List.of("T,3,false,1,1,0,0", "U,3,false,0,0,0,0"), tagged.load(null, "T", more, "U", none));
+        assertTrue(HistoryLoads.refused(mode, () -> tagged.load(null, "T", none, "U", none)).contains("may-be-empty T)"));
+        assertEquals(List.of("1", "2"), p.rows("SELECT id FROM t ORDER BY id"), mode);
     }
 
     /** A delta with no id that landed before is that one while the keys it has are as it left them. Once a batch has changed
@@ -426,7 +479,8 @@ abstract class HistoryIncrementals {
                 + " writeMode=BatchMilestoned";
         on.new Project(database, "t::Two", mark.formatted("Y"), two.formatted(""), "").load(null, "A", file, "B", file);
         HistoryLoads.Project corrected = on.new Project(database, "t::Two", mark.formatted("D"), two.formatted(""), "");
-        assertEquals(List.of("A,2,false,2,0,0,1", "B,2,false,0,0,0,0"), corrected.load(null, "A", file, "B", "ID,GONE\n"));
+        assertEquals(List.of("A,2,false,2,0,0,1", "B,2,false,0,0,0,0"), corrected.loadMaybeEmpty(null, "A", file, "B",
+                "ID,GONE\n"));
 
         String snapshots = "Snapshot<" + HistoryLoads.HEADED + "> writeMode=BatchMilestoned";
         HistoryLoads.Db again = on.database();

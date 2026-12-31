@@ -136,8 +136,8 @@ public final class HistoryPlanner {
     }
 
     /** The plan that lands {@code files} -- one for each dataset {@code deployment} lands of {@code ingest}, by its
-     *  name -- as the ingest's next batch. {@code mayBeEmpty}: the datasets whose snapshot may have no rows, or fewer than
-     *  their ingest keeps, which is refused of any other. {@code request}: the caller's id for this delivery, or null for
+     *  name -- as the ingest's next batch. {@code mayBeEmpty}: the datasets whose file may have no rows, or a snapshot
+     *  fewer than its ingest keeps, which is refused of any other. {@code request}: the caller's id for this delivery, or null for
      *  the SHA-256 of its files' digests; one that has landed lands nothing, and one that landed with other files is
      *  refused. With none of the caller's, so is a milestoned dataset's file that landed before and whose rows, or whose
      *  reading, have changed since. Refused by name where the deployment cannot land it or a file is missing. */
@@ -204,6 +204,9 @@ public final class HistoryPlanner {
                 DataRef.Format format = layout != null ? new DataRef.Csv(layout.delimiter(), layout.quote(), layout.escape(),
                         layout.named(), layout.named() ? 0 : layout.header()) : kind.equals("JSON")
                                 ? file instanceof DatasetFile.Handed ? LINES : DataRef.Json.RECORDS : DataRef.Parquet.PARQUET;
+                if (kind.equals("Parquet") && noByte(file)) {
+                    throw new IllegalArgumentException("the file '" + named + "' is not a whole Parquet file: it has no bytes");
+                }
                 String unread = file instanceof DatasetFile.Located located ? unread(located, format,
                         connection.databaseType(), request) : null;
                 if (unread != null) {
@@ -227,6 +230,12 @@ public final class HistoryPlanner {
             case LandingInSteps landing -> new InSteps(delivery, landing, dialect, target);
             case LandingInOneText landing -> new InOneText(delivery, landing, dialect, target, null);
         };
+    }
+
+    /** {@code file} holds nothing. A text one, not the header its ingest has read: its rows are none, whatever its layout, so it
+     *  is neither sent nor read. */
+    private static boolean noByte(DatasetFile file) {
+        return file instanceof DatasetFile.Handed handed && handed.ref().size() == 0;
     }
 
     /** The table of {@code d}, a dataset of {@code ingest}, as its model declares it and {@code on} keeps it. */
@@ -550,7 +559,8 @@ public final class HistoryPlanner {
         Map<String, Object> days = new LinkedHashMap<>();
         for (Protocol.PIngestDataset d : declared.ingest().datasets()) {
             if (landed.datasets().contains(new DataProducts.Dataset(ingest, d.name()))) {
-                files.put(d.name(), new DatasetFile.Handed(new DataRef(DataRef.Namespace.HOST, d.name(), "0".repeat(64), 0,
+                // of some bytes: one of none is not read
+                files.put(d.name(), new DatasetFile.Handed(new DataRef(DataRef.Namespace.HOST, d.name(), "0".repeat(64), 1,
                         DataRef.Csv.DEFAULT)));
                 if (declared.keepsBusinessDates(d) && declared.businessDates(d).ofTheBatch()) {
                     days.put(declared.businessDates(d).from(), "2000-01-01");
@@ -822,8 +832,8 @@ public final class HistoryPlanner {
                 Protocol.PIngestDeleteIndicator deletes = LandedViews.marks(view);
                 landed.add("incoming");
                 landed.add(deletes == null ? List.of() : List.of(deletes.deleteField(), deletes.deleteValues()));
-                change = milestoned ? Change.Milestoned.delta(d, deletes, holds == null ? null
-                        : new Dated(holds, null, Timeline.Says.CHANGES)) : new Change.Append();
+                change = milestoned ? Change.Milestoned.delta(d, deletes, true, holds == null ? null
+                        : new Dated(holds, null, Timeline.Says.CHANGES)) : new Change.Append(true);
             }
             if (holds != null) {
                 landed.add(Arrays.asList("dated", holds.from(), holds.thru(), holds.joined(), holds.never()));
@@ -1098,7 +1108,12 @@ public final class HistoryPlanner {
         /** Its file's rows wait in the session, to be compared with those its table keeps or to be put in order, or since
          *  its database reads none straight into a table it keeps. */
         boolean waits() {
-            return change.compares() || !order.isEmpty() || !straight || cleaning.ofRows();
+            return change.compares() || !order.isEmpty() || !straight || cleaning.ofRows() || isNothing();
+        }
+
+        /** It is a file of no bytes. */
+        boolean isNothing() {
+            return from instanceof Source.Delivered d && noByte(d.file());
         }
 
         /** What its table is kept sorted by: what the model says, a time by its day; or else, where its rows are compared, its
@@ -1242,8 +1257,18 @@ public final class HistoryPlanner {
         /** Whether it compares its rows with those kept, by a digest of each. */
         boolean compares();
 
+        /** Whether what it brings may have no rows: a view's that gives only what is new; and a file's that its load or its
+         *  ingest says may be empty. */
+        boolean mayBeEmpty();
+
+        /** Whether a file of {@code d} may have no rows. {@code told}: this one may. */
+        static boolean mayBeEmpty(IngestDefinition ingest, Protocol.PIngestDataset d, boolean told) {
+            Integer keeps = ingest.keepsAtLeast(d);
+            return told || keeps != null && keeps == 0;
+        }
+
         /** It adds its own and changes none. */
-        record Append() implements Change {
+        record Append(boolean mayBeEmpty) implements Change {
             @Override
             public boolean compares() {
                 return false;
@@ -1269,17 +1294,17 @@ public final class HistoryPlanner {
              *  or fewer than its ingest keeps, whatever the ingest says of others. */
             static Milestoned snapshot(IngestDefinition ingest, Protocol.PIngestDataset d, boolean told,
                     @Nullable Dated dated) {
-                Integer keeps = told ? Integer.valueOf(0) : ingest.keepsAtLeast(d);
+                Integer keeps = ingest.keepsAtLeast(d);
                 return new Milestoned(d.ingestPartitionColumns(), d.ingestPartitionColumns(), d.preprocessors().stream()
-                        .anyMatch(Protocol.PIngestOverwriteOnSnapshot.class::isInstance), null, keeps != null && keeps == 0,
-                        keeps == null ? 0 : keeps, dated);
+                        .anyMatch(Protocol.PIngestOverwriteOnSnapshot.class::isInstance), null, Change.mayBeEmpty(ingest, d,
+                        told), told || keeps == null ? 0 : keeps, dated);
             }
 
             /** What says only what changed, each row told by the key of {@code d}. */
             static Milestoned delta(Protocol.PIngestDataset d, Protocol.@Nullable PIngestDeleteIndicator deletes,
-                    @Nullable Dated dated) {
+                    boolean mayBeEmpty, @Nullable Dated dated) {
                 return new Milestoned(d.ingestPartitionColumns(), dated == null ? d.primaryKey() : d.primaryKey()
-                        .stream().filter(k -> !dated.holds().names(k)).toList(), false, deletes, true, 0, dated);
+                        .stream().filter(k -> !dated.holds().names(k)).toList(), false, deletes, mayBeEmpty, 0, dated);
             }
         }
     }
@@ -1287,11 +1312,11 @@ public final class HistoryPlanner {
     private static Change change(IngestDefinition ingest, Protocol.PIngestDataset d, boolean mayBeEmpty,
             @Nullable Dated dated) {
         if (appended(ingest, d)) {
-            return new Change.Append();
+            return new Change.Append(Change.mayBeEmpty(ingest, d, mayBeEmpty));
         }
         Protocol.PIngestReadMode read = Objects.requireNonNull(ingest.ingest().readMode());
         return snapshot(read) ? Change.Milestoned.snapshot(ingest, d, mayBeEmpty, dated)
-                : Change.Milestoned.delta(d, read.deleteIndicator(), dated);
+                : Change.Milestoned.delta(d, read.deleteIndicator(), Change.mayBeEmpty(ingest, d, mayBeEmpty), dated);
     }
 
     private static boolean appended(IngestDefinition ingest, Protocol.PIngestDataset d) {
@@ -1925,31 +1950,44 @@ public final class HistoryPlanner {
                     SqlType.Scalar.BIGINT, SqlExpr.Reason.CARRIER);
         }
 
-        /** {@code l}'s snapshot has no rows, and was not said to have none; one whose ingest keeps a share of its rows is asked
-         *  by {@link #keep}. */
+        /** {@code l} has no rows, and was not said to have none; a view whose ingest keeps a share of its rows is asked by
+         *  {@link #keep}. */
         final Stream<SqlExpr.Case.When> empty(Landing l) {
             Dated dated = l.dated();
             if (dated != null && dated.says() == Timeline.Says.DAYS && dated.day() == null && l.timeline(null).scope().isEmpty()) {
-                return Stream.of(new SqlExpr.Case.When(and(numbered(), not(new SqlExpr.Exists(select(staged(l), null, List.of(
-                        one()))))), SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.SNAPSHOT_EMPTY, List.of(text(
+                return Stream.of(new SqlExpr.Case.When(and(numbered(), not(hasRows(l))), SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.SNAPSHOT_EMPTY, List.of(text(
                                 l.table().table()), text(dated.holds().from()))))));
             }
-            return !(l.change() instanceof Change.Milestoned m) || m.mayBeEmpty() || m.keeps() > 0 ? Stream.of()
-                    : Stream.of(new SqlExpr.Case.When(and(numbered(), not(new SqlExpr.Exists(select(staged(l), null, List.of(
-                            one()))))), isEmpty(l)));
+            return l.change().mayBeEmpty() || keepsAShare(l) && l.from() instanceof Source.View ? Stream.of()
+                    : Stream.of(new SqlExpr.Case.When(and(numbered(), not(hasRows(l))), isEmpty(l)));
+        }
+
+        /** Asked of {@code l}'s rows as they came: cleaning may leave none of a file's. */
+        private SqlExpr hasRows(Landing l) {
+            return new SqlExpr.Exists(select(arrived(l), null, List.of(one())));
+        }
+
+        private static boolean keepsAShare(Landing l) {
+            return l.change() instanceof Change.Milestoned m && !m.mayBeEmpty() && m.keeps() > 0;
         }
 
         private static SqlExpr isEmpty(Landing l) {
-            return SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.SNAPSHOT_EMPTY, List.of(text(
-                    l.table().table()))));
+            SqlExpr dataset = text(l.table().table());
+            return switch (l.from()) {
+                case Source.Delivered file -> SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.FILE_EMPTY, List.of(
+                        text(file.read().name()), dataset)));
+                case Source.View view -> SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(RaiseKind.SNAPSHOT_EMPTY, List.of(
+                        dataset)));
+            };
         }
 
         /** Nothing lands where {@code l}'s snapshot leaves less than its ingest keeps of the rows open in its scope, or,
-         *  where none is, no row: each side counted once. */
+         *  where none is, a view gives no row: each side counted once. A file of no rows is refused by {@link #empty}. */
         final void keep(Landing l) {
-            if (!(l.change() instanceof Change.Milestoned m) || m.mayBeEmpty() || m.keeps() == 0) {
+            if (!keepsAShare(l)) {
                 return;
             }
+            Change.Milestoned m = (Change.Milestoned) l.change();
             SqlExpr leaves = inner("c", "n");
             SqlExpr has = inner("k", "n");
             List<SqlExpr> said = new ArrayList<>(List.of(text(l.table().table()), text(m.keeps() + "%")));
@@ -1966,10 +2004,13 @@ public final class HistoryPlanner {
             SqlSource kept = dated != null && dated.says() == Timeline.Says.DAYS
                     ? tally("k", timeline(l).holding(), null, List.of(counted("n")))
                     : tally("k", read(kept(l), "t"), inScope(l, m, openBefore(l)), List.of(counted("n")));
-            ask(select(cross(tally("c", left, null, List.of(counted("n"))), kept), numbered(), List.of(value("refused", SqlType.Scalar.VARCHAR,
-                            new SqlExpr.Case(List.of(new SqlExpr.Case.When(small, SqlExpr.Call.of(SqlFn.ERROR,
-                                    new SqlExpr.RaiseText(RaiseKind.SNAPSHOT_TOO_SMALL, said))), new SqlExpr.Case.When(
-                                            EqSame.ofThePlansOwn(leaves, none()), isEmpty(l))), null, SqlExpr.Reason.RAISE)))));
+            List<SqlExpr.Case.When> why = new ArrayList<>(List.of(new SqlExpr.Case.When(small, SqlExpr.Call.of(SqlFn.ERROR,
+                    new SqlExpr.RaiseText(RaiseKind.SNAPSHOT_TOO_SMALL, said)))));
+            if (l.from() instanceof Source.View) {
+                why.add(new SqlExpr.Case.When(EqSame.ofThePlansOwn(leaves, none()), isEmpty(l)));
+            }
+            ask(select(cross(tally("c", left, null, List.of(counted("n"))), kept), numbered(), List.of(value("refused",
+                    SqlType.Scalar.VARCHAR, new SqlExpr.Case(why, null, SqlExpr.Reason.RAISE)))));
         }
 
         /** The kept row {@code t} is one no batch has ended, and was there before this one. */
@@ -2170,9 +2211,10 @@ public final class HistoryPlanner {
             return row;
         }
 
-        /** Every row of {@code l}'s file, as {@code s}, where its rows are cleaned on their way to be staged. */
-        static SqlSource arrived(Landing l) {
-            return read(temporary(l.arrived(), List.of()), "s");
+        /** Every row of {@code l} as it came, as {@code s}: where its rows are cleaned on their way to be staged, what they are
+         *  taken from; and else the staged ones, wherever its database has those. */
+        final SqlSource arrived(Landing l) {
+            return l.cleaning().ofRows() ? read(temporary(l.arrived(), List.of()), "s") : staged(l);
         }
 
         /** {@code l}'s staged rows made of those that arrived: each once where rows the same in every column are one row; of
@@ -2892,6 +2934,13 @@ public final class HistoryPlanner {
 
         /** {@code l}'s file read into a table of the session's own. */
         private void read(Landing l) {
+            if (l.isNothing()) {
+                make(temporary(l.arrived(), l.waiting()));
+                if (l.cleaning().ofRows()) {
+                    waiting(l);
+                }
+                return;
+            }
             // rows that are cleaned arrive in a table with no key: a key two of them have is no error there
             List<SqlDdl.Column> columns = l.cleaning().ofRows() ? l.brought().stream().map(c -> new SqlDdl.Column(c.name(),
                     c.declaredQuoted(), c.type(), c.notNull(), false)).toList() : staging(l);
@@ -3091,13 +3140,14 @@ public final class HistoryPlanner {
             List<LandingInOneText.Act> asked;
             switch (this.asked) {
                 case Asked.Delivery d -> {
-                    List<LoadSteps> files = landings.stream().map(l -> switch (l.file()) {
+                    List<Landing> sent = landings.stream().filter(l -> !l.isNothing()).toList();
+                    List<LoadSteps> files = sent.stream().map(l -> switch (l.file()) {
                         case DatasetFile.Handed handed -> LoadSteps.sent(handed.ref(), landing.place(l.sent()));
                         case DatasetFile.AsText text -> LoadSteps.text(text.ref(), l.put().statement(), l.put().away());
                         case DatasetFile.Located located -> LoadSteps.located(located.at().url(), located.digest(),
                                 ((Source.Delivered) l.from()).format());
                     }).toList();
-                    enters(landings.stream().map(Landing::sent).toList(), entering);
+                    enters(sent.stream().map(Landing::sent).toList(), entering);
                     files.forEach(entering::add);
                     if (!d.zones().isEmpty()) {
                         acts.add(new LandingInOneText.Act.Zones(d.zones()));
@@ -3117,7 +3167,7 @@ public final class HistoryPlanner {
                     });
                     asked = gathered();
                     landings.stream().filter(l -> earliest(l) != null).forEach(l -> held.add(new LandingInOneText.Act.Held(
-                            began(l), l.timeline(null).begins(l.cleaning().ofRows() ? arrived(l) : staged(l)))));
+                            began(l), l.timeline(null).begins(arrived(l)))));
                 }
                 case Asked.Refresh r -> {
                     enters(List.of(), entering);
@@ -3199,6 +3249,16 @@ public final class HistoryPlanner {
 
         /** {@code l}'s file checked, and its rows read into the session where they wait there. */
         private void read(Landing l) {
+            if (l.isNothing()) {
+                make(temporary(l.arrived(), l.waiting()));
+                if (l.cleaning().ofRows()) {
+                    waiting(l);
+                }
+                if (l.dated() != null) {
+                    make(changed(l));
+                }
+                return;
+            }
             if (l.sent().at() != null) {
                 acts.add(new LandingInOneText.Act.Found(l.sent()));
             }

@@ -56,9 +56,9 @@ async function given(command: AskedCommand, document: DeploymentAsks['document']
 function allTheSame(command: AskedCommand, e: unknown): SaidLine['anyway'] {
   if ('deploy' in command) return undefined;
   const { kind, operands = [] } = e as { readonly kind?: string; readonly operands?: readonly { readonly string?: string }[] };
-  const [of] = operands;
   // an empty file whose rows alone say its day says nothing of any, whatever its load says
-  if ((kind === 'SNAPSHOT_EMPTY' && operands.length === 1 || kind === 'SNAPSHOT_TOO_SMALL') && of?.string !== undefined) {
+  const of = kind === 'FILE_EMPTY' ? operands[1] : kind === 'SNAPSHOT_EMPTY' && operands.length === 1 || kind === 'SNAPSHOT_TOO_SMALL' ? operands[0] : undefined;
+  if (of?.string !== undefined) {
     const tables = (was: readonly string[] = []): { readonly mayBeEmpty: readonly string[] } => ({ mayBeEmpty: [...was, of.string!] });
     if ('load' in command) return { label: 'Load it anyway', command: { ...command, load: { ...command.load, ...tables(command.load.mayBeEmpty) } } };
     const { barrier, ...refresh } = command.refresh;
