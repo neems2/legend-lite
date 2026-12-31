@@ -165,9 +165,13 @@ before. Refused, each by name but the last:
   and `$t.l.m->sum()` where `m` is `$src.id`). Text is not tied so: equal text may be two spellings, where a database
   compares it without case. Any other value (`m = $src.first`, another column of the row, a list from JSON) is made a
   column of the list's rows first, in a select of those rows, and the aggregate reads that column (`SELECT SUM(q.v0)
-  FROM (SELECT t0.AGE AS v0 FROM ORD t1 WHERE t0.ID = t1.PID) q`). H2 works an aggregate out where it is written and
-  reads no row around a select inside a select, so its dialect writes the two selects as one again (`SelectMerge`); on
-  the others that merge is not made where it would leave the aggregate reading no row of its own. Around grouped rows
+  FROM (SELECT t0.AGE AS v0 FROM ORD t1 WHERE t0.ID = t1.PID) q`). Databases differ on what tells whose an
+  aggregate is: some count a column read by a query inside its arguments, some only the columns the arguments name
+  themselves. So an aggregate that names a column of the row, and reads its own rows only through a query inside it,
+  has its values made first too. H2 works an aggregate out where it is written and reads no row around a select
+  inside a select, so its dialect writes the two selects as one again (`ValuesInTheirAggregates`); on the others the
+  dialect's merge of selects is not made where it would leave the aggregate reading no row of its own. Around grouped
+  rows
   an aggregate that reads only the group's rows may be the group's own, read where a lookup needs it, and is left as
   it is; but in the grouped query's filter, in a key it groups by or inside another aggregate it is no group's own,
   and is made the list's own like any other. An aggregate that reads the rows around only through a query inside it is

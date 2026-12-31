@@ -140,8 +140,12 @@ final class OwnAggregates extends SqlRewriter {
         }
         if (ValuesFirst.aggregate(e)) {
             Set<String> reads = OuterReads.of(e);
-            if (reads.isEmpty() || reads.contains(OuterReads.UNNAMED) || !Collections.disjoint(reads, own)
-                    || ofAGroup(reads, entered)) {
+            if (reads.isEmpty() || reads.contains(OuterReads.UNNAMED) || readsItsOwn(e, own)) {
+                return e;
+            }
+            Set<String> around = new HashSet<>(reads);
+            around.removeAll(own);
+            if (ofAGroup(around, entered)) {
                 return e;
             }
             Tied tied = new Tied(ties(s, own));
@@ -150,9 +154,29 @@ final class OwnAggregates extends SqlRewriter {
                 untied[0] = true;
                 return e;
             }
+            untied[0] |= !readsItsOwn(of, own);
             return of;
         }
         return e.mapChildren(c -> own(c, s, entered, own, untied));
+    }
+
+    /** Whether every database takes the aggregate {@code e} for one of the select whose sources are {@code own}.
+     *  Databases differ on what of its arguments tells: some count a column read inside a query in them, some only
+     *  the columns the arguments name themselves. So it names one of {@code own} itself, or names no column itself
+     *  and a query in it reads one. */
+    private static boolean readsItsOwn(SqlExpr e, Set<String> own) {
+        Set<String> named = new HashSet<>();
+        named(e, named);
+        return named.isEmpty() ? !Collections.disjoint(OuterReads.of(e), own) : !Collections.disjoint(named, own);
+    }
+
+    /** The sources whose columns {@code e} names outside the queries in it, which are no children of it, into
+     *  {@code out}. */
+    private static void named(SqlExpr e, Set<String> out) {
+        if (e instanceof SqlExpr.Column c && c.table() != null) {
+            out.add(c.table());
+        }
+        e.children().forEach(c -> named(c, out));
     }
 
     /** {@code s}, its aggregates reading their values as columns of a select of its rows: each row gives its values
