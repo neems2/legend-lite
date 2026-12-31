@@ -707,6 +707,23 @@ final class NavMaterializer {
                         pred)), all.slotPrefixes(), all.stripped(), all.subNavs());
     }
 
+    /** {@code rows}, which the step {@code alias} of {@code t} leads to at {@code chain}, with its own rows of the
+     *  hop the step is one join with inside them, and the condition the step then joins them by: what a filtered
+     *  read of such a step takes ({@link OccurrenceBundling#filteredThroughItsHop}). */
+    CorrelatedSubselects.CompositeChain withItsHop(TemporalFrame temporal, ClassSource t, String alias,
+            com.legend.compiler.spec.typed.TypedNavigate step, TypedSpec rows, String chain, String property,
+            String classFqn) {
+        CorrelatedSubselects.CompositeChain own = corrSubs.compositeChainTarget(t, step.predicate(), rows,
+                JoinDates.between(temporal, t, chain, temporal.behind(chain, t.classFqn()), property, classFqn));
+        if (own == null) {
+            throw new com.legend.error.NotImplementedException("the property '" + SyntheticHeads.realHead(property)
+                    + "' of '" + t.classFqn() + "' is read with a filter through a join that explodes a list, behind"
+                    + " an association, and its rows cannot be joined inside that join's (step '" + alias
+                    + "'); that shape is not supported by this platform yet");
+        }
+        return own;
+    }
+
     /** per-hop temporal filter: the sub-hop's chain-keyed
      * spec or propagated context (parent = THIS target) */
     private static TypedSpec atItsDate(TemporalFrame temporal, ClassSource t, ClassSource subTarget, String cls,

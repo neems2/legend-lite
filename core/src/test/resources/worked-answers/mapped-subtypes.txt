@@ -451,8 +451,8 @@ t::Two.all()->graphFetchChecked(#{t::Two{zip,addr}}#)->serialize(#{t::Two{zip,ad
 @@q T MatchChecked t::RT
 t::Match.all()->graphFetchChecked(#{t::Match{zip,addr}}#)->serialize(#{t::Match{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"coord":"c2","zip":"2"}},"value":{"zip":"2","addr":"High St"}}]
-[{"defects":[],"source":{"defects":[],"value":{"coord":"c3","zip":"3"}},"value":{"zip":"3","addr":"Ring Rd"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"High St"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"Ring Rd"}}]
 @@q T FlagsChecked t::RT
 t::Flags.all()->graphFetchChecked(#{t::Flags{zip,isLoc,isRoad,isStreet}}#)->serialize(#{t::Flags{zip,isLoc,isRoad,isStreet}}#)
 @@a

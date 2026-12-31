@@ -30,9 +30,20 @@ final class FlattenChecker {
 
     /** The rows that are {@code values}, one each, in the one column {@code name}. */
     static TypedSpec ofValues(TypedSpec values, String name) {
-        var row = new Type.RelationType(List.of(new Type.Column(name, values.info().type(),
+        return ofValues(values, name, null);
+    }
+
+    /** {@link #ofValues(TypedSpec, String)}, each value's place among them beside it under {@code place}, where one
+     *  is named. */
+    static TypedSpec ofValues(TypedSpec values, String name, @com.legend.base.Nullable String place) {
+        List<Type.Column> columns = new ArrayList<>(List.of(new Type.Column(name, values.info().type(),
                 com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE)));
-        return new com.legend.compiler.spec.typed.TypedCollectionRelation(values, name, null,
+        if (place != null) {
+            columns.add(new Type.Column(place, Type.Primitive.INTEGER,
+                    com.legend.compiler.element.type.Multiplicity.Bounded.ONE));
+        }
+        var row = new Type.RelationType(columns);
+        return new com.legend.compiler.spec.typed.TypedCollectionRelation(values, name, place,
                 new com.legend.compiler.element.type.ExprType(Type.relation(row),
                         com.legend.compiler.element.type.Multiplicity.Bounded.ONE));
     }

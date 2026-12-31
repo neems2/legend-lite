@@ -3293,8 +3293,8 @@ final class GraphEmission {
     }
 
     /** What a source shows of its object as {@code node}'s class, one under its own: what a JSON record holds as the
-     *  class, where it says it is of the class. Of any other source nothing: a table's row shows its own class's
-     *  values, and what legend-engine shows of one read as a class under its own is not known. */
+     *  class, where it says it is of the class. A source's tree has such a node of a record's object alone
+     *  ({@code SourceTrees.asked}); nothing is shown of an object whose rows say no class. */
     private void readAs(ClassSource cs, TypedGraphTree node, String rowVar, Type.RelationType rowType,
             List<TypedSerializeGraph.SubTypePatch> patches) {
         String as = java.util.Objects.requireNonNull(node.subTypeFqn(), "subtype node without a class");

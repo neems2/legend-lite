@@ -37,15 +37,20 @@ final class ExplodedJoin {
     private final List<RelationalOperation.FunctionCall> lists;
     /** The column of the exploded rows that each list's item is under. */
     private final List<String> items;
+    /** The column that each item's place in its list is under: with the holder's key, what tells one exploded row
+     *  from another, where a list names an item twice. */
+    private final List<String> places;
     private final RelationalOperation.ColumnRef document;
     private final StoreRelation holder;
     private final RelationalOperation flat;
 
     private ExplodedJoin(String name, List<RelationalOperation.FunctionCall> lists, List<String> items,
-            RelationalOperation.ColumnRef document, StoreRelation holder, RelationalOperation flat) {
+            List<String> places, RelationalOperation.ColumnRef document, StoreRelation holder,
+            RelationalOperation flat) {
         this.name = name;
         this.lists = lists;
         this.items = items;
+        this.places = places;
         this.document = document;
         this.holder = holder;
         this.flat = flat;
@@ -131,18 +136,16 @@ final class ExplodedJoin {
         Set<String> taken = new LinkedHashSet<>();
         holder.columns().forEach(column -> taken.add(column.toLowerCase(java.util.Locale.ROOT)));
         List<String> items = new ArrayList<>();
+        List<String> places = new ArrayList<>();
         for (int at = 0; at < lists.size(); at++) {
-            String item = "exploded" + at;
-            while (!taken.add(item.toLowerCase(java.util.Locale.ROOT))) {
-                item += "_";
-            }
-            items.add(item);
+            items.add(untaken("exploded" + at, taken));
+            places.add(untaken("exploded" + at + "_at", taken));
         }
         RelationalOperation flat = on;
         for (int at = lists.size() - 1; at >= 0; at--) {
             flat = replaced(flat, lists.get(at), column(document, items.get(at)));
         }
-        return new ExplodedJoin(name, lists, items, document, holder, flat);
+        return new ExplodedJoin(name, lists, items, places, document, holder, flat);
     }
 
     /** The table whose document holds the list, by its plain name. */
@@ -177,9 +180,19 @@ final class ExplodedJoin {
         return on;
     }
 
+    /** {@code name}, with what it takes to be none of {@code taken}; it joins them. */
+    private static String untaken(String name, Set<String> taken) {
+        String free = name;
+        while (!taken.add(free.toLowerCase(java.util.Locale.ROOT))) {
+            free += "_";
+        }
+        return free;
+    }
+
     /**
      * The rows the hop to the table {@code to} lands on. To the holder: its rows exploded. From it: the rows of
-     * {@code landed}, {@code to}'s, each once for each exploded row that joins it, that row's key beside it.
+     * {@code landed}, {@code to}'s, each once for each exploded row that joins it, that row's key and its item's
+     * place beside it.
      *
      * @param other what {@code to} is
      * @param view what the pipeline the hop is of shows a condition
@@ -193,6 +206,7 @@ final class ExplodedJoin {
         String prefix = prefix(other);
         List<String> kept = new ArrayList<>(b.columns(landed));
         key(holder).forEach(column -> kept.add(prefix + column));
+        places.forEach(place -> kept.add(prefix + place));
         return b.select(b.paired(landed, exploded(b, views, view), prefix, (found, item) -> {
             Map<String, TypedSpec> reach = new LinkedHashMap<>();
             reach.put(holds, item);
@@ -276,7 +290,7 @@ final class ExplodedJoin {
             RelationalOperation of = at == 0 ? document : column(document, items.get(at - 1));
             String path = (String) ((RelationalOperation.Literal) list.args().get(1)).value();
             String type = (String) ((RelationalOperation.Literal) list.args().get(2)).value();
-            rows = b.exploded(rows, "row", items.get(at), row -> b.toMany(SemiStructuredPath.read(b,
+            rows = b.exploded(rows, "row", items.get(at), places.get(at), row -> b.toMany(SemiStructuredPath.read(b,
                     new RelOpTranslator(b, Map.of(holder(), row), null, null, view).translate(of), path),
                     SemiStructuredArrays.pureType(type)));
         }
