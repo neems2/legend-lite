@@ -1246,3 +1246,14 @@ WorkedAnswersTest#answers[#4469]	measured 2026-12-31 (a new test): starred-lines
 WorkedAnswersTest#answers[#4480]	measured 2026-12-31 (a new test): starred-lines: EnumJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
 WorkedAnswersTest#answers[#4482]	measured 2026-12-31 (a new test): starred-lines: ByAnEndJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
 WorkedAnswersTest#answers[#4484]	measured 2026-12-31 (a new test): starred-lines: HoldsOwnersJ/without answers !! DialectCapability: a list's places over a list that is no literal reached
+WorkedAnswersTest#answers[#4495]	measured 2026-12-31 (a new test): owner-reads-more: AgainJ/againBoth answers !! DialectCapability: a list's places over a list that is no literal reached 
+WorkedAnswersTest#answers[#4505]	measured 2026-12-31 (a new test): owner-reads-more: OwnerListFetchJ/f answers !! DialectCapability: a list's places over a list that is no literal reached
+WorkedAnswersTest#answers[#4508]	measured 2026-12-31 (a new test): owner-reads-more: CheckedJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4510]	measured 2026-12-31 (a new test): owner-reads-more: CheckedMadeJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2
+WorkedAnswersTest#answers[#4511]	measured 2026-12-31 (a new test): owner-reads-more: CheckedFilterJ/f answers !! DialectCapability: a list's places over a list that is no literal reached 
+WorkedAnswersTest#answers[#4513]	measured 2026-12-31 (a new test): owner-reads-more: ChainJ/c answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+WorkedAnswersTest#answers[#4517]	measured 2026-12-31 (a new test): owner-reads-more: ChainMadeJ/c answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+WorkedAnswersTest#answers[#4518]	measured 2026-12-31 (a new test): owner-reads-more: NameJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+WorkedAnswersTest#answers[#4519]	measured 2026-12-31 (a new test): owner-reads-more: NameOwnerJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+WorkedAnswersTest#answers[#4520]	measured 2026-12-31 (a new test): owner-reads-more: EnumAbsentJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+WorkedAnswersTest#answers[#4521]	measured 2026-12-31 (a new test): owner-reads-more: EnumAbsentJ/c answers !! DialectCapability: a list's places over a list that is no literal reached H2,

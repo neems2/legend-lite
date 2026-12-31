@@ -1052,8 +1052,7 @@ public final class MappingNormalizer {
                             TypedSpec value = read(b, java.util.Objects.requireNonNull(item), starred.steps());
                             EnumerationMapping decode = starred.decode();
                             if (decode != null) {
-                                listsAValue(pb, pcm.className(), decode);
-                                return m2mDecoded(b, pb, decode, value);
+                                return m2mEnumeration(b, pb, pcm.className(), decode, () -> value);
                             }
                             String innerFqn = starred.valueClass();
                             String setId = innerFqn == null ? null : M2mRouteGuards.handedTo(pb, innerFqn);
@@ -1094,24 +1093,14 @@ public final class MappingNormalizer {
     /** A property's enumeration transform, Pure's {@code toDomainValue} of each value it is given: one the enumeration
      *  mapping does not list raises, where a column's answers nothing. */
     private static TypedSpec m2mEnumeration(BodyBuilder b, ClassMapping.Pure.PropertyBinding pb, String ownerClassFqn,
-            EnumerationMapping em, TypedSpec row) {
-        listsAValue(pb, ownerClassFqn, em);
-        return b.map(b.written(pb.expression(), row), "given", given -> m2mDecoded(b, pb, em, given));
-    }
-
-    private static void listsAValue(ClassMapping.Pure.PropertyBinding pb, String ownerClassFqn, EnumerationMapping em) {
+            EnumerationMapping em, java.util.function.Supplier<TypedSpec> value) {
         if (em.valueMappings().isEmpty()) {
             throw new UnsupportedMappingException(CatalogFeature.M2M_ENUMERATION, "property '"
                     + pb.propertyName() + "' of '" + ownerClassFqn + "' is given through enumeration mapping '"
                     + pb.enumMappingId() + "', which lists no value");
         }
-    }
-
-    /** {@code given}, one value a line gives its property, read through the enumeration mapping {@code em}. */
-    private static TypedSpec m2mDecoded(BodyBuilder b, ClassMapping.Pure.PropertyBinding pb, EnumerationMapping em,
-            TypedSpec given) {
-        return decode(b, em, given, "Unmapped value: enumeration mapping '" + pb.enumMappingId()
-                + "' does not list a value that property '" + pb.propertyName() + "' is given");
+        return b.map(value.get(), "given", given -> decode(b, em, given, "Unmapped value: enumeration mapping '"
+                + pb.enumMappingId() + "' does not list a value that property '" + pb.propertyName() + "' is given"));
     }
 
     /** What a line of a Pure set of {@code owner} gives its property. */
@@ -1120,7 +1109,8 @@ public final class MappingNormalizer {
         ClassMapping.Pure.PropertyBinding pb = line.written();
         EnumerationMapping decode = line.decode();
         if (decode != null) {
-            return b.field(line.key(), false, null, () -> m2mEnumeration(b, pb, owner, decode, row));
+            return b.field(line.key(), false, null,
+                    () -> m2mEnumeration(b, pb, owner, decode, () -> b.written(pb.expression(), row)));
         }
         String innerFqn = line.valueClass();
         String setId = innerFqn == null ? null : M2mRouteGuards.handedTo(pb, innerFqn);

@@ -1377,12 +1377,12 @@ final class SourceQueries {
                     : "the set of '" + to.classFqn() + "', which makes one object for each item of a list and keeps"
                             + " only some of its source's");
         }
-        Map<String, TypedSpec> given = Map.of(to.srcVar(), source);
-        TypedSpec list = TypedSubst.apply(each.list(), given);
-        Type item = list.info().type();
+        TypedSpec list = TypedSubst.apply(each.list(), Map.of(to.srcVar(), source));
+        TypedVariable item = new TypedVariable(unused(), ExprType.one(list.info().type()));
         Type made = new Type.ClassType(to.classFqn());
-        return new TypedMap(list, new TypedLambda(List.of(each.item()), List.of(TypedSubst.apply(to.ctor(), given)),
-                ExprType.one(new Type.FunctionType(List.of(new Type.Param(item, Multiplicity.Bounded.ONE)),
+        return new TypedMap(list, new TypedLambda(List.of(item.name()),
+                List.of(TypedSubst.apply(to.ctor(), Map.of(to.srcVar(), source, each.item(), item))),
+                ExprType.one(new Type.FunctionType(List.of(new Type.Param(item.info().type(), Multiplicity.Bounded.ONE)),
                         new Type.Param(made, Multiplicity.Bounded.ONE)))),
                 new ExprType(made, Multiplicity.Bounded.ZERO_MANY));
     }

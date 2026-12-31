@@ -64,6 +64,11 @@ record GraphValues(List<TypedGraphTree> tree, @Nullable List<TypedGraphTree.Rule
         return functions().isEmpty();
     }
 
+    /** Whether a value of the tree or a rule reads the variable {@code name}. */
+    boolean reads(String name) {
+        return functions().stream().anyMatch(f -> Questions.readsVar(f, name));
+    }
+
     /** A projection of {@code objects}, a column a value. */
     TypedProject over(TypedSpec objects) {
         List<TypedFuncCol> columns = new ArrayList<>();
