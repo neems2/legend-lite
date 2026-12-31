@@ -78,10 +78,11 @@ case, then the story through the server and from the browser (section 7).
 1. **GitHub.** Connect the same GitHub account as before, at https://claude.ai/connect-github, with the Claude GitHub App on
    `neems2/legend-lite`. With another account the merges are refused (each passes over `main`'s rule of one approving review, which only an
    administrator of the repository may), and the record lines of reviews may not count (`tools/ci/audit_gate.py`).
-2. **The environment** (the cloud environment's menu in the session's title bar, then Edit): network access unrestricted, and two
-   variables, `DB_AWS_ACCESS_KEY_ID` and `DB_AWS_SECRET_ACCESS_KEY`, with the values the old environment has. Type them there, never in a
-   chat. They are read when a session starts. Only the Snowflake runs by hand need them: CI has its own. The old environment's
-   setup script is not needed: `tools/cloud-lane-credentials.sh` writes the same keys (section 8).
+2. **The environment.** At claude.ai/code, before the first message, choose "New environment" under the message box. Network access: **Full** (a
+   new one starts at Limited). Environment variables: `DB_AWS_ACCESS_KEY_ID` and `DB_AWS_SECRET_ACCESS_KEY`, with the values that the old
+   account's environment has (there: a session's ⋯ menu, "Edit environment"). Type them there, never in a chat. They are read when a session
+   starts. Only the Snowflake runs by hand need them: CI has its own. The old environment's setup script is not needed:
+   `tools/cloud-lane-credentials.sh` writes the same keys (section 8). The session itself starts on `neems2/legend-lite`, branch `main`.
 3. **Stop the old sessions.** A pull request's events go to one session at a time, and the old ones hold them. Archive "Lakehouse End to
    End", "Getting data in" and "Teams use each other's data": all their work is on GitHub or in this folder. Leave "Model to Model" and
    "Compiler Optimization", which work on other things. The older sessions named "Lakehouse ..." have been idle for days, and this work needs
