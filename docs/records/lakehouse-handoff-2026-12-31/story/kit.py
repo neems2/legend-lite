@@ -6,7 +6,7 @@ PACKAGE = os.environ['PACKAGE']; sys.path.insert(0, PACKAGE)
 import legend_lite as ll, psycopg
 assert ll.__file__.startswith(str(pathlib.Path(PACKAGE).resolve())), ll.__file__
 DB = os.environ.get('PEOPLE_DB', 'lake_people'); FILES = WORK / 'files'; FILES.mkdir(parents=True, exist_ok=True); STEPS = []; HIDE = []  # texts that no line and no file of this story's may show: an account's, a login's, a database's name
-ACCOUNTS = ['desk_deploy', 'desk_load', 'desk_ann', 'risk_deploy', 'risk_load', 'risk_bob', 'fin_deploy', 'fin_load', 'fin_cat', 'dan', 'emea_eva', 'amer_al']
+ACCOUNTS = ['security', 'desk_deploy', 'desk_load', 'desk_ann', 'risk_deploy', 'risk_load', 'risk_bob', 'fin_deploy', 'fin_load', 'fin_cat', 'dan', 'emea_eva', 'amer_al']
 def on(who, db=None):
     """What hands lite a session as `who`: psycopg, as the README says."""
     return lambda: psycopg.connect(host='127.0.0.1', port=PORT, dbname=db or DB, user=who, password='x')

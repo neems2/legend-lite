@@ -191,7 +191,7 @@ what the tables above say: `history-target`, `ingest-csv-layout`, `ingest-keep-a
   person's work is tested so, by a token that the test makes for your Snowflake user and takes away; for the teams it
   takes one more, for the user's second role. You were asked for that on 31 December, apart from this list.
 - **DuckDB through lite's server for several people** is your idea of 26 December, and not built. Its page (#686) has to be
-  brought in line with the four accounts you signed on the 28th before it is ready to sign (`HANDOFF.md`, section 7).
+  brought in line with the four accounts you signed on the 28th before it is ready to sign (`HANDOFF.md`, section 7, piece 4).
 - **On Snowflake every person of the story has rights of their own, and one name.** Each is a role inside the test database,
   held one at a time by one user. So who may do what is proven there. That two people read different rows of one product
   is proven on Postgres alone: it takes a second Snowflake user, which only an administrator can make.

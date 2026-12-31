@@ -1,0 +1,64 @@
+# Not now
+
+**Nothing on this page is begun without the owner's word.** None of it turns one of the 55 steps in `GOAL.md`, and you need not read it to do that work.
+It is here so that nothing is lost, and so that what you find on the way has a place: write one line, and go on.
+
+## First, once the owner says so
+
+**A class with no dates counts old and corrected rows together, without a word.** Over a table that keeps history, a query and a data product add up every
+version of a row; a kept view gives the current ones. The owner approved the cure on 27 December ("Yes current rows by default"), and it was never built.
+Nobody in the week writes such a class straight over a feed, so none of the 55 turns on it. Most teams will write one, and from their first correction on
+their totals are wrong. `work/plain-class.md` has what was approved, `work/plain-class.py` shows it. One page for the owner's signature, then the build.
+
+## Found on the way
+
+Newest first. One line each: the day, what you saw, and how to see it again.
+
+## Built, and not on `main`
+
+| What | Where it is |
+|---|---|
+| Rows in the order that was asked: a sort followed by a join, a distinct or a limit can lose it on large tables | Part 1 built, not reviewed: `handoff/rows-keep-their-order` in the bundle (`HANDOFF.md`, section 7), with its design page inside. Four answers of the owner, and larger recorded SQL sizes |
+| DataCube by itself on Iceberg tables in a catalog. It also mends two gaps for everybody: a deploy needs no right to read, and a reader needs no DuckDB file | Built, not reviewed: `handoff/iceberg-page` in the bundle. Two questions for the owner: a table's key is kept in a property of the table; tables made before have none, and must be made again |
+| A faster median within groups, on Postgres and SQLite | Commit 809f8b0299 on `claude/deephaven-deploy-forms`. It makes four recorded sizes larger, by up to 0.7%, which the owner has not been asked |
+
+## Signed by the owner, and not built
+
+| What | Where it is |
+|---|---|
+| Trees, whole objects and single values in views and products; a refresh that works out only what changed | Signed on 26 December: steps 2, 4 and 3 of `docs/designs/2026-12-26-any-query-as-a-view-or-a-product.md`. Today lite refuses the first three by name, and a refresh asks its whole query again |
+| DuckDB reading the Iceberg tables that Snowflake wrote | Signed on 28 December: step 3 of `docs/designs/2026-12-27-iceberg-tables.md`. It was tried by hand, outside lite, and worked |
+| The depot (where projects keep their released versions) giving another team the public file, not the whole project | Signed on 29 December: step 5 of `docs/designs/2026-12-29-teams-use-each-others-models.md`. Until then the file is handed over by hand or in git |
+
+## Parked
+
+Readers get one complete picture of several feeds, whole evenings only ("watermarks", step 5 of
+`docs/designs/2026-12-24-materialized-views-and-availability.md`). Postgres reading the Iceberg tables through lite (the owner's idea, 27 December).
+Databricks loading into its own catalog. A drawn picture of who depends on whom. One Java code or one for each language, for running plans
+(`background/one-java-or-one-per-language.md`). Moving lite to DuckDB 2.0.2, on 13 January (`background/reminder-duckdb-2.0.2.md`).
+
+The owner's to send: a small patch to Apache Polaris (`work/polaris/`), without which a loading team needs the right to make tables.
+
+## Known faults
+
+On `main` or in the seven steps. None stops one of the 55.
+
+- A function of a class's mapping that calls another function is refused ("store resolution left user call ... uninlined").
+- A refresh of a view that sums a column fails where a group has no values, because the column is kept as never empty.
+- On Postgres, a checked graph fetch over a class without constraints fails ("a list literal of Unknown[]").
+- A function with a type parameter cannot be in a public file ("Unknown type: T").
+- A data space with a mapping and a runtime that is no deployment gets a poor message ("does not bind").
+- A function that declares fewer columns than its body gives, with a limit after it, is refused at deploy in lite's internal words.
+- A feed that only adds rows gains a column, and the same file comes again: lite refuses it and offers an id of its own, with which the rows
+  are there twice. Better words are proposed in `claude/handover-data-steps-2-4`, `handover/README.md`.
+- The help of `deploy` says that on DuckDB lite reads a product from the tables behind it. Since step 3 it reads the product as it was last
+  deployed, as on the other two (`DeployCommand.java`, line 55).
+- Decimals reach pandas as objects. The README says Java 21, and the built server needs 22 or later.
+- `//core:pricing_postgres_test` runs 258 of its 300 seconds, and has timed out.
+- Lite's server refuses tables in a catalog until the design in #686 is signed.
+- An Iceberg load that clashes leaves files in storage that nothing cleans up.
+- On DuckDB, a class asked at a past date over a product that joins, ranks or looks at the row before can answer wrongly without a word: 38 of
+  572 questions tried, on `main` and in the seven steps alike. Piece 9 of `GOAL.md` is the cure.
+- Three comments in the code say that legend-pure has no ModelJoin. A note of 29 December says that the pinned release has one
+  (`ModelJoinProcessor.java`). The `pure` edition's checks rest on it.
+- More: `background/trial-2026-12-29.md`, `background/left-over-from-734.md`.

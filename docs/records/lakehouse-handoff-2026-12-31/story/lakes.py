@@ -1,8 +1,14 @@
-"""The three databases story 9 is played on, each behind the same few calls: whose session, the connection's text, what an administrator gives, what has no meaning there."""
+"""The three databases the desk's week is played on, each behind the same few calls: whose session, the connection's text, who gives which right, what cannot be done there.
+Where a database has accounts, each has what lite's `rights` prints for it and nothing more. One right is given by hand: RISK's analyst may read RISK's own tables."""
 from kit import *
 import contextlib, uuid
 class Lake:
     parquet = accounts = True; p = ''; why = {}
+    def __init__(self): self.live, self.lists = {}, {}  # what stands of each deployment, and what lite prints for it
+    def lines(self, model, at, *does):
+        """The statements that lite prints for whoever does one of `does`."""
+        if (model, at) not in self.lists: self.lists[model, at] = ll.rights(model, at)['accounts']
+        its = [r['statement'] for a in self.lists[model, at] if a['account'].startswith(does) for r in a['rights']]; assert its, (at, does); return its
     def login(self, who): return who
     def ddl(self, text): self.sql('admin', text)
     def deploys(self, who, text, at): return ll.deploy(text, at, opens=self.opens(who))
@@ -14,13 +20,21 @@ class Postgres(Lake):
     name, parquet, db = 'Postgres', False, 'lake_week'
     why = {'parquet': 'Postgres reads no Parquet file, and lite says so: the prices come as CSV here'}
     def fresh(self):
-        fresh(self.db)
-        for d in ('desk_deploy', 'risk_deploy'): admin(f'GRANT CREATE ON DATABASE {self.db} TO {d}; ALTER DEFAULT PRIVILEGES FOR ROLE {d} REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC', self.db)
+        """An administrator's part: nothing is everybody's, neither signing in nor a function that a deploy makes."""
+        fresh(self.db); admin(f'REVOKE ALL ON DATABASE {self.db} FROM PUBLIC', self.db); [admin(f'ALTER DEFAULT PRIVILEGES FOR ROLE {d} REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC', self.db) for d in ('desk_deploy', 'risk_deploy')]
+    def given(self, by, who, statements):
+        """`statements` run by `by`, each account of lite's list by its name here: the company's entitlements account gives every right but its own and the deploying accounts', which an administrator does."""
+        with contextlib.closing(on(by, self.db)()) as c:
+            for s in statements: c.execute(re.sub('<([^>]+)>', lambda m: 'security' if m[1].startswith('gives rights') else who, s))
+            c.commit()
+    def deploys(self, who, text, at): self.given('postgres', who, self.lines(text, at, 'gives rights', 'deploys ')); got = super().deploys(who, text, at); self.live[at] = text; return got
     def opens(self, who): return on('postgres' if who == 'admin' else who, self.db)
     def sql(self, who, text): return sql('postgres' if who == 'admin' else who, text, db=self.db)
     def connection(self, name, store): return f"RelationalDatabaseConnection {name}\n{{ store: {store}; type: Postgres; specification: Static {{ name: '{self.db}'; host: '127.0.0.1'; port: {PORT}; }}; auth: Test; }}\n"
-    def loads(self, schema, who): self.ddl(f'GRANT USAGE ON SCHEMA {schema} TO {who}; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {schema} TO {who}')
-    def reads(self, schema, *who): self.ddl('; '.join(f'GRANT USAGE ON SCHEMA {schema} TO {w}; GRANT SELECT ON ALL TABLES IN SCHEMA {schema} TO {w}; GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA {schema} TO {w}' for w in who))
+    def loads(self, schema, who): at = f'{schema}::Live'; self.given('security', who, self.lines(self.live[at], at, 'loads ', 'refreshes '))
+    def reads(self, schema, *who):
+        team, _, product = schema.partition('__'); at = f'{team}::Live'
+        for w in who: self.given('security', w, self.lines(self.live[at], at, f'reads {team}::{product.capitalize()}') if product else [f'GRANT USAGE ON SCHEMA {schema} TO {w}', f'GRANT SELECT ON ALL TABLES IN SCHEMA {schema} TO {w}'])
     def drop(self): admin(f'DROP DATABASE IF EXISTS {self.db} WITH (FORCE)', 'postgres'); [admin(f'DROP ROLE IF EXISTS {a}', 'postgres') for a in ACCOUNTS]
 class DuckDB(Lake):
     name, accounts, file = 'DuckDB', False, FILES / 'week.duckdb'
@@ -44,7 +58,7 @@ class Snowflake(Lake):
         self.said = {n.strip(): re.sub(r'\\(.)', r'\1', v.strip()) for n, _, v in (l.partition('=') for l in file.read_text().split('\n') if '=' in l and not l.startswith('#'))}
         self.account, self.region, self.cloud, self.role = re.search(r'//([^.]+)\.([^.]+)\.([^.]+)\.snowflakecomputing\.com/.*[?&]role=([^&]+)', self.said['snowflake.url']).groups()
         os.environ.update(LAKE_KEY=pathlib.Path(self.said['snowflake.property.private_key_file']).read_text(), LAKE_PASS=self.said['snowflake.property.private_key_file_pwd'])
-        self.limited, self.house = self.second(); self.worn, self.live, self.lists = None, {}, {}
+        super().__init__(); self.limited, self.house = self.second(); self.worn = None
         HIDE.extend(sorted({self.account, self.limited, self.house, self.role, *(self.said[f'snowflake.{k}'] for k in ('database', 'warehouse', 'property.user', 'property.private_key_file'))}, key=len, reverse=True))
     def connect(self):
         import snowflake.connector as sc; s = self.said
@@ -81,9 +95,7 @@ class Snowflake(Lake):
             f"  auth: SnowflakePublic {{ publicUserName: '{s['snowflake.property.user']}'; privateKeyVaultReference: 'LAKE_KEY'; passPhraseVaultReference: 'LAKE_PASS'; }}; }}\n")
     def printed(self, model, at, who, *does):
         """What lite prints for whoever does one of `does`, given to `who`; the second role has the warehouse and the database already, which no role of a database's own can be given."""
-        if (model, at) not in self.lists: self.lists[model, at] = ll.rights(model, at)['accounts']
-        lines = [r['statement'] for a in self.lists[model, at] if a['account'].startswith(does) for r in a['rights']]; assert lines, (at, does)
-        self.give(*(re.sub(r'TO ROLE <[^>]+>', lambda _: f'TO {self.its(who)}', s) for s in lines if not re.match('GRANT USAGE ON (WAREHOUSE|DATABASE) ', s)))
+        self.give(*(re.sub(r'TO ROLE <[^>]+>', lambda _: f'TO {self.its(who)}', s) for s in self.lines(model, at, *does) if not re.match('GRANT USAGE ON (WAREHOUSE|DATABASE) ', s)))
     def deploys(self, who, text, at):
         self.printed(text, at, who, 'deploys ')
         try: got = ll.deploy(text, at, opens=self.opens(who)); self.live[at] = text; return got

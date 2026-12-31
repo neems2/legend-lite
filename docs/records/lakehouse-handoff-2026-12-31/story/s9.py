@@ -141,7 +141,7 @@ def main():
     by_day = lambda who, schema: L.sql(who, f'SELECT day FROM {schema}.day')[0][0]
 
     print(f'\n-- {L.name}. Monday 23 November: the desk brings in its feed: three files of trades and one of prices every evening, and four weeks of them to begin with', flush=True)
-    S('9.1', 'rights', 'E4', "the administrator asks lite what rights the desk's two service accounts need", lambda: (has('rights', 'grants', 'needed_rights') or missing('lite has no command that says it: the rights are found by trial, one refusal after another'))(whole, DESK), lambda r: r)
+    S('9.1', 'rights', 'E4', "the administrator asks lite what rights the desk's two service accounts need", lambda: (has('rights', 'grants', 'needed_rights') or missing('lite has no command that says it: the rights are found by trial, one refusal after another'))(whole, DESK), lambda r: all(any(a['account'].startswith(d) and a['rights'] for a in r['accounts']) for d in ('deploys ', 'loads ', 'refreshes ', 'reads ')) if L.accounts else r)
     S('9.2', 'products', 'I1 P1', "the desk's service account deploys: two feeds, a view that joins them, a product", lambda: dep('desk_deploy', whole, DESK), lambda r: {x['access_point'].split('.')[-1] for x in r if x.get('access_point')} >= {'positions', 'trades', 'day'})
     L.loads(p + 'desk', 'desk_load'); L.reads(BOOK, 'desk_ann')
     S('9.3', 'rights', 'I21 E2 I17', 'the loading account may load, and cannot make a table of its own', lambda: L.sql('desk_load', f'CREATE TABLE {p}desk.mine (x int)'), refused='insufficient privileges' if WHERE == 'snowflake' else 'permission denied', needs='accounts')
@@ -161,7 +161,7 @@ def main():
     if whole_evening: [known.take(traded(MON23, r)) for r in REGIONS]
     else:
         [region(MON23, r, False) for r in REGIONS[:2]]
-        S('9.8', 'availability', 'A1 A11 Q16', '... one after another: with two of the three in, readers still have Friday, whole', sees, shown)
+        S('9.8', 'availability', 'A1 A11 Q16', '... one after another: with two of the three in, readers still have Friday, whole', sees, shown, way=True)
         S('9.9', 'ingest', 'I2 I3', '... the third says that it is the last (an attribute of the desk\'s own, which its view\'s barrier waits for)', lambda: region(MON23, 'AMER', True), way=True)
     S('9.10', 'products', 'M7 P5 Q1', '... and the product has Monday', sees, known.picture()); shown = known.picture()
     S('9.11', 'ingest', 'I6', "the evening's job is run a second time by mistake: nothing lands twice", lambda: put('Trades', three, MON23, True, f'trades-{MON23}') if whole_evening else region(MON23, 'AMER', True), lambda r: r[0]['already_landed'])
@@ -181,7 +181,7 @@ def main():
         S('9.14', 'query', 'P8 Q10 C8', "RISK holds the desk's public file and nothing else, and asks the class", lambda: L.ask('risk_bob', live['handed'], ALLP.replace(mine('->withMapping(desk::PositionMap)'), mine('->from(desk::Positions)')), None), shown)
         S('9.14c', 'products', 'P8', "... a file with none of the desk's feeds, views or rules in it", lambda: [w for w in ('Ingest', 'TRADE(', 'PRICE', 'groupBy', 'join', '#I{', 'barrier', 'password', 'desk::Trades', 'desk::Views') if w in file], [])
         strip = lambda text: '\n'.join(l for l in text.split('\n') if not l.startswith(mine('Deployment risk::Reads')))
-    else: live['handed'] = whole; strip = lambda text: text; S('9.14', 'query', 'P8 Q10 C8', "RISK holds what the desk publishes alone, and asks the class", lambda: missing('nothing writes a public file'), shown)
+    else: live['handed'] = whole; strip = lambda text: text; S('9.14', 'query', 'P8 Q10 C8', "RISK holds what the desk publishes alone, and asks the class", lambda: missing('nothing writes a public file'), shown); S('9.14c', 'products', 'P8', "... a file with none of the desk's feeds, views or rules in it", lambda: missing('nothing writes a public file'))
     S('9.15', 'query', 'Q10 P8', '... by the name of the data space alone', lambda: L.ask('risk_bob', live['handed'], ALLP.replace(mine('->withMapping(desk::PositionMap)'), mine('->from(desk::Positions)')), None), shown)
     S('9.16', 'rights', 'Q2 P19 E1', "RISK cannot read the desk's own tables, by SQL", lambda: L.sql('risk_bob', f'SELECT count(*) FROM {p}desk.trade'), refused='not authorized' if WHERE == 'snowflake' else 'permission denied', needs='accounts')
     S('9.17', 'rights', 'Q2', "... or by lite", lambda: L.ask('risk_bob', whole, f'|#I{{{p}desk::Trades.TRADE}}#->latest()', DESK), refused='not authorized' if WHERE == 'snowflake' else 'permission denied', needs='accounts')
@@ -223,7 +223,13 @@ def main():
     S('9.28', 'availability', 'A3 A7', 'Wednesday, 06:00: RISK is told that the last complete day is Monday, so it does not start', lambda: fresh_of('risk_load', BOOK), MON23)
     S('9.28b', 'availability', 'A3', "... by the desk's own access point", lambda: by_day('risk_load', BOOK), MON23, way=True)
     S('9.29', 'availability', 'A11 Q16', '... and nobody reads half of Tuesday', sees, held_back)
-    S('9.30', 'availability', 'A7 O2', 'somebody is told that New York is late', lambda: (has('late', 'watch', 'notify', 'expected_by') or missing('nothing tells anybody: lite runs nothing by itself, takes no hour by which a feed is due, and a load that never comes is silence'))(), lambda r: r)
+    def six_o_clock():
+        """The desk's own job of 06:00, which its scheduler tells people of when it fails: it says which day it expects, so that it fails too where nothing at all has come."""
+        if 'expects' not in inspect.signature(ll.refresh).parameters: missing('a refresh cannot be told which day to expect: where some of the evening has come it fails, and says that its views wait; where none has, it ends well, and nobody is told')
+        try: ll.refresh(live['desk'], DESK, p + 'desk::Views', expects={'businessDate': TUE24.isoformat()}, opens=L.opens('desk_load'))
+        except Exception as e: return words(e)
+        raise LookupError('the job ended well, and nobody is told')
+    S('9.30', 'availability', 'A7 O2', 'somebody is told that New York is late', six_o_clock, lambda r: 'desk::Trades' in r and TUE24.isoformat() in r)
     region(TUE24, 'AMER', True); shown = known.picture()
     S('9.31', 'availability', 'A4 A9', "09:10: the file lands: the desk's product, RISK's and the third's number are of Tuesday, and right", lambda: (bring(), sees('risk_bob'), says())[1:], lambda r: alike(r[0], shown, False) and alike(r[1], breaches(shown), False))
     S('9.32', 'availability', 'A3', '... and lite says that it is Tuesday\'s', lambda: fresh_of('fin_cat', WATCH), TUE24)
@@ -260,27 +266,37 @@ def main():
     S('9.39', 'ingest', 'I7 Q16', '... and readers go on with Thursday', sees, shown)
     half.write_text(''.join(full.splitlines(True)[:3]))
     def counted():
-        if not {'rows', 'expect', 'expected_rows'} & {*inspect.signature(ll.load).parameters}: missing('a load cannot be told how many rows were sent: two rows of four would land, and nobody would know')
-        return True
-    S('9.40', 'ingest', 'I8 I23', 'cut between two lines, so that it looks whole: the load can be told how many rows were sent, and stops', counted, wish=True)
+        if 'rows' not in inspect.signature(ll.load).parameters: missing('a load cannot be told how many rows were sent: two rows of four would land, and nobody would know')
+        try: ll.load(live['desk'], DESK, p + 'desk::Trades', {'TRADE': str(half)}, rows={'TRADE': 4}, request='short', attributes={'businessDate': FRI27.isoformat(), 'last': False}, opens=L.opens('desk_load'))
+        except Exception as e: return words(e)
+        raise LookupError('half a file landed')
+    S('9.40', 'ingest', 'I8 I23', 'cut between two lines, so that it looks whole: the load can be told how many rows were sent, and stops', counted, lambda r: '2 rows' in r and '4 were sent' in r, wish=True)
     [region(FRI27, r, r == 'AMER') for r in REGIONS]; shown = known.picture()
     S('9.41', 'availability', 'A8 I15', 'the file is sent again, whole: every number is of Friday, and right', lambda: (bring(), sees('risk_bob'), says())[1:], lambda r: alike(r[0], shown, False) and alike(r[1], breaches(shown), False))
     morning('Monday', FRI27, FRI27)
 
     print('\n-- Monday 30 November, month end: AAA comes at ten times its price. It is seen on Tuesday, after the morning report', flush=True)
-    good = known.picture(); right_prices = priced(MON30); wrong = [(d, s, c * 10 if s == 'AAA' else c) for d, s, c in right_prices]
+    def number(who, schema, point):
+        """The number of a product's state, which goes up when its rows change: None where lite keeps none."""
+        return L.sql(who, f'SELECT number FROM {schema}.{point}_refreshed WHERE direct IS NULL')[0][0] if (f'{point}_refreshed', 'number') in L.columns(who, schema) else None
+    numbers = lambda: [number('risk_load', BOOK, 'positions'), number('fin_cat', WATCH, 'breaches')]
+    before = [(d, s, c) for (d, s), c in known.prices.items()]; right_prices = priced(MON30); wrong = [(d, s, c * 10 if s == 'AAA' else c) for d, s, c in right_prices]
     prices(MON30, wrong); [region(MON30, r, r == 'AMER') for r in REGIONS]; reported = known.picture(); bring(); time.sleep(3); told = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None); time.sleep(2)
     S('9.42', 'products', 'P2', "what was reported on Tuesday morning, with the wrong price in it", lambda: (sees('fin_cat'), says()), lambda r: alike(r[0], reported, False) and alike(r[1], breaches(reported), False))
-    S('9.43', 'ingest', 'I9', 'the desk takes the delivery back: the prices are as they were before it', lambda: (has('take_back', 'undo', 'withdraw', 'unload') or missing('lite has no command that takes a delivery back: a corrected file must be made and sent'))(live['desk'], DESK, p + 'desk::Prices', f'prices-{MON30}', opens=L.opens('desk_load')), lambda r: r)
+    read = numbers()
+    def taken_back():
+        (has('take_back', 'undo', 'withdraw', 'unload') or missing('lite has no command that takes a delivery back: a corrected file must be made and sent'))(live['desk'], DESK, p + 'desk::Prices', request=f'prices-{MON30}', opens=L.opens('desk_load'))
+        return L.ask('desk_load', live['desk'], f'|#I{{{p}desk::Prices.PRICE}}#->latest()->select(~[DAY, SYMBOL, CLOSE])', DESK)
+    S('9.43', 'ingest', 'I9', 'the desk takes the delivery back: the prices are as they were before it', taken_back, before)
     prices(MON30, name='prices-right'); shown = known.picture()
     S('9.44', 'availability', 'A9 I5', "a corrected file goes through everything: the desk's product, RISK's, the third's number", lambda: (bring(), sees('risk_bob'), says())[1:], lambda r: alike(r[0], shown, False) and alike(r[1], breaches(shown), False))
     morning('Tuesday', MON30, MON30)
-    S('9.45', 'availability', 'A2 A9', '... and RISK and the third are told that Monday has changed since they read it (a number that went up)', lambda: next((c for t, c in L.columns('fin_cat', WATCH) if re.search('refresh|version|sequence', c)), None) or missing(f'nothing in {WATCH} says that its rows have changed'), lambda r: r)
+    S('9.45', 'availability', 'A2 A9', '... and RISK and the third are told that Monday has changed since they read it (a number that went up)', lambda: (read, numbers()) if None not in read else missing(f'nothing in {WATCH} says that its rows have changed'), lambda r: all(was < now for was, now in zip(*r)))
 
     print("\n-- Tuesday 1 December: the desk's files have a column more, VENUE", flush=True)
     prices(TUE1); more = COLS + ['VENUE']; known_before = shown
     def wide(r, last, model=None, name=None): return put('Trades', tradesfile(f'wide-{r}', [(*t, 'XLON') for t in traded(TUE1, r)], more), TUE1, last, name or f'wide-{r}', model)
-    S('9.46', 'ingest', 'I16', 'the evening goes on: the columns that lite knows are read, and it says that there is one more', lambda: [wide(r, r == 'AMER') for r in REGIONS], lambda r: len(r) == 3); went = ok()
+    S('9.46', 'ingest', 'I16', 'the evening goes on: the columns that lite knows are read, and it says that there is one more', lambda: [wide(r, r == 'AMER') for r in REGIONS], lambda r: all('VENUE' in str(its[0].get('not_read')) for its in r)); went = ok()
     texts = dict(private=private(True), book=book(trades='[ID, DAY, REGION, SYMBOL, QTY, PX, VENUE]')); wider = texts['private'] + texts['book'] + public()
     S('9.47', 'ingest', 'I16 C4', "the desk adds VENUE to its feed and its product, and deploys", lambda: dep('desk_deploy', wider, DESK), lambda r: r); added = ok()
     if not added:
