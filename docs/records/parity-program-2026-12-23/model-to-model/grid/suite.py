@@ -305,6 +305,7 @@ def plans(build):
 
 
 def changes(ref):
+    first = set()
     for db in DBS:
         moved = []; total = collections.Counter()
         print('on %s' % db)
@@ -324,15 +325,17 @@ def changes(ref):
                 if was == answer:
                     here['same'] += 1; continue
                 here['%s -> %s' % (kind(was), kind(answer))] += 1
-                # a lane's moved answer is listed where the first database's did not move with it
-                if kind(was) == 'answer' and (db == DBS[0] or on(before[k], DBS[0])[0] == on(q, DBS[0])[0]):
+                # a lane's moved answer is listed unless the first database's list has the query
+                if kind(was) == 'answer' and (f, k) not in first:
+                    if db == DBS[0]:
+                        first.add((f, k))
                     moved.append((f, k, was, 'known wrong' if why else 'judged, not wrong' if f in JUDGED else 'not judged',
                                   answer, q['query']))
             here['gone'] += sum(1 for k in before if k not in now)
             total.update(here)
             print('  %-28s %s' % (f, ', '.join('%s %d' % x for x in sorted(here.items()) if x[1])))
         print('  %-28s %s' % ('all', ', '.join('%s %d' % x for x in sorted(total.items()) if x[1])))
-        print('  answers of %s that moved%s: %d' % (ref, '' if db == DBS[0] else ' here alone', len(moved)))
+        print('  answers of %s that moved%s: %d' % (ref, '' if db == DBS[0] else ', not listed above', len(moved)))
         for f, k, was, state, answer, query in moved:
             print('    %s: %s (%s)\n        %s\n        was %s\n        now %s' % (
                 f, k, state, query[:160], was.replace('\n', ' ')[:140], answer.replace('\n', ' ')[:140]))
