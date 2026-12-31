@@ -1,8 +1,9 @@
 #!/bin/bash
 # Plays the desk's week (s9.py) against one build of lite, on each database named, at the same time:
 #   play.sh <a folder that holds legend_lite | a .whl | CI's artifact .zip> [duckdb] [postgres] [snowflake]
-# With no database named: duckdb and postgres. Each line is one thing a person does: PASS, FAIL, or NOT HERE where that database cannot do it. All
-# three count, so that every database is out of the same 55. Exit code 0 where every step passed.
+# With no database named: duckdb and postgres. Each line is one thing a person does: PASS, FAIL, BY A COPY where it stands on a copy that
+# somebody made by hand, or NOT HERE where that database cannot do it. All four count, so that every database is out of the same 55, and only PASS
+# is passed. Exit code 0 where every step passed.
 # STORY_WORK (/tmp/legend-lite-story) gets everything made here: the Python environment, the files, <database>.txt. The Postgres cluster is in
 # /tmp/legend-lite-story-postgres-<port>, where the postgres user may go; it stays up for the next run (pg_ctl -D <there> stop).
 # DuckDB and Postgres take about a minute, Snowflake about 20. Snowflake reads the properties file that LEGENDLITE_PCT_CLOUD_PROPERTIES

@@ -26,12 +26,11 @@ For pieces 2 and 3 of `GOAL.md`. **Nothing here is built.** It was read from the
 4. The script goes into the repository as a test, beside `teams_server_kerberos_test` in `python/BUILD.bazel`, so that what passes stays so.
 
 Then Snowflake, through the server: the owner's yes to the token first. It is one token for the second role, which holds one person's rights at a time.
-DuckDB through the server is piece 4: there it runs no load, refresh or deploy today.
+DuckDB is piece 4, through the server and from the browser: there the server runs no load, refresh or deploy today.
 
-## Done means (a proposal: the owner has not been asked)
+## Done means
 
-The same 55 steps are counted on each database and on each road: Python, the server, the browser. A step that a road cannot do counts against it, as
-it does for a database. Postgres through the server is a test that every pull request runs; Snowflake is one of the cloud databases' lane.
+`GOAL.md` says it: the same 55 steps on each database and by each road. A step that a road cannot do counts against it, as it does for a database. Postgres through the server is a test that every pull request runs; Snowflake is one of the cloud databases' lane.
 
 ## Piece 3: settle with the owner first
 

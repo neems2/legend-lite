@@ -22,6 +22,11 @@ Newest first. One line each: the day, what you saw, and how to see it again.
 | DataCube by itself on Iceberg tables in a catalog. It also mends two gaps for everybody: a deploy needs no right to read, and a reader needs no DuckDB file | Built, not reviewed: `handoff/iceberg-page` in the bundle. Two questions for the owner: a table's key is kept in a property of the table; tables made before have none, and must be made again |
 | A faster median within groups, on Postgres and SQLite | Commit 809f8b0299 on `claude/deephaven-deploy-forms`. It makes four recorded sizes larger, by up to 0.7%, which the owner has not been asked |
 
+## Put to the owner with `DECISIONS.md`, and none of the 55
+
+Points 3, 4 and 6 of `unsigned/2026-12-30-barriers-across-teams.md`: a view that says what its own feeds say, a barrier that may ask for every batch, and a
+small class to share for a day and its marker. A yes to `DECISIONS.md` settles their design. It does not start them.
+
 ## Signed by the owner, and not built
 
 | What | Where it is |

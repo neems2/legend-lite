@@ -27,9 +27,10 @@ class Hiding:
     def __getattr__(self, name): return getattr(self.to, name)
 sys.stdout, sys.stderr = Hiding(sys.stdout), Hiding(sys.stderr)
 def words(e): return f'{type(e).__name__}: {e}'.replace('\n', ' ')
-def step(n, what, do, want=None, ordered=False, refused=False, show=0, way=False, wish=False):
+def step(n, what, do, want=None, ordered=False, refused=False, show=0, way=False, wish=False, copy=False):
     """One thing a person does: `want`, the right answer worked out apart from lite; `refused`, where being told no is right: a word that the refusal says.
-    PASS or FAIL is counted. A way round (`way`) is tried because the obvious way may fail, and a `wish` is what a person would like and lite never said it does: neither is counted."""
+    PASS or FAIL is counted. A way round (`way`) is tried because the obvious way may fail, and a `wish` is what a person would like and lite never said it does: neither is counted.
+    `copy`: what the step shows stands on a copy made by hand. It is played, and it counts as not passed."""
     t = time.time(); got = None; said = ''
     try:
         got = do(); its = [tuple(r) for r in got] if isinstance(got, list) and got and isinstance(got[0], (tuple, list)) else got
@@ -41,7 +42,7 @@ def step(n, what, do, want=None, ordered=False, refused=False, show=0, way=False
         said, got = words(e), e; ok = bool(refused) and (refused is True or refused.lower() in said.lower())
         if refused and not ok: said = f'refused, and not for {refused!r}: ' + said
         if os.environ.get('TRACE'): traceback.print_exc()
-    kind = 'way round, ' + ('works' if ok else 'no') if way else 'wish, ' + ('there' if ok else 'not there') if wish else 'PASS' if ok else 'FAIL'
+    kind = 'way round, ' + ('works' if ok else 'no') if way else 'wish, ' + ('there' if ok else 'not there') if wish else 'FAIL' if not ok else 'BY A COPY' if copy else 'PASS'
     STEPS.append([n, what, kind, said, round(time.time() - t, 1)])
     print(f'{kind:17} {n:6} {time.time() - t:5.1f}s  {what}' + (f'\n{"":31}{said[:900]}' if said else ''), flush=True)
     return got
@@ -66,10 +67,10 @@ def recorded(at, db=None):
     """The trial's own clock: what has landed since the last call was recorded at `at` (a day, 18:00 UTC)."""
     for (s,) in sql('postgres', "SELECT table_schema FROM information_schema.tables WHERE table_name = 'batch_metadata'", db=db):
         admin(f"UPDATE {s}.batch_metadata SET batch_start_ts_utc = TIMESTAMP '{at} 17:59:00', batch_end_ts_utc = TIMESTAMP '{at} 18:00:00' WHERE batch_end_ts_utc > TIMESTAMP '2026-12-20'", db)
-def ok(): return STEPS[-1][2] in ('PASS', 'way round, works', 'wish, there')
+def ok(): return STEPS[-1][2] in ('PASS', 'BY A COPY', 'way round, works', 'wish, there')
 def played(name, main):
     """The story, to its end or to where it stopped, its count, and an exit code: 0 where every counted step passed."""
     try: main()
     except Exception as e: STEPS.append(['stop', 'the story could not go on', 'FAIL', words(e), 0]); print(f'FAIL              the story could not go on: {words(e)[:900]}'); traceback.print_exc()
-    of = lambda k: [s[0] for s in STEPS if s[2] == k]; every = len(of('PASS')) + len(of('FAIL')) + len(of('NOT HERE')); (WORK / f'{name}.steps.json').write_text(shown(json.dumps(STEPS, indent=0)))
-    print(f"\n{name}: {len(of('PASS'))} of {every} passed" + ''.join(f'; {said}: ' + ' '.join(of(k)) for k, said in (('FAIL', 'failed'), ('NOT HERE', 'cannot be done here')) if of(k)), flush=True); sys.exit(len(of('PASS')) < every)
+    of = lambda k: [s[0] for s in STEPS if s[2] == k]; every = sum(len(of(k)) for k in ('PASS', 'FAIL', 'BY A COPY', 'NOT HERE')); (WORK / f'{name}.steps.json').write_text(shown(json.dumps(STEPS, indent=0)))
+    print(f"\n{name}: {len(of('PASS'))} of {every} passed" + ''.join(f'; {said}: ' + ' '.join(of(k)) for k, said in (('FAIL', 'failed'), ('BY A COPY', 'only by a copy made by hand'), ('NOT HERE', 'cannot be done here')) if of(k)), flush=True); sys.exit(len(of('PASS')) < every)

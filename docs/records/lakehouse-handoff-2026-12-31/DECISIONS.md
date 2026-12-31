@@ -106,7 +106,8 @@ Two register rows are new. `published-access-point` is for the owner's word: how
 ## Step 6 (#782): which day is it, and may I start
 
 The page is `unsigned/2026-12-30-barriers-across-teams.md`, beside this file. Its points 1 and 2 rest on rules you signed (4 and 6 of
-`2026-12-29-data-products-are-the-public-interface.md`) and are built. **Points 3 to 6 are new and are not built: each needs your yes before it is.**
+`2026-12-29-data-products-are-the-public-interface.md`) and are built. **Points 3 to 6 are new and are not built: each needs your yes before it is.** Only point 5 is
+built next: it makes a step of the week pass. The others wait in `LATER.md`.
 
 | What | Why | Downside |
 |---|---|---|

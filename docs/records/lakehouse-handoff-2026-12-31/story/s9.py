@@ -168,7 +168,8 @@ def main():
     def landed():
         said = repr(L.ask('desk_load', live['desk'], f'|#I{{{p}desk::Trades.TRADE|metadata}}#', DESK)).lower(); say = {'when': 'datetime' in said, 'from which file': f'trades-amer-{MON23}' in said, 'how many rows': bool(re.search(r'row_?count|_rows|inserted|incoming', said))}
         return {**say, 'by which account': L.login('desk_load').lower() in said} if L.accounts else say
-    S('9.12', 'ingest', 'I19 E6', 'the desk looks at what has landed: when, from which file, how many rows, by which account', landed, lambda r: all(r.values()))
+    S('9.12', 'ingest', 'I19 E6', 'the desk looks at what has landed: when, from which file, how many rows, by which account', landed, lambda r: all(r.values()), needs='accounts')
+    if not L.accounts: S('9.12b', 'ingest', 'I19', '... all of it but the account', landed, lambda r: all(r.values()), way=True)
 
     print('\n-- Tuesday 24 November, morning: RISK, a second team, wants to rely on it', flush=True)
     L.reads(BOOK, 'risk_deploy', 'risk_load', 'risk_bob')
@@ -209,11 +210,11 @@ def main():
     S('9.22', 'availability', 'A4 A16 M16', "RISK's scheduled job brings its view up to date", job, lambda r: r)
     if not ok(): S('9.22b', 'availability', 'A4', '... by copying the answer', bring, way=True)
     says = lambda who='fin_cat': L.sql(who, f'SELECT region, symbol, value, most FROM {WATCH}.breaches')
-    S('9.23', 'products', 'P2 P13 Q13', "a third person asks RISK's product, in SQL", says, breaches(shown))
+    S('9.23', 'products', 'P2 P13 Q13', "a third person asks RISK's product, in SQL", says, breaches(shown), copy=not real)
     BR = mine('|risk::Breach.all()->filter(b|$b.value > 6000)->project(~[REGION: b|$b.region, SYMBOL: b|$b.symbol, VALUE: b|$b.value, MOST: b|$b.most])'); big = [r for r in breaches(shown) if r[2] > 6000]
-    S('9.24', 'query', 'Q10 P8', "... and its data space, by RISK's class, in Python", lambda: L.ask('fin_cat', kept + live['handed'], BR + mine('->from(risk::Breaches)'), None), big)
+    S('9.24', 'query', 'Q10 P8', "... and its data space, by RISK's class, in Python", lambda: L.ask('fin_cat', kept + live['handed'], BR + mine('->from(risk::Breaches)'), None), big, copy=not real)
     if not ok(): S('9.24b', 'query', 'Q10', '... naming the mapping and the deployment', lambda: L.ask('fin_cat', kept + live['handed'], BR + mine('->withMapping(risk::BreachMap)'), RISK), big, way=True)
-    S('9.25', 'availability', 'A2 A3', '... and asks, by what lite says, whether the number is of Monday', lambda: fresh_of('fin_cat', WATCH), MON23)
+    S('9.25', 'availability', 'A2 A3', '... and asks, by what lite says, whether the number is of Monday', lambda: fresh_of('fin_cat', WATCH), MON23, copy=not real)
     S('9.26', 'rights', 'Q2 P11', "the third person cannot read the desk's product, which nobody gave them", lambda: L.sql('fin_cat', f'SELECT count(*) FROM {BOOK}.positions'), refused='not authorized' if WHERE == 'snowflake' else 'permission denied', needs='accounts')
     L.reads(BOOK, 'fin_cat')
 
@@ -231,8 +232,8 @@ def main():
         raise LookupError('the job ended well, and nobody is told')
     S('9.30', 'availability', 'A7 O2', 'somebody is told that New York is late', six_o_clock, lambda r: 'desk::Trades' in r and TUE24.isoformat() in r)
     region(TUE24, 'AMER', True); shown = known.picture()
-    S('9.31', 'availability', 'A4 A9', "09:10: the file lands: the desk's product, RISK's and the third's number are of Tuesday, and right", lambda: (bring(), sees('risk_bob'), says())[1:], lambda r: alike(r[0], shown, False) and alike(r[1], breaches(shown), False))
-    S('9.32', 'availability', 'A3', '... and lite says that it is Tuesday\'s', lambda: fresh_of('fin_cat', WATCH), TUE24)
+    S('9.31', 'availability', 'A4 A9', "09:10: the file lands: the desk's product, RISK's and the third's number are of Tuesday, and right", lambda: (bring(), sees('risk_bob'), says())[1:], lambda r: alike(r[0], shown, False) and alike(r[1], breaches(shown), False), copy=not real)
+    S('9.32', 'availability', 'A3', '... and lite says that it is Tuesday\'s', lambda: fresh_of('fin_cat', WATCH), TUE24, copy=not real)
 
     print('\n-- Wednesday evening: the file of prices is empty', flush=True)
     got = S('9.33', 'ingest', 'I8', 'the load of a file with no rows is stopped, unless the desk says that it may be empty', lambda: put('Prices', pricesfile('prices-empty', []), WED25, True, 'prices-empty'), refused='empty')
@@ -240,14 +241,14 @@ def main():
     S('9.34', 'availability', 'I8 A11 I23', 'nobody is shown Wednesday\'s trades at Tuesday\'s prices as if the day were complete', sees, shown)
     S('9.34b', 'availability', 'A3', "... the desk's own access point says that the day is still Tuesday", lambda: by_day('risk_load', BOOK), TUE24, way=True)
     morning('Thursday, before the right file', TUE24, TUE24); prices(WED25, name='prices-again'); shown = known.picture()
-    S('9.35', 'availability', 'A8 A9', 'the right file comes: every number is of Wednesday, and right', lambda: (bring(), sees('risk_bob'), says())[1:], lambda r: alike(r[0], shown, False) and alike(r[1], breaches(shown), False))
+    S('9.35', 'availability', 'A8 A9', 'the right file comes: every number is of Wednesday, and right', lambda: (bring(), sees('risk_bob'), says())[1:], lambda r: alike(r[0], shown, False) and alike(r[1], breaches(shown), False), copy=not real)
     morning('Thursday, after it', WED25, WED25)
 
     print('\n-- Thursday 26 November: New York is shut, and sends nothing', flush=True)
     prices(THU26); [region(THU26, r, False) for r in ('EMEA', 'APAC')]
     S('9.36', 'availability', 'A17 A7', 'the day is complete without New York, since it is a holiday there: nobody has to do anything', lambda: by_day('risk_load', BOOK), THU26, wish=True)
     if not ok(): S('9.36b', 'availability', 'A17', "... the desk's job knows the calendar, and says of London's or Tokyo's file that it is the last (here: Tokyo's sent again so, with an id of its own)", lambda: (put('Trades', tradesfile(f'trades-APAC-{THU26}', traded(THU26, 'APAC')), THU26, True, 'holiday'), by_day('risk_load', BOOK))[1], THU26, way=True)
-    shown = known.picture(); S('9.37', 'availability', 'A4 A5', '... and every number is of Thursday, and right', lambda: (bring(), sees('risk_bob'), says())[1:], lambda r: alike(r[0], shown, False) and alike(r[1], breaches(shown), False))
+    shown = known.picture(); S('9.37', 'availability', 'A4 A5', '... and every number is of Thursday, and right', lambda: (bring(), sees('risk_bob'), says())[1:], lambda r: alike(r[0], shown, False) and alike(r[1], breaches(shown), False), copy=not real)
     morning('Friday', THU26, THU26)
 
     print("\n-- Friday evening: London's file is cut in half on its way", flush=True)
@@ -272,7 +273,7 @@ def main():
         raise LookupError('half a file landed')
     S('9.40', 'ingest', 'I8 I23', 'cut between two lines, so that it looks whole: the load can be told how many rows were sent, and stops', counted, lambda r: '2 rows' in r and '4 were sent' in r, wish=True)
     [region(FRI27, r, r == 'AMER') for r in REGIONS]; shown = known.picture()
-    S('9.41', 'availability', 'A8 I15', 'the file is sent again, whole: every number is of Friday, and right', lambda: (bring(), sees('risk_bob'), says())[1:], lambda r: alike(r[0], shown, False) and alike(r[1], breaches(shown), False))
+    S('9.41', 'availability', 'A8 I15', 'the file is sent again, whole: every number is of Friday, and right', lambda: (bring(), sees('risk_bob'), says())[1:], lambda r: alike(r[0], shown, False) and alike(r[1], breaches(shown), False), copy=not real)
     morning('Monday', FRI27, FRI27)
 
     print('\n-- Monday 30 November, month end: AAA comes at ten times its price. It is seen on Tuesday, after the morning report', flush=True)
@@ -282,16 +283,16 @@ def main():
     numbers = lambda: [number('risk_load', BOOK, 'positions'), number('fin_cat', WATCH, 'breaches')]
     before = [(d, s, c) for (d, s), c in known.prices.items()]; right_prices = priced(MON30); wrong = [(d, s, c * 10 if s == 'AAA' else c) for d, s, c in right_prices]
     prices(MON30, wrong); [region(MON30, r, r == 'AMER') for r in REGIONS]; reported = known.picture(); bring(); time.sleep(3); told = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None); time.sleep(2)
-    S('9.42', 'products', 'P2', "what was reported on Tuesday morning, with the wrong price in it", lambda: (sees('fin_cat'), says()), lambda r: alike(r[0], reported, False) and alike(r[1], breaches(reported), False))
+    S('9.42', 'products', 'P2', "what was reported on Tuesday morning, with the wrong price in it", lambda: (sees('fin_cat'), says()), lambda r: alike(r[0], reported, False) and alike(r[1], breaches(reported), False), copy=not real)
     read = numbers()
     def taken_back():
         (has('take_back', 'undo', 'withdraw', 'unload') or missing('lite has no command that takes a delivery back: a corrected file must be made and sent'))(live['desk'], DESK, p + 'desk::Prices', request=f'prices-{MON30}', opens=L.opens('desk_load'))
         return L.ask('desk_load', live['desk'], f'|#I{{{p}desk::Prices.PRICE}}#->latest()->select(~[DAY, SYMBOL, CLOSE])', DESK)
     S('9.43', 'ingest', 'I9', 'the desk takes the delivery back: the prices are as they were before it', taken_back, before)
     prices(MON30, name='prices-right'); shown = known.picture()
-    S('9.44', 'availability', 'A9 I5', "a corrected file goes through everything: the desk's product, RISK's, the third's number", lambda: (bring(), sees('risk_bob'), says())[1:], lambda r: alike(r[0], shown, False) and alike(r[1], breaches(shown), False))
+    S('9.44', 'availability', 'A9 I5', "a corrected file goes through everything: the desk's product, RISK's, the third's number", lambda: (bring(), sees('risk_bob'), says())[1:], lambda r: alike(r[0], shown, False) and alike(r[1], breaches(shown), False), copy=not real)
     morning('Tuesday', MON30, MON30)
-    S('9.45', 'availability', 'A2 A9', '... and RISK and the third are told that Monday has changed since they read it (a number that went up)', lambda: (read, numbers()) if None not in read else missing(f'nothing in {WATCH} says that its rows have changed'), lambda r: all(was < now for was, now in zip(*r)))
+    S('9.45', 'availability', 'A2 A9', '... and RISK and the third are told that Monday has changed since they read it (a number that went up)', lambda: (read, numbers()) if None not in read else missing(f'nothing in {WATCH} says that its rows have changed'), lambda r: all(was < now for was, now in zip(*r)), copy=not real)
 
     print("\n-- Tuesday 1 December: the desk's files have a column more, VENUE", flush=True)
     prices(TUE1); more = COLS + ['VENUE']; known_before = shown
@@ -306,7 +307,7 @@ def main():
     if not went:
         for r in REGIONS: (wide(r, r == 'AMER') if added else put('Trades', tradesfile(f'narrow-{r}', traded(TUE1, r)), TUE1, r == 'AMER', f'narrow-{r}'))
     [known.take(traded(TUE1, r)) for r in REGIONS]; shown = known.picture()
-    S('9.48', 'products', 'P3 E5 I16', 'the files are in, nobody was given a right again, and every number is of Tuesday, and right', lambda: (bring(), sees('risk_bob'), says())[1:], lambda r: alike(r[0], shown, False) and alike(r[1], breaches(shown), False))
+    S('9.48', 'products', 'P3 E5 I16', 'the files are in, nobody was given a right again, and every number is of Tuesday, and right', lambda: (bring(), sees('risk_bob'), says())[1:], lambda r: alike(r[0], shown, False) and alike(r[1], breaches(shown), False), copy=not real)
     morning('Wednesday', TUE1, TUE1)
 
     print("\n-- Wednesday 2 December: the desk wants its column VALUE to be named USD", flush=True)
@@ -322,7 +323,7 @@ def main():
     both_ = book(HELD + '->extend(~USD: x|$x.VALUE)', trades=tr); both = feed + both_ + public('USD')
     S('9.50', 'products', 'P4 C4', 'the new name beside the old, and the class moved to it: deployed', lambda: dep('desk_deploy', both, DESK), lambda r: r)
     if ok(): live['desk'] = both; live['handed'] = live['handed'] if alone else both
-    S('9.51', 'products', 'P9 C8', "RISK, whose text names the desk's class and no column of its product, changes nothing: its question, the desk's product by the old name, and the third's number", lambda: (bring(), L.ask('risk_bob', lone + live['handed'], '|' + mine(OVER), at), sees('risk_bob'), says())[1:], lambda r: alike(r[0], breaches(shown), False) and alike(r[1], shown, False) and alike(r[2], breaches(shown), False))
+    S('9.51', 'products', 'P9 C8', "RISK, whose text names the desk's class and no column of its product, changes nothing: its question, the desk's product by the old name, and the third's number", lambda: (bring(), L.ask('risk_bob', lone + live['handed'], '|' + mine(OVER), at), sees('risk_bob'), says())[1:], lambda r: alike(r[0], breaches(shown), False) and alike(r[1], shown, False) and alike(r[2], breaches(shown), False), copy=not real)
     morning('Thursday 3 December', WED2, WED2)
     S('9.52', 'products', 'P18 O3', 'the desk asks who still reads VALUE, before it takes it away', lambda: (has('readers', 'used_by', 'usage', 'lineage') or missing('lite cannot say who reads a product or a column of it: the desk must ask around'))(live['desk'], BOOK), lambda r: r)
 
@@ -330,7 +331,7 @@ def main():
     L.reads(BOOK, 'fin_cat'); L.reads(WATCH, 'fin_cat'); stamp = told.isoformat(timespec='seconds'); T = lambda f: L.call(f, f"'{stamp}'::TIMESTAMP{'_NTZ' if WHERE == 'snowflake' else ''}")
     S('9.53', 'query', 'P6 P7 Q5', "the third person asks the desk's product as it stood at that hour, in Python", lambda: L.ask('fin_cat', live['desk'], f'|#P{{{p}desk::Book.positions_as_of(%{stamp})}}#->select(~[REGION, SYMBOL, QTY, CLOSE, VALUE])', DESK), reported)
     S('9.54', 'query', 'P6 Q5', '... in SQL', lambda: L.sql('fin_cat', f"SELECT region, symbol, qty, close, value FROM {T(BOOK + '.positions_as_of')}"), reported)
-    S('9.55', 'query', 'P6 M9', "... and RISK's, as it stood then", lambda: L.sql('fin_cat', f"SELECT region, symbol, value, most FROM {T(WATCH + '.breaches_as_of')}"), breaches(reported))
+    S('9.55', 'query', 'P6 M9', "... and RISK's, as it stood then", lambda: L.sql('fin_cat', f"SELECT region, symbol, value, most FROM {T(WATCH + '.breaches_as_of')}"), breaches(reported), copy=not real)
     then = mine(f'''###Pure
 Class <<temporal.processingtemporal>> desk::Then {{ region: String[1]; symbol: String[1]; qty: Integer[1]; close: Decimal[1]; value: Decimal[1]; }}
 function desk::heldRows(): {ANY} {{ #I{{desk::Views.HELD}}# }}
@@ -342,8 +343,8 @@ Mapping desk::ThenMap ( *desk::Then: Relation {{ ~func desk::heldRows():Relation
     if not all(s[2] == 'PASS' for s in STEPS if s[0] in ('9.53', '9.54')):
         def by_hand(): dep('desk_deploy', written, DESK); L.reads(BOOK, 'fin_cat'); return L.sql('fin_cat', f"SELECT region, symbol, qty, close, value FROM {T(BOOK + '.positions_known')}")
         S('9.56', 'query', 'P6', '... by an access point that the desk writes for it: a class with a processing date, a mapping, and a function that takes the time', by_hand, reported, way=True)
-    S('9.57', 'products', 'Q5 P2', "today's numbers are still today's", lambda: (sees('fin_cat'), says()), lambda r: alike(r[0], shown, False) and alike(r[1], breaches(shown), False))
-    S('9.58', 'availability', 'A3 A5', f'on every other morning too lite told RISK whether it may start, and the third person which day the number is of ({len(mornings)} questions)', lambda: [f'{at}: {who} was told {got}, not {day}' for at, who, got, day in mornings if got != day], [])
+    S('9.57', 'products', 'Q5 P2', "today's numbers are still today's", lambda: (sees('fin_cat'), says()), lambda r: alike(r[0], shown, False) and alike(r[1], breaches(shown), False), copy=not real)
+    S('9.58', 'availability', 'A3 A5', f'on every other morning too lite told RISK whether it may start, and the third person which day the number is of ({len(mornings)} questions)', lambda: [f'{at}: {who} was told {got}, not {day}' for at, who, got, day in mornings if got != day], [], copy=not real)
 
 def end():
     try: main()
@@ -353,5 +354,5 @@ def end():
         print(f'\n-- by theme, on {L.name}')
         for t in ('ingest', 'matviews', 'availability', 'products', 'query', 'rights'):
             of = [s for s in STEPS if THEMES.get(s[0]) == t]; c = collections.Counter('way' if 'way' in s[2] else 'wish' if 'wish' in s[2] else s[2] for s in of)
-            print(f"   {t:13} {c['PASS']:2} pass, {c['FAIL']:2} fail" + (f", {c['NOT HERE']} cannot be done here" if c['NOT HERE'] else '') + (': ' + ' '.join(s[0] for s in of if s[2] == 'FAIL') if c['FAIL'] else ''), flush=True)
+            print(f"   {t:13} {c['PASS']:2} pass, {c['FAIL']:2} fail" + (f", {c['BY A COPY']} only by a copy" if c['BY A COPY'] else '') + (f", {c['NOT HERE']} cannot be done here" if c['NOT HERE'] else '') + (': ' + ' '.join(s[0] for s in of if s[2] == 'FAIL') if c['FAIL'] else ''), flush=True)
 if __name__ == '__main__': played(f's9.{WHERE}', end)
