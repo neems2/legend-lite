@@ -90,9 +90,13 @@ is legend-engine's answer. Recorded: `worked-answers/starred-lines.txt`, 50 ques
   same of an object made of one object, `$src.firm->map(x | ^L(a = $src.tags))`), fetched from JSON, where the
   owner's own record holds the list: it has no rows of its own to be asked of, and read where it stands it was read
   off the item's record, a wrong answer. Over tables it answers, and so does such a list of an object of the owner's
-  (`$src.firm.tags`). As columns it answers; from JSON an ordered question about it (`joinStrings`) comes out
-  reversed, as the same list read under another does on `main` with no mapping
-  (`$s.orders->map(o | $s.tags)->joinStrings(',')`);
+  (`$src.firm.tags`), but where a filter on it reads the item, which is refused. As columns it is refused by name on
+  every source: it is a list read under another list with no value of that list's own;
+- an object made inside an object of a list (`m: $src.firm->map(f | ^X(...))` in each made object, a made list
+  inside the list) that is made of the owner or of what the owner holds, or reads a value of the owner, fetched: from
+  JSON it reached the database as a statement it refuses. One made of the item or of what the item holds, reading
+  nothing of the owner, answers; so does one written straight into the object's own values (`x: ^X(a = $o.tags, b =
+  $src.first)`), which has no rows of its own;
 - a value that reads the owner and is neither of the two above (a question about the owner's list that reads the
   item too, `n: $src.tags->filter(t | $t != $o.item)->size()`), fetched: it was answered wrongly over tables. As
   columns it answers;

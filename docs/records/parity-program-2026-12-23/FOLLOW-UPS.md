@@ -608,8 +608,11 @@ Built, as a trial: an object of a list that reads the list's owner, fetched (`l:
   item's values). As columns it answers.
 - **A list of plain values of the owner's that each made object holds, fetched from JSON** (`all: $src.tags`), where
   the owner's own record holds the list. Over tables it answers. The way: the list handed in as a column of the
-  list's rows, as one value of the owner is (`QuestionPlanner.withOwnersValues`). As columns from JSON it answers,
-  an ordered question about it in the wrong order: the planner's fault of a list read under another list.
+  list's rows, as one value of the owner is (`QuestionPlanner.withOwnersValues`). As columns it is refused by name
+  on every source, and so is such a list of an object of the owner's where a filter on it reads the item.
+- **An object made inside an object of a list that is made of the owner, of what the owner holds, or reads a value
+  of the owner, fetched** (`m: $src.firm->map(f | ^X(b = $o.item + $f.name))` in each made object; a made list inside
+  the list that reads the owner two steps out). One made of the item's own that reads nothing of the owner answers.
 - **A value that reads the owner and is neither one value of it nor a list the object holds, fetched** (`n:
   $src.tags->filter(t | $t != $o.item)->size()`). As columns it answers.
 - **A line that reads the starred list again, as columns** (`all: $src.orders.item` beside `item*:

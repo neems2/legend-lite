@@ -1139,6 +1139,9 @@ final class SourceQueries {
             return own != null ? new Plain(own) : read(made.seen(copy.source()), pa);
         }
         TypedSpec own = ((TypedNewInstance) Pipelines.unwrapToOne(made.n())).properties().get(pa.property());
+        if (own instanceof TypedRefusal refused) {
+            throw refused.atUse();
+        }
         return own == null ? nothing(pa.info().type()) : new Plain(own);
     }
 
