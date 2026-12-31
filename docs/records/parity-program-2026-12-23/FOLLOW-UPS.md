@@ -34,6 +34,8 @@ and the tags x and y, Bob the pet rex and the tag x.
 | h | `$x.boss.nxt->filter(z\|$z.nxt.name == 'b').name`, a column | refused; before #665 the filter was dropped | an answer |
 | i | `S.all().nxts->filter(y\|$y.boss.k > 1).nxts->project(~[k: x\|$x.k])`, and `$x.nxts.nxts->filter(y\|$y.boss.k > 1).nxts->size()`, a column; `boss` is an association's end | asks the boss of the object the step was made from | the boss of the object it leads to |
 | j | `$x.nxts->drop(1).boss.reports.name->joinStrings(',')`, a column | drops one of the reports | drops one of `nxts` |
+| k | `S.all()->project([s\|$s.id, s\|$s.orders->map(o\|$s.orders.item)],['k','a'])`; `$s.orders->map(o\|$s.orders->map(z\|$o.item + $z.item))` too | refused by name since the made objects' pull request; `main` answered one value an item, `[1, pen] [1, ink]` | every item's whole list: four rows for an owner of two |
+| l | `S.all().orders->project([o\|$o.item, o\|$o.qty],['i','q'])` | a row of nothing for an owner with no orders | no row for it |
 
 - a to c: a cut after a step counts the rows of the joins above it. `StoreResolver.cutFirst` puts a cut beneath them, but
   not after a step.
@@ -42,6 +44,11 @@ and the tags x and y, Bob the pet rex and the tag x.
 - i: `StoreResolver.scopeMaterials` joins what an operation before the next step reads. The association's condition reads
   the first object's columns there: it is not put over the step's (`overRowOf`), as the two other places that join an
   association do. Of 3,000 random chains in a column over plain tables, 73 are wrong on `main`: 72 have this form, one is j.
+- k: a list read again inside a function of each of its items is flattened onto the list's own rows
+  (`Substitution.inlineParam`), so each item sees its own value where it should see every item's. Answering it needs
+  the list joined a second time. A question about the list (its size, a sum, `joinStrings`) is asked apart and is
+  right. An object made for each item that holds a list of the same items reached it through a mapping's line, so the
+  refusal went in with the made objects; `read-again.txt` records it.
 - A filter that reads two objects, before a step to one of them (`S.all()->filter(x|$x.nxt.k == $x.boss.k).nxt`), answers
   since #665, where `main` fails inside. With a sort or a cut beside it, it has the faults of a to d, as a filter of one
   object has.
