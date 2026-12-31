@@ -182,6 +182,7 @@ public final class StoreResolver {
         this.constructed = new ConstructedInstances(ctx, sources);
         sources.setConstructedRows(constructed::rowsFor, constructed::parametersFor);
         this.synthetics = new SyntheticHeads(ctx, this::planned);
+        this.sources.picks(synthetics::positionalPick);
         // an EMPTY frame until the op-chain phase constructs the real one —
         // pre-resolution consumers (lift walkers, resolveNode shape checks)
         // see NO context, exactly the old fields' initial values

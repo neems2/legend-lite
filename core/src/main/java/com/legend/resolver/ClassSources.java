@@ -745,6 +745,13 @@ public final class ClassSources {
                 : get(rows.mappingFqn(), rows.classFqn(), rows.setId(), rows.context());
     }
 
+    /** The place, from 0, of the one item that a head of a list reads of it; null for any other head. */
+    private java.util.function.Function<String, @com.legend.base.Nullable Integer> picks = head -> null;
+
+    void picks(java.util.function.Function<String, @com.legend.base.Nullable Integer> picks) {
+        this.picks = picks;
+    }
+
     /**
      * THE TARGET OF A NAVIGATION — the one lookup: what {@code property} of {@code source}, whose binding reads
      * {@code step}, is read through. That is the rows the step goes to ({@link #stepTarget}) and, over them, the set a
@@ -753,7 +760,10 @@ public final class ClassSources {
      */
     ClassSource navTarget(ClassSource source, String classFqn,
             com.legend.compiler.spec.typed.@com.legend.base.Nullable TypedNavigate step, String property) {
-        ClassSource to = stepTarget(source, classFqn, step);
+        Integer place = picks.apply(property);
+        String item = place == null ? null : JsonSourceFrame.placed(lineSet(step), place);
+        ClassSource to = item != null && step != null ? get(source.mappingOf(step), classFqn, item, source.context())
+                : stepTarget(source, classFqn, step);
         TypedNewInstanceCast cast = castOver(source, step, property);
         if (cast == null) {
             return to;

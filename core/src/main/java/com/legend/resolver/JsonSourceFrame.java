@@ -130,6 +130,24 @@ final class JsonSourceFrame {
         return mapping.contains(IN) ? mapping.substring(mapping.indexOf(IN) + IN.length()) : null;
     }
 
+    /** What stands, in an id, between a list's property and the place of the one item of it that is read. */
+    private static final String AT = "\u0005";
+
+    /** The id of the item at {@code place}, from 0, of the list of objects that {@code setId} names; null where it
+     *  names no such list. The item is an object its record holds, as one under a property of its own is. */
+    static @Nullable String placed(@Nullable String setId, int place) {
+        Holder list = setId == null || mappingOf(setId) == null ? null : Holder.of(setId);
+        return list == null || list.step().one() || list.step().at() != null || list.step().equals(ITSELF)
+                || isRows(list) ? null
+                : new Holder(list.setId(), list.classFqn(), new RowReads.Step(list.step().property(), false, place)).id();
+    }
+
+    /** Whether {@code setId} names one item of a list, by its place. */
+    static boolean isPlaced(@Nullable String setId) {
+        return setId != null && mappingOf(setId) != null && Holder.of(setId) instanceof Holder held
+                && held.step().at() != null;
+    }
+
     /** The step from a record to itself, an object as those it holds are. */
     private static final RowReads.Step ITSELF = new RowReads.Step("", false);
 
@@ -137,7 +155,8 @@ final class JsonSourceFrame {
     record Holder(String setId, String classFqn, RowReads.Step step) {
 
         private String id() {
-            return setId + OF + classFqn + OF + (step.one() ? RowReads.ONE : "") + step.property();
+            return setId + OF + classFqn + OF + (step.one() ? RowReads.ONE : "") + step.property()
+                    + (step.at() == null ? "" : AT + step.at());
         }
 
         /** Null where {@code id} names a document's own records. */
@@ -148,8 +167,10 @@ final class JsonSourceFrame {
                 return null;
             }
             boolean one = id.startsWith(RowReads.ONE, property + 1);
-            return new Holder(id.substring(0, cls), id.substring(cls + 1, property),
-                    new RowReads.Step(id.substring(property + 1 + (one ? RowReads.ONE.length() : 0)), one));
+            int at = id.indexOf(AT, property);
+            return new Holder(id.substring(0, cls), id.substring(cls + 1, property), new RowReads.Step(
+                    id.substring(property + 1 + (one ? RowReads.ONE.length() : 0), at < 0 ? id.length() : at), one,
+                    at < 0 ? null : Integer.valueOf(id.substring(at + AT.length()))));
         }
     }
 
@@ -303,7 +324,7 @@ final class JsonSourceFrame {
         }
         Property p = Objects.requireNonNull(read(ctx, of.mappingFqn(), of.classFqn(), step.property()));
         return source(ctx, of.mappingFqn(), Objects.requireNonNull(objects(p)).fqn(),
-                new Holder(setId, of.classFqn(), step).id(), step.one() ? under(ctx, setId, records, p)
+                new Holder(setId, of.classFqn(), step).id(), step.one() || step.at() != null ? under(ctx, setId, records, p)
                         : p.multiplicity().isMany() ? each(ctx, setId, records, p, DATA, VARIANT)
                         : alone(ctx, setId, records, p), of.context());
     }
@@ -373,9 +394,15 @@ final class JsonSourceFrame {
         return behind(ctx, classFqn, document, path, true);
     }
 
-    /** The JSON of the object that {@code row}, one of the set {@code setId}'s, is. */
+    /** The JSON of the object that {@code row}, one of the set {@code setId}'s, is. One item of a list is read of the
+     *  list at its place, where Pure's {@code at} raises past the end. */
     private static TypedSpec record(ModelContext ctx, String setId, TypedSpec data) {
         Holder holder = Holder.of(setId);
+        if (holder != null && holder.step().at() instanceof Integer place) {
+            return new TypedNativeCall(new Callees(ctx).of(com.legend.builtin.Pure.AT__T_MANY__INTEGER_1), List.of(
+                    valuesIn(ctx, data, VARIANT, Multiplicity.Bounded.ZERO_MANY), new com.legend.compiler.spec.typed
+                            .TypedCInteger((long) place, ExprType.one(Type.Primitive.INTEGER))), ExprType.one(VARIANT));
+        }
         return holder == null || !holder.step().one() ? data
                 : valuesIn(ctx, data, VARIANT, Multiplicity.Bounded.ONE);
     }

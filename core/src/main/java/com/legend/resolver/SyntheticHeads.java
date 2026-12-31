@@ -255,7 +255,8 @@ final class SyntheticHeads {
                 applied.apply(p, planned.over(pred, rows, dates, null, dates));
         Integer k = positional.get(head);
         if (k != null) {
-            return positionalRows(pipe, k);
+            // one item of a list that a JSON record holds is a row of its record already
+            return JsonSourceFrame.isPlaced(rows.setId()) ? pipe : positionalRows(pipe, k);
         }
         TypedLambda single = preds.get(head);
         if (single != null) {
