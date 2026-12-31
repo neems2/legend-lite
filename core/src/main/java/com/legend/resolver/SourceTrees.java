@@ -228,7 +228,8 @@ final class SourceTrees {
 
     /** What is read of an object of {@code classFqn}, as a tree of the properties it holds: {@code reads}, by their
      *  names. What the class does not hold, and a class under it that the object was read as does, is under that
-     *  class's node, one of a source: an object shows it where its line's own read of the class reads it. */
+     *  class's node, one of a source: a JSON record shows it where it says it is of that class, as legend-engine's
+     *  source does, and a table's row does not. */
     private List<TypedGraphTree> asked(ConstraintReads reads, String classFqn) {
         List<TypedGraphTree> out = new ArrayList<>();
         Map<String, Set<String>> under = new TreeMap<>();
@@ -246,18 +247,8 @@ final class SourceTrees {
                 }
             }
         }
-        Set<String> nodes = new TreeSet<>(under.keySet());
-        for (String one : under.keySet()) {
-            for (String other : under.keySet()) {
-                if (!sources.ctx().isSubtype(one, other) && !sources.ctx().isSubtype(other, one)) {
-                    // an object of a class under both is of both, and neither's node says all it shows
-                    sources.ctx().subtree(one).stream().filter(sources.ctx().subtree(other)::contains)
-                            .forEach(nodes::add);
-                }
-            }
-        }
         // an object of a class is of every class above it: the lowest class it is of says all it shows
-        List<String> lowestFirst = nodes.stream().sorted(Comparator.comparingLong((String c) ->
+        List<String> lowestFirst = under.keySet().stream().sorted(Comparator.comparingLong((String c) ->
                 under.keySet().stream().filter(above -> sources.ctx().isSubtype(c, above)).count()).reversed()).toList();
         for (String as : lowestFirst) {
             List<TypedGraphTree> shown = new ArrayList<>();
