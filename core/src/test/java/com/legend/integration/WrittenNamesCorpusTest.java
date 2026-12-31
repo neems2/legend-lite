@@ -44,7 +44,10 @@ class WrittenNamesCorpusTest {
             }
         }
 
-        assertEquals(13, refused.size(), refused::toString);
+        // 13 -> 11 (2026-12-31, a join through a list, docs/designs/2026-12-31-a-join-through-a-list.md): the two sets
+        // whose line takes a join that explodes a list (semi::SdRoute of semi::DuckDocs, semi::SjRoute of
+        // semi::SurfaceDocs) are written and compile, where explodeSemiStructured was a function lite did not have
+        assertEquals(11, refused.size(), refused::toString);
         int functions = written;
         assertTrue(functions >= 2500, () -> "the corpus's functions lite writes: " + functions);
     }
