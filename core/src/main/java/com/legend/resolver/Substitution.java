@@ -2803,6 +2803,7 @@ final class Substitution {
                 yield new TypedLambda(l.parameters(), l.body().stream().map(b ->
                         inlined(b, param, source)).toList(), l.info());
             }
+            case com.legend.compiler.spec.typed.TypedRefusal r -> throw r.atUse();
             default -> throw new NotImplementedException(
                     "auto-map mapper body node " + n.getClass().getSimpleName()
                             + " is not inlinable yet");

@@ -418,10 +418,15 @@ final class QuestionPlanner {
     /** {@code graph}, of what the row {@code of} holds itself: an object's nodes are the row's own, each read through
      *  the object, and a list of values is the row's. */
     private TypedSpec held(TypedSerialize graph, String of, Map<String, Place> row, StoreResolver.Context context) {
+        Place own = row.get(of);
         if (!(graph.source() instanceof TypedGraphFetch fetch)) {
+            if (own == null) {
+                // the row is not this query's: worked out here, the list would be read off the wrong row
+                throw new NotImplementedException(CatalogFeature.GRAPH_FETCH, "a list of values that an object of a list"
+                        + " holds, and that the record of the list's owner holds itself, is not supported yet");
+            }
             return graph.withChildren(List.of(onTheRow.apply(graph.source(), context)));
         }
-        Place own = row.get(of);
         Place object = at(fetch.source(), row, context);
         if (own == null || object == null || object.row() != own.row()) {
             throw new NotImplementedException(CatalogFeature.GRAPH_FETCH, "a graph child whose objects its owner's own"

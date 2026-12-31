@@ -26,8 +26,12 @@ second: "M2M explosion 'item*' is a roadmap feature".
 
 A list inside a fetch is already asked as a question of its own, a subquery, and the values it needs of the row
 around it are handed in as its places (`resolver/Questions`, on `main`). The values of the list's objects were not
-opened that way; now they are, tree and all, to any depth. Nothing else changes: no new kind of node, nothing in the
-lowering, and the SQL is one statement that reads the owner's column inside the list's subquery (the two mappings
+opened that way; now they are. An object's value may read the list's owner in two ways and no other. One value of
+the owner (`$src.first`, a value worked out of several) is a place, handed in as a column of the list's rows, so that
+every value of an object is its own row's. A list the object holds that is read of the owner (`all: $src.tags`, an
+object or a list of objects of the owner's) is asked of the owner as a question of its own, with rows of its own.
+Any other read of the owner left in a value is refused by name (below), and so is a held list that has no rows of
+its own. Nothing else changes: no new kind of node, nothing in the lowering, and the SQL is one statement that reads the owner's column inside the list's subquery (the two mappings
 above, over tables, as lite writes them on DuckDB):
 
     SELECT CAST(json_object('k', t0.ID, 'lines',
@@ -80,7 +84,18 @@ is legend-engine's answer. Recorded: `worked-answers/starred-lines.txt`, 50 ques
   aggregate as the outer query's; from JSON it answers);
 - such objects read through a second mapping (the source class is itself mapped in Pure), fetched; as columns they
   answer;
-- a value of the owner that is a question (`n: $src.orders->size()`), fetched; as columns it answers;
+- a value of the owner that is a question (`n: $src.orders->size()`, and a choice made on one,
+  `if($src.firm->isEmpty(), ...)`), fetched; as columns it answers;
+- a list of plain values of the owner's that each made object holds (`all: $src.tags`, worked on or not, and the
+  same of an object made of one object, `$src.firm->map(x | ^L(a = $src.tags))`), fetched from JSON, where the
+  owner's own record holds the list: it has no rows of its own to be asked of, and read where it stands it was read
+  off the item's record, a wrong answer. Over tables it answers, and so does such a list of an object of the owner's
+  (`$src.firm.tags`). As columns it answers; from JSON an ordered question about it (`joinStrings`) comes out
+  reversed, as the same list read under another does on `main` with no mapping
+  (`$s.orders->map(o | $s.tags)->joinStrings(',')`);
+- a value that reads the owner and is neither of the two above (a question about the owner's list that reads the
+  item too, `n: $src.tags->filter(t | $t != $o.item)->size()`), fetched: it was answered wrongly over tables. As
+  columns it answers;
 - a line that reads the starred list again (`all: $src.orders.item` beside `item*: $src.orders.item`), as columns;
   fetched, it answers. It is a list read again inside a function of each of its items, which `main` answers wrongly
   in a query with no mapping at all (one value an item, where it is every item's): the planner refuses it for every

@@ -634,7 +634,55 @@ final class Questions {
 
     /** {@code graph}, the values its objects read of the row left as places as its list's are. */
     private TypedSerialize ofOpenedValues(TypedSerialize graph, Set<String> row, Places places) {
-        return GraphValues.of(graph).with(f -> (TypedLambda) opened(f, row, Set.of(), places)).in(graph);
+        return GraphValues.of(graph).with(f -> {
+            TypedLambda open = (TypedLambda) opened(f, row, Set.of(), places);
+            readsNoRow(open, row);
+            return open;
+        }).in(graph);
+    }
+
+    /** Refuses {@code n}, a value of an object of a list once opened, where it still reads a row of {@code rows} other
+     *  than as the row a list the object holds is read of: nothing else of the row reaches the object's own row. */
+    private static void readsNoRow(TypedSpec n, Set<String> rows) {
+        if (n instanceof TypedVariable v && rows.contains(v.name())) {
+            throw new NotImplementedException(CatalogFeature.GRAPH_FETCH, "a value of an object of a list that reads the"
+                    + " list's owner, where it is not one value of the owner nor a list of the owner's that the object"
+                    + " holds, is not supported yet");
+        }
+        if (n instanceof TypedLambda l) {
+            Set<String> free = new LinkedHashSet<>(rows);
+            l.parameters().forEach(free::remove);
+            l.children().forEach(c -> readsNoRow(c, free));
+        } else if (n instanceof TypedSerialize graph) {
+            heldReadsNoRow(listOf(graph), rows);
+            GraphValues.of(graph).with(f -> {
+                readsNoRow(f, rows);
+                return f;
+            });
+        } else {
+            n.children().forEach(c -> readsNoRow(c, rows));
+        }
+    }
+
+    /** {@link #readsNoRow} of {@code list}, one an object holds: its first step may be from a row, which it is then
+     *  asked of. */
+    private static void heldReadsNoRow(TypedSpec list, Set<String> rows) {
+        if (list instanceof TypedNativeCall c && Pure.AT_COLLECTION_CONCATENATE.contains(c.callee().id())) {
+            c.args().forEach(l -> heldReadsNoRow(l, rows));
+            return;
+        }
+        TypedSpec from = stepFrom(list);
+        if (from == null) {
+            readsNoRow(list, rows);
+            return;
+        }
+        for (TypedSpec c : list.children()) {
+            if (c != from) {
+                readsNoRow(c, rows);
+            } else if (hopOf(list, rows) != list) {
+                heldReadsNoRow(from, rows);
+            }
+        }
     }
 
     /** {@code list} opened but for the steps it takes. */
