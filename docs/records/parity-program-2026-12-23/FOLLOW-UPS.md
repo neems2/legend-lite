@@ -592,7 +592,8 @@ JSON column holds, taken by a class's line, a value's line, a chain and a filter
   Lean would be a navigation that lands on the set's rows paired with another relation, which every reader of a
   navigation in the resolver would have to learn.
 - **Refused, by name:** the join in an association's mapping, to a class of several routes, to a class read through
-  a view that renames its table's columns, between a table and itself; from a `~distinct` set, to a class from a
+  a view that renames its table's columns, between a table and itself; from a `~distinct` set, read as rows
+  through a `~distinct` set that goes to the class whose line takes it, to a class from a
   set that groups, and anywhere in a set whose rows are stacked with another's (a member of a union or an
   inheritance of several sets, a set a property goes to by several routes); a condition that
   explodes two lists side by side (legend-engine refuses that too); a table with no primary key where the hop needs
@@ -604,6 +605,13 @@ JSON column holds, taken by a class's line, a value's line, a chain and a filter
   finds. Three blocks in each of two sets: `Block.all()->size()` answers 10 for 6; in a `~distinct` set, 5 for 3;
   the property is never read. A stack joins every slot its arms keep, and a distinct set is distinct by its lines'
   slots. A class's line through one join is right in both.
+- **The DISTINCT of a `~distinct` set stands above the joins of what is read through it, on `main`** (found by the
+  second review of this piece; not fixed with it): the joins of a class the set goes to are put beneath the set's
+  DISTINCT, so two rows that differ in nothing the joins bring are read once. `X` is `~distinct` and goes to `Block`
+  by one join; `Block` has `ids: @BI | I.O`; the table `I` has no key and holds the row `(2, 1, 'o2')` twice:
+  `X.all()->project([x|$x.id, x|$x.blocks.ids], ...)` answers x1 with o1 and o2, where `$x.blocks.ids->size()`
+  answers 3. The DISTINCT belongs on the set's own rows, beneath those joins; placed there, the refusal above of a
+  join that explodes a list read through a `~distinct` set is no longer needed, and comes out with that fix.
 - **A class behind another join and then this one** (`blocks[Block]: @Order_Product > @Block_Order`): refused, by
   the resolver ("deep composite chains are not built here"): the step to the class reads the exploded hop, which
   reads the hop before it. A value behind the same two joins answers.

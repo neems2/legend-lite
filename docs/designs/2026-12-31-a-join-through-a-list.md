@@ -105,7 +105,13 @@ would hold an object for each item. A stack is the other reader that joins every
 stacked with another's (the members of a union or of an inheritance, the sets a property's routes go to), the
 resolver's one stack builder reads each row of an arm as one object, and it refuses an arm whose rows are made
 through such a join. The refusal is there because only there is every stacking known: an operation may be written in
-a mapping that includes the set's, and a property's routes are another set's lines.
+a mapping that includes the set's, and a property's routes are another set's lines. A `~distinct` set has a second
+reader of the same kind: the resolver joins what a query reads of the set beneath the set's DISTINCT, the joins of a
+class the set goes to among them, and the exploded rows carry nothing that tells one item from another. So where it
+puts those joins beneath the DISTINCT (`Pipelines.walk`), it refuses rows made through a join that explodes a list,
+whoever brought the join in. The normalizer's refusal of the set's own hop stays beside it: a query's filter through
+the set's own line, and the set's `(INNER)` filter, do not reach that place (the resolver fails on them earlier, in
+other words).
 
 **A chain of joins stays as it is.** A filtered class, or a filtered read, behind `@A > @B` keeps a row for each row
 of the chain's first join, in legend-engine (its runner, 2026-12-31) and in lite alike: there the filter is on the
@@ -124,6 +130,7 @@ steps in lite, needs point 6.
 | The function anywhere but a join's condition | legend-engine has no meaning for it there |
 | The join in an association's mapping, to a class of several routes, to a class read through a view that renames its table's columns, between a table and itself | not built; none is in legend-engine's tests |
 | The join taken from a `~distinct` set (by a line, an expression or its filter), or to a class from a `~groupBy` set | the hop is a slot of the owner's rows: a distinct set would be distinct by the items, one object for each, and a grouped set's class line is read from the groups. A `~distinct` set is refused whole, a grouped set's property where it is read. A value beneath the grouping answers (`s: sum(@Block_Order \| Orders.QUANTITY)`). Legend-engine was not asked |
+| The join read through a `~distinct` set that does not write it: the set goes to a class by an ordinary join, that class's line takes this one, and a query reads through both as rows (`x\|$x.blocks.ids`, `x\|$x.blocks.one.q`, a filter of them, a `groupBy` over them) | the joins of what is read stand beneath the set's DISTINCT, and the exploded rows carry nothing that tells one item from another, so an item a list names twice would be read once (`o2, o1` for `o2, o1, o2`; a grouped sum 110 for 120; a count 2 for 3). Refused by the resolver where it puts the joins beneath the DISTINCT, at the query that reads so; one value a row (`->size()`, `->sum()`) and a graph fetch answer, and so does the same query of a set that is not distinct. Legend-engine was not asked |
 | The join anywhere in the rows of a set that is stacked with another: a member of an operation (a union or an inheritance of several sets), in its mapping or in one that includes it; a set a property goes to by several routes | a stack joins every slot of its arms, so an object would be read once for each item (`Block.all()->size()` answered 10 for 6, the property never read). Refused by the resolver where the stack is built, at the first query that reaches it; the same set read alone answers, and so does an inheritance of one set. Legend-engine was not asked |
 | A filter that reads the row the property is read from (`$x.orders->filter(o|$o.id == $x.account)`) | it cannot go inside the join's rows |
 | A class whose set is not the plain set over the table or view the join lands on: a `~filter` in its mapping, `~distinct`, `~groupBy`, a set that extends another, a set over another view or table, an operation (a union or an inheritance of sets) | shared, the hop would keep a row for an item whose object the set leaves out. Legend-engine fails on these too (its runner: "SelectSQLQuery cannot be cast to Table" for a filter, a SQL error for `~distinct`). The property's line is refused, so every read of it; the other direction answers |
