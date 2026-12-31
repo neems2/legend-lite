@@ -33,11 +33,13 @@ into the same query over its source, and the ordinary planner answers it.
   Step 2d's second piece (pull request #765, landed 2026-12-30): a JSON column of rows that a relation function makes
   (`~func`), and of a table with no key, read as a table's is. Legend-engine's JSON column tests: 67 of 156. Of the 89 left,
   40 read an object's class from the document (step 5) and 17 want `explodeSemiStructured`; 18 are the rest of step 2d.
-- **Step 3 is built, on `claude/sleepy-cray-7wgmr2` (pull request #766):** a checked fetch says where each object came
+- **Step 3 is on `main` too (pull request #766, landed 2026-12-30):** a checked fetch says where each object came
   from, from tables, from JSON and from a JSON column. Legend-engine's model to model tests: 44 to 75 of 231, none lost. The
   source's own rules are not read or worked out yet (the user, 2026-12-30: "Yes"): two faults of `main`'s stand under them,
   each a piece of its own.
-- **Then, as "The order" below has them:** `&&` and `||` read as a value (a bug in today's product); `^Class` (step 8: what
+- **`&&` and `||` read as a value are built (pull request #769):** a bug in today's product, and the first of those two
+  faults. Each side is worked out only where Pure reads it (`docs/designs/2026-12-30-and-or-in-order.md`).
+- **Then, as "The order" below has them:** `^Class` (step 8: what
   keeps projects from moving off Pure; the list of those things is asked of both engines, `model-to-model/step-8/ANSWERS.md`,
   and the one-page design is drafted for the user to sign, `model-to-model/step-8/DESIGN-DRAFT.md`, a page of `docs/designs/`
   when it is signed); subtypes (step 5); a rule that raises written as a defect, and the source's rules; the other ways to
@@ -47,7 +49,7 @@ into the same query over its source, and the ordinary planner answers it.
 
 1. Read this page, then `MODEL-TO-MODEL-WORKING.md` (the tools, the measures, the code, what went wrong before). Rare things that are still
    wrong or refused are in `FOLLOW-UPS.md`.
-2. **Land step 3 if it has not merged** (pull request #766, of `claude/sleepy-cray-7wgmr2`: a checked fetch's source).
+2. **Land the `&&` and `||` fix if it has not merged** (pull request #769, of `claude/optimistic-clarke-4jpkaz`).
 3. **Then the pieces of "The order", one at a time,** each from the latest `main` and each a small pull request (the user,
    2026-12-30: the big pieces first, no edge cases before them). Before any code, ask `main` around the piece; where a
    step's numbers come from an old trial (steps 4 and 5: 560 commits behind `main`), make a fresh trial first. Before its
@@ -91,8 +93,8 @@ steps keep their numbers, which other pages cite; this is the order they are don
 |---|---|---|
 | 1 | **2b.** Nested JSON | landed 2026-12-30 (#727) |
 | 2 | **2c, 2d.** JSON columns: under a mapping in Pure, and in a table's own mapping | landed 2026-12-30 (#760, #765). "people really want to be able to read json columns , this was just not very well supported in legend until recently but it is a big big feature ask" |
-| 3 | **3.** A checked fetch says where each object came from | built 2026-12-30 (#766); the source's own rules wait for rows 4 and 7 |
-| 4 | `&&` and `||` read as a value work out only what Pure reads | a bug in today's product, in any query: the usual guarded rule raises. Its own design page first |
+| 3 | **3.** A checked fetch says where each object came from | landed 2026-12-30 (#766); the source's own rules wait for rows 4 and 7 |
+| 4 | `&&` and `||` read as a value work out only what Pure reads | built 2026-12-30 (#769). A bug in today's product, in any query: the usual guarded rule raised |
 | 5 | **8.** What only Pure's mappings do, `^Class` first | "the big chunky important use cases are still in Pure and cannot move to engine bc it doesn't support ^Class and possibly other things but I know new ^Class was a big part of not being able to migrate" |
 | 6 | **5.** Subtypes | 31 of legend-engine's model to model tests, and about 40 of its JSON column tests. A fresh trial first, then its design page |
 | 7 | A rule that raises is written as a defect, not a failed fetch; then the source's own rules are worked out | legend-engine's way; six of its tests wait |
@@ -486,3 +488,4 @@ is planned; and a mapping's old-style tests (`MappingTests [...]`), which lite r
 | Step 2b | nested JSON: the objects and lists of a document, read under a class mapped in Pure | #727 |
 | Step 2c, and step 2d's first piece | a JSON column of a table: under a class mapped in Pure, and read by a query over the table's class | #760 |
 | Step 2d's second piece | a JSON column of rows that a relation function makes, and of a table with no key | #765 |
+| Step 3 | a checked fetch says where each object came from; the source's own rules are not worked out yet | #766 |
