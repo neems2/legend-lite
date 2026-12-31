@@ -250,6 +250,124 @@ class DataSourcesDeliveryTest {
         }
     }
 
+    /** Every object {@code root} reaches: through the fields of lite's own objects and the elements of the JDK's
+     *  collections. */
+    private static java.util.Set<Object> reached(Object root) {
+        java.util.Set<Object> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        List<Object> todo = new java.util.ArrayList<>(List.of(root));
+        while (!todo.isEmpty()) {
+            Object o = todo.remove(todo.size() - 1);
+            if (o == null || o instanceof Enum<?> || o instanceof Class<?> || !seen.add(o)) {
+                continue;
+            }
+            if (o.getClass().getName().startsWith("com.legend.")) {
+                for (Class<?> c = o.getClass(); c.getName().startsWith("com.legend."); c = c.getSuperclass()) {
+                    for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                        if (!java.lang.reflect.Modifier.isStatic(f.getModifiers()) && !f.getType().isPrimitive()) {
+                            f.setAccessible(true);
+                            try {
+                                todo.add(f.get(o));
+                            } catch (IllegalAccessException e) {
+                                throw new AssertionError(e);
+                            }
+                        }
+                    }
+                }
+            } else if (o instanceof java.util.Collection<?> c) {
+                todo.addAll(c);
+            } else if (o instanceof Map<?, ?> m) {
+                todo.addAll(m.keySet());
+                todo.addAll(m.values());
+            } else if (o instanceof Object[] a) {
+                todo.addAll(java.util.Arrays.asList(a));
+            } else if (o instanceof java.util.Optional<?> opt) {
+                todo.add(opt.orElse(null));
+            }
+        }
+        return seen;
+    }
+
+    /** The sources among {@code reached} that still carry a payload, its text or its rows, each named in short. */
+    private static List<String> payloadsCarried(java.util.Set<Object> reached) {
+        List<String> carried = new java.util.ArrayList<>();
+        for (Object o : reached) {
+            if (o instanceof SqlSource.Values v && v.payload() != null) {
+                carried.add("the rows of " + v.alias());
+            } else if (o instanceof SqlSource.SourceUrl u && u.url().startsWith("data:")
+                    && !SqlSource.SourceUrl.namesByDigest(u.url())) {
+                carried.add("the text of " + u.alias() + ", " + u.url().length() + " characters");
+            }
+        }
+        return carried.stream().sorted().toList();
+    }
+
+    /** A tree's payloads named by their digests leave nothing of them behind: the columns a select keeps of a FROM it
+     *  had before hold no part of that FROM, whether or not they were read first. */
+    @Test
+    void aTreeNamedByDigestsHoldsNoPayloadOfAJoin() {
+        String first = "data:application/json,[{\"t\":\"the first payload\"}]";
+        String second = "data:application/json,[{\"t\":\"the second payload\"}]";
+        java.util.Set<String> digests = java.util.Set.of(
+                com.legend.cache.Hash.ofUtf8(first.substring(first.indexOf(',') + 1)).hex(),
+                com.legend.cache.Hash.ofUtf8(second.substring(second.indexOf(',') + 1)).hex());
+        for (boolean readFirst : List.of(false, true)) {
+            SqlSource.SourceUrl right = new SqlSource.SourceUrl(second, "t1", source(second).outputs(),
+                    SqlSource.SourceUrl.Form.RECORDS);
+            SqlSelect tree = SqlSelect.starOf(new SqlSource.Join(source(first), right, SqlSource.Join.Kind.LEFT,
+                    new com.legend.sql.SqlExpr.BoolLit(true)));
+            if (readFirst) {
+                assertEquals(4, tree.outputs().stream().map(OutputCol::name).toList().size());
+            }
+            assertEquals(2, payloadsCarried(reached(tree)).size());
+            SqlQuery carried = DataSources.byDigest(tree, digests);
+            java.util.Set<Object> held = reached(carried);
+            assertEquals(List.of(), payloadsCarried(held), "read first: " + readFirst);
+            assertEquals(0, held.stream().filter(o -> o instanceof String text && text.contains(" payload")).count(),
+                    "read first: " + readFirst);
+            assertEquals(tree.outputs(), ((SqlSelect) carried).outputs());
+        }
+    }
+
+    /** A plan over two joined payloads reaches no source that still carries one: each is in the plan once, as its
+     *  statement's content or its statement's own rows. */
+    @Test
+    void aPlanOverJoinedPayloadsHoldsEachOnce() {
+        java.util.function.BiFunction<String, String, String> payload = (key, mark) -> {
+            StringBuilder records = new StringBuilder("[");
+            for (int i = 0; i < 6_000; i++) {
+                records.append(i == 0 ? "" : ",").append("{\"").append(key).append("\":").append(i).append(",\"note\":\"")
+                        .append(mark).append(" a b c d e f g h i j k l m n o p q r s t u v w x y z\"}");
+            }
+            return records.append(']').toString();
+        };
+        String first = payload.apply("a", "the first payload");
+        String second = payload.apply("b", "the second payload");
+        for (DatabaseType type : List.of(DatabaseType.H2, DatabaseType.Databricks, DatabaseType.DuckDB)) {
+            String model = """
+                    Class s::Item { id: Integer[1]; }
+                    ###Relational
+                    Database s::DB ( Table T ( ID INTEGER PRIMARY KEY ) )
+                    ###Mapping
+                    Mapping s::M ( *s::Item: Relational { ~mainTable [s::DB] T id: [s::DB] T.ID } )
+                    ###Connection
+                    RelationalDatabaseConnection s::Conn { store: s::DB; type: %s; specification: LocalH2 { }; auth: DefaultH2; }
+                    ###Runtime
+                    Runtime s::RT { mappings: [s::M]; connections: [ s::DB: [ c1: s::Conn ] ]; }
+                    """.formatted(type.name());
+            com.legend.executionplan.ExecutionPlan plan = com.legend.Compiler.query(com.legend.Compiler.compileModel(
+                    model), "|sourceUrl('data:application/json," + first + "')->extend(~[a: r|cast(get($r.data, 'a'), "
+                    + "@Integer)])->join(sourceUrl('data:application/json," + second + "')->extend(~[b: r|cast(get("
+                    + "$r.data, 'b'), @Integer)])->select(~[b]), meta::pure::functions::relation::JoinKind.INNER, "
+                    + "{x, y|$x.a == $y.b})->from(s::RT)").executionPlan("s::RT");
+            java.util.Set<Object> held = reached(plan);
+            assertEquals(List.of(), payloadsCarried(held), type + ": a source the plan reaches carries a payload");
+            for (String whole : List.of(first, second)) {
+                assertTrue(held.stream().filter(o -> o instanceof String text && text.contains(whole)).count() <= 1,
+                        type + ": a payload's text is in the plan more than once");
+            }
+        }
+    }
+
     /** The PAYLOAD'S ORDER where a statement asks none, pinned on every database (the orchestrator's finding,
      *  2026-11-11): a select of named columns reading an array's elements reads each element's place and is ordered by
      *  it -- the source's place written by each dialect's own split, or its inline rows' index; a sorted, grouped or
