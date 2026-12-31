@@ -210,6 +210,8 @@ public enum ErrorKind implements ErrorCode {
     /** [the ingest, those its views read]: lite's own. */
     BARRIER_DOES_NOT_HOLD(Form.of(2, "the views of %1$s wait, and none is refreshed: their barrier does not hold over the"
             + " last batches of %2$s (--ignore-barrier refreshes them all the same)")),
+    /** [the file, the dataset]: lite's own. */
+    FILE_EMPTY(Form.of(2, "the file '%1$s' is empty: say that it may be (--may-be-empty %2$s)")),
     /** [the dataset]: lite's own. */
     SNAPSHOT_EMPTY(Form.of(1, "the snapshot of %1$s is empty: say that it may be (--may-be-empty %1$s)"),
             Form.of(2, "the snapshot of %1$s is empty, and only its rows say its day (%2$s): a day with nothing in it lands"

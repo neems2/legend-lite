@@ -43,6 +43,52 @@ legend-engine answers. Three things are not Pure's own run, and are said here so
 legend-engine ignores a sort and a cut before a fetch (it answers all four people to "the first two"); Pure does not,
 and lite answers as Pure does.
 
+## The suite CI runs
+
+Both sheets, three more made from them, and every query the reviews of the model-to-model pull requests asked are
+recorded in `core/src/test/resources/use-cases/`, and run on every pull request (`UseCasesTest`, on DuckDB, H2 and
+SQLite): what lite answers today, **right, wrong or refused**. A change that moves an answer is seen in CI, in minutes,
+before a reviewer finds it.
+
+| File | What | How it is judged |
+|---|---|---|
+| `sheet-model-to-model`, `sheet-lists` | the two sheets above | against legend-pure's answers |
+| `sheet-model-to-model-dirty`, `sheet-lists-dirty` | the same questions over rows a careless source holds: a value that must be there missing, an object named that is not there, a row twice | no oracle: what lite answers |
+| `sheet-model-to-model-mixed` | the model-to-model sheet, the people from records and their orders from tables through an association | against the same question asked of tables alone (a checked fetch aside: its source differs) |
+| `reviews-<pull request>` | every query a review asked, each model and query once | no oracle: what lite answers. None is marked wrong yet; an `@@wrong` line goes under an answer when a review shows it wrong |
+
+- **`KNOWN.txt`** lists every query whose recorded answer is not the right one: `wrong` (an `@@wrong` line under the
+  answer says why), `refused` (lite says by name what it does not do) or `fails inside` (a database refused lite's
+  statement). A test holds the list to the files. A query leaves it by being answered rightly; not fixing one is
+  allowed, not knowing of one is not. A reviewer is given the list.
+- **`plans/<database>.txt`** (`UseCasesOnEveryDatabaseTest`, a planner test: it opens no database): of the queries
+  DuckDB answers, those each other database lite writes SQL for refuses to plan, by the refusal. A database with no
+  file refuses none. A change that takes a feature from a database adds a line there.
+- **Every query a review asks goes in**, in a new file after the last in `FILES.txt`
+  (`reviews-<pull request>-<round>`): a lane's floor names a query by its place.
+- **What it does not hold.** The order of rows: the test compares them sorted. The sheets are judged on the rows as
+  DuckDB gives them, so a `wrong` there may be of the order alone. And **`LEFT-OUT.txt`** lists the queries a test
+  cannot hold, which `suite.py record` keeps out: one whose answer changes from one run to the next, one whose rows a
+  database cannot load.
+
+```
+python3 grid.py && python3 lists.py                              # the sheets' question files
+python3 suite.py sheets                                          # the five sheets' files, without answers
+python3 suite.py file reviews-<pr>-<round> '<a line of what it is>' <review's question files>
+python3 suite.py record <build>                                  # the answers, the lanes' lines, KNOWN.txt
+python3 suite.py plans <build>                                   # plans/
+python3 suite.py changes                                         # what the recorded answers change of main's
+```
+
+A pull request that changes what lite answers records the suite again, and `suite.py changes` is what it reports:
+how many refusals became answers, and each answer of `main` that moved, with what it was and what it is.
+
+Recorded 2026-12-31 on `main`: 4,009 queries. 1,930 answer (65 of them known wrong), 1,907 are refused by name (most
+of the reviews' queries are of pieces not on `main` yet: each becomes an answer in the pull request that lands its
+piece) and 107 fail inside a database. Left out (`LEFT-OUT.txt`): one query whose answer on H2 changes from run to run
+(`T/RowsStepCutrowsList`), and the 22 queries of two of the reviews' models whose rows cannot be loaded. The reviews' eight models written for another database are not in: the plans check asks every query of each
+database.
+
 ## Where it stands (2026-12-31, DuckDB; the tables are in `tables/`)
 
 The model-to-model grid, 342 questions:

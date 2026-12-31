@@ -34,6 +34,7 @@ public final class Ask {
             }
         }
         String open = null;
+        String seedFailed = null;
         Sessions.Session session = null;
         for (String[] q : questions) {
             String model = models.get(q[0]);
@@ -43,14 +44,24 @@ public final class Ask {
                 }
                 session = LaneFloor.backend().openSession();
                 open = q[0];
+                seedFailed = null;
                 if (seeds.containsKey(open)) {
-                    String store = model.substring(model.indexOf("###Relational"));
-                    int next = store.indexOf("###", 5);
-                    try (Fixture tables = Fixture.on(session)) {
-                        tables.seed(Compiler.parseModel(next < 0 ? store : store.substring(0, next)).elements(),
-                                seeds.get(open));
+                    try {
+                        String store = model.substring(model.indexOf("###Relational"));
+                        int next = store.indexOf("###", 5);
+                        try (Fixture tables = Fixture.on(session)) {
+                            tables.seed(Compiler.parseModel(next < 0 ? store : store.substring(0, next)).elements(),
+                                    seeds.get(open));
+                        }
+                    } catch (Throwable t) {
+                        seedFailed = "!! SEED " + t.getClass().getSimpleName() + ": "
+                                + String.valueOf(t.getMessage()).replaceAll("\\s+", " ");
                     }
                 }
+            }
+            if (seedFailed != null) {
+                System.out.println(q[0] + "/" + q[1] + " = " + seedFailed);
+                continue;
             }
             String said;
             try {

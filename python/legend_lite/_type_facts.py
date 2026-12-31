@@ -270,6 +270,9 @@ RAISE_FORMS: dict[str, list[dict[str, object]]] = {
     'BARRIER_DOES_NOT_HOLD': [
         {'arity': 2, 'emptySlot': -1, 'template': 'the views of %1$s wait, and none is refreshed: their barrier does not hold over the last batches of %2$s (--ignore-barrier refreshes them all the same)', 'slots': [], 'shape': 'TEMPLATE'},
     ],
+    'FILE_EMPTY': [
+        {'arity': 2, 'emptySlot': -1, 'template': 'the file \'%1$s\' is empty: say that it may be (--may-be-empty %2$s)', 'slots': [], 'shape': 'TEMPLATE'},
+    ],
     'SNAPSHOT_EMPTY': [
         {'arity': 1, 'emptySlot': -1, 'template': 'the snapshot of %1$s is empty: say that it may be (--may-be-empty %1$s)', 'slots': [], 'shape': 'TEMPLATE'},
         {'arity': 2, 'emptySlot': -1, 'template': 'the snapshot of %1$s is empty, and only its rows say its day (%2$s): a day with nothing in it lands where the delivery says the day (batchAttributesType)', 'slots': [], 'shape': 'TEMPLATE'},

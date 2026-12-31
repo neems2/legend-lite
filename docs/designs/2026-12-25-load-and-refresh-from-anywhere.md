@@ -100,6 +100,7 @@ much is not measured; a page holds the file once more while it is checked.
 **A load may name a file by the address the database itself reads,** a path on a stage or a public `s3://` address, in
 place of one the caller sends. Snowflake's own `COPY` then reads it there. One file a dataset, as today. Every runner
 has it, `load --address FILL=@LANDING/2026-12-22/fills.csv` first. Any other database refuses it by name for now.
+*Amended 2026-12-29:* a list of them for each dataset, on every road (`2026-12-29-getting-data-in.md`, its step 2).
 
 - **The right to read is the database's:** somebody with the rights makes a stage over a private bucket once, and grants
   it. No key to read one is in a model, a plan, a page or lite.
