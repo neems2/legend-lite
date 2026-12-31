@@ -142,11 +142,11 @@ class TypedSpecChildrenTest {
         var graph = new com.legend.compiler.spec.typed.TypedSerializeGraph(leaf(), "r", List.of(), List.of(), false,
                 false, null, one(), false, List.of(), null, false, List.of(
                         new com.legend.compiler.spec.typed.TypedSerializeGraph.CheckedConstraint("c1", null, col.apply("p1"),
-                                col.apply("m1"), "Error", "t::C"),
+                                col.apply("m1"), "Error", "t::C", null),
                         new com.legend.compiler.spec.typed.TypedSerializeGraph.CheckedConstraint("c2", null, col.apply("p2"),
-                                null, "Error", "t::C"),
+                                null, "Error", "t::C", null),
                         new com.legend.compiler.spec.typed.TypedSerializeGraph.CheckedConstraint("c3", null, col.apply("p3"),
-                                col.apply("m3"), "Warn", "t::C")), false, false, null, false);
+                                col.apply("m3"), "Warn", "t::C", null)), false, false, null, false);
         List<TypedSpec> kids = graph.children();
         // the source, then c1's predicate and message, c2's predicate, c3's predicate and message
         org.junit.jupiter.api.Assertions.assertEquals(6, kids.size());
@@ -307,7 +307,7 @@ class TypedSpecChildrenTest {
                     .CheckedConstraint("c", null,
                             (TypedFuncCol) dummy(TypedFuncCol.class, null),
                             (TypedFuncCol) dummy(TypedFuncCol.class, null),
-                            "Error", "t::C");
+                            "Error", "t::C", null);
         }
         if (type == TypedAggCol.class) {
             return new TypedAggCol("c", (TypedLambda) dummy(TypedLambda.class, null),
@@ -331,7 +331,7 @@ class TypedSpecChildrenTest {
         }
         if (type == TypedGraphTree.Rule.class) {
             // a tree's own, as its arguments are: the resolver writes and reads it, and no walk reaches it
-            return new TypedGraphTree.Rule("c", null, "Error", "t::C", dummyLambda(), null);
+            return new TypedGraphTree.Rule("c", null, "Error", "t::C", dummyLambda(), null, null);
         }
         if (type == PureDateLiteral.class) {
             return new PureDateLiteral.StrictDate(2020, 1, 1);

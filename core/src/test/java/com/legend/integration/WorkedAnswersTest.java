@@ -57,7 +57,7 @@ class WorkedAnswersTest {
             "mapped-unsupported", "mapped-truths", "json-objects", "json-lists", "json-ways", "json-functions",
             "fetched-behind", "json-column", "first-of-a-list", "table-column", "first-read-through",
             "relation-column", "mapped-checked", "sides-in-order", "mapped-made", "mapped-subtypes",
-            "class-of-a-held-object", "held-lists", "held-type-name", "exploded-joins", "held-arms");
+            "class-of-a-held-object", "held-lists", "held-type-name", "exploded-joins", "held-arms", "unlined-rules");
 
     /** {@code from}: the file that has the model. */
     private record Asked(String file, String from, String model, String name, String runtime,
