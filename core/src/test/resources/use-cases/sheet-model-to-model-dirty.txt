@@ -2562,31 +2562,47 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q MadeJ fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, p{nm, city}}}#)->serialize(#{ask::T{k, p{nm, city}}}#)
 @@a
-!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+[{"k":1,"p":{"nm":"Ann!","city":"Lee"}}]
+[{"k":2,"p":{"nm":"Bob!","city":"Ray"}}]
+[{"k":3,"p":{"nm":"Cy!","city":"Fox"}}]
+[{"k":4,"p":{"nm":"Di!","city":"Orr"}}]
+[{"k":5,"p":{"nm":"!","city":"Poe"}}]
 @@q MadeJ checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p{nm, city}}}#)->serialize(#{ask::T{k, p{nm, city}}}#)
 @@a
-!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"note\":\"red\",\"maker\":{\"name\":\"Bic\"},\"parts\":[{\"name\":\"nib\"},{\"name\":null},{\"name\":\"nib\"}]},{\"id\":12,\"item\":null,\"qty\":null},{\"id\":13,\"item\":\"pen\",\"qty\":2,\"note\":\"red\",\"maker\":{\"name\":\"Bic\"}}]}"},"value":{"first":"Ann","id":1,"last":"Lee"}},"value":{"k":1,"p":{"nm":"Ann!","city":"Lee"}}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"orders\":[]}"},"value":{"first":"Bob","id":2,"last":"Ray"}},"value":{"k":2,"p":{"nm":"Bob!","city":"Ray"}}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":null},\"orders\":[{\"id\":31,\"item\":\"cup\",\"qty\":0,\"maker\":{\"name\":\"Ikea\"},\"parts\":[{\"name\":\"lid\"}]}]}"},"value":{"first":"Cy","id":3,"last":"Fox"}},"value":{"k":3,"p":{"nm":"Cy!","city":"Fox"}}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\",\"orders\":[{\"id\":41,\"item\":\"box\",\"qty\":5,\"note\":\"big\",\"maker\":null}]}"},"value":{"first":"Di","id":4,"last":"Orr"}},"value":{"k":4,"p":{"nm":"Di!","city":"Orr"}}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":5,"record":"{\"id\":5,\"last\":\"Poe\",\"firm\":null,\"orders\":[{\"id\":51,\"item\":\"ink\",\"qty\":1}]}"},"value":{"first":null,"id":5,"last":"Poe"}},"value":{"k":5,"p":{"nm":"!","city":"Poe"}}}]
 @@q MadeJ first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{nm, city}}}#)->serialize(#{ask::T{k, p{nm, city}}}#)
 @@a
-!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+[{"k":1,"p":{"nm":"Ann!","city":"Lee"}}]
+[{"k":2,"p":{"nm":"Bob!","city":"Ray"}}]
 @@q MadeJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.nm], ['k', 'v'])
 @@a
-!! NotImplementedException: object-space expression node TypedNewInstanceCast is not substitutable yet (H2 vocabulary)
+[1, Ann!]
+[2, Bob!]
+[3, Cy!]
+[4, Di!]
+[5, !]
 @@q MadeJ cols2 ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.nm, t|$t.p.city], ['k', 'v', 'w'])
 @@a
-!! NotImplementedException: object-space expression node TypedNewInstanceCast is not substitutable yet (H2 vocabulary)
+[1, Ann!, Lee]
+[2, Bob!, Ray]
+[3, Cy!, Fox]
+[4, Di!, Orr]
+[5, !, Poe]
 @@q MadeJ filter ask::RT
 ask::T.all()->filter(t|$t.p.nm == 'Cy!')->project([t|$t.k], ['k'])
 @@a
-!! NotImplementedException: object-space expression node TypedNewInstanceCast is not substitutable yet (H2 vocabulary)
+[3]
 @@q MadeJ none ask::RT
 ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
 @@a
-!! NotImplementedException: object-space expression node TypedNewInstanceCast is not substitutable yet (H2 vocabulary)
 @@seed MadeT
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null
@@ -2634,31 +2650,47 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q MadeT fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, p{nm, city}}}#)->serialize(#{ask::T{k, p{nm, city}}}#)
 @@a
-!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+[{"k":1,"p":{"nm":"Ann!","city":"Lee"}}]
+[{"k":2,"p":{"nm":"Bob!","city":"Ray"}}]
+[{"k":3,"p":{"nm":"Cy!","city":"Fox"}}]
+[{"k":4,"p":{"nm":"Di!","city":"Orr"}}]
+[{"k":5,"p":{"nm":"!","city":"Poe"}}]
 @@q MadeT checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p{nm, city}}}#)->serialize(#{ask::T{k, p{nm, city}}}#)
 @@a
-!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+[{"defects":[],"source":{"defects":[],"value":{"first":"Ann","id":1,"last":"Lee"}},"value":{"k":1,"p":{"nm":"Ann!","city":"Lee"}}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Bob","id":2,"last":"Ray"}},"value":{"k":2,"p":{"nm":"Bob!","city":"Ray"}}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Cy","id":3,"last":"Fox"}},"value":{"k":3,"p":{"nm":"Cy!","city":"Fox"}}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Di","id":4,"last":"Orr"}},"value":{"k":4,"p":{"nm":"Di!","city":"Orr"}}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":null,"id":5,"last":"Poe"}},"value":{"k":5,"p":{"nm":"!","city":"Poe"}}}]
 @@q MadeT first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{nm, city}}}#)->serialize(#{ask::T{k, p{nm, city}}}#)
 @@a
-!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+[{"k":1,"p":{"nm":"Ann!","city":"Lee"}}]
+[{"k":2,"p":{"nm":"Bob!","city":"Ray"}}]
 @@q MadeT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.nm], ['k', 'v'])
 @@a
-!! NotImplementedException: object-space expression node TypedNewInstanceCast is not substitutable yet (H2 vocabulary)
+[1, Ann!]
+[2, Bob!]
+[3, Cy!]
+[4, Di!]
+[5, !]
 @@q MadeT cols2 ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.nm, t|$t.p.city], ['k', 'v', 'w'])
 @@a
-!! NotImplementedException: object-space expression node TypedNewInstanceCast is not substitutable yet (H2 vocabulary)
+[1, Ann!, Lee]
+[2, Bob!, Ray]
+[3, Cy!, Fox]
+[4, Di!, Orr]
+[5, !, Poe]
 @@q MadeT filter ask::RT
 ask::T.all()->filter(t|$t.p.nm == 'Cy!')->project([t|$t.k], ['k'])
 @@a
-!! NotImplementedException: object-space expression node TypedNewInstanceCast is not substitutable yet (H2 vocabulary)
+[3]
 @@q MadeT none ask::RT
 ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
 @@a
-!! NotImplementedException: object-space expression node TypedNewInstanceCast is not substitutable yet (H2 vocabulary)
 @@model MadeMaybeJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
@@ -2681,15 +2713,24 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q MadeMaybeJ fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, p{nm, city}}}#)->serialize(#{ask::T{k, p{nm, city}}}#)
 @@a
-!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+[{"k":1,"p":null}]
+[{"k":2,"p":null}]
+[{"k":3,"p":{"nm":"Cy","city":"x"}}]
+[{"k":4,"p":{"nm":"Di","city":"x"}}]
+[{"k":5,"p":{"nm":null,"city":"x"}}]
 @@q MadeMaybeJ checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p{nm, city}}}#)->serialize(#{ask::T{k, p{nm, city}}}#)
 @@a
-!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"note\":\"red\",\"maker\":{\"name\":\"Bic\"},\"parts\":[{\"name\":\"nib\"},{\"name\":null},{\"name\":\"nib\"}]},{\"id\":12,\"item\":null,\"qty\":null},{\"id\":13,\"item\":\"pen\",\"qty\":2,\"note\":\"red\",\"maker\":{\"name\":\"Bic\"}}]}"},"value":{"first":"Ann","id":1}},"value":{"k":1,"p":null}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"orders\":[]}"},"value":{"first":"Bob","id":2}},"value":{"k":2,"p":null}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":null},\"orders\":[{\"id\":31,\"item\":\"cup\",\"qty\":0,\"maker\":{\"name\":\"Ikea\"},\"parts\":[{\"name\":\"lid\"}]}]}"},"value":{"first":"Cy","id":3}},"value":{"k":3,"p":{"nm":"Cy","city":"x"}}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\",\"orders\":[{\"id\":41,\"item\":\"box\",\"qty\":5,\"note\":\"big\",\"maker\":null}]}"},"value":{"first":"Di","id":4}},"value":{"k":4,"p":{"nm":"Di","city":"x"}}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":5,"record":"{\"id\":5,\"last\":\"Poe\",\"firm\":null,\"orders\":[{\"id\":51,\"item\":\"ink\",\"qty\":1}]}"},"value":{"first":null,"id":5}},"value":{"k":5,"p":{"nm":null,"city":"x"}}}]
 @@q MadeMaybeJ first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{nm, city}}}#)->serialize(#{ask::T{k, p{nm, city}}}#)
 @@a
-!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+[{"k":1,"p":null}]
+[{"k":2,"p":null}]
 @@q MadeMaybeJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.nm], ['k', 'v'])
 @@a
@@ -2697,12 +2738,6 @@ ask::T.all()->project([t|$t.k, t|$t.p.nm], ['k', 'v'])
 [2, null]
 [3, Cy]
 [4, Di]
-[5, null]
-@@on h2
-[1, null]
-[2, null]
-[3, "Cy"]
-[4, "Di"]
 [5, null]
 @@q MadeMaybeJ cols2 ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.nm, t|$t.p.city], ['k', 'v', 'w'])
@@ -2712,12 +2747,6 @@ ask::T.all()->project([t|$t.k, t|$t.p.nm, t|$t.p.city], ['k', 'v', 'w'])
 [3, Cy, x]
 [4, Di, x]
 [5, null, x]
-@@on h2
-[1, null, null]
-[2, null, null]
-[3, "Cy", "x"]
-[4, "Di", "x"]
-[5, null, "x"]
 @@q MadeMaybeJ filter ask::RT
 ask::T.all()->filter(t|$t.p.nm == 'Cy')->project([t|$t.k], ['k'])
 @@a
@@ -2791,12 +2820,6 @@ ask::T.all()->project([t|$t.k, t|$t.p.nm], ['k', 'v'])
 [3, Cy]
 [4, Di]
 [5, null]
-@@on h2
-[1, null]
-[2, null]
-[3, "Cy"]
-[4, "Di"]
-[5, null]
 @@q MadeMaybeT cols2 ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.nm, t|$t.p.city], ['k', 'v', 'w'])
 @@a
@@ -2805,12 +2828,6 @@ ask::T.all()->project([t|$t.k, t|$t.p.nm, t|$t.p.city], ['k', 'v', 'w'])
 [3, Cy, x]
 [4, Di, x]
 [5, null, x]
-@@on h2
-[1, null, null]
-[2, null, null]
-[3, "Cy", "x"]
-[4, "Di", "x"]
-[5, null, "x"]
 @@q MadeMaybeT filter ask::RT
 ask::T.all()->filter(t|$t.p.nm == 'Cy')->project([t|$t.k], ['k'])
 @@a
@@ -2842,23 +2859,54 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q MadeEachJ fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{ask::T{k, p{item, qty, note}}}#)
 @@a
-!! NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each read would decorrelate the later reads (a fresh extent replaces the row-correlated value)
+[{"k":1,"p":[{"item":"pen!","qty":4,"note":null},{"item":"!","qty":null,"note":null},{"item":"pen!","qty":4,"note":null}]}]
+[{"k":2,"p":[]}]
+[{"k":3,"p":[{"item":"cup!","qty":0,"note":null}]}]
+[{"k":4,"p":[{"item":"box!","qty":10,"note":null}]}]
+[{"k":5,"p":[{"item":"ink!","qty":2,"note":null}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q MadeEachJ checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{ask::T{k, p{item, qty, note}}}#)
 @@a
-!! NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each read would decorrelate the later reads (a fresh extent replaces the row-correlated value)
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"note\":\"red\",\"maker\":{\"name\":\"Bic\"},\"parts\":[{\"name\":\"nib\"},{\"name\":null},{\"name\":\"nib\"}]},{\"id\":12,\"item\":null,\"qty\":null},{\"id\":13,\"item\":\"pen\",\"qty\":2,\"note\":\"red\",\"maker\":{\"name\":\"Bic\"}}]}"},"value":{"id":1,"orders":[{"item":"pen","qty":2},{"item":null,"qty":null},{"item":"pen","qty":2}]}},"value":{"k":1,"p":[{"item":"pen!","qty":4,"note":null},{"item":"!","qty":null,"note":null},{"item":"pen!","qty":4,"note":null}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"orders\":[]}"},"value":{"id":2,"orders":[]}},"value":{"k":2,"p":[]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":null},\"orders\":[{\"id\":31,\"item\":\"cup\",\"qty\":0,\"maker\":{\"name\":\"Ikea\"},\"parts\":[{\"name\":\"lid\"}]}]}"},"value":{"id":3,"orders":[{"item":"cup","qty":0}]}},"value":{"k":3,"p":[{"item":"cup!","qty":0,"note":null}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\",\"orders\":[{\"id\":41,\"item\":\"box\",\"qty\":5,\"note\":\"big\",\"maker\":null}]}"},"value":{"id":4,"orders":[{"item":"box","qty":5}]}},"value":{"k":4,"p":[{"item":"box!","qty":10,"note":null}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":5,"record":"{\"id\":5,\"last\":\"Poe\",\"firm\":null,\"orders\":[{\"id\":51,\"item\":\"ink\",\"qty\":1}]}"},"value":{"id":5,"orders":[{"item":"ink","qty":1}]}},"value":{"k":5,"p":[{"item":"ink!","qty":2,"note":null}]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q MadeEachJ first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{ask::T{k, p{item, qty, note}}}#)
 @@a
-!! NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each read would decorrelate the later reads (a fresh extent replaces the row-correlated value)
+[{"k":1,"p":[{"item":"pen!","qty":4,"note":null},{"item":"!","qty":null,"note":null},{"item":"pen!","qty":4,"note":null}]}]
+[{"k":2,"p":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q MadeEachJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.item], ['k', 'v'])
 @@a
-!! NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+[1, !]
+[1, pen!]
+[1, pen!]
+[2, null]
+[3, cup!]
+[4, box!]
+[5, ink!]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q MadeEachJ cols2 ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.item, t|$t.p.qty], ['k', 'v', 'w'])
 @@a
-!! NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+[1, !, null]
+[1, pen!, 4]
+[1, pen!, 4]
+[2, null, null]
+[3, cup!, 0]
+[4, box!, 10]
+[5, ink!, 2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q MadeEachJ filter ask::RT
 ask::T.all()->filter(t|$t.p->exists(o|$o.item == 'pen!'))->project([t|$t.k], ['k'])
 @@a
@@ -2918,23 +2966,44 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q MadeEachT fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{ask::T{k, p{item, qty, note}}}#)
 @@a
-!! NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each read would decorrelate the later reads (a fresh extent replaces the row-correlated value)
+[{"k":1,"p":[{"item":"pen!","qty":4,"note":null},{"item":"!","qty":null,"note":null},{"item":"pen!","qty":4,"note":null}]}]
+[{"k":2,"p":[]}]
+[{"k":3,"p":[{"item":"cup!","qty":0,"note":null}]}]
+[{"k":4,"p":[{"item":"box!","qty":10,"note":null}]}]
+[{"k":5,"p":[{"item":"ink!","qty":2,"note":null}]}]
 @@q MadeEachT checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{ask::T{k, p{item, qty, note}}}#)
 @@a
-!! NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each read would decorrelate the later reads (a fresh extent replaces the row-correlated value)
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"orders":[{"item":"pen","qty":2},{"item":null,"qty":null},{"item":"pen","qty":2}]}},"value":{"k":1,"p":[{"item":"pen!","qty":4,"note":null},{"item":"!","qty":null,"note":null},{"item":"pen!","qty":4,"note":null}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"orders":[]}},"value":{"k":2,"p":[]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"orders":[{"item":"cup","qty":0}]}},"value":{"k":3,"p":[{"item":"cup!","qty":0,"note":null}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":4,"orders":[{"item":"box","qty":5}]}},"value":{"k":4,"p":[{"item":"box!","qty":10,"note":null}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":5,"orders":[{"item":"ink","qty":1}]}},"value":{"k":5,"p":[{"item":"ink!","qty":2,"note":null}]}}]
 @@q MadeEachT first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{ask::T{k, p{item, qty, note}}}#)
 @@a
-!! NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each read would decorrelate the later reads (a fresh extent replaces the row-correlated value)
+[{"k":1,"p":[{"item":"pen!","qty":4,"note":null},{"item":"!","qty":null,"note":null},{"item":"pen!","qty":4,"note":null}]}]
+[{"k":2,"p":[]}]
 @@q MadeEachT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.item], ['k', 'v'])
 @@a
-!! NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+[1, !]
+[1, pen!]
+[1, pen!]
+[2, null]
+[3, cup!]
+[4, box!]
+[5, ink!]
 @@q MadeEachT cols2 ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.item, t|$t.p.qty], ['k', 'v', 'w'])
 @@a
-!! NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+[1, !, null]
+[1, pen!, 4]
+[1, pen!, 4]
+[2, null, null]
+[3, cup!, 0]
+[4, box!, 10]
+[5, ink!, 2]
 @@q MadeEachT filter ask::RT
 ask::T.all()->filter(t|$t.p->exists(o|$o.item == 'pen!'))->project([t|$t.k], ['k'])
 @@a
@@ -2969,23 +3038,39 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q MadeEachOwnerJ fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p' makes of a list and of the list's owner together, which is not supported yet
 @@q MadeEachOwnerJ checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p' makes of a list and of the list's owner together, which is not supported yet
 @@q MadeEachOwnerJ first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p' makes of a list and of the list's owner together, which is not supported yet
 @@q MadeEachOwnerJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.owner], ['k', 'v'])
 @@a
-!! NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+[1, Ann]
+[1, Ann]
+[1, Ann]
+[2, null]
+[3, Cy]
+[4, Di]
+[5, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q MadeEachOwnerJ cols2 ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.owner, t|$t.p.item], ['k', 'v', 'w'])
 @@a
-!! NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+[1, Ann, null]
+[1, Ann, pen]
+[1, Ann, pen]
+[2, null, null]
+[3, Cy, cup]
+[4, Di, box]
+[5, null, ink]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q MadeEachOwnerJ filter ask::RT
 ask::T.all()->filter(t|$t.p->exists(o|$o.owner == 'Ann'))->project([t|$t.k], ['k'])
 @@a
@@ -3045,23 +3130,35 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q MadeEachOwnerT fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p' makes of a list and of the list's owner together, which is not supported yet
 @@q MadeEachOwnerT checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p' makes of a list and of the list's owner together, which is not supported yet
 @@q MadeEachOwnerT first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p' makes of a list and of the list's owner together, which is not supported yet
 @@q MadeEachOwnerT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.owner], ['k', 'v'])
 @@a
-!! NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+[1, Ann]
+[1, Ann]
+[1, Ann]
+[2, null]
+[3, Cy]
+[4, Di]
+[5, null]
 @@q MadeEachOwnerT cols2 ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.owner, t|$t.p.item], ['k', 'v', 'w'])
 @@a
-!! NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+[1, Ann, null]
+[1, Ann, pen]
+[1, Ann, pen]
+[2, null, null]
+[3, Cy, cup]
+[4, Di, box]
+[5, null, ink]
 @@q MadeEachOwnerT filter ask::RT
 ask::T.all()->filter(t|$t.p->exists(o|$o.owner == 'Ann'))->project([t|$t.k], ['k'])
 @@a

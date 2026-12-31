@@ -1136,9 +1136,6 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size()], 
 [2, 0]
 [3, 1]
 [4, 1]
-@@on sqlite
-[1, 4]
-@@wrong not what legend-pure answers
 @@q T Againsum ask::RT
 ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->sum()], ['k', 'v'])
 @@a
@@ -1147,8 +1144,6 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->sum()], [
 [3, 1]
 [4, 1]
 @@wrong not what legend-pure answers
-@@on h2
-!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
 @@q T Againnone ask::RT
 ask::S.all()->filter(s|$s.orders->map(o|$s.orders->size())->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -1161,8 +1156,6 @@ ask::S.all()->filter(s|$s.orders->map(o|$s.orders->size())->exists(v|$v == 2))->
 ask::S.all()->filter(s|$s.orders->map(o|$s.orders->size())->size() > 1)->project([s|$s.id], ['k'])
 @@a
 [1]
-@@on sqlite
-!! DataError: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: COUNT())
 @@q T Againtwice ask::RT
 ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size(), s|$s.orders->map(o|$s.orders->size())->isEmpty()], ['k', 'n', 'e'])
 @@a
@@ -1170,17 +1163,12 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size(), s
 [2, 0, true]
 [3, 1, false]
 [4, 1, false]
-@@on sqlite
-[1, 4, false]
-@@wrong not what legend-pure answers
 @@q T Againgrouped ask::RT
 ask::S.all()->groupBy([s|$s.orders->map(o|$s.orders->size())->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
 @@a
 [0, 1]
 [1, 2]
 [2, 1]
-@@on sqlite
-!! DataError: [SQLITE_ERROR] SQL error or missing database (aggregate functions are not allowed in the GROUP BY clause)
 @@q T Undercol ask::RT
 ask::S.all()->project([s|$s.id, s|if($s.id > 2, |$s.orders.item, |[])], ['k', 'v'])
 @@a
@@ -3084,9 +3072,6 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size()], 
 [4, 1]
 @@on h2
 !! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
-@@on sqlite
-[1, 4]
-@@wrong not what legend-pure answers
 @@q J Againsum ask::RT
 ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->sum()], ['k', 'v'])
 @@a
@@ -3114,8 +3099,6 @@ ask::S.all()->filter(s|$s.orders->map(o|$s.orders->size())->size() > 1)->project
 [1]
 @@on h2
 !! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
-@@on sqlite
-!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: COUNT())
 @@q J Againtwice ask::RT
 ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size(), s|$s.orders->map(o|$s.orders->size())->isEmpty()], ['k', 'n', 'e'])
 @@a
@@ -3125,9 +3108,6 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size(), s
 [4, 1, false]
 @@on h2
 !! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
-@@on sqlite
-[1, 4, false]
-@@wrong not what legend-pure answers
 @@q J Againgrouped ask::RT
 ask::S.all()->groupBy([s|$s.orders->map(o|$s.orders->size())->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
 @@a
@@ -3136,8 +3116,6 @@ ask::S.all()->groupBy([s|$s.orders->map(o|$s.orders->size())->size()], [agg(s|$s
 [2, 1]
 @@on h2
 !! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
-@@on sqlite
-!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (aggregate functions are not allowed in the GROUP BY clause)
 @@q J Undercol ask::RT
 ask::S.all()->project([s|$s.id, s|if($s.id > 2, |$s.orders.item, |[])], ['k', 'v'])
 @@a
