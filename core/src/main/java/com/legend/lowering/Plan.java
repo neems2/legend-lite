@@ -502,8 +502,10 @@ final class Plan {
     /**
      * This plan after the tuning passes, each over every select of it. A pass gives the rows the plan gives, by
      * steps a database has less work with; where the query leaves open which rows those are (rows cut at keys several
-     * rows share), a pass may give others of them. An error the plan raises it raises still: a plan that stops
-     * computing a value for some rows names the plan to write where that value can raise ({@link #uncut}).
+     * rows share), a pass may give others of them. An error the lowering's rules say a value can raise
+     * ({@link LetBinding#canRaise}) the plan raises still: a plan that stops computing a value for some rows names the
+     * plan to write where that value can raise ({@link #uncut}). A database's own limit met only in a row no longer
+     * computed (a number past what its type holds) is outside those rules, and is not raised.
      */
     Plan tuned() {
         if (uncut != null) {

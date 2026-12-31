@@ -50,20 +50,30 @@ final class PlanWriter {
 
     /** {@code plan} as a select giving the columns of {@code asked}, the query's own type. */
     static SqlSelect write(Lowerer lowerer, Plan plan) {
-        Plan uncut = plan.uncut;
-        if (uncut != null) {
-            // the plan before the cut is written first: it stands where a value can raise, so the statement a pass
-            // leaves as it was is written once
-            Lowerer.Names start = lowerer.names();
-            PlanWriter writer = new PlanWriter(lowerer, uncut);
-            SqlSelect rows = writer.rowsOf(uncut.steps);
-            if (!writer.raisesNothing(rows)) {
-                return writer.finished(writer.listed(rows));
+        if (plan.uncut != null) {
+            SqlSelect uncut = whereItRaises(lowerer, plan.uncut);
+            if (uncut != null) {
+                return uncut;
             }
-            lowerer.back(start);
         }
         PlanWriter writer = new PlanWriter(lowerer, plan);
         return writer.finished(writer.listed(writer.rowsOf(plan.steps)));
+    }
+
+    /**
+     * The statement of {@code uncut}, where a value its cut plan computes for fewer rows can raise; else null, with
+     * the lowerer as it was. The plan before the cut is the one written first, so the statement a pass leaves as it
+     * was is written once.
+     */
+    private static @com.legend.base.Nullable SqlSelect whereItRaises(Lowerer lowerer, Plan uncut) {
+        Lowerer.Names start = lowerer.names();
+        PlanWriter writer = new PlanWriter(lowerer, uncut);
+        SqlSelect rows = writer.rowsOf(uncut.steps);
+        if (!writer.raisesNothing(rows)) {
+            return writer.finished(writer.listed(rows));
+        }
+        lowerer.back(start);
+        return null;
     }
 
     /** Whether no join's condition of {@code rows} and no value the plan's steps made can raise: what a plan that
