@@ -345,7 +345,7 @@ final class JsonSourceFrame {
         }
         Property p = Objects.requireNonNull(read(ctx, of.mappingFqn(), of.classFqn(), step.property()));
         return source(ctx, of.mappingFqn(), Objects.requireNonNull(objects(p)).fqn(),
-                new Holder(setId, of.classFqn(), step).id(), step.one() || step.at() != null ? under(ctx, setId, records, p)
+                new Holder(setId, of.classFqn(), step).id(), step.one() || step.at() != null ? under(ctx, setId, records, p, step.at() != null)
                         : p.multiplicity().isMany() ? each(ctx, setId, records, p, DATA, VARIANT)
                         : alone(ctx, setId, records, p), of.context());
     }
@@ -441,10 +441,12 @@ final class JsonSourceFrame {
                 : held.withInfo(ExprType.one(VARIANT));
     }
 
-    /** What each of {@code records} holds under {@code p}, whatever it is. */
-    private static TypedSpec under(ModelContext ctx, String setId, TypedSpec records, Property p) {
+    /** What each of {@code records} holds under {@code p}, whatever it is; where a place of it is read
+     *  ({@code aList}), nothing for JSON's null, which is a list of no items. */
+    private static TypedSpec under(ModelContext ctx, String setId, TypedSpec records, Property p, boolean aList) {
         TypedVariable r = new TypedVariable("r_record", ExprType.one(Type.requireRelationSchema(records.info().type())));
-        return keyed(records, r, keys(records), DATA, get(ctx, record(ctx, setId, data(r)), p.name()), null);
+        TypedSpec held = get(ctx, record(ctx, setId, data(r)), p.name());
+        return keyed(records, r, keys(records), DATA, aList ? there(ctx, held) : held, null);
     }
 
     /** What {@code records} hold under {@code p}, a list, a row a value: it, as {@code type}, in the column
@@ -482,6 +484,19 @@ final class JsonSourceFrame {
         return new TypedFilter(rows, lambda(List.of(h), new TypedNativeCall(new Callees(ctx).isNotEmpty(),
                 List.of(new TypedPropertyAccess(h, DATA, new ExprType(VARIANT, p.multiplicity()))),
                 ExprType.one(Type.Primitive.BOOLEAN))), rows.info(), TypedFilter.Stamp.NONE);
+    }
+
+    /** {@code json} where it is a value, nothing where it is JSON's null: the document's reader of values would
+     *  take a null read from a column for the one value of a list written without brackets. */
+    private static TypedSpec there(ModelContext ctx, TypedSpec json) {
+        Callees callees = new Callees(ctx);
+        ExprType held = new ExprType(VARIANT, Multiplicity.Bounded.ZERO_ONE);
+        return new com.legend.compiler.spec.typed.TypedIf(new TypedNativeCall(Objects.requireNonNull(callees.equal()),
+                List.of(new TypedNativeCall(callees.of(com.legend.builtin.Pure.IS_KIND__VARIANT_0_1__STRING_1),
+                        List.of(json, new TypedCString("null", ExprType.one(Type.Primitive.STRING))),
+                        new ExprType(Type.Primitive.BOOLEAN, Multiplicity.Bounded.ZERO_ONE)),
+                        new com.legend.compiler.spec.typed.TypedCBoolean(false, ExprType.one(Type.Primitive.BOOLEAN))),
+                ExprType.one(Type.Primitive.BOOLEAN)), json.withInfo(held), Optional.empty(), held);
     }
 
     /** Whether {@code json} is an object. */

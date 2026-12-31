@@ -990,7 +990,7 @@ final class SyntheticHeads {
                 || !(nav.info().multiplicity() instanceof Multiplicity.Bounded nb) || !nb.isMany()) {
             return null;
         }
-        int k = (int) ((com.legend.compiler.spec.typed.TypedCInteger) at.args().get(1)).value().longValue();
+        int k = Anchors.place(at);
         Type headType = castTo != null && Type.asClassType(castTo) instanceof Type.ClassType
                 ? castTo : nav.info().type();
         TypedSpec renamed = new TypedPropertyAccess(nav.source(),

@@ -237,12 +237,18 @@ final class MatchChecker {
                 extraParam = Optional.of(second.name());
             }
             TypedSpec body = t.synthBody(branch, scope);
-            arms.add(new com.legend.compiler.spec.typed.TypedMatchRuntime.Arm(
-                    typeFqnOf(branchType), param.name(), body));
+            // every branch types, and one whose bounds leave out the one value there is takes none
+            if (admitsTheOne(param, input.info().multiplicity())) {
+                arms.add(new com.legend.compiler.spec.typed.TypedMatchRuntime.Arm(
+                        typeFqnOf(branchType), param.name(), body));
+            }
             lub = lub == null ? body.info().type()
                     : t.kernel().commonSupertype(lub, body.info().type());
             lubMult = lubMult == null ? body.info().multiplicity()
                     : Multiplicity.union(lubMult, body.info().multiplicity());
+        }
+        if (arms.isEmpty()) {
+            return null;
         }
         return new com.legend.compiler.spec.typed.TypedMatchRuntime(
                 input, arms, extraParam,
@@ -359,15 +365,23 @@ final class MatchChecker {
                 Optional.empty(), body.info());
     }
 
-    /** A many-valued input needs a branch whose declared multiplicity can hold it (engine rule). */
+    /** Whether a branch's declared multiplicity can hold the input: a many-valued input needs a branch that holds
+     *  many (engine rule), and exactly one value a branch whose bounds admit one. */
     private static boolean multAccepts(Variable param, Multiplicity inputMult) {
-        if (!(inputMult instanceof Multiplicity.Bounded in) || in.upper() != null && in.upper() <= 1) {
-            return true;   // to-one input: any branch multiplicity accepts
-        }
-        if (param.multiplicity() == null) {
+        if (param.multiplicity() == null || !(inputMult instanceof Multiplicity.Bounded in)) {
             return true;
         }
+        if (in.upper() != null && in.upper() <= 1) {
+            return admitsTheOne(param, inputMult);
+        }
         return Multiplicity.from(param.multiplicity()).isMany();
+    }
+
+    /** Whether a branch can take {@code inputMult}'s value where that is exactly one: its bounds admit one. */
+    private static boolean admitsTheOne(Variable param, Multiplicity inputMult) {
+        return !(Multiplicity.Bounded.ONE.equals(inputMult) && param.multiplicity() != null
+                && Multiplicity.from(param.multiplicity()) instanceof Multiplicity.Bounded of
+                && (of.lower() > 1 || of.upper() != null && of.upper() < 1));
     }
 
     /** Branches: a collection of lambdas, one bare lambda, or a VARIABLE

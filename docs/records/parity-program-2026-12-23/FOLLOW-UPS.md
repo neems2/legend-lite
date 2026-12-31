@@ -573,6 +573,29 @@ of legend-engine's reads one. A class whose set is only in a mapping that includ
 line is written in its own mapping, where the set it will go to cannot be checked; to answer it, the check would
 move to where the queried mapping is known.
 
+**Found on the way, a raise on `main` that a guard should stop, in a filter over two joins:** `&&` and `||` are
+left an AND or an OR where they are a test (the design of 2026-12-30: a database stops at the deciding side in a
+filter). DuckDB does stop there, but only while the sides stay in one filter: it moves a side that reads one
+joined relation below the join, and works it out for rows the guard refuses. So
+`filter(x|$x.customer.list->size() > 1 && $x.customer.list->at(1).name == 'L2')` over a JSON column raises ("get an
+element at offset 1") for a record with one item: the guard reads a counted join, the guarded side another
+(`WHERE coalesce(t9.agg, 0) > 1 AND CASE WHEN 1 >= len(...) THEN error(...)`); `$x.customer.list.name->at(1)`
+raises the same way on `main`. The likely fix is the design's own CASE for a filter's AND too, where a later side
+can raise and the select joins; it changes the signed design, so it goes to the user first.
+
+**Found on the way, `match` over many values on `main`:** an arm is taken by its type and by whether it can hold
+many, never by how many values there are, so `$x.list->match([e:Any[0]|'empty', b:Address[1]|'one',
+a:Any[*]|'many'])` answers `many` for a list of none or one, where Pure counts the values. An input of exactly one
+value is read right since the held-object pieces (`MatchChecker.admitsTheOne`); an optional one already was
+(`optionalRuntimeDispatch`).
+
+**The held-object pieces' refusals that say too little** (found by a look before any pull request, 2026-12-31): a
+cast and then a list or a held object, and a chain of casts, are refused with the resolver's own words ("is not
+substitutable yet"); `match` after `toOne()` of a held object with those of an emptiness check; a cast of an
+ordinary embedded relational class is taken for a held record's and refused as a mapping fault; `typeName()` of a
+`[1]` object that is absent answers the declared class's name. None answers wrongly but the last, which joins the
+edition question on what a missing object answers.
+
 **Found on the way, a wrong answer on `main` for a plain join:** a to-many join read by a value's line
 (`account: @Block_Order | Blocks.ACCOUNT`) and by a class's line (`block: @Block_Order`) in one projection answers
 their product, where legend-engine reads both from one row of the join. An exploded join does not have it (the two
