@@ -93,6 +93,6 @@ Refused by name, and so the roadmap: a list sorted or cut inside a column; over 
 `exists`, `isEmpty` and `size` over the objects made for each item of a list; an object made under a condition, fetched
 over tables. On H2, where lite's dialect does not write lists yet, 282 of the lists sheet's cells and 101 of the grid's.
 
-The made objects' line refuses eight cells of the lists sheet that `main` answers rightly (`size` and the like over
+The made objects' line refuses six cells of the lists sheet that `main` answers rightly (`size` and the like over
 `$s.orders->map(o|$s.orders->size())`, the list read again for each item): its refusal of a question whose values read
-only the row around them is wider than the fault it was put in for.
+only the row around them is wider than the fault it was put in for. A group's own aggregate is let through.
