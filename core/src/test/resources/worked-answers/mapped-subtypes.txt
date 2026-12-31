@@ -1,6 +1,6 @@
-An object's class, asked in a line of a mapping written in Pure: "$src->instanceOf(Sub)", a cast "$src->cast(@Sub)" and
-"$src->match([...])". Of a JSON record (J), the class is the one its "@type" says, by path (RT) or by name alone (RTN).
-As legend-engine's reader: a record that says none, or one that is no class under its own, is of the class its
+An object's class, asked in a line of a mapping written in Pure: "$src->instanceOf(Sub)", a cast "$src->cast(@Sub)"
+and "$src->match([...])". Of a JSON record (J), the class is the one its "@type" says, by path (RT) or by name alone
+(RTN). As legend-engine's reader: a record that says none, or one that is no class under its own, is of the class its
 connection or its property gives (RTO: an unknown path, null, its own class); one that says a class under the class
 asked is of the class asked too (RTO, zip 4 and 5: a Lane is a Street; Deep asks for the Lane). Where two classes
 under the record's own have one name (B: s::Street and o::Street), a record says either by its path, and the name
@@ -11,14 +11,15 @@ same mappings over tables (T), an inheritance of two tables, which answered befo
 object's source, what was read of its record, as legend-engine's does: what the record's own class holds, of every
 record, though it was read as a class under it (BaseChecked); what a class under it adds, of a record of the class it
 was read as (Checked, TwoChecked, MatchChecked, ListChecked), so a street read as a Lane's is no plain Street's
-(LowChecked); and nothing more for a class that is only asked (FlagsChecked). So it does where the query's filter
-or a rule of the class reads the value (FilterChecked, RuleChecked), of the objects a list holds whose own set asks
+(LowChecked); and nothing more for a class that is only asked (FlagsChecked). So it does where the query's filter or a
+rule of the class reads the value (FilterChecked, RuleChecked), of the objects a list holds whose own set asks
 (NestedChecked), and of an object in a table's JSON column (V). A set of a subclass reads what the subclass adds by a
-plain line too (PlainLines). The same over tables. Refused, by name: typeName (Named). Where a record is asked or
-read as a class and as one under it (N: a Lane is a Street, a Zed is a Mid), its source shows every value that was
-read of it: what was read as the upper class and what was read as the lower (Nested, NestedIfs, UpperFirst,
-LowerAsked, ByNames). legend-engine's shows what was read as one of the two, the first by the classes' names.
-
+plain line too (PlainLines). Over tables (T) the values and the defects are the same, and a source shows what was read
+of the row as its own class, with nothing a class under it adds (OneChecked, TwoChecked, MatchChecked): what legend-
+engine shows of a row there has not been asked. Refused, by name: typeName (Named). Where a record is asked or read as
+a class and as one under it (N: a Lane is a Street, a Zed is a Mid), its source shows every value that was read of it:
+what was read as the upper class and what was read as the lower (Nested, NestedIfs, UpperFirst, LowerAsked, ByNames).
+legend-engine's shows what was read as one of the two, the first by the classes' names.
 @@model J
 ###Pure
 Class s::Loc { zip: String[1]; coord: String[1]; }
@@ -437,18 +438,18 @@ t::ByAFunction.all()->graphFetch(#{t::ByAFunction{zip,addr}}#)->serialize(#{t::B
 @@q T OneChecked t::RT
 t::One.all()->graphFetchChecked(#{t::One{zip,addr}}#)->serialize(#{t::One{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"2","street":"High St"}},"value":{"zip":"2","addr":"High St"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"High St"}}]
 [{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"unknown"}}]
 @@q T TwoChecked t::RT
 t::Two.all()->graphFetchChecked(#{t::Two{zip,addr}}#)->serialize(#{t::Two{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"coord":"c2","zip":"2","street":"High St"}},"value":{"zip":"2","addr":"High St"}}]
-[{"defects":[],"source":{"defects":[],"value":{"coord":"c3","zip":"3","road":"Ring Rd"}},"value":{"zip":"3","addr":"Ring Rd"}}]
+[{"defects":[],"source":{"defects":[],"value":{"coord":"c2","zip":"2"}},"value":{"zip":"2","addr":"High St"}}]
+[{"defects":[],"source":{"defects":[],"value":{"coord":"c3","zip":"3"}},"value":{"zip":"3","addr":"Ring Rd"}}]
 @@q T MatchChecked t::RT
 t::Match.all()->graphFetchChecked(#{t::Match{zip,addr}}#)->serialize(#{t::Match{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"coord":"c2","zip":"2","street":"High St"}},"value":{"zip":"2","addr":"High St"}}]
-[{"defects":[],"source":{"defects":[],"value":{"coord":"c3","zip":"3","road":"Ring Rd"}},"value":{"zip":"3","addr":"Ring Rd"}}]
+[{"defects":[],"source":{"defects":[],"value":{"coord":"c2","zip":"2"}},"value":{"zip":"2","addr":"High St"}}]
+[{"defects":[],"source":{"defects":[],"value":{"coord":"c3","zip":"3"}},"value":{"zip":"3","addr":"Ring Rd"}}]
 @@q T FlagsChecked t::RT
 t::Flags.all()->graphFetchChecked(#{t::Flags{zip,isLoc,isRoad,isStreet}}#)->serialize(#{t::Flags{zip,isLoc,isRoad,isStreet}}#)
 @@a

@@ -1,11 +1,11 @@
 The checked source of an object whose line reads it as a class under its own (a cast, instanceOf, match), over tables.
-A source shows a value wherever its line's own read can read it: rows that say their class (a union, an inheritance of
-several sets) show it under the class they are of; rows that do not (a class and one under it over one table, an
-inheritance of one mapped set) hold it as their own; a class no row is read as shows nothing. The values, the defects
-and the unchecked answers are main's; the source alone says more. Refused by name: a query's own ->subType off rows
-that do not say their class, a match arm on a class with no set, an embedded object through a cast, a JSON record read
-as two classes that one class is under both of. The list of two orders is asked of one set only: a fetched list comes
-in the database's order.
+A source shows what was read of the row as the object's own class, and nothing that a class under it adds, whether the
+rows say their class (a union, an inheritance of several sets) or not (a class and one under it over one table, an
+inheritance of one mapped set): what legend-engine shows of a row there has not been asked, and a JSON record alone
+shows more. The values, the defects, the sources and the unchecked answers are main's. Refused by name: a query's own
+->subType off rows that do not say their class, a match arm on a class with no set, an embedded object through a cast,
+a JSON record read as two classes that one class is under both of. The list of two orders is asked of one set only: a
+fetched list comes in the database's order.
 @@seed OneTableCast
 STREET|2|c2|st
 LANE|3|c3|ls|ln
@@ -37,7 +37,7 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q OneTableCast AChecked t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"2","street":"st"}},"value":{"zip":"2","addr":"st"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"st"}}]
 @@q OneTableCast A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
@@ -73,7 +73,7 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q OneTableMatch AChecked t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"2","street":"st"}},"value":{"zip":"2","addr":"st"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"st"}}]
 @@q OneTableMatch A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
@@ -109,7 +109,7 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q OneLeafCast AChecked t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"3","street":"ls"}},"value":{"zip":"3","addr":"ls"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"ls"}}]
 @@q OneLeafCast A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
@@ -145,7 +145,7 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q OneLeafMatch AChecked t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"3","lane":"ln","street":"ls"}},"value":{"zip":"3","addr":"ln"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"ln"}}]
 @@q OneLeafMatch A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
@@ -181,7 +181,7 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q OneLeafIf AChecked t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"3","lane":"ln"}},"value":{"zip":"3","addr":"ln"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"ln"}}]
 @@q OneLeafIf A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
@@ -222,7 +222,7 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q NestedOneLeaf WC t::RT
 t::W.all()->graphFetchChecked(#{t::W{id,a{zip,addr}}}#)->serialize(#{t::W{id,a{zip,addr}}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"id":"c2","loc":{"zip":"3","lane":"ln","street":"ls"}}},"value":{"id":"c2","a":{"zip":"3","addr":"ln"}}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":"c2","loc":{"zip":"3"}}},"value":{"id":"c2","a":{"zip":"3","addr":"ln"}}}]
 @@q NestedOneLeaf W t::RT
 t::W.all()->graphFetch(#{t::W{id,a{zip,addr}}}#)->serialize(#{t::W{id,a{zip,addr}}}#)
 @@a
@@ -262,7 +262,7 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q UnionNested AChecked t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"3","lane":"ln","street":"ls"}},"value":{"zip":"3","addr":"ln"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"ln"}}]
 [{"defects":[],"source":{"defects":[],"value":{"zip":"4"}},"value":{"zip":"4","addr":"x"}}]
 @@q UnionNested A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
@@ -272,7 +272,7 @@ t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@q UnionNested ATyped t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#, meta::pure::graphFetch::execution::alloyConfig(true, false, true, true))
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"@type":"s::Lane","zip":"3","lane":"ln","street":"ls"}},"value":{"@type":"t::A","zip":"3","addr":"ln"}}]
+[{"defects":[],"source":{"defects":[],"value":{"@type":"s::Loc","zip":"3"}},"value":{"@type":"t::A","zip":"3","addr":"ln"}}]
 [{"defects":[],"source":{"defects":[],"value":{"@type":"s::Loc","zip":"4"}},"value":{"@type":"t::A","zip":"4","addr":"x"}}]
 @@seed UnionUnmappedBetween
 STREET|2|c2|st
@@ -309,7 +309,7 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q UnionUnmappedBetween AChecked t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"3","lane":"ln"}},"value":{"zip":"3","addr":"ln"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"ln"}}]
 [{"defects":[],"source":{"defects":[],"value":{"zip":"4"}},"value":{"zip":"4","addr":"x"}}]
 @@q UnionUnmappedBetween A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
@@ -430,7 +430,7 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q OneTableMore AChecked t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"2","street":"st"}},"value":{"zip":"2","addr":"st"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"st"}}]
 @@q OneTableMore A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
@@ -438,7 +438,7 @@ t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@q OneTableMore BChecked t::RT
 t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"2","street":"st"}},"value":{"zip":"2","addr":"st"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"st"}}]
 @@q OneTableMore B t::RT
 t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
 @@a
@@ -446,7 +446,7 @@ t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
 @@q OneTableMore CChecked t::RT
 t::C.all()->graphFetchChecked(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"2","sib":"c2","street":"st"}},"value":{"zip":"2","addr":"stc2"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"stc2"}}]
 @@q OneTableMore C t::RT
 t::C.all()->graphFetch(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
 @@a
@@ -497,7 +497,7 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q UnionDeadArmUnmapped AChecked t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr,n}}#)->serialize(#{t::A{zip,addr,n}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"2","street":"st"}},"value":{"zip":"2","addr":"st","n":"x"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"st","n":"x"}}]
 [{"defects":[],"source":{"defects":[],"value":{"zip":"4"}},"value":{"zip":"4","addr":"x","n":"x"}}]
 @@q UnionDeadArmUnmapped A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr,n}}#)->serialize(#{t::A{zip,addr,n}}#)
@@ -535,7 +535,7 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
 t::A.all()->graphFetchChecked(#{t::A{zip,addr,n}}#)->serialize(#{t::A{zip,addr,n}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"value":{"coord":"c2","zip":"2"}},"value":{"zip":"2","addr":"c2","n":"x"}}]
-[{"defects":[],"source":{"defects":[],"value":{"coord":"c4","zip":"4","road":"rd"}},"value":{"zip":"4","addr":"c4","n":"x"}}]
+[{"defects":[],"source":{"defects":[],"value":{"coord":"c4","zip":"4"}},"value":{"zip":"4","addr":"c4","n":"x"}}]
 @@q UnionDeadArmMapped A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr,n}}#)->serialize(#{t::A{zip,addr,n}}#)
 @@a
@@ -582,7 +582,7 @@ t::A.all()->graphFetchChecked(#{t::A{zip,o,s,a}}#)->serialize(#{t::A{zip,o,s,a}}
 @@q Dates OChecked t::RO
 t::A.all()->graphFetchChecked(#{t::A{zip,o,s,a}}#)->serialize(#{t::A{zip,o,s,a}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"2","any":"2020-01-02T03:04:05.000000000","opened":"2020-01-02","seen":"2020-01-02T03:04:05.000000000"}},"value":{"zip":"2","o":"2020-01-02","s":"2020-01-02T03:04:05.000000000","a":"2020-01-02T03:04:05.000000000"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","o":"2020-01-02","s":"2020-01-02T03:04:05.000000000","a":"2020-01-02T03:04:05.000000000"}}]
 @@q Dates OwnStreet t::RO
 s::Street.all()->graphFetch(#{s::Street{zip,opened,seen,any}}#)->serialize(#{s::Street{zip,opened,seen,any}}#)
 @@a
@@ -625,7 +625,7 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q Layered AChecked t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"source":{"defects":[],"value":{"zip":"2","street":"st"}},"value":{"street":"st","zip":"2"}},"value":{"zip":"2","addr":"st"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"street":"st","zip":"2"}},"value":{"zip":"2","addr":"st"}}]
 @@q Layered A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
@@ -633,7 +633,7 @@ t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@q Layered MChecked t::RT
 m::Loc.all()->graphFetchChecked(#{m::Loc{zip,street}}#)->serialize(#{m::Loc{zip,street}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"2","street":"st"}},"value":{"zip":"2","street":"st"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","street":"st"}}]
 @@seed NestedList
 STREET|2|c2|st
 LANE|3|c2|ls|ln
@@ -682,7 +682,7 @@ Runtime t::RL { mappings: [ t::L ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q NestedList LWC t::RL
 t::W.all()->graphFetchChecked(#{t::W{id,as{zip,addr}}}#)->serialize(#{t::W{id,as{zip,addr}}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"id":"c2","locs":[{"zip":"3","lane":"ln"}]}},"value":{"id":"c2","as":[{"zip":"3","addr":"ln"}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":"c2","locs":[{"zip":"3"}]}},"value":{"id":"c2","as":[{"zip":"3","addr":"ln"}]}}]
 @@q NestedList LW t::RL
 t::W.all()->graphFetch(#{t::W{id,as{zip,addr}}}#)->serialize(#{t::W{id,as{zip,addr}}}#)
 @@a
@@ -718,7 +718,7 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q TypeKey AChecked t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"2","street":"st"}},"value":{"zip":"2","addr":"st"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"st"}}]
 @@q TypeKey A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
@@ -726,7 +726,7 @@ t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@q TypeKey ATyped t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#, meta::pure::graphFetch::execution::alloyConfig(true, false, false, false))
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"@type":"s::Loc","zip":"2","street":"st"}},"value":{"@type":"t::A","zip":"2","addr":"st"}}]
+[{"defects":[],"source":{"defects":[],"value":{"@type":"s::Loc","zip":"2"}},"value":{"@type":"t::A","zip":"2","addr":"st"}}]
 @@seed EmbeddedObject
 STREET|2|c2|st
 @@model EmbeddedObject
@@ -764,7 +764,7 @@ t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@q EmbeddedObject BChecked t::RT
 t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"2","geo":{"lat":"c2"}}},"value":{"zip":"2","addr":"x"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"x"}}]
 @@q EmbeddedObject B t::RT
 t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
 @@a
@@ -814,12 +814,12 @@ Runtime t::RO { mappings: [ t::O ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q KeyOrder UChecked t::RU
 t::A.all()->graphFetchChecked(#{t::A{zip,addr,who}}#)->serialize(#{t::A{zip,addr,who}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"2","own":{"name":"ann"},"street":"st"}},"value":{"zip":"2","addr":"st","who":"ann"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2","own":{"name":"ann"}}},"value":{"zip":"2","addr":"st","who":"ann"}}]
 [{"defects":[],"source":{"defects":[],"value":{"zip":"4","own":{"name":"bob"}}},"value":{"zip":"4","addr":"x","who":"bob"}}]
 @@q KeyOrder OChecked t::RO
 t::A.all()->graphFetchChecked(#{t::A{zip,addr,who}}#)->serialize(#{t::A{zip,addr,who}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"2","street":"st","own":{"name":"ann"}}},"value":{"zip":"2","addr":"st","who":"ann"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2","own":{"name":"ann"}}},"value":{"zip":"2","addr":"st","who":"ann"}}]
 @@seed OneLeafJoinedObject
 LANE|3|c3|ls|ln
 OWN|3|ann
@@ -862,7 +862,7 @@ t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@q OneLeafJoinedObject BChecked t::RT
 t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"3","lane":"ln"}},"value":{"zip":"3","addr":"ln"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"ln"}}]
 @@q OneLeafJoinedObject B t::RT
 t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
 @@a
@@ -1133,7 +1133,7 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q UnderBothOneTable AChecked t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"2","nm":"c2","street":"st"}},"value":{"zip":"2","addr":"stc2"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"stc2"}}]
 @@q UnderBothOneTable A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
@@ -1172,7 +1172,7 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q UnderBothOneLeaf AChecked t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"4","nm":"bn","street":"bs"}},"value":{"zip":"4","addr":"bsbn"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"4"}},"value":{"zip":"4","addr":"bsbn"}}]
 @@q UnderBothOneLeaf A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
@@ -1211,9 +1211,9 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q UnderBothUnion AChecked t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"2","street":"st"}},"value":{"zip":"2","addr":"sty"}}]
-[{"defects":[],"source":{"defects":[],"value":{"zip":"3","nm":"nn"}},"value":{"zip":"3","addr":"xnn"}}]
-[{"defects":[],"source":{"defects":[],"value":{"zip":"4","nm":"bn","street":"bs"}},"value":{"zip":"4","addr":"bsbn"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"sty"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"xnn"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"4"}},"value":{"zip":"4","addr":"bsbn"}}]
 @@q UnderBothUnion A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
@@ -1251,8 +1251,8 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q UnderBothNotInUnion AChecked t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"2","street":"st"}},"value":{"zip":"2","addr":"sty"}}]
-[{"defects":[],"source":{"defects":[],"value":{"zip":"3","nm":"nn"}},"value":{"zip":"3","addr":"xnn"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"sty"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"xnn"}}]
 @@q UnderBothNotInUnion A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
@@ -1303,11 +1303,11 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q UnderBothDeepAndWide AChecked t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"2","street":"st"}},"value":{"zip":"2","addr":"sty"}}]
-[{"defects":[],"source":{"defects":[],"value":{"zip":"3","nm":"nn"}},"value":{"zip":"3","addr":"xnn"}}]
-[{"defects":[],"source":{"defects":[],"value":{"zip":"4","nm":"bn","street":"bs"}},"value":{"zip":"4","addr":"bsbn"}}]
-[{"defects":[],"source":{"defects":[],"value":{"zip":"5","nm":"dn","street":"ds"}},"value":{"zip":"5","addr":"dsdn"}}]
-[{"defects":[],"source":{"defects":[],"value":{"zip":"6","nm":"wn","street":"ws"}},"value":{"zip":"6","addr":"wswn"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"sty"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"xnn"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"4"}},"value":{"zip":"4","addr":"bsbn"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"5"}},"value":{"zip":"5","addr":"dsdn"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"6"}},"value":{"zip":"6","addr":"wswn"}}]
 @@q UnderBothDeepAndWide A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
@@ -1319,11 +1319,11 @@ t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@q UnderBothDeepAndWide BChecked t::RT
 t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"2","street":"st"}},"value":{"zip":"2","addr":"styzw"}}]
-[{"defects":[],"source":{"defects":[],"value":{"zip":"3","nm":"nn"}},"value":{"zip":"3","addr":"xnnzw"}}]
-[{"defects":[],"source":{"defects":[],"value":{"zip":"4","nm":"bn","street":"bs"}},"value":{"zip":"4","addr":"bsbnzw"}}]
-[{"defects":[],"source":{"defects":[],"value":{"zip":"5","deep":"dd","nm":"dn","street":"ds"}},"value":{"zip":"5","addr":"dsdnzdd"}}]
-[{"defects":[],"source":{"defects":[],"value":{"zip":"6","kept":"wk","nm":"wn","street":"ws"}},"value":{"zip":"6","addr":"wswnwkw"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"styzw"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"xnnzw"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"4"}},"value":{"zip":"4","addr":"bsbnzw"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"5"}},"value":{"zip":"5","addr":"dsdnzdd"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"6"}},"value":{"zip":"6","addr":"wswnwkw"}}]
 @@q UnderBothDeepAndWide B t::RT
 t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
 @@a
@@ -1366,8 +1366,8 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q UnderBothBindsNone AChecked t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"zip":"2","street":"st"}},"value":{"zip":"2","addr":"sty"}}]
-[{"defects":[],"source":{"defects":[],"value":{"zip":"3","nm":"nn"}},"value":{"zip":"3","addr":"xnn"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"sty"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","addr":"xnn"}}]
 [{"defects":[],"source":{"defects":[],"value":{"zip":"4"}},"value":{"zip":"4","addr":""}}]
 @@q UnderBothBindsNone A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
@@ -1378,9 +1378,9 @@ t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@q UnderBothBindsNone ATyped t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#, meta::pure::graphFetch::execution::alloyConfig(true, false, true, true))
 @@a
-[{"defects":[],"source":{"defects":[],"value":{"@type":"s::Both","zip":"4"}},"value":{"@type":"t::A","zip":"4","addr":""}}]
-[{"defects":[],"source":{"defects":[],"value":{"@type":"s::Named","zip":"3","nm":"nn"}},"value":{"@type":"t::A","zip":"3","addr":"xnn"}}]
-[{"defects":[],"source":{"defects":[],"value":{"@type":"s::Street","zip":"2","street":"st"}},"value":{"@type":"t::A","zip":"2","addr":"sty"}}]
+[{"defects":[],"source":{"defects":[],"value":{"@type":"s::Loc","zip":"2"}},"value":{"@type":"t::A","zip":"2","addr":"sty"}}]
+[{"defects":[],"source":{"defects":[],"value":{"@type":"s::Loc","zip":"3"}},"value":{"@type":"t::A","zip":"3","addr":"xnn"}}]
+[{"defects":[],"source":{"defects":[],"value":{"@type":"s::Loc","zip":"4"}},"value":{"@type":"t::A","zip":"4","addr":""}}]
 @@model UnderBothJson
 ###Pure
 Class s::Loc { zip: String[1]; coord: String[1]; }
