@@ -878,7 +878,7 @@ public final class Lowerer {
             q = LetBinding.bindRepeats(q);
         }
         return OwnAggregates.checked(LeanRules.of(QuestionJoins.of(JoinedTables.of(q, tied), tied, this::nextAlias),
-                tied, tableKeys, this::nextAlias));
+                tied, tableKeys, this::nextAlias), this::nextAlias);
     }
 
     /** {@code root} lowered with each relation it reads more than once written once (SharedRelations): the statement's
