@@ -1233,3 +1233,16 @@ WorkedAnswersTest#answers[#4437]	measured 2026-12-31 (a new test): owner-reads: 
 WorkedAnswersTest#answers[#4439]	measured 2026-12-31 (a new test): owner-reads: OwnersTwoJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
 WorkedAnswersTest#answers[#4440]	measured 2026-12-31 (a new test): owner-reads: OwnersTwoT/fetch answers [{"k":1,"l":[{"n":"Ann Lee","q":2},{"n":"Ann Lee","q":1}]}] [{"k":2,"l":[]}] [{"k"
 WorkedAnswersTest#answers[#4441]	measured 2026-12-31 (a new test): owner-reads: SetWorksJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4443]	measured 2026-12-31 (a new test): starred-lines: OneJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+WorkedAnswersTest#answers[#4444]	measured 2026-12-31 (a new test): starred-lines: OneJ/itemOnly answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4445]	measured 2026-12-31 (a new test): starred-lines: OneJ/ownerOnly answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4446]	measured 2026-12-31 (a new test): starred-lines: OneJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+WorkedAnswersTest#answers[#4455]	measured 2026-12-31 (a new test): starred-lines: ManyJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+WorkedAnswersTest#answers[#4456]	measured 2026-12-31 (a new test): starred-lines: ManyJ/some answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+WorkedAnswersTest#answers[#4457]	measured 2026-12-31 (a new test): starred-lines: ManyJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+WorkedAnswersTest#answers[#4465]	measured 2026-12-31 (a new test): starred-lines: WorkedJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4467]	measured 2026-12-31 (a new test): starred-lines: OwnersObjectJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached 
+WorkedAnswersTest#answers[#4469]	measured 2026-12-31 (a new test): starred-lines: RequiredJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+WorkedAnswersTest#answers[#4480]	measured 2026-12-31 (a new test): starred-lines: EnumJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+WorkedAnswersTest#answers[#4482]	measured 2026-12-31 (a new test): starred-lines: ByAnEndJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4484]	measured 2026-12-31 (a new test): starred-lines: HoldsOwnersJ/without answers !! DialectCapability: a list's places over a list that is no literal reached
