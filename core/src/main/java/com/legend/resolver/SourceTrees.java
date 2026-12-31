@@ -515,6 +515,11 @@ final class SourceTrees {
                                 new ExprType(declared.type(), declared.multiplicity()))), of, List.of(), null));
             }
         }
+        if (each.objects() != null && !(Type.asClassType(objects.info().type()) instanceof Type.ClassType)) {
+            // values of no class are written as they are below, which the objects made of them are not
+            throw new Cannot(CatalogFeature.M2M_TARGET_INSTANTIATION, "the objects that the line of '" + t.property()
+                    + "' makes of a list of values that are no objects");
+        }
         return written(key, v, new Plain(objects), cls, new Tree(kids, null), t.place(), as);
     }
 

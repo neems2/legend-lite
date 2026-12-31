@@ -56,7 +56,7 @@ class WorkedAnswersTest {
             "mapped-filters", "mapped-unlined", "mapped-left-out", "mapped-features", "mapped-ways",
             "mapped-unsupported", "mapped-truths", "json-objects", "json-lists", "json-ways", "json-functions",
             "fetched-behind", "json-column", "first-of-a-list", "table-column", "first-read-through",
-            "relation-column", "mapped-checked", "sides-in-order", "mapped-made", "mapped-subtypes",
+            "relation-column", "mapped-checked", "sides-in-order", "mapped-made", "read-again", "mapped-subtypes",
             "class-of-a-held-object", "held-lists", "held-type-name", "exploded-joins", "held-arms");
 
     /** {@code from}: the file that has the model. */

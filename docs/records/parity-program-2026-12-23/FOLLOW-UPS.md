@@ -34,6 +34,8 @@ and the tags x and y, Bob the pet rex and the tag x.
 | h | `$x.boss.nxt->filter(z\|$z.nxt.name == 'b').name`, a column | refused; before #665 the filter was dropped | an answer |
 | i | `S.all().nxts->filter(y\|$y.boss.k > 1).nxts->project(~[k: x\|$x.k])`, and `$x.nxts.nxts->filter(y\|$y.boss.k > 1).nxts->size()`, a column; `boss` is an association's end | asks the boss of the object the step was made from | the boss of the object it leads to |
 | j | `$x.nxts->drop(1).boss.reports.name->joinStrings(',')`, a column | drops one of the reports | drops one of `nxts` |
+| k | `S.all()->project([s\|$s.id, s\|$s.orders->map(o\|$s.orders.item)],['k','a'])`; `$s.orders->map(o\|$s.orders->map(z\|$o.item + $z.item))` too | refused by name since the made objects' pull request; `main` answered one value an item, `[1, pen] [1, ink]` | every item's whole list: four rows for an owner of two |
+| l | `S.all().orders->project([o\|$o.item, o\|$o.qty],['i','q'])` | a row of nothing for an owner with no orders | Pure: no row for it. Not a fault of the code: `main` keeps legend-engine's left join on purpose (`StoreResolver`, "the engine's null rows are asserted by the corpus"); over records it has no such row. The user's to rule: the use-case grid's README |
 
 - a to c: a cut after a step counts the rows of the joins above it. `StoreResolver.cutFirst` puts a cut beneath them, but
   not after a step.
@@ -42,6 +44,11 @@ and the tags x and y, Bob the pet rex and the tag x.
 - i: `StoreResolver.scopeMaterials` joins what an operation before the next step reads. The association's condition reads
   the first object's columns there: it is not put over the step's (`overRowOf`), as the two other places that join an
   association do. Of 3,000 random chains in a column over plain tables, 73 are wrong on `main`: 72 have this form, one is j.
+- k: a list read again inside a function of each of its items is flattened onto the list's own rows
+  (`Substitution.inlineParam`), so each item sees its own value where it should see every item's. Answering it needs
+  the list joined a second time. A question about the list (its size, a sum, `joinStrings`) is asked apart and is
+  right. An object made for each item that holds a list of the same items reached it through a mapping's line, so the
+  refusal went in with the made objects; `read-again.txt` records it.
 - A filter that reads two objects, before a step to one of them (`S.all()->filter(x|$x.nxt.k == $x.boss.k).nxt`), answers
   since #665, where `main` fails inside. With a sort or a cut beside it, it has the faults of a to d, as a filter of one
   object has.
@@ -500,6 +507,9 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   row for each: to be looked at with it.
 - **One for each of a list, from values of the list's owner too, fetched:** `l: $src.orders->map(x|^O(n = $src.first +
   ':' + $x.item))`. As columns it answers. A list's node reads the list's objects alone.
+- **One for each of a list of values that are no objects, fetched:** `l: $src.orders.item->map(i|^O(n = $i))`. As
+  columns it answers a row for each. A fetch writes a list of such values as they are, so a graph of objects made of
+  them has no rows to be read off yet.
 - **A made object handed to a set that has a `~filter`:** refused, fetched and as columns (as columns with a message
   that does not name it: "auto-map mapper body node TypedNewInstance is not inlinable yet").
 - **A fixed value of each object of a sorted list, as a column:** `l: $src.orders->sortBy(z|$z.item)->map(x|^O(n =
@@ -507,9 +517,22 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   (`v: 'set'`). Fetched it answers. As a column it gave the value once a row, however many objects the list held, on
   `main` too; now it is refused by name (`Substitution.appliedWhereItHoldsAValue`: a value that reads nothing of a
   class's objects, where there may be none or several). The same list unsorted answers: a row an object.
-- **A list of the row's own value, one for each of a list's objects, fetched over tables:** `v: $src.orders->map(x|
-  $src.first)` fetched as `T{k, v}`. The database refuses the statement lite writes (a column that is in no GROUP BY),
-  on `main` too; from JSON it answers, and as columns from both.
+- **A question about a list's values that read only the row the list is of:** `$t.orders->map(x|$t.id)->sum()`, and
+  so `$t.l.n->joinStrings(',')` where `l: $src.orders->map(x|^O(n = $src.first))`; `size` and `max` too, and such a
+  list fetched over tables. Refused by name, in the lowering (`OwnAggregates`). A database takes an aggregate that
+  reads only the rows around its query as the outer query's: on `main` SQLite answered one row for the whole table,
+  with no error, and DuckDB refused the statement; H2 alone answered. To answer it, the value is made a column of
+  the list's rows before it is aggregated. A value that reads the list's item too (`$x.qty + $t.id`), and a fixed
+  one, answer.
+- **A derived property that reads nothing of its object** (`kon() {'c'}: String[1]`), read through an object that
+  may not be there: `$t.firm.kon` is `c` for a row with no firm, as a column and in a filter; fetched it is right. On
+  `main` too. The step that puts a derived property's body in the call's place does not say where there is an object.
+- **A list of objects reached through a function that reads nothing of its item:** `$t.orders->map(x|$t.firm)->map(
+  f|'k')` gives one value a row, not one an order. On `main` too (`QuestionPlanner.at` follows the function to the
+  firm and drops the step through the orders).
+- **A list's filter that reads an object of the row which may not be there:** `$t.orders->exists(o|$t.firm->map(
+  f|$o.item) == 'pen')`, with `firm` `[0..1]`. Refused: that the firm is there cannot be read from inside the list's
+  filter yet. `main` answered it, keeping an order whose owner has no firm. With `firm` `[1]` it answers.
 - **A checked fetch of a made object:** its rules, with the rules' own piece.
 
 ### What is left of a JSON column's lists and their items (step 2d's third piece)
@@ -614,10 +637,15 @@ The step's own list is in the plan ("Step 5"). Found with its first piece:
 - **A source's keys, in a checked fetch of a record read as a subclass,** are written the record's own class's first
   and the subclass's after (`{"zip":"2","street":"High St"}`), where legend-engine writes them by name
   (`{"street":"High St","zip":"2"}`). The same object; a comparison of JSON does not see it.
-- **A checked fetch whose mapping reads an object that a subclass holds** (`$src->cast(@Sub).lead.name`) is refused by
-  name: the source's tree would hold an object under a subclass's node, which the fetch does not write yet. One of
-  legend-engine's tests (`simpleSerializeOfOneObjectWithSubTypeWithNestedAssosiationChecked`), which also reads the
-  object through an association.
+- **An object that a subclass holds, read in a mapping's line** (`$src->cast(@Sub).lead.name`, or a `match` arm's
+  `$s.lead.name`) fails, checked or not, as `property 'lead' of class 's::Sub' is not mapped in mapping …`: a JSON
+  record gives a subclass's values and not yet its objects. It is lite's gap and reads as a fault of the mapping: to
+  be read, or refused by name, with the piece that reads a subclass's objects and lists. Two of legend-engine's tests
+  (one is `simpleSerializeOfOneObjectWithSubTypeWithNestedAssosiationChecked`, which also reads the object through an
+  association).
+- **A checked fetch of a record read as a class and as one under it** shows every value read, where legend-engine
+  shows what was read as one of the two classes, the first by their names (register row
+  `checked-source-of-nested-classes`: **waits for the user's word**).
 - **A checked fetch of a record read as two classes that one class is under both of** is refused by name: which of
   the two nodes such a record shows is not asked of legend-engine yet. No test of legend-engine's has it.
 - **Four of legend-engine's checked tests cannot be judged** (`rootLevel::sourceRoot::*_Checked`, `*_checked`): their
