@@ -12,6 +12,7 @@ import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Multiplicity;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.FreeVars;
+import com.legend.compiler.spec.typed.TypedFrom;
 import com.legend.compiler.spec.typed.TypedHeldTable;
 import com.legend.compiler.spec.typed.TypedLet;
 import com.legend.compiler.spec.typed.TypedSpec;
@@ -55,6 +56,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -292,6 +294,48 @@ public final class PlanMaker {
         return kept;
     }
 
+    /**
+     * The value each let of {@code body} at {@code places} is planned as: its own, under the {@code from()} around its
+     * reads -- in the answer, or in the lets that read it, each under those around its own. A let means, at each place
+     * that reads it, what its value would written there, which is how a database that splices it reads it: a class's
+     * rows through the mapping the query names. Read under more than one, a let is no one table, and is refused by
+     * name.
+     */
+    private static Map<Integer, TypedSpec> underItsReads(List<TypedSpec> body, Set<Integer> places, String database) {
+        Map<String, List<Optional<TypedFrom>>> reads = new HashMap<>();
+        java.util.function.BiConsumer<String, Optional<TypedFrom>> read = (name, under) -> {
+            List<Optional<TypedFrom>> known = reads.computeIfAbsent(name, n -> new ArrayList<>());
+            if (known.stream().noneMatch(u -> u.isPresent() == under.isPresent()
+                    && (u.isEmpty() || u.get() == under.get()))) {
+                known.add(under);
+            }
+        };
+        FreeVars.readsUnder(body.subList(body.size() - 1, body.size()), Optional.empty(), read);
+        Map<Integer, TypedSpec> planned = new HashMap<>();
+        for (int i = body.size() - 2; i >= 0; i--) {
+            if (!(body.get(i) instanceof TypedLet let)) {
+                continue;
+            }
+            List<Optional<TypedFrom>> unders = reads.remove(let.name());
+            if (unders == null) {
+                continue;
+            }
+            TypedSpec value = let.value();
+            unders.forEach(under -> FreeVars.readsUnder(List.of(value), under, read));
+            if (!places.contains(i)) {
+                continue;
+            }
+            List<TypedSpec> meant = unders.stream().map(under -> under.<TypedSpec>map(from -> from.withSource(value,
+                    value.info())).orElse(value)).distinct().toList();
+            if (meant.size() != 1) {
+                throw new NotImplementedException("the relation let " + let.name() + ", kept on " + database
+                        + ", is read under more than one from(): a kept let's statement is one");
+            }
+            planned.put(i, meant.get(0));
+        }
+        return planned;
+    }
+
     /** A query's kept lets planned ({@link #kept}): each one's step, in order, and the query's statements with each
      *  kept let bound to the table its step makes. */
     private record Kept(List<ExecutionPlan.Node> steps, List<TypedSpec> body) {
@@ -300,7 +344,8 @@ public final class PlanMaker {
     /**
      * Each relation let of {@code query} at {@code places} ({@link #keptLets}) PLANNED ALONE, a statement of its own
      * before the answer (the phase 5 design's point 2, "as SQL would make a temporary table once"): from its value and
-     * the lets before it, never from what reads it, so no column a reader prunes and no filter it pushes down reaches
+     * the lets before it, under the from() around its reads ({@link #underItsReads}) and from nothing else of what
+     * reads it, so no column a reader prunes and no filter it pushes down reaches
      * it, and one value plans one statement, one identity, in every query that reads it. Each is a step sent for the
      * table it makes (an effect), and the let is bound, for the lets and the statement after it, to a read of the table
      * the session holds under that statement's identity ({@link TypedHeldTable}: the MIR's {@code SqlSource.Held},
@@ -313,6 +358,7 @@ public final class PlanMaker {
         ExecutionPlan.Target target = target(decided.target(), runtime, query.context(), dialect, projectDatabase);
         String database = dialect.getClass().getSimpleName();
         List<TypedSpec> body = query.body();
+        Map<Integer, TypedSpec> values = underItsReads(body, places, database);
         List<TypedSpec> statements = new ArrayList<>();
         List<ExecutionPlan.Node> steps = new ArrayList<>();
         for (int i = 0; i < body.size() - 1; i++) {
@@ -322,8 +368,8 @@ public final class PlanMaker {
                 continue;
             }
             ProgramFrames frames = new ProgramFrames();
-            ProductStatements.Statement st = ProductStatements.prepare(query, with(statements, let.value()), runtime,
-                    null, features, frames);
+            ProductStatements.Statement st = ProductStatements.prepare(query, with(statements,
+                    values.getOrDefault(i, let.value())), runtime, null, features, frames);
             SqlQuery q = DataSources.read(EnumValueTables.apply(ProductStatements.lower(query,
                     ProductStatements.planned(st), false, withStamps(slots, frames), new ObjectSites())), dialect);
             if (!stagedShared(dialect, q, target, 0).tables().isEmpty()) {
