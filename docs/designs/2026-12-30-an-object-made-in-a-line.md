@@ -162,11 +162,11 @@ before. Refused, each by name but the last:
   it is not refused: there it may be the group's own aggregate, read where a lookup needs it. In a grouped query's
   filter, in a key or inside another aggregate it is no group's own, and DuckDB and SQLite refuse the statement
   themselves; H2 answers it, on `main` too with no object made, so it is not refused by name here (`FOLLOW-UPS.md`).
-  An aggregate that reads the rows around only through a query inside it
-  (`$s.orders->map(o|$s.orders->size())->size()`, and `$t.l.m->size()` where `m` is `$src.orders.qty->sum()`) is not
-  refused: DuckDB and H2 answer it, the first as on `main`. SQLite takes it as the outer query's, and answers one row
-  for the whole table or fails, as it does the first on `main`; the lowering cannot tell the two apart, nor which
-  database it writes for (`FOLLOW-UPS.md`);
+  An aggregate that reads the rows around only through a query inside it is not refused. The one such shape that
+  answers, how many values there are where each is exactly one value (`$s.orders->map(o|$s.orders->size())->size()`,
+  and `$t.l.m->size()` where `m` is `$src.orders.qty->sum()`), is written as a count of the list's rows
+  (`Questions.reduced`): a count that reads nothing of the rows around it is the list's own on every database. On
+  `main` SQLite took that count for the outer query's and answered one row for the whole table;
 - in a query with no mapping, a list read again inside a function of each of its items
   (`$t.orders.item->map(i|$t.orders.item)`), which `main` answers wrongly (one value an item, where it is every
   item's): refused in the planner where the read is the list itself (`Substitution.inlineParam`; `read-again.txt`).

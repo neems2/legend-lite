@@ -594,6 +594,24 @@ public final class Pipelines {
                 || n instanceof TypedSelect s && ofExploded(s.source());
     }
 
+    /** Whether {@code rows} hold a row once for each item of a list, by a join that explodes it: a grouping beneath
+     *  them makes one row of those again. */
+    private static boolean throughExploded(TypedSpec rows) {
+        if (rows instanceof TypedJoin join && ofExploded(join.right())
+                || rows instanceof TypedJoinSlot slot && ofExploded(slot.target())) {
+            return true;
+        }
+        if (rows instanceof TypedGroupBy) {
+            return false;
+        }
+        for (TypedSpec part : rows.children()) {
+            if (!(part instanceof TypedLambda) && throughExploded(part)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** {@code n}, made of the rows of whole relations, each that carries slots walked in its own scope, as a framed
      *  view's rows are where a slot lands on them. */
     private static TypedSpec wholes(TypedSpec n, @com.legend.base.Nullable TargetResolver targets, String classFqn) {
@@ -892,6 +910,12 @@ public final class Pipelines {
                 Set<String> prefixesBefore = new LinkedHashSet<>(prefixes.values());
                 TypedSpec src = walk(d.source(), scalarSlotAliases(d.source()),
                         demandedNavs, targets, prefixes, stripped, classFqn);
+                if (throughExploded(src)) {
+                    throw new NotImplementedException("'" + classFqn + "' is mapped by a set that is distinct, and"
+                            + " what is read of it is joined, beneath the distinct, through a join that explodes a"
+                            + " list: an item that a list names twice would be read once; that shape is not"
+                            + " supported by this platform yet");
+                }
                 Type.RelationType row = Type.requireRelationSchema(src.info().type());
                 if (!d.columns().isEmpty()) {
                     // MAPPED-COLUMN distinct (slot-carrying ~distinct): the

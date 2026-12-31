@@ -362,11 +362,9 @@ class, which the first piece refused by name.
 - **How.** What a mapping's lines read of the source is now recorded with the class each property was read as
   (`ConstraintReads`, which also reads a `match`'s arms). The source's tree gets a node for each class under the
   record's own that added something (`SourceTrees.asked`): a node of the source, and no view of the class that a
-  query's tree asks. Its values are read through the one table the line's own read of the class goes through
-  (`CorrelatedSubselects.subTypeTable`), so a source shows a value wherever its line can read it. Where the rows say
-  which of them is of the class, the fetch writes one CASE over "the record is of this class", lowest class first;
-  over a JSON record the node's values and its test are the first piece's (`JsonSourceFrame.as`). Where no row says
-  it, every row is read as the class, as the line's value is, and holds the values as its own.
+  query's tree asks. Only a JSON record that says its class shows it (`GraphEmission.readAs`): the fetch writes one
+  CASE over "the record is of this class", lowest class first, the node's values and its test the first piece's
+  (`JsonSourceFrame.as`). Of any other source the node shows nothing.
 - **Measured.** Legend-engine's model to model tests: 85 to 87 of 231, none lost. Of the ten tests it aimed at: 2 pass;
   4 (`sourceRoot::*_Checked`) answer as legend-engine's own runner does, and their expected answer is not JSON, a comma
   or a quote missing in legend-engine's test, so nothing judges them; 2 are the name alone below; 1 reads an object a
@@ -379,15 +377,13 @@ class, which the first piece refused by name.
   objects of a list kept by their class). Such a line was read off the rows of the class above, which do not name it,
   and failed as "not mapped"; inside an expression it answered. It is read as the expression is
   (`SourceQueries.rowsName`).
-- **Over tables too:** a checked fetch there answered before, its source showing only what the declared class holds,
-  and it answers wherever it did. Its source now shows what was read of the subclass as well, by the same rule: of a
-  row of an inheritance of several tables, where the row is of the class; and of every row where no row says which
-  class it is (an inheritance with one mapped table, a class and a subclass mapped over one table, either one reached
-  as a nested object too). The third review found those last refused, where `main` answers: the source's node was
-  read as a query's own `->subType` is, off a union's columns alone. A row read as two classes that one class is
-  under both of is answered over tables too, as on `main`: a row of the class under both shows what was read as
-  either. Legend-engine was not asked over tables. A query's own `->subType` over rows that do not say their class
-  stays refused by name, as on `main`.
+- **Over tables nothing of a subclass is shown:** a checked fetch there answers wherever `main` does, its source
+  showing what the declared class holds, whatever the tables (a union's row, an inheritance's, one table).
+  Legend-engine was not asked what a source shows there, so nothing is built before it is: two reviews found a table
+  shape each that a source read as a subclass got wrong or refused (a property a join gives, a class and one under it
+  mapping a property to two columns). One thing differs from `main` there: a value of the declared class itself that
+  only a `match` arm reads (`l: Loc[1]|$l.coord`) is in the source, as one read outside a `match` is, since a
+  `match`'s arms are now read (`ConstraintReads`).
 
 **What is left of the step,** by legend-engine's tests (15, and 4 that nothing judges):
 
