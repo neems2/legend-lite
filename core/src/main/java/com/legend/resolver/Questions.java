@@ -637,32 +637,10 @@ final class Questions {
     /** {@code graph}, the values its objects read of the row left as places as its list's are. */
     private TypedSerialize ofOpenedValues(TypedSerialize graph, Set<String> row, Places places) {
         return GraphValues.of(graph).with(f -> {
-            madeInsideReadsNoRow(f, row);
             TypedLambda open = (TypedLambda) opened(f, row, Set.of(), places);
             readsNoRow(open, row);
             return open;
         }).in(graph);
-    }
-
-    /** Refuses {@code n}, a value of an object of a list, where an object made inside it reads a row of {@code rows}:
-     *  one made inside is made of the list's item and its own alone. */
-    private static void madeInsideReadsNoRow(TypedSpec n, Set<String> rows) {
-        if (n instanceof TypedSerialize made && !GraphValues.of(made).areNone()
-                && rows.stream().anyMatch(r -> readsInside(made, r))) {
-            throw new NotImplementedException(CatalogFeature.GRAPH_FETCH, "an object made inside an object of a list,"
-                    + " that is made of the list's owner or of what the owner holds, or reads a value of the owner, is"
-                    + " not supported yet");
-        }
-        GraphValues.parts(n).forEach(c -> madeInsideReadsNoRow(c, rows));
-    }
-
-    /** Whether {@code n} reads {@code row}, in a value of a graph too. */
-    private static boolean readsInside(TypedSpec n, String row) {
-        if (n instanceof TypedVariable v) {
-            return v.name().equals(row);
-        }
-        return !(n instanceof TypedLambda l && l.parameters().contains(row))
-                && GraphValues.parts(n).stream().anyMatch(c -> readsInside(c, row));
     }
 
     /** Refuses {@code n}, a value of an object of a list once opened, where it still reads a row of {@code rows} other
