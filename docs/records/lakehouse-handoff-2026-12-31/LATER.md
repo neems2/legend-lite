@@ -39,7 +39,8 @@ small class to share for a day and its marker. A yes to `DECISIONS.md` settles t
 
 Readers get one complete picture of several feeds, whole evenings only ("watermarks", step 5 of
 `docs/designs/2026-12-24-materialized-views-and-availability.md`). Postgres reading the Iceberg tables through lite (the owner's idea, 27 December).
-Databricks loading into its own catalog. A drawn picture of who depends on whom. One Java code or one for each language, for running plans
+Databricks loading into its own catalog. A drawn picture of who depends on whom. A calendar in lite: on a holiday the desk's own job has to
+say which file is the last. One Java code or one for each language, for running plans
 (`background/one-java-or-one-per-language.md`). Moving lite to DuckDB 2.0.2, on 13 January (`background/reminder-duckdb-2.0.2.md`).
 
 The owner's to send: a small patch to Apache Polaris (`work/polaris/`), without which a loading team needs the right to make tables.

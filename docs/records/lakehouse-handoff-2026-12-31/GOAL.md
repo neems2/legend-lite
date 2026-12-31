@@ -21,7 +21,7 @@ in half, a price is wrong, the files get a new column, a column is renamed, and 
 | Teams | Each has its own model. RISK holds the desk's public file, and never sees the desk's feeds, views or rules |
 | Files | CSV and Parquet on disk, up to 60 in one load |
 | Databases | A Postgres server, the Snowflake test account, and DuckDB: a file, and lite's server over it where people need accounts |
-| Roads | From Python. Through lite's server, each person signed in as themselves. From the browser, in DataCube, where a person would do that step in a page. What is SQL by nature, such as being refused when one tries to make a table, stays SQL on every road, and is asked again on each |
+| Roads | From Python. Through lite's server, each person signed in as themselves. From the browser, in DataCube, where a person would do that step in a page. What nobody does by that road is done as it is done in life, within the same week, and counts: SQL sent with a tool of one's own, the administrator's list, a scheduler's job |
 | Right answers | Worked out in plain Python (`story/week.py`), which asks neither lite nor a database, and compared value by value |
 | What does not count | A way round, and what stands on a copy made by hand. A step that a database, or a road, cannot do is not passed |
 
@@ -57,7 +57,8 @@ lower than this table's, something broke: stop and find it.
 ## The 55 steps
 
 "Waits for" says what makes it pass: nothing (it passes on `main` today), a step of the seven, or a piece of the list below. The numbers are the
-script's. It also shows a few ways round and wishes, which are not counted.
+script's. It also shows a few ways round and one wish, which are not counted. Until step 5 there is no public file, so RISK's steps are played with the desk's
+whole model in RISK's hands: 9.14 and 9.14c count for that.
 
 | Step | Who | What they do, and what must be true | Waits for |
 |---|---|---|---|
@@ -79,7 +80,7 @@ script's. It also shows a few ways round and wishes, which are not counted.
 | 9.15 | risk_bob | Asks by the name of the desk's data space alone | Step 3 |
 | 9.16 | risk_bob | Is refused the desk's own tables, by SQL | On DuckDB, piece 4 |
 | 9.17 | risk_bob | Is refused them by lite too | On DuckDB, piece 4 |
-| 9.18 | risk_deploy, risk_load | Deploy RISK's model beside the desk's public file, and load RISK's limits | |
+| 9.18 | risk_deploy, risk_load | Deploy RISK's own model beside what the desk gave them, and load RISK's limits | |
 | 9.19 | risk_bob | Joins RISK's class to the desk's, and asks what is over its limit | Step 3 |
 | 9.20 | risk_deploy | Keeps that answer as a view, with a product and a data space on it | Step 4 |
 | 9.21 | risk_load | Asks lite whether Monday is complete, so that its job may start | Step 6 |
@@ -87,7 +88,7 @@ script's. It also shows a few ways round and wishes, which are not counted.
 | 9.23 | fin_cat | Reads RISK's product in SQL | Step 4 |
 | 9.24 | fin_cat | Asks RISK's data space, by RISK's class, in Python | Step 4 |
 | 9.25 | fin_cat | Asks lite whether that number is Monday's | Step 6 |
-| 9.26 | fin_cat | Is refused the desk's product, which nobody has given them yet. After this step the desk does | On DuckDB, piece 4 |
+| 9.26 | fin_cat | Is refused the desk's product, which they have no right to yet. After this step they are given it | On DuckDB, piece 4 |
 | | | **Tuesday evening: New York's file does not come until Wednesday morning** | |
 | 9.27 | desk_load | The evening's last load says what the day still waits for | |
 | 9.28 | risk_load | At 06:00 is told that the last complete day is Monday, and does not start | Step 6 |
@@ -100,7 +101,7 @@ script's. It also shows a few ways round and wishes, which are not counted.
 | 9.34 | desk_ann | Nobody is shown Wednesday's trades at Tuesday's prices | Step 1 |
 | 9.35 | All three teams | The right file comes: every number is Wednesday's, and right | Step 4 |
 | | | **Thursday 26 November: New York is shut** | |
-| 9.37 | All three teams | The desk's job knows the calendar and calls Tokyo's file the last. The day is complete, and every number is Thursday's, and right | Step 4 |
+| 9.37 | All three teams | The desk's job knows the calendar, and calls Tokyo's file the last. The day is complete: every number is Thursday's, and right | Step 4 |
 | | | **Friday evening: London's file is cut in half** | |
 | 9.38 | desk_load | The file is refused whole, by its name and the line | On Snowflake, step 2 |
 | 9.38b | desk_load | So is half a Parquet file, as a broken file | On Snowflake, step 2. On Postgres, piece 8 |
@@ -143,7 +144,7 @@ The counts are what `main` should pass from Python once that piece is on it. Wha
 | **8** | **Parquet files on Postgres** | 9.38b | 52 | 52 | 52 | A page, not written yet |
 | **9** | **The past, as it was reported.** Last, as the owner said on 30 December | 9.53 9.54 9.55 | **55** | **55** | **55** | A page that is written |
 
-**From piece 5 on, a piece is for every database and all three roads at once.**
+**From piece 5 on, a piece is for all three roads at once,** on every database that it turns a step on.
 
 **One thing is not on this list, and the owner may put it there:** a class with no dates still counts old and corrected rows together (`LATER.md`, first
 item). It turns none of the 55. If they say yes to it in their first message, it comes right after piece 1. If not, leave it.
@@ -173,6 +174,7 @@ item). It turns none of the 55. If they say yes to it in their first message, it
    downside. Send it once, with one question.
 7. **When the same piece turns out wrong a third time, stop.** The rule itself is wrong: think it through again, as if from nothing.
 8. `AGENTS.md` lets an agent open follow-up pull requests and run trials without asking. **In this work it does not:** only what this list names.
-9. **Every report begins** with the piece you are on, and how many of the 55 pass on `main`, on each database and by each road.
+9. **Every report begins** with the piece you are on, and how many of the 55 pass on `main`, on each database and by each road. A number that was not played
+   since the last landing, as Snowflake's often is, is given with its day.
 10. **Keep this page and `LATER.md` on their branch,** not only in `/tmp`, which is lost with the container. `HANDOFF.md`, section 8, has the commands.
 11. **When all 55 pass, on all three, by all three roads, in one build of `main`:** say so, show the output, and stop. The owner chooses what comes next.

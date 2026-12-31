@@ -69,7 +69,7 @@ to play the story through the server and from the browser too. **None is merged:
    database cannot do is named after them. The exit code is 1 because not every step passes.
 5. Look for the owner's answers to `DECISIONS.md` in their first message.
    - **Answered yes:** go to section 6.
-   - **Not answered:** ask once, with the question at the top of `DECISIONS.md`, then wait. Merge nothing and push nothing. What you
+   - **Not answered:** ask once, with the question at the top of `DECISIONS.md`, then wait. Merge nothing, and push nothing but these pages. What you
      may prepare meanwhile is in `GOAL.md`, "How to stay on it", 5.
    - **Answered no, or with a change:** make that change on the lowest step it belongs to, and merge it upwards.
    - **The line about the token left empty:** ask when you come to that piece (piece 2, on Snowflake), not before.
@@ -233,8 +233,8 @@ the branch of the one before it. A full sha: `gh api repos/neems2/legend-lite/pu
 Only after the owner's yes to the step in hand. The rules in full: `AGENTS.md`, "Landing a change"; `docs/decisions/merge-flow-2026-12-10.md`.
 
 **Before anything:** see that `main` is green, as it was on 31 December. Otherwise nobody can tell whether a merge broke something. Is it red, and not by you?
-A job that timed out may be run again, once. For anything else tell the owner, and wait: mending it is not this work. And fetch enough
-history: a cloud session's checkout holds only the last 50 commits, and a merge is refused ("unrelated histories") once `main` has moved on
+A job that timed out may be run again, once, there and on a pull request. For anything else tell the owner, and wait: mending it is not this work. And fetch
+enough history: a cloud session's checkout holds only the last 50 commits, and a merge is refused ("unrelated histories") once `main` has moved on
 further than that. Where `git rev-parse --is-shallow-repository` says true: `git fetch --shallow-since=2026-12-20 origin main` (8 seconds here).
 
 **Step 1, #755.** Its CI ran on an older `main`. Merge `main` in, push, and wait for green: a clean merge keeps the review. Then:
@@ -245,7 +245,8 @@ gh api -X PUT repos/neems2/legend-lite/pulls/755/merge -f merge_method=merge -f 
 ```
 
 Then watch `main`'s CI. If it turns red: a simple fix within the hour, else a revert, by a pull request from a new `claude/...` branch, and
-tell the owner either way. The same if a step of the week that passed before no longer does. Then 8 below.
+tell the owner either way. The same if a step of the week that passed before no longer does. **The owner's yes to a step covers this:** mending what its own
+landing broke, or taking it back, waits for no other. Then 8 below.
 
 **Every later step, in this order, one at a time:**
 
@@ -422,7 +423,8 @@ Paths on #784's branch. The authority on layers is `AGENTS.md` ("Layer ownership
 
 ## 10. Never
 
-- Never merge or push to `main` without the owner's yes, nor push to a branch that the first message does not allow.
+- Never merge or push to `main` without the owner's yes, nor push to a branch that the first message does not allow. (To mend or take back what your own
+  landing broke, the yes to that landing is enough.)
 - Never record a larger number, move a guard's list or change a test's answer without their yes. Never skip a test to get green.
 - Never print, paste or commit a key, an e-mail address or an account number. **The repository is public.**
 - Never make a token, a user or a role on a cloud account, or change the test bucket's rules, without asking. Roles inside the Snowflake test
@@ -468,10 +470,13 @@ script before its last change, which moves nothing there. `main`'s count there i
 
 **The script was made stricter that day,** three times over:
 
-- Each check was held against the words of its step, and six now ask for more: 9.1 9.30 9.40 9.43 9.45 9.46.
+- Each check was held against the words of its step, and six now ask for more: 9.1 9.30 9.43 9.45 9.46, and 9.40, a wish
+  that is not counted.
 - Postgres's accounts had more rights than lite prints. Now they have those, given by an account that stands for the entitlements service.
 - What stands on a copy made by hand no longer passes: ten steps on `main`, and 9.24 with step 3. Nor does 9.12 on DuckDB, where nothing says who loaded.
-  **So `main`'s counts are lower than the 26, 28 and 27 that the owner was told before.** Nothing in lite changed.
+  **So `main`'s counts are lower than the 26, 28 and 27 that the old session had told the owner.** Nothing in lite changed.
+- Last of all, Thursday's order: the desk's job calls Tokyo's file the last at once, where the script had tried it without and sent the file again. Played again
+  on DuckDB and Postgres with `main` and with the last step: the same counts.
 
 **Checked once:** the reviews on GitHub; both test scripts; the bundle, in a fresh clone; that every command's target exists; a class with no dates, on
 DuckDB; every signed page of this work, for what it promises and the code does not have. **Three fresh agents worked from these pages with nothing else to go by.**

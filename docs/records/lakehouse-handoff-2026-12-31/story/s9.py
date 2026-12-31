@@ -244,11 +244,9 @@ def main():
     S('9.35', 'availability', 'A8 A9', 'the right file comes: every number is of Wednesday, and right', lambda: (bring(), sees('risk_bob'), says())[1:], lambda r: alike(r[0], shown, False) and alike(r[1], breaches(shown), False), copy=not real)
     morning('Thursday, after it', WED25, WED25)
 
-    print('\n-- Thursday 26 November: New York is shut, and sends nothing', flush=True)
-    prices(THU26); [region(THU26, r, False) for r in ('EMEA', 'APAC')]
-    S('9.36', 'availability', 'A17 A7', 'the day is complete without New York, since it is a holiday there: nobody has to do anything', lambda: by_day('risk_load', BOOK), THU26, wish=True)
-    if not ok(): S('9.36b', 'availability', 'A17', "... the desk's job knows the calendar, and says of London's or Tokyo's file that it is the last (here: Tokyo's sent again so, with an id of its own)", lambda: (put('Trades', tradesfile(f'trades-APAC-{THU26}', traded(THU26, 'APAC')), THU26, True, 'holiday'), by_day('risk_load', BOOK))[1], THU26, way=True)
-    shown = known.picture(); S('9.37', 'availability', 'A4 A5', '... and every number is of Thursday, and right', lambda: (bring(), sees('risk_bob'), says())[1:], lambda r: alike(r[0], shown, False) and alike(r[1], breaches(shown), False), copy=not real)
+    print("\n-- Thursday 26 November: New York is shut, and sends nothing. The desk's own job knows the calendar, and calls Tokyo's file the last", flush=True)
+    prices(THU26); [region(THU26, r, r == 'APAC') for r in ('EMEA', 'APAC')]
+    shown = known.picture(); S('9.37', 'availability', 'A4 A5', 'the day is complete without New York: every number is of Thursday, and right', lambda: (bring(), sees('risk_bob'), says())[1:], lambda r: alike(r[0], shown, False) and alike(r[1], breaches(shown), False), copy=not real)
     morning('Friday', THU26, THU26)
 
     print("\n-- Friday evening: London's file is cut in half on its way", flush=True)

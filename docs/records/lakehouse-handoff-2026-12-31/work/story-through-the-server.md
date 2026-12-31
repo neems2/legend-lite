@@ -41,7 +41,8 @@ Which of the 55 steps a person does in a page. One page with the list, for their
   9.51 9.57); be refused what one may not read (9.17); refresh (9.22); see which day a product is of, and that it has changed (9.21 9.25 9.28 9.32 9.45
   9.58); and, once they are built, take a delivery back (9.43), read what a column means (9.13), and ask for the past (9.53).
 - **Not in a page:** the administrator's list of rights (9.1), what is SQL by nature (9.3 9.16 9.23 9.26 9.54 9.55), the job that a scheduler runs
-  (9.30), what a file must not have in it (9.14c), and, until its page says otherwise, who still reads a column (9.52).
+  (9.30), what a file must not have in it (9.14c), and, until its page says otherwise, who still reads a column (9.52). These are done as they are done in life, within the same
+  week, and count.
 
 What to look for early: whether the page takes 60 files in one load, and whether it shows which day a product is of. Its file field takes several
 files (`datacube/src/ui/deployment-commands.ts`). Nothing in its code reads the day.
