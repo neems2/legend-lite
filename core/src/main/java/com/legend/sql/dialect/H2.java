@@ -171,6 +171,8 @@ public class H2 extends AnsiSqlRenderer {
         // a lateral that only filters its source by the row before it: a join (CorrelatedFiltersAsJoins)
         ps.add(new CorrelatedFiltersAsJoins());
         ps.add(new AggregatesDeliverDouble(java.util.Set.of(com.legend.sql.SqlAgg.Fn.AVG)));
+        // an aggregate is worked out where it is written here: one over a select of its values is written in that select
+        ps.add(new ValuesInTheirAggregates());
         // a select that only names its subselect's columns folded into it: H2 plans each nested derived table again at
         // every level above it (ProjectionWrapsFold)
         ps.add(new ProjectionWrapsFold(n -> n.toUpperCase(java.util.Locale.ROOT)));   // a bare name labelled in upper case

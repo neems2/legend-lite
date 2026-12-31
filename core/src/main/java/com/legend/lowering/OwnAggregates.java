@@ -3,18 +3,15 @@ package com.legend.lowering;
 import com.legend.error.NotImplementedException;
 import com.legend.sql.Conditions;
 import com.legend.sql.OuterReads;
-import com.legend.sql.OutputCol;
-import com.legend.sql.SqlAgg;
 import com.legend.sql.SqlExpr;
-import com.legend.sql.SqlFn;
 import com.legend.sql.SqlQuery;
 import com.legend.sql.SqlRewriter;
 import com.legend.sql.SqlSelect;
-import com.legend.sql.SqlSource;
 import com.legend.sql.SqlType;
 import com.legend.sql.SqlUnion;
 import com.legend.sql.SqlWith;
 import com.legend.sql.TypeFact;
+import com.legend.sql.ValuesFirst;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -27,7 +24,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
-import java.util.function.UnaryOperator;
 
 /** Keeps an aggregate its select's own. A database gives an aggregate to the innermost query one of whose columns its
  *  argument reads, itself or through a query inside it: one that reads the rows around its select and none of the
@@ -84,8 +80,7 @@ final class OwnAggregates extends SqlRewriter {
     /** Adds to {@code to} the selects of {@code e}, a term of a grouped select, that stand in a key it groups by or
      *  among the values of an aggregate. */
     private static void ofEachRow(SqlExpr e, Set<SqlExpr> keys, Set<SqlSelect> to) {
-        if (keys.contains(e) || e instanceof SqlAgg.Reducer || e instanceof SqlExpr.OrderedListAgg
-                || e instanceof SqlExpr.JsonArrayAgg) {
+        if (keys.contains(e) || ValuesFirst.aggregate(e)) {
             queries(e, to);
             return;
         }
@@ -140,12 +135,10 @@ final class OwnAggregates extends SqlRewriter {
     /** {@code e}, a term of {@code s}, which was {@code entered} before its parts were walked, with each aggregate
      *  in it the select's own; {@code untied} is set where no tie makes one so. */
     private SqlExpr own(SqlExpr e, SqlSelect s, SqlSelect entered, Set<String> own, boolean[] untied) {
-        if (e instanceof SqlExpr.ScalarSubquery || e instanceof SqlExpr.Exists || e instanceof SqlExpr.InSubquery
-                || e instanceof SqlExpr.Quantified || e instanceof SqlExpr.WindowCall) {
-            // a select of its own, or worked out over the rows the select gives
+        if (ValuesFirst.ofOtherRows(e)) {
             return e;
         }
-        if (e instanceof SqlAgg.Reducer || e instanceof SqlExpr.OrderedListAgg || e instanceof SqlExpr.JsonArrayAgg) {
+        if (ValuesFirst.aggregate(e)) {
             Set<String> reads = OuterReads.of(e);
             if (reads.isEmpty() || reads.contains(OuterReads.UNNAMED) || !Collections.disjoint(reads, own)
                     || ofAGroup(reads, entered)) {
@@ -153,7 +146,7 @@ final class OwnAggregates extends SqlRewriter {
             }
             Tied tied = new Tied(ties(s, own));
             SqlExpr of = tied.in(e);
-            if (of == e || tied.hidden) {
+            if (of == e || !tied.hiding.isEmpty()) {
                 untied[0] = true;
                 return e;
             }
@@ -165,62 +158,12 @@ final class OwnAggregates extends SqlRewriter {
     /** {@code s}, its aggregates reading their values as columns of a select of its rows: each row gives its values
      *  first, whatever they read, and an aggregate of those columns is the select's own. */
     private SqlSelect valuesFirst(SqlSelect s, Set<String> own) {
-        String rows = alias.get();
-        List<SqlSelect.Projection> values = new ArrayList<>();
-        UnaryOperator<SqlExpr> column = v -> {
-            if (v instanceof SqlExpr.Star || v instanceof SqlExpr.StarExcept || OuterReads.of(v).isEmpty()) {
-                return v;
-            }
-            String name = "v" + values.size();
-            values.add(new SqlSelect.Projection(v, name, v.type() instanceof TypeFact.Typed t
-                    ? new OutputCol(name, t.type(), true) : null));
-            return new SqlExpr.Column(rows, name, v.type(), OutputCol.Origin.DERIVED);
-        };
-        List<SqlSelect.Projection> projections = new ArrayList<>();
-        for (SqlSelect.Projection p : s.projections()) {
-            projections.add(new SqlSelect.Projection(ofColumns(p.expr(), column), p.alias(), p.out()));
-        }
-        SqlExpr having = s.having() == null ? null : ofColumns(s.having(), column);
-        List<SqlSelect.SortKey> orderBy = new ArrayList<>();
-        for (SqlSelect.SortKey k : s.orderBy()) {
-            orderBy.add(new SqlSelect.SortKey(ofColumns(k.expr(), column), k.ascending(), k.nullOrder(),
-                    k.outputName()));
-        }
-        boolean reads = projections.stream().anyMatch(p -> !Collections.disjoint(OuterReads.of(p.expr()), own))
-                || having != null && !Collections.disjoint(OuterReads.of(having), own)
-                || orderBy.stream().anyMatch(k -> !Collections.disjoint(OuterReads.of(k.expr()), own));
-        if (values.isEmpty() || reads || !s.groupBy().isEmpty() || s.qualify() != null) {
+        SqlSelect first = ValuesFirst.of(s, own, alias.get());
+        if (first == null) {
             throw new NotImplementedException("a question about the values of a list that read the row the list is"
                     + " of and nothing of the list's own is not supported yet");
         }
-        SqlSelect each = new SqlSelect(values, false, s.from(), s.where(), List.of(), null, null, List.of(), null,
-                null, List.of());
-        return new SqlSelect(projections, s.distinct(), new SqlSource.Subselect(each, rows, null), null, List.of(),
-                having, null, orderBy, s.limit(), s.offset(), s.outputs());
-    }
-
-    /** {@code e} with the values and the order of each aggregate in it as {@code column} writes them. */
-    private static SqlExpr ofColumns(SqlExpr e, UnaryOperator<SqlExpr> column) {
-        if (e instanceof SqlExpr.ScalarSubquery || e instanceof SqlExpr.Exists || e instanceof SqlExpr.InSubquery
-                || e instanceof SqlExpr.Quantified || e instanceof SqlExpr.WindowCall) {
-            return e;
-        }
-        if (e instanceof SqlAgg.Reducer r) {
-            return new SqlAgg.Reducer(r.fn(), r.args().stream().map(column).toList(), r.distinct(),
-                    keys(r.orderBy(), column), r.type());
-        }
-        if (e instanceof SqlExpr.OrderedListAgg l) {
-            return new SqlExpr.OrderedListAgg(column.apply(l.value()), column.apply(l.orderBy()), l.type());
-        }
-        if (e instanceof SqlExpr.JsonArrayAgg j) {
-            return new SqlExpr.JsonArrayAgg(column.apply(j.value()), keys(j.orderKeys(), column), j.type());
-        }
-        return e.mapChildren(c -> ofColumns(c, column));
-    }
-
-    private static List<SqlSelect.SortKey> keys(List<SqlSelect.SortKey> keys, UnaryOperator<SqlExpr> column) {
-        return keys.stream().map(k -> new SqlSelect.SortKey(column.apply(k.expr()), k.ascending(), k.nullOrder(),
-                k.outputName())).toList();
+        return first;
     }
 
     /** The columns of the rows around {@code s} that its own condition says are equal to one of its {@code own}, each
@@ -228,7 +171,7 @@ final class OwnAggregates extends SqlRewriter {
     private static Map<Read, SqlExpr.Column> ties(SqlSelect s, Set<String> own) {
         Map<Read, SqlExpr.Column> ties = new LinkedHashMap<>();
         for (SqlExpr part : Conditions.conjuncts(s.where())) {
-            if (part instanceof SqlExpr.Call c && c.fn() == SqlFn.EQUAL && c.args().size() == 2
+            if (part instanceof SqlExpr.Call c && EqSame.isEquality(c)
                     && Conditions.ungrouped(c.args().get(0)) instanceof SqlExpr.Column a
                     && Conditions.ungrouped(c.args().get(1)) instanceof SqlExpr.Column b
                     && a.table() != null && b.table() != null && own.contains(a.table()) != own.contains(b.table())
@@ -252,8 +195,8 @@ final class OwnAggregates extends SqlRewriter {
 
         private final Map<Read, SqlExpr.Column> ties;
         private final Set<String> names = new HashSet<>();
-        /** Whether a query inside names a source as one of the tied columns' is named. */
-        private boolean hidden;
+        /** The selects inside that name a source as one of the tied columns' is named. */
+        private final List<SqlSelect> hiding = new ArrayList<>();
 
         Tied(Map<Read, SqlExpr.Column> ties) {
             this.ties = ties;
@@ -271,7 +214,9 @@ final class OwnAggregates extends SqlRewriter {
 
         @Override
         protected SqlSelect enter(SqlSelect s) {
-            hidden |= !Collections.disjoint(names, OuterReads.aliases(s.from()));
+            if (!Collections.disjoint(names, OuterReads.aliases(s.from()))) {
+                hiding.add(s);
+            }
             return s;
         }
 
