@@ -1596,15 +1596,18 @@ public final class Lowerer {
         return enclosing.isEmpty() ? List.of() : List.copyOf(enclosing);
     }
 
-    /** {@code $var.name} read of the nearest of {@code outside} that has it; null where none has. */
-    @com.legend.base.Nullable SqlExpr readOutside(List<ColumnResolver> outside, String var,
-            @com.legend.base.Nullable String name) {
+    /**
+     * {@code $var.name} read of the nearest of {@code outside} that has it. Where none has, the read is the signal a
+     * fold rule's scope gives of a row it cannot read in place, which the rule that holds the row answers by making
+     * its rows a table of their own: an empty answer would be taken for the read.
+     */
+    SqlExpr readOutside(List<ColumnResolver> outside, String var, @com.legend.base.Nullable String name) {
         for (ColumnResolver outer : outside) {
             if (attempt(() -> correlated(() -> outer.resolve(var, name))) instanceof Resolution.Resolved found) {
                 return found.expr();
             }
         }
-        return null;
+        throw new UnfoldableRef(name == null ? "<whole variable>" : name, !outside.isEmpty());
     }
 
     /** A mapping's own condition over rows read of {@code rows}: its equality as the mapping wrote it. */

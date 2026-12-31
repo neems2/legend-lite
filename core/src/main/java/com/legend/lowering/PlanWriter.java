@@ -264,12 +264,12 @@ final class PlanWriter {
     }
 
     /** A value's reads of its rows: each a column its step said it reads, as the statement has it. A variable that is
-     *  not one of the value's rows is another scope's to answer. */
+     *  not one of the value's rows is a scope's outside this plan to answer, and one that none has is signalled. */
     private ColumnResolver reader(Plan.Value value) {
         return (var, name) -> {
             int through = var == null ? -1 : value.through.indexOf(var);
             if (var != null && through < 0) {
-                return outside.isEmpty() ? null : lowerer.readOutside(outside, var, name);
+                return lowerer.readOutside(outside, var, name);
             }
             if (through >= 0 && name != null) {
                 int id = value.rows.get(through).find(name);

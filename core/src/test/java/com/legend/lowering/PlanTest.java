@@ -603,9 +603,6 @@ class PlanTest {
                 + "->exists(t|" + CITY + "->filter(d|$d.C_NAME->length() == $t.n)->isNotEmpty()))",
         PERSON + "->filter(x|" + FIRM + "->extend(~n: f|" + CITY + "->filter(c|$c.C_NAME == $f.CITY)->isNotEmpty())"
                 + "->exists(t|" + CITY + "->filter(d|($d.C_NAME == $x.NAME) && $t.n)->isNotEmpty()))",
-        // a table query inside a join's condition
-        PERSON + "->join(" + FIRM + ", JoinKind.INNER, {x, f|" + CITY
-                + "->filter(c|($c.C_NAME == $f.CITY) && ($x.FIRM == $f.F_NAME))->isNotEmpty()})",
     })
     void leftToTheFolds(String query) {
         assertNull(planOf(query), query);
@@ -645,6 +642,16 @@ class PlanTest {
         // inside a function that binds a row of its own, which the query does not read
         PERSON + "->filter(x|" + FIRM + "->exists(t|($t.F_NAME == $x.FIRM) && " + CITY
                 + "->filter(d|$d.C_NAME == $x.NAME)->isNotEmpty()))",
+        // a function inside such a function, which reads the row the outer one binds: a column of it, plain or
+        // worked out by a table query
+        PERSON + "->filter(x|" + FIRM + "->exists(t|" + CITY + "->exists(d|$d.C_NAME == $t.CITY)))",
+        PERSON + "->filter(x|" + FIRM + "->extend(~n: f|" + CITY + "->filter(c|$c.C_NAME == $f.CITY)->size())"
+                + "->exists(t|" + CITY + "->exists(d|$d.C_NAME->length() == $t.n)))",
+        PERSON + "->filter(x|" + FIRM + "->extend(~n: f|" + CITY + "->filter(c|$c.C_NAME == $f.CITY)->isNotEmpty())"
+                + "->exists(t|" + CITY + "->exists(d|($d.C_NAME == $x.NAME) && $t.n)))",
+        // in a join's condition, reading both sides
+        PERSON + "->join(" + FIRM + ", JoinKind.INNER, {x, f|" + CITY
+                + "->filter(c|($c.C_NAME == $f.CITY) && ($x.FIRM == $f.F_NAME))->isNotEmpty()}, 'f_')",
         // on rows that are a table of their own first: each once, cut, joined and cut, and so inside the value
         PERSON + "->distinct()->filter(x|" + THEIR_FIRMS + "->isNotEmpty())",
         PERSON + "->sort(~AGE->ascending())->limit(5)->filter(x|!" + THEIR_FIRMS + "->isEmpty())",

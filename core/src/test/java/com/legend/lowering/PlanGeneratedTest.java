@@ -833,8 +833,10 @@ class PlanGeneratedTest {
         if (random.nextBoolean()) {
             theirs += " && ($d.VID > $x.AGE)";
         }
-        String inside = "(" + V.table() + "->filter(d|" + theirs + ")"
-                + one(List.of("->isNotEmpty()", "->isEmpty()", "->size() > 1")) + ")";
+        // asked of V's rows as rows kept, or by a function of its own inside the one that binds the U row
+        String inside = random.nextInt(3) == 0 ? V.table() + "->exists(d|" + theirs + ")"
+                : "(" + V.table() + "->filter(d|" + theirs + ")"
+                        + one(List.of("->isNotEmpty()", "->isEmpty()", "->size() > 1")) + ")";
         return rows + each + (random.nextBoolean() ? "($t.T_ID == $x.ID) && " : "") + inside + ")";
     }
 
