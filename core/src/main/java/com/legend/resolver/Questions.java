@@ -84,6 +84,7 @@ final class Questions {
         private Places(TypedSpec question, List<String> names, List<TypedSpec> reads, Set<String> around) {
             variables(question, used);
             used.addAll(around);
+            used.addAll(names);
             this.names = new ArrayList<>(names);
             this.reads = new ArrayList<>(reads);
         }
@@ -618,11 +619,22 @@ final class Questions {
     private TypedSpec asked(TypedSpec q, String of, Set<String> row, Set<String> enclosing) {
         Places places = Places.in(q, placesAround);
         TypedSpec list = listOf(q);
-        TypedSpec open = q instanceof TypedSerialize ? replaced(q, list, openedList(withinEach(list), row, places))
+        TypedSpec open = q instanceof TypedSerialize graph
+                ? openedValues((TypedSerialize) replaced(graph, list, openedList(withinEach(list), row, places)), row, places)
                 : q.mapChildren(c -> c == list ? openedList(withinEach(c), row, places)
                         : opened(c, row, Set.of(), places));
         TypedSubQuery asked = places.question(of, open, q.info());
         return asked.mapChildren(r -> of(r, row, enclosing));
+    }
+
+    /** SPIKE: {@code graph}, the values its objects read of the row left as places too. */
+    private TypedSerialize openedValues(TypedSerialize graph, Set<String> row, Places places) {
+        if (!(graph.source() instanceof com.legend.compiler.spec.typed.TypedGraphFetch fetch)) {
+            return graph;
+        }
+        GraphValues values = GraphValues.of(graph).with(f -> (TypedLambda) opened(f, row, Set.of(), places));
+        return new TypedSerialize(new com.legend.compiler.spec.typed.TypedGraphFetch(fetch.source(), values.tree(),
+                fetch.info(), fetch.checked(), fetch.as(), values.rules()), values.tree(), graph.config(), graph.info());
     }
 
     /** {@code list} opened but for the steps it takes. */

@@ -327,6 +327,48 @@ final class QuestionPlanner {
                         : onTheRow.apply(q.filled(), context);
             }
             Rows extent = extentOf(hop.from(), hop.leads(), places);
+            if (over instanceof TypedSerialize graph) {
+                // SPIKE: what its objects read of the row is a column of the list's rows
+                Map<String, ExprType> read = new LinkedHashMap<>();
+                GraphValues.of(graph).with(f -> {
+                    placesIn(f, places.names(), read);
+                    return f;
+                });
+                if (!read.isEmpty()) {
+                    ClassSource of = extent.of();
+                    List<Type.Column> columns = new ArrayList<>(of.rowType().columns());
+                    List<com.legend.compiler.spec.typed.TypedFuncCol> made = new ArrayList<>();
+                    Map<String, TypedSpec> bindings = new LinkedHashMap<>(of.bindings());
+                    read.forEach((name, info) -> columns.add(new Type.Column(name, info.type(), info.multiplicity())));
+                    Type.RelationType rowType = new Type.RelationType(columns);
+                    TypedVariable r = new TypedVariable(of.rowVar(), ExprType.one(rowType));
+                    read.forEach((name, info) -> {
+                        made.add(new com.legend.compiler.spec.typed.TypedFuncCol(name, new TypedLambda(List.of("_own"),
+                                List.of(new TypedVariable(name, info)), ExprType.one(new Type.FunctionType(
+                                        List.of(new Type.Param(of.rowType(), Multiplicity.Bounded.ONE)),
+                                        new Type.Param(info.type(), info.multiplicity())))), null));
+                        bindings.put(name, new TypedPropertyAccess(r, name, info));
+                    });
+                    TypedSpec pipe = new com.legend.compiler.spec.typed.TypedExtend(of.pipeline(), made,
+                            new ExprType(Type.relation(rowType), of.pipeline().info().multiplicity()));
+                    extent = new Rows(new ClassSource(of.mappingFqn(), of.classFqn(), of.setId(), pipe, of.rowVar(),
+                            bindings, rowType, of.over(), of.composedPrefix(), of.castGate(), of.merged(), of.context()),
+                            extent.dates());
+                    GraphValues own = GraphValues.of(graph).with(f -> {
+                        TypedVariable x = new TypedVariable(f.parameters().get(0),
+                                ExprType.one(f.functionType().params().get(0).type()));
+                        Map<String, TypedSpec> columnsOf = new LinkedHashMap<>();
+                        read.forEach((name, info) -> columnsOf.put(name, new TypedPropertyAccess(x, name, info)));
+                        return (TypedLambda) TypedSubst.apply(f, columnsOf);
+                    });
+                    com.legend.compiler.spec.typed.TypedGraphFetch fetch =
+                            (com.legend.compiler.spec.typed.TypedGraphFetch) graph.source();
+                    TypedSpec was = over;
+                    over = new TypedSerialize(new com.legend.compiler.spec.typed.TypedGraphFetch(fetch.source(), own.tree(),
+                            fetch.info(), fetch.checked(), fetch.as(), own.rules()), own.tree(), graph.config(), graph.info());
+                    System.err.println("DBG extended " + read.keySet() + " was " + (was != over));
+                }
+            }
             ofADocument |= JsonSourceFrame.ofADocument(extent.of().pipeline());
             String id = EXTENT + fresh.getAsInt();
             extents.put(id, extent);
@@ -357,6 +399,13 @@ final class QuestionPlanner {
         // over tables no value, as legend-engine has it
         return ofADocument && q.query() instanceof TypedNativeCall c && !CorrelatedSubselects.isCountFamily(c)
                 ? Questions.orOfNone(question, Questions.ofNoValues(c, ctx), callees) : question;
+    }
+
+    private static void placesIn(TypedSpec n, List<String> names, Map<String, ExprType> out) {
+        if (n instanceof TypedVariable v && names.contains(v.name())) {
+            out.put(v.name(), v.info());
+        }
+        n.children().forEach(c -> placesIn(c, names, out));
     }
 
     /** {@code graph}, of what the row {@code of} holds itself: an object's nodes are the row's own, each read through

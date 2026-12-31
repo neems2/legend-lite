@@ -491,11 +491,6 @@ final class SourceTrees {
         TypedSpec made = each.made();
         TypedSpec where = each.where();
         if (each.objects() != null) {
-            if (VarUse.reads(made, v.name()) || where != null && VarUse.reads(where, v.name())) {
-                // a list's own node reads the list's objects alone
-                throw new Cannot(CatalogFeature.M2M_TARGET_INSTANTIATION, "the objects that the line of '"
-                        + t.property() + "' makes of a list and of the list's owner together");
-            }
             objects = each.objects();
             x = new TypedVariable(Objects.requireNonNull(each.x()), ExprType.one(objects.info().type()));
         } else if (where != null) {
