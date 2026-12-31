@@ -45,8 +45,7 @@ nothing. A check may only come to ask for more.
 **Through lite's server: none played yet. From the browser: none played yet.** Parts of it are tested there (`HANDOFF.md`, section 13).
 
 Each line but `main`'s is what `main` should pass once that step is on it. On DuckDB and Postgres every line was played, with the package that CI built of
-that step. On Snowflake the last line was played. `main`'s is worked out from a run of its package of the evening before, and the lines between from what each step
-brought elsewhere.
+that step. On Snowflake `main`'s line and the last were played, and the lines between are worked out from what each step brought elsewhere.
 
 Step 4 brings so many because until then RISK cannot keep a view on the desk's product. The script then makes a copy by hand, so that the rest of the week
 can be played, and what stands on that copy counts as not passed.

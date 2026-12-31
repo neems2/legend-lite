@@ -464,9 +464,8 @@ Paths on #784's branch. The authority on layers is `AGENTS.md` ("Layer ownership
 branch holds the one below; every merge with `main`, tried without making it; that every file and branch named here exists.
 
 **The week, played from this folder the same day.** On DuckDB and Postgres with the package of `main` and with that of each of the seven steps, by the script as
-it is here: every count of `GOAL.md` for these two, and every "waits for" in its table, is what a run said. On Snowflake with the last step's package: 48, by the
-script before its last change, which moves nothing there. `main`'s count there is worked out from a run of its package of the evening before
-(e7f6fd4350): 26 passed, ten of them on a copy.
+it is here: every count of `GOAL.md` for these two, and every "waits for" in its table, is what a run said. On Snowflake with the packages of
+`main` and of the last step: 16 and 48, and the same steps as the table says. (These two by the script before its last changes, which move nothing there.)
 
 **The script was made stricter that day,** three times over:
 
