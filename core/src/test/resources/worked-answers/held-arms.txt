@@ -49,6 +49,20 @@ s::Order.all()->project([x|$x.id, x|$x.customer.address->match([b: s::Billing[2]
 [2, none]
 [3, none]
 [4, none]
+@@q H armOfTwoOverAnOptional t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address.dflt->match([b: String[2]|'two', a: String[0..1]|'n'])],['k','a'])
+@@a
+[1, n]
+[2, n]
+[3, n]
+[4, n]
+@@q H armOfTwoOverAColumn t::RT
+s::Order.all()->project([x|$x.id, x|$x.id->match([b: Integer[2]|'two', e: Integer[0]|'empty', a: Integer[1]|'one'])],['k','a'])
+@@a
+[1, one]
+[2, one]
+[3, one]
+[4, one]
 
 @@seed N
 P|1|Nul|{"legalName":"Firm N","address":{"name":"A1"},"addresses":null}

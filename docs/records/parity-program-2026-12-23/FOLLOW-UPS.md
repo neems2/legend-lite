@@ -586,8 +586,11 @@ can raise and the select joins; it changes the signed design, so it goes to the 
 **Found on the way, `match` over many values on `main`:** an arm is taken by its type and by whether it can hold
 many, never by how many values there are, so `$x.list->match([e:Any[0]|'empty', b:Address[1]|'one',
 a:Any[*]|'many'])` answers `many` for a list of none or one, where Pure counts the values. An input of exactly one
-value is read right since the held-object pieces (`MatchChecker.admitsTheOne`); an optional one already was
-(`optionalRuntimeDispatch`).
+value is read right since the held-object pieces (`MatchChecker.admitsTheOne`), in any query: `5->match([b:
+Integer[2]|'two', a:Integer[1]|'one'])` answered `two` and answers `one`. An optional value is counted only where
+the `[1]` arm is written first (`optionalRuntimeDispatch`): with a `[0]` or a `[1..*]` arm first, `$x.opt->match([e:
+Address[0]|'empty', a:Address[1]|'one'])` answers `empty` on every row; an arm that needs two is passed over since
+the same pieces.
 
 **The held-object pieces' refusals that say too little** (found by a look before any pull request, 2026-12-31): a
 cast and then a list or a held object, and a chain of casts, are refused with the resolver's own words ("is not

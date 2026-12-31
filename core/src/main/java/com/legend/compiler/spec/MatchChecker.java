@@ -247,7 +247,7 @@ final class MatchChecker {
             lubMult = lubMult == null ? body.info().multiplicity()
                     : Multiplicity.union(lubMult, body.info().multiplicity());
         }
-        if (arms.isEmpty()) {
+        if (arms.isEmpty() && dynamicArms.isEmpty()) {
             return null;
         }
         return new com.legend.compiler.spec.typed.TypedMatchRuntime(
@@ -377,11 +377,14 @@ final class MatchChecker {
         return Multiplicity.from(param.multiplicity()).isMany();
     }
 
-    /** Whether a branch can take {@code inputMult}'s value where that is exactly one: its bounds admit one. */
+    /** Whether a branch can take the value of {@code inputMult} where that is one at most: no branch that needs two
+     *  can, nor can one that holds none where the value is always there. */
     private static boolean admitsTheOne(Variable param, Multiplicity inputMult) {
-        return !(Multiplicity.Bounded.ONE.equals(inputMult) && param.multiplicity() != null
-                && Multiplicity.from(param.multiplicity()) instanceof Multiplicity.Bounded of
-                && (of.lower() > 1 || of.upper() != null && of.upper() < 1));
+        if (param.multiplicity() == null || !(Multiplicity.from(param.multiplicity()) instanceof Multiplicity.Bounded of)
+                || !(inputMult instanceof Multiplicity.Bounded in) || in.upper() == null || in.upper() > 1) {
+            return true;
+        }
+        return of.lower() <= 1 && (in.lower() < 1 || of.upper() == null || of.upper() >= 1);
     }
 
     /** Branches: a collection of lambdas, one bare lambda, or a VARIABLE
