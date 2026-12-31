@@ -448,8 +448,8 @@ final class Plan {
     /**
      * The plan whose first table's rows this one cuts before they are joined, or null. This plan no longer computes
      * a join's condition or a made value for the rows cut away, so it holds only where none of those can raise; a
-     * value's SQL alone says whether it can, so the writer, which has it, writes {@code uncut} in this plan's place
-     * where one can.
+     * value's SQL alone says whether it can, so the writer, which has it, writes {@code uncut}'s rows first and
+     * keeps them where one can.
      */
     final @com.legend.base.Nullable Plan uncut;
 

@@ -1229,24 +1229,35 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
             assertNull(result.rows().get(0).get(2));
         }
 
-        private static final String AGED = PEOPLE + "->join(" + ADDRESSES
+        private static final String PARTED = PEOPLE + "->join(" + ADDRESSES
                 + ", JoinKind.LEFT, {p, a|$p.ID == $a.PERSON_ID}, 'a_')"
-                + "->project(~[name: r|$r.FIRST_NAME, age: r|$r.AGE_VAL, part: r|%s])->sort(~age->descending())->limit(2)";
+                + "->project(~[name: r|$r.FIRST_NAME, age: r|$r.AGE_VAL, part: r|%s])";
+        private static final String OLDEST_TWO = "->sort(~age->descending())->limit(2)";
+
+        /** The rows of {@code query}, or that it raised. */
+        private Object answer(String query) {
+            try {
+                return executeRelation(query).rows();
+            } catch (RuntimeException e) {
+                return "raised";
+            }
+        }
 
         @Test
-        @DisplayName("a value that raises for a row past the cut raises still: the table is not cut first")
-        void whatRaisesPastTheCutRaisesStill() {
+        @DisplayName("a value that can raise for a row past the cut answers as where nothing is cut: the table is not cut first")
+        void whatCanRaiseAnswersAsWhereNothingIsCut() {
             // Jane is 28 and the youngest: the division is by nothing for her row alone
-            String raising = "|" + AGED.formatted("100 / ($r.AGE_VAL - 28)");
-            assertThrows(Exception.class, () -> executeRelation(raising));
-            String sql = generateSql(raising);
-            assertEquals(sql.indexOf("LIMIT 2"), sql.lastIndexOf("LIMIT 2"), sql);
+            String parted = "|" + PARTED.formatted("100 / ($r.AGE_VAL - 28)");
+            // a condition on the joined rows is never cut under, and this one keeps them all
+            assertEquals(answer(parted + "->filter(r|$r.age > 0)" + OLDEST_TWO), answer(parted + OLDEST_TWO));
+            String sql = generateSql(parted + OLDEST_TWO);
+            assertTrue(sql.contains("LIMIT 2") && sql.indexOf("LIMIT 2") == sql.lastIndexOf("LIMIT 2"), sql);
         }
 
         @Test
         @DisplayName("a value that cannot raise is made of the rows kept")
         void whatCannotRaiseIsMadeOfTheRowsKept() {
-            String quiet = "|" + AGED.formatted("100 * ($r.AGE_VAL - 28)");
+            String quiet = "|" + PARTED.formatted("100 * ($r.AGE_VAL - 28)") + OLDEST_TWO;
             String sql = generateSql(quiet);
             assertTrue(sql.indexOf("LIMIT 2") < sql.lastIndexOf("LIMIT 2"), sql);
             Lean.Result result = executeRelation(quiet);
