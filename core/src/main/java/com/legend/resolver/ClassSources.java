@@ -1262,10 +1262,16 @@ public final class ClassSources {
      *  read as one of. */
     record PureSet(String mappingFqn, String classFqn, @com.legend.base.Nullable String setId, TypedSpec extent,
             String srcVar, TypedNewInstance ctor, Type.ClassType from, java.util.Set<String> severally,
-            List<String> taken, List<String> among) {
+            List<String> taken, List<String> among, @com.legend.base.Nullable Each each) {
+
+        PureSet(String mappingFqn, String classFqn, @com.legend.base.Nullable String setId, TypedSpec extent,
+                String srcVar, TypedNewInstance ctor, Type.ClassType from, java.util.Set<String> severally,
+                List<String> taken, List<String> among) {
+            this(mappingFqn, classFqn, setId, extent, srcVar, ctor, from, severally, taken, among, null);
+        }
 
         PureSet among(List<String> sets) {
-            return new PureSet(mappingFqn, classFqn, setId, extent, srcVar, ctor, from, severally, taken, sets);
+            return new PureSet(mappingFqn, classFqn, setId, extent, srcVar, ctor, from, severally, taken, sets, each);
         }
 
         /** Whether this and {@code other} are one set, whatever objects each is given ({@link #taking}). */
@@ -1278,9 +1284,13 @@ public final class ClassSources {
             Map<String, TypedSpec> lines = new LinkedHashMap<>(ctor.properties());
             lines.keySet().removeAll(properties);
             return new PureSet(mappingFqn, classFqn, setId, extent, srcVar, new TypedNewInstance(ctor.classFqn(), lines,
-                    ctor.info(), ctor.evaluation()), from, severally, taken, among);
+                    ctor.info(), ctor.evaluation()), from, severally, taken, among, each);
         }
     }
+
+    /** The list of its source's that a set makes one object for each item of ({@code list}, which reads the source by
+     *  the set's own name for it), and the name its lines read an item by. */
+    record Each(TypedSpec list, String item) {}
 
     /** {@code set}, read in {@code context} and given the objects that {@code rows} hold, its extent's where null: a
      *  property it would take of its source is none where that does not have it. */
@@ -1309,11 +1319,16 @@ public final class ClassSources {
         composedClasses.add(classFqn);
         CompiledFunction cf = broughtIn(realizing(set));
         TypedMap map = (TypedMap) cf.body().get(cf.body().size() - 1);
-        TypedNewInstance ctor = (TypedNewInstance) map.mapper().body().get(map.mapper().body().size() - 1);
+        TypedSpec made = map.mapper().body().get(map.mapper().body().size() - 1);
+        TypedMap ofEach = made instanceof TypedMap items ? items : null;
+        TypedNewInstance ctor = (TypedNewInstance) (ofEach == null ? made
+                : ofEach.mapper().body().get(ofEach.mapper().body().size() - 1));
         TypedSpec extent = map.source();
+        TypedSpec list = ofEach == null ? null : callsInlined(ofEach.source());
         if (outside.transforms()) {
             extent = outsideStore(extent);
             ctor = (TypedNewInstance) outsideStore(ctor);
+            list = list == null ? null : outsideStore(list);
         }
         Map<String, TypedSpec> lines = new LinkedHashMap<>();
         ctor.properties().forEach((k, v) -> lines.put(k, pure.mappedAgain().contains(k)
@@ -1325,7 +1340,8 @@ public final class ClassSources {
                 map.mapper().parameters().get(0),
                 new TypedNewInstance(ctor.classFqn(), lines, ctor.info(), ctor.evaluation()),
                 (Type.ClassType) Objects.requireNonNull(Type.asClassType(map.source().info().type())),
-                java.util.Set.of(), pure.taken(), List.of());
+                java.util.Set.of(), pure.taken(), List.of(),
+                ofEach == null ? null : new Each(Objects.requireNonNull(list), ofEach.mapper().parameters().get(0)));
     }
 
     /** {@code extent}, its filters a set's own. */

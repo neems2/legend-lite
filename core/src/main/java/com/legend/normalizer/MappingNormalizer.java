@@ -1016,12 +1016,30 @@ public final class MappingNormalizer {
         if (filter != null) {
             source = b.filter(source, "src", row -> b.written(filter, row));
         }
-        return b.map(source, "src", row -> b.instance(pcm.className(), m2mFields(b, md, pcm, row).values()));
+        List<String> items = md.resolved(pcm).items(pcm.className(), md.qualifiedName());
+        if (items == null) {
+            return b.map(source, "src", row -> b.instance(pcm.className(), m2mFields(b, md, pcm, row, null).values()));
+        }
+        // one object for each item of the list its starred lines read
+        return b.map(source, "src", row -> b.map(read(b, row, items), ITEM,
+                item -> b.instance(pcm.className(), m2mFields(b, md, pcm, row, item).values())));
     }
 
-    /** The fields of a Pure set's instance over {@code row}, which its lines' expressions read as {@code $src}. */
+    /** The name an item of a set's list is read by in its function. */
+    private static final String ITEM = "srcItem";
+
+    private static TypedSpec read(BodyBuilder b, TypedSpec from, List<String> steps) {
+        TypedSpec at = from;
+        for (String step : steps) {
+            at = b.read(at, step);
+        }
+        return at;
+    }
+
+    /** The fields of a Pure set's instance over {@code row}, which its lines' expressions read as {@code $src}; its
+     *  starred lines' over {@code item}, one of the list they read. */
     private static Map<String, BodyBuilder.Field> m2mFields(BodyBuilder b, ResolvedMapping md, ClassMapping.Pure pcm,
-            TypedSpec row) {
+            TypedSpec row, @com.legend.base.Nullable TypedSpec item) {
         Map<String, BodyBuilder.Field> fields = new LinkedHashMap<>();
         ResolvedPure resolved = md.resolved(pcm);
         for (ResolvedPure.Line line : resolved.lines()) {
@@ -1029,12 +1047,20 @@ public final class MappingNormalizer {
             switch (line) {
                 case ResolvedPure.Local local -> fields.put(pb.propertyName(),
                         M2mRouteGuards.localField(b, pb, resolved.target(), md, local.collides(), row));
-                // it makes an instance of each of its values, so it says how many the set has
-                case ResolvedPure.Explosion explosion -> throw new UnsupportedMappingException(
-                        CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "M2M explosion '" + pb.propertyName() + "*' is a"
-                      + " roadmap feature (index-aligned zip fan-out \u2014 one"
-                      + " target instance per source element); mapping="
-                      + md.qualifiedName());
+                case ResolvedPure.Explosion starred -> fields.put(starred.key(), b.field(starred.key(), false, null,
+                        () -> {
+                            TypedSpec value = read(b, java.util.Objects.requireNonNull(item), starred.steps());
+                            EnumerationMapping decode = starred.decode();
+                            if (decode != null) {
+                                listsAValue(pb, pcm.className(), decode);
+                                return m2mDecoded(b, pb, decode, value);
+                            }
+                            String innerFqn = starred.valueClass();
+                            String setId = innerFqn == null ? null : M2mRouteGuards.handedTo(pb, innerFqn);
+                            TypedSpec given = setId == null || !md.writes(setId) ? value
+                                    : handed(b, pb, java.util.Objects.requireNonNull(innerFqn), setId, md, value);
+                            return starred.one() ? b.one(given) : given;
+                        }));
                 // a name an earlier line made a gap stays one
                 case ResolvedPure.Value value -> fields.merge(value.key(), m2mField(b, value, pcm.className(), md, row),
                         (held, next) -> held.refused() ? held : next);
@@ -1069,14 +1095,23 @@ public final class MappingNormalizer {
      *  mapping does not list raises, where a column's answers nothing. */
     private static TypedSpec m2mEnumeration(BodyBuilder b, ClassMapping.Pure.PropertyBinding pb, String ownerClassFqn,
             EnumerationMapping em, TypedSpec row) {
+        listsAValue(pb, ownerClassFqn, em);
+        return b.map(b.written(pb.expression(), row), "given", given -> m2mDecoded(b, pb, em, given));
+    }
+
+    private static void listsAValue(ClassMapping.Pure.PropertyBinding pb, String ownerClassFqn, EnumerationMapping em) {
         if (em.valueMappings().isEmpty()) {
             throw new UnsupportedMappingException(CatalogFeature.M2M_ENUMERATION, "property '"
                     + pb.propertyName() + "' of '" + ownerClassFqn + "' is given through enumeration mapping '"
                     + pb.enumMappingId() + "', which lists no value");
         }
-        return b.map(b.written(pb.expression(), row), "given", given -> decode(b, em, given,
-                "Unmapped value: enumeration mapping '" + pb.enumMappingId()
-                        + "' does not list a value that property '" + pb.propertyName() + "' is given"));
+    }
+
+    /** {@code given}, one value a line gives its property, read through the enumeration mapping {@code em}. */
+    private static TypedSpec m2mDecoded(BodyBuilder b, ClassMapping.Pure.PropertyBinding pb, EnumerationMapping em,
+            TypedSpec given) {
+        return decode(b, em, given, "Unmapped value: enumeration mapping '" + pb.enumMappingId()
+                + "' does not list a value that property '" + pb.propertyName() + "' is given");
     }
 
     /** What a line of a Pure set of {@code owner} gives its property. */
@@ -1092,13 +1127,22 @@ public final class MappingNormalizer {
         // a primitive value, or an object no set takes: the value as written, passed through (the typer checks its
         // type against the property's)
         return setId == null || !md.writes(setId) ? b.fieldAsWritten(line.key(), false, null, pb.expression(), row)
-                : b.field(line.key(), false, null, () -> handed(b, pb, java.util.Objects.requireNonNull(innerFqn),
-                        setId, md, row));
+                : b.field(line.key(), false, null, () -> {
+                    if (!line.several() && md.set(setId) instanceof ClassMapping.Pure to && md.resolved(to).starred()) {
+                        throw new UnsupportedMappingException(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "property '"
+                                + pb.propertyName() + "' of '" + owner + "' holds at most one object, and its line"
+                                + " gives it the objects of the set of '" + innerFqn + "', which makes one for each"
+                                + " item of a list (its starred lines)");
+                    }
+                    return handed(b, pb, java.util.Objects.requireNonNull(innerFqn), setId, md,
+                            b.written(pb.expression(), row));
+                });
     }
 
-    /** The value of {@code pb}, a line of a property of the class {@code innerFqn}, handed to the set {@code setId}. */
+    /** {@code value}, what the line {@code pb} gives a property of the class {@code innerFqn}, handed to the set
+     *  {@code setId}. */
     private static TypedSpec handed(BodyBuilder b, ClassMapping.Pure.PropertyBinding pb, String innerFqn, String setId,
-            ResolvedMapping md, TypedSpec row) {
+            ResolvedMapping md, TypedSpec value) {
         // No recursion happens here (the cast DEFERS the child to the graph),
         // so there is nothing to guard: the old class-keyed "cycle" check
         // could only trip on the OWNING class and rejected the legal
@@ -1109,7 +1153,7 @@ public final class MappingNormalizer {
         ClassMapping set = md.set(setId);
         List<String> sources = new ArrayList<>();
         M2mTypings.sourceClasses(set, md, sources, new java.util.HashSet<>());
-        return b.handed(b.written(pb.expression(), row), set == null ? innerFqn : set.className(), setId,
+        return b.handed(value, set == null ? innerFqn : set.className(), setId,
                 md.qualifiedName(), pb.propertyName(), sources, set instanceof ClassMapping.Union);
     }
 

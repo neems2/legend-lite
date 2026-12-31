@@ -51,7 +51,7 @@ final class SetsApart {
         if (sets.size() == 1) {
             return first;
         }
-        if (!(first.extent() instanceof TypedFilter of)) {
+        if (!(first.extent() instanceof TypedFilter of) || sets.stream().anyMatch(set -> set.each() != null)) {
             return null;
         }
         TypedVariable src = new TypedVariable(first.srcVar(), ExprType.one(first.from()));

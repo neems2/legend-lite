@@ -21,6 +21,7 @@ import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedMissingCell;
 import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedNewInstance;
+import com.legend.compiler.spec.typed.TypedNewInstanceCast;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
 import com.legend.compiler.spec.typed.TypedSerialize;
 import com.legend.compiler.spec.typed.TypedSpec;
@@ -520,6 +521,11 @@ final class SourceTrees {
             String of = ((Type.ClassType) Objects.requireNonNull(Type.asClassType(made.info().type()))).fqn();
             Plain one = new Plain(made);
             for (TypedGraphTree c : t.children()) {
+                if (made instanceof TypedNewInstance given && given.properties().get(c.property()) instanceof TypedSpec
+                        line && Pipelines.unwrapToOne(line) instanceof TypedNewInstanceCast) {
+                    throw new Cannot(CatalogFeature.M2M_NESTED_SET, "the objects that '" + c.property()
+                            + "' of an object made for each item of a list holds through another set");
+                }
                 ClassSources.Derived computed = sources.derived(of, c.property(), c.args().size());
                 Property declared = computed != null ? null
                         : sources.ctx().findProperty(of, c.property()).orElseThrow();
@@ -527,6 +533,11 @@ final class SourceTrees {
                         : queries.madeWith(one, new TypedPropertyAccess(made, c.property(),
                                 new ExprType(declared.type(), declared.multiplicity()))), of, List.of(), null));
             }
+        }
+        if (each.objects() != null && !(Type.asClassType(objects.info().type()) instanceof Type.ClassType)) {
+            // values of no class are written as they are below, which the objects made of them are not
+            throw new Cannot(CatalogFeature.M2M_TARGET_INSTANTIATION, "the objects that the line of '" + t.property()
+                    + "' makes of a list of values that are no objects");
         }
         return written(key, v, new Plain(objects), cls, new Tree(kids, null), t.place(), as);
     }

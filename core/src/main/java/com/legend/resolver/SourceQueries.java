@@ -121,6 +121,15 @@ final class SourceQueries {
      *  maps from is in none. */
     record Mapped(TypedSpec base, ClassSources.PureSet set, @com.legend.base.Nullable List<TypedSpec> at,
             @com.legend.base.Nullable SourceRows rows) implements Val {
+        Mapped {
+            if (set.each() != null) {
+                // its objects are several of each source object: none is seen through it as one of one
+                throw new Cannot(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "the objects of the set of '"
+                        + set.classFqn() + "', which makes one for each item of a list (a starred line), where no"
+                        + " line gives it one object to make them of");
+            }
+        }
+
         @Override public Mapped seen(TypedSpec other) {
             return new Mapped(other, set, at, rows);
         }
@@ -1354,7 +1363,28 @@ final class SourceQueries {
         if (of != null && !sources.ctx().isSubtype(of.fqn(), to.from().fqn())) {
             throw new Cannot("a value of " + of.fqn() + " for a set from " + to.from().fqn());
         }
-        return new Mapped(kept(values, to.extent()), to, at, rows);
+        return to.each() != null ? new Plain(ofEach(values, to)) : new Mapped(kept(values, to.extent()), to, at, rows);
+    }
+
+    /** What {@code to}, a set that makes one object for each item of a list, makes of the one object {@code source}:
+     *  the line of a made object for each item, as a line written so would have it. */
+    private TypedSpec ofEach(TypedSpec source, ClassSources.PureSet to) {
+        ClassSources.Each each = java.util.Objects.requireNonNull(to.each());
+        if (source.info().multiplicity().isMany() || !(to.extent() instanceof TypedGetAll)) {
+            throw new Cannot(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, source.info().multiplicity().isMany()
+                    ? "several objects given to the set of '" + to.classFqn() + "', which makes one for each item of a"
+                            + " list of each"
+                    : "the set of '" + to.classFqn() + "', which makes one object for each item of a list and keeps"
+                            + " only some of its source's");
+        }
+        Map<String, TypedSpec> given = Map.of(to.srcVar(), source);
+        TypedSpec list = TypedSubst.apply(each.list(), given);
+        Type item = list.info().type();
+        Type made = new Type.ClassType(to.classFqn());
+        return new TypedMap(list, new TypedLambda(List.of(each.item()), List.of(TypedSubst.apply(to.ctor(), given)),
+                ExprType.one(new Type.FunctionType(List.of(new Type.Param(item, Multiplicity.Bounded.ONE)),
+                        new Type.Param(made, Multiplicity.Bounded.ONE)))),
+                new ExprType(made, Multiplicity.Bounded.ZERO_MANY));
     }
 
     /** {@code objects}; where they are what filters keep of a JSON document's record that is the row itself, of what the
