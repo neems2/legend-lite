@@ -571,10 +571,18 @@ JSON column holds, taken by a class's line, a value's line, a chain and a filter
   Lean would be a navigation that lands on the set's rows paired with another relation, which every reader of a
   navigation in the resolver would have to learn.
 - **Refused, by name:** the join in an association's mapping, to a class of several routes, to a class read through
-  a view that renames its table's columns, from a set that groups, between a table and itself; a condition that
+  a view that renames its table's columns, between a table and itself; from a `~distinct` set, to a class from a
+  set that groups, and anywhere in a set whose rows are stacked with another's (a member of a union or an
+  inheritance of several sets, a set a property goes to by several routes); a condition that
   explodes two lists side by side (legend-engine refuses that too); a table with no primary key where the hop needs
   one; the function anywhere but a join's condition; a filter of the property that reads the row the property is
   read from.
+- **The same fault with an ordinary join, on `main`** (found by the review of this piece; not fixed with it): a line
+  through a chain of two joins (`one: @BI > @IO`), or a value's line through a join that finds several rows
+  (`ids: @BI | I.O`), in a member of a union or in a `~distinct` set, makes an object of each row its first join
+  finds. Three blocks in each of two sets: `Block.all()->size()` answers 10 for 6; in a `~distinct` set, 5 for 3;
+  the property is never read. A stack joins every slot its arms keep, and a distinct set is distinct by its lines'
+  slots. A class's line through one join is right in both.
 - **A class behind another join and then this one** (`blocks[Block]: @Order_Product > @Block_Order`): refused, by
   the resolver ("deep composite chains are not built here"): the step to the class reads the exploded hop, which
   reads the hop before it. A value behind the same two joins answers.
