@@ -2042,92 +2042,76 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
                     || assocs.containsKey(Substitution.SUBTYPE_KEY + fqn)) {
                 continue;
             }
-            Substitution.AssocSub table = saidByTheRows(cs, fqn, sources, hopPrefix);
-            if (table == null) {
-                table = ofEveryRow(cs, fqn, sources);
-                if (table != null && tested.contains(fqn)) {
-                    throw unsaidRows(fqn);
+            if (sources != null && JsonSourceFrame.as(sources.ctx(), cs, fqn,
+                    com.legend.model.ClassMapping.memberWitness()) instanceof Map<String, TypedSpec> held) {
+                assocs.put(Substitution.SUBTYPE_KEY + fqn, new Substitution.AssocSub("", cs.rowVar(), held, fqn, Set.of()));
+                continue;
+            }
+            // UNION/INHERITANCE parent: the synthesis carries each member
+            // subclass's mapped properties as class-qualified thread-local
+            // columns (NULL in other threads) — the cast's binding table
+            // is those column reads off the union row
+            // the contract marker may ride under a materialization slot
+            // prefix (auto-map hop rows carry the union's columns
+            // hop-prefixed) — match the marker anywhere, read the FULL
+            // column name
+            String stPrefix = com.legend.model.ClassMapping.subTypeColumnPrefix(fqn);
+            // the hop's own prefix first (a composed row of a member-union
+            // chain carries every hop's witnesses); a row carrying the
+            // subtype only under some other slot prefix (an auto-map hop
+            // row) keeps the anywhere-scan
+            Map<String, TypedSpec> stBindings =
+                    subtypeBindings(cs, fqn, stPrefix, hopPrefix, true);
+            if (stBindings.isEmpty() && !hopPrefix.isEmpty()) {
+                // lenient: a subtype riding SEVERAL other hops' prefixes is
+                // another scope's dispatch (its own registration served it
+                // below) — no table here, never a guess
+                stBindings = subtypeBindings(cs, fqn, stPrefix, "", false);
+            }
+            if (!stBindings.isEmpty()) {
+                assocs.put(Substitution.SUBTYPE_KEY + fqn,
+                        new Substitution.AssocSub("", cs.rowVar(),
+                                stBindings, fqn, Set.of()));
+                continue;
+            }
+            // without the sources registry (a predicate target over a
+            // navigated collection) only the row's own subtype columns
+            // can register
+            if (sources == null || !sources.binds(cs.mappingFqn(), fqn)) {
+                continue;
+            }
+            ClassSource sub = sources.get(cs.mappingFqn(), fqn, cs.context());
+            Set<String> cols = new LinkedHashSet<>();
+            for (TypedSpec b : sub.bindings().values()) {
+                collectVarColumnReads(b, sub.rowVar(), cols);
+            }
+            Set<String> parentCols = new LinkedHashSet<>();
+            for (Type.Column c : cs.rowType().columns()) {
+                parentCols.add(c.name().toLowerCase(java.util.Locale.ROOT));
+            }
+            // a sub reading columns outside the parent row is not servable
+            // same-source — SKIP (not throw): the cast may sit in a NAV
+            // position served by the path funnel's subtype-leaf
+            // canonicalization; a truly unservable read goes loud at the
+            // read site
+            boolean sameSource = true;
+            for (String col : cols) {
+                if (!parentCols.contains(col.toLowerCase(java.util.Locale.ROOT))) {
+                    sameSource = false;
+                    break;
                 }
             }
-            if (table != null) {
-                assocs.put(Substitution.SUBTYPE_KEY + fqn, table);
+            if (!sameSource) {
+                continue;
             }
-        }
-    }
-
-    /** What reads a row of {@code cs} as {@code fqn}, a class under its own: the one table every read of the class
-     *  goes through, a value's and a checked object's source's alike. Null where no row of {@code cs} is read as the
-     *  class. */
-    static Substitution.@com.legend.base.Nullable AssocSub subTypeTable(ClassSource cs, String fqn,
-            @com.legend.base.Nullable ClassSources sources, String hopPrefix) {
-        Substitution.AssocSub said = saidByTheRows(cs, fqn, sources, hopPrefix);
-        return said != null ? said : ofEveryRow(cs, fqn, sources);
-    }
-
-    /** {@code fqn}'s table where the rows of {@code cs} say which of them are of the class: a record of a JSON
-     *  connection, or a row that holds the class's own columns. Null where they do not. */
-    private static Substitution.@com.legend.base.Nullable AssocSub saidByTheRows(ClassSource cs, String fqn,
-            @com.legend.base.Nullable ClassSources sources, String hopPrefix) {
-        if (sources != null && JsonSourceFrame.as(sources.ctx(), cs, fqn,
-                com.legend.model.ClassMapping.memberWitness()) instanceof Map<String, TypedSpec> held) {
-            return new Substitution.AssocSub("", cs.rowVar(), held, fqn, Set.of());
-        }
-        // UNION/INHERITANCE parent: the synthesis carries each member
-        // subclass's mapped properties as class-qualified thread-local
-        // columns (NULL in other threads) — the cast's binding table
-        // is those column reads off the union row
-        // the contract marker may ride under a materialization slot
-        // prefix (auto-map hop rows carry the union's columns
-        // hop-prefixed) — match the marker anywhere, read the FULL
-        // column name
-        String stPrefix = com.legend.model.ClassMapping.subTypeColumnPrefix(fqn);
-        // the hop's own prefix first (a composed row of a member-union
-        // chain carries every hop's witnesses); a row carrying the
-        // subtype only under some other slot prefix (an auto-map hop
-        // row) keeps the anywhere-scan
-        Map<String, TypedSpec> stBindings =
-                subtypeBindings(cs, fqn, stPrefix, hopPrefix, true);
-        if (stBindings.isEmpty() && !hopPrefix.isEmpty()) {
-            // lenient: a subtype riding SEVERAL other hops' prefixes is
-            // another scope's dispatch (its own registration served it
-            // below) — no table here, never a guess
-            stBindings = subtypeBindings(cs, fqn, stPrefix, "", false);
-        }
-        return stBindings.isEmpty() ? null
-                : new Substitution.AssocSub("", cs.rowVar(), stBindings, fqn, Set.of());
-    }
-
-    /** {@code fqn}'s table where its set reads the rows of {@code cs} themselves, so that every row is read as one of
-     *  the class. Null where it reads others. */
-    private static Substitution.@com.legend.base.Nullable AssocSub ofEveryRow(ClassSource cs, String fqn,
-            @com.legend.base.Nullable ClassSources sources) {
-        // without the sources registry (a predicate target over a
-        // navigated collection) only the row's own subtype columns
-        // can register
-        if (sources == null || !sources.binds(cs.mappingFqn(), fqn)) {
-            return null;
-        }
-        ClassSource sub = sources.get(cs.mappingFqn(), fqn, cs.context());
-        Set<String> cols = new LinkedHashSet<>();
-        for (TypedSpec b : sub.bindings().values()) {
-            collectVarColumnReads(b, sub.rowVar(), cols);
-        }
-        Set<String> parentCols = new LinkedHashSet<>();
-        for (Type.Column c : cs.rowType().columns()) {
-            parentCols.add(c.name().toLowerCase(java.util.Locale.ROOT));
-        }
-        // a sub reading columns outside the parent row is not servable
-        // same-source — SKIP (not throw): the cast may sit in a NAV
-        // position served by the path funnel's subtype-leaf
-        // canonicalization; a truly unservable read goes loud at the
-        // read site
-        for (String col : cols) {
-            if (!parentCols.contains(col.toLowerCase(java.util.Locale.ROOT))) {
-                return null;
+            if (tested.contains(fqn)) {
+                throw unsaidRows(fqn);
             }
+            assocs.put(Substitution.SUBTYPE_KEY + fqn,
+                    new Substitution.AssocSub("", sub.rowVar(),
+                            sub.bindings(), fqn,
+                            Pipelines.slotAliases(sub.pipeline())));
         }
-        return new Substitution.AssocSub("", sub.rowVar(), sub.bindings(), fqn,
-                Pipelines.slotAliases(sub.pipeline()));
     }
 
     /** Class targets of subType calls over a variable, anywhere in the

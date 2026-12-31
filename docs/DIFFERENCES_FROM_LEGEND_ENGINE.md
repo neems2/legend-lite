@@ -981,11 +981,9 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   `street`. Legend-engine shows what was read as one of the two classes, the first by the classes' names that the
   record is of: here `lane` alone, and with classes named `Mid` and `Zed` the upper class's value alone. The objects
   themselves are the same.
-- **Over tables the source follows the same rule,** where the mapping reads a row as a subclass (an inheritance of
-  tables, or a class and a subclass mapped over one table): it shows every value read of the row, each read as the
-  mapping's own line reads it. Where no row says which class it is (an inheritance with one mapped table, the one
-  table of a class and its subclass), every row is read as the subclass, in the source as in the object. Legend-engine
-  was not asked there.
+- **Over tables a checked fetch's source shows the declared class's values alone,** where the mapping reads a row as
+  a subclass: nothing of the subclass is added to it, and nothing that only a `match` arm reads. What legend-engine
+  shows there was not asked.
 - **Refused by name, for now:** `typeName()`; a `match` over a list; a set whose source is a subclass of another
   set's. **Fails as "not mapped", for now:** a line that reads an object a subclass holds
   (`$src->cast(@Sub).lead.name`).

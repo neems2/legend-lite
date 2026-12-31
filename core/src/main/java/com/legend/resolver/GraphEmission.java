@@ -356,9 +356,9 @@ final class GraphEmission {
             }
             // ->subType(@X){...}: the subtype VIEW — extracted builder
             if (node.subTypeFqn() != null) {
-                // a source's is no view of a class: it shows what its line read, as the line's own read reads it
+                // a source's is no view of a class: it shows what was read of a record that says its class
                 if (node.place() == TypedGraphTree.Place.SOURCE) {
-                    readAs(cs, node, context, rowVar, rowType, checks, leaves, children, subTypePatches);
+                    readAs(cs, node, rowVar, rowType, subTypePatches);
                 } else {
                     subTypePatches.add(subTypePatch(cs, node, context, rowVar,
                             rowType, toRow, checks));
@@ -529,8 +529,28 @@ final class GraphEmission {
                         + " the class's own join slots — nested join demand"
                         + " inside a graph child is not supported yet (H4b)");
             }
-            leaves.add(ownLeaf(cs.classFqn(), node, Pipelines.rewriteRowReads(binding, cs.rowVar(),
-                    slotPrefixes, stripped, toRow::apply), rowVar, rowType));
+            TypedSpec body = Pipelines.rewriteRowReads(binding, cs.rowVar(),
+                    slotPrefixes, stripped, toRow::apply);
+            // the leaf's RESULT type is the MODEL property's for the
+            // DATE family: DateTime -> full instant, StrictDate -> bare,
+            // abstract Date -> by the PHYSICAL value's precision (the
+            // wrap dispatches at runtime; setup DDL can diverge from
+            // the store declaration the binding is typed by)
+            Type resultType = body.info().type();
+            var mprop = ctx.findProperty(cs.classFqn(), node.property())
+                    .orElse(null);
+            if (mprop != null && isDateFamily(mprop.type())
+                    && isDateFamily(resultType)) {
+                resultType = mprop.type();
+            }
+            var fnType = new Type.FunctionType(
+                    List.of(new Type.Param(rowType,
+                            com.legend.compiler.element.type.Multiplicity.Bounded.ONE)),
+                    new Type.Param(resultType, leafMultiplicity(cs.classFqn(), node, body)));
+            leaves.add(new TypedFuncCol(keyOf(node),
+                    new TypedLambda(List.of(rowVar), List.of(body),
+                            new ExprType(fnType,
+                                    com.legend.compiler.element.type.Multiplicity.Bounded.ONE))));
         }
         TypedSerializeGraph node = new TypedSerializeGraph(pipeline, rowVar, leaves, children, arrayWrap, false,
                 written != null && written.classFqn() != null ? written.classFqn() : cs.classFqn(), info, false,
@@ -541,32 +561,6 @@ final class GraphEmission {
         return checks == null ? node : withChecked(node, cs, slotPrefixes, stripped,
                 rowVar, rowType, context, toRow, checks.own(),
                 unwrittenChildren(cs, tree, checks, context, rowVar, rowType, pipeline));
-    }
-
-    /** The leaf of {@code node}, a property an object of {@code classFqn} holds as its own: {@code body}, its read of
-     *  the row. */
-    private TypedFuncCol ownLeaf(String classFqn, TypedGraphTree node, TypedSpec body, String rowVar,
-            Type.RelationType rowType) {
-        // the leaf's RESULT type is the MODEL property's for the
-        // DATE family: DateTime -> full instant, StrictDate -> bare,
-        // abstract Date -> by the PHYSICAL value's precision (the
-        // wrap dispatches at runtime; setup DDL can diverge from
-        // the store declaration the binding is typed by)
-        Type resultType = body.info().type();
-        var mprop = ctx.findProperty(classFqn, node.property())
-                .orElse(null);
-        if (mprop != null && isDateFamily(mprop.type())
-                && isDateFamily(resultType)) {
-            resultType = mprop.type();
-        }
-        var fnType = new Type.FunctionType(
-                List.of(new Type.Param(rowType,
-                        com.legend.compiler.element.type.Multiplicity.Bounded.ONE)),
-                new Type.Param(resultType, leafMultiplicity(classFqn, node, body)));
-        return new TypedFuncCol(keyOf(node),
-                new TypedLambda(List.of(rowVar), List.of(body),
-                        new ExprType(fnType,
-                                com.legend.compiler.element.type.Multiplicity.Bounded.ONE)));
     }
 
     /** A node that holds its line's value: a value of the row, or the graph of the objects it leads to. */
@@ -3207,10 +3201,16 @@ final class GraphEmission {
         List<TypedSerializeGraph.Child> patchChildren = new ArrayList<>();
         for (TypedGraphTree sub : node.children()) {
             if (!sub.children().isEmpty()) {
-                // CLASS-typed subtype child (coordinate{...}): it rides
-                // INSIDE the member-gated branch, so non-member rows never
-                // emit it
-                patchChildren.add(ofItsOwnSet(cs, asked, sub, context, rowVar, rowType, checks));
+                // CLASS-typed subtype child (coordinate{...}): a correlated
+                // child against the SUBTYPE's own ClassSource (its member
+                // pipeline holds the binding); it rides INSIDE the
+                // member-gated branch, so non-member rows never emit it
+                ClassSource subCs = sources.get(cs.mappingFqn(),
+                        java.util.Objects.requireNonNull(node.subTypeFqn(), "node.subTypeFqn()"), cs.context());
+                patchChildren.add(of(subCs.classFqn(), sub, childChecked(subCs.classFqn(), sub, checks)).graphChild(subCs, sub, context,
+                        rowVar, rowType,
+                        Pipelines.materialize(subCs.pipeline(), Set.of(),
+                                subCs.classFqn()).pipeline()));
                 continue;
             }
             String col = com.legend.model.ClassMapping.subTypeColumn(
@@ -3249,9 +3249,19 @@ final class GraphEmission {
                         + col + "' is not on the row (non-union"
                         + " subtype mapping) — not built yet");
             }
-            patch.add(patchLeaf(asked, sub, new TypedPropertyAccess(
+            TypedSpec read = new TypedPropertyAccess(
                     toRow.apply(null), col,
-                    new ExprType(rc.type(), rc.multiplicity())), rowVar, rowType));
+                    new ExprType(rc.type(), rc.multiplicity()));
+            var pFn = new Type.FunctionType(
+                    List.of(new Type.Param(rowType,
+                            com.legend.compiler.element.type
+                                    .Multiplicity.Bounded.ONE)),
+                    new Type.Param(rc.type(), leafMultiplicity(node.subTypeFqn(), sub, read)));
+            patch.add(new TypedFuncCol(keyOf(sub),
+                    new TypedLambda(List.of(rowVar), List.of(read),
+                            new ExprType(pFn,
+                                    com.legend.compiler.element.type
+                                            .Multiplicity.Bounded.ONE))));
         }
         String mcol = com.legend.model.ClassMapping.subTypeColumn(
                 java.util.Objects.requireNonNull(node.subTypeFqn(),
@@ -3282,89 +3292,27 @@ final class GraphEmission {
                 patch, member, patchChildren);
     }
 
-    /** The leaf of {@code sub}, a property that a row shows where it is of {@code classFqn}, a class under its own:
-     *  {@code read}, its read of the row. */
-    private TypedFuncCol patchLeaf(String classFqn, TypedGraphTree sub, TypedSpec read, String rowVar,
-            Type.RelationType rowType) {
-        var one = com.legend.compiler.element.type.Multiplicity.Bounded.ONE;
-        var fn = new Type.FunctionType(List.of(new Type.Param(rowType, one)),
-                new Type.Param(read.info().type(), leafMultiplicity(classFqn, sub, read)));
-        return new TypedFuncCol(keyOf(sub), new TypedLambda(List.of(rowVar), List.of(read), new ExprType(fn, one)));
-    }
-
-    /** {@code sub}, the objects that an object of {@code classFqn}, a class under {@code cs}'s own, leads to: a
-     *  correlated child against the class's own source, whose pipeline holds the binding. */
-    private TypedSerializeGraph.Child ofItsOwnSet(ClassSource cs, String classFqn, TypedGraphTree sub,
-            StoreResolver.Context context, String rowVar, Type.RelationType rowType,
-            CheckedObject.@com.legend.base.Nullable Checks checks) {
-        ClassSource subCs = sources.get(cs.mappingFqn(), classFqn, cs.context());
-        return of(subCs.classFqn(), sub, childChecked(subCs.classFqn(), sub, checks)).graphChild(subCs, sub, context,
-                rowVar, rowType, Pipelines.materialize(subCs.pipeline(), Set.of(), subCs.classFqn()).pipeline());
-    }
-
-    /** What a source shows of its object as {@code node}'s class, one under its own: what the value's own read of
-     *  the class reads of the row ({@link CorrelatedSubselects#subTypeTable}), so a source shows a value wherever its
-     *  line can read it. A row that says it is of the class shows it; where every row is read as one, each holds it
-     *  as its own; of a class no row is read as, nothing is read and nothing shown. */
-    private void readAs(ClassSource cs, TypedGraphTree node, StoreResolver.Context context, String rowVar,
-            Type.RelationType rowType, CheckedObject.@com.legend.base.Nullable Checks checks,
-            List<TypedFuncCol> leaves, List<TypedSerializeGraph.Child> children,
+    /** What a source shows of its object as {@code node}'s class, one under its own: what a JSON record holds as the
+     *  class, where it says it is of the class. A source's tree has such a node of a record's object alone
+     *  ({@code SourceTrees.asked}); nothing is shown of an object whose rows say no class. */
+    private void readAs(ClassSource cs, TypedGraphTree node, String rowVar, Type.RelationType rowType,
             List<TypedSerializeGraph.SubTypePatch> patches) {
         String as = java.util.Objects.requireNonNull(node.subTypeFqn(), "subtype node without a class");
-        String witness = com.legend.model.ClassMapping.memberWitness();
-        if (JsonSourceFrame.as(ctx, cs, as, witness) instanceof Map<String, TypedSpec> said) {
-            // what legend-engine shows of a record of a class under both is not known
-            refuseAClassUnderBoth(as, patches, under -> true);
-            patches.add(ofARecord(node, as, said, cs.rowVar(), rowVar, rowType));
+        if (!(JsonSourceFrame.as(ctx, cs, as, com.legend.model.ClassMapping.memberWitness())
+                instanceof Map<String, TypedSpec> said)) {
             return;
         }
-        Substitution.AssocSub table = CorrelatedSubselects.subTypeTable(cs, as, sources, cs.composedPrefix());
-        if (table == null) {
-            return;
-        }
-        TypedSpec member = table.targetBindings().get(witness);
-        List<TypedFuncCol> shown = member == null ? leaves : new ArrayList<>();
-        List<TypedSerializeGraph.Child> below = member == null ? children : new ArrayList<>();
-        for (TypedGraphTree sub : node.children()) {
-            if (!sub.children().isEmpty()) {
-                TypedSerializeGraph.Child child = ofItsOwnSet(cs, as, sub, context, rowVar, rowType, checks);
-                // a class above this one, read of every row too, may have shown it
-                if (below.stream().noneMatch(c -> c.property().equals(child.property()))) {
-                    below.add(child);
-                }
-                continue;
-            }
-            TypedSpec bound = table.targetBindings().get(sub.property());
-            if (bound == null || shown.stream().anyMatch(l -> l.name().equals(keyOf(sub)))) {
-                continue;
-            }
-            TypedSpec read = Substitution.bindingRead(table, sub.property(), bound, rowVar, rowType);
-            shown.add(member == null ? ownLeaf(as, sub, read, rowVar, rowType)
-                    : patchLeaf(as, sub, read, rowVar, rowType));
-        }
-        if (member != null) {
-            refuseAClassUnderBoth(as, patches, under -> patches.stream().noneMatch(p -> p.subTypeFqn().equals(under))
-                    && CorrelatedSubselects.subTypeTable(cs, under, sources, cs.composedPrefix()) != null);
-            patches.add(new TypedSerializeGraph.SubTypePatch(as, shown, rowFnCol(witness,
-                    Substitution.bindingRead(table, witness, member, rowVar, rowType), rowVar, rowType), below));
-        }
-    }
-
-    /** Refuses {@code as}, a class its rows say which of them are of, beside another such class in {@code patches}
-     *  where a row may be of a class under both that no node says all of ({@code unsaid}): a row of that class is of
-     *  both, and the first node a row is of says all it shows. Where no row says its class there is no such node, and
-     *  each row holds what was read as either. */
-    private void refuseAClassUnderBoth(String as, List<TypedSerializeGraph.SubTypePatch> patches,
-            java.util.function.Predicate<String> unsaid) {
         for (TypedSerializeGraph.SubTypePatch other : patches) {
             String o = other.subTypeFqn();
+            // a record of a class under both is of both, and the first node a record is of says all it shows
             if (!ctx.isSubtype(as, o) && !ctx.isSubtype(o, as)
-                    && ctx.subtree(as).stream().anyMatch(c -> ctx.subtree(o).contains(c) && unsaid.test(c))) {
+                    && ctx.subtree(as).stream().anyMatch(ctx.subtree(o)::contains)) {
                 throw new NotImplementedException(CatalogFeature.M2M_TRANSFORM, "the source of an object read as two"
                         + " classes that one class is under both of ('" + o + "' and '" + as + "'), in a checked"
                         + " fetch, is not supported yet");
             }
         }
+        patches.add(ofARecord(node, as, said, cs.rowVar(), rowVar, rowType));
     }
 
     /** {@code node}, the node of {@code asked}, a class under its record's own, over a JSON record: the values in

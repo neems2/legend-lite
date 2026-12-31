@@ -559,13 +559,6 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   the value's list is joined to the item's rows as a list of its own. Objects made for each value of a list written
   in place (`[1, 2]->map(i|^O(m = $i))`) are worked out on the list where it is, as on `main`: a question about them
   is right, and read as a column they come as one list in a cell, as a list written in a column does on `main`.
-- **A `sum` or a joined text of values that read only the row around their list, in a grouped query's filter, in a
-  key or inside another aggregate** (`groupBy([t|$t.k], [agg(t|$t.orders->map(x|$t.id)->sum(), y|$y->sum())])`, and
-  the same through a made object whose value is one of its owner's): the inner aggregate's argument reads only the
-  rows around, so DuckDB and SQLite take it for the outer query's and refuse the statement themselves; H2 answers.
-  On `main` too. The cure is to write such a value where its item's row is, so that every aggregate reads its own
-  rows; it belongs with `map` over a list keeping its item (below), on `main`. How many such values there are is
-  answered: a count of values that are each exactly one value is a count of the list's rows, on every database.
 - **A derived property that reads nothing of its object** (`kon() {'c'}: String[1]`), read through an object that
   may not be there: `$t.firm.kon` is `c` for a row with no firm, as a column and in a filter; fetched it is right. On
   `main` too. The step that puts a derived property's body in the call's place does not say where there is an object.
@@ -664,6 +657,19 @@ JSON column holds, taken by a class's line, a value's line, a chain and a filter
   finds. Three blocks in each of two sets: `Block.all()->size()` answers 10 for 6; in a `~distinct` set, 5 for 3;
   the property is never read. A stack joins every slot its arms keep, and a distinct set is distinct by its lines'
   slots. A class's line through one join is right in both.
+- **The DISTINCT of a `~distinct` set stands above the joins of what is read through it, on `main`** (found by the
+  second review of this piece; not fixed with it): the joins of a class the set goes to are put beneath the set's
+  DISTINCT, so two rows that differ in nothing the joins bring are read once. `X` is `~distinct` and goes to `Block`
+  by one join; `Block` has `ids: @BI | I.O`; the table `I` has no key and holds the row `(2, 1, 'o2')` twice:
+  `X.all()->project([x|$x.id, x|$x.blocks.ids], ...)` answers x1 with o1 and o2, where `$x.blocks.ids->size()`
+  answers 3. A limit counts the joined rows for the same reason, with any join: `X.all()->sortBy(x|$x.id)->take(1)
+  ->project([x|$x.id, x|$x.blocks.ids], ...)` answers one row where a plain `X` answers x1's three (`main`, with
+  `@BI | I.O` and a key on `I`; the same through a join that explodes a list). The DISTINCT belongs on the set's own
+  rows, beneath those joins. A join that explodes a list does not lose an item this way: each exploded row carries
+  its item's place.
+- **A count over a plain view with a to-many column, on `main`** (the third review's note; not fixed here):
+  `$x.g->size()` answers 1 where reading the values gives 3 rows, and `G.all()->size()` 3 for 5, the view's join
+  dropped from the count; with an ordinary join too, and a view over a join that explodes a list inherits it.
 - **A class behind another join and then this one** (`blocks[Block]: @Order_Product > @Block_Order`): refused, by
   the resolver ("deep composite chains are not built here"): the step to the class reads the exploded hop, which
   reads the hop before it. A value behind the same two joins answers.
@@ -725,9 +731,7 @@ The step's own list is in the plan ("Step 5"). Found with its first piece:
   alone: **waits for the user's word** to cover these, or they are to be refused. Found by the first piece's review.
 - **A source's keys, in a checked fetch of a record read as a subclass,** are written the record's own class's first
   and the subclass's after (`{"zip":"2","street":"High St"}`), where legend-engine writes them by name
-  (`{"street":"High St","zip":"2"}`). The same object; a comparison of JSON does not see it. Over tables where no
-  row says which class it is, the subclass's values are the object's own and come before the objects it holds; where
-  the rows say it, they come after.
+  (`{"street":"High St","zip":"2"}`). The same object; a comparison of JSON does not see it.
 - **An object that a subclass holds, read in a mapping's line** (`$src->cast(@Sub).lead.name`, or a `match` arm's
   `$s.lead.name`) fails, checked or not, as `property 'lead' of class 's::Sub' is not mapped in mapping …`: a JSON
   record gives a subclass's values and not yet its objects. It is lite's gap and reads as a fault of the mapping: to
@@ -737,16 +741,13 @@ The step's own list is in the plan ("Step 5"). Found with its first piece:
 - **A checked fetch of a record read as a class and as one under it** shows every value read, where legend-engine
   shows what was read as one of the two classes, the first by their names (register row
   `checked-source-of-nested-classes`: **waits for the user's word**).
-- **A checked fetch's source over tables follows lite's rule too,** and legend-engine was not asked there: the third
-  review's run of it lacked the model chain connection such a mapping needs. To be asked of it, with the row.
-- **A query's own `->subType(@Sub){…}` over rows that do not say their class** (an inheritance with one mapped table,
-  a class and a subclass mapped over one table) stays refused by name, as on `main`, though a mapping's cast reads the
-  subclass there and a checked source shows it: a tree's node asks which rows are of the class, and none says.
+- **Over tables a checked source shows the declared class's values,** as on `main`, and nothing of a subclass the
+  mapping read the row as. What legend-engine shows there has to be asked before anything is built: the third
+  review's run of it lacked the model chain connection such a mapping needs. What only a `match` arm or a cast
+  reads of a row is not asked for there either, as on `main`.
 - **A checked fetch of a JSON record read as two classes that one class is under both of** is refused by name: which
   of the two nodes such a record shows is not asked of legend-engine yet. No test of legend-engine's has it. Over
-  tables, where `main` answers such a fetch, a row of a class under both shows what was read as either: the class has
-  a node of its own (`SourceTrees.asked`), and the fetch is refused by name only where a row may be of such a class
-  and no node says all it shows.
+  tables the fetch answers as on `main`.
 - **Four of legend-engine's checked tests cannot be judged** (`rootLevel::sourceRoot::*_Checked`, `*_checked`): their
   expected answer is not JSON (a comma or a quote missing in legend-engine's test). Lite answers their questions as
   legend-engine's own runner does (`model-to-model/step-5/answers-checked.txt`).
