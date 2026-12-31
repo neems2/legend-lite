@@ -442,6 +442,7 @@ final class Plan {
     private final int[] answer;
     private final int whole;
     private final BitSet picked;
+    private final BitSet renames;
     /** The rows' type as the last step that lists their columns gives it: what each column of the answer carries. */
     final ExprType type;
 
@@ -454,7 +455,79 @@ final class Plan {
         this.answer = answer;
         this.whole = whole;
         this.picked = picked;
+        this.renames = draft.renames;
         this.type = type;
+    }
+
+    private Plan(Plan of, List<Step> steps, ExprType type, int[] answer, int whole, BitSet picked) {
+        this.steps = List.copyOf(steps);
+        this.names = of.names;
+        this.from = of.from;
+        this.slots = of.slots;
+        this.reads = of.reads;
+        this.answer = answer;
+        this.whole = whole;
+        this.picked = picked;
+        this.renames = of.renames;
+        this.type = type;
+    }
+
+    /** This plan with {@code steps} in place of its own: the same columns, and the same answer of them. */
+    Plan over(List<Step> steps) {
+        return new Plan(this, steps, type, answer, whole, picked);
+    }
+
+    /** A plan of {@code steps} over this plan's columns, which begin at {@code table} and give its whole row. */
+    Plan rowsOf(Read table, List<Step> steps) {
+        int[] row = new int[Type.requireRelationSchema(table.table.info().type()).columns().size()];
+        Arrays.fill(row, -1);
+        return new Plan(this, steps, table.table.info(), row, row.length, new BitSet());
+    }
+
+    /**
+     * This plan after the tuning passes, each over every select of it. A pass gives the rows the plan gives, by
+     * steps a database has less work with; where the query leaves open which rows those are (rows cut at keys several
+     * rows share), a pass may give others of them.
+     */
+    Plan tuned() {
+        Step first = steps.get(0);
+        Step under = first;
+        if (first instanceof Rows rows) {
+            Plan plan = rows.plan.tuned();
+            under = plan == rows.plan ? rows : new Rows(plan, rows.number);
+        } else if (first instanceof Combine together) {
+            ArrayList<Plan> branches = new ArrayList<>(together.branches.size());
+            boolean changed = false;
+            for (Plan branch : together.branches) {
+                Plan plan = branch.tuned();
+                changed |= plan != branch;
+                branches.add(plan);
+            }
+            under = changed ? new Combine(together.rows, List.copyOf(branches), together.once, together.number)
+                    : together;
+        }
+        if (under == first) {
+            return CutRowsFirst.of(this);
+        }
+        ArrayList<Step> with = new ArrayList<>(steps);
+        with.set(0, under);
+        return CutRowsFirst.of(over(with));
+    }
+
+    /** The column that column {@code id} is, under a new name: a sort's key that is no table's own is one. */
+    int renamed(int id) {
+        if (renames.get(id)) {
+            for (Step step : steps) {
+                if (step instanceof Compute made) {
+                    for (int i = 0; i < made.makes.length; i++) {
+                        if (made.makes[i] == id) {
+                            return made.values.get(i).reads[0];
+                        }
+                    }
+                }
+            }
+        }
+        throw new IllegalStateException("a plan's column " + names[id] + " is no column under a new name");
     }
 
     /** How many tables the plan reads. */

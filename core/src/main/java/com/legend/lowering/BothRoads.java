@@ -8,7 +8,9 @@ import com.legend.sql.SqlQuery;
 /**
  * While a statement can be written two ways, from its {@link Plan} and by the fold rules the plan replaces, the test
  * lanes write every planned statement both ways and require one statement of the two. One statement is one text on
- * every database, so a plan that passes changes no answer. The product writes a planned statement once.
+ * every database, so a plan that passes changes no answer. The plan compared is the plan as it was made of the query:
+ * a tuning pass ({@link Plan#tuned}) changes the statement on purpose and has tests of its own. The product writes a
+ * planned statement once.
  */
 final class BothRoads {
 

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.*;
 
 import com.legend.exec.Sessions;
 import com.legend.testbackend.Fixture;
+import com.legend.testing.Lean;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -1159,6 +1160,73 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
             assertEquals(4L, ((Number) result.rows().get(0).get(0)).longValue());
             assertEquals("qw", result.rows().get(0).get(1));
             assertEquals("qw4", result.rows().get(0).get(2));
+        }
+    }
+
+    // ==================== A table cut before it is joined ====================
+
+    @Nested
+    @DisplayName("A table joined, sorted by its own columns and cut")
+    class CutBeforeJoined {
+
+        private static final String PEOPLE = "#>{store::PersonDatabase.T_PERSON}#";
+        private static final String ADDRESSES = "#>{store::PersonDatabase.T_ADDRESS}#";
+        /** Each person beside each of their addresses: John has two. */
+        private static final String HOUSED = PEOPLE + "->join(" + ADDRESSES
+                + ", JoinKind.LEFT, {p, a|$p.ID == $a.PERSON_ID}, 'a_')"
+                + "->project(~[name: r|$r.FIRST_NAME, age: r|$r.AGE_VAL, street: r|$r.a_STREET])";
+
+        private List<String> names(Lean.Result result) {
+            return result.rows().stream().map(row -> (String) row.get(0)).toList();
+        }
+
+        private Set<Object> streets(Lean.Result result, int from, int to) {
+            return new HashSet<>(result.rows().subList(from, to).stream().map(row -> row.get(2)).toList());
+        }
+
+        @Test
+        @DisplayName("the statement cuts the table first, and cuts the joined rows after")
+        void theTableIsCutInTheStatement() {
+            String sql = generateSql("|" + HOUSED + "->sort(~age->descending())->limit(3)");
+            assertTrue(sql.indexOf("LIMIT 3") >= 0 && sql.indexOf("LIMIT 3") < sql.lastIndexOf("LIMIT 3"), sql);
+            assertTrue(sql.indexOf("LIMIT 3") < sql.indexOf("LEFT OUTER JOIN"), sql);
+        }
+
+        @Test
+        @DisplayName("every joined row of the first rows is kept: a person of two addresses is two rows")
+        void aRowJoinedToSeveralIsEachOfThem() {
+            Lean.Result result = executeRelation("|" + HOUSED + "->sort(~age->descending())->limit(3)");
+            assertEquals(List.of("Bob", "John", "John"), names(result));
+            assertEquals(Set.of("123 Main St", "456 Oak Ave"), streets(result, 1, 3));
+        }
+
+        @Test
+        @DisplayName("fewer joined rows are kept than the first rows give")
+        void theJoinedRowsAreCutToo() {
+            Lean.Result result = executeRelation("|" + HOUSED + "->sort(~age->ascending())->limit(2)");
+            assertEquals(List.of("Jane", "John"), names(result));
+        }
+
+        @Test
+        @DisplayName("rows skipped are skipped of the joined rows")
+        void rowsSkipped() {
+            Lean.Result result = executeRelation("|" + HOUSED + "->sort(~age->descending())->drop(1)->limit(2)");
+            assertEquals(List.of("John", "John"), names(result));
+            assertEquals(Set.of("123 Main St", "456 Oak Ave"), streets(result, 0, 2));
+            Lean.Result last = executeRelation("|" + HOUSED + "->sort(~age->descending())->drop(3)->limit(5)");
+            assertEquals(List.of("Jane"), names(last));
+        }
+
+        @Test
+        @DisplayName("a row nothing is joined to is kept, with nothing beside it")
+        void aRowNothingMatched() {
+            // Bob's primary address is 4, and no address is person 4's
+            Lean.Result result = executeRelation("|" + PEOPLE + "->join(" + ADDRESSES
+                    + ", JoinKind.LEFT, {p, a|$p.PRIMARY_ADDR_ID == $a.PERSON_ID}, 'a_')"
+                    + "->project(~[name: r|$r.FIRST_NAME, age: r|$r.AGE_VAL, street: r|$r.a_STREET])"
+                    + "->sort(~age->descending())->limit(1)");
+            assertEquals(List.of("Bob"), names(result));
+            assertNull(result.rows().get(0).get(2));
         }
     }
 }
