@@ -10,9 +10,11 @@ import com.legend.compiler.spec.typed.TypedCBoolean;
 import com.legend.compiler.spec.typed.TypedIf;
 import com.legend.compiler.spec.typed.TypedMissingCell;
 import com.legend.compiler.spec.typed.TypedNativeCall;
+import com.legend.compiler.spec.typed.TypedPropertyAccess;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.model.FunctionId;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -94,8 +96,9 @@ final class UnlinedReads {
         return side != null ? side : new TypedMissingCell(KNOWN_OR_NOT);
     }
 
-    /** Whether {@code n} comes to such a read whenever it is worked out: the read itself, or an argument of a
-     *  function that works every argument out; of a choice, what it asks first. */
+    /** Whether {@code n} comes to such a read whenever it is worked out, and to nothing that can fail before it: the
+     *  read itself, or an argument of a function that works every argument out, after plain reads only; of a choice,
+     *  what it asks first. */
     private static boolean always(TypedSpec n) {
         if (RowReads.isLacked(n)) {
             return true;
@@ -109,6 +112,30 @@ final class UnlinedReads {
         if (AND.equals(call.callee().id()) || OR.equals(call.callee().id())) {
             return always(call.args().get(0));
         }
-        return WORK_OUT_ALL.contains(call.callee().qualifiedName()) && call.args().stream().anyMatch(UnlinedReads::always);
+        if (!WORK_OUT_ALL.contains(call.callee().qualifiedName())) {
+            return false;
+        }
+        for (TypedSpec argument : call.args()) {
+            if (always(argument)) {
+                return true;
+            }
+            if (!isRead(argument)) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /** Whether {@code n} is a value as written or a read of one, held to no number of values: nothing that can fail
+     *  before what follows it. */
+    private static boolean isRead(TypedSpec n) {
+        if (n.children().isEmpty()) {
+            return true;
+        }
+        if (!(n instanceof TypedPropertyAccess read) || !isRead(read.source())) {
+            return false;
+        }
+        List<RowReads.Step> path = RowReads.heldAt(read.property());
+        return path == null || path.stream().noneMatch(step -> step.one() || step.at() != null);
     }
 }

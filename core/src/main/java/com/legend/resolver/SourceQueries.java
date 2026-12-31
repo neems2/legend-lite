@@ -197,7 +197,7 @@ final class SourceQueries {
     /** What the query reads that is not in tables as it stands: classes mapped in Pure, and properties that only another
      *  of the sets it is {@link #among} maps. */
     private final List<String> notInTables = new ArrayList<>();
-    /** Whether what is read is a constraint: {@link #ruled}. */
+    /** The object that the constraint being read is written over; null where none is. */
     private @com.legend.base.Nullable TypedSpec ruled;
     private static final java.util.function.Predicate<TypedSpec> IS_HELD = c -> c instanceof TypedPropertyAccess read
             && RowReads.heldAt(read.property()) != null;

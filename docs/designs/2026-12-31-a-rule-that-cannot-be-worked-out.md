@@ -79,7 +79,8 @@ was the default, so the default is turned round. A rule is answered only where a
 - the missing property is read of the rule's own object (`$this.j`, also through a property that is worked out
   with no parameters, `$this.number`), and the rule reads one such property only;
 - the read stands under comparisons and `!` only (`==`, `<`, `<=`, `>`, `>=`), which work out both sides whoever
-  runs them;
+  runs them, and what stands before it in the comparison is a value as written or a plain read, which cannot fail
+  first;
 - around that, `&&`, `||` and `if`, whose first side reads no missing property: the defect is then for the objects
   that get past the first side;
 - the rule's code gives no value a name (no `let`, no function called with more than a variable): a named value
@@ -88,7 +89,7 @@ was the default, so the default is turned round. A rule is answered only where a
 **Legend-engine was asked** the same rules (4.145.0, sixteen questions:
 `docs/records/parity-program-2026-12-23/model-to-model/step-3/unlined-rules-answers.txt`). The eight rules of the
 closed set answer as legend-engine does, object for object, where the fetch's tree names what the rule reads; the
-two rules outside it that lite could have got wrong are refused. Legend-engine's four tests pass, and no other
+two rules outside it that lite could have got wrong are refused. A second independent look passed it. Legend-engine's four tests pass, and no other
 pinned test moves. Twenty-one questions are recorded (`worked-answers/unlined-rules.txt`), DuckDB and SQLite alike;
 H2 refuses every checked fetch with a rule, as before.
 
