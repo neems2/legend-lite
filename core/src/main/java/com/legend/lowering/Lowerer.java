@@ -1049,6 +1049,13 @@ public final class Lowerer {
         return source;
     }
 
+    /** The rows of the document at {@code su}'s URL. */
+    SqlSelect documentRead(TypedSourceUrl su) {
+        return SqlSelect.starOf(new SqlSource.SourceUrl(unswapped(su.url(), "the source URL "), nextAlias(),
+                outputsOf(su.info(), OutputCol.Origin.PHYSICAL),
+                su.records() ? SqlSource.SourceUrl.Form.RECORDS : SqlSource.SourceUrl.Form.ELEMENTS));
+    }
+
     /** The scan of the typed table {@code t}: a planned frame's CTE where its rows are a frame's (rung 12: the CTE's
      *  columns keep the table's declared spelling, a quoted one quoted at every reader), else the table; under a
      *  reloaded slice's swap, the slice's rows for it ({@link TableSwaps#read}). */
@@ -1182,7 +1189,12 @@ public final class Lowerer {
             // splice's mark) was the plan style's form until census C12c, 2026-12-03 (the audit's J3,
             // 2026-11-17: legend-engine's JsonBuilder fold written in SQL at the edge): that fold is a format, printed in
             // Java at the edge where a test's assert reads the values (the print rule; compat.PrintedSides)
-            return conformJsonEgress(serializeGraph(g, streamingGraphRoot));
+            Plan was = writing(plan);
+            try {
+                return conformJsonEgress(serializeGraph(g, streamingGraphRoot));
+            } finally {
+                writing(was);
+            }
         }
         // Pure's whole Result of an execute(...) (piece 2(b), decision 2): one JSON object the database builds
         if (spec instanceof com.legend.compiler.spec.typed.TypedResultValue rv) {
@@ -1635,10 +1647,7 @@ public final class Lowerer {
             return sharedRead(frame, spec);
         }
         return switch (spec) {
-            case TypedSourceUrl su -> SqlSelect.starOf(
-                    new SqlSource.SourceUrl(unswapped(su.url(), "the source URL "), nextAlias(),
-                            outputsOf(su.info(), OutputCol.Origin.PHYSICAL),
-                            su.records() ? SqlSource.SourceUrl.Form.RECORDS : SqlSource.SourceUrl.Form.ELEMENTS));
+            case TypedSourceUrl su -> documentRead(su);
             case TypedTableReference t -> tableRead(t);
 
             case TypedTds tds -> tdsLiteral(tds);
@@ -2005,7 +2014,23 @@ public final class Lowerer {
     /** The objects {@code g} writes of its own rows, one a row, {@code beside} each what the row holds of {@code shown},
      *  the order asked of them apart. */
     private Sorts.Apart objects(TypedSerializeGraph g, List<TypedFuncCol> shown, List<OutputCol> beside) {
-        Sorts.Apart asked = Sorts.apart(this, relation(g.source()));
+        // the rows of the objects inside these are plans that the plan of these rows holds
+        Plan rows = writing == null ? null : writing.inside(g.source());
+        if (rows == null) {
+            return objects(g, shown, beside, relation(g.source()));
+        }
+        SqlSelect written = PlanWriter.write(this, rows);
+        Plan was = writing(rows);
+        try {
+            return objects(g, shown, beside, written);
+        } finally {
+            writing(was);
+        }
+    }
+
+    private Sorts.Apart objects(TypedSerializeGraph g, List<TypedFuncCol> shown, List<OutputCol> beside,
+            SqlSelect source) {
+        Sorts.Apart asked = Sorts.apart(this, source);
         SqlSelect base0 = asked.rows();
         SqlSelect[] fr = {base0};
         // no fold pass's resolver (its reads have no isolate-and-retry behind them): the budget refuses nothing
