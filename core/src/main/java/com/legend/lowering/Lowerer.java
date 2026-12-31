@@ -2551,7 +2551,12 @@ public final class Lowerer {
         boolean prevVerbatim = verbatimEquality;
         verbatimEquality = verbatimEquality || f.stamp() == TypedFilter.Stamp.CORRELATION;
         try {
-        if (tryPredicate(src, f.predicate(), true) instanceof Resolution.Resolved r) {
+        // rows that are cut, or each once, are a table of their own whatever the condition reads: it is written once,
+        // over that table
+        if (Fold.filterSlot(src, false) == Fold.FilterSlot.ISOLATE) {
+            src = isolate(src);
+            predicate = predicateOrThrow(src, f.predicate(), "filter", true);
+        } else if (tryPredicate(src, f.predicate(), true) instanceof Resolution.Resolved r) {
             predicate = r.expr();
         } else if (src.groupBy().isEmpty()) {
             // Window-aware path: refs to window-column aliases substitute the
@@ -2562,7 +2567,7 @@ public final class Lowerer {
                 windowRef = true;
             }
         }
-        if (predicate == null || Fold.filterSlot(src, windowRef) == Fold.FilterSlot.ISOLATE) {
+        if (predicate == null) {
             src = isolate(src);
             predicate = predicateOrThrow(src, f.predicate(), "filter", true);
             windowRef = false;
