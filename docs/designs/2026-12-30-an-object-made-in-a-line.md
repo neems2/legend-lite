@@ -158,23 +158,24 @@ before. Refused, each by name but the last:
 - a question about a list's values that read only the row the list is of (`$t.l.m->sum()`, where every `m` is the
   row's own value): a database gives an aggregate to the innermost query one of whose columns its argument reads,
   itself or through a query inside it, so one that reads only rows around its query is the outer query's. On `main`
-  SQLite answered one row for the whole table with no error, with no object made too. The lowering
-  (`OwnAggregates`) makes such an aggregate the list's own where the list's rows are joined to the row by a whole
-  number (`t0.ID = t1.PID`): a read of that key of the row is written as the list's own column, which is the same
-  value on every row the aggregate sees, and the question answers on every database (`$t.orders->map(x|$t.id)->sum()`,
-  and `$t.l.m->sum()` where `m` is `$src.id`). Text is not tied: equal text may be two spellings, where a database
-  compares it without case. Where nothing the aggregate reads is so tied (`m = $src.first`, another column of the
-  row, a list from JSON) it is refused by name, until the value is made a column of the list's rows. Around grouped
-  rows it is left as it is: there it may be the group's own aggregate, read where a lookup needs it. In a grouped
-  query's filter, in a key or inside another aggregate it is no group's own, and DuckDB and SQLite refuse the
-  statement themselves; H2 answers it, on `main` too with no object made, so it is not refused by name here
-  (`FOLLOW-UPS.md`).
-  An aggregate that reads the rows around only through a query inside it is the outer query's too, on SQLite and
-  PostgreSQL, and is tied or refused the same way. How many values there are where each is exactly one value
-  (`$s.orders->map(o|$s.orders->size())->size()`, and `$t.l.m->size()` where `m` is `$src.orders.qty->sum()`) is
-  written as a count of the list's rows (`Questions.reduced`): a count that reads nothing of the rows around it is
-  the list's own on every database. On `main` SQLite took that count for the outer query's and answered one row for
-  the whole table;
+  SQLite answered one row for the whole table with no error, with no object made too, and DuckDB refused the
+  statement. The lowering (`OwnAggregates`) makes such an aggregate the list's own, and it answers on every database.
+  Where the list's rows are joined to the row by a whole number (`t0.ID = t1.PID`), a read of that key of the row is
+  written as the list's own column, the same value on every row the aggregate sees (`$t.orders->map(x|$t.id)->sum()`,
+  and `$t.l.m->sum()` where `m` is `$src.id`). Text is not tied so: equal text may be two spellings, where a database
+  compares it without case. Any other value (`m = $src.first`, another column of the row, a list from JSON) is made a
+  column of the list's rows first, in a select of those rows, and the aggregate reads that column (`SELECT SUM(q.v0)
+  FROM (SELECT t0.AGE AS v0 FROM ORD t1 WHERE t0.ID = t1.PID) q`). H2 works an aggregate out where it is written and
+  reads no row around a select inside a select, so its dialect writes the two selects as one again (`SelectMerge`); on
+  the others that merge is not made where it would leave the aggregate reading no row of its own. Around grouped rows
+  an aggregate that reads only the group's rows may be the group's own, read where a lookup needs it, and is left as
+  it is; but in the grouped query's filter, in a key it groups by or inside another aggregate it is no group's own,
+  and is made the list's own like any other. An aggregate that reads the rows around only through a query inside it is
+  the outer query's too, on SQLite and PostgreSQL, and is made the list's own the same way. How many values there are
+  where each is exactly one value (`$s.orders->map(o|$s.orders->size())->size()`, and `$t.l.m->size()` where `m` is
+  `$src.orders.qty->sum()`) is written as a count of the list's rows (`Questions.reduced`): a count that reads nothing
+  of the rows around it is the list's own on every database. On `main` SQLite took that count for the outer query's
+  and answered one row for the whole table;
 - in a query with no mapping, a list read again inside a function of each of its items
   (`$t.orders.item->map(i|$t.orders.item)`), which `main` answers wrongly (one value an item, where it is every
   item's): refused in the planner where the read is the list itself (`Substitution.inlineParam`; `read-again.txt`).

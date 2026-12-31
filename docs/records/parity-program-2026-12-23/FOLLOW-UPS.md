@@ -519,19 +519,13 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   (`v: 'set'`). Fetched it answers. As a column it gave the value once a row, however many objects the list held, on
   `main` too; now it is refused by name (`Substitution.appliedWhereItHoldsAValue`: a value that reads nothing of a
   class's objects, where there may be none or several). The same list unsorted answers: a row an object.
-- **A question about a list's values that read only the row the list is of:** `$t.orders->map(x|$t.id)->sum()`, and
-  so `$t.l.n->joinStrings(',')` where `l: $src.orders->map(x|^O(n = $src.first))`; `size` and `max` too, and such a
-  list fetched over tables. A database takes an aggregate that reads only the rows around its query, itself or
-  through a query inside it, as the outer query's: on `main` SQLite answered one row for the whole table, with no
-  error, and DuckDB refused the statement; H2 alone answered. Where the value is the whole number that joins the
-  list's rows to the row (`$t.id`, with `t0.ID = t1.PID`), the lowering (`OwnAggregates`) writes the list's own
-  column in its place and it answers on every database. Any other value (`$src.first`, text; another column of the
-  row; a list from JSON) is refused by name there. To answer those, the value is made a column of the list's rows
-  before it is aggregated. A value that reads the list's item too (`$x.qty + $t.id`), and a fixed one, answer.
-  Under a grouped query such an aggregate is let through as it is, as a group's own is one. In the
-  grouped query's filter, in a key or inside another aggregate (`groupBy([t|$t.orders->map(x|$t.id)->sum()], …)`) it
-  is no group's own: DuckDB and SQLite refuse the statement themselves, and H2 answers it, on `main` too. Refusing it
-  by name in the lowering takes H2's answers away; a check that knew the database would keep them.
+- **A list's aggregate as a key a query groups by, from JSON on DuckDB:**
+  `S.all()->groupBy([t|$t.orders->map(x|$t.id)->sum()], …)` over a JSON source. The key reads the source again, and
+  each read of a JSON source is a parameter of its own, so DuckDB does not take the key written among the columns for
+  the key it groups by ("column must appear in the GROUP BY clause"). SQLite answers it; over tables every database
+  does. To answer, the key is a column of a select beneath the grouping one. (The question this stood under, about a
+  list's values that read only the row the list is of, answers on every database since the lowering makes the value a
+  column of the list's rows first: `OwnAggregates`.)
 - **A list as a value of an object made for each item of a list:** a list of the list's owner (`l:
   $src.orders->map(x|^O(all = $src.orders.item))`), read as it is or through a filter, a function or the owner, or
   one written in place (`all = [$src.first, $x.item]`). Refused by name where the value is read
