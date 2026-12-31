@@ -101,13 +101,21 @@ Recorded 2026-12-31 on `main`, 4,009 queries:
 | | answers | of them known wrong | refused by name | breaks | fails inside | not DuckDB's answer, unjudged |
 |---|---|---|---|---|---|---|
 | DuckDB | 1,995 | 72 | 1,868 | 39 | 107 | |
-| H2, where it is not DuckDB's | 40 | 7 | 706 | 2 | 10 | 9 |
+| H2, where it is not DuckDB's | 41 | 7 | 706 | 2 | 10 | 9 |
 | SQLite, where it is not DuckDB's | 55 | 5 | 0 | 4 | 37 | 6 |
 
 Most of the refusals are the reviews' queries of pieces not on `main` yet: each becomes an answer in the pull request
-that lands its piece. H2's are lite's dialect not writing the list shape yet. Among the lanes' own wrong answers: H2
-puts JSON's quotes inside a made object's text (`"Cy"` for `Cy`, `MadeMaybe…/cols`), and SQLite answers one row for
-all the people where a list is read again inside its own function (`…/Againsize`). Left out (`LEFT-OUT.txt`): one
+that lands its piece. H2's are lite's dialect not writing the list shape yet. The lanes' own faults, each `main`'s:
+
+| Database | What | Where | Answers |
+|---|---|---|---|
+| H2 | JSON's quotes inside a made object's text: `"Cy"` for `Cy` | `MadeMaybe…/cols`, `cols2` | 6 judged wrong, 4 more on the careless rows |
+| H2 | a value of nothing dropped from a fetched list: `["pen","pen"]` for `["pen",null,"pen"]` | `ValuesT/fetch`, `checked`, `first2`, careless rows | 3, no oracle: DuckDB and SQLite agree |
+| H2 | other rows than DuckDB's through a `~distinct` set | `reviews-789: TD_2/odr`, `osl` | 2, no oracle |
+| SQLite | one row for all the people where a list is read again inside its own function: `[1, 4]` | `…/Againsize`, `Againtwice` | 4 judged wrong, 4 more on the careless rows |
+| H2, SQLite | the joined text of a list inside a list in another order than DuckDB's (DuckDB's answer to these is wrong already: nothing for a list of nothing) | `T/InnerWithOuterjoined` (H2; SQLite on the careless rows), `T/ListInListjoined` (SQLite), `reviews-791: SrcJ/rawj` (SQLite) | 2 judged wrong, 2 with no oracle |
+
+Left out (`LEFT-OUT.txt`): one
 query whose answer on H2 changes from run to run (`T/RowsStepCutrowsList`), and the 22 queries of two of the reviews'
 models whose rows cannot be loaded. The reviews' eight models written for another database are not in: the plans
 check asks every query of each database.
