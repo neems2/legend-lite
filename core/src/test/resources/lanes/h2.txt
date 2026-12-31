@@ -1210,3 +1210,10 @@ WorkedAnswersTest#answers[#4403]	measured 2026-12-31 (a new test): unlined-rules
 WorkedAnswersTest#answers[#4409]	measured 2026-12-31 (a new test): unlined-rules: NEGATED/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all
 WorkedAnswersTest#answers[#4410]	measured 2026-12-31 (a new test): unlined-rules: UNFETCHED/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.a
 WorkedAnswersTest#answers[#4411]	measured 2026-12-31 (a new test): unlined-rules: UNFETCHEDNONE/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t:
+WorkedAnswersTest#answers[#4418]	measured 2026-12-31 (a new test): unlined-rules: MADEPLAIN/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.a
+WorkedAnswersTest#answers[#4419]	measured 2026-12-31 (a new test): unlined-rules: FOLDAND/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all
+WorkedAnswersTest#answers[#4420]	measured 2026-12-31 (a new test): unlined-rules: FOLDIF/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all(
+WorkedAnswersTest#answers[#4423]	measured 2026-12-31 (a new test): unlined-rules: GIVENVARIABLE/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t:
+WorkedAnswersTest#answers[#4424]	measured 2026-12-31 (a new test): unlined-rules: NATIVEFIRST/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E
+WorkedAnswersTest#answers[#4426]	measured 2026-12-31 (a new test): unlined-rules: NULLAND/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all
+WorkedAnswersTest#answers[#4427]	measured 2026-12-31 (a new test): unlined-rules: NULLPLAIN/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.a
