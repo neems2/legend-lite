@@ -34,7 +34,7 @@ Bare|1|{"relatedEntities": [{"tag": "order", "tagId": "o1"}]}
 Class s::Order { id: String[1]; quantity: Integer[1]; block: s::Block[*]; account: String[*]; trades: String[*]; product: s::Product[0..1]; }
 Class s::Trade { id: String[1]; status: String[1]; }
 Class s::Product { id: String[1]; name: String[1]; blocks: s::Block[*]; }
-Class s::Block { id: String[1]; account: String[1]; orders: s::Order[*]; trades: s::Trade[*]; products: String[*]; }
+Class s::Block { id: String[1]; account: String[1]; orders: s::Order[*]; trades: s::Trade[*]; products: String[*]; prods: s::Product[*]; }
 Class s::Bare { id: String[1]; orders: s::Order[*]; }
 Class s::Two { id: String[1]; orders: s::Order[*]; }
 Class s::Big { id: String[1]; }
@@ -64,6 +64,7 @@ Mapping t::M
 (
   *s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, account: [t::DB]Blocks.ACCOUNT,
     orders[s_Order]: [t::DB]@Block_Order, trades[s_Trade]: [t::DB]@Block_Trade,
+    prods[s_Product]: [t::DB]@Block_Order > [t::DB]@Order_Product,
     products: [t::DB]@Block_Order > [t::DB]@Order_Product | [t::DB]Products.NAME }
   *s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, quantity: [t::DB]Orders.QUANTITY,
     block[s_Block]: [t::DB]@Block_Order, account: [t::DB]@Block_Order | [t::DB]Blocks.ACCOUNT,
@@ -241,6 +242,24 @@ s::Flat.all()->project([x|$x.id, x|$x.order],['Id','Order'])
 s::Product.all()->project([x|$x.id, x|$x.blocks.id],['Id','Block'])
 @@a
 !! NotImplementedException: chained joinslot condition reads a further sibling slot — deep composite chains are not built here
+@@q J classAfterAJoin t::RT
+s::Block.all()->project([x|$x.id, x|$x.prods.name],['Id','Product'])
+@@a
+[1, Bond]
+[2, Bond]
+[2, Swap]
+[2, Swap]
+[3, null]
+[4, null]
+@@q J classAfterAJoinBeside t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders.id, x|$x.products, x|$x.prods.name],['Id','Order','Name','Product'])
+@@a
+[1, o1, Bond, Bond]
+[2, o1, Bond, Bond]
+[2, o2, Swap, Swap]
+[2, o2, Swap, Swap]
+[3, null, null, null]
+[4, null, null, null]
 @@q J noKey t::RTBare
 s::Bare.all()->project([x|$x.id, x|$x.orders.id],['Id','Order'])
 @@a
@@ -360,6 +379,62 @@ s::Order.all()->project([x|$x.id, x|$x.account, x|$x.block.id],['Id','Account','
 [o2, a1, 1]
 [o2, a2, 2]
 [o9, null, null]
+@@seed C
+Blocks|1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}]}
+Blocks|2|{"r": [{"tagId": "o1"}]}
+Blocks|3|{"r": []}
+Orders|o1|100|p1
+Orders|o2|10|p9
+P|p1
+@@model C
+###Pure
+Class s::P { id: String[1]; }
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Block { id: String[1]; prods: s::P[*]; orders: s::Order[*]; }
+###Relational
+Database t::DB
+(
+  Table P (ID VARCHAR(10) PRIMARY KEY)
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER, P VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OP(Orders.P = P.ID)
+)
+###Mapping
+Mapping t::M
+(
+*s::P: Relational { ~mainTable [t::DB]P id: [t::DB]P.ID }
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, prods: [t::DB]@BO > [t::DB]@OP, orders: [t::DB]@BO }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q C classAfterAJoin t::RT
+s::Block.all()->project([x|$x.id, x|$x.prods.id],['Id','Product'])
+@@a
+[1, null]
+[1, null]
+[1, p1]
+[2, p1]
+[3, null]
+@@q C filteredAfterAJoin t::RT
+s::Block.all()->project([x|$x.id, x|$x.prods->filter(p|$p.id == 'p1').id],['Id','Product'])
+@@a
+[1, null]
+[1, null]
+[1, p1]
+[2, p1]
+[3, null]
+@@q C filteredAfterAJoinBeside t::RT
+s::Block.all()->project([x|$x.id, x|$x.prods->filter(p|$p.id == 'p1').id, x|$x.orders.id],['Id','Product','Order'])
+@@a
+[1, null, o2]
+[1, null, o2]
+[1, p1, o1]
+[2, p1, o1]
+[3, null, null]
 @@seed F
 Blocks|1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
 Blocks|2|{}
@@ -391,8 +466,7 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
 @@q F kept t::RT
 s::Block.all()->project([x|$x.id, x|$x.orders.id],['Id','Order'])
 @@a
-[1, o1]
-[2, null]
+!! NotImplementedException: the property 'orders' is read through a join that explodes a list, to a class whose set does not take the rows the join lands on as they are (it filters, groups or reshapes them); that shape is not supported by this platform yet
 @@q F back t::RT
 s::Order.all()->project([x|$x.id, x|$x.block.id],['Id','Block'])
 @@a
@@ -432,11 +506,7 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
 @@q HF back t::RT
 s::Order.all()->project([x|$x.id, x|$x.block.id],['Id','Block'])
 @@a
-[o1, 1]
-@@q HF deep t::RT
-s::Order.all()->project([x|$x.id, x|$x.block.orders.id],['Id','Order'])
-@@a
-[o1, o1]
+!! NotImplementedException: the property 'block' is read through a join that explodes a list, to a class whose set does not take the rows the join lands on as they are (it filters, groups or reshapes them); that shape is not supported by this platform yet
 @@seed VS
 Blocks|1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
 Blocks|2|{}
@@ -469,5 +539,4 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
 @@q VS kept t::RT
 s::Block.all()->project([x|$x.id, x|$x.orders.id],['Id','Order'])
 @@a
-[1, o1]
-[2, null]
+!! NotImplementedException: the property 'orders' is read through a join that explodes a list, to a class whose set does not take the rows the join lands on as they are (it filters, groups or reshapes them); that shape is not supported by this platform yet

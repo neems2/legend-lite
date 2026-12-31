@@ -137,13 +137,13 @@ tried first: `docs/designs/2026-12-31-a-join-through-a-list.md`.
 | A hop | `JoinChainEmission.walkChain`: to the holding table, the exploded rows by the condition; from it, the other table's rows paired with the exploded rows, by the holding table's key. |
 | A class through it | That hop, shared with a value read through the join, then a step to the class's set by the key of the table landed on. |
 | The resolver | `Pipelines.wholes`: what a slot lands on may be made of whole relations, each walked in its own scope as a framed view is. |
-| Objects that may be left out | `OccurrenceBundling.fewerThroughExploded`: a filtered read, or a class whose set is not the whole relation (a `~filter`, a view that filters), takes its own rows of the join, what leaves an object out inside them, by the bundling a chained hop already has; reads of every object of the relation share the hop. Found by an independent look before any pull request (2026-12-31): the set's own filter left an empty row for each item whose object it dropped. |
+| A filtered read | `OccurrenceBundling.filteredThroughExploded`: a read that the query filters takes its own rows of the join, the filter inside them, by the bundling a chained hop already has; reads with no filter share the hop. It is taken for the join's own two steps only, which the resolver knows by the second: a step by the same columns to instances made of the very rows the first landed on (`Pipelines.toTheSameColumns`, `readFrom`). A join that goes on from there is read as after any join, as legend-engine's runner answers it. A class whose set does not take the landed rows as they are (a `~filter`, `~distinct`, `~groupBy`, a view of the table) is refused by name: legend-engine fails on it too. Two independent looks before any pull request (2026-12-31) found the two faults on the way here: such a set's filter left an empty row for each item it dropped, and the first fix took a later join for the join's own second step. |
 | The tests' text | Legend-engine's helper reads an empty cell and the text `null` alike (`sortCsv`); the harness's expected lines now do (`SemiStructuredTests`). |
 | Refused, by name | See the design's table. |
 
 **Measured.** Legend-engine's JSON column tests: 91 -> **107 of 156**, none lost; its model to model tests unchanged
 (89 of 231). 20,000 blocks against 20,000 orders: 5 seconds (the first form, an `exists` over the list in the join's
-condition: 322). The piece's own questions: `worked-answers/exploded-joins.txt` (34), the same on DuckDB and SQLite;
+condition: 322). The piece's own questions: `worked-answers/exploded-joins.txt` (38), the same on DuckDB and SQLite;
 H2's dialect places no `UNNEST` in a `FROM` yet (floor lines). The stress corpus's two explode services over DuckDB
 documents and legend-engine's engine model test of the function answer their own expected rows (`parity/`).
 

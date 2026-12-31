@@ -2036,7 +2036,7 @@ public final class StoreResolver {
                     && (OccurrenceBundling.perOccurrenceBundles(synthetics,
                             alias, navHeadByAlias, extraNavHeads,
                             head -> JoinDates.between(temporal, cs, null, temporal.root(), head, nav))
-                            || OccurrenceBundling.fewerThroughExploded(synthetics, alias, nav,
+                            || OccurrenceBundling.filteredThroughExploded(synthetics, alias, nav,
                                     Pipelines.slotSteps(cs.pipeline()), navHeadByAlias, extraNavHeads,
                                     () -> sources.navTarget(cs, ((TypedGetAll) nav.target()).classFqn(), nav,
                                             navHeadByAlias.getOrDefault(alias, alias))))) {
