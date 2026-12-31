@@ -33,6 +33,30 @@ flags:
   {"zip": "2"}  ->  {"zip": "2", "addr": "none"}
   {"zip": "3"}  ->  {"zip": "3", "addr": "none"}
   {"zip": "4"}  ->  {"zip": "4", "addr": "a road"}
+nested:
+  {"zip": "1"}  ->  {"zip": "1", "addr": "x"}
+  {"street": "st", "zip": "2"}  ->  {"zip": "2", "addr": "st"}
+  {"lane": "ln", "zip": "3"}  ->  {"zip": "3", "addr": "ln"}
+  {"zip": "4"}  ->  {"zip": "4", "addr": "x"}
+nestedifs:
+  {"zip": "1"}  ->  {"zip": "1", "addr": "x"}
+  {"street": "st", "zip": "2"}  ->  {"zip": "2", "addr": "st"}
+  {"lane": "ln", "zip": "3"}  ->  {"zip": "3", "addr": "ln"}
+  {"zip": "4"}  ->  {"zip": "4", "addr": "x"}
+upperfirst:
+  {"zip": "1"}  ->  {"zip": "1", "addr": "x"}
+  {"street": "st", "zip": "2"}  ->  {"zip": "2", "addr": "st"}
+  {"lane": "ln", "zip": "3"}  ->  {"zip": "3", "addr": "ln stln"}
+  {"zip": "4"}  ->  {"zip": "4", "addr": "x"}
+lowerasked:
+  {"zip": "1"}  ->  {"zip": "1", "addr": "x"}
+  {"street": "st", "zip": "2"}  ->  {"zip": "2", "addr": "st"}
+  {"zip": "3"}  ->  {"zip": "3", "addr": "ln stl"}
+  {"zip": "4"}  ->  {"zip": "4", "addr": "x"}
+bynames:
+  {"zip": "1"}  ->  {"zip": "1", "addr": "x"}
+  {"mid": "md", "zip": "2"}  ->  {"zip": "2", "addr": "md"}
+  {"mid": "zd md", "zip": "3"}  ->  {"zip": "3", "addr": "zd"}
 list:
   {"name": "GS", "staff": [{"aName": "A1", "fullName": "Rob T"}, {"fullName": "Den T"}, {"fullName": "Di T"}]}  ->  {"legalName": "GS", "as": [{"name": "Rob T A1"}]}
 listbase:

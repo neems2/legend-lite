@@ -14,7 +14,10 @@ was read as (Checked, TwoChecked, MatchChecked, ListChecked), so a street read a
 (LowChecked); and nothing more for a class that is only asked (FlagsChecked). So it does where the query's filter
 or a rule of the class reads the value (FilterChecked, RuleChecked), of the objects a list holds whose own set asks
 (NestedChecked), and of an object in a table's JSON column (V). A set of a subclass reads what the subclass adds by a
-plain line too (PlainLines). The same over tables. Refused, by name: typeName (Named).
+plain line too (PlainLines). The same over tables. Refused, by name: typeName (Named). Where a record is asked or
+read as a class and as one under it (N: a Lane is a Street, a Zed is a Mid), its source shows every value that was
+read of it: what was read as the upper class and what was read as the lower (Nested, NestedIfs, UpperFirst,
+LowerAsked, ByNames). legend-engine's shows what was read as one of the two, the first by the classes' names.
 
 @@model J
 ###Pure
@@ -451,3 +454,71 @@ t::Flags.all()->graphFetchChecked(#{t::Flags{zip,isLoc,isRoad,isStreet}}#)->seri
 @@a
 [{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","isLoc":true,"isRoad":false,"isStreet":true}}]
 [{"defects":[],"source":{"defects":[],"value":{"zip":"3"}},"value":{"zip":"3","isLoc":true,"isRoad":true,"isStreet":false}}]
+
+@@model N
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Lane extends s::Street { lane: String[0..1]; }
+Class s::Mid extends s::Loc { mid: String[1]; }
+Class s::Zed extends s::Mid { zed: String[0..1]; }
+Class t::Nested { zip: String[1]; addr: String[0..1]; }
+Class t::NestedIfs { zip: String[1]; addr: String[0..1]; }
+Class t::UpperFirst { zip: String[1]; addr: String[0..1]; }
+Class t::LowerAsked { zip: String[1]; addr: String[0..1]; }
+Class t::ByNames { zip: String[1]; addr: String[0..1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::Nested: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([l: s::Lane[1]|$l.lane, s: s::Street[1]|$s.street, o: s::Loc[1]|'x']) }
+  *t::NestedIfs: Pure { ~src s::Loc zip: $src.zip, addr: if($src->instanceOf(s::Lane), |$src->cast(@s::Lane).lane, |if($src->instanceOf(s::Street), |$src->cast(@s::Street).street, |'x')) }
+  *t::UpperFirst: Pure { ~src s::Loc zip: $src.zip, addr: if($src->instanceOf(s::Street), |$src->cast(@s::Street).street + if($src->instanceOf(s::Lane), |$src->cast(@s::Lane).lane->toOne(), |''), |'x') }
+  *t::LowerAsked: Pure { ~src s::Loc zip: $src.zip, addr: if($src->instanceOf(s::Street), |$src->cast(@s::Street).street + if($src->instanceOf(s::Lane), |'l', |''), |'x') }
+  *t::ByNames: Pure { ~src s::Loc zip: $src.zip, addr: $src->match([z: s::Zed[1]|$z.zed, m: s::Mid[1]|$m.mid, o: s::Loc[1]|'x']) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Loc; url: 'data:application/json,[{"zip":"1","coord":"c1"},{"zip":"2","coord":"c2","street":"st","@type":"s::Street"},{"zip":"3","coord":"c3","street":"ln st","lane":"ln","@type":"s::Lane"},{"zip":"4","coord":"c4","mid":"md","@type":"s::Mid"},{"zip":"5","coord":"c5","mid":"zd md","zed":"zd","@type":"s::Zed"}]'; } }# ] ]; }
+@@q N NestedChecked t::RT
+t::Nested.all()->graphFetchChecked(#{t::Nested{zip,addr}}#)->serialize(#{t::Nested{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"coord\":\"c1\"}"},"value":{"zip":"1"}},"value":{"zip":"1","addr":"x"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"coord\":\"c2\",\"street\":\"st\",\"@type\":\"s::Street\"}"},"value":{"zip":"2","street":"st"}},"value":{"zip":"2","addr":"st"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"coord\":\"c3\",\"street\":\"ln st\",\"lane\":\"ln\",\"@type\":\"s::Lane\"}"},"value":{"zip":"3","lane":"ln","street":"ln st"}},"value":{"zip":"3","addr":"ln"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"zip\":\"4\",\"coord\":\"c4\",\"mid\":\"md\",\"@type\":\"s::Mid\"}"},"value":{"zip":"4"}},"value":{"zip":"4","addr":"x"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":5,"record":"{\"zip\":\"5\",\"coord\":\"c5\",\"mid\":\"zd md\",\"zed\":\"zd\",\"@type\":\"s::Zed\"}"},"value":{"zip":"5"}},"value":{"zip":"5","addr":"x"}}]
+@@q N NestedIfsChecked t::RT
+t::NestedIfs.all()->graphFetchChecked(#{t::NestedIfs{zip,addr}}#)->serialize(#{t::NestedIfs{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"coord\":\"c1\"}"},"value":{"zip":"1"}},"value":{"zip":"1","addr":"x"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"coord\":\"c2\",\"street\":\"st\",\"@type\":\"s::Street\"}"},"value":{"zip":"2","street":"st"}},"value":{"zip":"2","addr":"st"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"coord\":\"c3\",\"street\":\"ln st\",\"lane\":\"ln\",\"@type\":\"s::Lane\"}"},"value":{"zip":"3","lane":"ln","street":"ln st"}},"value":{"zip":"3","addr":"ln"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"zip\":\"4\",\"coord\":\"c4\",\"mid\":\"md\",\"@type\":\"s::Mid\"}"},"value":{"zip":"4"}},"value":{"zip":"4","addr":"x"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":5,"record":"{\"zip\":\"5\",\"coord\":\"c5\",\"mid\":\"zd md\",\"zed\":\"zd\",\"@type\":\"s::Zed\"}"},"value":{"zip":"5"}},"value":{"zip":"5","addr":"x"}}]
+@@q N UpperFirstChecked t::RT
+t::UpperFirst.all()->graphFetchChecked(#{t::UpperFirst{zip,addr}}#)->serialize(#{t::UpperFirst{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"coord\":\"c1\"}"},"value":{"zip":"1"}},"value":{"zip":"1","addr":"x"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"coord\":\"c2\",\"street\":\"st\",\"@type\":\"s::Street\"}"},"value":{"zip":"2","street":"st"}},"value":{"zip":"2","addr":"st"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"coord\":\"c3\",\"street\":\"ln st\",\"lane\":\"ln\",\"@type\":\"s::Lane\"}"},"value":{"zip":"3","lane":"ln","street":"ln st"}},"value":{"zip":"3","addr":"ln stln"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"zip\":\"4\",\"coord\":\"c4\",\"mid\":\"md\",\"@type\":\"s::Mid\"}"},"value":{"zip":"4"}},"value":{"zip":"4","addr":"x"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":5,"record":"{\"zip\":\"5\",\"coord\":\"c5\",\"mid\":\"zd md\",\"zed\":\"zd\",\"@type\":\"s::Zed\"}"},"value":{"zip":"5"}},"value":{"zip":"5","addr":"x"}}]
+@@q N LowerAskedChecked t::RT
+t::LowerAsked.all()->graphFetchChecked(#{t::LowerAsked{zip,addr}}#)->serialize(#{t::LowerAsked{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"coord\":\"c1\"}"},"value":{"zip":"1"}},"value":{"zip":"1","addr":"x"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"coord\":\"c2\",\"street\":\"st\",\"@type\":\"s::Street\"}"},"value":{"zip":"2","street":"st"}},"value":{"zip":"2","addr":"st"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"coord\":\"c3\",\"street\":\"ln st\",\"lane\":\"ln\",\"@type\":\"s::Lane\"}"},"value":{"zip":"3","street":"ln st"}},"value":{"zip":"3","addr":"ln stl"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"zip\":\"4\",\"coord\":\"c4\",\"mid\":\"md\",\"@type\":\"s::Mid\"}"},"value":{"zip":"4"}},"value":{"zip":"4","addr":"x"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":5,"record":"{\"zip\":\"5\",\"coord\":\"c5\",\"mid\":\"zd md\",\"zed\":\"zd\",\"@type\":\"s::Zed\"}"},"value":{"zip":"5"}},"value":{"zip":"5","addr":"x"}}]
+@@q N ByNamesChecked t::RT
+t::ByNames.all()->graphFetchChecked(#{t::ByNames{zip,addr}}#)->serialize(#{t::ByNames{zip,addr}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"coord\":\"c1\"}"},"value":{"zip":"1"}},"value":{"zip":"1","addr":"x"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"coord\":\"c2\",\"street\":\"st\",\"@type\":\"s::Street\"}"},"value":{"zip":"2"}},"value":{"zip":"2","addr":"x"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"zip\":\"3\",\"coord\":\"c3\",\"street\":\"ln st\",\"lane\":\"ln\",\"@type\":\"s::Lane\"}"},"value":{"zip":"3"}},"value":{"zip":"3","addr":"x"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"zip\":\"4\",\"coord\":\"c4\",\"mid\":\"md\",\"@type\":\"s::Mid\"}"},"value":{"zip":"4","mid":"md"}},"value":{"zip":"4","addr":"md"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":5,"record":"{\"zip\":\"5\",\"coord\":\"c5\",\"mid\":\"zd md\",\"zed\":\"zd\",\"@type\":\"s::Zed\"}"},"value":{"zip":"5","mid":"zd md","zed":"zd"}},"value":{"zip":"5","addr":"zd"}}]

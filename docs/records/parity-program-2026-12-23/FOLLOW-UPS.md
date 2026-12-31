@@ -521,10 +521,15 @@ The step's own list is in the plan ("Step 5"). Found with its first piece:
 - **A source's keys, in a checked fetch of a record read as a subclass,** are written the record's own class's first
   and the subclass's after (`{"zip":"2","street":"High St"}`), where legend-engine writes them by name
   (`{"street":"High St","zip":"2"}`). The same object; a comparison of JSON does not see it.
-- **A checked fetch whose mapping reads an object that a subclass holds** (`$src->cast(@Sub).lead.name`) is refused by
-  name: the source's tree would hold an object under a subclass's node, which the fetch does not write yet. One of
-  legend-engine's tests (`simpleSerializeOfOneObjectWithSubTypeWithNestedAssosiationChecked`), which also reads the
-  object through an association.
+- **An object that a subclass holds, read in a mapping's line** (`$src->cast(@Sub).lead.name`, or a `match` arm's
+  `$s.lead.name`) fails, checked or not, as `property 'lead' of class 's::Sub' is not mapped in mapping …`: a JSON
+  record gives a subclass's values and not yet its objects. It is lite's gap and reads as a fault of the mapping: to
+  be read, or refused by name, with the piece that reads a subclass's objects and lists. Two of legend-engine's tests
+  (one is `simpleSerializeOfOneObjectWithSubTypeWithNestedAssosiationChecked`, which also reads the object through an
+  association).
+- **A checked fetch of a record read as a class and as one under it** shows every value read, where legend-engine
+  shows what was read as one of the two classes, the first by their names (register row
+  `checked-source-of-nested-classes`: **waits for the user's word**).
 - **A checked fetch of a record read as two classes that one class is under both of** is refused by name: which of
   the two nodes such a record shows is not asked of legend-engine yet. No test of legend-engine's has it.
 - **Four of legend-engine's checked tests cannot be judged** (`rootLevel::sourceRoot::*_Checked`, `*_checked`): their
