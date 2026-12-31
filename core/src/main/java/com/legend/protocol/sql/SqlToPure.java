@@ -2306,6 +2306,9 @@ public final class SqlToPure {
                     "FROM"));
             case SqlAst.TableFunction f -> {
                 ValueSpecification relation = tableFunction(f);
+                if (relation instanceof com.legend.protocol.spec.DataProductAccessor read) {
+                    read.values().forEach(this::readsOfTheQuery);
+                }
                 List<OutCol> columns = new ArrayList<>();
                 sources.columns(relation, (name, type, nullable, storeType) -> columns.add(outCol(name, type,
                         nullable, storeType)));
@@ -2459,6 +2462,15 @@ public final class SqlToPure {
             vs = call("rename", vs, colSpec(via.get(k)), colSpec(to.get(changed.get(k))));
         }
         return new Rel(vs, cols);
+    }
+
+    /** Tells the sources of each variable of the enclosing query that {@code value}, written in the SQL text as Pure,
+     *  reads: one named as a lambda parameter of the translation would be hidden by it. */
+    private void readsOfTheQuery(ValueSpecification value) {
+        if (value instanceof com.legend.protocol.spec.Variable v) {
+            sources.variable(v.name(), (type, nullable, many) -> { });
+        }
+        value.children().forEach(this::readsOfTheQuery);
     }
 
     /** {@code tb('pkg::Database.schema.table')}: the table as {@code #>{pkg::Database.schema.table}#};
