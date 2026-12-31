@@ -559,10 +559,15 @@ class PlanGeneratedTest {
         }
     }
 
+    /** Three columns of the table, and the same three with two of them the other way round. */
+    private static final String SOME = "#>{gen::DB.T}#->project(~[ID: x|$x.ID, AGE: x|$x.AGE, NAME: x|$x.NAME])";
+    private static final String OTHERS = "#>{gen::DB.T}#->project(~[ID: x|$x.AGE, AGE: x|$x.ID, NAME: x|$x.NAME])";
+
     /**
-     * A table and then from two to six steps in any order: conditions, lists of columns, sorts, cuts, each different
-     * row once, joins. A step reads the columns the rows have by then, a table's own under the names the rows have
-     * them by and, now and then, one a step worked out.
+     * A table, or the rows of two queries put together (each one, or each different one once), and then from two to
+     * six steps in any order: conditions, lists of columns, sorts, cuts, each different row once, joins. A step reads
+     * the columns the rows have by then, a table's own under the names the rows have them by and, now and then, one a
+     * step worked out; a list names a column as the rows had it, or anew.
      */
     private String stepsQuery() {
         StringBuilder q = new StringBuilder("#>{gen::DB.T}#");
@@ -570,6 +575,17 @@ class PlanGeneratedTest {
         List<String> wholes = new ArrayList<>(List.of("ID", "AGE"));
         List<String> own = new ArrayList<>(COLUMNS);
         List<String> made = new ArrayList<>();
+        int begins = random.nextInt(10);
+        if (begins >= 8) {
+            q = new StringBuilder(SOME + "->concatenate(" + OTHERS + ")");
+            own = new ArrayList<>(List.of("ID", "AGE", "NAME"));
+        } else if (begins >= 6) {
+            q.append("->concatenate(#>{gen::DB.T}#").append(one(List.of("", "->filter(x|$x.AGE > 3)",
+                    "->sort(~ID->ascending())->limit(5)", "->concatenate(#>{gen::DB.T}#->limit(2))"))).append(")");
+        }
+        if (begins >= 6 && begins % 2 == 1) {
+            q.append("->distinct()");
+        }
         int joins = 0;
         int names = 0;
         for (int steps = 2 + random.nextInt(5); steps > 0; steps--) {
@@ -591,7 +607,7 @@ class PlanGeneratedTest {
                 List<String> renamed = new ArrayList<>();
                 List<String> picked = some(own);
                 for (String column : picked.subList(0, Math.min(picked.size(), 1 + random.nextInt(3)))) {
-                    String name = "k" + names++;
+                    String name = random.nextInt(3) == 0 && !column.startsWith("'") ? column : "k" + names++;
                     parts.add(name + ": x|$x." + column);
                     renamed.add(name);
                     if (wholes.contains(column)) {
@@ -638,9 +654,13 @@ class PlanGeneratedTest {
                 }
             } else if (kind == 11 && !wholes.isEmpty() && joins < 2) {
                 String prefix = "u" + joins++ + "_";
-                q.append("->join(").append(U.table()).append(", JoinKind.").append(one(List.of("LEFT", "INNER")))
+                List<Side> gives = new ArrayList<>();
+                String side = random.nextInt(3) == 0 ? sideRows(U, gives) : U.table();
+                q.append("->join(").append(side).append(", JoinKind.").append(one(List.of("LEFT", "INNER")))
                         .append(", {a, b|$a.").append(one(wholes)).append(" == $b.T_ID}, '").append(prefix).append("')");
-                own.addAll(U.under(prefix).all());
+                for (Side given : gives.isEmpty() ? List.of(U) : gives) {
+                    own.addAll(given.under(prefix).all());
+                }
             } else {
                 q.append("->limit(").append(1 + random.nextInt(20)).append(")");
             }

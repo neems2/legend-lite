@@ -235,6 +235,12 @@ final class Plan {
         /** The number of the column this row knows as {@code name}; -1 where it has none. */
         abstract int find(String name);
 
+        /** Whether the row has {@code name} as a column picked by name from rows that had it: one a step made, or
+         *  a table's own, is not. */
+        boolean picked(String name) {
+            return false;
+        }
+
         /** How many columns the row has. Only the rows of tables and joins are counted and listed. */
         int width() {
             throw new IllegalStateException("not the rows of a table or a join");
@@ -325,9 +331,20 @@ final class Plan {
         }
     }
 
-    /** The columns a project or a select gives, in its order. */
+    /** The columns a project or a select gives, in its order: {@code named} where they were picked by name from
+     *  rows that had them. */
     private static final class Listed extends Row {
         final LinkedHashMap<String, Integer> columns = new LinkedHashMap<>();
+        private final boolean named;
+
+        Listed(boolean named) {
+            this.named = named;
+        }
+
+        @Override
+        boolean picked(String name) {
+            return named && columns.containsKey(name);
+        }
 
         @Override
         int find(String name) {
@@ -374,6 +391,12 @@ final class Plan {
             Integer id = added.get(name);
             return id != null && id < made ? id : under.find(name);
         }
+
+        @Override
+        boolean picked(String name) {
+            Integer id = added.get(name);
+            return !(id != null && id < made) && under.picked(name);
+        }
     }
 
     /** The rows of a join: its left side's, then its right side's under the join's prefix. */
@@ -418,11 +441,11 @@ final class Plan {
     private final int reads;
     private final int[] answer;
     private final int whole;
-    private final boolean named;
+    private final BitSet picked;
     /** The rows' type as the last step that lists their columns gives it: what each column of the answer carries. */
     final ExprType type;
 
-    private Plan(Draft draft, ExprType type, int[] answer, int whole, boolean named) {
+    private Plan(Draft draft, ExprType type, int[] answer, int whole, BitSet picked) {
         this.steps = List.copyOf(draft.steps);
         this.names = Arrays.copyOf(draft.names, draft.columns);
         this.from = Arrays.copyOf(draft.from, draft.columns);
@@ -430,7 +453,7 @@ final class Plan {
         this.reads = draft.reads;
         this.answer = answer;
         this.whole = whole;
-        this.named = named;
+        this.picked = picked;
         this.type = type;
     }
 
@@ -474,9 +497,9 @@ final class Plan {
         return whole;
     }
 
-    /** Whether the answer's columns were picked by name from rows that had them, and not made by a step. */
-    boolean named() {
-        return named;
+    /** Whether the answer's column at {@code at} was picked by name from rows that had it, and not made by a step. */
+    boolean picked(int at) {
+        return picked.get(at);
     }
 
     // ------------------------------------------------------------------ the plan of a query
@@ -523,22 +546,26 @@ final class Plan {
         Draft draft = new Draft(lowerer, List.of());
         int next = over.size() - 1;
         Row row;
+        Held held = Held.NOTHING;
         if (source instanceof TypedConcatenate together) {
             // each different row of rows put together, whole, is how those rows are put together and no step after
             TypedDistinct once = next >= 0 && over.get(next) instanceof TypedDistinct d && Lowerer.wholeRow(d) ? d : null;
             row = draft.combine(together, once, draft.steps);
-            next -= once == null ? 0 : 1;
+            if (once != null) {
+                // the select of such rows lists each of their columns, where that of a table gives its star
+                held = Held.LISTED;
+                next--;
+            }
         } else {
             row = draft.read((TypedTableReference) source, draft.steps);
         }
-        Held held = Held.NOTHING;
         // a step that lists no columns gives the rows it was given: what a column carries is as its list said
         ExprType type = source.info();
         for (; next >= 0 && row != null; next--) {
             TypedSpec node = over.get(next);
             if (!held.holds(node)) {
                 // an extend over rows cut or made different has rules of its own, which are not the plan's yet
-                Plan made = node instanceof TypedExtend ? null : draft.finished(row, type, held.named);
+                Plan made = node instanceof TypedExtend ? null : draft.finished(row, type);
                 if (made == null) {
                     return null;
                 }
@@ -560,7 +587,7 @@ final class Plan {
                 type = lists(node) ? node.info() : type;
             }
         }
-        return row == null ? null : draft.finished(row, type, held.named);
+        return row == null ? null : draft.finished(row, type);
     }
 
     /** Whether {@code node} is a step that lists its rows' columns. */
@@ -605,15 +632,16 @@ final class Plan {
      * @param joined    a table is joined
      * @param heldSince a condition is on joined rows
      * @param listed    the columns are listed
-     * @param named     the last list picked its columns by name from rows that had them
      * @param distinct  each different row is given once
      * @param kept      only so many rows are kept
      * @param skipped   rows are skipped
      * @param order     the order the rows are in, its first key first; empty where they are in none
      */
-    record Held(boolean joined, boolean heldSince, boolean listed, boolean named, boolean distinct,
-            boolean kept, boolean skipped, List<TypedSort.TypedSortKey> order) {
-        static final Held NOTHING = new Held(false, false, false, false, false, false, false, List.of());
+    record Held(boolean joined, boolean heldSince, boolean listed, boolean distinct, boolean kept, boolean skipped,
+            List<TypedSort.TypedSortKey> order) {
+        static final Held NOTHING = new Held(false, false, false, false, false, false, List.of());
+        /** What a select holds that begins at rows whose columns it lists. */
+        static final Held LISTED = new Held(false, false, true, false, false, false, List.of());
 
         boolean holds(TypedSpec node) {
             boolean cut = kept || skipped;
@@ -638,18 +666,16 @@ final class Plan {
         /** What the select holds once {@code node} is its step too, {@code last} being the step it became. */
         Held after(TypedSpec node, Step last) {
             return switch (node) {
-                case TypedFilter f -> new Held(joined, joined, listed, named, distinct, kept, skipped, order);
-                case TypedJoin j -> new Held(true, heldSince, listed, named, distinct, kept, skipped, order);
-                case TypedSort sort -> new Held(joined, heldSince, listed, named, distinct, kept, skipped,
-                        ((Order) last).keys);
-                case TypedDistinct d -> d.columns().isEmpty()
-                        ? new Held(joined, heldSince, listed, named, true, kept, skipped, order)
-                        : new Held(joined, heldSince, true, true, true, kept, skipped, order);
-                case TypedSelect sel -> new Held(joined, heldSince, true, true, distinct, kept, skipped, order);
-                case TypedProject p -> new Held(joined, heldSince, true, false, distinct, kept, skipped, order);
-                case TypedExtend e -> new Held(joined, heldSince, true, false, distinct, kept, skipped, order);
+                case TypedFilter f -> new Held(joined, joined, listed, distinct, kept, skipped, order);
+                case TypedJoin j -> new Held(true, heldSince, listed, distinct, kept, skipped, order);
+                case TypedSort sort -> new Held(joined, heldSince, listed, distinct, kept, skipped, ((Order) last).keys);
+                case TypedDistinct d -> new Held(joined, heldSince, listed || !d.columns().isEmpty(), true, kept,
+                        skipped, order);
+                case TypedSelect sel -> new Held(joined, heldSince, true, distinct, kept, skipped, order);
+                case TypedProject p -> new Held(joined, heldSince, true, distinct, kept, skipped, order);
+                case TypedExtend e -> new Held(joined, heldSince, true, distinct, kept, skipped, order);
                 // a limit, a drop or a slice: the cut says what it keeps and what it skips
-                default -> new Held(joined, heldSince, listed, named, distinct, ((Cut) last).keep >= 0,
+                default -> new Held(joined, heldSince, listed, distinct, ((Cut) last).keep >= 0,
                         ((Cut) last).skip >= 0, order);
             };
         }
@@ -762,7 +788,7 @@ final class Plan {
                     return once;
                 }
                 case TypedProject p -> {
-                    Listed out = new Listed();
+                    Listed out = new Listed(false);
                     return compute(p.columns(), row, out.columns) ? out : null;
                 }
                 case TypedExtend e -> {
@@ -780,9 +806,9 @@ final class Plan {
             }
         }
 
-        /** The plan of the steps so far, giving {@code row} as rows of {@code type}, {@code named} where its columns
-         *  were last picked by name; null where a column of those is itself a row, or is none the row has. */
-        @com.legend.base.Nullable Plan finished(Row row, ExprType type, boolean named) {
+        /** The plan of the steps so far, giving {@code row} as rows of {@code type}; null where a column of those
+         *  is itself a row, or is none the row has. */
+        @com.legend.base.Nullable Plan finished(Row row, ExprType type) {
             Type.RelationType asked = Type.schemaView(type.type());
             if (asked == null || nests(asked)) {
                 return null;
@@ -798,13 +824,16 @@ final class Plan {
             int whole = passed instanceof TableRow t && t.leads(asked) ? t.declared.size() : 0;
             int[] answer = new int[asked.columns().size()];
             Arrays.fill(answer, 0, whole, -1);
+            BitSet picked = new BitSet(answer.length);
             for (int i = whole; i < answer.length; i++) {
-                answer[i] = row.find(asked.columns().get(i).name());
+                String name = asked.columns().get(i).name();
+                answer[i] = row.find(name);
                 if (answer[i] < 0) {
                     return null;
                 }
+                picked.set(i, row.picked(name));
             }
-            return new Plan(this, type, answer, whole, named);
+            return new Plan(this, type, answer, whole, picked);
         }
 
         /** The rows of {@code plan} as the table this plan's rows begin at. */
@@ -910,7 +939,7 @@ final class Plan {
 
         /** {@code row} narrowed to {@code columns}, in their order. */
         @com.legend.base.Nullable Row narrowed(List<String> columns, Row row) {
-            Listed out = new Listed();
+            Listed out = new Listed(true);
             for (String name : columns) {
                 int id = row.find(name);
                 if (id < 0) {

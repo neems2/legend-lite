@@ -222,15 +222,22 @@ final class PlanWriter {
         }
         List<OutputCol> asked = carried(plan.type);
         List<SqlSelect.Projection> columns = new ArrayList<>(answer.length - whole + 1);
-        if (whole > 0) {
+        if (whole > 0 && select.projections().isEmpty()) {
             columns.add(new SqlSelect.Projection(new SqlExpr.Star(rows[0].alias()), null, null));
+        } else if (whole > 0) {
+            // rows whose select lists their columns keep that list
+            if (select.projections().size() != whole) {
+                throw new IllegalStateException("a plan's rows list " + select.projections().size()
+                        + " columns, and are " + whole + " wide");
+            }
+            columns.addAll(select.projections());
         }
         for (int i = whole; i < answer.length; i++) {
             OutputCol c = asked.get(i);
             int id = answer[i];
             SqlExpr e = at(id);
             // a column picked by name keeps its own name unsaid; one a step read of a table is named by the step
-            boolean itself = plan.named() ? e instanceof SqlExpr.Column column && column.name().equals(c.name())
+            boolean itself = plan.picked(i) ? e instanceof SqlExpr.Column column && column.name().equals(c.name())
                     : plan.ofATable(id) && plan.nameOf(id).equals(c.name());
             columns.add(new SqlSelect.Projection(e, itself ? null : c.name(), c));
         }

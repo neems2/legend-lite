@@ -1230,11 +1230,9 @@ class UserFunctionIntegrationTest {
             assertEquals(1, result.rowCount(), "Only Bob(45)");
         }
 
-        @Test
-        @DisplayName("Typed Relation: a step inside the function is planned over the rows it was given")
-        void testTypedRelationParamStepsOverTheRowsGiven() {
-            // the functions declare one column, as a Number: the rows passed have more, and AGE_VAL as an Integer
-            String model = modelWith("""
+        /** Steps written in functions that declare one column, as a Number: the rows passed have more, and AGE_VAL
+         *  as an Integer. */
+        private static final String STEPS_IN_FUNCTIONS = """
                     function test::older(data: Relation<(AGE_VAL:Number)>[1]):Relation<(AGE_VAL:Number)>[1]
                     {
                         $data->filter(x|$x.AGE_VAL > 29)
@@ -1263,7 +1261,20 @@ class UserFunctionIntegrationTest {
                     {
                         $data->select(~[AGE_VAL])->sort(~AGE_VAL->ascending())
                     }
-                    """);
+                    function test::kept(data: Relation<(AGE_VAL:Number)>[1]):Relation<(AGE_VAL:Number)>[1]
+                    {
+                        $data->project(~[AGE_VAL: x|$x.AGE_VAL])
+                    }
+                    function test::picked(data: Relation<(AGE_VAL:Number)>[1]):Relation<(AGE_VAL:Number)>[1]
+                    {
+                        $data->select(~[AGE_VAL])
+                    }
+                    """;
+
+        @Test
+        @DisplayName("Typed Relation: a step inside the function is planned over the rows it was given")
+        void testTypedRelationParamStepsOverTheRowsGiven() {
+            String model = modelWith(STEPS_IN_FUNCTIONS);
             String table = "#>{store::PersonDatabase.T_PERSON}#";
             String listed = table + "->select(~[FIRST_NAME, AGE_VAL])";
             String cut = listed + "->limit(2)";
@@ -1280,6 +1291,44 @@ class UserFunctionIntegrationTest {
                 Lean.Result ofList = exec(model, "|test::" + f + "(" + listed + ")");
                 assertEquals(List.of("AGE_VAL"), ofList.columns().stream().map(Lean.Column::name).toList(), f);
                 assertEquals(rowsOf.get(f), ofList.rowCount(), f + " of listed columns");
+            }
+        }
+
+        @Test
+        @DisplayName("Typed Relation: made queries of steps in functions and around them are planned alike both ways")
+        void testTypedRelationParamMadeSteps() {
+            var model = com.legend.Compiler.compileModel(modelWith(STEPS_IN_FUNCTIONS));
+            java.util.Random random = new java.util.Random(20261231L);
+            String table = "#>{store::PersonDatabase.T_PERSON}#";
+            List<String> rows = List.of(table, table + "->select(~[FIRST_NAME, AGE_VAL])", table + "->limit(2)",
+                    table + "->join(" + table + ", JoinKind.LEFT, {a, b|$a.ID == $b.ID}, 'b_')",
+                    table + "->concatenate(" + table + ")", table + "->concatenate(" + table + ")->distinct()",
+                    table + "->project(~[AGE_VAL: x|$x.AGE_VAL, ID: x|$x.ID])");
+            // the functions that give rows of the one declared column, which a step after them may read
+            List<String> declared = List.of("older", "byAge", "firstTwo", "once", "kept", "picked");
+            List<String> any = List.of("twice", "again", "listed");
+            List<String> after = List.of("->select(~[AGE_VAL])", "->filter(x|$x.AGE_VAL > 29)",
+                    "->sort(~AGE_VAL->descending())", "->limit(2)", "->drop(1)", "->distinct()",
+                    "->distinct(~[AGE_VAL])", "->project(~[AGE_VAL: x|$x.AGE_VAL])");
+            for (int i = 0; i < 1500; i++) {
+                String query = rows.get(random.nextInt(rows.size()));
+                int names = 0;
+                for (int calls = 1 + random.nextInt(2); calls > 0; calls--) {
+                    query = "test::" + declared.get(random.nextInt(declared.size())) + "(" + query + ")";
+                    for (int steps = random.nextInt(3); steps > 0; steps--) {
+                        int step = random.nextInt(after.size() + 2);
+                        String n = String.valueOf(names++);
+                        query += step < after.size() ? after.get(step)
+                                : step == after.size() ? "->extend(~e" + n + ": x|$x.AGE_VAL->toOne() * 2)"
+                                : "->join(" + table + ", JoinKind.LEFT, {a, d|$a.AGE_VAL == $d.AGE_VAL}, 'd" + n + "_')";
+                    }
+                }
+                if (random.nextInt(4) == 0) {
+                    query = "test::" + any.get(random.nextInt(any.size())) + "(" + query + ")";
+                }
+                String made = "|" + query;
+                // a statement is written both ways in this lane, and one the two write differently is refused
+                assertDoesNotThrow(() -> com.legend.Compiler.query(model, made).plan("test::TestRuntime"), made);
             }
         }
 

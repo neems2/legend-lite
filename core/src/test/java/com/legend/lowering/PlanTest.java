@@ -16,6 +16,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -247,7 +249,7 @@ class PlanTest {
         assertEquals(List.of("F_NAME", "CITY", "c_C_NAME", "c_COUNTRY"),
                 side.projections().stream().map(SqlSelect.Projection::outputName).toList());
         SqlSelect all = written(PERSON + "->join(" + PLACED + ", JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME}, 'f_')");
-        assertEquals(java.util.Arrays.asList(null, "f_F_NAME", "f_CITY", "f_c_C_NAME", "f_c_COUNTRY"),
+        assertEquals(Arrays.asList(null, "f_F_NAME", "f_CITY", "f_c_C_NAME", "f_c_COUNTRY"),
                 all.projections().stream().map(SqlSelect.Projection::alias).toList());
         SqlExpr.Column country = assertInstanceOf(SqlExpr.Column.class, all.projections().get(4).expr());
         assertEquals("c_COUNTRY", country.name(), "read of the side by the name the side lists it under");
@@ -379,7 +381,7 @@ class PlanTest {
         assertTrue(whole.projections().stream().allMatch(p -> p.alias() == null && p.expr() instanceof SqlExpr.Column));
         SqlSelect made = written(PERSON + "->project(~[FIRM: x|$x.FIRM, firm: x|$x.FIRM])->distinct()");
         assertTrue(made.distinct());
-        assertEquals(java.util.Arrays.asList(null, "firm"),
+        assertEquals(Arrays.asList(null, "firm"),
                 made.projections().stream().map(SqlSelect.Projection::alias).toList());
     }
 
@@ -501,6 +503,44 @@ class PlanTest {
         assertNotNull(some);
         assertEquals(List.of(Plan.Combine.class, Plan.Distinct.class), steps(some));
         assertNull(((Plan.Combine) some.steps.get(0)).once);
+    }
+
+    @Test
+    @DisplayName("each different row of rows put together lists its columns: a column added to them is added to the "
+            + "list, and a join of them is of the list")
+    void eachDifferentRowListsItsColumns() {
+        String once = PERSON + "->concatenate(" + PERSON + ")->distinct()";
+        List<String> row = written(once).projections().stream().map(p -> p.out().name()).toList();
+        assertTrue(row.size() > 1 && row.contains("AGE"), row.toString());
+        SqlSelect added = written(once + "->extend(~older: x|$x.AGE + 1)");
+        List<String> names = new ArrayList<>(row);
+        names.add("older");
+        assertEquals(names, added.projections().stream().map(p -> p.out().name()).toList());
+        assertInstanceOf(SqlUnion.class, assertInstanceOf(SqlSource.Subselect.class, added.from()).inner());
+        // every row of rows put together is a table's row, and its star
+        SqlSelect every = written(PERSON + "->concatenate(" + PERSON + ")->extend(~older: x|$x.AGE + 1)");
+        assertInstanceOf(SqlExpr.Star.class, every.projections().get(0).expr());
+        assertEquals(2, every.projections().size());
+        // a join over a list is not the plan's yet
+        assertNull(planOf(once + EMPLOYED));
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(once + EMPLOYED))));
+    }
+
+    @Test
+    @DisplayName("a column picked by name stays unnamed under a column added after it, one a step made stays named")
+    void aColumnAddedKeepsHowTheOthersWereListed() {
+        SqlSelect picked = written(PERSON + "->project(~[NAME: x|$x.NAME, AGE: x|$x.AGE])->select(~[NAME])"
+                + "->extend(~same: x|$x.NAME)");
+        assertEquals(Arrays.asList(null, "same"),
+                picked.projections().stream().map(SqlSelect.Projection::alias).toList());
+        SqlSelect made = written(PERSON + "->project(~[NAME: x|$x.NAME, AGE: x|$x.AGE])->extend(~same: x|$x.NAME)");
+        assertEquals(List.of("NAME", "AGE", "same"),
+                made.projections().stream().map(SqlSelect.Projection::alias).toList());
+        // an extend's own column picked by name after it, then another added
+        SqlSelect both = written(PERSON + "->extend(~older: x|$x.AGE + 1)->select(~[NAME, older])"
+                + "->extend(~same: x|$x.NAME)");
+        assertEquals(Arrays.asList(null, "older", "same"),
+                both.projections().stream().map(SqlSelect.Projection::alias).toList());
     }
 
     @Test
