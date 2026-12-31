@@ -863,25 +863,32 @@ public final class Lowerer {
             cellGrids = cellGrids(body);   // before the lets are lowered (withQueryLets)
         }
         TypedSpec root = withQueryLets(body);
-        Plan plan = Plan.of(this, root);
+        // a relation read more than once, written once (SharedRelations; J23): the statement's own names are its
+        // query lets and plan parameters, which its head reads as every part of it does
+        boolean shares = sharing == null && shareRelations;
+        Set<TypedSpec> shared = shares ? SharedRelations.of(root, new HashSet<>(letBindings.keySet())) : Set.of();
+        // a statement that shares a relation is the fold rules' to write, and no plan is made of it: the relation
+        // is one node however often it is read, and a plan of each read is a plan of the node again
+        Plan plan = shared.isEmpty() ? Plan.of(this, root) : null;
         if (plan == null || !BothRoads.COMPARED) {
-            return statement(root, plan);
+            return statement(root, plan, shares, shared);
         }
         Names start = names();
-        SqlQuery planned = statement(root, plan);
+        SqlQuery planned = statement(root, plan, shares, shared);
         Names end = names();
         back(start);
-        BothRoads.same(planned, statement(root, null), end.equals(names()));
+        BothRoads.same(planned, statement(root, null, shares, shared), end.equals(names()));
         return planned;
     }
 
     /** {@code root} as its statement, tidied by the passes over a whole statement: its rows written from
-     *  {@code plan}, or by the fold rules where it has none. */
-    private SqlQuery statement(TypedSpec root, @com.legend.base.Nullable Plan plan) {
+     *  {@code plan}, or by the fold rules where it has none. Where the statement {@code shares}, {@code shared} are
+     *  the relations it reads more than once. */
+    private SqlQuery statement(TypedSpec root, @com.legend.base.Nullable Plan plan, boolean shares,
+            Set<TypedSpec> shared) {
         SqlQuery q;
-        if (sharing == null && shareRelations) {
-            // a relation read more than once, written once (SharedRelations; J23)
-            q = sharedLower(root, plan);
+        if (shares) {
+            q = sharedLower(root, plan, shared);
         } else {
             q = lower(root, plan);
         }
@@ -896,15 +903,14 @@ public final class Lowerer {
                 this::nextAlias);
     }
 
-    /** {@code root} lowered with each relation it reads more than once written once (SharedRelations): the statement's
-     *  own names are its query lets and plan parameters, which its head reads as every part of it does. */
-    private SqlQuery sharedLower(TypedSpec root, @com.legend.base.Nullable Plan plan) {
-        SharedRelations.Frame frame =
-                new SharedRelations.Frame(SharedRelations.of(root, new java.util.HashSet<>(letBindings.keySet())));
+    /** {@code root} lowered with each of {@code shared}, the relations it reads more than once, written once
+     *  (SharedRelations). */
+    private SqlQuery sharedLower(TypedSpec root, @com.legend.base.Nullable Plan plan, Set<TypedSpec> shared) {
+        SharedRelations.Frame frame = new SharedRelations.Frame(shared);
         sharing = frame;
         try {
-            // first: the reads write the expressions; a statement that shares a relation is the fold rules' to write
-            SqlQuery reads = lower(root, frame.nodes.isEmpty() ? plan : null);
+            // first: the reads write the expressions
+            SqlQuery reads = lower(root, plan);
             return SqlWith.prepend(List.copyOf(frame.written), reads);
         } finally {
             sharing = null;
@@ -1191,7 +1197,7 @@ public final class Lowerer {
         // lowers through the relation pipeline; a COLLECTION-shaped root
         // filters empty cells at egress (Fold#collectionRootEgress).
         if (Type.schemaView(spec.info().type()) instanceof Type.RelationType rrt) {
-            SqlQuery rows = Fold.collectionRootEgress(plan != null ? PlanWriter.write(this, plan, spec.info())
+            SqlQuery rows = Fold.collectionRootEgress(plan != null ? PlanWriter.write(this, plan)
                     : relation(spec), rrt, Stamps.isMany(spec), this::nextAlias);
             // the toOne() of a table's rows at the statement's ROOT: the database checks it is exactly one row; a toOne
             // nested in a pipeline keeps upstream's look-through

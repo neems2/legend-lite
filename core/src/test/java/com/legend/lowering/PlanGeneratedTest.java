@@ -44,6 +44,7 @@ class PlanGeneratedTest {
     private static final int JOINS = 2000;
     private static final int ORDERS = 2000;
     private static final int UNIONS = 2000;
+    private static final int STEPS = 3000;
 
     private final Random random = new Random(20261230L);
 
@@ -556,6 +557,147 @@ class PlanGeneratedTest {
                 fail("union " + i + ": " + query + "\n" + e.getMessage(), e);
             }
         }
+    }
+
+    /** Three columns of the table, and the same three with two of them the other way round. */
+    private static final String SOME = "#>{gen::DB.T}#->project(~[ID: x|$x.ID, AGE: x|$x.AGE, NAME: x|$x.NAME])";
+    private static final String OTHERS = "#>{gen::DB.T}#->project(~[ID: x|$x.AGE, AGE: x|$x.ID, NAME: x|$x.NAME])";
+
+    /**
+     * A table, or the rows of two queries put together (each one, or each different one once), and then from two to
+     * six steps in any order: conditions, lists of columns, sorts, cuts, each different row once, joins. A step reads
+     * the columns the rows have by then, a table's own under the names the rows have them by and, now and then, one a
+     * step worked out; a list names a column as the rows had it, or anew.
+     */
+    private String stepsQuery() {
+        StringBuilder q = new StringBuilder("#>{gen::DB.T}#");
+        // whole numbers that are never absent, a table's own columns, and the columns a step worked out
+        List<String> wholes = new ArrayList<>(List.of("ID", "AGE"));
+        List<String> own = new ArrayList<>(COLUMNS);
+        List<String> made = new ArrayList<>();
+        int begins = random.nextInt(10);
+        if (begins >= 8) {
+            q = new StringBuilder(SOME + "->concatenate(" + OTHERS + ")");
+            own = new ArrayList<>(List.of("ID", "AGE", "NAME"));
+        } else if (begins >= 6) {
+            q.append("->concatenate(#>{gen::DB.T}#").append(one(List.of("", "->filter(x|$x.AGE > 3)",
+                    "->sort(~ID->ascending())->limit(5)", "->concatenate(#>{gen::DB.T}#->limit(2))"))).append(")");
+        }
+        if (begins >= 6 && begins % 2 == 1) {
+            q.append("->distinct()");
+        }
+        int joins = 0;
+        int names = 0;
+        for (int steps = 2 + random.nextInt(5); steps > 0; steps--) {
+            List<String> all = new ArrayList<>(own);
+            all.addAll(made);
+            int kind = random.nextInt(13);
+            if (kind <= 1 && !wholes.isEmpty()) {
+                String read = !made.isEmpty() && random.nextInt(4) == 0 ? one(made) : one(wholes);
+                q.append("->filter(x|$x.").append(read).append(" > ").append(random.nextInt(50)).append(")");
+            } else if (kind == 2) {
+                List<String> kept = some(all);
+                q.append("->select(~[").append(String.join(", ", kept)).append("])");
+                wholes.retainAll(kept);
+                own.retainAll(kept);
+                made.retainAll(kept);
+            } else if (kind == 3 && !own.isEmpty()) {
+                List<String> parts = new ArrayList<>();
+                List<String> renamedWholes = new ArrayList<>();
+                List<String> renamed = new ArrayList<>();
+                List<String> picked = some(own);
+                for (String column : picked.subList(0, Math.min(picked.size(), 1 + random.nextInt(3)))) {
+                    String name = random.nextInt(3) == 0 && !column.startsWith("'") ? column : "k" + names++;
+                    parts.add(name + ": x|$x." + column);
+                    renamed.add(name);
+                    if (wholes.contains(column)) {
+                        renamedWholes.add(name);
+                    }
+                }
+                List<String> worked = new ArrayList<>();
+                if (!wholes.isEmpty() && random.nextBoolean()) {
+                    String name = "c" + names++;
+                    parts.add(name + ": x|$x." + one(wholes) + " + " + random.nextInt(9));
+                    worked.add(name);
+                }
+                q.append("->project(~[").append(String.join(", ", parts)).append("])");
+                wholes = renamedWholes;
+                own = renamed;
+                made = worked;
+            } else if (kind == 4 && !wholes.isEmpty()) {
+                String name = "e" + names++;
+                q.append("->extend(~").append(name).append(": x|$x.").append(one(wholes)).append(" * 2)");
+                made.add(name);
+            } else if (kind <= 6) {
+                List<String> by = some(random.nextInt(5) == 0 || own.isEmpty() ? all : own);
+                by = by.subList(0, Math.min(by.size(), 1 + random.nextInt(2)));
+                List<String> sorts = by.stream()
+                        .map(k -> "~" + k + (random.nextBoolean() ? "->ascending()" : "->descending()")).toList();
+                q.append("->sort(").append(sorts.size() == 1 ? sorts.get(0) : "[" + String.join(", ", sorts) + "]")
+                        .append(")");
+            } else if (kind == 7) {
+                q.append("->limit(").append(1 + random.nextInt(20)).append(")");
+            } else if (kind == 8) {
+                q.append("->drop(").append(random.nextInt(20)).append(")");
+            } else if (kind == 9) {
+                int start = random.nextInt(3) == 0 ? 0 : random.nextInt(9);
+                q.append("->slice(").append(start).append(", ").append(start + 1 + random.nextInt(9)).append(")");
+            } else if (kind == 10) {
+                if (random.nextBoolean()) {
+                    q.append("->distinct()");
+                } else {
+                    List<String> kept = some(all);
+                    q.append("->distinct(~[").append(String.join(", ", kept)).append("])");
+                    wholes.retainAll(kept);
+                    own.retainAll(kept);
+                    made.retainAll(kept);
+                }
+            } else if (kind == 11 && !wholes.isEmpty() && joins < 2) {
+                String prefix = "u" + joins++ + "_";
+                List<Side> gives = new ArrayList<>();
+                String side = random.nextInt(3) == 0 ? sideRows(U, gives) : U.table();
+                q.append("->join(").append(side).append(", JoinKind.").append(one(List.of("LEFT", "INNER")))
+                        .append(", {a, b|$a.").append(one(wholes)).append(" == $b.T_ID}, '").append(prefix).append("')");
+                for (Side given : gives.isEmpty() ? List.of(U) : gives) {
+                    own.addAll(given.under(prefix).all());
+                }
+            } else {
+                q.append("->limit(").append(1 + random.nextInt(20)).append(")");
+            }
+        }
+        return q.toString();
+    }
+
+    @Test
+    @DisplayName("three thousand made queries of steps in any order: each compiles, most are a plan, many of those a "
+            + "plan of several selects, and a plan's statement is the fold rules' statement")
+    void madeStepsAreWrittenAlike() {
+        assertTrue(BothRoads.COMPARED, "-Dlegend.plan.bothroads=true is every test lane's (tools/junit/defs.bzl)");
+        ModelContext model = Compiler.compileModel(MODEL);
+        int planned = 0;
+        int several = 0;
+        for (int i = 0; i < STEPS; i++) {
+            String query = stepsQuery();
+            TypedSpec typed;
+            try {
+                typed = Compiler.query(model, query).expression();
+            } catch (RuntimeException e) {
+                fail("steps " + i + " do not compile: " + query + "\n" + e.getMessage(), e);
+                return;
+            }
+            Plan plan = Plan.of(lowerer(), typed);
+            if (plan != null) {
+                planned++;
+                several += plan.steps.get(0) instanceof Plan.Rows ? 1 : 0;
+            }
+            try {
+                lowerer().lower(List.of(typed));
+            } catch (RuntimeException e) {
+                fail("steps " + i + ": " + query + "\n" + e.getMessage(), e);
+            }
+        }
+        assertTrue(planned > STEPS * 3 / 4, planned + " of " + STEPS + " are plans");
+        assertTrue(several > STEPS / 2, several + " of " + STEPS + " are plans of several selects");
     }
 
     @Test
