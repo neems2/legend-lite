@@ -1997,10 +1997,13 @@ final class Substitution {
                 // ->map(b|1)->sum() collapsed to the constant) — reducer
                 // aggregation registers via the demand scan; reaching here
                 // means the scan missed it, which stays a loud wall.
+                // (a list value's map is never inlined: it is worked out
+                // in place, and the reducer is a function of that list)
                 if (CorrelatedSubselects.isAggregate(c)
                         && !c.args().isEmpty()
                         && c.args().get(0) instanceof TypedMap rm
                         && !Type.isRelation(rm.source().info().type())
+                        && !listValueMap(rm)
                         && pathOf(rm.mapper().body().get(0),
                                 rm.mapper().parameters().get(0)) == null) {
                     throw new NotImplementedException(
