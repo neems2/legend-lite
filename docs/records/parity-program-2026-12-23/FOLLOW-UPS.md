@@ -539,6 +539,36 @@ plain value of it and of what it holds, an item of a list that the item holds in
   What legend-engine's reader answers past the end is not asked of it yet.
 - **H2** writes no list of a JSON column yet: every question of this piece is its known limit (`lanes/h2.txt`).
 
+### What is left of a join through a list (`explodeSemiStructured`, step 2d's fourth piece)
+
+Built (`docs/designs/2026-12-31-a-join-through-a-list.md`): a store's join whose condition explodes a list that a
+JSON column holds, taken by a class's line, a value's line, a chain and a filter, over tables and views. What is left:
+
+- **A filtered and an unfiltered read of the property in one projection** (`$x.orders->filter(...).id` beside
+  `$x.orders.id`): lite reads both from one row of the join, legend-engine multiplies them (one of its tests,
+  `explode::testFilterOnExplodedPropertyFilteringInsideProject`). It is how lite reads any chained join where one
+  read is filtered and one is not (`OccurrenceBundling`: a mixed group shares the hop); what legend-engine answers
+  for a plain chain there is not asked of it yet.
+- **A class read through the join joins the far table twice**: once inside the pairing, once to its set by its key.
+  Lean would be a navigation that lands on the set's rows paired with another relation, which every reader of a
+  navigation in the resolver would have to learn.
+- **Refused, by name:** the join in an association's mapping, to a class of several routes, to a class read through
+  a view that renames its table's columns, from a set that groups, between a table and itself; a condition that
+  explodes two lists side by side (legend-engine refuses that too); a table with no primary key where the hop needs
+  one; the function anywhere but a join's condition.
+- **`parseJson` in a `Binding` line through a join** (`join::testJoinOnSemiStructuredPropertyWithQPFilter`): the
+  line is not read as a mapped property.
+- **A list declared `[1..*]` that is empty** raises in lite, as Pure does; legend-engine's SQL answers nothing
+  (`explode::testComplexProjectFlattenedAndExplodedPropertiesInProject`). One more of the family the user is to rule.
+- **`nested::testNestedExplode`** answers the right rows; its expected text writes `null` where every other test
+  writes an empty cell. The edge's.
+- **H2** places no `UNNEST` in a `FROM` yet: every question of the piece is its known limit (`lanes/h2.txt`).
+
+**Found on the way, a wrong answer on `main` for a plain join:** a to-many join read by a value's line
+(`account: @Block_Order | Blocks.ACCOUNT`) and by a class's line (`block: @Block_Order`) in one projection answers
+their product, where legend-engine reads both from one row of the join. An exploded join does not have it (the two
+share the hop). The cure for a plain join is the same sharing.
+
 ### What is left of subtypes (step 5)
 
 The step's own list is in the plan ("Step 5"). Found with its first piece:

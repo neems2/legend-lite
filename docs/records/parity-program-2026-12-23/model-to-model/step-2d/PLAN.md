@@ -126,6 +126,28 @@ no list of a document yet (floor lines).
 | 2 | an item of a list read of each object of another list | `FOLLOW-UPS.md` |
 | 16 | one of a kind: four right in their rows and judged wrong (a blank line of the text), three filtered lists whose rows with no match legend-engine's text writes otherwise, two unions over a column, two `array_size` over values with a null, `array_first`, `parseJson`, an enumeration written as its name, one property not mapped, one union flattened behind an association | `FOLLOW-UPS.md`, after the big pieces |
 
+## What is built: the fourth piece (2026-12-31)
+
+**A join through a list** (`explodeSemiStructured` in a store's join). The design, with what it means and what was
+tried first: `docs/designs/2026-12-31-a-join-through-a-list.md`.
+
+| | |
+|---|---|
+| The join | `ExplodedJoin`: the rows of the table that holds the list, exploded (`lateral` and `flatten`, one a nested list), and the join's condition read over them. |
+| A hop | `JoinChainEmission.walkChain`: to the holding table, the exploded rows by the condition; from it, the other table's rows paired with the exploded rows, by the holding table's key. |
+| A class through it | That hop, shared with a value read through the join, then a step to the class's set by the key of the table landed on. |
+| The resolver | `Pipelines.wholes`: what a slot lands on may be made of whole relations, each walked in its own scope as a framed view is. |
+| Refused, by name | See the design's table. |
+
+**Measured.** Legend-engine's JSON column tests: 91 -> **104 of 156**, none lost that passed before the piece; its
+model to model tests unchanged (89 of 231). 20,000 blocks against 20,000 orders: 5 seconds (the first form, an
+`exists` over the list in the join's condition: 322). The piece's own questions: `worked-answers/exploded-joins.txt`
+(21), the same on DuckDB and SQLite; H2's dialect places no `UNNEST` in a `FROM` yet (floor lines).
+
+**What stops the 52 left:** the table above without its first row, and of that row's 17 the 4 that
+`FOLLOW-UPS.md` names (a filtered and an unfiltered read in one projection; the expected text's `null`; an empty
+`[1..*]` list, which joins the 22 of the second row; `parseJson` in a line through a join).
+
 ## The trial: a query's own read takes the reader that a mapping's line takes
 
 Step 2c's reader (`SourceQueries.asHeld`, its column arm) is asked only of a mapping's lines. `trial.patch` (four edits in `SourceQueries`, 57
