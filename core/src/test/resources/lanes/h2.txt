@@ -1086,3 +1086,11 @@ WorkedAnswersTest#answers[#3946]	measured 2026-12-30 (a new test): mapped-checke
 WorkedAnswersTest#answers[#3947]	measured 2026-12-30 (a new test): mapped-checked: listruleC/q answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
 BindingMappingIntegrationTest#readsItsLists	measured 2026-12-29 (a new test): a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 BindingMappingIntegrationTest#aPropertyDeclaredAgainIsTheSubclasss	measured 2026-12-29 (it answers on DuckDB, where it was refused): a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+WorkedAnswersTest#answers[#3982]	measured 2026-12-30 (a new test): sides-in-order: d/rule answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+WorkedAnswersTest#answers[#3983]	measured 2026-12-30 (a new test): sides-in-order: d/list_map answers !! DialectCapability: UNNEST reached a dialect without an unnest placement
+WorkedAnswersTest#answers[#3985]	measured 2026-12-30 (a new test): sides-in-order: d/list_exists answers !! DialectCapability: collection exists reached a dialect without a list-predicate encodin
+WorkedAnswersTest#answers[#3987]	measured 2026-12-30 (a new test): sides-in-order: d/group_count answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+WorkedAnswersTest#answers[#3989]	measured 2026-12-30 (a new test, main's own on H2 too): sides-in-order: d/key_filter_or answers !! DataError: Column "t0.AGE" must be in the GROUP BY list
+WorkedAnswersTest#answers[#3990]	measured 2026-12-30 (a new test, main's own on H2 too): sides-in-order: d/key_filter_and answers !! DataError: Column "t0.AGE" must be in the GROUP BY list
+WorkedAnswersTest#answers[#3991]	measured 2026-12-30 (a new test, main's own on H2 too): sides-in-order: d/key_if answers !! DataError: Column "t0.AGE" must be in the GROUP BY list
+WorkedAnswersTest#answers[#3992]	measured 2026-12-30 (a new test, main's own on H2 too): sides-in-order: d/key_of_classes answers !! DataError: Column "t0.AGE" must be in the GROUP BY list
