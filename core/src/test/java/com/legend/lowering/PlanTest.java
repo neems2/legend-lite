@@ -282,9 +282,6 @@ class PlanTest {
         // a join that keeps the right side's unmatched rows
         PERSON + "->join(" + FIRM + ", JoinKind.RIGHT, {p, f|$p.FIRM == $f.F_NAME}, 'f_')",
         PERSON + "->join(" + FIRM + ", JoinKind.FULL, {p, f|$p.FIRM == $f.F_NAME}, 'f_')",
-        // a condition between two joins makes the first a table of its own
-        PERSON + EMPLOYED + "->filter(x|$x.f_CITY == 'Oslo')"
-                + "->join(" + CITY + ", JoinKind.LEFT, {x, c|$x.f_CITY == $c.C_NAME}, 'c_')",
         // a side that is more than tables and conditions
         PERSON + "->join(" + FIRM + "->select(~[F_NAME]), JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME}, 'f_')",
         PERSON + "->join(" + FIRM + "->distinct(), JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME}, 'f_')",
@@ -387,27 +384,19 @@ class PlanTest {
     }
 
     @ParameterizedTest
-    @DisplayName("a step after a select's last parts, or a last part the plan does not have yet, is left to the fold "
-            + "rules")
+    @DisplayName("a last part the plan does not have yet is left to the fold rules")
     @ValueSource(strings = {
-        // a list of columns or a condition over rows in an order or cut
-        PERSON + "->sort(~AGE->ascending())->project(~[name: x|$x.NAME])",
-        PERSON + "->sort(~AGE->ascending())->filter(x|$x.AGE > 30)",
-        PERSON + "->limit(2)->filter(x|$x.AGE > 30)",
-        PERSON + "->limit(2)->select(~[NAME])",
-        // rows cut, then ordered or cut again
-        PERSON + "->limit(5)->sort(~AGE->ascending())",
-        PERSON + "->limit(5)->limit(2)",
-        PERSON + "->limit(5)->drop(2)",
-        PERSON + "->slice(1, 5)->limit(2)",
-        // an order over an order, and each different row of rows in an order
-        PERSON + "->sort(~AGE->ascending())->sort(~NAME->ascending())",
+        // each different row, by its columns' names, of rows in an order
         PERSON + "->sort(~AGE->ascending())->distinct()",
+        PERSON + "->sort(~AGE->ascending())->distinct(~[NAME])",
         // a key that is worked out
         PERSON + "->project(~[name: x|$x.NAME, older: x|$x.AGE + 1])->sort(~older->ascending())",
         PERSON + "->extend(~older: x|$x.AGE + 1)->sort(~older->ascending())",
         // a count that is worked out
         PERSON + "->limit(1 + 1)",
+        // new columns beside rows cut or made different
+        PERSON + "->limit(2)->extend(~older: x|$x.AGE + 1)",
+        PERSON + "->distinct()->extend(~older: x|$x.AGE + 1)",
     })
     void lastPartsLeftToTheFolds(String query) {
         assertNull(planOf(query), query);
@@ -533,14 +522,10 @@ class PlanTest {
             + "are left to the fold rules")
     @ValueSource(strings = {
         // one of the queries is no plan
-        FIRMS + "->concatenate(" + CITIES + "->filter(x|$x.name == 'Oslo'))",
-        FIRMS + "->concatenate(" + CITIES + "->limit(3)->sort(~name->ascending()))",
-        PERSON + "->join(" + FIRMS + "->concatenate(" + CITIES + "->filter(x|$x.name == 'Oslo'))"
+        FIRMS + "->concatenate(" + CITY + "->project(~[name: c|$c.C_NAME, place: c|$c.C_NAME->toUpper()])"
+                + "->filter(x|$x.place == 'OSLO'))",
+        PERSON + "->join(" + FIRMS + "->concatenate(" + CITIES + "->groupBy(~place, ~name: x|$x.name: y|$y->max()))"
                 + ", JoinKind.LEFT, {p, x|$p.FIRM == $x.name}, 'x_')",
-        // a step after a last part
-        PLACES + "->distinct()->select(~[name])",
-        PLACES + "->distinct()->filter(x|$x.name == 'Oslo')",
-        PLACES + "->limit(3)->filter(x|$x.name == 'Oslo')",
         // a group
         PLACES + "->groupBy(~place, ~n: x|$x.name: y|$y->count())",
     })
@@ -552,10 +537,12 @@ class PlanTest {
     @ParameterizedTest
     @DisplayName("a query with a step the plan does not have yet is left to the fold rules")
     @ValueSource(strings = {
-        // a step over a list of columns
-        PERSON + "->project(~[name: x|$x.NAME])->filter(x|$x.name == 'Ann')",
+        // a value that reads a column worked out in the same select
+        PERSON + "->project(~[name: x|$x.NAME->toUpper()])->filter(x|$x.name == 'ANN')",
         PERSON + "->extend(~older: x|$x.AGE + 1)->extend(~oldest: x|$x.older + 1)",
-        PERSON + "->select(~[NAME, AGE])->select(~[NAME])",
+        PERSON + "->project(~[older: x|$x.AGE + 1])->project(~[oldest: x|$x.older + 1])",
+        // a join over a list of columns
+        PERSON + "->select(~[NAME, FIRM])" + EMPLOYED,
         // steps of other kinds
         PERSON + "->groupBy(~FIRM, ~n: x|$x.AGE: y|$y->sum())",
         // a table query inside a value
@@ -564,6 +551,184 @@ class PlanTest {
     void leftToTheFolds(String query) {
         assertNull(planOf(query), query);
         assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    /** How many selects {@code plan} is: itself, and each plan its rows begin at the rows of. */
+    private static int selects(Plan plan) {
+        return plan.steps.get(0) instanceof Plan.Rows under ? 1 + selects(under.plan) : 1;
+    }
+
+    @ParameterizedTest
+    @DisplayName("a step the select of the steps under it holds is that select's: the query is one select")
+    @ValueSource(strings = {
+        // a condition on rows in an order, or on listed columns
+        PERSON + "->sort(~AGE->ascending())->filter(x|$x.AGE > 30)",
+        PERSON + "->project(~[name: x|$x.NAME, age: x|$x.AGE])->filter(x|$x.age > 30)",
+        PERSON + "->select(~[NAME, AGE])->filter(x|$x.AGE > 30)->filter(x|$x.NAME != 'Ann')",
+        // a list of columns over rows in an order, or over a list
+        PERSON + "->sort(~AGE->ascending())->project(~[name: x|$x.NAME])",
+        PERSON + "->sort(~AGE->ascending())->select(~[NAME, AGE])",
+        PERSON + "->select(~[NAME, AGE])->select(~[NAME])",
+        PERSON + "->project(~[name: x|$x.NAME, age: x|$x.AGE])->select(~[age])",
+        PERSON + "->project(~[name: x|$x.NAME, age: x|$x.AGE])->project(~[n: x|$x.name, older: x|$x.age + 1])",
+        PERSON + "->select(~[NAME, AGE])->extend(~older: x|$x.AGE + 1)",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->select(~[NAME, older])",
+        // extends one after another, a later one reading a table's column or an earlier one's rename of it
+        PERSON + "->extend(~older: x|$x.AGE + 1)->extend(~younger: x|$x.AGE - 1)->extend(~same: x|$x.AGE)"
+                + "->extend(~again: x|$x.same + 1)",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->filter(x|$x.AGE > 30)->extend(~younger: x|$x.AGE - 1)",
+        // rows skipped and then cut, an order after each different row, a join after a condition
+        PERSON + "->drop(2)->limit(3)",
+        PERSON + "->distinct()->sort(~AGE->ascending())",
+        PERSON + "->filter(x|$x.AGE > 30)" + EMPLOYED + "->filter(x|$x.f_CITY == 'Oslo')",
+        // each different row of rows put together is how they are put together, and a step over them is their select's
+        PLACES + "->distinct()->select(~[name])",
+        PLACES + "->distinct()->filter(x|$x.name == 'Oslo')",
+        PERSON + EMPLOYED + "->distinct()->sort(~f_CITY->ascending())->limit(3)",
+    })
+    void aStepItsSelectHolds(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertEquals(1, selects(plan), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a step the select of the steps under it does not hold begins a plan over theirs: two selects")
+    @ValueSource(strings = {
+        // a condition on rows cut, or made different
+        PERSON + "->limit(2)->filter(x|$x.AGE > 30)",
+        PERSON + "->drop(2)->filter(x|$x.AGE > 30)",
+        PERSON + "->slice(1, 5)->filter(x|$x.AGE > 30)",
+        PERSON + "->distinct()->filter(x|$x.AGE > 30)",
+        // a join over rows cut, made different or in an order, and over a condition on joined rows
+        PERSON + "->limit(2)" + EMPLOYED,
+        PERSON + "->drop(2)" + EMPLOYED,
+        PERSON + "->distinct()" + EMPLOYED,
+        PERSON + "->sort(~AGE->ascending())" + EMPLOYED,
+        PERSON + EMPLOYED + "->filter(x|$x.f_CITY == 'Oslo')"
+                + "->join(" + CITY + ", JoinKind.LEFT, {x, c|$x.f_CITY == $c.C_NAME}, 'c_')",
+        // an order over rows in an order, or cut
+        PERSON + "->sort(~AGE->ascending())->sort(~NAME->ascending())",
+        PERSON + "->limit(5)->sort(~AGE->ascending())",
+        PERSON + "->drop(5)->sort(~AGE->ascending())",
+        // a cut of rows cut, and rows skipped after any cut
+        PERSON + "->limit(5)->limit(2)",
+        PERSON + "->slice(1, 5)->limit(2)",
+        PERSON + "->limit(5)->drop(2)",
+        PERSON + "->drop(5)->drop(2)",
+        PERSON + "->limit(5)->slice(1, 3)",
+        PERSON + "->drop(5)->slice(1, 3)",
+        // each different row of rows in an order, or cut
+        PERSON + "->limit(5)->distinct()",
+        PERSON + "->project(~[name: x|$x.NAME])->limit(5)->distinct(~[name])",
+        PERSON + "->distinct(~[FIRM, NAME])->distinct(~[FIRM])",
+        // a list of columns over rows cut, or made different
+        PERSON + "->limit(2)->select(~[NAME])",
+        PERSON + "->limit(2)->project(~[name: x|$x.NAME, older: x|$x.AGE + 1])",
+        PERSON + "->distinct()->select(~[NAME])",
+        PERSON + "->distinct()->project(~[name: x|$x.NAME])",
+        // a column worked out, read once its rows are a table of their own
+        PERSON + "->project(~[name: x|$x.NAME, older: x|$x.AGE + 1])->limit(5)->filter(x|$x.older > 40)",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->limit(2)->project(~[oldest: x|$x.older + 1])",
+        // each different row of rows made different
+        PERSON + "->project(~[name: x|$x.NAME])->distinct()->distinct()",
+        // over rows put together
+        PLACES + "->limit(3)->filter(x|$x.name == 'Oslo')",
+        PLACES + "->distinct()->limit(3)->select(~[name])",
+    })
+    void aStepBeginsAPlanOverTheRows(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertEquals(2, selects(plan), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @Test
+    @DisplayName("extends one after another are one select, each column written once in the order it was added")
+    void extendsInARow() {
+        StringBuilder query = new StringBuilder(PERSON);
+        for (int i = 0; i < 40; i++) {
+            query.append("->extend(~e").append(i).append(": x|$x.AGE + ").append(i).append(")");
+        }
+        Plan plan = planOf(query.toString());
+        assertNotNull(plan);
+        assertEquals(1, selects(plan));
+        assertEquals(41, plan.steps.size());
+        SqlSelect made = written(query.toString());
+        assertInstanceOf(SqlSource.Table.class, made.from());
+        assertEquals(41, made.projections().size());
+        for (int i = 0; i < 40; i++) {
+            assertEquals("e" + i, made.projections().get(i + 1).alias());
+        }
+    }
+
+    @ParameterizedTest
+    @DisplayName("one of the queries put together, or a join's left side, may be a plan of several selects")
+    @ValueSource(strings = {
+        FIRMS + "->concatenate(" + CITIES + "->filter(x|$x.name == 'Oslo'))",
+        FIRMS + "->concatenate(" + CITIES + "->limit(3)->sort(~name->ascending()))",
+        PERSON + "->join(" + FIRMS + "->concatenate(" + CITIES + "->filter(x|$x.name == 'Oslo'))"
+                + ", JoinKind.LEFT, {p, x|$p.FIRM == $x.name}, 'x_')",
+        PERSON + "->sort(~AGE->descending())->limit(10)" + EMPLOYED + "->sort(~AGE->descending())->limit(10)",
+        PERSON + "->limit(9)->filter(x|$x.AGE > 30)->limit(3)->sort(~NAME->ascending())->drop(1)->distinct()",
+    })
+    void plansOfSeveralSelects(String query) {
+        assertNotNull(planOf(query), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @Test
+    @DisplayName("the plan over rows that are a table of their own begins at them, and writes them as a subselect")
+    void rowsOfAPlanAreWhereThePlanOverThemBegins() {
+        String query = PERSON + "->sort(~AGE->descending())->limit(10)" + EMPLOYED + "->filter(x|$x.f_CITY == 'Oslo')";
+        Plan plan = planOf(query);
+        assertNotNull(plan);
+        assertEquals(List.of(Plan.Rows.class, Plan.Join.class, Plan.Filter.class), steps(plan));
+        Plan under = ((Plan.Rows) plan.steps.get(0)).plan;
+        assertEquals(List.of(Plan.Read.class, Plan.Order.class, Plan.Cut.class), steps(under));
+        SqlSelect written = written(query);
+        assertNotNull(written.where());
+        assertNull(written.limit());
+        SqlSource.Join join = assertInstanceOf(SqlSource.Join.class, written.from());
+        SqlSelect first = assertInstanceOf(SqlSelect.class,
+                assertInstanceOf(SqlSource.Subselect.class, join.left()).inner());
+        assertEquals(10L, first.limit());
+        assertEquals(1, first.orderBy().size());
+        assertInstanceOf(SqlSource.Table.class, first.from());
+        assertInstanceOf(SqlSource.Table.class, join.right());
+    }
+
+    private static List<String> keys(String query) {
+        return written(query).orderBy().stream().map(k -> ((SqlExpr.Column) k.expr()).name()
+                + (k.ascending() ? "" : " desc")).toList();
+    }
+
+    @Test
+    @DisplayName("a sort of rows in an order keeps that order among the rows its own keys leave equal")
+    void aSortKeepsTheOrderTheRowsHad() {
+        Plan plan = planOf(PERSON + "->sort(~AGE->descending())->sort(~FIRM->ascending())");
+        assertNotNull(plan);
+        Plan.Order order = (Plan.Order) plan.steps.get(1);
+        assertEquals(List.of("FIRM", "AGE"), List.of(plan.nameOf(order.reads[0]), plan.nameOf(order.reads[1])));
+        assertEquals(List.of("FIRM", "AGE desc"), keys(PERSON + "->sort(~AGE->descending())->sort(~FIRM->ascending())"));
+        // three deep, the last asked first
+        assertEquals(List.of("NAME", "FIRM", "AGE desc"),
+                keys(PERSON + "->sort(~AGE->descending())->sort(~FIRM->ascending())->sort(~NAME->ascending())"));
+        // a key asked again is the new sort's alone
+        assertEquals(List.of("AGE", "FIRM"),
+                keys(PERSON + "->sort([~AGE->descending(), ~FIRM->ascending()])->sort(~AGE->ascending())"));
+        // the rows cut, or with a condition on them, are still in their order
+        assertEquals(List.of("FIRM", "AGE desc"),
+                keys(PERSON + "->sort(~AGE->descending())->limit(5)->sort(~FIRM->ascending())"));
+        assertEquals(List.of("FIRM", "AGE desc"),
+                keys(PERSON + "->sort(~AGE->descending())->filter(x|$x.AGE > 30)->sort(~FIRM->ascending())"));
+        // rows that became a table of their own for another step first are in no order the sort knows
+        assertEquals(List.of("FIRM"),
+                keys(PERSON + "->sort(~AGE->descending())->limit(5)->filter(x|$x.AGE > 30)->sort(~FIRM->ascending())"));
+        // a key the rows no longer have is not kept
+        assertEquals(List.of("NAME"),
+                keys(PERSON + "->sort(~AGE->descending())->select(~[NAME, FIRM])->sort(~NAME->ascending())"));
     }
 
     @Test

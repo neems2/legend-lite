@@ -49,9 +49,9 @@ final class PlanWriter {
     }
 
     /** {@code plan} as a select giving the columns of {@code asked}, the query's own type. */
-    static SqlSelect write(Lowerer lowerer, Plan plan, ExprType asked) {
+    static SqlSelect write(Lowerer lowerer, Plan plan) {
         PlanWriter writer = new PlanWriter(lowerer, plan);
-        return writer.finished(writer.listed(writer.rowsOf(plan.steps), asked));
+        return writer.finished(writer.listed(writer.rowsOf(plan.steps)));
     }
 
     /** {@code plan}, whose rows are those of several queries put together and nothing over them, as the statement's
@@ -64,7 +64,7 @@ final class PlanWriter {
     /** Each query of {@code together} as its select, asked for in the order {@code together} has them. */
     private java.util.function.Function<TypedSpec, SqlSelect> each(Plan.Combine together) {
         java.util.Iterator<Plan> next = together.branches.iterator();
-        return query -> write(lowerer, next.next(), query.info());
+        return query -> write(lowerer, next.next());
     }
 
     /** {@code select} with its last parts: each different row once, the rows in their order, the rows cut. */
@@ -102,6 +102,10 @@ final class PlanWriter {
                     select = c.once == null ? lowerer.concatenate(c.rows, each(c))
                             : lowerer.eachOnce(c.once, c.rows, each(c));
                     rows[c.number] = select.from();
+                }
+                case Plan.Rows r -> {
+                    select = lowerer.isolate(write(lowerer, r.plan));
+                    rows[r.number] = select.from();
                 }
                 case Plan.Filter f -> held.add(lowerer.predicate(f.condition.body, true, reader(f.condition)));
                 case Plan.Join j -> {
@@ -210,13 +214,13 @@ final class PlanWriter {
      * {@code select} giving the answer's columns. The first table's whole row, where no step listed its columns, is
      * its star; every other column is written, under the answer's name for it where that is not the name it has.
      */
-    private SqlSelect listed(SqlSelect select, ExprType type) {
+    private SqlSelect listed(SqlSelect select) {
         int[] answer = plan.answer();
         int whole = plan.whole();
         if (whole == answer.length) {
             return select;
         }
-        List<OutputCol> asked = carried(type);
+        List<OutputCol> asked = carried(plan.type);
         List<SqlSelect.Projection> columns = new ArrayList<>(answer.length - whole + 1);
         if (whole > 0) {
             columns.add(new SqlSelect.Projection(new SqlExpr.Star(rows[0].alias()), null, null));

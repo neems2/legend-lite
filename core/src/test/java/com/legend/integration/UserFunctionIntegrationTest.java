@@ -1231,6 +1231,59 @@ class UserFunctionIntegrationTest {
         }
 
         @Test
+        @DisplayName("Typed Relation: a step inside the function is planned over the rows it was given")
+        void testTypedRelationParamStepsOverTheRowsGiven() {
+            // the functions declare one column, as a Number: the rows passed have more, and AGE_VAL as an Integer
+            String model = modelWith("""
+                    function test::older(data: Relation<(AGE_VAL:Number)>[1]):Relation<(AGE_VAL:Number)>[1]
+                    {
+                        $data->filter(x|$x.AGE_VAL > 29)
+                    }
+                    function test::byAge(data: Relation<(AGE_VAL:Number)>[1]):Relation<(AGE_VAL:Number)>[1]
+                    {
+                        $data->sort(~AGE_VAL->descending())
+                    }
+                    function test::firstTwo(data: Relation<(AGE_VAL:Number)>[1]):Relation<(AGE_VAL:Number)>[1]
+                    {
+                        $data->sort(~AGE_VAL->ascending())->limit(2)
+                    }
+                    function test::once(data: Relation<(AGE_VAL:Number)>[1]):Relation<(AGE_VAL:Number)>[1]
+                    {
+                        $data->distinct()
+                    }
+                    function test::twice(data: Relation<(AGE_VAL:Number)>[1]):Relation<Any>[1]
+                    {
+                        $data->extend(~twice: x|$x.AGE_VAL->toOne() * 2)
+                    }
+                    function test::again(data: Relation<(AGE_VAL:Number)>[1]):Relation<Any>[1]
+                    {
+                        $data->join(#>{store::PersonDatabase.T_PERSON}#, JoinKind.LEFT, {a, c|$a.AGE_VAL == $c.AGE_VAL}, 'c_')
+                    }
+                    function test::listed(data: Relation<(AGE_VAL:Number)>[1]):Relation<Any>[1]
+                    {
+                        $data->select(~[AGE_VAL])->sort(~AGE_VAL->ascending())
+                    }
+                    """);
+            String table = "#>{store::PersonDatabase.T_PERSON}#";
+            String listed = table + "->select(~[FIRST_NAME, AGE_VAL])";
+            String cut = listed + "->limit(2)";
+            String joined = table + "->join(" + table + ", JoinKind.LEFT, {a, b|$a.ID == $b.ID}, 'b_')";
+            // a statement is written both ways in this lane, and one the two write differently is refused
+            for (String f : List.of("older", "byAge", "firstTwo", "once", "twice", "again", "listed")) {
+                for (String rows : List.of(table, listed, cut, joined)) {
+                    String query = "|test::" + f + "(" + rows + ")";
+                    assertDoesNotThrow(() -> plan(model, query), query);
+                }
+            }
+            java.util.Map<String, Integer> rowsOf = java.util.Map.of("older", 2, "byAge", 3, "firstTwo", 2, "once", 3);
+            for (String f : List.of("older", "byAge", "firstTwo", "once")) {
+                Lean.Result ofList = exec(model, "|test::" + f + "(" + listed + ")");
+                assertEquals(List.of("AGE_VAL"), ofList.columns().stream().map(Lean.Column::name).toList(), f);
+                assertEquals(rowsOf.get(f), ofList.rowCount(), f + " of listed columns");
+            }
+        }
+
+        @Test
         @DisplayName("Typed Relation: column type mismatch rejected at param boundary")
         void testTypedRelationParamColumnTypeMismatch() {
             // Declares AGE_VAL as String — actual is Integer → type mismatch at param
