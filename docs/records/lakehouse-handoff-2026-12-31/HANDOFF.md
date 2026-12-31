@@ -187,7 +187,7 @@ that `AGENTS.md` wants first in every report belong in the text of a pull reques
 
 ## 5. Where each step stands
 
-Looked up on GitHub on 31 December, @@TIME@@ UTC. `main` was adba593a28, all green. All eight are drafts. #755 and #770 are based on `main`, every other on
+Looked up on GitHub on 31 December, 16:12 UTC. `main` was adba593a28, all green. All eight are drafts. #755 and #770 are based on `main`, every other on
 the branch of the one before it. A full sha: `gh api repos/neems2/legend-lite/pulls/<n> --jq .head.sha`.
 
 | Step | Pull request, branch | Head | What people get |

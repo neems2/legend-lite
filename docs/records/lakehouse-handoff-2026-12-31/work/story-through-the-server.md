@@ -17,8 +17,8 @@ For pieces 2 and 3 of `GOAL.md`. **Nothing here is built.** It was read from the
 
 ## Piece 2, first on Postgres
 
-1. The script hands a session over in eight places, five in `story/s9.py` and three in `story/lakes.py`, each as `opens=L.opens(who)`. Give `Lake` one
-   call that answers either `{'opens': ...}` or `{'server': ...}`, and use it in all eight. SQL that a person sends with a tool of their own (`L.sql`)
+1. The script hands a session over in ten places, seven in `story/s9.py` and three in `story/lakes.py`, each as `opens=L.opens(who)`. Give `Lake` one
+   call that answers either `{'opens': ...}` or `{'server': ...}`, and use it in all ten. SQL that a person sends with a tool of their own (`L.sql`)
    stays as it is.
 2. A second Postgres in `lakes.py`: its connection says `auth: DelegatedKerberos`, as `connection()` in `test_teams_server_kerberos.py` does.
 3. The week's seven accounts as people, and the entitlements account, which gives rights by SQL. The login server knows alice, bob, carol and one more, by a list in
