@@ -350,6 +350,12 @@ class SystemOneEditionFinishLineTest extends OneEditionFinishLineTest {
             Map.entry("legend.judge.ledger", 1),
             Map.entry("legend.mapping.trace", 1),
             Map.entry("legend.measure.runs", 1),
+            // 2026-12-30 (docs/designs/2026-12-30-a-query-is-a-plan-of-steps.md, signed off by the user that day; part
+            // one "ends with the PR that deletes the old road and its switch"): the test lanes write a statement both
+            // from its plan and by the fold rules and require one statement of the two (lowering.BothRoads), as they
+            // round-trip every plan; no switch on who is asking -- the statement is the same either way -- and it
+            // goes with the fold rules it reads against
+            Map.entry("legend.plan.bothroads", 1),
             Map.entry("legend.plan.roundtrip", 1),
             Map.entry("legend.spec.trace", 1),
             Map.entry("legend.test.current", 7),

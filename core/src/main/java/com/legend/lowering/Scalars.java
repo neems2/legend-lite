@@ -2454,6 +2454,11 @@ final class Scalars {
                 .map(text -> (SqlExpr) SqlExpr.Call.of(SqlFn.CELL_TEXT, text)).toList(), args.subList(1, args.size()));
     }
 
+    /** Whether {@code call}'s resolved overload has a rule of its own here. */
+    static boolean ruled(TypedNativeCall call) {
+        return RULES.containsKey(call.callee().id());
+    }
+
     /** The lowering for {@code call}'s resolved overload; loud error when unregistered. (A query's feature flags
      *  selected a rule here until L4 of the one-edition program, 2026-12-03: the planner settles each flag into the
      *  functions it makes, compiler.spec.edition.OfTheDatabase.) */
