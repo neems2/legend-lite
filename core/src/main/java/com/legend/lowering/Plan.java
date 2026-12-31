@@ -13,6 +13,8 @@ import com.legend.compiler.spec.typed.TypedCFloat;
 import com.legend.compiler.spec.typed.TypedCInteger;
 import com.legend.compiler.spec.typed.TypedCString;
 import com.legend.compiler.spec.typed.TypedCTime;
+import com.legend.compiler.spec.typed.TypedAggCol;
+import com.legend.compiler.spec.typed.TypedAggregate;
 import com.legend.compiler.spec.typed.TypedCast;
 import com.legend.compiler.spec.typed.TypedCollection;
 import com.legend.compiler.spec.typed.TypedConcatenate;
@@ -24,6 +26,7 @@ import com.legend.compiler.spec.typed.TypedFilter;
 import com.legend.compiler.spec.typed.TypedFrom;
 import com.legend.compiler.spec.typed.TypedFuncCol;
 import com.legend.compiler.spec.typed.TypedGraphTree;
+import com.legend.compiler.spec.typed.TypedGroupBy;
 import com.legend.compiler.spec.typed.TypedIf;
 import com.legend.compiler.spec.typed.TypedJoin;
 import com.legend.compiler.spec.typed.TypedLambda;
@@ -60,7 +63,7 @@ import java.util.Map;
 final class Plan {
 
     /** One step of a plan. */
-    sealed interface Step permits Source, Filter, Compute, Join, Distinct, Order, OrderBy, Cut {
+    sealed interface Step permits Source, Filter, Compute, Join, Group, Distinct, Order, OrderBy, Cut {
     }
 
     /** A step that rows begin at; {@code number} says which of the plan's reads it is, the first being 0. */
@@ -209,18 +212,48 @@ final class Plan {
         }
     }
 
+    /**
+     * The rows as groups, one for each different set of keys, with its keys and then its totals: rows of
+     * {@code type}. With no keys the rows are one group. A key or a total reads {@code row}, the rows grouped, by
+     * whatever name it wrote: {@code through} is the names its own functions bind, {@code reads} every column they
+     * read, {@code makes} the columns the groups have.
+     */
+    static final class Group implements Step {
+        final List<TypedGroupBy.GroupKey> keys;
+        final List<TypedAggCol> totals;
+        final ExprType type;
+        final Row row;
+        final List<String> through;
+        final int[] reads;
+        final int[] makes;
+
+        Group(List<TypedGroupBy.GroupKey> keys, List<TypedAggCol> totals, ExprType type, Row row, List<String> through,
+                int[] reads, int[] makes) {
+            this.keys = keys;
+            this.totals = totals;
+            this.type = type;
+            this.row = row;
+            this.through = through;
+            this.reads = reads;
+            this.makes = makes;
+        }
+    }
+
     /** Each different row once. */
     static final class Distinct implements Step {
     }
 
-    /** The rows in the order of its keys, the first key deciding first; {@code reads} is each key's column. */
+    /** The rows in the order of its keys, the first key deciding first; {@code reads} is each key's column. A key
+     *  is spelled by the answer's name for it, but where groups are put in the order of a total from outside. */
     static final class Order implements Step {
         final List<TypedSort.TypedSortKey> keys;
         final int[] reads;
+        final boolean named;
 
-        Order(List<TypedSort.TypedSortKey> keys, int[] reads) {
+        Order(List<TypedSort.TypedSortKey> keys, int[] reads, boolean named) {
             this.keys = keys;
             this.reads = reads;
+            this.named = named;
         }
     }
 
@@ -637,6 +670,8 @@ final class Plan {
                 case TypedSelect sel when Fold.restrictOverWholeRowDistinct(sel) == null -> sel.source();
                 case TypedFilter f when f.stamp() != TypedFilter.Stamp.CORRELATION || outer != null -> f.source();
                 case TypedJoin j -> j.left();
+                case TypedGroupBy g -> g.source();
+                case TypedAggregate a -> a.source();
                 default -> null;
             };
             if (under == null) {
@@ -669,10 +704,17 @@ final class Plan {
         boolean keyed = false;
         for (; next >= 0 && row != null; next--) {
             TypedSpec node = over.get(next);
-            if (keyed && !(node instanceof TypedLimit || node instanceof TypedDrop || node instanceof TypedSlice)) {
+            boolean cut = node instanceof TypedLimit || node instanceof TypedDrop || node instanceof TypedSlice;
+            // groups are put in an order and cut, and nothing else is said of them, in a plan yet; nor is one total
+            // of rows in an order, which each of its totals reads them in
+            if ((keyed && !cut) || (held.grouped && !cut && !(node instanceof TypedSort))
+                    || (node instanceof TypedAggregate && !held.order.isEmpty() && !held.kept && !held.skipped)) {
                 return null;
             }
-            if (!held.holds(node)) {
+            boolean holds = held.holds(node);
+            // groups in the order of a total of theirs are sorted from outside, where the total is a column
+            boolean byATotal = holds && held.grouped && node instanceof TypedSort sort && draft.byATotal(sort);
+            if (!holds || byATotal) {
                 // an extend over rows cut or made different has rules of its own, which are not the plan's yet
                 Plan made = node instanceof TypedExtend || node instanceof TypedSortBy || keyed ? null
                         : draft.finished(row, type);
@@ -680,7 +722,7 @@ final class Plan {
                     return null;
                 }
                 // a sort is stable: the order the rows had decides among the rows its own keys leave equal
-                draft = new Draft(lowerer, node instanceof TypedSort ? held.order : List.of(), outer);
+                draft = new Draft(lowerer, node instanceof TypedSort ? held.order : List.of(), outer, byATotal);
                 held = Held.NOTHING;
                 row = draft.rows(made, draft.steps);
             }
@@ -712,6 +754,8 @@ final class Plan {
             case TypedExtend e -> true;
             case TypedSelect sel -> true;
             case TypedJoin j -> true;
+            case TypedGroupBy g -> true;
+            case TypedAggregate a -> true;
             case TypedDistinct d -> !d.columns().isEmpty();
             default -> false;
         };
@@ -750,13 +794,14 @@ final class Plan {
      * @param distinct  each different row is given once
      * @param kept      only so many rows are kept
      * @param skipped   rows are skipped
+     * @param grouped   the rows are groups
      * @param order     the order the rows are in, its first key first; empty where they are in none
      */
     record Held(boolean joined, boolean heldSince, boolean listed, boolean distinct, boolean kept, boolean skipped,
-            List<TypedSort.TypedSortKey> order) {
-        static final Held NOTHING = new Held(false, false, false, false, false, false, List.of());
+            boolean grouped, List<TypedSort.TypedSortKey> order) {
+        static final Held NOTHING = new Held(false, false, false, false, false, false, false, List.of());
         /** What a select holds that begins at rows whose columns it lists. */
-        static final Held LISTED = new Held(false, false, true, false, false, false, List.of());
+        static final Held LISTED = new Held(false, false, true, false, false, false, false, List.of());
 
         boolean holds(TypedSpec node) {
             boolean cut = kept || skipped;
@@ -775,6 +820,9 @@ final class Plan {
                 case TypedSlice slice -> !cut;
                 // each different row once, of rows in an order or cut, is of those rows as they stand
                 case TypedDistinct d when d.columns().isEmpty() -> !cut && order.isEmpty();
+                // groups are of rows as they stand: of rows in an order, cut or made different, from outside
+                case TypedGroupBy g -> !cut && !distinct && order.isEmpty();
+                case TypedAggregate a -> !cut && !distinct && order.isEmpty();
                 // a list of columns over rows made different, or cut, would change which rows those are
                 default -> !cut && !distinct;
             };
@@ -783,18 +831,21 @@ final class Plan {
         /** What the select holds once {@code node} is its step too, {@code last} being the step it became. */
         Held after(TypedSpec node, Step last) {
             return switch (node) {
-                case TypedFilter f -> new Held(joined, joined, listed, distinct, kept, skipped, order);
-                case TypedJoin j -> new Held(true, heldSince, listed, distinct, kept, skipped, order);
-                case TypedSort sort -> new Held(joined, heldSince, listed, distinct, kept, skipped, ((Order) last).keys);
+                case TypedFilter f -> new Held(joined, joined, listed, distinct, kept, skipped, grouped, order);
+                case TypedJoin j -> new Held(true, heldSince, listed, distinct, kept, skipped, grouped, order);
+                case TypedSort sort -> new Held(joined, heldSince, listed, distinct, kept, skipped, grouped,
+                        ((Order) last).keys);
                 case TypedSortBy by -> this;
                 case TypedDistinct d -> new Held(joined, heldSince, listed || !d.columns().isEmpty(), true, kept,
-                        skipped, order);
-                case TypedSelect sel -> new Held(joined, heldSince, true, distinct, kept, skipped, order);
-                case TypedProject p -> new Held(joined, heldSince, true, distinct, kept, skipped, order);
-                case TypedExtend e -> new Held(joined, heldSince, true, distinct, kept, skipped, order);
+                        skipped, grouped, order);
+                case TypedSelect sel -> new Held(joined, heldSince, true, distinct, kept, skipped, grouped, order);
+                case TypedProject p -> new Held(joined, heldSince, true, distinct, kept, skipped, grouped, order);
+                case TypedExtend e -> new Held(joined, heldSince, true, distinct, kept, skipped, grouped, order);
+                case TypedGroupBy g -> new Held(joined, heldSince, true, distinct, kept, skipped, true, order);
+                case TypedAggregate a -> new Held(joined, heldSince, true, distinct, kept, skipped, true, order);
                 // a limit, a drop or a slice: the cut says what it keeps and what it skips
                 default -> new Held(joined, heldSince, listed, distinct, ((Cut) last).keep >= 0,
-                        ((Cut) last).skip >= 0, order);
+                        ((Cut) last).skip >= 0, grouped, order);
             };
         }
     }
@@ -830,15 +881,23 @@ final class Plan {
         final BitSet renames = new BitSet();
         /** The order the rows under this plan's were in, which a sort of them keeps among equal rows. */
         private final List<TypedSort.TypedSortKey> had;
+        /** Whether the rows under this plan's are groups it puts in the order of a total of theirs. */
+        private final boolean ordersByATotal;
         /** What the value this plan stands inside reads; null for a query that stands in none. */
         private final @com.legend.base.Nullable Reads outer;
         @com.legend.base.Nullable ArrayList<TypedSpec> queries;
         @com.legend.base.Nullable ArrayList<Plan> inside;
 
         Draft(Lowerer lowerer, List<TypedSort.TypedSortKey> had, @com.legend.base.Nullable Reads outer) {
+            this(lowerer, had, outer, false);
+        }
+
+        Draft(Lowerer lowerer, List<TypedSort.TypedSortKey> had, @com.legend.base.Nullable Reads outer,
+                boolean ordersByATotal) {
             this.lowerer = lowerer;
             this.had = had;
             this.outer = outer;
+            this.ordersByATotal = ordersByATotal;
         }
 
         /** {@code query}, a table query inside one of this plan's values, has {@code plan}. */
@@ -909,8 +968,79 @@ final class Plan {
         /** Whether {@code field}, a value the object code writes of a row, is one {@code fields} can read: a table
          *  query inside it is a plan of its own, as inside any value. */
         private static boolean field(TypedFuncCol field, Reads fields) {
-            TypedLambda fn = field.fn();
-            return fn.body().size() == 1 && fields.of(LambdaBinding.last(fn));
+            return one(field.fn(), fields);
+        }
+
+        /** Whether {@code fn} is one value, and one {@code reads} can read. */
+        private static boolean one(TypedLambda fn, Reads reads) {
+            return fn.body().size() == 1 && reads.of(LambdaBinding.last(fn));
+        }
+
+        /**
+         * Groups of {@code row} by {@code keys} with {@code totals}, rows of {@code type}, as a step over it: the row
+         * the groups have, or null where a key or a total is no value the plan can read. The rules that write a total
+         * read its rows by whatever name it wrote, so every name here reads {@code row}; a total that reads its group
+         * as a list is another select's, not the plan's yet.
+         */
+        private @com.legend.base.Nullable Row group(List<TypedGroupBy.GroupKey> keys, List<TypedAggCol> totals,
+                ExprType type, Row row) {
+            ArrayList<String> through = new ArrayList<>(4);
+            for (TypedGroupBy.GroupKey k : keys) {
+                if (k.fn().isPresent()) {
+                    through.addAll(k.fn().get().parameters());
+                }
+            }
+            for (TypedAggCol a : totals) {
+                through.addAll(a.map().parameters());
+                for (TypedAggCol.AggOrder o : a.order()) {
+                    through.addAll(o.key().parameters());
+                }
+            }
+            List<Row> rows = java.util.Collections.nCopies(through.size(), row);
+            Reads reads = new Reads(this, through, rows, row);
+            // what works a total out of a group's values is read apart: there a total is its own to write
+            Reads reduces = new Reads(this, through, rows, row, true);
+            for (TypedGroupBy.GroupKey k : keys) {
+                if (k.fn().isPresent() ? !one(k.fn().get(), reads) : !reads.named(k.column(), row)) {
+                    return null;
+                }
+            }
+            for (TypedAggCol a : totals) {
+                if (GroupLists.listed(a) || a.map().body().size() != 1 || !reduces.total(a.reduce())) {
+                    return null;
+                }
+                // a total of the rows themselves reads no column of them
+                TypedSpec each = Lowerer.aggSelectorBody(a);
+                if (!(each instanceof TypedVariable whole && a.map().parameters().contains(whole.name()))
+                        && !reads.of(LambdaBinding.last(a.map()))) {
+                    return null;
+                }
+                for (TypedAggCol.AggOrder o : a.order()) {
+                    if (!one(o.key(), reads)) {
+                        return null;
+                    }
+                }
+            }
+            reads.take(reduces);
+            Listed out = new Listed(false);
+            int[] makes = new int[keys.size() + totals.size()];
+            int at = 0;
+            for (TypedGroupBy.GroupKey k : keys) {
+                makes[at] = column(k.column(), -1, -1);
+                // a key that is a column of the rows is that column still, which an order of the groups may read
+                if (k.fn().isEmpty() || (oneRead(LambdaBinding.last(k.fn().get())) instanceof TypedPropertyAccess read
+                        && read.source() instanceof TypedVariable v && k.fn().get().parameters().contains(v.name()))) {
+                    renames.set(makes[at]);
+                }
+                out.columns.put(k.column(), makes[at++]);
+            }
+            for (TypedAggCol a : totals) {
+                makes[at] = column(a.name(), -1, -1);
+                out.columns.put(a.name(), makes[at++]);
+            }
+            steps.add(new Group(keys, totals, type, row, List.copyOf(through), Arrays.copyOf(reads.ids, reads.count),
+                    makes));
+            return out;
         }
 
         private boolean object(TypedSerializeGraph.Child child, Row row, ArrayList<String> through,
@@ -1023,6 +1153,12 @@ final class Plan {
                 }
                 case TypedSelect sel -> {
                     return narrowed(sel.columns(), row);
+                }
+                case TypedGroupBy g -> {
+                    return group(g.keys(), g.aggs(), g.info(), row);
+                }
+                case TypedAggregate a -> {
+                    return group(List.of(), a.aggs(), a.info(), row);
                 }
                 default -> throw new IllegalStateException("not a plan's step: " + node.getClass().getSimpleName());
             }
@@ -1171,6 +1307,21 @@ final class Plan {
             return row;
         }
 
+        /** Whether {@code sort} puts the groups of the step before it in the order of one of their totals. */
+        boolean byATotal(TypedSort sort) {
+            if (!(steps.get(steps.size() - 1) instanceof Group group)) {
+                return false;
+            }
+            for (TypedSort.TypedSortKey key : sort.keys()) {
+                for (TypedAggCol a : group.totals) {
+                    if (a.name().equals(key.column())) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
         /** {@code row} narrowed to {@code columns}, in their order. */
         @com.legend.base.Nullable Row narrowed(List<String> columns, Row row) {
             Listed out = new Listed(true);
@@ -1211,7 +1362,7 @@ final class Plan {
                     keys.add(before);
                 }
             }
-            return new Order(List.copyOf(keys), Arrays.copyOf(reads, keys.size()));
+            return new Order(List.copyOf(keys), Arrays.copyOf(reads, keys.size()), !ordersByATotal);
         }
 
         private @com.legend.base.Nullable Filter held(TypedFilter f, Row row) {
@@ -1321,6 +1472,8 @@ final class Plan {
          *  whatever name a field uses. Null for any other value. */
         private final @com.legend.base.Nullable Row any;
         private final ArrayList<String> inner = new ArrayList<>();
+        /** Whether the values read are ones that work totals out of a group's values: a total is theirs to write. */
+        private final boolean totals;
         int[] ids = new int[4];
         int count;
 
@@ -1329,11 +1482,16 @@ final class Plan {
         }
 
         Reads(Draft draft, List<String> through, List<Row> rows, @com.legend.base.Nullable Row any) {
+            this(draft, through, rows, any, false);
+        }
+
+        Reads(Draft draft, List<String> through, List<Row> rows, @com.legend.base.Nullable Row any, boolean totals) {
             this.draft = draft;
             this.lowerer = draft.lowerer;
             this.through = through;
             this.rows = rows;
             this.any = any;
+            this.totals = totals;
         }
 
         /** The row this value reads by {@code name}, or null where the name is not its own: a let's and a name that
@@ -1368,7 +1526,7 @@ final class Plan {
                         any == null && draft.outer.outside(var.name(), p);
                 case TypedPropertyAccess p -> of(p.source());
                 // a total with no rule of its own as a value is its group's to write, and a calendar's total likewise
-                case TypedNativeCall c -> (Scalars.ruled(c) || Aggregates.reducerOrNull(c.callee()) == null)
+                case TypedNativeCall c -> (totals || Scalars.ruled(c) || Aggregates.reducerOrNull(c.callee()) == null)
                         && CalendarAgg.calendarCallOf(c) == null && all(c.children());
                 case TypedIf i -> all(i.children());
                 case TypedCollection c -> all(c.children());
@@ -1406,7 +1564,8 @@ final class Plan {
             if (!(v instanceof TypedProject || v instanceof TypedFilter || v instanceof TypedTableReference
                     || v instanceof TypedLimit || v instanceof TypedSort || v instanceof TypedDistinct
                     || v instanceof TypedSelect || v instanceof TypedJoin || v instanceof TypedExtend
-                    || v instanceof TypedSlice || v instanceof TypedDrop || v instanceof TypedConcatenate)) {
+                    || v instanceof TypedSlice || v instanceof TypedDrop || v instanceof TypedConcatenate
+                    || v instanceof TypedGroupBy || v instanceof TypedAggregate)) {
                 return false;
             }
             Plan plan = Plan.of(lowerer, v, this, null);
@@ -1417,20 +1576,48 @@ final class Plan {
             return true;
         }
 
-        private boolean column(TypedPropertyAccess p, Row row) {
-            if (p.info().type() instanceof Type.RelationType) {
+        /** Whether {@code reduce}, which works a total out of a group's values, reads nothing the plan cannot: the
+         *  values are its own to read. */
+        boolean total(TypedLambda reduce) {
+            if (reduce.body().size() != 1) {
                 return false;
             }
-            int id = row.find(p.property());
+            int was = inner.size();
+            inner.addAll(reduce.parameters());
+            boolean all = of(LambdaBinding.last(reduce));
+            while (inner.size() > was) {
+                inner.remove(inner.size() - 1);
+            }
+            return all;
+        }
+
+        /** The columns {@code other} read are read here too. */
+        void take(Reads other) {
+            for (int i = 0; i < other.count; i++) {
+                read(other.ids[i]);
+            }
+        }
+
+        private void read(int id) {
+            if (count == ids.length) {
+                ids = Arrays.copyOf(ids, count * 2);
+            }
+            ids[count++] = id;
+        }
+
+        private boolean column(TypedPropertyAccess p, Row row) {
+            return !(p.info().type() instanceof Type.RelationType) && named(p.property(), row);
+        }
+
+        /** Whether {@code row} has a column {@code name} that can be read where it stands, which is then read. */
+        boolean named(String name, Row row) {
+            int id = row.find(name);
             // a column worked out in the same select is written again where it is read, within a limit on how much
             // that may grow the statement: a rule that is not the plan's yet
             if (id < 0 || (draft.from[id] < 0 && !draft.renames.get(id))) {
                 return false;
             }
-            if (count == ids.length) {
-                ids = Arrays.copyOf(ids, count * 2);
-            }
-            ids[count++] = id;
+            read(id);
             return true;
         }
 

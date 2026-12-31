@@ -571,8 +571,6 @@ class PlanTest {
                 + "->filter(x|$x.place == 'OSLO'))",
         PERSON + "->join(" + FIRMS + "->concatenate(" + CITIES + "->groupBy(~place, ~name: x|$x.name: y|$y->max()))"
                 + ", JoinKind.LEFT, {p, x|$p.FIRM == $x.name}, 'x_')",
-        // a group
-        PLACES + "->groupBy(~place, ~n: x|$x.name: y|$y->count())",
     })
     void combinedLeftToTheFolds(String query) {
         assertNull(planOf(query), query);
@@ -588,8 +586,16 @@ class PlanTest {
         PERSON + "->project(~[older: x|$x.AGE + 1])->project(~[oldest: x|$x.older + 1])",
         // a join over a list of columns
         PERSON + "->select(~[NAME, FIRM])" + EMPLOYED,
-        // steps of other kinds
-        PERSON + "->groupBy(~FIRM, ~n: x|$x.AGE: y|$y->sum())",
+        // a key or a total that reads a column worked out in the same select
+        PERSON + "->extend(~older: x|$x.AGE + 1)->groupBy(~FIRM, ~n: x|$x.older: y|$y->sum())",
+        PERSON + "->project(~[initial: x|$x.NAME->substring(0, 1)])->groupBy(~initial, ~n: x|$x: y|$y->count())",
+        // one total of rows in an order, which each of its totals reads them in
+        PERSON + "->sort(~NAME->ascending())->aggregate(~names: x|$x.NAME: y|$y->joinStrings(', '))",
+        // what is said of groups but their order and a cut
+        PERSON + GROUPED + "->filter(x|$x.n > 100)",
+        PERSON + GROUPED + "->extend(~half: x|$x.n / 2)",
+        PERSON + GROUPED + "->select(~n)",
+        PERSON + GROUPED + "->groupBy(~n, ~firms: x|$x: y|$y->count())",
         // a total over a table query inside a value
         PERSON + "->extend(~last: x|" + THEIR_FIRMS + "->map(f|$f.CITY)->max())",
         // a table query inside a value that reads a column worked out in the same select
@@ -607,6 +613,120 @@ class PlanTest {
     void leftToTheFolds(String query) {
         assertNull(planOf(query), query);
         assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    // ------------------------------------------------------------------ groups
+
+    /** People by their firm, with the sum of their ages. */
+    private static final String GROUPED = "->groupBy(~FIRM, ~n: x|$x.AGE: y|$y->sum())";
+
+    @ParameterizedTest
+    @DisplayName("rows as groups are a plan: their keys and totals read the rows, and the groups may be put in an "
+            + "order and cut")
+    @ValueSource(strings = {
+        PERSON + GROUPED,
+        PERSON + "->filter(x|$x.AGE > 30)" + GROUPED,
+        PERSON + "->groupBy(~[FIRM, NAME], ~[n: x|$x.AGE: y|$y->sum(), oldest: x|$x.AGE: y|$y->max()])",
+        // the rows themselves counted, a total of a value worked out, and a figure of two totals
+        PERSON + "->groupBy(~FIRM, ~n: x|$x: y|$y->count())",
+        PERSON + "->groupBy(~FIRM, ~n: x|$x.AGE * 2: y|$y->average())",
+        PERSON + "->groupBy(~FIRM, ~spread: x|$x.AGE: y|$y->max()->toOne() - $y->min()->toOne())",
+        PERSON + "->groupBy(~FIRM, ~names: x|$x.NAME: y|$y->joinStrings(', '))",
+        // of rows under other names, joined, put together, cut
+        PERSON + "->project(~[firm: x|$x.FIRM, age: x|$x.AGE])->groupBy(~firm, ~n: x|$x.age: y|$y->sum())",
+        PERSON + "->select(~[FIRM, AGE])" + GROUPED,
+        PERSON + EMPLOYED + "->groupBy(~f_CITY, ~n: x|$x.AGE: y|$y->average())",
+        PLACES + "->groupBy(~place, ~n: x|$x.name: y|$y->count())",
+        PERSON + "->limit(10)" + GROUPED,
+        PERSON + "->distinct()" + GROUPED,
+        PERSON + "->sort(~NAME->ascending())" + GROUPED,
+        // in an order and cut
+        PERSON + GROUPED + "->sort(~FIRM->ascending())",
+        PERSON + GROUPED + "->sort(~FIRM->descending())->limit(3)",
+        PERSON + GROUPED + "->sort(~n->descending())",
+        PERSON + GROUPED + "->sort([~n->descending(), ~FIRM->ascending()])->limit(3)",
+        PERSON + GROUPED + "->limit(5)",
+        PERSON + GROUPED + "->limit(5)->sort(~FIRM->ascending())",
+        // the rows as one group
+        PERSON + "->aggregate(~n: x|$x.AGE: y|$y->sum())",
+        PERSON + "->filter(x|$x.AGE > 30)->aggregate(~[n: x|$x: y|$y->count(), oldest: x|$x.AGE: y|$y->max()])",
+        PERSON + "->limit(10)->aggregate(~n: x|$x.AGE: y|$y->sum())",
+        PERSON + "->sort(~NAME->ascending())->limit(10)->aggregate(~n: x|$x.AGE: y|$y->sum())",
+    })
+    void grouped(String query) {
+        assertNotNull(planOf(query), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @Test
+    @DisplayName("a group is a step of the select its rows are in: it reads their columns and makes its keys and "
+            + "totals")
+    void aGroupIsAStep() {
+        Plan plan = planOf(PERSON + "->filter(x|$x.AGE > 30)"
+                + "->groupBy(~FIRM, ~[n: x|$x.AGE: y|$y->sum(), names: z|$z.NAME: y|$y->joinStrings(', ')])");
+        assertNotNull(plan);
+        assertEquals(List.of(Plan.Read.class, Plan.Filter.class, Plan.Group.class),
+                plan.steps.stream().map(Object::getClass).toList());
+        Plan.Group group = (Plan.Group) plan.steps.get(2);
+        assertEquals(List.of("FIRM", "AGE", "NAME"), Arrays.stream(group.reads).mapToObj(plan::nameOf).toList());
+        assertEquals(List.of("FIRM", "n", "names"), Arrays.stream(group.makes).mapToObj(plan::nameOf).toList());
+        assertEquals(List.of("x", "z"), group.through);
+    }
+
+    @Test
+    @DisplayName("the rows as one group are a group with no keys")
+    void allTheRowsAreOneGroup() {
+        Plan plan = planOf(PERSON + "->filter(x|$x.AGE > 30)->aggregate(~n: x|$x.AGE: y|$y->sum())");
+        assertNotNull(plan);
+        assertEquals(List.of(Plan.Read.class, Plan.Filter.class, Plan.Group.class),
+                plan.steps.stream().map(Object::getClass).toList());
+        Plan.Group group = (Plan.Group) plan.steps.get(2);
+        assertTrue(group.keys.isEmpty());
+        assertEquals(List.of("n"), Arrays.stream(group.makes).mapToObj(plan::nameOf).toList());
+        assertTrue(written(PERSON + "->aggregate(~n: x|$x.AGE: y|$y->sum())").groupBy().isEmpty());
+    }
+
+    @ParameterizedTest
+    @DisplayName("a total of a table query inside a value is a plan the value's plan holds")
+    @ValueSource(strings = {
+        PERSON + "->filter(x|" + THEIR_FIRMS + "->groupBy(~CITY, ~n: f|$f: y|$y->count())->isNotEmpty())",
+        PERSON + "->filter(x|" + THEIR_FIRMS + "->aggregate(~n: f|$f: y|$y->count())->isNotEmpty())",
+    })
+    void aTotalInsideAValue(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertTrue(holdsQueries(plan), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @Test
+    @DisplayName("groups in the order of a key are sorted in their select; in the order of a total, from outside it")
+    void groupsInAnOrder() {
+        Plan byKey = planOf(PERSON + GROUPED + "->sort(~FIRM->ascending())->limit(3)");
+        assertNotNull(byKey);
+        assertEquals(List.of(Plan.Read.class, Plan.Group.class, Plan.Order.class, Plan.Cut.class),
+                byKey.steps.stream().map(Object::getClass).toList());
+        SqlSelect written = written(PERSON + GROUPED + "->sort(~FIRM->ascending())->limit(3)");
+        assertEquals(1, written.groupBy().size());
+        assertEquals(written.groupBy().get(0), written.orderBy().get(0).expr(), "the key as the select wrote it");
+
+        Plan byTotal = planOf(PERSON + GROUPED + "->sort(~n->descending())");
+        assertNotNull(byTotal);
+        assertEquals(List.of(Plan.Rows.class, Plan.Order.class),
+                byTotal.steps.stream().map(Object::getClass).toList());
+        assertEquals(List.of(Plan.Read.class, Plan.Group.class),
+                ((Plan.Rows) byTotal.steps.get(0)).plan.steps.stream().map(Object::getClass).toList());
+    }
+
+    @Test
+    @DisplayName("groups of rows cut, made different or in an order are groups of those rows as a table of their own")
+    void groupsOfRowsCut() {
+        for (String rows : List.of("->limit(10)", "->distinct()", "->sort(~NAME->ascending())")) {
+            Plan plan = planOf(PERSON + rows + GROUPED);
+            assertNotNull(plan, rows);
+            assertEquals(List.of(Plan.Rows.class, Plan.Group.class),
+                    plan.steps.stream().map(Object::getClass).toList(), rows);
+        }
     }
 
     // ------------------------------------------------------------------ a table query inside a value
