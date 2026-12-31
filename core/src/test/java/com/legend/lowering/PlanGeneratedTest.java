@@ -45,6 +45,7 @@ class PlanGeneratedTest {
     private static final int ORDERS = 2000;
     private static final int UNIONS = 2000;
     private static final int STEPS = 3000;
+    private static final int INSIDE = 2000;
 
     private final Random random = new Random(20261230L);
 
@@ -698,6 +699,95 @@ class PlanGeneratedTest {
         }
         assertTrue(planned > STEPS * 3 / 4, planned + " of " + STEPS + " are plans");
         assertTrue(several > STEPS / 2, several + " of " + STEPS + " are plans of several selects");
+    }
+
+    // ------------------------------------------------------------------ a table query inside a value
+
+    /** U's rows that belong to the row read as {@code x}, with conditions and steps of their own; now and then with
+     *  a question about V's rows inside them, which belong to the U row and may read the row read as {@code x}. */
+    private String rowsInside() {
+        StringBuilder on = new StringBuilder("($u.T_ID == $x.ID)");
+        if (random.nextBoolean()) {
+            on.append(" && ").append(sideTruth("u", U));
+        }
+        if (random.nextInt(3) == 0) {
+            String theirs = "($v.U_ID == $u.UID)" + (random.nextBoolean() ? " && ($v.VID > $x.AGE)" : "")
+                    + (random.nextBoolean() ? " && " + sideTruth("v", V) : "");
+            on.append(" && ").append(random.nextBoolean() ? "!" : "").append(V.table()).append("->filter(v|")
+                    .append(theirs).append(")->isEmpty()");
+        }
+        StringBuilder q = new StringBuilder(U.table()).append("->filter(u|").append(on).append(")");
+        switch (random.nextInt(8)) {
+            case 0 -> q.append("->select(~[UID, LABEL])");
+            case 1 -> q.append("->project(~[next: u|$u.UID + 1, label: u|$u.LABEL->toUpper()])");
+            case 2 -> q.append("->distinct()");
+            case 3 -> q.append("->sort(~UID->ascending())->limit(").append(1 + random.nextInt(3)).append(")");
+            default -> { }
+        }
+        return q.toString();
+    }
+
+    /** A question about the rows inside, asked of the row read as {@code x}. */
+    private String asked() {
+        return switch (random.nextInt(6)) {
+            case 0 -> rowsInside() + "->isNotEmpty()";
+            case 1 -> rowsInside() + "->isEmpty()";
+            case 2 -> "!" + rowsInside() + "->isEmpty()";
+            case 3 -> "(" + rowsInside() + "->size() > " + random.nextInt(3) + ")";
+            case 4 -> "$x.ID->in(" + U.table() + "->select(~[T_ID]))";
+            default -> U.table() + "->exists(u|($u.T_ID == $x.ID)"
+                    + (random.nextBoolean() ? " && " + sideTruth("u", U) : "") + ")";
+        };
+    }
+
+    /** A table with a question about another table's rows asked of each row: in a condition, alone or beside a
+     *  condition on the row, or as a column; now and then under an order and a cut. */
+    private String insideQuery() {
+        StringBuilder q = new StringBuilder("#>{gen::DB.T}#");
+        if (random.nextBoolean()) {
+            q.append("->filter(x|").append(truth(1)).append(")");
+        }
+        switch (random.nextInt(5)) {
+            case 0 -> q.append("->filter(x|").append(asked()).append(")");
+            case 1 -> q.append("->filter(x|").append(truth(1)).append(one(List.of(" && ", " || "))).append(asked())
+                    .append(")");
+            case 2 -> q.append("->filter(x|").append(asked()).append(one(List.of(" && ", " || "))).append(asked())
+                    .append(")");
+            case 3 -> q.append("->extend(~has: x|").append(asked()).append(")");
+            default -> q.append("->project(~[ID: x|$x.ID, has: x|").append(asked()).append(", count: x|")
+                    .append(rowsInside()).append("->size()])");
+        }
+        if (random.nextInt(3) == 0) {
+            q.append("->sort(~ID->ascending())->limit(").append(1 + random.nextInt(20)).append(")");
+        }
+        return q.toString();
+    }
+
+    @Test
+    @DisplayName("two thousand made queries with a table query inside a value, in a condition or a column, one inside "
+            + "another: each is a plan, and its statement is the fold rules' statement")
+    void madeQueriesInsideValuesAreWrittenAlike() {
+        assertTrue(BothRoads.COMPARED, "-Dlegend.plan.bothroads=true is every test lane's (tools/junit/defs.bzl)");
+        ModelContext model = Compiler.compileModel(MODEL);
+        for (int i = 0; i < INSIDE; i++) {
+            String query = insideQuery();
+            TypedSpec typed;
+            try {
+                typed = Compiler.query(model, query).expression();
+            } catch (RuntimeException e) {
+                fail("query " + i + " does not compile: " + query + "\n" + e.getMessage(), e);
+                return;
+            }
+            Plan plan = Plan.of(lowerer(), typed);
+            if (plan == null) {
+                fail("query " + i + " is no plan: " + query);
+            }
+            try {
+                lowerer().lower(List.of(typed));
+            } catch (RuntimeException e) {
+                fail("query " + i + ": " + query + "\n" + e.getMessage(), e);
+            }
+        }
     }
 
     @Test

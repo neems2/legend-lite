@@ -1580,7 +1580,52 @@ public final class Lowerer {
         return table;
     }
 
+    /** The plan being written whose values hold table queries, each written from the plan of it; null for none. */
+    private @com.legend.base.Nullable Plan writing;
+
+    /** Makes {@code plan} the plan whose table queries inside values are written from their plans; gives the one
+     *  that was. */
+    @com.legend.base.Nullable Plan writing(@com.legend.base.Nullable Plan plan) {
+        Plan was = writing;
+        writing = plan;
+        return was;
+    }
+
+    /** The rows a query inside a value may read outside its own, nearest first. */
+    List<ColumnResolver> outside() {
+        return enclosing.isEmpty() ? List.of() : List.copyOf(enclosing);
+    }
+
+    /** {@code $var.name} read of the nearest of {@code outside} that has it; null where none has. */
+    @com.legend.base.Nullable SqlExpr readOutside(List<ColumnResolver> outside, String var,
+            @com.legend.base.Nullable String name) {
+        for (ColumnResolver outer : outside) {
+            if (attempt(() -> correlated(() -> outer.resolve(var, name))) instanceof Resolution.Resolved found) {
+                return found.expr();
+            }
+        }
+        return null;
+    }
+
+    /** A mapping's own condition over rows read of {@code rows}: its equality as the mapping wrote it. */
+    SqlExpr mappingCondition(TypedSpec condition, ColumnResolver columns, SqlSelect rows) {
+        boolean was = verbatimEquality;
+        verbatimEquality = true;
+        try {
+            return predicate(condition, true, columns);
+        } finally {
+            verbatimEquality = was;
+            tied.addAll(com.legend.sql.OuterReads.aliases(rows.from()));
+        }
+    }
+
     SqlSelect relation(TypedSpec spec) {
+        if (writing != null) {
+            Plan plan = writing.inside(spec);
+            if (plan != null) {
+                return PlanWriter.write(this, plan);
+            }
+        }
         // a relation the statement reads more than once: written once, read by name (SharedRelations)
         SharedRelations.Frame frame = sharing;
         if (frame != null && frame.nodes.contains(spec) && !frame.lowering.contains(spec)) {
