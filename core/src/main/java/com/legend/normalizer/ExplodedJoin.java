@@ -194,31 +194,33 @@ final class ExplodedJoin {
     }
 
     /**
-     * Refuses a hop to the instances of {@code target} unless the set it goes to makes one of each row of
-     * {@code landed}, which the join lands on, as it is: the hop goes from those rows to the instance each is, so a
-     * set that leaves some out, or makes its instances of other rows, would leave a row of the join with no instance.
-     * The set is {@code setId}'s where the line names one, else the class's root as the line's mapping sees it.
-     * Legend-engine fails on such a set too.
+     * The id of the set that a hop of this join to instances of {@code target} is written to: the one the line names
+     * ({@code setId}), else the class's set of its default id, else its root, as the line's mapping sees them and as
+     * a line through any join is read. The hop is written to that id, so the set checked here is the set it reads.
+     * Refused unless the set makes an instance of each row of {@code landed}, which the join lands on, as it is: the
+     * hop goes from those rows to the instance each is, so a set that leaves some out, or makes its instances of
+     * other rows, would leave a row of the join with no instance. Legend-engine fails on such a set too.
      */
-    void requireItsRows(String target, @Nullable String setId, StoreRelation landed, ResolvedMapping md,
-            LiftedViews views) {
-        ClassMapping of = setId == null ? md.root(target) : md.set(setId);
+    String itsSet(String target, @Nullable String setId, StoreRelation landed, ResolvedMapping md, LiftedViews views) {
+        ClassMapping named = md.set(setId != null ? setId : com.legend.model.SetId.defaultFor(target));
+        ClassMapping of = named != null || setId != null ? named : md.root(target);
         if (of == null) {
             throw RelOpTranslator.gap("the join '" + name + "' explodes a list, and is taken to instances of '"
                     + target + "', of which the mapping '" + md.qualifiedName() + "' and those it includes have no"
                     + " set" + (setId == null ? "" : " '" + setId + "'") + "; that shape is not supported by this"
                     + " platform yet");
         }
-        LegacyMappingDefinition.TableReference named = of instanceof ClassMapping.Relational set
+        LegacyMappingDefinition.TableReference main = of instanceof ClassMapping.Relational set
                 && set.filter() == null && !set.distinct() && set.groupBy().isEmpty() && set.extendsSetId() == null
                 && set.aggregation() == null ? md.mainNameOf(set) : null;
-        if (named == null || !landed.is(views.relation(named.database(), named.table()))) {
+        if (main == null || !landed.is(views.relation(main.database(), main.table()))) {
             throw RelOpTranslator.gap("the join '" + name + "' explodes a list, and is taken to instances of '"
                     + target + "' that its set '" + ResolvedMapping.idOf(of) + "' does not make of the rows of '"
                     + landed.table() + "' as they are (it is not a relational set, or it filters, groups, is"
                     + " distinct, extends another set, or reads another table or view); that shape is not supported"
                     + " by this platform yet");
         }
+        return ResolvedMapping.idOf(of);
     }
 
     /** The holder's rows, each once for each item of the list, and of each list an item holds: the item of each

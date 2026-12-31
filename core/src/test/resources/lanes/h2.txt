@@ -1187,3 +1187,6 @@ WorkedAnswersTest#answers[#4339]	measured 2026-12-31 (a new test): exploded-join
 WorkedAnswersTest#answers[#4340]	measured 2026-12-31 (a new test): exploded-joins: RA/filteredThroughIncludedMappings answers !! DialectCapability: UNNEST reached a dialect without an unn
 WorkedAnswersTest#answers[#4341]	measured 2026-12-31 (a new test): exploded-joins: TS/withASecondSet answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to 
 WorkedAnswersTest#answers[#4342]	measured 2026-12-31 (a new test): exploded-joins: TS/filteredWithASecondSet answers !! DialectCapability: UNNEST reached a dialect without an unnest place
+WorkedAnswersTest#answers[#4346]	measured 2026-12-31 (a new test): exploded-joins: DR/besideAFilteredRoot answers !! DialectCapability: UNNEST reached a dialect without an unnest placemen
+WorkedAnswersTest#answers[#4347]	measured 2026-12-31 (a new test): exploded-joins: DR/filteredBesideAFilteredRoot answers !! DialectCapability: UNNEST reached a dialect without an unnest 
+WorkedAnswersTest#answers[#4348]	measured 2026-12-31 (a new test): exploded-joins: QM/underAMappingWithARootOfItsOwn answers !! DialectCapability: UNNEST reached a dialect without an unne
