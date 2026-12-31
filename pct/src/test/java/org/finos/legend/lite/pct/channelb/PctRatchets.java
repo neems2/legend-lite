@@ -55,6 +55,13 @@ import java.util.LinkedHashMap;
  * 13202039, grammar 7380073 -> 7382144, relation 21320823 -> 21321012, standard 12165164 -> 12165264, unclassified
  * 1502506 -> 1502601. Statements and discovery unchanged. Put to the user with the PR's two lean-SQL baselines, which
  * rise for the same reason; the user's word: "Yes on duckdb pin size" (the user, 2026-12-20).</li>
+ * <li>2026-12-31, {@code channel_b.grammar.judge.plan} 7383065 -> 7388779 (+5714), #774
+ * (docs/designs/2026-12-29-teams-use-each-others-models.md, asking through a data space): the platform's own model
+ * holds upstream's {@code DataSpace} and the classes it names, so the plan of the one question that asks lite's own
+ * list of classes carries that longer list: 5714 characters of JSON, the same as each such question's row of the
+ * lean-SQL baseline. No statement's text moved ({@code judge.chars} and the statements are as they were). Put to the
+ * user in the list of 2026-12-31 ("step 3's larger recorded numbers"); the user's word: "Yes, land the seven steps in
+ * order" (the user, 2026-12-31).</li>
  * </ul>
  *
  * <pre>
