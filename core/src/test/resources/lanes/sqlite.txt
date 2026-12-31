@@ -115,3 +115,5 @@ WorkedAnswersTest#answers[#3762]	measured 2026-12-29 (a new test): json-column: 
 WorkedAnswersTest#answers[#3925]	measured 2026-12-30 (a new test): mapped-checked: childruleJ/q answers !! DialectCapability: nested checked defects reached a dialect without list lambdas
 WorkedAnswersTest#answers[#3926]	measured 2026-12-30 (a new test): mapped-checked: childruleT/q answers !! DialectCapability: nested checked defects reached a dialect without list lambdas
 WorkedAnswersTest#answers[#4236]	measured 2026-12-30 (a new test): mapped-subtypes: B/BothByName answers !! DataError: multiple class matches [o::Street, s::Street] for Street to t::Both.
+WorkedAnswersTest#answers[#4275]	measured 2026-12-31 (a new test): checked-subtype-sources: UnionNested/ATyped answers !! DataError: [SQLITE_ERROR] SQL error or missing database (wrong nu
+WorkedAnswersTest#answers[#4349]	measured 2026-12-31 (a new test): checked-subtype-sources: UnderBothBindsNone/ATyped answers !! DataError: [SQLITE_ERROR] SQL error or missing database (w

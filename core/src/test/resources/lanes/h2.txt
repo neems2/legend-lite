@@ -1123,3 +1123,5 @@ WorkedAnswersTest#answers[#4240]	measured 2026-12-30 (a new test): mapped-subtyp
 WorkedAnswersTest#answers[#4241]	measured 2026-12-30 (a new test): mapped-subtypes: L/NestedChecked answers !! DialectCapability: a list's places over a list that is no literal reached H2
 WorkedAnswersTest#answers[#4242]	measured 2026-12-30 (a new test): mapped-subtypes: L/PlainLines answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
 WorkedAnswersTest#answers[#4243]	measured 2026-12-30 (a new test): mapped-subtypes: L/PlainLinesChecked answers !! DialectCapability: a list's places over a list that is no literal reache
+WorkedAnswersTest#answers[#4275]	measured 2026-12-31 (a new test): checked-subtype-sources: UnionNested/ATyped answers !! DialectCapability: a JSON merge reached H2, which has no json_mer
+WorkedAnswersTest#answers[#4349]	measured 2026-12-31 (a new test): checked-subtype-sources: UnderBothBindsNone/ATyped answers !! DialectCapability: a JSON merge reached H2, which has no j
