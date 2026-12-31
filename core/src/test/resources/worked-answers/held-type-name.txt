@@ -4,7 +4,9 @@ property's own class (none said, its own, or one the model has not: address of o
 column, in a filter, of each object of a list inside "->map(p|...)", and of a class with none under it (noSubclass).
 Pure names the object's class; legend-engine's SQL writes the record's "@type" as it stands, and nothing where there
 is none. Refused, by name: of one item of a list taken by its place (ofAnItem), of a row of a table (ofARow) and of a
-plain value (ofAValue).
+plain value (ofAValue). Of a record that a mapping written in Pure reads (M: "$src->typeName()", and of an object the
+record holds), the same names, which are legend-engine's there: its reader names the class too (run 2026-12-31, step
+5's answers).
 
 @@seed T
 O|1|{"id":"c1","address":{"@type":"BillingAddress","name":"A1","bill":"B1"},"details":{"pay":{"@type":"CashOnDeliveryPayment","pid":"P1","due":200}},"products":[{"@type":"ElectronicsProduct","pid":1,"brand":"B1"},{"@type":"SportsProduct","pid":2,"sport":"S1"}]}
@@ -77,3 +79,51 @@ s::Order.all()->project([x|$x.id, x|$x->typeName()],['k','a'])
 s::Order.all()->project([x|$x.id, x|$x.id->typeName()],['k','a'])
 @@a
 !! NotImplementedException: typeName is answered of an object that a JSON record holds: of INTEGER it is not supported yet
+@@model M
+###Pure
+Class s::Loc { zip: String[1]; coord: String[1]; inner: s::Loc[0..1]; }
+Class s::Street extends s::Loc { street: String[1]; }
+Class s::Lane extends s::Street { lane: String[0..1]; }
+Class s::Road extends s::Loc { road: String[1]; }
+Class t::Named { zip: String[1]; type: String[0..1]; }
+Class t::Inner { zip: String[1]; type: String[0..1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::Named: Pure { ~src s::Loc zip: $src.zip, type: $src->typeName() }
+  *t::Inner: Pure { ~src s::Loc ~filter $src.inner->isNotEmpty() zip: $src.zip, type: $src.inner->toOne()->typeName() }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Loc; url: 'data:application/json,[{"zip":"1","coord":"c1"},{"zip":"2","coord":"c2","street":"st","@type":"s::Street"},{"zip":"3","coord":"c3","road":"rd","@type":"s::Road","inner":{"zip":"30","coord":"c30","street":"st","@type":"Street"}},{"zip":"4","coord":"c4","street":"st","lane":"ln","@type":"s::Lane","inner":{"zip":"40","coord":"c40"}},{"zip":"5","coord":"c5","@type":"s::Nothing"},{"zip":"6","coord":"c6","street":"st","@type":"Lane"}]'; } }# ] ]; }
+@@q M named t::RT
+t::Named.all()->graphFetch(#{t::Named{zip,type}}#)->serialize(#{t::Named{zip,type}}#)
+@@a
+[{"zip":"1","type":"Loc"}]
+[{"zip":"2","type":"Street"}]
+[{"zip":"3","type":"Road"}]
+[{"zip":"4","type":"Lane"}]
+[{"zip":"5","type":"Loc"}]
+[{"zip":"6","type":"Lane"}]
+@@q M namedAsColumns t::RT
+t::Named.all()->project([x|$x.zip, x|$x.type],['zip','type'])
+@@a
+[1, Loc]
+[2, Street]
+[3, Road]
+[4, Lane]
+[5, Loc]
+[6, Lane]
+@@q M namedFiltered t::RT
+t::Named.all()->filter(x|$x.type == 'Lane')->project([x|$x.zip, x|$x.type],['zip','type'])
+@@a
+[4, Lane]
+[6, Lane]
+@@q M inner t::RT
+t::Inner.all()->graphFetch(#{t::Inner{zip,type}}#)->serialize(#{t::Inner{zip,type}}#)
+@@a
+[{"zip":"3","type":"Street"}]
+[{"zip":"4","type":"Loc"}]
