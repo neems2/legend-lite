@@ -90,7 +90,10 @@ class TerminalRowsFrozenTest {
             Map.entry("error/ErrorKind.java | Match failure: | 2 | RULED", ONE_CATALOG),
             Map.entry("error/ErrorKind.java | The map key list does not align | 1 | RULED", ONE_CATALOG),
             Map.entry("error/ErrorKind.java | Unable to compute sqrt of | 1 | RULED", ONE_CATALOG),
-            Map.entry("error/ErrorKind.java | Unable to evaluate constraint | 1 | RULED", ONE_CATALOG),
+            // (1 -> 2, 2026-12-31, a rule that cannot be worked out: CONSTRAINT_LACKS_MAPPING, legend-engine's second
+            // sentence of the kind, "No mapping for property", a checked graph's defect text; for the user's word, the
+            // sign-off of docs/designs/2026-12-31-a-rule-that-cannot-be-worked-out.md, before which it does not land)
+            Map.entry("error/ErrorKind.java | Unable to evaluate constraint | 2 | RULED", ONE_CATALOG),
             Map.entry("error/ErrorKind.java | Unsupported number of bits to shift | 1 | RULED", ONE_CATALOG),
             // stage B's B2b S3 (2026-11-24): legend-pure's default constraint sentence (DefaultConstraintHandler.java:90)
             Map.entry("error/ErrorKind.java | violated in the Class | 1 | RULED", "the user's ruling of 2026-11-24"
