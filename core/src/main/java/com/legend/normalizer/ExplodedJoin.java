@@ -194,27 +194,30 @@ final class ExplodedJoin {
     }
 
     /**
-     * Refuses a hop to the instances of {@code target} that its set {@code setId}, its only one where null, does not
-     * make of the rows of {@code table}, which the join lands on, as they are: the hop goes from those rows to the
-     * instance each is, so a set that leaves some out, or makes its instances of other rows, would leave a row of
-     * the join with no instance. Legend-engine fails on such a set too.
+     * Refuses a hop to the instances of {@code target} unless the set it goes to makes one of each row of
+     * {@code landed}, which the join lands on, as it is: the hop goes from those rows to the instance each is, so a
+     * set that leaves some out, or makes its instances of other rows, would leave a row of the join with no instance.
+     * The set is {@code setId}'s where the line names one, else the class's root as the line's mapping sees it.
+     * Legend-engine fails on such a set too.
      */
-    void requireItsRows(String target, @Nullable String setId, String table, ResolvedMapping md) {
-        ClassMapping.Relational of = null;
-        int sets = 0;
-        for (ClassMapping.Relational set : md.relationalSets(target)) {
-            if (setId == null || setId.equals(set.setId())) {
-                of = set;
-                sets++;
-            }
-        }
-        LegacyMappingDefinition.TableReference main = of == null || sets != 1 ? null : md.mainNameOf(of);
-        if (of == null || main == null || !main.table().equals(table) || of.filter() != null || of.distinct()
-                || !of.groupBy().isEmpty() || of.extendsSetId() != null || of.aggregation() != null) {
+    void requireItsRows(String target, @Nullable String setId, StoreRelation landed, ResolvedMapping md,
+            LiftedViews views) {
+        ClassMapping of = setId == null ? md.root(target) : md.set(setId);
+        if (of == null) {
             throw RelOpTranslator.gap("the join '" + name + "' explodes a list, and is taken to instances of '"
-                    + target + "' that its set does not make of the rows of '" + table + "' as they are (it filters,"
-                    + " groups, is distinct, extends another set, or reads another table or view); that shape is"
-                    + " not supported by this platform yet");
+                    + target + "', of which the mapping '" + md.qualifiedName() + "' and those it includes have no"
+                    + " set" + (setId == null ? "" : " '" + setId + "'") + "; that shape is not supported by this"
+                    + " platform yet");
+        }
+        LegacyMappingDefinition.TableReference named = of instanceof ClassMapping.Relational set
+                && set.filter() == null && !set.distinct() && set.groupBy().isEmpty() && set.extendsSetId() == null
+                && set.aggregation() == null ? md.mainNameOf(set) : null;
+        if (named == null || !landed.is(views.relation(named.database(), named.table()))) {
+            throw RelOpTranslator.gap("the join '" + name + "' explodes a list, and is taken to instances of '"
+                    + target + "' that its set '" + ResolvedMapping.idOf(of) + "' does not make of the rows of '"
+                    + landed.table() + "' as they are (it is not a relational set, or it filters, groups, is"
+                    + " distinct, extends another set, or reads another table or view); that shape is not supported"
+                    + " by this platform yet");
         }
     }
 

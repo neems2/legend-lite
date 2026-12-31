@@ -212,7 +212,8 @@ final class JoinChainEmission {
                         targetTable, through, targetTable, outside);
                 String target = Objects.requireNonNull(targetClassFqn);
                 String set = pin == null || com.legend.model.SetId.isDefault(pin.setId(), target) ? null : pin.setId();
-                exploded.requireItsRows(target, set, targetTable, Objects.requireNonNull(md));
+                exploded.requireItsRows(target, set, p.views.relation(hopDb, targetTable), Objects.requireNonNull(md),
+                        p.views);
                 p.make(new Hop(slot, target, set, same.on(), same.fromTable(), same.fromAlias(), targetTable, hopDb,
                         place.view()), () -> p.b.instances(p.rows(), slot, target, rows(p, hopDb, place), through,
                                 (row, found) -> same.on(p.b, row, found), set));

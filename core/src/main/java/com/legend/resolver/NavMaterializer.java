@@ -736,14 +736,15 @@ final class NavMaterializer {
                 && nav.alias().get().equals(alias)) {
             return new com.legend.compiler.spec.typed.TypedNavigate(
                     rewriteNavPredicate(nav.source(), alias, cond),
-                    nav.alias(), nav.target(), cond, nav.form(), nav.info());
+                    nav.alias(), nav.target(), cond, java.util.Optional.empty(), null, nav.form(), nav.info(),
+                    List.of(), nav.sameRowAs());
         }
         if (pipe instanceof com.legend.compiler.spec.typed.TypedNavigate nav) {
             TypedSpec src = rewriteNavPredicate(nav.source(), alias, cond);
             return src == nav.source() ? pipe
                     : new com.legend.compiler.spec.typed.TypedNavigate(src,
-                            nav.alias(), nav.target(), nav.predicate(),
-                            nav.form(), nav.info());
+                            nav.alias(), nav.target(), nav.predicate(), java.util.Optional.empty(), null,
+                            nav.form(), nav.info(), List.of(), nav.sameRowAs());
         }
         if (pipe instanceof com.legend.compiler.spec.typed.TypedJoinSlot js) {
             TypedSpec src = rewriteNavPredicate(js.source(), alias, cond);

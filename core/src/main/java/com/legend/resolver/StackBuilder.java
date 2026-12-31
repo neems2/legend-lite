@@ -1132,7 +1132,7 @@ final class StackBuilder {
             return new TypedNavigate(source, Optional.of(alias), target, predicate.apply(srcRow),
                     paired == null ? Optional.empty() : Optional.of(paired.apply(srcRow)),
                     null, TypedNavigate.Form.PRE_MAP, new ExprType(Type.relation(outRow), one),
-                    routes);
+                    routes, null);
         }
     }
 

@@ -97,8 +97,8 @@ public final class Pipelines {
             TypedSpec s = topFirst.get(i);
             p = s instanceof com.legend.compiler.spec.typed.TypedNavigate nv
                     ? new com.legend.compiler.spec.typed.TypedNavigate(p,
-                            nv.alias(), nv.target(), nv.predicate(),
-                            nv.form(), nv.info())
+                            nv.alias(), nv.target(), nv.predicate(), java.util.Optional.empty(), null,
+                            nv.form(), nv.info(), List.of(), nv.sameRowAs())
                     : new com.legend.compiler.spec.typed.TypedJoinSlot(p,
                             ((com.legend.compiler.spec.typed.TypedJoinSlot) s)
                                     .alias(),

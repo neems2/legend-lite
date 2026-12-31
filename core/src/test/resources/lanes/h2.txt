@@ -1183,3 +1183,7 @@ WorkedAnswersTest#answers[#4332]	measured 2026-12-31 (a new test): exploded-join
 WorkedAnswersTest#answers[#4333]	measured 2026-12-31 (a new test): exploded-joins: I/filteredThroughAnIncludedStore answers !! DialectCapability: UNNEST reached a dialect without an unnes
 WorkedAnswersTest#answers[#4334]	measured 2026-12-31 (a new test): exploded-joins: I/filteredAfterAJoinToItself answers !! DialectCapability: UNNEST reached a dialect without an unnest pl
 WorkedAnswersTest#answers[#4336]	measured 2026-12-31 (a new test): exploded-joins: F/back answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Order.al
+WorkedAnswersTest#answers[#4339]	measured 2026-12-31 (a new test): exploded-joins: RA/throughIncludedMappings answers !! DialectCapability: UNNEST reached a dialect without an unnest plac
+WorkedAnswersTest#answers[#4340]	measured 2026-12-31 (a new test): exploded-joins: RA/filteredThroughIncludedMappings answers !! DialectCapability: UNNEST reached a dialect without an unn
+WorkedAnswersTest#answers[#4341]	measured 2026-12-31 (a new test): exploded-joins: TS/withASecondSet answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to 
+WorkedAnswersTest#answers[#4342]	measured 2026-12-31 (a new test): exploded-joins: TS/filteredWithASecondSet answers !! DialectCapability: UNNEST reached a dialect without an unnest place

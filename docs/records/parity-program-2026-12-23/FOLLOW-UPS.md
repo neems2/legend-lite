@@ -566,10 +566,12 @@ through two joins (`names: @A > @B | T.NAME`) fails with `UnfoldableRef: <a colu
 chain that begins with an exploded join fails the same way; it is not of this piece.
 
 **A class whose set is not the plain set over what an exploded join lands on is refused** (a `~filter` in its
-mapping, `~distinct`, `~groupBy`, a set that extends another, a set over another view of the table): legend-engine
-fails on each that its runner was asked. A set that leaves nothing out could share the hop as a plain one does; one
-that filters could take its own rows of the join, as a query's filter does. Neither is built: nothing of
-legend-engine's reads one.
+mapping, `~distinct`, `~groupBy`, a set that extends another, a set over another view of the table, an operation):
+legend-engine fails on each that its runner was asked. A set that leaves nothing out could share the hop as a plain
+one does; one that filters could take its own rows of the join, as a query's filter does. Neither is built: nothing
+of legend-engine's reads one. A class whose set is only in a mapping that includes the line's is refused too: the
+line is written in its own mapping, where the set it will go to cannot be checked; to answer it, the check would
+move to where the queried mapping is known.
 
 **Found on the way, a wrong answer on `main` for a plain join:** a to-many join read by a value's line
 (`account: @Block_Order | Blocks.ACCOUNT`) and by a class's line (`block: @Block_Order`) in one projection answers

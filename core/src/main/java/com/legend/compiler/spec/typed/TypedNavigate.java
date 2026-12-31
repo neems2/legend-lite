@@ -75,14 +75,8 @@ public record TypedNavigate(TypedSpec source, Optional<String> alias, TypedSpec 
 
     public TypedNavigate(TypedSpec source, Optional<String> alias, TypedSpec target,
                          TypedLambda predicate, Optional<TypedLambda> pairedPredicate,
-                         @com.legend.base.Nullable String frameName, Form form, ExprType info, List<Route> routes) {
-        this(source, alias, target, predicate, pairedPredicate, frameName, form, info, routes, null);
-    }
-
-    public TypedNavigate(TypedSpec source, Optional<String> alias, TypedSpec target,
-                         TypedLambda predicate, Optional<TypedLambda> pairedPredicate,
                          @com.legend.base.Nullable String frameName, Form form, ExprType info) {
-        this(source, alias, target, predicate, pairedPredicate, frameName, form, info, List.of());
+        this(source, alias, target, predicate, pairedPredicate, frameName, form, info, List.of(), null);
     }
 
     /** frameName: the target's derived-table identity (a VIEW-backed
@@ -169,6 +163,7 @@ public record TypedNavigate(TypedSpec source, Optional<String> alias, TypedSpec 
 
     @Override
     public TypedSpec withInfo(ExprType info) {
-        return new TypedNavigate(source, alias, target, predicate, pairedPredicate, frameName, form, info, routes);
+        return new TypedNavigate(source, alias, target, predicate, pairedPredicate, frameName, form, info, routes,
+                sameRowAs);
     }
 }
