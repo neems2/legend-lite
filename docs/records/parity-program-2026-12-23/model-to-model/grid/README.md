@@ -66,6 +66,10 @@ before a reviewer finds it.
   refusal. A change that takes a feature from a database adds a line there.
 - **Every query a review asks goes in**, in a new file after the last (`reviews-<pull request>-<round>`): a lane's
   floor names a query by its place.
+- **What it does not hold.** The order of rows: the test compares them sorted. The sheets are judged on the rows as
+  DuckDB gives them, so a `wrong` there may be of the order alone. And **`LEFT-OUT.txt`** lists the queries a test
+  cannot hold, which `suite.py record` keeps out: one whose answer changes from one run to the next, one whose rows a
+  database cannot load.
 
 ```
 python3 grid.py && python3 lists.py                              # the sheets' question files
@@ -77,9 +81,8 @@ python3 suite.py plans <build>                                   # plans/
 
 Recorded 2026-12-31 on `main`: 4,009 queries. 1,930 answer (65 of them known wrong), 1,907 are refused by name (most
 of the reviews' queries are of pieces not on `main` yet: each becomes an answer in the pull request that lands its
-piece) and 107 fail inside a database. Taken out, because a test cannot hold them: one query whose answer on H2 changes
-from run to run (`T/RowsStepCutrowsList`), and the 22 queries of two of the reviews' models whose rows cannot be
-loaded. The reviews' eight models written for another database are not in: the plans check asks every query of each
+piece) and 107 fail inside a database. Left out (`LEFT-OUT.txt`): one query whose answer on H2 changes from run to run
+(`T/RowsStepCutrowsList`), and the 22 queries of two of the reviews' models whose rows cannot be loaded. The reviews' eight models written for another database are not in: the plans check asks every query of each
 database.
 
 ## Where it stands (2026-12-31, DuckDB; the tables are in `tables/`)

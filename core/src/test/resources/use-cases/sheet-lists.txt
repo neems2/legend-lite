@@ -59,7 +59,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders.item->joinStrings(',')], ['k', 'v'])
 [2, null]
 [3, cup]
 [4, box]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T Stepnone ask::RT
 ask::S.all()->filter(s|$s.orders.item->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -107,7 +107,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders.qty->sum()], ['k', 'v'])
 [2, null]
 [3, 30]
 [4, 5]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T StepNumnone ask::RT
 ask::S.all()->filter(s|$s.orders.qty->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -155,7 +155,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders.note->joinStrings(',')], ['k', 'v'])
 [2, null]
 [3, null]
 [4, big]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T Lackingnone ask::RT
 ask::S.all()->filter(s|$s.orders.note->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -201,7 +201,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 1).item->joinStri
 [2, null]
 [3, cup]
 [4, box]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T Filterednone ask::RT
 ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > 1).item->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -246,7 +246,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > 100).item->joinSt
 [2, null]
 [3, null]
 [4, null]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T FilteredNonenone ask::RT
 ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > 100).item->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -292,7 +292,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.note->isEmpty()).item->
 [2, null]
 [3, cup]
 [4, null]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T FilterLacksnone ask::RT
 ask::S.all()->filter(s|$s.orders->filter(o|$o.note->isEmpty()).item->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -338,7 +338,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker.name == 'Bic').it
 [2, null]
 [3, null]
 [4, null]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T FilterHopnone ask::RT
 ask::S.all()->filter(s|$s.orders->filter(o|$o.maker.name == 'Bic').item->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -385,7 +385,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.maker->isNotEmpty()).it
 [2, null]
 [3, cup]
 [4, null]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T FilterHasnone ask::RT
 ask::S.all()->filter(s|$s.orders->filter(o|$o.maker->isNotEmpty()).item->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -431,7 +431,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty > $s.id).item->join
 [2, null]
 [3, cup]
 [4, box]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T FilterOwnernone ask::RT
 ask::S.all()->filter(s|$s.orders->filter(o|$o.qty > $s.id).item->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -477,7 +477,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + '!')->joinStrings('
 [2, null]
 [3, cup!]
 [4, box!]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T Mappednone ask::RT
 ask::S.all()->filter(s|$s.orders->map(o|$o.item + '!')->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -525,7 +525,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.item + ':' + $s.first)->jo
 [2, null]
 [3, cup:Cy]
 [4, box:Di]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T MappedOwnernone ask::RT
 ask::S.all()->filter(s|$s.orders->map(o|$o.item + ':' + $s.first)->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -573,7 +573,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders.qty->map(q|$q * 2)->sum()], ['k', 'v
 [2, null]
 [3, 60]
 [4, 10]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T MappedNumnone ask::RT
 ask::S.all()->filter(s|$s.orders.qty->map(q|$q * 2)->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -621,7 +621,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders.maker.name->joinStrings(',')], ['k',
 [2, null]
 [3, Ikea]
 [4, null]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T TwoStepsnone ask::RT
 ask::S.all()->filter(s|$s.orders.maker.name->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -669,7 +669,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders.parts.name->joinStrings(',')], ['k',
 [2, null]
 [3, lid]
 [4, null]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T ListInListnone ask::RT
 ask::S.all()->filter(s|$s.orders.parts.name->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -719,7 +719,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->map(p|$o.item + ':'
 [2, null]
 [3, cup:lid]
 [4, null]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T InnerWithOuternone ask::RT
 ask::S.all()->filter(s|$s.orders->map(o|$o.parts->map(p|$o.item + ':' + $p.name))->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -768,7 +768,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts->size())->sum()], ['
 [2, null]
 [3, 1]
 [4, 0]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T InnerSizenone ask::RT
 ask::S.all()->filter(s|$s.orders->map(o|$o.parts->size())->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -813,7 +813,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.parts->isNotEmpty()).it
 [2, null]
 [3, cup]
 [4, null]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T InnerFilternone ask::RT
 ask::S.all()->filter(s|$s.orders->filter(o|$o.parts->isNotEmpty()).item->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -856,7 +856,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty).item->joinStrings(
 [2, null]
 [3, cup]
 [4, box]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T Sortednone ask::RT
 ask::S.all()->filter(s|$s.orders->sortBy(o|$o.qty).item->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -900,7 +900,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->first().item->joi
 [2, null]
 [3, cup]
 [4, box]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T SortedFirstnone ask::RT
 ask::S.all()->filter(s|$s.orders->sortBy(o|$o.qty)->first().item->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -942,7 +942,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|-$o.qty)->take(1).item->jo
 [2, null]
 [3, cup]
 [4, box]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T Cutnone ask::RT
 ask::S.all()->filter(s|$s.orders->sortBy(o|-$o.qty)->take(1).item->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -984,7 +984,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->sortBy(o|$o.qty)->drop(1).item->joi
 [2, null]
 [3, null]
 [4, null]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T Droppednone ask::RT
 ask::S.all()->filter(s|$s.orders->sortBy(o|$o.qty)->drop(1).item->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -1018,7 +1018,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.qty > 0)->distinct()], ['k
 [2, [null]]
 [3, [true]]
 [4, [true]]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T Distinctsize ask::RT
 ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.qty > 0)->distinct()->size()], ['k', 'n'])
 @@a
@@ -1073,7 +1073,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->sum()], [
 [2, null]
 [3, 1]
 [4, 1]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T Againnone ask::RT
 ask::S.all()->filter(s|$s.orders->map(o|$s.orders->size())->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -1121,7 +1121,7 @@ ask::S.all()->filter(s|if($s.id > 2, |$s.orders.item, |[])->isEmpty())->project(
 [1]
 [1]
 [2]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T Underholds ask::RT
 ask::S.all()->filter(s|if($s.id > 2, |$s.orders.item, |[])->exists(v|$v == 'cup'))->project([s|$s.id], ['k'])
 @@a
@@ -1162,7 +1162,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.orders.note)->j
 [2, null]
 [3, cup]
 [4, box,big]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T TwoListsnone ask::RT
 ask::S.all()->filter(s|$s.orders.item->concatenate($s.orders.note)->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -1202,7 +1202,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.first)], ['k', 
 [3, cup]
 [4, Di]
 [4, box]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T WithOwnersize ask::RT
 ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.first)->size()], ['k', 'n'])
 @@a
@@ -1247,7 +1247,7 @@ ask::S.all()->project([s|$s.id, s|[$s.first, $s.last]], ['k', 'v'])
 [2, [Bob, Ray]]
 [3, [Cy, Fox]]
 [4, [Di, Orr]]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T Writtensize ask::RT
 ask::S.all()->project([s|$s.id, s|[$s.first, $s.last]->size()], ['k', 'n'])
 @@a
@@ -1340,7 +1340,7 @@ ask::S.all().orders->project([o|$o.item], ['v'])
 [ink]
 [null]
 [pen]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsSteprowsList ask::RT
 ask::S.all().orders->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
 @@a
@@ -1350,7 +1350,7 @@ ask::S.all().orders->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
 [null, null]
 [pen, cap]
 [pen, nib]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsSteprowsOne ask::RT
 ask::S.all().orders->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
 @@a
@@ -1359,7 +1359,7 @@ ask::S.all().orders->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
 [ink, null]
 [null, null]
 [pen, Bic]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsSteprowsSize ask::RT
 ask::S.all().orders->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
 @@a
@@ -1368,7 +1368,7 @@ ask::S.all().orders->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
 [ink, 0]
 [null, null]
 [pen, 2]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsStepFilterrows ask::RT
 ask::S.all().orders->filter(o|$o.qty > 1)->project([o|$o.item], ['v'])
 @@a
@@ -1400,28 +1400,28 @@ ask::S.all()->filter(s|$s.id > 1).orders->project([o|$o.item], ['v'])
 [box]
 [cup]
 [null]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsFilterSteprowsList ask::RT
 ask::S.all()->filter(s|$s.id > 1).orders->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
 @@a
 [box, null]
 [cup, lid]
 [null, null]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsFilterSteprowsOne ask::RT
 ask::S.all()->filter(s|$s.id > 1).orders->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
 @@a
 [box, null]
 [cup, Ikea]
 [null, null]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsFilterSteprowsSize ask::RT
 ask::S.all()->filter(s|$s.id > 1).orders->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
 @@a
 [box, 0]
 [cup, 1]
 [null, null]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsMaprows ask::RT
 ask::S.all()->map(s|$s.orders)->project([o|$o.item], ['v'])
 @@a
@@ -1430,7 +1430,7 @@ ask::S.all()->map(s|$s.orders)->project([o|$o.item], ['v'])
 [ink]
 [null]
 [pen]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsMaprowsList ask::RT
 ask::S.all()->map(s|$s.orders)->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
 @@a
@@ -1440,7 +1440,7 @@ ask::S.all()->map(s|$s.orders)->project([o|$o.item, o|$o.parts.name], ['v', 'p']
 [null, null]
 [pen, cap]
 [pen, nib]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsMaprowsOne ask::RT
 ask::S.all()->map(s|$s.orders)->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
 @@a
@@ -1449,7 +1449,7 @@ ask::S.all()->map(s|$s.orders)->project([o|$o.item, o|$o.maker.name], ['v', 'm']
 [ink, null]
 [null, null]
 [pen, Bic]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsMaprowsSize ask::RT
 ask::S.all()->map(s|$s.orders)->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
 @@a
@@ -1458,7 +1458,7 @@ ask::S.all()->map(s|$s.orders)->project([o|$o.item, o|$o.parts->size()], ['v', '
 [ink, 0]
 [null, null]
 [pen, 2]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsStepSteprows ask::RT
 ask::S.all().orders.parts->project([o|$o.name], ['v'])
 @@a
@@ -1468,7 +1468,7 @@ ask::S.all().orders.parts->project([o|$o.name], ['v'])
 [null]
 [null]
 [null]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsStepOnerows ask::RT
 ask::S.all().orders.maker->project([o|$o.name], ['v'])
 @@a
@@ -1477,13 +1477,13 @@ ask::S.all().orders.maker->project([o|$o.name], ['v'])
 [null]
 [null]
 [null]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsSortSteprows ask::RT
 ask::S.all()->filter(s|$s.id > 2)->sortBy(s|-$s.id).orders->project([o|$o.item], ['v'])
 @@a
 [box]
 [cup]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsSortSteprowsList ask::RT
 ask::S.all()->filter(s|$s.id > 2)->sortBy(s|-$s.id).orders->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
 @@a
@@ -1505,7 +1505,7 @@ ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item], ['v'])
 [ink]
 [null]
 [pen]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsCutSteprowsList ask::RT
 ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
 @@a
@@ -1513,21 +1513,21 @@ ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item, o|$o.parts.na
 [null, null]
 [pen, cap]
 [pen, nib]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsCutSteprowsOne ask::RT
 ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
 @@a
 [ink, null]
 [null, null]
 [pen, Bic]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsCutSteprowsSize ask::RT
 ask::S.all()->sortBy(s|$s.id)->take(2).orders->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
 @@a
 [ink, 0]
 [null, null]
 [pen, 2]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsStepCutrows ask::RT
 ask::S.all().orders->sortBy(o|$o.qty)->take(2)->project([o|$o.item], ['v'])
 @@a
@@ -1566,7 +1566,7 @@ ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item], ['v'])
 [cup]
 [null]
 [pen]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsStepDroprowsList ask::RT
 ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item, o|$o.parts.name], ['v', 'p'])
 @@a
@@ -1575,7 +1575,7 @@ ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item, o|$o.parts.n
 [null, null]
 [pen, cap]
 [pen, nib]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsStepDroprowsOne ask::RT
 ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item, o|$o.maker.name], ['v', 'm'])
 @@a
@@ -1583,7 +1583,7 @@ ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item, o|$o.maker.n
 [cup, Ikea]
 [null, null]
 [pen, Bic]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q T RowsStepDroprowsSize ask::RT
 ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item, o|$o.parts->size()], ['v', 'n'])
 @@a
@@ -1591,7 +1591,7 @@ ask::S.all().orders->sortBy(o|$o.qty)->drop(1)->project([o|$o.item, o|$o.parts->
 [cup, 1]
 [null, null]
 [pen, 2]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@model J
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
@@ -2576,7 +2576,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.qty > 0)->distinct()], ['k
 [2, [null]]
 [3, [true]]
 [4, [true]]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q J Distinctsize ask::RT
 ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.qty > 0)->distinct()->size()], ['k', 'n'])
 @@a
@@ -2678,7 +2678,7 @@ ask::S.all()->filter(s|if($s.id > 2, |$s.orders.item, |[])->isEmpty())->project(
 [1]
 [1]
 [2]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q J Underholds ask::RT
 ask::S.all()->filter(s|if($s.id > 2, |$s.orders.item, |[])->exists(v|$v == 'cup'))->project([s|$s.id], ['k'])
 @@a
@@ -2758,7 +2758,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.first)], ['k', 
 [3, cup]
 [4, Di]
 [4, box]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q J WithOwnersize ask::RT
 ask::S.all()->project([s|$s.id, s|$s.orders.item->concatenate($s.first)->size()], ['k', 'n'])
 @@a
@@ -2803,7 +2803,7 @@ ask::S.all()->project([s|$s.id, s|[$s.first, $s.last]], ['k', 'v'])
 [2, [Bob, Ray]]
 [3, [Cy, Fox]]
 [4, [Di, Orr]]
-@@wrong not what legend-pure answers (compare_lists.py)
+@@wrong not what legend-pure answers
 @@q J Writtensize ask::RT
 ask::S.all()->project([s|$s.id, s|[$s.first, $s.last]->size()], ['k', 'n'])
 @@a

@@ -1,12 +1,12 @@
-sheet-model-to-model: CountJ/checked	wrong	not what legend-pure answers (compare.py)
-sheet-model-to-model: CountT/checked	wrong	not what legend-pure answers (compare.py)
-sheet-model-to-model: SumT/fetch	wrong	not what legend-pure answers (compare.py)
-sheet-model-to-model: SumT/checked	wrong	not what legend-pure answers (compare.py)
-sheet-model-to-model: SumT/first2	wrong	not what legend-pure answers (compare.py)
-sheet-model-to-model: SumT/cols	wrong	not what legend-pure answers (compare.py)
-sheet-model-to-model: SumT/grouped	wrong	not what legend-pure answers (compare.py)
-sheet-model-to-model: JoinedT/cols	wrong	not what legend-pure answers (compare.py)
-sheet-model-to-model: JoinedT/grouped	wrong	not what legend-pure answers (compare.py)
+sheet-model-to-model: CountJ/checked	wrong	not what legend-pure answers
+sheet-model-to-model: CountT/checked	wrong	not what legend-pure answers
+sheet-model-to-model: SumT/fetch	wrong	not what legend-pure answers
+sheet-model-to-model: SumT/checked	wrong	not what legend-pure answers
+sheet-model-to-model: SumT/first2	wrong	not what legend-pure answers
+sheet-model-to-model: SumT/cols	wrong	not what legend-pure answers
+sheet-model-to-model: SumT/grouped	wrong	not what legend-pure answers
+sheet-model-to-model: JoinedT/cols	wrong	not what legend-pure answers
+sheet-model-to-model: JoinedT/grouped	wrong	not what legend-pure answers
 sheet-model-to-model: MadeJ/fetch	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 sheet-model-to-model: MadeJ/checked	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 sheet-model-to-model: MadeJ/first2	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
@@ -75,70 +75,70 @@ sheet-model-to-model: StarredT/cols2	refused	MappingResolutionException: class '
 sheet-model-to-model: StarredT/filter	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 sheet-model-to-model: StarredT/none	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 sheet-model-to-model: StarredT/size	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model: UnionJ/checked	wrong	not what legend-pure answers (compare.py)
-sheet-model-to-model: UnionT/checked	wrong	not what legend-pure answers (compare.py)
-sheet-lists: T/Stepjoined	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/StepNumsum	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/Lackingjoined	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/Filteredjoined	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/FilteredNonejoined	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/FilterLacksjoined	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/FilterHopjoined	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/FilterHasjoined	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/FilterOwnerjoined	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/Mappedjoined	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/MappedOwnerjoined	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/MappedNumsum	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/TwoStepsjoined	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/ListInListjoined	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/InnerWithOuterjoined	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/InnerSizesum	wrong	not what legend-pure answers (compare_lists.py)
+sheet-model-to-model: UnionJ/checked	wrong	not what legend-pure answers
+sheet-model-to-model: UnionT/checked	wrong	not what legend-pure answers
+sheet-lists: T/Stepjoined	wrong	not what legend-pure answers
+sheet-lists: T/StepNumsum	wrong	not what legend-pure answers
+sheet-lists: T/Lackingjoined	wrong	not what legend-pure answers
+sheet-lists: T/Filteredjoined	wrong	not what legend-pure answers
+sheet-lists: T/FilteredNonejoined	wrong	not what legend-pure answers
+sheet-lists: T/FilterLacksjoined	wrong	not what legend-pure answers
+sheet-lists: T/FilterHopjoined	wrong	not what legend-pure answers
+sheet-lists: T/FilterHasjoined	wrong	not what legend-pure answers
+sheet-lists: T/FilterOwnerjoined	wrong	not what legend-pure answers
+sheet-lists: T/Mappedjoined	wrong	not what legend-pure answers
+sheet-lists: T/MappedOwnerjoined	wrong	not what legend-pure answers
+sheet-lists: T/MappedNumsum	wrong	not what legend-pure answers
+sheet-lists: T/TwoStepsjoined	wrong	not what legend-pure answers
+sheet-lists: T/ListInListjoined	wrong	not what legend-pure answers
+sheet-lists: T/InnerWithOuterjoined	wrong	not what legend-pure answers
+sheet-lists: T/InnerSizesum	wrong	not what legend-pure answers
 sheet-lists: T/InnerSizegrouped	fails inside	DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate functi
-sheet-lists: T/InnerFilterjoined	wrong	not what legend-pure answers (compare_lists.py)
+sheet-lists: T/InnerFilterjoined	wrong	not what legend-pure answers
 sheet-lists: T/Sortedcol	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
-sheet-lists: T/Sortedjoined	wrong	not what legend-pure answers (compare_lists.py)
+sheet-lists: T/Sortedjoined	wrong	not what legend-pure answers
 sheet-lists: T/SortedFirstcol	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
-sheet-lists: T/SortedFirstjoined	wrong	not what legend-pure answers (compare_lists.py)
+sheet-lists: T/SortedFirstjoined	wrong	not what legend-pure answers
 sheet-lists: T/Cutcol	refused	NotImplementedException: object-space expression node TypedLimit is not substitutable yet (H2 vocabulary)
-sheet-lists: T/Cutjoined	wrong	not what legend-pure answers (compare_lists.py)
+sheet-lists: T/Cutjoined	wrong	not what legend-pure answers
 sheet-lists: T/Droppedcol	refused	NotImplementedException: object-space expression node TypedDrop is not substitutable yet (H2 vocabulary)
-sheet-lists: T/Droppedjoined	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/Distinctcol	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/Againsum	wrong	not what legend-pure answers (compare_lists.py)
+sheet-lists: T/Droppedjoined	wrong	not what legend-pure answers
+sheet-lists: T/Distinctcol	wrong	not what legend-pure answers
+sheet-lists: T/Againsum	wrong	not what legend-pure answers
 sheet-lists: T/Undersize	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists: T/Underjoined	refused	NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing 
-sheet-lists: T/Undernone	wrong	not what legend-pure answers (compare_lists.py)
+sheet-lists: T/Undernone	wrong	not what legend-pure answers
 sheet-lists: T/Underholds	fails inside	DataError: Binder Error: Invalid LIST argument during lambda function binding!
 sheet-lists: T/Underseveral	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists: T/Undertwice	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists: T/Undergrouped	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
-sheet-lists: T/TwoListsjoined	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/WithOwnercol	wrong	not what legend-pure answers (compare_lists.py)
+sheet-lists: T/TwoListsjoined	wrong	not what legend-pure answers
+sheet-lists: T/WithOwnercol	wrong	not what legend-pure answers
 sheet-lists: T/WithOwnerjoined	refused	NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing 
-sheet-lists: T/Writtencol	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsSteprows	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsSteprowsList	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsSteprowsOne	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsSteprowsSize	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsFilterSteprows	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsFilterSteprowsList	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsFilterSteprowsOne	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsFilterSteprowsSize	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsMaprows	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsMaprowsList	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsMaprowsOne	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsMaprowsSize	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsStepSteprows	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsStepOnerows	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsSortSteprows	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsCutSteprows	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsCutSteprowsList	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsCutSteprowsOne	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsCutSteprowsSize	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsStepDroprows	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsStepDroprowsList	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsStepDroprowsOne	wrong	not what legend-pure answers (compare_lists.py)
-sheet-lists: T/RowsStepDroprowsSize	wrong	not what legend-pure answers (compare_lists.py)
+sheet-lists: T/Writtencol	wrong	not what legend-pure answers
+sheet-lists: T/RowsSteprows	wrong	not what legend-pure answers
+sheet-lists: T/RowsSteprowsList	wrong	not what legend-pure answers
+sheet-lists: T/RowsSteprowsOne	wrong	not what legend-pure answers
+sheet-lists: T/RowsSteprowsSize	wrong	not what legend-pure answers
+sheet-lists: T/RowsFilterSteprows	wrong	not what legend-pure answers
+sheet-lists: T/RowsFilterSteprowsList	wrong	not what legend-pure answers
+sheet-lists: T/RowsFilterSteprowsOne	wrong	not what legend-pure answers
+sheet-lists: T/RowsFilterSteprowsSize	wrong	not what legend-pure answers
+sheet-lists: T/RowsMaprows	wrong	not what legend-pure answers
+sheet-lists: T/RowsMaprowsList	wrong	not what legend-pure answers
+sheet-lists: T/RowsMaprowsOne	wrong	not what legend-pure answers
+sheet-lists: T/RowsMaprowsSize	wrong	not what legend-pure answers
+sheet-lists: T/RowsStepSteprows	wrong	not what legend-pure answers
+sheet-lists: T/RowsStepOnerows	wrong	not what legend-pure answers
+sheet-lists: T/RowsSortSteprows	wrong	not what legend-pure answers
+sheet-lists: T/RowsCutSteprows	wrong	not what legend-pure answers
+sheet-lists: T/RowsCutSteprowsList	wrong	not what legend-pure answers
+sheet-lists: T/RowsCutSteprowsOne	wrong	not what legend-pure answers
+sheet-lists: T/RowsCutSteprowsSize	wrong	not what legend-pure answers
+sheet-lists: T/RowsStepDroprows	wrong	not what legend-pure answers
+sheet-lists: T/RowsStepDroprowsList	wrong	not what legend-pure answers
+sheet-lists: T/RowsStepDroprowsOne	wrong	not what legend-pure answers
+sheet-lists: T/RowsStepDroprowsSize	wrong	not what legend-pure answers
 sheet-lists: J/FilterOwnergrouped	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appe
 sheet-lists: J/MappedOwnergrouped	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appe
 sheet-lists: J/InnerSizegrouped	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appe
@@ -149,17 +149,17 @@ sheet-lists: J/Cutcol	refused	NotImplementedException: object-space expression n
 sheet-lists: J/Cutgrouped	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appe
 sheet-lists: J/Droppedcol	refused	NotImplementedException: object-space expression node TypedDrop is not substitutable yet (H2 vocabulary)
 sheet-lists: J/Droppedgrouped	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appe
-sheet-lists: J/Distinctcol	wrong	not what legend-pure answers (compare_lists.py)
+sheet-lists: J/Distinctcol	wrong	not what legend-pure answers
 sheet-lists: J/Undersize	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists: J/Underjoined	refused	NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing 
-sheet-lists: J/Undernone	wrong	not what legend-pure answers (compare_lists.py)
+sheet-lists: J/Undernone	wrong	not what legend-pure answers
 sheet-lists: J/Underholds	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: Invalid LIST argument during lam
 sheet-lists: J/Underseveral	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists: J/Undertwice	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists: J/Undergrouped	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
-sheet-lists: J/WithOwnercol	wrong	not what legend-pure answers (compare_lists.py)
+sheet-lists: J/WithOwnercol	wrong	not what legend-pure answers
 sheet-lists: J/WithOwnerjoined	refused	NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing 
-sheet-lists: J/Writtencol	wrong	not what legend-pure answers (compare_lists.py)
+sheet-lists: J/Writtencol	wrong	not what legend-pure answers
 sheet-lists: J/RowsSteprows	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads 
 sheet-lists: J/RowsSteprowsList	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads 
 sheet-lists: J/RowsSteprowsOne	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads 

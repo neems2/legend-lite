@@ -9,7 +9,7 @@
 #   suite.py plans <build>                         use-cases/plans: what each other database refuses to plan
 #
 # A question whose answer changes from one run to the next, on any database, and one whose rows a database cannot
-# load, is taken out of its file and printed: a test cannot hold it.
+# load, is taken out of its file and written into use-cases/LEFT-OUT.txt: a test cannot hold it, and it stays out.
 import collections, datetime, io, json, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)) + '/'
 REPO = subprocess.check_output(['git', '-C', HERE, 'rev-parse', '--show-toplevel'], text=True).strip() + '/'
@@ -157,16 +157,18 @@ def asked(build, name, tmp):
     return got
 
 
-def verdicts(build, got):
-    """The sheets' answers judged against legend-pure's (compare.py, compare_lists.py): question -> verdict."""
+def verdicts(build, tmp):
+    """The sheets' answers judged against legend-pure's (compare.py, compare_lists.py): question -> verdict. Judged on
+    the rows as DuckDB gives them, so a wrong one may be of the order alone, which the test does not hold."""
     out = {}
+    env = dict(os.environ, T='3000'); env.pop('ROWS', None)
     for name, x, script, v in (('sheet-model-to-model', 'lite.%s.duck.x', 'compare.py', 'verdict.%s.duck.json'),
                                ('sheet-lists', 'lite.lists.%s.duck.x', 'compare_lists.py', 'verdict.lists.%s.duck.json')):
-        if name not in got:
+        if name not in files():
             continue
-        lines = ['%s = %s' % (k, a if a.startswith('!! ') else '[' + ', '.join(a.split('\n') if a else []) + ']')
-                 for k, a in got[name]['duck'][0].items() if a is not None]
-        io.open(HERE + x % build, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+        said = subprocess.run(['bash', ASK, build, tmp + name + '.q'], env=env, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL).stdout
+        io.open(HERE + x % build, 'wb').write(said.replace(b'\0', b''))
         subprocess.check_output([sys.executable, HERE + script, build, 'duck'])
         out[name] = json.load(open(HERE + v % build))
     return out
@@ -179,9 +181,13 @@ def record(build):
     for f in names:
         got[f] = asked(build, f, tmp)
         print('asked', f, {db: len(r[0]) for db, r in got[f].items()}); sys.stdout.flush()
-    judged = verdicts(build, got)
+    judged = verdicts(build, tmp)
     today = datetime.date.today().isoformat()
-    known = []; n = 0; floor = {'h2': [], 'sqlite': []}; recorded = {}; out_of = []
+    known = []; n = 0; floor = {'h2': [], 'sqlite': []}; recorded = {}
+    out_of = collections.OrderedDict()
+    if os.path.exists(U + 'LEFT-OUT.txt'):
+        for x in io.open(U + 'LEFT-OUT.txt', encoding='utf-8').read().rstrip('\n').split('\n'):
+            out_of[x.split('\t')[0]] = x
     for f in names:
         ls = io.open(U + f + '.txt', encoding='utf-8').read().rstrip('\n').split('\n')
         out = []; i = 0; here = collections.Counter()
@@ -196,12 +202,13 @@ def record(build):
             _, model, name = l.split()[:3]; k = model + '/' + name; query = ls[i + 1]; i += 2
             said = {db: [r.get(k) for r in got[f][db]] for db in got[f]}
             every = [x for db in said for x in said[db]]
-            if any(x is None for x in every) or any(said[db][0] != said[db][1] for db in said):
-                out_of.append('%s: %s\tnot the same from one run to the next\t%s' % (f, k, query[:150])); here['unsteady'] += 1
-                continue
-            if any(x.startswith('!! SEED ') for x in every):
-                out_of.append('%s: %s\tits rows cannot be loaded\t%s' % (f, k, next(x for x in every if x.startswith('!! SEED '))[:150]))
-                here['rows not loaded'] += 1
+            key = '%s: %s' % (f, k)
+            if key not in out_of and (any(x is None for x in every) or any(said[db][0] != said[db][1] for db in said)):
+                out_of[key] = '%s\tnot the same from one run to the next\t%s' % (key, query[:150])
+            if key not in out_of and any(x.startswith('!! SEED ') for x in every):
+                out_of[key] = '%s\tits rows cannot be loaded\t%s' % (key, next(x for x in every if x.startswith('!! SEED '))[8:158])
+            if key in out_of:
+                here['left out'] += 1
                 continue
             d = said['duck'][0]
             assert not any(x.startswith('@@') for x in d.split('\n')) and d == d.strip(), (f, k)
@@ -239,9 +246,8 @@ def record(build):
         new = ['UseCasesTest#answers[#%d]\t%s): %s' % (i, was.get(msg, 'measured %s (a new test' % today), msg) for i, msg in lines]
         io.open(p, 'w', encoding='utf-8').write('\n'.join([x for x in rows if not x.startswith('UseCasesTest#')] + new)
                                                  + ('\n' if text.endswith('\n') else ''))
-    print('recorded', n, 'questions; taken out', len(out_of))
-    for x in out_of:
-        print('   ', x)
+    io.open(U + 'LEFT-OUT.txt', 'w', encoding='utf-8').write(''.join(x + '\n' for x in out_of.values()))
+    print('recorded', n, 'questions; left out', len(out_of))
 
 
 def plans(build):

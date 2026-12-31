@@ -1112,7 +1112,7 @@ ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"orders\":[]}"},"value":{"id":2}},"value":{"k":2,"p":0}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[{\"id\":31,\"item\":\"cup\",\"qty\":30,\"maker\":{\"name\":\"Ikea\"},\"parts\":[{\"name\":\"lid\"}]}]}"},"value":{"id":3}},"value":{"k":3,"p":1}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\",\"orders\":[{\"id\":41,\"item\":\"box\",\"qty\":5,\"note\":\"big\"}]}"},"value":{"id":4}},"value":{"k":4,"p":1}}]
-@@wrong not what legend-pure answers (compare.py)
+@@wrong not what legend-pure answers
 @@q CountJ first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
@@ -1189,7 +1189,7 @@ ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 [{"defects":[],"source":{"defects":[],"value":{"id":2}},"value":{"k":2,"p":0}}]
 [{"defects":[],"source":{"defects":[],"value":{"id":3}},"value":{"k":3,"p":1}}]
 [{"defects":[],"source":{"defects":[],"value":{"id":4}},"value":{"k":4,"p":1}}]
-@@wrong not what legend-pure answers (compare.py)
+@@wrong not what legend-pure answers
 @@q CountT first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
@@ -1315,7 +1315,7 @@ ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 [{"k":2,"p":null}]
 [{"k":3,"p":30}]
 [{"k":4,"p":5}]
-@@wrong not what legend-pure answers (compare.py)
+@@wrong not what legend-pure answers
 @@q SumT checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
@@ -1323,13 +1323,13 @@ ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 [{"defects":[],"source":{"defects":[],"value":{"id":2,"orders":[]}},"value":{"k":2,"p":null}}]
 [{"defects":[],"source":{"defects":[],"value":{"id":3,"orders":[{"qty":30}]}},"value":{"k":3,"p":30}}]
 [{"defects":[],"source":{"defects":[],"value":{"id":4,"orders":[{"qty":5}]}},"value":{"k":4,"p":5}}]
-@@wrong not what legend-pure answers (compare.py)
+@@wrong not what legend-pure answers
 @@q SumT first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
 [{"k":1,"p":3}]
 [{"k":2,"p":null}]
-@@wrong not what legend-pure answers (compare.py)
+@@wrong not what legend-pure answers
 @@q SumT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
 @@a
@@ -1337,7 +1337,7 @@ ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
 [2, null]
 [3, 30]
 [4, 5]
-@@wrong not what legend-pure answers (compare.py)
+@@wrong not what legend-pure answers
 @@q SumT filter ask::RT
 ask::T.all()->filter(t|$t.p == 30)->project([t|$t.k], ['k'])
 @@a
@@ -1349,7 +1349,7 @@ ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
 [30, 1]
 [5, 1]
 [null, 1]
-@@wrong not what legend-pure answers (compare.py)
+@@wrong not what legend-pure answers
 @@model JoinedJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
@@ -1472,7 +1472,7 @@ ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
 [2, null]
 [3, cup]
 [4, box]
-@@wrong not what legend-pure answers (compare.py)
+@@wrong not what legend-pure answers
 @@q JoinedT filter ask::RT
 ask::T.all()->filter(t|$t.p == 'cup')->project([t|$t.k], ['k'])
 @@a
@@ -1484,7 +1484,7 @@ ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
 [cup, 1]
 [null, 1]
 [pen,ink, 1]
-@@wrong not what legend-pure answers (compare.py)
+@@wrong not what legend-pure answers
 @@model ObjectJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
@@ -3033,7 +3033,7 @@ ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"orders\":[]}"},"value":{"first":"Bob","id":2}},"value":{"k":2,"p":"Bob"}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[{\"id\":31,\"item\":\"cup\",\"qty\":30,\"maker\":{\"name\":\"Ikea\"},\"parts\":[{\"name\":\"lid\"}]}]}"},"value":{"id":3,"last":"Fox"}},"value":{"k":3,"p":"Fox"}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\",\"orders\":[{\"id\":41,\"item\":\"box\",\"qty\":5,\"note\":\"big\"}]}"},"value":{"id":4,"last":"Orr"}},"value":{"k":4,"p":"Orr"}}]
-@@wrong not what legend-pure answers (compare.py)
+@@wrong not what legend-pure answers
 @@q UnionJ first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
@@ -3111,7 +3111,7 @@ ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 [{"defects":[],"source":{"defects":[],"value":{"first":"Bob","id":2}},"value":{"k":2,"p":"Bob"}}]
 [{"defects":[],"source":{"defects":[],"value":{"id":3,"last":"Fox"}},"value":{"k":3,"p":"Fox"}}]
 [{"defects":[],"source":{"defects":[],"value":{"id":4,"last":"Orr"}},"value":{"k":4,"p":"Orr"}}]
-@@wrong not what legend-pure answers (compare.py)
+@@wrong not what legend-pure answers
 @@q UnionT first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
