@@ -2176,6 +2176,7 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
 
     private TypedSpec subTypeNavCastCanon(TypedSpec n, StoreResolver.Context context,
             Function<String, String> mappingOf, TypedFunction isNotEmpty) {
+        onlyValuesOfAnItem(n, context, mappingOf);
         if (ofANavigation(n, context, mappingOf, isNotEmpty) instanceof TypedSpec asked) {
             return asked;
         }
@@ -2395,6 +2396,39 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
         TypedVariable one = new TypedVariable(each, new ExprType(asked, Multiplicity.Bounded.ONE));
         return new TypedMap(of.args().get(0), new TypedLambda(map.mapper().parameters(), map.mapper().body().stream()
                 .map(b -> ofOne(b, each, one, rows, asked.fqn())).toList(), map.mapper().info()), map.info());
+    }
+
+    /** Refuses what {@code n} asks of the one item of a held list that {@code at} takes by its place, but a plain
+     *  value of the item's own: that one is read of the list where it is read, and Pure's {@code at} raises there past
+     *  the end. What the item holds in its turn would be rows of their own, worked out for every record, and whether
+     *  the item is there would ask no value of it. */
+    private void onlyValuesOfAnItem(TypedSpec n, StoreResolver.Context context, Function<String, String> mappingOf) {
+        if (through(n) != n) {
+            return;
+        }
+        for (TypedSpec asked : n.children()) {
+            if (through(asked) instanceof TypedNativeCall at && Anchors.isStaticAt(at)
+                    && led(at.args().get(0)) instanceof Type.ClassType rows
+                    && castTarget(context, mappingOf, rows) == null
+                    && !(n instanceof TypedPropertyAccess read && read.source() == asked
+                            && Type.asClassType(read.info().type()) == null)) {
+                throw new NotImplementedException(com.legend.error.CatalogFeature.BINDING, "the item at place "
+                        + ((com.legend.compiler.spec.typed.TypedCInteger) at.args().get(1)).value() + " of a list of '"
+                        + rows.fqn() + "' that a record holds is read for a plain value of its own: any other use of"
+                        + " it is not supported yet");
+            }
+        }
+    }
+
+    /** {@code n} without the casts and the {@code toOne()} around it. */
+    private static TypedSpec through(TypedSpec n) {
+        TypedSpec in = Pipelines.unwrapToOne(n);
+        while (in != n || in instanceof TypedNativeCall c && !c.args().isEmpty() && com.legend.builtin.NativeFn
+                .SubtypeForm.of(c.callee().id()).orElse(null) == com.legend.builtin.NativeFn.SubtypeForm.SUB_TYPE) {
+            n = in instanceof TypedNativeCall c && in == n ? c.args().get(0) : in;
+            in = Pipelines.unwrapToOne(n);
+        }
+        return n;
     }
 
     /** The class of the objects {@code n} leads to, where it is a way of properties from a variable, each maybe cast
