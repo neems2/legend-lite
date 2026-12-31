@@ -1228,5 +1228,87 @@ class RelationApiIntegrationTest extends AbstractDatabaseTest {
             assertEquals(List.of("Bob"), names(result));
             assertNull(result.rows().get(0).get(2));
         }
+
+        private static final String AGED = PEOPLE + "->join(" + ADDRESSES
+                + ", JoinKind.LEFT, {p, a|$p.ID == $a.PERSON_ID}, 'a_')"
+                + "->project(~[name: r|$r.FIRST_NAME, age: r|$r.AGE_VAL, part: r|%s])->sort(~age->descending())->limit(2)";
+
+        @Test
+        @DisplayName("a value that raises for a row past the cut raises still: the table is not cut first")
+        void whatRaisesPastTheCutRaisesStill() {
+            // Jane is 28 and the youngest: the division is by nothing for her row alone
+            String raising = "|" + AGED.formatted("100 / ($r.AGE_VAL - 28)");
+            assertThrows(Exception.class, () -> executeRelation(raising));
+            String sql = generateSql(raising);
+            assertEquals(sql.indexOf("LIMIT 2"), sql.lastIndexOf("LIMIT 2"), sql);
+        }
+
+        @Test
+        @DisplayName("a value that cannot raise is made of the rows kept")
+        void whatCannotRaiseIsMadeOfTheRowsKept() {
+            String quiet = "|" + AGED.formatted("100 * ($r.AGE_VAL - 28)");
+            String sql = generateSql(quiet);
+            assertTrue(sql.indexOf("LIMIT 2") < sql.lastIndexOf("LIMIT 2"), sql);
+            Lean.Result result = executeRelation(quiet);
+            assertEquals(List.of("Bob", "John"), names(result));
+            assertEquals(List.of(1700L, 200L), result.rows().stream().map(row -> ((Number) row.get(2)).longValue()).toList());
+        }
+
+        @Test
+        @DisplayName("every make of joins, a list, an order and a cut gives rows of the same query cut once answered")
+        void madeCutsGiveTheRowsOfTheQueryUncut() {
+            String housed = ", {p, a|$p.ID == $a.PERSON_ID}, 'a_')";
+            String primary = ", {p, a|$p.PRIMARY_ADDR_ID == $a.PERSON_ID}, 'a_')";
+            List<String> joins = List.of(
+                    "->join(" + ADDRESSES + ", JoinKind.LEFT" + housed,
+                    "->join(" + ADDRESSES + ", JoinKind.LEFT" + primary,
+                    // a join that drops the rows nothing matched is not cut under
+                    "->join(" + ADDRESSES + ", JoinKind.INNER" + housed,
+                    "->join(" + ADDRESSES + ", JoinKind.INNER" + primary,
+                    "->join(" + ADDRESSES + ", JoinKind.LEFT" + housed
+                            + "->join(" + ADDRESSES + ", JoinKind.LEFT, {r, b|$r.ID == $b.PERSON_ID}, 'b_')");
+            String columns = "name: r|$r.FIRST_NAME, last: r|$r.LAST_NAME, age: r|$r.AGE_VAL, street: r|$r.a_STREET";
+            List<String> lists = List.of("->project(~[" + columns + "])",
+                    "->project(~[" + columns + ", older: r|$r.AGE_VAL + 1])");
+            // an order, and the columns of the list that are its keys
+            List<List<Object>> orders = List.of(
+                    List.of("->sort(~age->descending())", List.of(2)),
+                    List.of("->sort(~age->ascending())", List.of(2)),
+                    List.of("->sort(~last->ascending())", List.of(1)),
+                    List.of("->sort([~last->descending(), ~age->ascending()])", List.of(1, 2)));
+            // a cut, the rows it skips and the rows it keeps
+            List<List<Object>> cuts = List.of(List.of("->limit(1)", 0, 1), List.of("->limit(2)", 0, 2),
+                    List.of("->limit(3)", 0, 3), List.of("->limit(9)", 0, 9), List.of("->drop(1)->limit(2)", 1, 2),
+                    List.of("->drop(2)->limit(3)", 2, 3), List.of("->slice(1, 3)", 1, 2));
+            int made = 0;
+            for (String join : joins) {
+                for (String list : lists) {
+                    for (List<Object> order : orders) {
+                        String uncut = "|" + PEOPLE + join + list + order.get(0);
+                        List<List<Object>> whole = executeRelation(uncut).rows();
+                        @SuppressWarnings("unchecked")
+                        List<Integer> keys = (List<Integer>) order.get(1);
+                        for (List<Object> cut : cuts) {
+                            String query = uncut + cut.get(0);
+                            List<List<Object>> rows = executeRelation(query).rows();
+                            int from = Math.min((Integer) cut.get(1), whole.size());
+                            int to = Math.min(from + (Integer) cut.get(2), whole.size());
+                            // the keys are those of the rows in their order; which of the rows that share keys is open
+                            assertEquals(keysOf(whole.subList(from, to), keys), keysOf(rows, keys), query);
+                            List<List<Object>> left = new ArrayList<>(whole);
+                            for (List<Object> row : rows) {
+                                assertTrue(left.remove(row), query + " gave " + row);
+                            }
+                            made++;
+                        }
+                    }
+                }
+            }
+            assertEquals(280, made);
+        }
+
+        private List<List<Object>> keysOf(List<List<Object>> rows, List<Integer> keys) {
+            return rows.stream().map(row -> keys.stream().map(row::get).toList()).toList();
+        }
     }
 }

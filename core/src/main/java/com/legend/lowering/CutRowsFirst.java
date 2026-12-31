@@ -19,6 +19,9 @@ import java.util.List;
  *
  * <p>A join that drops unmatched rows, a condition on joined rows and each different row once all change how many
  * joined rows a row of the table gives, to none among them: the pass leaves such a select alone.
+ *
+ * <p>The joins' conditions and the values made over the joined rows are no longer computed for the rows cut away. One
+ * that can raise would raise for such a row no more, so the cut holds only where none can ({@link Plan#uncut}).
  */
 final class CutRowsFirst {
 
@@ -76,6 +79,6 @@ final class CutRowsFirst {
         List<Plan.Step> over = new ArrayList<>(steps.size() - joins + 1);
         over.add(new Plan.Rows(plan.rowsOf(table, first), table.number));
         over.addAll(steps.subList(joins, steps.size()));
-        return plan.over(over);
+        return plan.cutFirst(over);
     }
 }

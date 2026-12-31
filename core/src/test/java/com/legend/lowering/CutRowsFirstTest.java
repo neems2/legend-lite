@@ -4,6 +4,7 @@
 package com.legend.lowering;
 
 import com.legend.sql.SqlQuery;
+import com.legend.sql.SqlSelect;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -16,13 +17,15 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 /**
  * {@link CutRowsFirst}: the statement of a query it tunes is the statement of the same query written with the cut
- * by hand, which the fold rules write too ({@link BothRoads}); and the selects it leaves alone.
+ * by hand, which the fold rules write too ({@link BothRoads}); the selects it leaves alone; and the selects written
+ * uncut, a value over the cut being one that can raise.
  */
 class CutRowsFirstTest {
 
@@ -74,7 +77,16 @@ class CutRowsFirstTest {
                         PERSON + OLDEST + "->limit(5)" + EMPLOYED + OLDEST + LISTED + "->limit(5)"),
                 // a select under another is tuned as the one at the top is
                 List.of(PERSON + EMPLOYED + OLDEST + "->limit(10)->filter(r|$r.AGE > 30)",
-                        PERSON + OLDEST + "->limit(10)" + EMPLOYED + OLDEST + "->limit(10)->filter(r|$r.AGE > 30)"));
+                        PERSON + OLDEST + "->limit(10)" + EMPLOYED + OLDEST + "->limit(10)->filter(r|$r.AGE > 30)"),
+                // and so is each query of several put together
+                List.of(PERSON + EMPLOYED + OLDEST + "->limit(10)->concatenate(" + PERSON + EMPLOYED + OLDEST
+                                + "->drop(2)->limit(3))",
+                        PERSON + OLDEST + "->limit(10)" + EMPLOYED + OLDEST + "->limit(10)->concatenate(" + PERSON
+                                + OLDEST + "->limit(5)" + EMPLOYED + OLDEST + "->drop(2)->limit(3))"),
+                // a value that cannot raise is made of the rows kept
+                List.of(PERSON + EMPLOYED + "->extend(~older: r|$r.AGE + 1)" + OLDEST + "->limit(10)",
+                        PERSON + OLDEST + "->limit(10)" + EMPLOYED + "->extend(~older: r|$r.AGE + 1)" + OLDEST
+                                + "->limit(10)"));
     }
 
     @ParameterizedTest
@@ -117,20 +129,23 @@ class CutRowsFirstTest {
         int made = 0;
         for (String held : List.of("", "->filter(p|$p.AGE > 30)")) {
             for (String joined : List.of(EMPLOYED, EMPLOYED + PLACED)) {
-                for (int listed = 0; listed < 2; listed++) {
-                    for (List<List<String>> keys : orders) {
-                        for (List<String> cut : cuts) {
-                            String over = joined + (listed == 1 ? LISTED : "") + sorted(keys, listed) + cut.get(0);
-                            String asked = PERSON + held + over;
-                            String byHand = PERSON + held + sorted(keys, 0) + "->limit(" + cut.get(1) + ")" + over;
-                            assertEquals(written(byHand), written(asked), asked);
-                            made++;
+                for (String added : List.of("", "->extend(~older: r|$r.AGE + 1)")) {
+                    for (int listed = 0; listed < 2; listed++) {
+                        for (List<List<String>> keys : orders) {
+                            for (List<String> cut : cuts) {
+                                String over = joined + added + (listed == 1 ? LISTED : "") + sorted(keys, listed)
+                                        + cut.get(0);
+                                String asked = PERSON + held + over;
+                                String byHand = PERSON + held + sorted(keys, 0) + "->limit(" + cut.get(1) + ")" + over;
+                                assertEquals(written(byHand), written(asked), asked);
+                                made++;
+                            }
                         }
                     }
                 }
             }
         }
-        assertEquals(192, made);
+        assertEquals(384, made);
     }
 
     @Test
@@ -171,10 +186,64 @@ class CutRowsFirstTest {
             PERSON + EMPLOYED + OLDEST + "->drop(10)",
             // nothing is joined
             PERSON + OLDEST + "->limit(10)",
+            // more rows skipped and kept than a number counts
+            PERSON + EMPLOYED + OLDEST + "->drop(9223372036854775806)->limit(5)",
     })
     @DisplayName("a select the cut cannot go under is left as it is")
     void leftAlone(String query) {
         Plan asked = planOf(query);
         assertSame(asked, asked.tuned(), query);
+    }
+
+    private static SqlSelect select(Plan plan) {
+        return PlanWriter.write(PlanTest.lowerer(), plan);
+    }
+
+    /** A select with a value or a join's condition over the cut that can raise, and the same with one that cannot. */
+    static Stream<List<String>> raising() {
+        String placed = "->join(" + PlanTest.CITY + ", JoinKind.LEFT, {r, c|%s > $c.C_NAME->length()}, 'c_')";
+        return Stream.of(
+                // text that is no number, a division by nothing, a part past the text's end
+                List.of(PERSON + EMPLOYED + "->extend(~n: r|$r.NAME->%s())" + OLDEST + "->limit(10)", "parseInteger", "length"),
+                List.of(PERSON + EMPLOYED + "->extend(~n: r|$r.AGE %s ($r.AGE - 50))" + OLDEST + "->limit(10)", "/", "*"),
+                List.of(PERSON + EMPLOYED + "->extend(~n: r|$r.AGE%s($r.AGE - 50))" + OLDEST + "->limit(10)", "->mod", " - "),
+                List.of(PERSON + EMPLOYED + "->project(~[who: r|$r.NAME->%s, years: r|$r.AGE])"
+                        + "->sort(~years->descending())->limit(10)", "substring(0, 3)", "toUpper()"),
+                // one value of several
+                List.of(PERSON + EMPLOYED + "->extend(~older: r|$r.AGE + 1)->extend(~n: r|$r.NAME->%s())" + OLDEST
+                        + "->drop(2)->limit(10)", "parseInteger", "length"),
+                // a join's condition, of either join
+                List.of(PERSON + "->join(" + PlanTest.FIRM + ", JoinKind.LEFT, {p, f|$p.NAME->%s() == $f.F_NAME->length()}, 'f_')"
+                        + OLDEST + "->limit(10)", "parseInteger", "length"),
+                List.of(PERSON + EMPLOYED + placed.formatted("($r.AGE %s ($r.AGE - 50))") + OLDEST + "->limit(10)", "/", "*"),
+                // under another select
+                List.of(PERSON + EMPLOYED + "->extend(~n: r|$r.NAME->%s())" + OLDEST + "->limit(10)->filter(r|$r.AGE > 30)",
+                        "parseInteger", "length"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("raising")
+    @DisplayName("a value or a join's condition that can raise is computed for every row: the select is written uncut")
+    void whatCanRaiseIsComputedForEveryRow(List<String> made) {
+        String raising = made.get(0).formatted(made.get(1));
+        Plan asked = planOf(raising);
+        assertEquals(select(asked), select(asked.tuned()), raising);
+        // with nothing over the cut that can raise, the same select is cut
+        String quiet = made.get(0).formatted(made.get(2));
+        Plan cut = planOf(quiet);
+        assertNotEquals(select(cut), select(cut.tuned()), quiet);
+    }
+
+    @Test
+    @DisplayName("of queries put together, the one with a value that can raise is written uncut and the other is cut")
+    void eachQueryPutTogetherIsCutByItself() {
+        String raising = PERSON + EMPLOYED + "->extend(~n: r|$r.NAME->parseInteger())" + OLDEST + "->limit(10)";
+        String quiet = PERSON + EMPLOYED + "->extend(~n: r|$r.NAME->length())" + OLDEST + "->limit(10)";
+        String byHand = PERSON + OLDEST + "->limit(10)" + EMPLOYED + "->extend(~n: r|$r.NAME->length())" + OLDEST
+                + "->limit(10)";
+        Plan asked = planOf(raising + "->concatenate(" + quiet + ")");
+        // the plan of the query cut by hand, written as it was made: its first query as it was asked
+        assertEquals(PlanWriter.rootUnion(PlanTest.lowerer(), planOf(raising + "->concatenate(" + byHand + ")")),
+                PlanWriter.rootUnion(PlanTest.lowerer(), asked.tuned()));
     }
 }

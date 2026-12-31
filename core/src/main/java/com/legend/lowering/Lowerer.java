@@ -1251,16 +1251,16 @@ public final class Lowerer {
     }
 
     /** The names a statement's writing takes and notes, to write the statement again from where it started. */
-    private record Names(int alias, int tds, Map<String, List<String>> keys, Map<String, SqlQuery> swapped,
+    record Names(int alias, int tds, Map<String, List<String>> keys, Map<String, SqlQuery> swapped,
             java.util.Set<String> tied) {
     }
 
-    private Names names() {
+    Names names() {
         return new Names(aliasCounter, tdsCounter, new HashMap<>(tableKeys), new HashMap<>(swappedScans),
                 new java.util.HashSet<>(tied));
     }
 
-    private void back(Names to) {
+    void back(Names to) {
         aliasCounter = to.alias();
         tdsCounter = to.tds();
         tableKeys.clear();

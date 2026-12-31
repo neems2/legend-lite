@@ -445,6 +445,13 @@ final class Plan {
     private final BitSet renames;
     /** The rows' type as the last step that lists their columns gives it: what each column of the answer carries. */
     final ExprType type;
+    /**
+     * The plan whose first table's rows this one cuts before they are joined, or null. This plan no longer computes
+     * a join's condition or a made value for the rows cut away, so it holds only where none of those can raise; a
+     * value's SQL alone says whether it can, so the writer, which has it, writes {@code uncut} in this plan's place
+     * where one can.
+     */
+    final @com.legend.base.Nullable Plan uncut;
 
     private Plan(Draft draft, ExprType type, int[] answer, int whole, BitSet picked) {
         this.steps = List.copyOf(draft.steps);
@@ -457,9 +464,11 @@ final class Plan {
         this.picked = picked;
         this.renames = draft.renames;
         this.type = type;
+        this.uncut = null;
     }
 
-    private Plan(Plan of, List<Step> steps, ExprType type, int[] answer, int whole, BitSet picked) {
+    private Plan(Plan of, List<Step> steps, ExprType type, int[] answer, int whole, BitSet picked,
+            @com.legend.base.Nullable Plan uncut) {
         this.steps = List.copyOf(steps);
         this.names = of.names;
         this.from = of.from;
@@ -470,26 +479,36 @@ final class Plan {
         this.picked = picked;
         this.renames = of.renames;
         this.type = type;
+        this.uncut = uncut;
     }
 
     /** This plan with {@code steps} in place of its own: the same columns, and the same answer of them. */
     Plan over(List<Step> steps) {
-        return new Plan(this, steps, type, answer, whole, picked);
+        return new Plan(this, steps, type, answer, whole, picked, null);
+    }
+
+    /** This plan as {@code steps}, which cut its first table's rows before they are joined ({@link #uncut}). */
+    Plan cutFirst(List<Step> steps) {
+        return new Plan(this, steps, type, answer, whole, picked, this);
     }
 
     /** A plan of {@code steps} over this plan's columns, which begin at {@code table} and give its whole row. */
     Plan rowsOf(Read table, List<Step> steps) {
         int[] row = new int[Type.requireRelationSchema(table.table.info().type()).columns().size()];
         Arrays.fill(row, -1);
-        return new Plan(this, steps, table.table.info(), row, row.length, new BitSet());
+        return new Plan(this, steps, table.table.info(), row, row.length, new BitSet(), null);
     }
 
     /**
      * This plan after the tuning passes, each over every select of it. A pass gives the rows the plan gives, by
      * steps a database has less work with; where the query leaves open which rows those are (rows cut at keys several
-     * rows share), a pass may give others of them.
+     * rows share), a pass may give others of them. An error the plan raises it raises still: a plan that stops
+     * computing a value for some rows names the plan to write where that value can raise ({@link #uncut}).
      */
     Plan tuned() {
+        if (uncut != null) {
+            return this;
+        }
         Step first = steps.get(0);
         Step under = first;
         if (first instanceof Rows rows) {
