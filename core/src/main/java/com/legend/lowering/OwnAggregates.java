@@ -7,12 +7,18 @@ import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlQuery;
 import com.legend.sql.SqlRewriter;
 import com.legend.sql.SqlSelect;
+import java.util.ArrayDeque;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.Set;
 
-/** Refuses an aggregate that reads the rows around its select and none of the select's own: a database works such a one
- *  out over the rows around it, one value for all of them, and not over the rows it stands among. */
+/** Refuses an aggregate that reads the rows around its select and none of the select's own, where those rows are not
+ *  grouped: a database works such a one out over the rows around it, one value for all of them, and not over the rows
+ *  it stands among. Around grouped rows it is the group's own aggregate, read where a lookup needs it. */
 final class OwnAggregates extends SqlRewriter {
+
+    /** The selects around the one walked, the nearest first. */
+    private final Deque<SqlSelect> around = new ArrayDeque<>();
 
     private OwnAggregates() {
     }
@@ -23,7 +29,14 @@ final class OwnAggregates extends SqlRewriter {
     }
 
     @Override
+    protected SqlSelect enter(SqlSelect s) {
+        around.push(s);
+        return s;
+    }
+
+    @Override
     protected SqlQuery select(SqlSelect s) {
+        around.pop();
         Set<String> own = OuterReads.aliases(s.from());
         s.projections().forEach(p -> check(p.expr(), own));
         if (s.having() != null) {
@@ -33,7 +46,7 @@ final class OwnAggregates extends SqlRewriter {
         return s;
     }
 
-    private static void check(SqlExpr e, Set<String> own) {
+    private void check(SqlExpr e, Set<String> own) {
         if (e instanceof SqlExpr.ScalarSubquery || e instanceof SqlExpr.Exists || e instanceof SqlExpr.InSubquery
                 || e instanceof SqlExpr.Quantified || e instanceof SqlExpr.WindowCall) {
             // a select of its own, or worked out over the rows the select gives
@@ -41,12 +54,23 @@ final class OwnAggregates extends SqlRewriter {
         }
         if (e instanceof SqlAgg.Reducer || e instanceof SqlExpr.OrderedListAgg || e instanceof SqlExpr.JsonArrayAgg) {
             Set<String> reads = OuterReads.of(e);
-            if (!reads.isEmpty() && !reads.contains(OuterReads.UNNAMED) && Collections.disjoint(reads, own)) {
+            if (!reads.isEmpty() && !reads.contains(OuterReads.UNNAMED) && Collections.disjoint(reads, own)
+                    && !ofAGroup(reads)) {
                 throw new NotImplementedException("a question about the values of a list that read the row the list is"
                         + " of and nothing of the list's own is not supported yet");
             }
             return;
         }
         e.children().forEach(c -> check(c, own));
+    }
+
+    /** Whether the nearest select around that gives one of {@code reads} is grouped. */
+    private boolean ofAGroup(Set<String> reads) {
+        for (SqlSelect s : around) {
+            if (!Collections.disjoint(reads, OuterReads.aliases(s.from()))) {
+                return !s.groupBy().isEmpty();
+            }
+        }
+        return false;
     }
 }
