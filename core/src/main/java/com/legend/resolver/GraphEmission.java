@@ -581,7 +581,7 @@ final class GraphEmission {
             by.add(new TypedSerializeGraph.CheckedConstraint(r.id(), r.externalId(),
                     new TypedFuncCol("constraint$" + r.id(), r.predicate()),
                     message == null ? null : new TypedFuncCol("constraintMsg$" + r.id(), message),
-                    r.level(), r.definer()));
+                    r.level(), r.definer(), r.lacks()));
         }
         return new TypedSerializeGraph(node.source(), node.rowVar(), node.leaves(), node.nested(),
                 node.arrayWrap(), node.bareValue(), node.classFqn(), node.info(), node.inlineChild(),
@@ -639,7 +639,7 @@ final class GraphEmission {
                             : null,
                     con.level() == com.legend.compiler.element.TypedConstraint.EnforcementLevel.WARN
                             ? "Warn" : "Error",
-                    check.definer()));
+                    check.definer(), null));
         }
         return out;
     }

@@ -184,6 +184,31 @@ person once for each pet. A sort by such a value, `sortBy(x|$x.pets.pn == 'rex')
   of several). Legend-engine catches it and writes "Unable to evaluate constraint [id]: " with the error's message, or
   "data not available - check your mappings" for a value that is not there
   (`legendJavaPlatformBinding/shared/constraints.pure:157-178`). A piece of its own, with its design.
+- **A rule that reads a required property its mapping leaves out** (the design draft
+  `docs/designs/2026-12-31-a-rule-that-cannot-be-worked-out.md`, its trial; legend-engine was asked sixteen rules,
+  `model-to-model/step-3/unlined-rules-answers.txt`). What the trial leaves:
+  - **Wrong on `main` too, with no error: the property is read into a `let` or an argument that nothing reads**
+    (`g($this.i, $this.j)` with `g(a, b) { $a < 10 }`; `d() { let x = $this.j; $this.i < 10; }`). Lite never works out
+    a value that nothing reads, and answers as if the read were not there; legend-engine works every argument and
+    every `let` out, and writes "Unable to evaluate constraint" for every object. The same, on `main` too, for a
+    value given to an object that a property with no parameters makes and nothing reads back (`$this.k` with
+    `k() { ^P(a=$this.j, b=1).b == 1 }`: no defect); legend-engine was not asked that one.
+  - **Refused, where legend-engine answers:** a rule that reads two such properties, each on a side of its own
+    (legend-engine names the one each object comes to); a read handed to a function as an argument or named by a
+    `let` (legend-engine works it out before the call); a read under any function but a comparison and `!`
+    (`coalesce`, `size()`, a lambda); a read of a child's property (`$this.kids.p`); a first side that only
+    sometimes comes to the read.
+  - **Refused, and legend-engine not asked:** a read given to an object the rule makes (`^P(a=$this.j, b=1)`, a
+    copy), read back or not; a rule that reads such a property and whose code is more than one expression of reads,
+    `if`, lists and calls given variables (a `let` in a lambda, a `match`, a step over a list such as `map`).
+  - **`&&` whose first side has no value** (a record with no `n`, so `i` is nothing):
+    `($this.i < 10) && ($this.j == 1)` is reported as "violated", where lite's own `&&` of the same first side says
+    "Unable to evaluate constraint [0]: data not available - check your mappings". A defect is written either way;
+    telling the two apart writes the first side twice in the SQL.
+  - **A record that breaks its own class** (a value its class requires is not there): legend-engine writes no object,
+    with the defect "No Input Available" (`NoInput`, Critical), and on its source "Invalid multiplicity for n:
+    expected [1] found [0]" (`ClassStructure`, Critical). Lite writes the object with nothing there and the rule's own
+    defect. It goes with the source's own rules.
 - A raw database error, `main`'s: a rule that reads the first of a list (`$this.orders->first()->toOne().qty > 1`), "More
   than one row returned by a subquery used as an expression", in a checked fetch of its class, from JSON and over tables.
 - **Refused, where `main` answers without a source:** a checked fetch of a class made of a row that holds a JSON column,

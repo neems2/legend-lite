@@ -31,9 +31,18 @@ public record TypedGraphTree(String property, List<TypedGraphTree> children,
     }
 
     /** A constraint the objects of a node are checked by, where the resolver has written it over the object the
-     *  node's rows are read from: {@code predicate} and {@code message} are of that object. */
+     *  node's rows are read from: {@code predicate} and {@code message} are of that object. {@code lacks} names a
+     *  property the constraint reads that its class requires and its set gives no line: where the constraint comes
+     *  to no value, it could not be worked out for want of that property. */
     public record Rule(String id, @com.legend.base.Nullable String externalId, String level, String definer,
-            TypedLambda predicate, @com.legend.base.Nullable TypedLambda message) {}
+            TypedLambda predicate, @com.legend.base.Nullable TypedLambda message,
+            @com.legend.base.Nullable String lacks) {
+
+        /** This rule, its functions rewritten. */
+        public Rule with(TypedLambda predicate, @com.legend.base.Nullable TypedLambda message) {
+            return new Rule(id, externalId, level, definer, predicate, message, lacks);
+        }
+    }
 
     /** A node whose value is an expression over its owner's instance. */
     public static TypedGraphTree of(String key, TypedLambda value, @com.legend.base.Nullable String valueClass,

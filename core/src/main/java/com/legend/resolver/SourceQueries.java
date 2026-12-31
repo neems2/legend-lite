@@ -118,11 +118,18 @@ final class SourceQueries {
      *  a dated property of theirs is read at where it names none: those the way to them states, else those they were
      *  themselves asked for at. Empty where there are none, null where they are not all read at one. {@code rows}: what
      *  holds them in tables, where a line led to them; null for those of the set's own extent, and where the class it
-     *  maps from is in none. */
+     *  maps from is in none. {@code ruled}: whether a constraint is read over them: a property of theirs which the
+     *  class requires and the set gives no line is then read by a name that says so ({@link RowReads#lacks}), for
+     *  the caller to settle, where any other code is refused. */
     record Mapped(TypedSpec base, ClassSources.PureSet set, @com.legend.base.Nullable List<TypedSpec> at,
-            @com.legend.base.Nullable SourceRows rows) implements Val {
+            @com.legend.base.Nullable SourceRows rows, boolean ruled) implements Val {
+        Mapped(TypedSpec base, ClassSources.PureSet set, @com.legend.base.Nullable List<TypedSpec> at,
+                @com.legend.base.Nullable SourceRows rows) {
+            this(base, set, at, rows, false);
+        }
+
         @Override public Mapped seen(TypedSpec other) {
-            return new Mapped(other, set, at, rows);
+            return new Mapped(other, set, at, rows, ruled && other.equals(base));
         }
     }
 
@@ -185,6 +192,9 @@ final class SourceQueries {
     /** The reads that are the column of the query's own being evaluated: a list that one gives is a row for each of
      *  its values. */
     private final Set<TypedSpec> asRows = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    /** The reads written by a name that says their property has no line ({@link RowReads#lacks}), in the order
+     *  written. */
+    private final List<TypedSpec> unlined = new ArrayList<>();
     /** The dates the query's root class is read at. */
     private final List<TypedSpec> rootDates;
     /** The sets of the union whose one the query is of. */
@@ -335,6 +345,15 @@ final class SourceQueries {
             toAnother.add(read);
         }
         return to;
+    }
+
+    /** What {@code written} writes, and into {@code made} each read written meanwhile by a name that says its
+     *  property has no line ({@link RowReads#lacks}), whether or not what {@code written} writes still holds it. */
+    <T> T unlined(List<TypedSpec> made, java.util.function.Supplier<T> written) {
+        int before = unlined.size();
+        T out = written.get();
+        made.addAll(unlined.subList(before, unlined.size()));
+        return out;
     }
 
     /** What {@code written} writes, where that reads what is {@link #notInTables}; null where it reads none. */
@@ -1605,9 +1624,20 @@ final class SourceQueries {
                     + "' is not mapped in mapping '" + set.mappingFqn() + "'", set.classFqn());
         }
         if (p.multiplicity() instanceof Multiplicity.Bounded b && b.lower() > 0) {
-            throw noBinding(set, property, ": its class requires it, and its set gives it no line");
+            if (of.ruled() && !(Type.asClassType(p.type()) instanceof Type.ClassType)) {
+                TypedSpec read = new TypedPropertyAccess(of.base(), RowReads.lacks(property),
+                        new ExprType(p.type(), p.multiplicity()));
+                unlined.add(read);
+                return new Plain(read);
+            }
+            throw required(set, property);
         }
         return nothing(p.type());
+    }
+
+    /** The refusal of a read of {@code property}, which its class requires and {@code set} gives no line. */
+    static MappingResolutionException required(ClassSources.PureSet set, String property) {
+        return noBinding(set, property, ": its class requires it, and its set gives it no line");
     }
 
     private static MappingResolutionException noBinding(ClassSources.PureSet set, String property, String why) {

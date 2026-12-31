@@ -1,0 +1,783 @@
+A checked fetch whose rule reads a property that its class requires and its mapping gives no line. Legend-engine
+works a rule out for each object and writes one it cannot work out as a defect, "Unable to evaluate constraint [id]:
+No mapping for property 'p'", so the read fails the rule only for the objects where the rule comes to it: a side of
+||, && or if that is not reached is not read. The record of n = 5 and that of n = 20 are asked each rule. A rule
+that reads it after a side that decides (OR, CHAIN, IF: no defect where the first side holds), before one (FIRST:
+always), in a side of && (AND: where the first side holds; the rule fails where it does not), under two (NESTED),
+whatever the row (ALWAYS, with a message that reads it too, which no row comes to), and through a property that is
+worked out (QUAL). Refused, as every one of these was: a first side that only sometimes comes to the read
+(LEFTPART), a ! over one (NOT), a message that reads it where the rule can fail too (MSG), a function that may not
+be called (LAMBDA). A rule that reads no such property is worked out as before (CLEAN).
+A rule is settled so only where every such read the resolver wrote is still in it and its code is one expression of
+reads, ifs, lists and calls. Refused, as on main: the read given to an object the rule makes, read back or not
+(MADEUNREAD, MADEUNREADOR, MADEOTHER, MADEOTHEROR, MADEREAD, MADEFAILS), in a message (MADEMESSAGE), a let in a
+lambda (LAMBDALET), a step over a list (LISTSTEP). Answered: a side a constant decides (FOLDAND, FOLDIF), a function
+given a variable (GIVENVARIABLE), a native function first (NATIVEFIRST), an object made of other values (MADEPLAIN).
+A record with no n (NULLAND, NULLPLAIN): a first side of && with no value is written as violated.
+@@model OR
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::E [ $this.i < 10 || $this.expected == 'Hello' ] { expected: String[1]; i: Integer[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q OR q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
+[{"defects":[{"id":"0","externalId":null,"message":"Unable to evaluate constraint [0]: No mapping for property 'expected'","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+
+@@model ALWAYS
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::E [ TestConstraint( ~function: 3 < $this.j ), MoreThanOne( ~externalId: 'TEST' ~function: 1 < $this.j ~enforcementLevel: Warn ~message: $this.j->toString() + ' <= 1' ) ] { j: Integer[1]; i: Integer[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q ALWAYS q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+[{"defects":[{"id":"TestConstraint","externalId":null,"message":"Unable to evaluate constraint [TestConstraint]: No mapping for property 'j'","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]},{"id":"MoreThanOne","externalId":"TEST","message":"Unable to evaluate constraint [MoreThanOne]: No mapping for property 'j'","enforcementLevel":"Warn","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
+[{"defects":[{"id":"TestConstraint","externalId":null,"message":"Unable to evaluate constraint [TestConstraint]: No mapping for property 'j'","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]},{"id":"MoreThanOne","externalId":"TEST","message":"Unable to evaluate constraint [MoreThanOne]: No mapping for property 'j'","enforcementLevel":"Warn","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+
+@@model QUAL
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::E [ MoreThanOne( ~externalId: 'TEST' ~function: $this.number > 1 ~enforcementLevel: Warn ~message: $this.number->toString() + ' <= 1' ) ] { j: Integer[1]; i: Integer[1]; number() {$this.j}: Integer[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q QUAL q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+[{"defects":[{"id":"MoreThanOne","externalId":"TEST","message":"Unable to evaluate constraint [MoreThanOne]: No mapping for property 'j'","enforcementLevel":"Warn","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
+[{"defects":[{"id":"MoreThanOne","externalId":"TEST","message":"Unable to evaluate constraint [MoreThanOne]: No mapping for property 'j'","enforcementLevel":"Warn","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+
+@@model AND
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::E [ $this.i < 10 && $this.expected == 'Hello' ] { expected: String[1]; i: Integer[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q AND q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+[{"defects":[{"id":"0","externalId":null,"message":"Constraint :[0] violated in the Class E","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+[{"defects":[{"id":"0","externalId":null,"message":"Unable to evaluate constraint [0]: No mapping for property 'expected'","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
+
+@@model IF
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::E [ if($this.i < 10, |true, |$this.expected == 'Hello') ] { expected: String[1]; i: Integer[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q IF q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
+[{"defects":[{"id":"0","externalId":null,"message":"Unable to evaluate constraint [0]: No mapping for property 'expected'","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+
+@@model CHAIN
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::E [ ($this.i < 3) || ($this.i < 10) || ($this.expected == 'Hello') ] { expected: String[1]; i: Integer[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q CHAIN q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
+[{"defects":[{"id":"0","externalId":null,"message":"Unable to evaluate constraint [0]: No mapping for property 'expected'","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+
+@@model NESTED
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::E [ $this.i > 100 || ($this.i < 10 && $this.expected == 'Hello') ] { expected: String[1]; i: Integer[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q NESTED q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+[{"defects":[{"id":"0","externalId":null,"message":"Constraint :[0] violated in the Class E","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+[{"defects":[{"id":"0","externalId":null,"message":"Unable to evaluate constraint [0]: No mapping for property 'expected'","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
+
+@@model FIRST
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::E [ ($this.expected == 'Hello') || ($this.i < 10) ] { expected: String[1]; i: Integer[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q FIRST q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+[{"defects":[{"id":"0","externalId":null,"message":"Unable to evaluate constraint [0]: No mapping for property 'expected'","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
+[{"defects":[{"id":"0","externalId":null,"message":"Unable to evaluate constraint [0]: No mapping for property 'expected'","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+
+@@model LEFTPART
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::E [ (($this.i < 10) || ($this.expected == 'Hello')) && ($this.i > 0) ] { expected: String[1]; i: Integer[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q LEFTPART q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+!! MappingResolutionException: property 'expected' of class 't::E' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+
+@@model NOT
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::E [ !($this.i < 10 || $this.expected == 'Hello') ] { expected: String[1]; i: Integer[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q NOT q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+!! MappingResolutionException: property 'expected' of class 't::E' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+
+@@model MSG
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::E [ c( ~function: $this.i < 10 && $this.expected == 'Hello' ~message: 'no ' + $this.expected ) ] { expected: String[1]; i: Integer[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q MSG q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+!! MappingResolutionException: property 'expected' of class 't::E' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+
+@@model LAMBDA
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::E [ [1,2]->exists(x|$x == $this.j) ] { j: Integer[1]; i: Integer[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q LAMBDA q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+!! MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+
+@@model CLEAN
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::E [ $this.i < 10 ] { expected: String[1]; i: Integer[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q CLEAN q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
+[{"defects":[{"id":"0","externalId":null,"message":"Constraint :[0] violated in the Class E","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+@@model LAZY
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1];  }
+
+Class t::E [ $this.o->meta::pure::functions::flow::coalesce($this.j) > 0 ] { j: Integer[1]; k: Integer[1]; i: Integer[1]; o: Integer[0..1];  }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q LAZY q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+!! MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+
+@@model CHILDS
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; kids: s::K[*]; kid: s::K[0..1]; }
+Class s::K { z: Integer[1]; }
+Class t::K  { z: Integer[1]; p: Integer[1]; }
+Class t::E [ $this.kids.p->size() < 1 ] { i: Integer[1]; kids: t::K[*]; kid: t::K[0..1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, kids: $src.kids, kid: $src.kid }
+ *t::K: Pure { ~src s::K z: $src.z }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5,"kids":[]},{"n":20,"kids":[{"z":1}],"kid":{"z":2}}]'; } }# ] ]; }
+@@q CHILDS q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+!! MappingResolutionException: property 'p' of class 't::K' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+
+@@model TWO
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1];  }
+
+Class t::E [ ($this.i < 10) || (($this.i > 15) && ($this.k == $this.j)) ] { j: Integer[1]; k: Integer[1]; i: Integer[1]; o: Integer[0..1];  }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q TWO q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+!! MappingResolutionException: property 'k' of class 't::E' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+
+@@model ARGUMENT
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1];  }
+function t::f(a:Boolean[1], b:Integer[1]):Boolean[1] { $a || ($b > 1) }
+Class t::E [ t::f($this.i < 10, $this.j) ] { j: Integer[1]; k: Integer[1]; i: Integer[1]; o: Integer[0..1];  }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q ARGUMENT q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+!! MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+
+@@model LET
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1];  }
+
+Class t::E [ $this.d() ] { j: Integer[1]; k: Integer[1]; i: Integer[1]; o: Integer[0..1]; d() { let x = $this.j; ($this.i < 10) || ($x > 1); }: Boolean[1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q LET q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+!! MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+
+@@model NEGATED
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1];  }
+
+Class t::E [ !($this.j == 1) ] { j: Integer[1]; k: Integer[1]; i: Integer[1]; o: Integer[0..1];  }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q NEGATED q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+[{"defects":[{"id":"0","externalId":null,"message":"Unable to evaluate constraint [0]: No mapping for property 'j'","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
+[{"defects":[{"id":"0","externalId":null,"message":"Unable to evaluate constraint [0]: No mapping for property 'j'","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+
+@@model UNFETCHED
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::E [ ($this.i < 10) || ($this.j == 1) ] { i: Integer[1]; j: Integer[1]; k: Integer[1]; o: Integer[0..1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q UNFETCHED q t::RT
+t::E.all()->graphFetchChecked(#{t::E{o}}#)->serialize(#{t::E{o}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5,"o":null}},"value":{"o":null}}]
+[{"defects":[{"id":"0","externalId":null,"message":"Unable to evaluate constraint [0]: No mapping for property 'j'","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20,"o":1}},"value":{"o":1}}]
+@@model UNFETCHEDNONE
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::E [ ($this.o == 1) || ($this.j == 1) ] { i: Integer[1]; j: Integer[1]; k: Integer[1]; o: Integer[0..1]; }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q UNFETCHEDNONE q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20,"o":1}},"value":{"i":20}}]
+[{"defects":[{"id":"0","externalId":null,"message":"Unable to evaluate constraint [0]: No mapping for property 'j'","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5,"o":null}},"value":{"i":5}}]
+@@model MADEUNREAD
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::P { a: Integer[1]; b: Integer[1]; }
+Class t::E [ ^t::P(a=$this.j, b=1).b == 1 ] { j: Integer[1]; i: Integer[1]; o: Integer[0..1];  }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q MADEUNREAD q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+!! MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@model MADEUNREADOR
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::P { a: Integer[1]; b: Integer[1]; }
+Class t::E [ ($this.i < 10) || (^t::P(a=$this.j, b=1).b == 1) ] { j: Integer[1]; i: Integer[1]; o: Integer[0..1];  }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q MADEUNREADOR q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+!! MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@model MADEOTHER
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::P { a: Integer[1]; b: Integer[1]; }
+Class t::E [ ^t::P(a=$this.j, b=$this.i).b < 10 ] { j: Integer[1]; i: Integer[1]; o: Integer[0..1];  }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q MADEOTHER q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+!! MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@model MADEOTHEROR
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::P { a: Integer[1]; b: Integer[1]; }
+Class t::E [ (^t::P(a=$this.j, b=$this.i).b < 10) || ($this.j > 1) ] { j: Integer[1]; i: Integer[1]; o: Integer[0..1];  }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q MADEOTHEROR q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+!! MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@model MADEREAD
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::P { a: Integer[1]; b: Integer[1]; }
+Class t::E [ ^t::P(a=$this.j, b=1).a == 1 ] { j: Integer[1]; i: Integer[1]; o: Integer[0..1];  }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q MADEREAD q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+!! MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@model MADEFAILS
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::P { a: Integer[1]; b: Integer[1]; }
+Class t::E [ ^t::P(b=$this.o->toOne(), a=$this.j).a == 1 ] { j: Integer[1]; i: Integer[1]; o: Integer[0..1];  }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q MADEFAILS q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+!! MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@model MADEPLAIN
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::P { a: Integer[1]; b: Integer[1]; }
+Class t::E [ ^t::P(a=1, b=$this.i).b < 10 ] { j: Integer[1]; i: Integer[1]; o: Integer[0..1];  }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q MADEPLAIN q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
+[{"defects":[{"id":"0","externalId":null,"message":"Constraint :[0] violated in the Class E","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+@@model FOLDAND
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::P { a: Integer[1]; b: Integer[1]; }
+Class t::E [ false && ($this.j == 1) ] { j: Integer[1]; i: Integer[1]; o: Integer[0..1];  }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q FOLDAND q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+[{"defects":[{"id":"0","externalId":null,"message":"Constraint :[0] violated in the Class E","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
+[{"defects":[{"id":"0","externalId":null,"message":"Constraint :[0] violated in the Class E","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+@@model FOLDIF
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::P { a: Integer[1]; b: Integer[1]; }
+Class t::E [ if(true, |true, |$this.j == 1) ] { j: Integer[1]; i: Integer[1]; o: Integer[0..1];  }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q FOLDIF q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+@@model LAMBDALET
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::P { a: Integer[1]; b: Integer[1]; }
+Class t::E [ if($this.i < 100, {| let x = $this.j; ($this.i < 10) || ($x > 1); }, |true) ] { j: Integer[1]; i: Integer[1]; o: Integer[0..1];  }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q LAMBDALET q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+!! MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@model LISTSTEP
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::P { a: Integer[1]; b: Integer[1]; }
+Class t::E [ ($this.i->map(x|$x + 1) < 10) || ($this.j == 1) ] { j: Integer[1]; i: Integer[1]; o: Integer[0..1];  }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q LISTSTEP q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+!! MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@model GIVENVARIABLE
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::P { a: Integer[1]; b: Integer[1]; }
+function t::f(e: t::E[1]): Boolean[1] { ($e.i < 10) || ($e.j == 1) }
+Class t::E [ t::f($this) ] { j: Integer[1]; i: Integer[1]; o: Integer[0..1];  }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q GIVENVARIABLE q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
+[{"defects":[{"id":"0","externalId":null,"message":"Unable to evaluate constraint [0]: No mapping for property 'j'","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+@@model NATIVEFIRST
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::P { a: Integer[1]; b: Integer[1]; }
+Class t::E [ [1,5]->exists(x|$x == $this.i) || ($this.j == 1) ] { j: Integer[1]; i: Integer[1]; o: Integer[0..1];  }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q NATIVEFIRST q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
+[{"defects":[{"id":"0","externalId":null,"message":"Unable to evaluate constraint [0]: No mapping for property 'j'","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+@@model MADEMESSAGE
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::P { a: Integer[1]; b: Integer[1]; }
+Class t::E [ c( ~function: $this.i < 10 ~message: 'x' + ^t::P(a=$this.j, b=1).b->toString() ) ] { j: Integer[1]; i: Integer[1]; o: Integer[0..1];  }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"n":5},{"n":20,"o":1}]'; } }# ] ]; }
+@@q MADEMESSAGE q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+!! MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires it, and its set gives it no line
+@@model NULLAND
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::P { a: Integer[1]; b: Integer[1]; }
+Class t::E [ ($this.i < 10) && ($this.j == 1) ] { j: Integer[1]; i: Integer[1]; o: Integer[0..1];  }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"o":1},{"n":5,"o":1},{"n":20}]'; } }# ] ]; }
+@@q NULLAND q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+[{"defects":[{"id":"0","externalId":null,"message":"Constraint :[0] violated in the Class E","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":1,"record":"{\"o\":1}"},"value":{"n":null}},"value":{"i":null}}]
+[{"defects":[{"id":"0","externalId":null,"message":"Constraint :[0] violated in the Class E","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":3,"record":"{\"n\":20}"},"value":{"n":20}},"value":{"i":20}}]
+[{"defects":[{"id":"0","externalId":null,"message":"Unable to evaluate constraint [0]: No mapping for property 'j'","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":5,\"o\":1}"},"value":{"n":5}},"value":{"i":5}}]
+@@model NULLPLAIN
+###Pure
+Class s::N { n: Integer[1]; o: Integer[0..1]; }
+Class t::P { a: Integer[1]; b: Integer[1]; }
+Class t::E [ ($this.i < 10) && ($this.o == 1) ] { j: Integer[1]; i: Integer[1]; o: Integer[0..1];  }
+###Relational
+Database t::DB ()
+###Mapping
+Mapping t::M
+(
+  *t::E: Pure { ~src s::N i: $src.n, o: $src.o }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::N; url: 'data:application/json,[{"o":1},{"n":5,"o":1},{"n":20}]'; } }# ] ]; }
+@@q NULLPLAIN q t::RT
+t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":5,\"o\":1}"},"value":{"n":5,"o":1}},"value":{"i":5}}]
+[{"defects":[{"id":"0","externalId":null,"message":"Constraint :[0] violated in the Class E","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":3,"record":"{\"n\":20}"},"value":{"n":20,"o":null}},"value":{"i":20}}]
+[{"defects":[{"id":"0","externalId":null,"message":"Unable to evaluate constraint [0]: data not available - check your mappings","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":1,"record":"{\"o\":1}"},"value":{"n":null,"o":1}},"value":{"i":null}}]

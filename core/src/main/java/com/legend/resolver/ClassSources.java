@@ -1340,6 +1340,37 @@ public final class ClassSources {
                 callsInlined(cf.body().get(cf.body().size() - 1)));
     }
 
+    /** Whether the code of the function {@code fqn}, as written, may give a value a name, which is then worked out
+     *  where the name is read, in whatever part of the code that is. It gives none where it is one expression made
+     *  only of what has no part, reads of properties, ifs, lists, and calls: of a native function, a lambda given it
+     *  too, and of a function of the model given variables only whose own code is such. Any other code may: a let, an
+     *  argument that is more than a variable, a value an object is made with. */
+    boolean namesAValue(String fqn) {
+        List<TypedFunction> fns = ctx.findFunction(fqn);
+        return fns.size() != 1 || namesAValue(fns.get(0), new java.util.HashSet<>());
+    }
+
+    private boolean namesAValue(TypedFunction fn, java.util.Set<com.legend.model.FunctionId> within) {
+        List<TypedSpec> code = specs.compile(fn).body();
+        return specs.bindsALet(fn) || code.size() != 1 || namesAValue(code.get(0), within);
+    }
+
+    private boolean namesAValue(TypedSpec n, java.util.Set<com.legend.model.FunctionId> within) {
+        if (n instanceof TypedUserCall call && call.callee().body().isPresent()) {
+            com.legend.model.FunctionId called = call.callee().id();
+            if (!call.args().stream().allMatch(TypedVariable.class::isInstance)
+                    || !within.add(called) || namesAValue(call.callee(), within)) {
+                return true;
+            }
+            within.remove(called);
+            return false;
+        }
+        boolean known = n.children().isEmpty() || n instanceof TypedPropertyAccess || n instanceof TypedIf
+                || n instanceof TypedCollection || n instanceof TypedNativeCall || n instanceof TypedUserCall
+                || n instanceof TypedLambda;
+        return !known || n.children().stream().anyMatch(part -> namesAValue(part, within));
+    }
+
     /** A constraint's function and its message's, as compiled. */
     List<CompiledFunction> constraintBodies(com.legend.compiler.element.TypedConstraint constraint) {
         List<CompiledFunction> out = new ArrayList<>();

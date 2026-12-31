@@ -675,8 +675,8 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::cons
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredComplexTypeFieldCanFail	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredComplexTypeFieldCanSucceed	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredComplexTypeViaQualifiedPropertyCanCompile	same	same	
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredFieldCanFail	same	refused	unnamed: MappingResolutionException: property 'expected' of class 'meta::pure::mapping::modelToModel::test::a
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredFieldCanSucceed	same	refused	unnamed: MappingResolutionException: property 'expected' of class 'meta::pure::mapping::modelToModel::test::a
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredFieldCanFail	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::constraintOnUnmappedRequiredFieldCanSucceed	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testGraphFetchWithPackageConflictingPropertyName	same	wrong	a value differs
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testIsDistinctConstraint	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::constraints::testIsDistinctConstraintWithPrimitiveValues	same	same	
@@ -711,8 +711,8 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::retu
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithoutDefectForConstraintViolationOnSourceWhenConstraintsSuppressed	same	wrong	a value differs
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::returnCheckResultWithoutDefectForConstraintViolationOnTargetWhenConstraintsSuppressed	same	wrong	a value differs
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::testWordCountForM2MNonRecursiveFunction	same	same	
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::unmappedConstraintPropertiesCauseDefects	same	refused	unnamed: MappingResolutionException: property 'i' of class 'meta::pure::mapping::modelToModel::test::dataQual
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::unmappedConstraintPropertiesViaQualifierCauseDefects	same	refused	unnamed: MappingResolutionException: property 'i' of class 'meta::pure::mapping::modelToModel::test::dataQual
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::unmappedConstraintPropertiesCauseDefects	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::unmappedConstraintPropertiesViaQualifierCauseDefects	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testBasicExplosion	same	refused	a model-to-model explosion (property*)
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testExplosionAtPropertyLevel	same	refused	a model-to-model explosion (property*)
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testExplosionAtPropertyLevelNotUsingAllProperties	same	refused	a model-to-model explosion (property*)

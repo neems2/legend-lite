@@ -1,0 +1,54 @@
+Rules that read a required property their mapping leaves out: legend-engine's answers and lite's
+================================================================================================
+
+Asked of legend-engine 4.145.0 on 2026-12-31 (`python3 unlined-rules.py <folder>`, then
+`bazel run --jobs=2 //tools/engine-runner:testable -- <folder>/j.pure $(cat <folder>/args) --report=<f> --dump=<dir>`),
+and of lite with the trial of piece A (docs/designs/2026-12-31-a-rule-that-cannot-be-worked-out.md).
+
+The model, the same in every question but for the rule:
+
+    Class s::N { n: Integer[1]; o: Integer[0..1]; }
+    Class t::E [ <rule> ] { i: Integer[1]; j: Integer[1]; k: Integer[1]; o: Integer[0..1]; }
+    Mapping ( *t::E: Pure { ~src s::N  i: $src.n, o: $src.o } )        // no line for j, nor for k
+    t::E.all()->graphFetchChecked(#{t::E{<tree>}}#)->serialize(#{t::E{<tree>}}#)
+    two records: {"n":5} and {"n":20,"o":1}
+
+"unable j" is the defect "Unable to evaluate constraint [0]: No mapping for property 'j'"; "violated" is
+"Constraint :[0] violated in the Class E"; "none" is no defect. The first answer is the object of n = 5, the second
+of n = 20.
+
+| name | rule | tree | legend-engine | lite, the trial | |
+|---|---|---|---|---|---|
+| or | `($this.i < 10) \|\| ($this.j == 1)` | i | none, unable j | none, unable j | same |
+| and | `($this.i < 10) && ($this.j == 1)` | i | unable j, violated | unable j, violated | same |
+| iff | `if($this.i < 10, \|true, \|$this.j == 1)` | i | none, unable j | none, unable j | same |
+| always | `$this.j > 1` | i | unable j, unable j | unable j, unable j | same |
+| first | `($this.j == 1) \|\| ($this.i < 10)` | i | unable j, unable j | unable j, unable j | same |
+| nott | `!($this.j == 1)` | i | unable j, unable j | unable j, unable j | same |
+| nested | `($this.i > 100) \|\| (($this.i < 10) && ($this.j == 1))` | i | unable j, violated | unable j, violated | same |
+| qual | `$this.number > 1`, with `number() { $this.j }` | i | unable j, unable j | unable j, unable j | same |
+| twosides | `if($this.i < 10, \|$this.j == 1, \|$this.k == 1)` | i | unable j, unable k | refused | refused |
+| eagerarg | `f($this.i < 10, $this.j)`, with `f(a, b) { $a \|\| ($b > 1) }` | i | unable j, unable j | refused | refused |
+| notree | `($this.i < 10) \|\| ($this.j == 1)` | o | none, none | none, unable j | DIFFERENT |
+| optnull | `($this.o == 1) \|\| ($this.j == 1)` | i | unable j, unable j | unable j, none | DIFFERENT |
+| unusedarg | `g($this.i, $this.j)`, with `g(a, b) { $a < 10 }` | i | unable j, unable j | none, violated | DIFFERENT, on main too |
+| letunused | `$this.d()`, with `d() { let x = $this.j; ($this.i < 10); }` | i | unable j, unable j | none, violated | DIFFERENT, on main too |
+
+What the differences are:
+
+- **notree, optnull: the fetch's tree leaves out a property that the rule reads and the mapping has a line for.**
+  Legend-engine adds a rule's properties to the fetch only where the mapping has a line for every one of them; where
+  it lacks one, the rule is worked out over an object that holds only what the tree named. A number the tree did
+  not name is then 0 and an optional value is nothing: in `notree` both objects pass `0 < 10` and neither has a
+  defect, and in `optnull` the object whose `o` is 1 is told `o` is nothing. The source's value shows it: it lists
+  only what the tree named. Lite works the rule out over the object's own values, whatever the tree names. The
+  register row `checked-rule-over-an-unfetched-property` (pending the user's word).
+- **unusedarg, letunused: the missing property is read into an argument or a let that nothing reads.** Legend-engine
+  works every argument and every let out, so the rule cannot be worked out for any object. Lite never works out a
+  value that nothing reads, and answers as if the read were not there; so does `main`, before the trial. Recorded in
+  FOLLOW-UPS.
+
+A record that breaks its own class (`{"o":1}`, with no `n`, which `s::N` requires), whatever the rule: legend-engine
+writes no object at all, with the defect "No Input Available" (`NoInput`, Critical), and on its source "Invalid
+multiplicity for n: expected [1] found [0]" (`ClassStructure`, Critical). Lite writes the object with `i` null, and
+the rule's own defect. That is the source's own rules, the piece after this one.

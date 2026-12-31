@@ -1324,3 +1324,22 @@ WorkedAnswersTest#answers[#4720]	measured 2026-12-31 (a new test): exploded-owne
 WorkedAnswersTest#answers[#4721]	measured 2026-12-31 (a new test): exploded-owners: AF/aobj answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
 WorkedAnswersTest#answers[#4722]	measured 2026-12-31 (a new test): exploded-owners: AF/pobj answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
 WorkedAnswersTest#answers[#4723]	measured 2026-12-31 (a new test): exploded-owners: AF/block answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+WorkedAnswersTest#answers[#4724]	measured 2026-12-31 (a new test): unlined-rules: OR/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()->g
+WorkedAnswersTest#answers[#4725]	measured 2026-12-31 (a new test): unlined-rules: ALWAYS/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all(
+WorkedAnswersTest#answers[#4726]	measured 2026-12-31 (a new test): unlined-rules: QUAL/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()-
+WorkedAnswersTest#answers[#4727]	measured 2026-12-31 (a new test): unlined-rules: AND/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()->
+WorkedAnswersTest#answers[#4728]	measured 2026-12-31 (a new test): unlined-rules: IF/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()->g
+WorkedAnswersTest#answers[#4729]	measured 2026-12-31 (a new test): unlined-rules: CHAIN/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()
+WorkedAnswersTest#answers[#4730]	measured 2026-12-31 (a new test): unlined-rules: NESTED/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all(
+WorkedAnswersTest#answers[#4731]	measured 2026-12-31 (a new test): unlined-rules: FIRST/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()
+WorkedAnswersTest#answers[#4736]	measured 2026-12-31 (a new test): unlined-rules: CLEAN/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()
+WorkedAnswersTest#answers[#4742]	measured 2026-12-31 (a new test): unlined-rules: NEGATED/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all
+WorkedAnswersTest#answers[#4743]	measured 2026-12-31 (a new test): unlined-rules: UNFETCHED/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.a
+WorkedAnswersTest#answers[#4744]	measured 2026-12-31 (a new test): unlined-rules: UNFETCHEDNONE/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t:
+WorkedAnswersTest#answers[#4751]	measured 2026-12-31 (a new test): unlined-rules: MADEPLAIN/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.a
+WorkedAnswersTest#answers[#4752]	measured 2026-12-31 (a new test): unlined-rules: FOLDAND/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all
+WorkedAnswersTest#answers[#4753]	measured 2026-12-31 (a new test): unlined-rules: FOLDIF/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all(
+WorkedAnswersTest#answers[#4756]	measured 2026-12-31 (a new test): unlined-rules: GIVENVARIABLE/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t:
+WorkedAnswersTest#answers[#4757]	measured 2026-12-31 (a new test): unlined-rules: NATIVEFIRST/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E
+WorkedAnswersTest#answers[#4759]	measured 2026-12-31 (a new test): unlined-rules: NULLAND/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all
+WorkedAnswersTest#answers[#4760]	measured 2026-12-31 (a new test): unlined-rules: NULLPLAIN/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.a
