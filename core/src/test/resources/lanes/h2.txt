@@ -1094,3 +1094,762 @@ WorkedAnswersTest#answers[#3989]	measured 2026-12-30 (a new test, main's own on 
 WorkedAnswersTest#answers[#3990]	measured 2026-12-30 (a new test, main's own on H2 too): sides-in-order: d/key_filter_and answers !! DataError: Column "t0.AGE" must be in the GROUP BY list
 WorkedAnswersTest#answers[#3991]	measured 2026-12-30 (a new test, main's own on H2 too): sides-in-order: d/key_if answers !! DataError: Column "t0.AGE" must be in the GROUP BY list
 WorkedAnswersTest#answers[#3992]	measured 2026-12-30 (a new test, main's own on H2 too): sides-in-order: d/key_of_classes answers !! DataError: Column "t0.AGE" must be in the GROUP BY list
+UseCasesTest#answers[#87]	measured 2026-12-31 (a new test): sheet-model-to-model: ValuesJ/fetch answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encodi
+UseCasesTest#answers[#88]	measured 2026-12-31 (a new test): sheet-model-to-model: ValuesJ/checked answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#89]	measured 2026-12-31 (a new test): sheet-model-to-model: ValuesJ/first2 answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encod
+UseCasesTest#answers[#90]	measured 2026-12-31 (a new test): sheet-model-to-model: ValuesJ/cols answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to
+UseCasesTest#answers[#91]	measured 2026-12-31 (a new test): sheet-model-to-model: ValuesJ/filter answers !! DialectCapability: collection exists reached a dialect without a list-pr
+UseCasesTest#answers[#92]	measured 2026-12-31 (a new test): sheet-model-to-model: ValuesJ/none answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encodin
+UseCasesTest#answers[#93]	measured 2026-12-31 (a new test): sheet-model-to-model: ValuesJ/size answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encodin
+UseCasesTest#answers[#101]	measured 2026-12-31 (a new test): sheet-model-to-model: CountJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#102]	measured 2026-12-31 (a new test): sheet-model-to-model: CountJ/checked answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#103]	measured 2026-12-31 (a new test): sheet-model-to-model: CountJ/first2 answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#104]	measured 2026-12-31 (a new test): sheet-model-to-model: CountJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#105]	measured 2026-12-31 (a new test): sheet-model-to-model: CountJ/filter answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#106]	measured 2026-12-31 (a new test): sheet-model-to-model: CountJ/grouped answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#113]	measured 2026-12-31 (a new test): sheet-model-to-model: SumJ/fetch answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask
+UseCasesTest#answers[#114]	measured 2026-12-31 (a new test): sheet-model-to-model: SumJ/checked answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#115]	measured 2026-12-31 (a new test): sheet-model-to-model: SumJ/first2 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to as
+UseCasesTest#answers[#116]	measured 2026-12-31 (a new test): sheet-model-to-model: SumJ/cols answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask:
+UseCasesTest#answers[#117]	measured 2026-12-31 (a new test): sheet-model-to-model: SumJ/filter answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to as
+UseCasesTest#answers[#118]	measured 2026-12-31 (a new test): sheet-model-to-model: SumJ/grouped answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to a
+UseCasesTest#answers[#125]	measured 2026-12-31 (a new test): sheet-model-to-model: JoinedJ/fetch answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect wi
+UseCasesTest#answers[#126]	measured 2026-12-31 (a new test): sheet-model-to-model: JoinedJ/checked answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#127]	measured 2026-12-31 (a new test): sheet-model-to-model: JoinedJ/first2 answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect w
+UseCasesTest#answers[#128]	measured 2026-12-31 (a new test): sheet-model-to-model: JoinedJ/cols answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect wit
+UseCasesTest#answers[#129]	measured 2026-12-31 (a new test): sheet-model-to-model: JoinedJ/filter answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect w
+UseCasesTest#answers[#130]	measured 2026-12-31 (a new test): sheet-model-to-model: JoinedJ/grouped answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect 
+UseCasesTest#answers[#151]	measured 2026-12-31 (a new test): sheet-model-to-model: ListJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#152]	measured 2026-12-31 (a new test): sheet-model-to-model: ListJ/checked answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#153]	measured 2026-12-31 (a new test): sheet-model-to-model: ListJ/first2 answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#154]	measured 2026-12-31 (a new test): sheet-model-to-model: ListJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#155]	measured 2026-12-31 (a new test): sheet-model-to-model: ListJ/cols2 answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#156]	measured 2026-12-31 (a new test): sheet-model-to-model: ListJ/filter answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#157]	measured 2026-12-31 (a new test): sheet-model-to-model: ListJ/none answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#158]	measured 2026-12-31 (a new test): sheet-model-to-model: ListJ/size answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#167]	measured 2026-12-31 (a new test): sheet-model-to-model: KeptJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#168]	measured 2026-12-31 (a new test): sheet-model-to-model: KeptJ/checked answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#169]	measured 2026-12-31 (a new test): sheet-model-to-model: KeptJ/first2 answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#170]	measured 2026-12-31 (a new test): sheet-model-to-model: KeptJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#171]	measured 2026-12-31 (a new test): sheet-model-to-model: KeptJ/cols2 answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#172]	measured 2026-12-31 (a new test): sheet-model-to-model: KeptJ/filter answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#173]	measured 2026-12-31 (a new test): sheet-model-to-model: KeptJ/none answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#174]	measured 2026-12-31 (a new test): sheet-model-to-model: KeptJ/size answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#183]	measured 2026-12-31 (a new test): sheet-model-to-model: DeepJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#184]	measured 2026-12-31 (a new test): sheet-model-to-model: DeepJ/checked answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#185]	measured 2026-12-31 (a new test): sheet-model-to-model: DeepJ/first2 answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#186]	measured 2026-12-31 (a new test): sheet-model-to-model: DeepJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#187]	measured 2026-12-31 (a new test): sheet-model-to-model: DeepJ/colsDeep answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#188]	measured 2026-12-31 (a new test): sheet-model-to-model: DeepJ/filter answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#189]	measured 2026-12-31 (a new test): sheet-model-to-model: DeepJ/none answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#190]	measured 2026-12-31 (a new test): sheet-model-to-model: DeepJ/size answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#199]	measured 2026-12-31 (a new test): sheet-model-to-model: NestedJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#200]	measured 2026-12-31 (a new test): sheet-model-to-model: NestedJ/checked answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#201]	measured 2026-12-31 (a new test): sheet-model-to-model: NestedJ/first2 answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#202]	measured 2026-12-31 (a new test): sheet-model-to-model: NestedJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#203]	measured 2026-12-31 (a new test): sheet-model-to-model: NestedJ/colsDeep answers !! DialectCapability: a list's places over a list that is no literal reac
+UseCasesTest#answers[#204]	measured 2026-12-31 (a new test): sheet-model-to-model: NestedJ/filter answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#205]	measured 2026-12-31 (a new test): sheet-model-to-model: NestedJ/none answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#206]	measured 2026-12-31 (a new test): sheet-model-to-model: NestedJ/size answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#232]	measured 2026-12-31 (a new test): sheet-model-to-model: MadeMaybeJ/cols answers [1, null] [2, null] [3, "Cy"] [4, "Di"] to ask::T.all()->project([t|$t.k, 
+UseCasesTest#answers[#233]	measured 2026-12-31 (a new test): sheet-model-to-model: MadeMaybeJ/cols2 answers [1, null, null] [2, null, null] [3, "Cy", "x"] [4, "Di", "x"] to ask::T.a
+UseCasesTest#answers[#239]	measured 2026-12-31 (a new test): sheet-model-to-model: MadeMaybeT/cols answers [1, null] [2, null] [3, "Cy"] [4, "Di"] to ask::T.all()->project([t|$t.k, 
+UseCasesTest#answers[#240]	measured 2026-12-31 (a new test): sheet-model-to-model: MadeMaybeT/cols2 answers [1, null, null] [2, null, null] [3, "Cy", "x"] [4, "Di", "x"] to ask::T.a
+UseCasesTest#answers[#327]	measured 2026-12-31 (a new test): sheet-model-to-model: ChainListJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reac
+UseCasesTest#answers[#328]	measured 2026-12-31 (a new test): sheet-model-to-model: ChainListJ/checked answers !! DialectCapability: a list's places over a list that is no literal re
+UseCasesTest#answers[#329]	measured 2026-12-31 (a new test): sheet-model-to-model: ChainListJ/first2 answers !! DialectCapability: a list's places over a list that is no literal rea
+UseCasesTest#answers[#330]	measured 2026-12-31 (a new test): sheet-model-to-model: ChainListJ/cols answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#331]	measured 2026-12-31 (a new test): sheet-model-to-model: ChainListJ/cols2 answers !! DialectCapability: a list's places over a list that is no literal reac
+UseCasesTest#answers[#332]	measured 2026-12-31 (a new test): sheet-model-to-model: ChainListJ/filter answers !! DialectCapability: a list's places over a list that is no literal rea
+UseCasesTest#answers[#333]	measured 2026-12-31 (a new test): sheet-model-to-model: ChainListJ/none answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#334]	measured 2026-12-31 (a new test): sheet-model-to-model: ChainListJ/size answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#457]	measured 2026-12-31 (a new test): sheet-lists: T/InnerWithOuterjoined answers [1, pen:nib,pen:cap] [2, null] [3, cup:lid] [4, null] to ask::S.all()->proje
+UseCasesTest#answers[#470]	measured 2026-12-31 (a new test): sheet-lists: T/InnerSizegrouped answers !! DataError: Column "t0.ID" must be in the GROUP BY list; SQL statement: SELECT
+UseCasesTest#answers[#488]	measured 2026-12-31 (a new test): sheet-lists: T/SortedFirstsize answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached 
+UseCasesTest#answers[#489]	measured 2026-12-31 (a new test): sheet-lists: T/SortedFirstjoined answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reache
+UseCasesTest#answers[#490]	measured 2026-12-31 (a new test): sheet-lists: T/SortedFirstnone answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached 
+UseCasesTest#answers[#491]	measured 2026-12-31 (a new test): sheet-lists: T/SortedFirstholds answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+UseCasesTest#answers[#492]	measured 2026-12-31 (a new test): sheet-lists: T/SortedFirstseveral answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reach
+UseCasesTest#answers[#493]	measured 2026-12-31 (a new test): sheet-lists: T/SortedFirsttwice answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+UseCasesTest#answers[#494]	measured 2026-12-31 (a new test): sheet-lists: T/SortedFirstgrouped answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reach
+UseCasesTest#answers[#496]	measured 2026-12-31 (a new test): sheet-lists: T/Cutsize answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, wher
+UseCasesTest#answers[#497]	measured 2026-12-31 (a new test): sheet-lists: T/Cutjoined answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, wh
+UseCasesTest#answers[#498]	measured 2026-12-31 (a new test): sheet-lists: T/Cutnone answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, wher
+UseCasesTest#answers[#499]	measured 2026-12-31 (a new test): sheet-lists: T/Cutholds answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, whe
+UseCasesTest#answers[#500]	measured 2026-12-31 (a new test): sheet-lists: T/Cutseveral answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, w
+UseCasesTest#answers[#501]	measured 2026-12-31 (a new test): sheet-lists: T/Cuttwice answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, whe
+UseCasesTest#answers[#502]	measured 2026-12-31 (a new test): sheet-lists: T/Cutgrouped answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, w
+UseCasesTest#answers[#504]	measured 2026-12-31 (a new test): sheet-lists: T/Droppedsize answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, 
+UseCasesTest#answers[#505]	measured 2026-12-31 (a new test): sheet-lists: T/Droppedjoined answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2
+UseCasesTest#answers[#506]	measured 2026-12-31 (a new test): sheet-lists: T/Droppednone answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, 
+UseCasesTest#answers[#507]	measured 2026-12-31 (a new test): sheet-lists: T/Droppedholds answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2,
+UseCasesTest#answers[#508]	measured 2026-12-31 (a new test): sheet-lists: T/Droppedseveral answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H
+UseCasesTest#answers[#509]	measured 2026-12-31 (a new test): sheet-lists: T/Droppedtwice answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2,
+UseCasesTest#answers[#510]	measured 2026-12-31 (a new test): sheet-lists: T/Droppedgrouped answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H
+UseCasesTest#answers[#511]	measured 2026-12-31 (a new test): sheet-lists: T/Distinctcol answers !! IllegalArgumentException: column 'v' (Boolean, slot ARRAY<BOOLEAN>): a cell ArrayL
+UseCasesTest#answers[#513]	measured 2026-12-31 (a new test): sheet-lists: T/Distinctnone answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::
+UseCasesTest#answers[#514]	measured 2026-12-31 (a new test): sheet-lists: T/Distinctholds answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask:
+UseCasesTest#answers[#516]	measured 2026-12-31 (a new test): sheet-lists: T/Distincttwice answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask:
+UseCasesTest#answers[#520]	measured 2026-12-31 (a new test): sheet-lists: T/Againsum answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, whe
+UseCasesTest#answers[#529]	measured 2026-12-31 (a new test): sheet-lists: T/Undernone answers !! DataError: Invalid value "'cup'" for parameter "array" [90008-252] to ask::S.all()->
+UseCasesTest#answers[#530]	measured 2026-12-31 (a new test): sheet-lists: T/Underholds answers !! DialectCapability: collection exists reached a dialect without a list-predicate enc
+UseCasesTest#answers[#554]	measured 2026-12-31 (a new test): sheet-lists: T/Writtenholds answers !! DialectCapability: collection exists reached a dialect without a list-predicate e
+UseCasesTest#answers[#603]	measured 2026-12-31 (a new test): sheet-lists: J/Stepcol answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+UseCasesTest#answers[#604]	measured 2026-12-31 (a new test): sheet-lists: J/Stepsize answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
+UseCasesTest#answers[#605]	measured 2026-12-31 (a new test): sheet-lists: J/Stepjoined answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+UseCasesTest#answers[#606]	measured 2026-12-31 (a new test): sheet-lists: J/Stepnone answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
+UseCasesTest#answers[#607]	measured 2026-12-31 (a new test): sheet-lists: J/Stepholds answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+UseCasesTest#answers[#608]	measured 2026-12-31 (a new test): sheet-lists: J/Stepseveral answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+UseCasesTest#answers[#609]	measured 2026-12-31 (a new test): sheet-lists: J/Steptwice answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+UseCasesTest#answers[#610]	measured 2026-12-31 (a new test): sheet-lists: J/Stepgrouped answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+UseCasesTest#answers[#611]	measured 2026-12-31 (a new test): sheet-lists: J/StepNumcol answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+UseCasesTest#answers[#612]	measured 2026-12-31 (a new test): sheet-lists: J/StepNumsize answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+UseCasesTest#answers[#613]	measured 2026-12-31 (a new test): sheet-lists: J/StepNumsum answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+UseCasesTest#answers[#614]	measured 2026-12-31 (a new test): sheet-lists: J/StepNumnone answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+UseCasesTest#answers[#615]	measured 2026-12-31 (a new test): sheet-lists: J/StepNumholds answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#616]	measured 2026-12-31 (a new test): sheet-lists: J/StepNumseveral answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#617]	measured 2026-12-31 (a new test): sheet-lists: J/StepNumtwice answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#618]	measured 2026-12-31 (a new test): sheet-lists: J/StepNumgrouped answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#619]	measured 2026-12-31 (a new test): sheet-lists: J/Lackingcol answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+UseCasesTest#answers[#620]	measured 2026-12-31 (a new test): sheet-lists: J/Lackingsize answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+UseCasesTest#answers[#621]	measured 2026-12-31 (a new test): sheet-lists: J/Lackingjoined answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#622]	measured 2026-12-31 (a new test): sheet-lists: J/Lackingnone answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+UseCasesTest#answers[#623]	measured 2026-12-31 (a new test): sheet-lists: J/Lackingholds answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#624]	measured 2026-12-31 (a new test): sheet-lists: J/Lackingseveral answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#625]	measured 2026-12-31 (a new test): sheet-lists: J/Lackingtwice answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#626]	measured 2026-12-31 (a new test): sheet-lists: J/Lackinggrouped answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#627]	measured 2026-12-31 (a new test): sheet-lists: J/Filteredcol answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+UseCasesTest#answers[#628]	measured 2026-12-31 (a new test): sheet-lists: J/Filteredsize answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#629]	measured 2026-12-31 (a new test): sheet-lists: J/Filteredjoined answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#630]	measured 2026-12-31 (a new test): sheet-lists: J/Filterednone answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#631]	measured 2026-12-31 (a new test): sheet-lists: J/Filteredholds answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#632]	measured 2026-12-31 (a new test): sheet-lists: J/Filteredseveral answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#633]	measured 2026-12-31 (a new test): sheet-lists: J/Filteredtwice answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#634]	measured 2026-12-31 (a new test): sheet-lists: J/Filteredgrouped answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#635]	measured 2026-12-31 (a new test): sheet-lists: J/FilteredNonecol answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#636]	measured 2026-12-31 (a new test): sheet-lists: J/FilteredNonesize answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#637]	measured 2026-12-31 (a new test): sheet-lists: J/FilteredNonejoined answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#638]	measured 2026-12-31 (a new test): sheet-lists: J/FilteredNonenone answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#639]	measured 2026-12-31 (a new test): sheet-lists: J/FilteredNoneholds answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#640]	measured 2026-12-31 (a new test): sheet-lists: J/FilteredNoneseveral answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#641]	measured 2026-12-31 (a new test): sheet-lists: J/FilteredNonetwice answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#642]	measured 2026-12-31 (a new test): sheet-lists: J/FilteredNonegrouped answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#643]	measured 2026-12-31 (a new test): sheet-lists: J/FilterLackscol answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#644]	measured 2026-12-31 (a new test): sheet-lists: J/FilterLackssize answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#645]	measured 2026-12-31 (a new test): sheet-lists: J/FilterLacksjoined answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#646]	measured 2026-12-31 (a new test): sheet-lists: J/FilterLacksnone answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#647]	measured 2026-12-31 (a new test): sheet-lists: J/FilterLacksholds answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#648]	measured 2026-12-31 (a new test): sheet-lists: J/FilterLacksseveral answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#649]	measured 2026-12-31 (a new test): sheet-lists: J/FilterLackstwice answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#650]	measured 2026-12-31 (a new test): sheet-lists: J/FilterLacksgrouped answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#651]	measured 2026-12-31 (a new test): sheet-lists: J/FilterHopcol answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#652]	measured 2026-12-31 (a new test): sheet-lists: J/FilterHopsize answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#653]	measured 2026-12-31 (a new test): sheet-lists: J/FilterHopjoined answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#654]	measured 2026-12-31 (a new test): sheet-lists: J/FilterHopnone answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#655]	measured 2026-12-31 (a new test): sheet-lists: J/FilterHopholds answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#656]	measured 2026-12-31 (a new test): sheet-lists: J/FilterHopseveral answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#657]	measured 2026-12-31 (a new test): sheet-lists: J/FilterHoptwice answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#658]	measured 2026-12-31 (a new test): sheet-lists: J/FilterHopgrouped answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#659]	measured 2026-12-31 (a new test): sheet-lists: J/FilterHascol answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#660]	measured 2026-12-31 (a new test): sheet-lists: J/FilterHassize answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#661]	measured 2026-12-31 (a new test): sheet-lists: J/FilterHasjoined answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#662]	measured 2026-12-31 (a new test): sheet-lists: J/FilterHasnone answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#663]	measured 2026-12-31 (a new test): sheet-lists: J/FilterHasholds answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#664]	measured 2026-12-31 (a new test): sheet-lists: J/FilterHasseveral answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#665]	measured 2026-12-31 (a new test): sheet-lists: J/FilterHastwice answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#666]	measured 2026-12-31 (a new test): sheet-lists: J/FilterHasgrouped answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#667]	measured 2026-12-31 (a new test): sheet-lists: J/FilterOwnercol answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#668]	measured 2026-12-31 (a new test): sheet-lists: J/FilterOwnersize answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#669]	measured 2026-12-31 (a new test): sheet-lists: J/FilterOwnerjoined answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#670]	measured 2026-12-31 (a new test): sheet-lists: J/FilterOwnernone answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#671]	measured 2026-12-31 (a new test): sheet-lists: J/FilterOwnerholds answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#672]	measured 2026-12-31 (a new test): sheet-lists: J/FilterOwnerseveral answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#673]	measured 2026-12-31 (a new test): sheet-lists: J/FilterOwnertwice answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#674]	measured 2026-12-31 (a new test): sheet-lists: J/FilterOwnergrouped answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#675]	measured 2026-12-31 (a new test): sheet-lists: J/Mappedcol answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+UseCasesTest#answers[#676]	measured 2026-12-31 (a new test): sheet-lists: J/Mappedsize answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+UseCasesTest#answers[#677]	measured 2026-12-31 (a new test): sheet-lists: J/Mappedjoined answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#678]	measured 2026-12-31 (a new test): sheet-lists: J/Mappednone answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+UseCasesTest#answers[#679]	measured 2026-12-31 (a new test): sheet-lists: J/Mappedholds answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+UseCasesTest#answers[#680]	measured 2026-12-31 (a new test): sheet-lists: J/Mappedseveral answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#681]	measured 2026-12-31 (a new test): sheet-lists: J/Mappedtwice answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+UseCasesTest#answers[#682]	measured 2026-12-31 (a new test): sheet-lists: J/Mappedgrouped answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#683]	measured 2026-12-31 (a new test): sheet-lists: J/MappedOwnercol answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#684]	measured 2026-12-31 (a new test): sheet-lists: J/MappedOwnersize answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#685]	measured 2026-12-31 (a new test): sheet-lists: J/MappedOwnerjoined answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#686]	measured 2026-12-31 (a new test): sheet-lists: J/MappedOwnernone answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#687]	measured 2026-12-31 (a new test): sheet-lists: J/MappedOwnerholds answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#688]	measured 2026-12-31 (a new test): sheet-lists: J/MappedOwnerseveral answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#689]	measured 2026-12-31 (a new test): sheet-lists: J/MappedOwnertwice answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#690]	measured 2026-12-31 (a new test): sheet-lists: J/MappedOwnergrouped answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#691]	measured 2026-12-31 (a new test): sheet-lists: J/MappedNumcol answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#692]	measured 2026-12-31 (a new test): sheet-lists: J/MappedNumsize answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#693]	measured 2026-12-31 (a new test): sheet-lists: J/MappedNumsum answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#694]	measured 2026-12-31 (a new test): sheet-lists: J/MappedNumnone answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#695]	measured 2026-12-31 (a new test): sheet-lists: J/MappedNumholds answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#696]	measured 2026-12-31 (a new test): sheet-lists: J/MappedNumseveral answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#697]	measured 2026-12-31 (a new test): sheet-lists: J/MappedNumtwice answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#698]	measured 2026-12-31 (a new test): sheet-lists: J/MappedNumgrouped answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#699]	measured 2026-12-31 (a new test): sheet-lists: J/TwoStepscol answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+UseCasesTest#answers[#700]	measured 2026-12-31 (a new test): sheet-lists: J/TwoStepssize answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#701]	measured 2026-12-31 (a new test): sheet-lists: J/TwoStepsjoined answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#702]	measured 2026-12-31 (a new test): sheet-lists: J/TwoStepsnone answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#703]	measured 2026-12-31 (a new test): sheet-lists: J/TwoStepsholds answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#704]	measured 2026-12-31 (a new test): sheet-lists: J/TwoStepsseveral answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#705]	measured 2026-12-31 (a new test): sheet-lists: J/TwoStepstwice answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#706]	measured 2026-12-31 (a new test): sheet-lists: J/TwoStepsgrouped answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#707]	measured 2026-12-31 (a new test): sheet-lists: J/ListInListcol answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#708]	measured 2026-12-31 (a new test): sheet-lists: J/ListInListsize answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#709]	measured 2026-12-31 (a new test): sheet-lists: J/ListInListjoined answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#710]	measured 2026-12-31 (a new test): sheet-lists: J/ListInListnone answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#711]	measured 2026-12-31 (a new test): sheet-lists: J/ListInListholds answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#712]	measured 2026-12-31 (a new test): sheet-lists: J/ListInListseveral answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#713]	measured 2026-12-31 (a new test): sheet-lists: J/ListInListtwice answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#714]	measured 2026-12-31 (a new test): sheet-lists: J/ListInListgrouped answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#715]	measured 2026-12-31 (a new test): sheet-lists: J/InnerWithOutercol answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#716]	measured 2026-12-31 (a new test): sheet-lists: J/InnerWithOutersize answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#717]	measured 2026-12-31 (a new test): sheet-lists: J/InnerWithOuterjoined answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#718]	measured 2026-12-31 (a new test): sheet-lists: J/InnerWithOuternone answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#719]	measured 2026-12-31 (a new test): sheet-lists: J/InnerWithOuterholds answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#720]	measured 2026-12-31 (a new test): sheet-lists: J/InnerWithOuterseveral answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#721]	measured 2026-12-31 (a new test): sheet-lists: J/InnerWithOutertwice answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#722]	measured 2026-12-31 (a new test): sheet-lists: J/InnerWithOutergrouped answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#723]	measured 2026-12-31 (a new test): sheet-lists: J/InnerSizecol answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#724]	measured 2026-12-31 (a new test): sheet-lists: J/InnerSizesize answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#725]	measured 2026-12-31 (a new test): sheet-lists: J/InnerSizesum answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#726]	measured 2026-12-31 (a new test): sheet-lists: J/InnerSizenone answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#727]	measured 2026-12-31 (a new test): sheet-lists: J/InnerSizeholds answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#728]	measured 2026-12-31 (a new test): sheet-lists: J/InnerSizeseveral answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#729]	measured 2026-12-31 (a new test): sheet-lists: J/InnerSizetwice answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#730]	measured 2026-12-31 (a new test): sheet-lists: J/InnerSizegrouped answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#731]	measured 2026-12-31 (a new test): sheet-lists: J/InnerFiltercol answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#732]	measured 2026-12-31 (a new test): sheet-lists: J/InnerFiltersize answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#733]	measured 2026-12-31 (a new test): sheet-lists: J/InnerFilterjoined answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#734]	measured 2026-12-31 (a new test): sheet-lists: J/InnerFilternone answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#735]	measured 2026-12-31 (a new test): sheet-lists: J/InnerFilterholds answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#736]	measured 2026-12-31 (a new test): sheet-lists: J/InnerFilterseveral answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#737]	measured 2026-12-31 (a new test): sheet-lists: J/InnerFiltertwice answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#738]	measured 2026-12-31 (a new test): sheet-lists: J/InnerFiltergrouped answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#740]	measured 2026-12-31 (a new test): sheet-lists: J/Sortedsize answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+UseCasesTest#answers[#741]	measured 2026-12-31 (a new test): sheet-lists: J/Sortedjoined answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#742]	measured 2026-12-31 (a new test): sheet-lists: J/Sortednone answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+UseCasesTest#answers[#743]	measured 2026-12-31 (a new test): sheet-lists: J/Sortedholds answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+UseCasesTest#answers[#744]	measured 2026-12-31 (a new test): sheet-lists: J/Sortedseveral answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#745]	measured 2026-12-31 (a new test): sheet-lists: J/Sortedtwice answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+UseCasesTest#answers[#746]	measured 2026-12-31 (a new test): sheet-lists: J/Sortedgrouped answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#747]	measured 2026-12-31 (a new test): sheet-lists: J/SortedFirstcol answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to ask::S
+UseCasesTest#answers[#748]	measured 2026-12-31 (a new test): sheet-lists: J/SortedFirstsize answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to ask::
+UseCasesTest#answers[#749]	measured 2026-12-31 (a new test): sheet-lists: J/SortedFirstjoined answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to ask
+UseCasesTest#answers[#750]	measured 2026-12-31 (a new test): sheet-lists: J/SortedFirstnone answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to ask::
+UseCasesTest#answers[#752]	measured 2026-12-31 (a new test): sheet-lists: J/SortedFirstseveral answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to as
+UseCasesTest#answers[#753]	measured 2026-12-31 (a new test): sheet-lists: J/SortedFirsttwice answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#754]	measured 2026-12-31 (a new test): sheet-lists: J/SortedFirstgrouped answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to as
+UseCasesTest#answers[#756]	measured 2026-12-31 (a new test): sheet-lists: J/Cutsize answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+UseCasesTest#answers[#757]	measured 2026-12-31 (a new test): sheet-lists: J/Cutjoined answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+UseCasesTest#answers[#758]	measured 2026-12-31 (a new test): sheet-lists: J/Cutnone answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+UseCasesTest#answers[#759]	measured 2026-12-31 (a new test): sheet-lists: J/Cutholds answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
+UseCasesTest#answers[#760]	measured 2026-12-31 (a new test): sheet-lists: J/Cutseveral answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+UseCasesTest#answers[#761]	measured 2026-12-31 (a new test): sheet-lists: J/Cuttwice answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
+UseCasesTest#answers[#762]	measured 2026-12-31 (a new test): sheet-lists: J/Cutgrouped answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+UseCasesTest#answers[#764]	measured 2026-12-31 (a new test): sheet-lists: J/Droppedsize answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+UseCasesTest#answers[#765]	measured 2026-12-31 (a new test): sheet-lists: J/Droppedjoined answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#766]	measured 2026-12-31 (a new test): sheet-lists: J/Droppednone answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+UseCasesTest#answers[#767]	measured 2026-12-31 (a new test): sheet-lists: J/Droppedholds answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#768]	measured 2026-12-31 (a new test): sheet-lists: J/Droppedseveral answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#769]	measured 2026-12-31 (a new test): sheet-lists: J/Droppedtwice answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#770]	measured 2026-12-31 (a new test): sheet-lists: J/Droppedgrouped answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#771]	measured 2026-12-31 (a new test): sheet-lists: J/Distinctcol answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+UseCasesTest#answers[#772]	measured 2026-12-31 (a new test): sheet-lists: J/Distinctsize answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#773]	measured 2026-12-31 (a new test): sheet-lists: J/Distinctnone answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::
+UseCasesTest#answers[#774]	measured 2026-12-31 (a new test): sheet-lists: J/Distinctholds answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask:
+UseCasesTest#answers[#775]	measured 2026-12-31 (a new test): sheet-lists: J/Distinctseveral answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#776]	measured 2026-12-31 (a new test): sheet-lists: J/Distincttwice answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#777]	measured 2026-12-31 (a new test): sheet-lists: J/Distinctgrouped answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#778]	measured 2026-12-31 (a new test): sheet-lists: J/Againcol answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
+UseCasesTest#answers[#779]	measured 2026-12-31 (a new test): sheet-lists: J/Againsize answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+UseCasesTest#answers[#780]	measured 2026-12-31 (a new test): sheet-lists: J/Againsum answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
+UseCasesTest#answers[#781]	measured 2026-12-31 (a new test): sheet-lists: J/Againnone answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+UseCasesTest#answers[#782]	measured 2026-12-31 (a new test): sheet-lists: J/Againholds answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+UseCasesTest#answers[#783]	measured 2026-12-31 (a new test): sheet-lists: J/Againseveral answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#784]	measured 2026-12-31 (a new test): sheet-lists: J/Againtwice answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+UseCasesTest#answers[#785]	measured 2026-12-31 (a new test): sheet-lists: J/Againgrouped answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#786]	measured 2026-12-31 (a new test): sheet-lists: J/Undercol answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
+UseCasesTest#answers[#789]	measured 2026-12-31 (a new test): sheet-lists: J/Undernone answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+UseCasesTest#answers[#790]	measured 2026-12-31 (a new test): sheet-lists: J/Underholds answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+UseCasesTest#answers[#794]	measured 2026-12-31 (a new test): sheet-lists: J/TwoListscol answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+UseCasesTest#answers[#795]	measured 2026-12-31 (a new test): sheet-lists: J/TwoListssize answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#796]	measured 2026-12-31 (a new test): sheet-lists: J/TwoListsjoined answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#797]	measured 2026-12-31 (a new test): sheet-lists: J/TwoListsnone answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#798]	measured 2026-12-31 (a new test): sheet-lists: J/TwoListsholds answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#799]	measured 2026-12-31 (a new test): sheet-lists: J/TwoListsseveral answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#800]	measured 2026-12-31 (a new test): sheet-lists: J/TwoListstwice answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#801]	measured 2026-12-31 (a new test): sheet-lists: J/TwoListsgrouped answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#802]	measured 2026-12-31 (a new test): sheet-lists: J/WithOwnercol answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+UseCasesTest#answers[#803]	measured 2026-12-31 (a new test): sheet-lists: J/WithOwnersize answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#805]	measured 2026-12-31 (a new test): sheet-lists: J/WithOwnernone answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#806]	measured 2026-12-31 (a new test): sheet-lists: J/WithOwnerholds answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#807]	measured 2026-12-31 (a new test): sheet-lists: J/WithOwnerseveral answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#808]	measured 2026-12-31 (a new test): sheet-lists: J/WithOwnertwice answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#809]	measured 2026-12-31 (a new test): sheet-lists: J/WithOwnergrouped answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#814]	measured 2026-12-31 (a new test): sheet-lists: J/Writtenholds answers !! DialectCapability: collection exists reached a dialect without a list-predicate e
+UseCasesTest#answers[#926]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: EnumJ/fetch answers !! DataError: Unmapped value: enumeration mapping 'SZ' does not list a v
+UseCasesTest#answers[#927]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: EnumJ/checked answers !! DataError: Unmapped value: enumeration mapping 'SZ' does not list a
+UseCasesTest#answers[#929]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: EnumJ/cols answers !! DataError: Unmapped value: enumeration mapping 'SZ' does not list a va
+UseCasesTest#answers[#930]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: EnumJ/filter answers !! DataError: Unmapped value: enumeration mapping 'SZ' does not list a 
+UseCasesTest#answers[#931]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: EnumJ/grouped answers !! DataError: Unmapped value: enumeration mapping 'SZ' does not list a
+UseCasesTest#answers[#950]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ValuesJ/fetch answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list 
+UseCasesTest#answers[#951]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ValuesJ/checked answers !! DialectCapability: a list's places over a list that is no literal
+UseCasesTest#answers[#952]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ValuesJ/first2 answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list
+UseCasesTest#answers[#953]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ValuesJ/cols answers !! DialectCapability: UNNEST reached a dialect without an unnest placem
+UseCasesTest#answers[#954]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ValuesJ/filter answers !! DialectCapability: collection exists reached a dialect without a l
+UseCasesTest#answers[#955]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ValuesJ/none answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list e
+UseCasesTest#answers[#956]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ValuesJ/size answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list e
+UseCasesTest#answers[#957]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ValuesT/fetch answers [{"k":1,"p":["pen","pen"]}] [{"k":2,"p":[]}] [{"k":3,"p":["cup"]}] [{"
+UseCasesTest#answers[#958]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ValuesT/checked answers [{"defects":[],"source":{"defects":[],"value":{"id":1,"orders":[{"it
+UseCasesTest#answers[#959]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ValuesT/first2 answers [{"k":1,"p":["pen","pen"]}] [{"k":2,"p":[]}] to ask::T.all()->sortBy(
+UseCasesTest#answers[#964]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: CountJ/fetch answers !! DialectCapability: a list's places over a list that is no literal re
+UseCasesTest#answers[#965]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: CountJ/checked answers !! DialectCapability: a list's places over a list that is no literal 
+UseCasesTest#answers[#966]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: CountJ/first2 answers !! DialectCapability: a list's places over a list that is no literal r
+UseCasesTest#answers[#967]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: CountJ/cols answers !! DialectCapability: a list's places over a list that is no literal rea
+UseCasesTest#answers[#968]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: CountJ/filter answers !! DialectCapability: a list's places over a list that is no literal r
+UseCasesTest#answers[#969]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: CountJ/grouped answers !! DialectCapability: a list's places over a list that is no literal 
+UseCasesTest#answers[#976]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: SumJ/fetch answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding 
+UseCasesTest#answers[#977]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: SumJ/checked answers !! DialectCapability: a list's places over a list that is no literal re
+UseCasesTest#answers[#978]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: SumJ/first2 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding
+UseCasesTest#answers[#979]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: SumJ/cols answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding t
+UseCasesTest#answers[#980]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: SumJ/filter answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding
+UseCasesTest#answers[#981]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: SumJ/grouped answers !! DialectCapability: LIST_SUM reached a dialect without a list encodin
+UseCasesTest#answers[#988]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: JoinedJ/fetch answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dial
+UseCasesTest#answers[#989]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: JoinedJ/checked answers !! DialectCapability: a list's places over a list that is no literal
+UseCasesTest#answers[#990]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: JoinedJ/first2 answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dia
+UseCasesTest#answers[#991]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: JoinedJ/cols answers !! DialectCapability: collection reduction 'STRING_AGG' reached a diale
+UseCasesTest#answers[#992]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: JoinedJ/filter answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dia
+UseCasesTest#answers[#993]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: JoinedJ/grouped answers !! DialectCapability: collection reduction 'STRING_AGG' reached a di
+UseCasesTest#answers[#1014]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ListJ/fetch answers !! DialectCapability: a list's places over a list that is no literal rea
+UseCasesTest#answers[#1015]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ListJ/checked answers !! DialectCapability: a list's places over a list that is no literal r
+UseCasesTest#answers[#1016]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ListJ/first2 answers !! DialectCapability: a list's places over a list that is no literal re
+UseCasesTest#answers[#1017]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ListJ/cols answers !! DialectCapability: a list's places over a list that is no literal reac
+UseCasesTest#answers[#1018]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ListJ/cols2 answers !! DialectCapability: a list's places over a list that is no literal rea
+UseCasesTest#answers[#1019]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ListJ/filter answers !! DialectCapability: a list's places over a list that is no literal re
+UseCasesTest#answers[#1020]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ListJ/none answers !! DialectCapability: a list's places over a list that is no literal reac
+UseCasesTest#answers[#1021]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ListJ/size answers !! DialectCapability: a list's places over a list that is no literal reac
+UseCasesTest#answers[#1030]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: KeptJ/fetch answers !! DialectCapability: a list's places over a list that is no literal rea
+UseCasesTest#answers[#1031]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: KeptJ/checked answers !! DialectCapability: a list's places over a list that is no literal r
+UseCasesTest#answers[#1032]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: KeptJ/first2 answers !! DialectCapability: a list's places over a list that is no literal re
+UseCasesTest#answers[#1033]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: KeptJ/cols answers !! DialectCapability: a list's places over a list that is no literal reac
+UseCasesTest#answers[#1034]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: KeptJ/cols2 answers !! DialectCapability: a list's places over a list that is no literal rea
+UseCasesTest#answers[#1035]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: KeptJ/filter answers !! DialectCapability: a list's places over a list that is no literal re
+UseCasesTest#answers[#1036]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: KeptJ/none answers !! DialectCapability: a list's places over a list that is no literal reac
+UseCasesTest#answers[#1037]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: KeptJ/size answers !! DialectCapability: a list's places over a list that is no literal reac
+UseCasesTest#answers[#1046]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: DeepJ/fetch answers !! DialectCapability: a list's places over a list that is no literal rea
+UseCasesTest#answers[#1047]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: DeepJ/checked answers !! DialectCapability: a list's places over a list that is no literal r
+UseCasesTest#answers[#1048]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: DeepJ/first2 answers !! DialectCapability: a list's places over a list that is no literal re
+UseCasesTest#answers[#1049]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: DeepJ/cols answers !! DialectCapability: a list's places over a list that is no literal reac
+UseCasesTest#answers[#1050]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: DeepJ/colsDeep answers !! DialectCapability: a list's places over a list that is no literal 
+UseCasesTest#answers[#1051]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: DeepJ/filter answers !! DialectCapability: a list's places over a list that is no literal re
+UseCasesTest#answers[#1052]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: DeepJ/none answers !! DialectCapability: a list's places over a list that is no literal reac
+UseCasesTest#answers[#1053]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: DeepJ/size answers !! DialectCapability: a list's places over a list that is no literal reac
+UseCasesTest#answers[#1062]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: NestedJ/fetch answers !! DialectCapability: a list's places over a list that is no literal r
+UseCasesTest#answers[#1063]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: NestedJ/checked answers !! DialectCapability: a list's places over a list that is no literal
+UseCasesTest#answers[#1064]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: NestedJ/first2 answers !! DialectCapability: a list's places over a list that is no literal 
+UseCasesTest#answers[#1065]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: NestedJ/cols answers !! DialectCapability: a list's places over a list that is no literal re
+UseCasesTest#answers[#1066]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: NestedJ/colsDeep answers !! DialectCapability: a list's places over a list that is no litera
+UseCasesTest#answers[#1067]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: NestedJ/filter answers !! DialectCapability: a list's places over a list that is no literal 
+UseCasesTest#answers[#1068]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: NestedJ/none answers !! DialectCapability: a list's places over a list that is no literal re
+UseCasesTest#answers[#1069]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: NestedJ/size answers !! DialectCapability: a list's places over a list that is no literal re
+UseCasesTest#answers[#1095]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: MadeMaybeJ/cols answers [1, null] [2, null] [3, "Cy"] [4, "Di"] [5, null] to ask::T.all()->p
+UseCasesTest#answers[#1096]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: MadeMaybeJ/cols2 answers [1, null, null] [2, null, null] [3, "Cy", "x"] [4, "Di", "x"] [5, n
+UseCasesTest#answers[#1102]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: MadeMaybeT/cols answers [1, null] [2, null] [3, "Cy"] [4, "Di"] [5, null] to ask::T.all()->p
+UseCasesTest#answers[#1103]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: MadeMaybeT/cols2 answers [1, null, null] [2, null, null] [3, "Cy", "x"] [4, "Di", "x"] [5, n
+UseCasesTest#answers[#1190]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ChainListJ/fetch answers !! DialectCapability: a list's places over a list that is no litera
+UseCasesTest#answers[#1191]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ChainListJ/checked answers !! DialectCapability: a list's places over a list that is no lite
+UseCasesTest#answers[#1192]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ChainListJ/first2 answers !! DialectCapability: a list's places over a list that is no liter
+UseCasesTest#answers[#1193]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ChainListJ/cols answers !! DialectCapability: a list's places over a list that is no literal
+UseCasesTest#answers[#1194]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ChainListJ/cols2 answers !! DialectCapability: a list's places over a list that is no litera
+UseCasesTest#answers[#1195]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ChainListJ/filter answers !! DialectCapability: a list's places over a list that is no liter
+UseCasesTest#answers[#1196]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ChainListJ/none answers !! DialectCapability: a list's places over a list that is no literal
+UseCasesTest#answers[#1197]	measured 2026-12-31 (a new test): sheet-model-to-model-dirty: ChainListJ/size answers !! DialectCapability: a list's places over a list that is no literal
+UseCasesTest#answers[#1333]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/InnerSizegrouped answers !! DataError: Column "t0.ID" must be in the GROUP BY list; SQL statement: 
+UseCasesTest#answers[#1351]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/SortedFirstsize answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, re
+UseCasesTest#answers[#1352]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/SortedFirstjoined answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, 
+UseCasesTest#answers[#1353]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/SortedFirstnone answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, re
+UseCasesTest#answers[#1354]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/SortedFirstholds answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, r
+UseCasesTest#answers[#1355]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/SortedFirstseveral answers !! DialectCapability: rows of each row's own, sorted, cut or told apart,
+UseCasesTest#answers[#1356]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/SortedFirsttwice answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, r
+UseCasesTest#answers[#1357]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/SortedFirstgrouped answers !! DialectCapability: rows of each row's own, sorted, cut or told apart,
+UseCasesTest#answers[#1359]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Cutsize answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2
+UseCasesTest#answers[#1360]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Cutjoined answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached 
+UseCasesTest#answers[#1361]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Cutnone answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2
+UseCasesTest#answers[#1362]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Cutholds answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H
+UseCasesTest#answers[#1363]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Cutseveral answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+UseCasesTest#answers[#1364]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Cuttwice answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H
+UseCasesTest#answers[#1365]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Cutgrouped answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached
+UseCasesTest#answers[#1367]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Droppedsize answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reache
+UseCasesTest#answers[#1368]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Droppedjoined answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reac
+UseCasesTest#answers[#1369]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Droppednone answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reache
+UseCasesTest#answers[#1370]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Droppedholds answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reach
+UseCasesTest#answers[#1371]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Droppedseveral answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, rea
+UseCasesTest#answers[#1372]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Droppedtwice answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reach
+UseCasesTest#answers[#1373]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Droppedgrouped answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, rea
+UseCasesTest#answers[#1374]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Distinctcol answers !! IllegalArgumentException: column 'v' (Boolean, slot ARRAY<BOOLEAN>): a cell 
+UseCasesTest#answers[#1376]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Distinctnone answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to
+UseCasesTest#answers[#1377]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Distinctholds answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding t
+UseCasesTest#answers[#1379]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Distincttwice answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding t
+UseCasesTest#answers[#1383]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Againsum answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H
+UseCasesTest#answers[#1392]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Undernone answers !! DataError: Invalid value "'cup'" for parameter "array" [90008-252] to ask::S.a
+UseCasesTest#answers[#1393]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Underholds answers !! DialectCapability: collection exists reached a dialect without a list-predica
+UseCasesTest#answers[#1417]	measured 2026-12-31 (a new test): sheet-lists-dirty: T/Writtenholds answers !! DialectCapability: collection exists reached a dialect without a list-predi
+UseCasesTest#answers[#1467]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Stepcol answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#1468]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Stepsize answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#1469]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Stepjoined answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#1470]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Stepnone answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#1471]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Stepholds answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#1472]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Stepseveral answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#1473]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Steptwice answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#1474]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Stepgrouped answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#1475]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/StepNumcol answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#1476]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/StepNumsize answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#1477]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/StepNumsum answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#1478]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/StepNumnone answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#1479]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/StepNumholds answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1480]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/StepNumseveral answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1481]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/StepNumtwice answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1482]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/StepNumgrouped answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1483]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Lackingcol answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#1484]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Lackingsize answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#1485]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Lackingjoined answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1486]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Lackingnone answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#1487]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Lackingholds answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1488]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Lackingseveral answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1489]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Lackingtwice answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1490]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Lackinggrouped answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1491]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Filteredcol answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#1492]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Filteredsize answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1493]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Filteredjoined answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1494]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Filterednone answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1495]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Filteredholds answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1496]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Filteredseveral answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#1497]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Filteredtwice answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1498]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Filteredgrouped answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#1499]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilteredNonecol answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#1500]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilteredNonesize answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1501]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilteredNonejoined answers !! DialectCapability: a list's places over a list that is no literal rea
+UseCasesTest#answers[#1502]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilteredNonenone answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1503]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilteredNoneholds answers !! DialectCapability: a list's places over a list that is no literal reac
+UseCasesTest#answers[#1504]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilteredNoneseveral answers !! DialectCapability: a list's places over a list that is no literal re
+UseCasesTest#answers[#1505]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilteredNonetwice answers !! DialectCapability: a list's places over a list that is no literal reac
+UseCasesTest#answers[#1506]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilteredNonegrouped answers !! DialectCapability: a list's places over a list that is no literal re
+UseCasesTest#answers[#1507]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterLackscol answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1508]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterLackssize answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#1509]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterLacksjoined answers !! DialectCapability: a list's places over a list that is no literal reac
+UseCasesTest#answers[#1510]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterLacksnone answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#1511]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterLacksholds answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1512]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterLacksseveral answers !! DialectCapability: a list's places over a list that is no literal rea
+UseCasesTest#answers[#1513]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterLackstwice answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1514]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterLacksgrouped answers !! DialectCapability: a list's places over a list that is no literal rea
+UseCasesTest#answers[#1515]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterHopcol answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1516]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterHopsize answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1517]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterHopjoined answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#1518]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterHopnone answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1519]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterHopholds answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1520]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterHopseveral answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1521]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterHoptwice answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1522]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterHopgrouped answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1523]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterHascol answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1524]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterHassize answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1525]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterHasjoined answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#1526]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterHasnone answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1527]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterHasholds answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1528]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterHasseveral answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1529]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterHastwice answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1530]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterHasgrouped answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1531]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterOwnercol answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1532]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterOwnersize answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#1533]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterOwnerjoined answers !! DialectCapability: a list's places over a list that is no literal reac
+UseCasesTest#answers[#1534]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterOwnernone answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#1535]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterOwnerholds answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1536]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterOwnerseveral answers !! DialectCapability: a list's places over a list that is no literal rea
+UseCasesTest#answers[#1537]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterOwnertwice answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1538]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/FilterOwnergrouped answers !! DialectCapability: a list's places over a list that is no literal rea
+UseCasesTest#answers[#1539]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Mappedcol answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#1540]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Mappedsize answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#1541]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Mappedjoined answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1542]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Mappednone answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#1543]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Mappedholds answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#1544]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Mappedseveral answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1545]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Mappedtwice answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#1546]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Mappedgrouped answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1547]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/MappedOwnercol answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1548]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/MappedOwnersize answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#1549]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/MappedOwnerjoined answers !! DialectCapability: a list's places over a list that is no literal reac
+UseCasesTest#answers[#1550]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/MappedOwnernone answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#1551]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/MappedOwnerholds answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1552]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/MappedOwnerseveral answers !! DialectCapability: a list's places over a list that is no literal rea
+UseCasesTest#answers[#1553]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/MappedOwnertwice answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1554]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/MappedOwnergrouped answers !! DialectCapability: a list's places over a list that is no literal rea
+UseCasesTest#answers[#1555]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/MappedNumcol answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1556]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/MappedNumsize answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1557]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/MappedNumsum answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1558]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/MappedNumnone answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1559]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/MappedNumholds answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1560]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/MappedNumseveral answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1561]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/MappedNumtwice answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1562]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/MappedNumgrouped answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1563]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/TwoStepscol answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#1564]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/TwoStepssize answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1565]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/TwoStepsjoined answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1566]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/TwoStepsnone answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1567]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/TwoStepsholds answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1568]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/TwoStepsseveral answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#1569]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/TwoStepstwice answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1570]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/TwoStepsgrouped answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#1571]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/ListInListcol answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1572]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/ListInListsize answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1573]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/ListInListjoined answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1574]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/ListInListnone answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1575]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/ListInListholds answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#1576]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/ListInListseveral answers !! DialectCapability: a list's places over a list that is no literal reac
+UseCasesTest#answers[#1577]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/ListInListtwice answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#1578]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/ListInListgrouped answers !! DialectCapability: a list's places over a list that is no literal reac
+UseCasesTest#answers[#1579]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerWithOutercol answers !! DialectCapability: a list's places over a list that is no literal reac
+UseCasesTest#answers[#1580]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerWithOutersize answers !! DialectCapability: a list's places over a list that is no literal rea
+UseCasesTest#answers[#1581]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerWithOuterjoined answers !! DialectCapability: a list's places over a list that is no literal r
+UseCasesTest#answers[#1582]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerWithOuternone answers !! DialectCapability: a list's places over a list that is no literal rea
+UseCasesTest#answers[#1583]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerWithOuterholds answers !! DialectCapability: a list's places over a list that is no literal re
+UseCasesTest#answers[#1584]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerWithOuterseveral answers !! DialectCapability: a list's places over a list that is no literal 
+UseCasesTest#answers[#1585]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerWithOutertwice answers !! DialectCapability: a list's places over a list that is no literal re
+UseCasesTest#answers[#1586]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerWithOutergrouped answers !! DialectCapability: a list's places over a list that is no literal 
+UseCasesTest#answers[#1587]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerSizecol answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1588]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerSizesize answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1589]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerSizesum answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1590]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerSizenone answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1591]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerSizeholds answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1592]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerSizeseveral answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1593]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerSizetwice answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1594]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerSizegrouped answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1595]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerFiltercol answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1596]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerFiltersize answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#1597]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerFilterjoined answers !! DialectCapability: a list's places over a list that is no literal reac
+UseCasesTest#answers[#1598]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerFilternone answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#1599]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerFilterholds answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1600]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerFilterseveral answers !! DialectCapability: a list's places over a list that is no literal rea
+UseCasesTest#answers[#1601]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerFiltertwice answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1602]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/InnerFiltergrouped answers !! DialectCapability: a list's places over a list that is no literal rea
+UseCasesTest#answers[#1604]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Sortedsize answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#1605]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Sortedjoined answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1606]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Sortednone answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#1607]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Sortedholds answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#1608]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Sortedseveral answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1609]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Sortedtwice answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#1610]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Sortedgrouped answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1611]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/SortedFirstcol answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to 
+UseCasesTest#answers[#1612]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/SortedFirstsize answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to
+UseCasesTest#answers[#1613]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/SortedFirstjoined answers !! DialectCapability: LIST_GET reached a dialect without a list encoding 
+UseCasesTest#answers[#1614]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/SortedFirstnone answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to
+UseCasesTest#answers[#1616]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/SortedFirstseveral answers !! DialectCapability: LIST_GET reached a dialect without a list encoding
+UseCasesTest#answers[#1617]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/SortedFirsttwice answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1618]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/SortedFirstgrouped answers !! DialectCapability: LIST_GET reached a dialect without a list encoding
+UseCasesTest#answers[#1620]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Cutsize answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#1621]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Cutjoined answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#1622]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Cutnone answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+UseCasesTest#answers[#1623]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Cutholds answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#1624]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Cutseveral answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#1625]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Cuttwice answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#1626]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Cutgrouped answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#1628]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Droppedsize answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#1629]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Droppedjoined answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1630]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Droppednone answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#1631]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Droppedholds answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1632]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Droppedseveral answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1633]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Droppedtwice answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1634]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Droppedgrouped answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1635]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Distinctcol answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#1636]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Distinctsize answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1637]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Distinctnone answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to
+UseCasesTest#answers[#1638]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Distinctholds answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding t
+UseCasesTest#answers[#1639]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Distinctseveral answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#1640]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Distincttwice answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1641]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Distinctgrouped answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#1642]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Againcol answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#1643]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Againsize answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#1644]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Againsum answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#1645]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Againnone answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#1646]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Againholds answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#1647]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Againseveral answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1648]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Againtwice answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#1649]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Againgrouped answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1650]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Undercol answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+UseCasesTest#answers[#1653]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Undernone answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#1654]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Underholds answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+UseCasesTest#answers[#1658]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/TwoListscol answers !! DialectCapability: a list's places over a list that is no literal reached H2
+UseCasesTest#answers[#1659]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/TwoListssize answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1660]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/TwoListsjoined answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1661]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/TwoListsnone answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1662]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/TwoListsholds answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1663]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/TwoListsseveral answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#1664]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/TwoListstwice answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1665]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/TwoListsgrouped answers !! DialectCapability: a list's places over a list that is no literal reache
+UseCasesTest#answers[#1666]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/WithOwnercol answers !! DialectCapability: a list's places over a list that is no literal reached H
+UseCasesTest#answers[#1667]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/WithOwnersize answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1669]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/WithOwnernone answers !! DialectCapability: a list's places over a list that is no literal reached 
+UseCasesTest#answers[#1670]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/WithOwnerholds answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1671]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/WithOwnerseveral answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1672]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/WithOwnertwice answers !! DialectCapability: a list's places over a list that is no literal reached
+UseCasesTest#answers[#1673]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/WithOwnergrouped answers !! DialectCapability: a list's places over a list that is no literal reach
+UseCasesTest#answers[#1678]	measured 2026-12-31 (a new test): sheet-lists-dirty: J/Writtenholds answers !! DialectCapability: collection exists reached a dialect without a list-predi
+UseCasesTest#answers[#1845]	measured 2026-12-31 (a new test): sheet-model-to-model-mixed: MadeMaybeX/cols answers [1, null] [2, null] [3, "Cy"] [4, "Di"] to ask::T.all()->project([t|
+UseCasesTest#answers[#1846]	measured 2026-12-31 (a new test): sheet-model-to-model-mixed: MadeMaybeX/cols2 answers [1, null, null] [2, null, null] [3, "Cy", "x"] [4, "Di", "x"] to as
+UseCasesTest#answers[#1885]	measured 2026-12-31 (a new test): reviews-777: XJ/g1 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+UseCasesTest#answers[#1886]	measured 2026-12-31 (a new test): reviews-777: XJ/g2 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+UseCasesTest#answers[#1887]	measured 2026-12-31 (a new test): reviews-777: XJ/g2b answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#1893]	measured 2026-12-31 (a new test): reviews-777: XJ/g4 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+UseCasesTest#answers[#1896]	measured 2026-12-31 (a new test): reviews-777: XJ/g5 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+UseCasesTest#answers[#1898]	measured 2026-12-31 (a new test): reviews-777: XJ/r1 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+UseCasesTest#answers[#1899]	measured 2026-12-31 (a new test): reviews-777: XJ/r2 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+UseCasesTest#answers[#1900]	measured 2026-12-31 (a new test): reviews-777: XJ/r3 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+UseCasesTest#answers[#1901]	measured 2026-12-31 (a new test): reviews-777: XJ/r3b answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#1902]	measured 2026-12-31 (a new test): reviews-777: XJ/r3c answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#1903]	measured 2026-12-31 (a new test): reviews-777: XJ/r4 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+UseCasesTest#answers[#1904]	measured 2026-12-31 (a new test): reviews-777: XJ/r5 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+UseCasesTest#answers[#1905]	measured 2026-12-31 (a new test): reviews-777: XJ/r5b answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#1906]	measured 2026-12-31 (a new test): reviews-777: XJ/r6 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+UseCasesTest#answers[#1907]	measured 2026-12-31 (a new test): reviews-777: XJ/r6b answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#1909]	measured 2026-12-31 (a new test): reviews-777: XJ/r8 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+UseCasesTest#answers[#1910]	measured 2026-12-31 (a new test): reviews-777: XJ/r9 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+UseCasesTest#answers[#1911]	measured 2026-12-31 (a new test): reviews-777: XJ/r9b answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#1912]	measured 2026-12-31 (a new test): reviews-777: XJ/r9c answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#1915]	measured 2026-12-31 (a new test): reviews-777: XJ/r11 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#1916]	measured 2026-12-31 (a new test): reviews-777: XJ/r12 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#1917]	measured 2026-12-31 (a new test): reviews-777: XJ/r13 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#1918]	measured 2026-12-31 (a new test): reviews-777: XJ/r14 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#1919]	measured 2026-12-31 (a new test): reviews-777: XJ/r15 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#1920]	measured 2026-12-31 (a new test): reviews-777: XJ/r16 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#1921]	measured 2026-12-31 (a new test): reviews-777: XJ/r17 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#1931]	measured 2026-12-31 (a new test): reviews-777: XJ/l3a answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.all
+UseCasesTest#answers[#1932]	measured 2026-12-31 (a new test): reviews-777: XJ/l3b answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.all
+UseCasesTest#answers[#1940]	measured 2026-12-31 (a new test): reviews-777: XJ/l6a answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.all
+UseCasesTest#answers[#1941]	measured 2026-12-31 (a new test): reviews-777: XJ/l6b answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.all
+UseCasesTest#answers[#1964]	measured 2026-12-31 (a new test): reviews-777: XJ/l6item0 answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T
+UseCasesTest#answers[#1965]	measured 2026-12-31 (a new test): reviews-777: XJ/l6item1 answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list
+UseCasesTest#answers[#1966]	measured 2026-12-31 (a new test): reviews-777: XJ/l6m0 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::T.all()->p
+UseCasesTest#answers[#1967]	measured 2026-12-31 (a new test): reviews-777: XJ/l6m1 answers !! DialectCapability: LIST_MAX reached a dialect without a list encoding to ask::T.all()->p
+UseCasesTest#answers[#1968]	measured 2026-12-31 (a new test): reviews-777: XJ/l6all0 answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.
+UseCasesTest#answers[#1969]	measured 2026-12-31 (a new test): reviews-777: XJ/l6all1 answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list 
+UseCasesTest#answers[#1970]	measured 2026-12-31 (a new test): reviews-777: XJ/l6all2 answers !! DialectCapability: collection membership reached a dialect without a list encoding [co
+UseCasesTest#answers[#1978]	measured 2026-12-31 (a new test): reviews-777: XJ/y1 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+UseCasesTest#answers[#1979]	measured 2026-12-31 (a new test): reviews-777: XJ/y2 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+UseCasesTest#answers[#1980]	measured 2026-12-31 (a new test): reviews-777: XJ/y3 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+UseCasesTest#answers[#1981]	measured 2026-12-31 (a new test): reviews-777: XJ/y4 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+UseCasesTest#answers[#1982]	measured 2026-12-31 (a new test): reviews-777: XJ/y5 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+UseCasesTest#answers[#1983]	measured 2026-12-31 (a new test): reviews-777: XJ/ex answers !! DialectCapability: collection exists reached a dialect without a list-predicate encodin to
+UseCasesTest#answers[#1984]	measured 2026-12-31 (a new test): reviews-777: XJ/fl answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.all(
+UseCasesTest#answers[#2013]	measured 2026-12-31 (a new test): reviews-777: XJ_2/x1 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+UseCasesTest#answers[#2014]	measured 2026-12-31 (a new test): reviews-777: XJ_2/x2 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+UseCasesTest#answers[#2015]	measured 2026-12-31 (a new test): reviews-777: XJ_2/x3 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+UseCasesTest#answers[#2016]	measured 2026-12-31 (a new test): reviews-777: XJ_2/p6 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+UseCasesTest#answers[#2017]	measured 2026-12-31 (a new test): reviews-777: XJ_3/a0 answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.al
+UseCasesTest#answers[#2018]	measured 2026-12-31 (a new test): reviews-777: XJ_3/a1 answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e 
+UseCasesTest#answers[#2019]	measured 2026-12-31 (a new test): reviews-777: XJ_3/a2 answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.al
+UseCasesTest#answers[#2020]	measured 2026-12-31 (a new test): reviews-777: XJ_3/a3 answers !! DialectCapability: collection membership reached a dialect without a list encoding [col 
+UseCasesTest#answers[#2021]	measured 2026-12-31 (a new test): reviews-777: XJ_3/a4 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T.all()
+UseCasesTest#answers[#2022]	measured 2026-12-31 (a new test): reviews-777: XJ_3/f1 answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.al
+UseCasesTest#answers[#2023]	measured 2026-12-31 (a new test): reviews-777: XJ_3/f2 answers !! DialectCapability: collection exists reached a dialect without a list-predicate encodin 
+UseCasesTest#answers[#2024]	measured 2026-12-31 (a new test): reviews-777: XJ_3/f3 answers !! DialectCapability: collection membership reached a dialect without a list encoding [col 
+UseCasesTest#answers[#2026]	measured 2026-12-31 (a new test): reviews-777: XJ_3/c1 answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.al
+UseCasesTest#answers[#2028]	measured 2026-12-31 (a new test): reviews-777: XT/g1 answers [Fox, 3] [Lee, 2] [Ray, null] to ask::S.all()->groupBy([t|$t.last],[agg(t|$t.orders->map(x|$t
+UseCasesTest#answers[#2029]	measured 2026-12-31 (a new test): reviews-777: XT/g2 answers [2, 1] [3, 1] [null, 1] to ask::S.all()->groupBy([t|$t.orders->map(x|$t.id)->sum()],[agg(t|$t
+UseCasesTest#answers[#2030]	measured 2026-12-31 (a new test): reviews-777: XT/g2b answers [1, 1] [3, 1] [null, 1] to ask::S.all()->groupBy([t|$t.orders->map(x|$t.id)->max()],[agg(t|$
+UseCasesTest#answers[#2036]	measured 2026-12-31 (a new test): reviews-777: XT/g4 answers [2, 1] [3, 3] [null, 2] to ask::S.all()->project(~[k:t|$t.id, v:t|$t.orders->map(x|$t.id)->su
+UseCasesTest#answers[#2039]	measured 2026-12-31 (a new test): reviews-777: XT/g5 answers [5] to ask::S.all()->groupBy([],[agg(t|$t.orders->map(x|$t.id)->sum(), y|$y->sum())],['v'])
+UseCasesTest#answers[#2062]	measured 2026-12-31 (a new test): reviews-777: XT/r15 answers [1, ink,ink] [1, pen,pen] [2, null] [3, cup] to ask::S.all()->project([t|$t.id, t|$t.orders-
+UseCasesTest#answers[#2063]	measured 2026-12-31 (a new test): reviews-777: XT/r16 answers [1, 2] [1, 2] [2, 0] [3, 1] to ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.
+UseCasesTest#answers[#2125]	measured 2026-12-31 (a new test): reviews-777: XT/y5 answers [1, 2] [1, 4] [2, null] [3, 30] to ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.q
+UseCasesTest#answers[#2157]	measured 2026-12-31 (a new test): reviews-777: XT_2/x2 answers [1, 2] [1, 2] [2, 0] [3, 1] to ask::S.all()->project([t|$t.id,t|$t.orders.maker->map(m|$t.o
+UseCasesTest#answers[#2160]	measured 2026-12-31 (a new test): reviews-777: YJ/q00 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2161]	measured 2026-12-31 (a new test): reviews-777: YJ/q01 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2162]	measured 2026-12-31 (a new test): reviews-777: YJ/q02 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2163]	measured 2026-12-31 (a new test): reviews-777: YJ/q03 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2164]	measured 2026-12-31 (a new test): reviews-777: YJ/q04 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2165]	measured 2026-12-31 (a new test): reviews-777: YJ/q05 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2166]	measured 2026-12-31 (a new test): reviews-777: YJ/q06 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2167]	measured 2026-12-31 (a new test): reviews-777: YJ/q07 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2168]	measured 2026-12-31 (a new test): reviews-777: YJ/q08 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2171]	measured 2026-12-31 (a new test): reviews-777: YJ/q11 answers [1, 1] [2, 0] [3, 1] [4, 0] to ask::S.all()->project([t|$t.id, t|$t.firm->map(f|$t.first)->s
+UseCasesTest#answers[#2172]	measured 2026-12-31 (a new test): reviews-777: YJ/q12 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2173]	measured 2026-12-31 (a new test): reviews-777: YJ/q13 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2174]	measured 2026-12-31 (a new test): reviews-777: YJ/q14 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2175]	measured 2026-12-31 (a new test): reviews-777: YJ/q15 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2176]	measured 2026-12-31 (a new test): reviews-777: YJ/q16 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2177]	measured 2026-12-31 (a new test): reviews-777: YJ/q17 answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
+UseCasesTest#answers[#2178]	measured 2026-12-31 (a new test): reviews-777: YJ/q18 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2179]	measured 2026-12-31 (a new test): reviews-777: YJ/q19 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2180]	measured 2026-12-31 (a new test): reviews-777: YJ/q20 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2181]	measured 2026-12-31 (a new test): reviews-777: YJ/q21 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2182]	measured 2026-12-31 (a new test): reviews-777: YJ/q22 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2183]	measured 2026-12-31 (a new test): reviews-777: YJ/q23 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2184]	measured 2026-12-31 (a new test): reviews-777: YJ/q24 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2185]	measured 2026-12-31 (a new test): reviews-777: YJ/w1 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+UseCasesTest#answers[#2186]	measured 2026-12-31 (a new test): reviews-777: YJ/w2 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+UseCasesTest#answers[#2187]	measured 2026-12-31 (a new test): reviews-777: YJ/w3 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+UseCasesTest#answers[#2188]	measured 2026-12-31 (a new test): reviews-777: YJ/w4 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+UseCasesTest#answers[#2227]	measured 2026-12-31 (a new test): reviews-777: YT/q11 answers [1, 1] [2, 0] [3, 1] [4, 0] to ask::S.all()->project([t|$t.id, t|$t.firm->map(f|$t.first)->s
+UseCasesTest#answers[#2228]	measured 2026-12-31 (a new test): reviews-777: YT/q12 answers [1, 2] [2, 0] [3, 1] [4, 1] to ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|$t.f
+UseCasesTest#answers[#2229]	measured 2026-12-31 (a new test): reviews-777: YT/q13 answers [1, Ann,Ann] [2, null] [3, Cy] [4, Di] to ask::S.all()->project([t|$t.id, t|$t.orders.maker-
+UseCasesTest#answers[#2230]	measured 2026-12-31 (a new test): reviews-777: YT/q14 answers [1, 60] [2, null] [3, 12] [4, null] to ask::S.all()->project([t|$t.id, t|$t.orders.maker->ma
+UseCasesTest#answers[#2231]	measured 2026-12-31 (a new test): reviews-777: YT/q15 answers [1, 3] [2, 0] [3, 1] [4, 0] to ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.age)->s
+UseCasesTest#answers[#2232]	measured 2026-12-31 (a new test): reviews-777: YT/q16 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
+UseCasesTest#answers[#2233]	measured 2026-12-31 (a new test): reviews-777: YT/q17 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
+UseCasesTest#answers[#2235]	measured 2026-12-31 (a new test): reviews-777: YT/q19 answers [1, 30.0] [2, null] [3, 12.0] [4, null] to ask::S.all()->project([t|$t.id, t|$t.orders->map(
+UseCasesTest#answers[#2236]	measured 2026-12-31 (a new test): reviews-777: YT/q20 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
+UseCasesTest#answers[#2237]	measured 2026-12-31 (a new test): reviews-777: YT/q21 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
+UseCasesTest#answers[#2238]	measured 2026-12-31 (a new test): reviews-777: YT/q22 answers !! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where t
+UseCasesTest#answers[#2239]	measured 2026-12-31 (a new test): reviews-777: YT/q23 answers [1, 1] [2, null] [3, null] [4, 4] to ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$
+UseCasesTest#answers[#2242]	measured 2026-12-31 (a new test): reviews-777: YT/w2 answers [1] to ask::S.all()->filter(t|$t.orders->map(o|$t.age)->sum()>30)->project([t|$t.id],['k'])
+UseCasesTest#answers[#2243]	measured 2026-12-31 (a new test): reviews-777: YT/w3 answers [12, 12] [90, 90] [null, null] to ask::S.all()->groupBy([t|$t.orders->map(o|$t.age)->sum()],[
+UseCasesTest#answers[#2244]	measured 2026-12-31 (a new test): reviews-777: YT/w4 answers [Oslo, 1] [Rome, 3] [null, 0] to ask::S.all()->groupBy([t|$t.firm.city],[agg(t|$t.orders->map
+UseCasesTest#answers[#2272]	measured 2026-12-31 (a new test): reviews-777: YJ_2/a answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2273]	measured 2026-12-31 (a new test): reviews-777: YJ_2/a2 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+UseCasesTest#answers[#2274]	measured 2026-12-31 (a new test): reviews-777: YJ_2/a3 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+UseCasesTest#answers[#2275]	measured 2026-12-31 (a new test): reviews-777: YJ_2/a4 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+UseCasesTest#answers[#2276]	measured 2026-12-31 (a new test): reviews-777: YJ_2/a5 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+UseCasesTest#answers[#2277]	measured 2026-12-31 (a new test): reviews-777: YJ_2/a6 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+UseCasesTest#answers[#2278]	measured 2026-12-31 (a new test): reviews-777: YJ_2/b answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2279]	measured 2026-12-31 (a new test): reviews-777: YJ_2/b2 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+UseCasesTest#answers[#2280]	measured 2026-12-31 (a new test): reviews-777: YJ_2/b3 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+UseCasesTest#answers[#2281]	measured 2026-12-31 (a new test): reviews-777: YJ_2/b4 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+UseCasesTest#answers[#2282]	measured 2026-12-31 (a new test): reviews-777: YJ_2/c answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2283]	measured 2026-12-31 (a new test): reviews-777: YJ_2/c0 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+UseCasesTest#answers[#2284]	measured 2026-12-31 (a new test): reviews-777: YJ_2/d answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+UseCasesTest#answers[#2336]	measured 2026-12-31 (a new test): reviews-777: YJ_3/pp answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+UseCasesTest#answers[#2337]	measured 2026-12-31 (a new test): reviews-777: YJ_3/pq answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+UseCasesTest#answers[#2374]	measured 2026-12-31 (a new test): reviews-777: YT_3/pp answers [1, 15] [1, 3] [1, 6] [2, null] [3, 30] [4, 14] [4, 16] to ask::S.all()->project([t|$t.id, 
+UseCasesTest#answers[#2375]	measured 2026-12-31 (a new test): reviews-777: YT_3/pq answers [1, 3] [1, 3] [1, 3] [2, 0] [3, 1] [4, 2] [4, 2] to ask::S.all()->project([t|$t.id, t|$t.or
+UseCasesTest#answers[#2376]	measured 2026-12-31 (a new test): reviews-777: YT_3/pf answers to ask::S.all()->filter(t|$t.orders->map(z|$t.orders.qty)->sum()==24)->project([t|$t.id],['
+UseCasesTest#answers[#2377]	measured 2026-12-31 (a new test): reviews-777: YT_3/pf3 answers [1] to ask::S.all()->filter(t|$t.orders->map(z|$t.orders.qty)->sum()==15)->project([t|$t.i
+UseCasesTest#answers[#2378]	measured 2026-12-31 (a new test): reviews-777: YT_3/pj answers [1, cap,cap,cap] [1, ink,ink,ink] [1, pen,pen,pen] [2, null] [3, cup] [4, mug,mug] [4, nul 
+UseCasesTest#answers[#2524]	measured 2026-12-31 (a new test): reviews-780: One_3/KChecked answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::K.
+UseCasesTest#answers[#2534]	measured 2026-12-31 (a new test): reviews-780: Leaf_3/KChecked answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::K
+UseCasesTest#answers[#2544]	measured 2026-12-31 (a new test): reviews-780: Uni_3/KChecked answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::K.
+UseCasesTest#answers[#2644]	measured 2026-12-31 (a new test): reviews-780: SameI/BChecked answers !! DataError: Scalar subquery contains more than one row [90053-252] to t::B.all()->
+UseCasesTest#answers[#2776]	measured 2026-12-31 (a new test): reviews-789: H/atIsEmptyExists answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+UseCasesTest#answers[#3475]	measured 2026-12-31 (a new test): reviews-789: TD_2/odr answers [x1, o1] [x1, o2] [x2, o3] to s::X.all()->sortBy(x|$x.id)->drop(1)->project([x|$x.id,x|$x.
+UseCasesTest#answers[#3476]	measured 2026-12-31 (a new test): reviews-789: TD_2/osl answers [x1, o1] to s::X.all()->sortBy(x|$x.id)->slice(1,2)->project([x|$x.id,x|$x.blocks.its],['a
+UseCasesTest#answers[#3517]	measured 2026-12-31 (a new test): reviews-790: NULLPIF/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()
+UseCasesTest#answers[#3530]	measured 2026-12-31 (a new test): reviews-790: NEWMAP/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()-
+UseCasesTest#answers[#3546]	measured 2026-12-31 (a new test): reviews-790: NEWTHIS/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()
+UseCasesTest#answers[#3548]	measured 2026-12-31 (a new test): reviews-790: FNMK/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()->g
+UseCasesTest#answers[#3551]	measured 2026-12-31 (a new test): reviews-790: IG/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()->gra
+UseCasesTest#answers[#3559]	measured 2026-12-31 (a new test): reviews-790: DMKP/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()->g
+UseCasesTest#answers[#3560]	measured 2026-12-31 (a new test): reviews-790: DLNUM/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()->
+UseCasesTest#answers[#3562]	measured 2026-12-31 (a new test): reviews-790: IGOR/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()->g
+UseCasesTest#answers[#3580]	measured 2026-12-31 (a new test): reviews-790: COPYF/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()->
+UseCasesTest#answers[#3589]	measured 2026-12-31 (a new test): reviews-790: LETMADE/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()
+UseCasesTest#answers[#3794]	measured 2026-12-31 (a new test): reviews-791: StarJ/g answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T.all()
+UseCasesTest#answers[#3796]	measured 2026-12-31 (a new test): reviews-791: StarJ/g_2 answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to ask::T.all(
+UseCasesTest#answers[#3797]	measured 2026-12-31 (a new test): reviews-791: StarJ/gj answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e
+UseCasesTest#answers[#3800]	measured 2026-12-31 (a new test): reviews-791: HandJ/g answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T.all()
+UseCasesTest#answers[#3802]	measured 2026-12-31 (a new test): reviews-791: HandJ/g_2 answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to ask::T.all(
+UseCasesTest#answers[#3803]	measured 2026-12-31 (a new test): reviews-791: HandJ/gj answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e
+UseCasesTest#answers[#3809]	measured 2026-12-31 (a new test): reviews-791: PlainSetJ/f answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T.a
+UseCasesTest#answers[#3825]	measured 2026-12-31 (a new test): reviews-791: SrcJ/raw answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to ask::S.all()
+UseCasesTest#answers[#3826]	measured 2026-12-31 (a new test): reviews-791: SrcJ/rawj answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
