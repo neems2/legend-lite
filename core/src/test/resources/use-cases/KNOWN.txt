@@ -1,12 +1,69 @@
+sheet-model-to-model: ValuesJ/fetch on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+sheet-model-to-model: ValuesJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: ValuesJ/first2 on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+sheet-model-to-model: ValuesJ/cols on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+sheet-model-to-model: ValuesJ/filter on h2	refused	DialectCapability: collection exists reached a dialect without a list-predicate encoding
+sheet-model-to-model: ValuesJ/none on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+sheet-model-to-model: ValuesJ/size on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+sheet-model-to-model: CountJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model: CountJ/checked	wrong	not what legend-pure answers
+sheet-model-to-model: CountJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: CountJ/first2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: CountJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: CountJ/filter on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: CountJ/grouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model: CountT/checked	wrong	not what legend-pure answers
+sheet-model-to-model: SumJ/fetch on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
+sheet-model-to-model: SumJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: SumJ/first2 on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
+sheet-model-to-model: SumJ/cols on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
+sheet-model-to-model: SumJ/filter on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
+sheet-model-to-model: SumJ/grouped on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
 sheet-model-to-model: SumT/fetch	wrong	not what legend-pure answers
 sheet-model-to-model: SumT/checked	wrong	not what legend-pure answers
 sheet-model-to-model: SumT/first2	wrong	not what legend-pure answers
 sheet-model-to-model: SumT/cols	wrong	not what legend-pure answers
 sheet-model-to-model: SumT/grouped	wrong	not what legend-pure answers
+sheet-model-to-model: JoinedJ/fetch on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+sheet-model-to-model: JoinedJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: JoinedJ/first2 on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+sheet-model-to-model: JoinedJ/cols on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+sheet-model-to-model: JoinedJ/filter on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+sheet-model-to-model: JoinedJ/grouped on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 sheet-model-to-model: JoinedT/cols	wrong	not what legend-pure answers
 sheet-model-to-model: JoinedT/grouped	wrong	not what legend-pure answers
+sheet-model-to-model: ListJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: ListJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: ListJ/first2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: ListJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: ListJ/cols2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: ListJ/filter on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: ListJ/none on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: ListJ/size on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: KeptJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: KeptJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: KeptJ/first2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: KeptJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: KeptJ/cols2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: KeptJ/filter on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: KeptJ/none on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: KeptJ/size on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: DeepJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: DeepJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: DeepJ/first2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: DeepJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: DeepJ/colsDeep on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: DeepJ/filter on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: DeepJ/none on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: DeepJ/size on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: NestedJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: NestedJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: NestedJ/first2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: NestedJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: NestedJ/colsDeep on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: NestedJ/filter on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: NestedJ/none on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: NestedJ/size on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model: MadeJ/fetch	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 sheet-model-to-model: MadeJ/checked	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 sheet-model-to-model: MadeJ/first2	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
@@ -24,9 +81,13 @@ sheet-model-to-model: MadeT/none	refused	NotImplementedException: object-space e
 sheet-model-to-model: MadeMaybeJ/fetch	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 sheet-model-to-model: MadeMaybeJ/checked	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 sheet-model-to-model: MadeMaybeJ/first2	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
+sheet-model-to-model: MadeMaybeJ/cols on h2	wrong	not what legend-pure answers
+sheet-model-to-model: MadeMaybeJ/cols2 on h2	wrong	not what legend-pure answers
 sheet-model-to-model: MadeMaybeT/fetch	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 sheet-model-to-model: MadeMaybeT/checked	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 sheet-model-to-model: MadeMaybeT/first2	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
+sheet-model-to-model: MadeMaybeT/cols on h2	wrong	not what legend-pure answers
+sheet-model-to-model: MadeMaybeT/cols2 on h2	wrong	not what legend-pure answers
 sheet-model-to-model: MadeEachJ/fetch	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
 sheet-model-to-model: MadeEachJ/checked	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
 sheet-model-to-model: MadeEachJ/first2	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
@@ -77,6 +138,14 @@ sheet-model-to-model: StarredT/none	refused	MappingResolutionException: class 'a
 sheet-model-to-model: StarredT/size	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 sheet-model-to-model: UnionJ/checked	wrong	not what legend-pure answers
 sheet-model-to-model: UnionT/checked	wrong	not what legend-pure answers
+sheet-model-to-model: ChainListJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: ChainListJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: ChainListJ/first2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: ChainListJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: ChainListJ/cols2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: ChainListJ/filter on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: ChainListJ/none on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: ChainListJ/size on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists: T/Stepjoined	wrong	not what legend-pure answers
 sheet-lists: T/StepNumsum	wrong	not what legend-pure answers
 sheet-lists: T/Lackingjoined	wrong	not what legend-pure answers
@@ -91,24 +160,62 @@ sheet-lists: T/MappedOwnerjoined	wrong	not what legend-pure answers
 sheet-lists: T/MappedNumsum	wrong	not what legend-pure answers
 sheet-lists: T/TwoStepsjoined	wrong	not what legend-pure answers
 sheet-lists: T/ListInListjoined	wrong	not what legend-pure answers
+sheet-lists: T/ListInListjoined on sqlite	wrong	not what legend-pure answers
 sheet-lists: T/InnerWithOuterjoined	wrong	not what legend-pure answers
+sheet-lists: T/InnerWithOuterjoined on h2	wrong	not what legend-pure answers
 sheet-lists: T/InnerSizesum	wrong	not what legend-pure answers
 sheet-lists: T/InnerSizegrouped	fails inside	DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate functi
+sheet-lists: T/InnerSizegrouped on h2	fails inside	DataError: Column "t0.ID" must be in the GROUP BY list
 sheet-lists: T/InnerFilterjoined	wrong	not what legend-pure answers
 sheet-lists: T/Sortedcol	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
 sheet-lists: T/Sortedjoined	wrong	not what legend-pure answers
 sheet-lists: T/SortedFirstcol	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+sheet-lists: T/SortedFirstsize on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 sheet-lists: T/SortedFirstjoined	wrong	not what legend-pure answers
+sheet-lists: T/SortedFirstjoined on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists: T/SortedFirstnone on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists: T/SortedFirstholds on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists: T/SortedFirstseveral on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists: T/SortedFirsttwice on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists: T/SortedFirstgrouped on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 sheet-lists: T/Cutcol	refused	NotImplementedException: object-space expression node TypedLimit is not substitutable yet (H2 vocabulary)
+sheet-lists: T/Cutsize on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 sheet-lists: T/Cutjoined	wrong	not what legend-pure answers
+sheet-lists: T/Cutjoined on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists: T/Cutnone on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists: T/Cutholds on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists: T/Cutseveral on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists: T/Cuttwice on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists: T/Cutgrouped on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 sheet-lists: T/Droppedcol	refused	NotImplementedException: object-space expression node TypedDrop is not substitutable yet (H2 vocabulary)
+sheet-lists: T/Droppedsize on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 sheet-lists: T/Droppedjoined	wrong	not what legend-pure answers
+sheet-lists: T/Droppedjoined on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists: T/Droppednone on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists: T/Droppedholds on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists: T/Droppedseveral on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists: T/Droppedtwice on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists: T/Droppedgrouped on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 sheet-lists: T/Distinctcol	wrong	not what legend-pure answers
+sheet-lists: T/Distinctcol on h2	breaks	IllegalArgumentException: column 'v' (Boolean, slot ARRAY<BOOLEAN>): a cell ArrayList [true] is not its type's
+sheet-lists: T/Distinctcol on sqlite	breaks	IllegalArgumentException: column 'v' (Boolean, slot ARRAY<BOOLEAN>): a cell ArrayList [true] is not its type's
+sheet-lists: T/Distinctnone on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+sheet-lists: T/Distinctholds on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+sheet-lists: T/Distincttwice on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+sheet-lists: T/Againsize on sqlite	wrong	not what legend-pure answers
 sheet-lists: T/Againsum	wrong	not what legend-pure answers
+sheet-lists: T/Againsum on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists: T/Againseveral on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: COUNT())
+sheet-lists: T/Againtwice on sqlite	wrong	not what legend-pure answers
+sheet-lists: T/Againgrouped on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (aggregate functions are not allowed in the GROUP BY c
 sheet-lists: T/Undersize	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists: T/Underjoined	refused	NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing 
 sheet-lists: T/Undernone	wrong	not what legend-pure answers
+sheet-lists: T/Undernone on h2	fails inside	DataError: Invalid value "'cup'" for parameter "array" [90008-252]
+sheet-lists: T/Undernone on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
 sheet-lists: T/Underholds	fails inside	DataError: Binder Error: Invalid LIST argument during lambda function binding!
+sheet-lists: T/Underholds on h2	refused	DialectCapability: collection exists reached a dialect without a list-predicate encoding
+sheet-lists: T/Underholds on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
 sheet-lists: T/Underseveral	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists: T/Undertwice	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists: T/Undergrouped	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
@@ -116,6 +223,7 @@ sheet-lists: T/TwoListsjoined	wrong	not what legend-pure answers
 sheet-lists: T/WithOwnercol	wrong	not what legend-pure answers
 sheet-lists: T/WithOwnerjoined	refused	NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing 
 sheet-lists: T/Writtencol	wrong	not what legend-pure answers
+sheet-lists: T/Writtenholds on h2	refused	DialectCapability: collection exists reached a dialect without a list-predicate encoding
 sheet-lists: T/RowsSteprows	wrong	not what legend-pure answers
 sheet-lists: T/RowsSteprowsList	wrong	not what legend-pure answers
 sheet-lists: T/RowsSteprowsOne	wrong	not what legend-pure answers
@@ -130,7 +238,7 @@ sheet-lists: T/RowsMaprowsOne	wrong	not what legend-pure answers
 sheet-lists: T/RowsMaprowsSize	wrong	not what legend-pure answers
 sheet-lists: T/RowsStepSteprows	wrong	not what legend-pure answers
 sheet-lists: T/RowsStepOnerows	wrong	not what legend-pure answers
-sheet-lists: T/RowsSortSteprows	wrong	not what legend-pure answers
+sheet-lists: T/RowsSortSteprows	wrong	not what legend-pure answers: the order of its rows alone, which h2 gets right
 sheet-lists: T/RowsCutSteprows	wrong	not what legend-pure answers
 sheet-lists: T/RowsCutSteprowsList	wrong	not what legend-pure answers
 sheet-lists: T/RowsCutSteprowsOne	wrong	not what legend-pure answers
@@ -139,27 +247,232 @@ sheet-lists: T/RowsStepDroprows	wrong	not what legend-pure answers
 sheet-lists: T/RowsStepDroprowsList	wrong	not what legend-pure answers
 sheet-lists: T/RowsStepDroprowsOne	wrong	not what legend-pure answers
 sheet-lists: T/RowsStepDroprowsSize	wrong	not what legend-pure answers
+sheet-lists: J/Stepcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Stepsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Stepjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Stepnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Stepholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Stepseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Steptwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Stepgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/StepNumcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/StepNumsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/StepNumsum on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/StepNumnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/StepNumholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/StepNumseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/StepNumtwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/StepNumgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Lackingcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Lackingsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Lackingjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Lackingnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Lackingholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Lackingseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Lackingtwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Lackinggrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Filteredcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Filteredsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Filteredjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Filterednone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Filteredholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Filteredseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Filteredtwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Filteredgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilteredNonecol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilteredNonesize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilteredNonejoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilteredNonenone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilteredNoneholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilteredNoneseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilteredNonetwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilteredNonegrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterLackscol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterLackssize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterLacksjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterLacksnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterLacksholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterLacksseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterLackstwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterLacksgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterHopcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterHopsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterHopjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterHopnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterHopholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterHopseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterHoptwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterHopgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterHascol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterHassize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterHasjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterHasnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterHasholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterHasseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterHastwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterHasgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterOwnercol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterOwnersize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterOwnerjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterOwnernone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterOwnerholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterOwnerseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/FilterOwnertwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists: J/FilterOwnergrouped	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appe
+sheet-lists: J/FilterOwnergrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Mappedcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Mappedsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Mappedjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Mappednone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Mappedholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Mappedseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Mappedtwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Mappedgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/MappedOwnercol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/MappedOwnersize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/MappedOwnerjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/MappedOwnernone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/MappedOwnerholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/MappedOwnerseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/MappedOwnertwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists: J/MappedOwnergrouped	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appe
+sheet-lists: J/MappedOwnergrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/MappedNumcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/MappedNumsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/MappedNumsum on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/MappedNumnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/MappedNumholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/MappedNumseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/MappedNumtwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/MappedNumgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/TwoStepscol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/TwoStepssize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/TwoStepsjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/TwoStepsnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/TwoStepsholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/TwoStepsseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/TwoStepstwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/TwoStepsgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/ListInListcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/ListInListsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/ListInListjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/ListInListnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/ListInListholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/ListInListseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/ListInListtwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/ListInListgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerWithOutercol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerWithOutersize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerWithOuterjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerWithOuternone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerWithOuterholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerWithOuterseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerWithOutertwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerWithOutergrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerSizecol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerSizesize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerSizesum on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerSizenone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerSizeholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerSizeseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerSizetwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists: J/InnerSizegrouped	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appe
+sheet-lists: J/InnerSizegrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerFiltercol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerFiltersize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerFilterjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerFilternone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerFilterholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerFilterseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerFiltertwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/InnerFiltergrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists: J/Sortedcol	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
-sheet-lists: J/SortedFirstholds	refused	IllegalStateException: MULTIPLICITY-STAMP INVARIANT VIOLATED (stamp program, docs/STAMP_DISCIPLINE_PROGRAM.md)
+sheet-lists: J/Sortedsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Sortedjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Sortednone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Sortedholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Sortedseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Sortedtwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Sortedgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/SortedFirstcol on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sheet-lists: J/SortedFirstsize on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sheet-lists: J/SortedFirstjoined on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sheet-lists: J/SortedFirstnone on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sheet-lists: J/SortedFirstholds	breaks	IllegalStateException: MULTIPLICITY-STAMP INVARIANT VIOLATED (stamp program, docs/STAMP_DISCIPLINE_PROGRAM.md)
+sheet-lists: J/SortedFirstseveral on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sheet-lists: J/SortedFirsttwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists: J/SortedFirstgrouped	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appe
+sheet-lists: J/SortedFirstgrouped on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
 sheet-lists: J/Cutcol	refused	NotImplementedException: object-space expression node TypedLimit is not substitutable yet (H2 vocabulary)
+sheet-lists: J/Cutsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Cutjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Cutnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Cutholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Cutseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Cuttwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists: J/Cutgrouped	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appe
+sheet-lists: J/Cutgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists: J/Droppedcol	refused	NotImplementedException: object-space expression node TypedDrop is not substitutable yet (H2 vocabulary)
+sheet-lists: J/Droppedsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Droppedjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Droppednone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Droppedholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Droppedseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Droppedtwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists: J/Droppedgrouped	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appe
+sheet-lists: J/Droppedgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists: J/Distinctcol	wrong	not what legend-pure answers
+sheet-lists: J/Distinctcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Distinctcol on sqlite	breaks	IllegalArgumentException: column 'v' (Boolean, slot ARRAY<BOOLEAN>): a cell ArrayList [true] is not its type's
+sheet-lists: J/Distinctsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Distinctnone on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+sheet-lists: J/Distinctholds on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+sheet-lists: J/Distinctseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Distincttwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Distinctgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Againcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Againsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Againsize on sqlite	wrong	not what legend-pure answers
+sheet-lists: J/Againsum on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Againnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Againholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Againseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Againseveral on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+sheet-lists: J/Againtwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Againtwice on sqlite	wrong	not what legend-pure answers
+sheet-lists: J/Againgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Againgrouped on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+sheet-lists: J/Undercol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists: J/Undersize	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists: J/Underjoined	refused	NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing 
 sheet-lists: J/Undernone	wrong	not what legend-pure answers
+sheet-lists: J/Undernone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Undernone on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
 sheet-lists: J/Underholds	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: Invalid LIST argument during lam
+sheet-lists: J/Underholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/Underholds on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
 sheet-lists: J/Underseveral	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists: J/Undertwice	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists: J/Undergrouped	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
+sheet-lists: J/TwoListscol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/TwoListssize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/TwoListsjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/TwoListsnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/TwoListsholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/TwoListsseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/TwoListstwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/TwoListsgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists: J/WithOwnercol	wrong	not what legend-pure answers
+sheet-lists: J/WithOwnercol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/WithOwnersize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists: J/WithOwnerjoined	refused	NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing 
+sheet-lists: J/WithOwnernone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/WithOwnerholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/WithOwnerseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/WithOwnertwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/WithOwnergrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists: J/Writtencol	wrong	not what legend-pure answers
+sheet-lists: J/Writtenholds on h2	refused	DialectCapability: collection exists reached a dialect without a list-predicate encoding
 sheet-lists: J/RowsSteprows	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads 
 sheet-lists: J/RowsSteprowsList	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads 
 sheet-lists: J/RowsSteprowsOne	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads 
@@ -199,34 +512,104 @@ sheet-lists: J/RowsStepDroprowsList	refused	NotImplementedException: a query ove
 sheet-lists: J/RowsStepDroprowsOne	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads 
 sheet-lists: J/RowsStepDroprowsSize	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads 
 sheet-model-to-model-dirty: EnumJ/fetch	fails inside	DataError: the statement reading the data: payload was refused: Unmapped value: enumeration mapping 'SZ' does 
+sheet-model-to-model-dirty: EnumJ/fetch on h2	fails inside	DataError: Unmapped value: enumeration mapping 'SZ' does not list a value that property 'p' is given
+sheet-model-to-model-dirty: EnumJ/fetch on sqlite	fails inside	DataError: Unmapped value: enumeration mapping 'SZ' does not list a value that property 'p' is given
 sheet-model-to-model-dirty: EnumJ/checked	fails inside	DataError: the statement reading the data: payload was refused: Unmapped value: enumeration mapping 'SZ' does 
+sheet-model-to-model-dirty: EnumJ/checked on h2	fails inside	DataError: Unmapped value: enumeration mapping 'SZ' does not list a value that property 'p' is given
+sheet-model-to-model-dirty: EnumJ/checked on sqlite	fails inside	DataError: Unmapped value: enumeration mapping 'SZ' does not list a value that property 'p' is given
 sheet-model-to-model-dirty: EnumJ/cols	fails inside	DataError: the statement reading the data: payload was refused: Unmapped value: enumeration mapping 'SZ' does 
+sheet-model-to-model-dirty: EnumJ/cols on h2	fails inside	DataError: Unmapped value: enumeration mapping 'SZ' does not list a value that property 'p' is given
+sheet-model-to-model-dirty: EnumJ/cols on sqlite	fails inside	DataError: Unmapped value: enumeration mapping 'SZ' does not list a value that property 'p' is given
 sheet-model-to-model-dirty: EnumJ/filter	fails inside	DataError: the statement reading the data: payload was refused: Unmapped value: enumeration mapping 'SZ' does 
+sheet-model-to-model-dirty: EnumJ/filter on h2	fails inside	DataError: Unmapped value: enumeration mapping 'SZ' does not list a value that property 'p' is given
+sheet-model-to-model-dirty: EnumJ/filter on sqlite	fails inside	DataError: Unmapped value: enumeration mapping 'SZ' does not list a value that property 'p' is given
 sheet-model-to-model-dirty: EnumJ/grouped	fails inside	DataError: the statement reading the data: payload was refused: Unmapped value: enumeration mapping 'SZ' does 
+sheet-model-to-model-dirty: EnumJ/grouped on h2	fails inside	DataError: Unmapped value: enumeration mapping 'SZ' does not list a value that property 'p' is given
+sheet-model-to-model-dirty: EnumJ/grouped on sqlite	fails inside	DataError: Unmapped value: enumeration mapping 'SZ' does not list a value that property 'p' is given
 sheet-model-to-model-dirty: EnumT/fetch	fails inside	DataError: Unmapped value: enumeration mapping 'SZ' does not list a value that property 'p' is given
 sheet-model-to-model-dirty: EnumT/checked	fails inside	DataError: Unmapped value: enumeration mapping 'SZ' does not list a value that property 'p' is given
 sheet-model-to-model-dirty: EnumT/cols	fails inside	DataError: Unmapped value: enumeration mapping 'SZ' does not list a value that property 'p' is given
 sheet-model-to-model-dirty: EnumT/filter	fails inside	DataError: Unmapped value: enumeration mapping 'SZ' does not list a value that property 'p' is given
 sheet-model-to-model-dirty: EnumT/grouped	fails inside	DataError: Unmapped value: enumeration mapping 'SZ' does not list a value that property 'p' is given
 sheet-model-to-model-dirty: ValuesJ/fetch	fails inside	DataError: Cast exception: null cannot be cast to String
+sheet-model-to-model-dirty: ValuesJ/fetch on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 sheet-model-to-model-dirty: ValuesJ/checked	fails inside	DataError: Cast exception: null cannot be cast to String
+sheet-model-to-model-dirty: ValuesJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model-dirty: ValuesJ/first2	fails inside	DataError: Cast exception: null cannot be cast to String
+sheet-model-to-model-dirty: ValuesJ/first2 on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 sheet-model-to-model-dirty: ValuesJ/cols	fails inside	DataError: Cast exception: null cannot be cast to String
+sheet-model-to-model-dirty: ValuesJ/cols on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 sheet-model-to-model-dirty: ValuesJ/filter	fails inside	DataError: Cast exception: null cannot be cast to String
+sheet-model-to-model-dirty: ValuesJ/filter on h2	refused	DialectCapability: collection exists reached a dialect without a list-predicate encoding
 sheet-model-to-model-dirty: ValuesJ/none	fails inside	DataError: Cast exception: null cannot be cast to String
+sheet-model-to-model-dirty: ValuesJ/none on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 sheet-model-to-model-dirty: ValuesJ/size	fails inside	DataError: Cast exception: null cannot be cast to String
+sheet-model-to-model-dirty: ValuesJ/size on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+sheet-model-to-model-dirty: ValuesT/fetch on h2	differs	[{"k":1,"p":["pen","pen"]}] [{"k":2,"p":[]}] [{"k":3,"p":["cup"]}] [{"k":4,"p":["box"]}] [{"k":5,"p":["ink"]}]
+sheet-model-to-model-dirty: ValuesT/checked on h2	differs	[{"defects":[],"source":{"defects":[],"value":{"id":1,"orders":[{"item":"pen"},{"item":null},{"item":"pen"}]}}
+sheet-model-to-model-dirty: ValuesT/first2 on h2	differs	[{"k":1,"p":["pen","pen"]}] [{"k":2,"p":[]}]
+sheet-model-to-model-dirty: CountJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: CountJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: CountJ/first2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: CountJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: CountJ/filter on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: CountJ/grouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model-dirty: SumJ/fetch	fails inside	DataError: Cast exception: null cannot be cast to Integer
+sheet-model-to-model-dirty: SumJ/fetch on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
 sheet-model-to-model-dirty: SumJ/checked	fails inside	DataError: Cast exception: null cannot be cast to Integer
+sheet-model-to-model-dirty: SumJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model-dirty: SumJ/first2	fails inside	DataError: Cast exception: null cannot be cast to Integer
+sheet-model-to-model-dirty: SumJ/first2 on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
 sheet-model-to-model-dirty: SumJ/cols	fails inside	DataError: Cast exception: null cannot be cast to Integer
+sheet-model-to-model-dirty: SumJ/cols on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
 sheet-model-to-model-dirty: SumJ/filter	fails inside	DataError: Cast exception: null cannot be cast to Integer
+sheet-model-to-model-dirty: SumJ/filter on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
 sheet-model-to-model-dirty: SumJ/grouped	fails inside	DataError: Cast exception: null cannot be cast to Integer
+sheet-model-to-model-dirty: SumJ/grouped on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
 sheet-model-to-model-dirty: JoinedJ/fetch	fails inside	DataError: Cast exception: null cannot be cast to String
+sheet-model-to-model-dirty: JoinedJ/fetch on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 sheet-model-to-model-dirty: JoinedJ/checked	fails inside	DataError: Cast exception: null cannot be cast to String
+sheet-model-to-model-dirty: JoinedJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model-dirty: JoinedJ/first2	fails inside	DataError: Cast exception: null cannot be cast to String
+sheet-model-to-model-dirty: JoinedJ/first2 on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 sheet-model-to-model-dirty: JoinedJ/cols	fails inside	DataError: Cast exception: null cannot be cast to String
+sheet-model-to-model-dirty: JoinedJ/cols on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 sheet-model-to-model-dirty: JoinedJ/filter	fails inside	DataError: Cast exception: null cannot be cast to String
+sheet-model-to-model-dirty: JoinedJ/filter on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 sheet-model-to-model-dirty: JoinedJ/grouped	fails inside	DataError: Cast exception: null cannot be cast to String
+sheet-model-to-model-dirty: JoinedJ/grouped on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+sheet-model-to-model-dirty: ListJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: ListJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: ListJ/first2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: ListJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: ListJ/cols2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: ListJ/filter on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: ListJ/none on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: ListJ/size on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: KeptJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: KeptJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: KeptJ/first2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: KeptJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: KeptJ/cols2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: KeptJ/filter on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: KeptJ/none on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: KeptJ/size on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: DeepJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: DeepJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: DeepJ/first2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: DeepJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: DeepJ/colsDeep on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: DeepJ/filter on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: DeepJ/none on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: DeepJ/size on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: NestedJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: NestedJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: NestedJ/first2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: NestedJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: NestedJ/colsDeep on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: NestedJ/filter on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: NestedJ/none on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: NestedJ/size on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model-dirty: MadeJ/fetch	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 sheet-model-to-model-dirty: MadeJ/checked	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 sheet-model-to-model-dirty: MadeJ/first2	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
@@ -244,9 +627,13 @@ sheet-model-to-model-dirty: MadeT/none	refused	NotImplementedException: object-s
 sheet-model-to-model-dirty: MadeMaybeJ/fetch	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 sheet-model-to-model-dirty: MadeMaybeJ/checked	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 sheet-model-to-model-dirty: MadeMaybeJ/first2	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
+sheet-model-to-model-dirty: MadeMaybeJ/cols on h2	differs	[1, null] [2, null] [3, "Cy"] [4, "Di"] [5, null]
+sheet-model-to-model-dirty: MadeMaybeJ/cols2 on h2	differs	[1, null, null] [2, null, null] [3, "Cy", "x"] [4, "Di", "x"] [5, null, "x"]
 sheet-model-to-model-dirty: MadeMaybeT/fetch	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 sheet-model-to-model-dirty: MadeMaybeT/checked	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 sheet-model-to-model-dirty: MadeMaybeT/first2	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
+sheet-model-to-model-dirty: MadeMaybeT/cols on h2	differs	[1, null] [2, null] [3, "Cy"] [4, "Di"] [5, null]
+sheet-model-to-model-dirty: MadeMaybeT/cols2 on h2	differs	[1, null, null] [2, null, null] [3, "Cy", "x"] [4, "Di", "x"] [5, null, "x"]
 sheet-model-to-model-dirty: MadeEachJ/fetch	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
 sheet-model-to-model-dirty: MadeEachJ/checked	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
 sheet-model-to-model-dirty: MadeEachJ/first2	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
@@ -295,35 +682,286 @@ sheet-model-to-model-dirty: StarredT/cols2	refused	MappingResolutionException: c
 sheet-model-to-model-dirty: StarredT/filter	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 sheet-model-to-model-dirty: StarredT/none	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 sheet-model-to-model-dirty: StarredT/size	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
+sheet-model-to-model-dirty: ChainListJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: ChainListJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: ChainListJ/first2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: ChainListJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: ChainListJ/cols2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: ChainListJ/filter on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: ChainListJ/none on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: ChainListJ/size on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: T/InnerWithOuterjoined on sqlite	differs	[1, pen:,pen:nib,pen:nib] [2, null] [3, cup:lid] [4, null] [5, null]
 sheet-lists-dirty: T/InnerSizegrouped	fails inside	DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate functi
+sheet-lists-dirty: T/InnerSizegrouped on h2	fails inside	DataError: Column "t0.ID" must be in the GROUP BY list
 sheet-lists-dirty: T/Sortedcol	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
 sheet-lists-dirty: T/SortedFirstcol	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+sheet-lists-dirty: T/SortedFirstsize on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists-dirty: T/SortedFirstjoined on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists-dirty: T/SortedFirstnone on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists-dirty: T/SortedFirstholds on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists-dirty: T/SortedFirstseveral on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists-dirty: T/SortedFirsttwice on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists-dirty: T/SortedFirstgrouped on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 sheet-lists-dirty: T/Cutcol	refused	NotImplementedException: object-space expression node TypedLimit is not substitutable yet (H2 vocabulary)
+sheet-lists-dirty: T/Cutsize on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists-dirty: T/Cutjoined on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists-dirty: T/Cutnone on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists-dirty: T/Cutholds on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists-dirty: T/Cutseveral on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists-dirty: T/Cuttwice on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists-dirty: T/Cutgrouped on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 sheet-lists-dirty: T/Droppedcol	refused	NotImplementedException: object-space expression node TypedDrop is not substitutable yet (H2 vocabulary)
+sheet-lists-dirty: T/Droppedsize on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists-dirty: T/Droppedjoined on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists-dirty: T/Droppednone on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists-dirty: T/Droppedholds on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists-dirty: T/Droppedseveral on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists-dirty: T/Droppedtwice on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists-dirty: T/Droppedgrouped on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists-dirty: T/Distinctcol on h2	breaks	IllegalArgumentException: column 'v' (Boolean, slot ARRAY<BOOLEAN>): a cell ArrayList [true] is not its type's
+sheet-lists-dirty: T/Distinctcol on sqlite	breaks	IllegalArgumentException: column 'v' (Boolean, slot ARRAY<BOOLEAN>): a cell ArrayList [null] is not its type's
+sheet-lists-dirty: T/Distinctnone on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+sheet-lists-dirty: T/Distinctholds on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+sheet-lists-dirty: T/Distincttwice on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+sheet-lists-dirty: T/Againsize on sqlite	differs	[1, 5]
+sheet-lists-dirty: T/Againsum on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sheet-lists-dirty: T/Againseveral on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: COUNT())
+sheet-lists-dirty: T/Againtwice on sqlite	differs	[1, 5, false]
+sheet-lists-dirty: T/Againgrouped on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (aggregate functions are not allowed in the GROUP BY c
 sheet-lists-dirty: T/Undersize	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists-dirty: T/Underjoined	refused	NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing 
+sheet-lists-dirty: T/Undernone on h2	fails inside	DataError: Invalid value "'cup'" for parameter "array" [90008-252]
+sheet-lists-dirty: T/Undernone on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
 sheet-lists-dirty: T/Underholds	fails inside	DataError: Binder Error: Invalid LIST argument during lambda function binding!
+sheet-lists-dirty: T/Underholds on h2	refused	DialectCapability: collection exists reached a dialect without a list-predicate encoding
+sheet-lists-dirty: T/Underholds on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
 sheet-lists-dirty: T/Underseveral	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists-dirty: T/Undertwice	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists-dirty: T/Undergrouped	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists-dirty: T/WithOwnerjoined	refused	NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing 
+sheet-lists-dirty: T/Writtenholds on h2	refused	DialectCapability: collection exists reached a dialect without a list-predicate encoding
+sheet-lists-dirty: J/Stepcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Stepsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Stepjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Stepnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Stepholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Stepseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Steptwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Stepgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/StepNumcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/StepNumsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/StepNumsum on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/StepNumnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/StepNumholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/StepNumseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/StepNumtwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/StepNumgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Lackingcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Lackingsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Lackingjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Lackingnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Lackingholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Lackingseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Lackingtwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Lackinggrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Filteredcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Filteredsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Filteredjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Filterednone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Filteredholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Filteredseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Filteredtwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Filteredgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilteredNonecol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilteredNonesize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilteredNonejoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilteredNonenone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilteredNoneholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilteredNoneseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilteredNonetwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilteredNonegrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterLackscol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterLackssize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterLacksjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterLacksnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterLacksholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterLacksseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterLackstwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterLacksgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterHopcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterHopsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterHopjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterHopnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterHopholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterHopseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterHoptwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterHopgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterHascol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterHassize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterHasjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterHasnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterHasholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterHasseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterHastwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterHasgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterOwnercol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterOwnersize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterOwnerjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterOwnernone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterOwnerholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterOwnerseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/FilterOwnertwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists-dirty: J/FilterOwnergrouped	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appe
+sheet-lists-dirty: J/FilterOwnergrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Mappedcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Mappedsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Mappedjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Mappednone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Mappedholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Mappedseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Mappedtwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Mappedgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/MappedOwnercol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/MappedOwnersize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/MappedOwnerjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/MappedOwnernone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/MappedOwnerholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/MappedOwnerseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/MappedOwnertwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists-dirty: J/MappedOwnergrouped	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appe
+sheet-lists-dirty: J/MappedOwnergrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/MappedNumcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/MappedNumsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/MappedNumsum on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/MappedNumnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/MappedNumholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/MappedNumseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/MappedNumtwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/MappedNumgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/TwoStepscol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/TwoStepssize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/TwoStepsjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/TwoStepsnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/TwoStepsholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/TwoStepsseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/TwoStepstwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/TwoStepsgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/ListInListcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/ListInListsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/ListInListjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/ListInListnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/ListInListholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/ListInListseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/ListInListtwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/ListInListgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerWithOutercol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerWithOutersize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerWithOuterjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerWithOuternone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerWithOuterholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerWithOuterseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerWithOutertwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerWithOutergrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerSizecol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerSizesize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerSizesum on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerSizenone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerSizeholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerSizeseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerSizetwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists-dirty: J/InnerSizegrouped	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appe
+sheet-lists-dirty: J/InnerSizegrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerFiltercol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerFiltersize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerFilterjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerFilternone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerFilterholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerFilterseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerFiltertwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/InnerFiltergrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists-dirty: J/Sortedcol	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
-sheet-lists-dirty: J/SortedFirstholds	refused	IllegalStateException: MULTIPLICITY-STAMP INVARIANT VIOLATED (stamp program, docs/STAMP_DISCIPLINE_PROGRAM.md)
+sheet-lists-dirty: J/Sortedsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Sortedjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Sortednone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Sortedholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Sortedseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Sortedtwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Sortedgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/SortedFirstcol on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sheet-lists-dirty: J/SortedFirstsize on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sheet-lists-dirty: J/SortedFirstjoined on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sheet-lists-dirty: J/SortedFirstnone on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sheet-lists-dirty: J/SortedFirstholds	breaks	IllegalStateException: MULTIPLICITY-STAMP INVARIANT VIOLATED (stamp program, docs/STAMP_DISCIPLINE_PROGRAM.md)
+sheet-lists-dirty: J/SortedFirstseveral on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sheet-lists-dirty: J/SortedFirsttwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists-dirty: J/SortedFirstgrouped	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appe
+sheet-lists-dirty: J/SortedFirstgrouped on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
 sheet-lists-dirty: J/Cutcol	refused	NotImplementedException: object-space expression node TypedLimit is not substitutable yet (H2 vocabulary)
+sheet-lists-dirty: J/Cutsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Cutjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Cutnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Cutholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Cutseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Cuttwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists-dirty: J/Cutgrouped	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appe
+sheet-lists-dirty: J/Cutgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists-dirty: J/Droppedcol	refused	NotImplementedException: object-space expression node TypedDrop is not substitutable yet (H2 vocabulary)
+sheet-lists-dirty: J/Droppedsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Droppedjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Droppednone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Droppedholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Droppedseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Droppedtwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists-dirty: J/Droppedgrouped	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appe
+sheet-lists-dirty: J/Droppedgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Distinctcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Distinctcol on sqlite	breaks	IllegalArgumentException: column 'v' (Boolean, slot ARRAY<BOOLEAN>): a cell ArrayList [true] is not its type's
+sheet-lists-dirty: J/Distinctsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Distinctnone on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+sheet-lists-dirty: J/Distinctholds on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+sheet-lists-dirty: J/Distinctseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Distincttwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Distinctgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Againcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Againsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Againsize on sqlite	differs	[1, 5]
+sheet-lists-dirty: J/Againsum on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Againnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Againholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Againseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Againseveral on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+sheet-lists-dirty: J/Againtwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Againtwice on sqlite	differs	[1, 5, false]
+sheet-lists-dirty: J/Againgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Againgrouped on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+sheet-lists-dirty: J/Undercol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists-dirty: J/Undersize	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists-dirty: J/Underjoined	refused	NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing 
+sheet-lists-dirty: J/Undernone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Undernone on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
 sheet-lists-dirty: J/Underholds	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: Invalid LIST argument during lam
+sheet-lists-dirty: J/Underholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Underholds on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
 sheet-lists-dirty: J/Underseveral	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists-dirty: J/Undertwice	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists-dirty: J/Undergrouped	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
+sheet-lists-dirty: J/TwoListscol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/TwoListssize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/TwoListsjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/TwoListsnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/TwoListsholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/TwoListsseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/TwoListstwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/TwoListsgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/WithOwnercol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/WithOwnersize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists-dirty: J/WithOwnerjoined	refused	NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing 
+sheet-lists-dirty: J/WithOwnernone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/WithOwnerholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/WithOwnerseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/WithOwnertwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/WithOwnergrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/Writtenholds on h2	refused	DialectCapability: collection exists reached a dialect without a list-predicate encoding
 sheet-lists-dirty: J/RowsSteprows	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads 
 sheet-lists-dirty: J/RowsSteprowsList	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads 
 sheet-lists-dirty: J/RowsSteprowsOne	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads 
@@ -362,6 +1000,13 @@ sheet-lists-dirty: J/RowsStepDroprows	refused	NotImplementedException: a query o
 sheet-lists-dirty: J/RowsStepDroprowsList	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads 
 sheet-lists-dirty: J/RowsStepDroprowsOne	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads 
 sheet-lists-dirty: J/RowsStepDroprowsSize	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::S', reads the objects that 'orders' leads 
+sheet-model-to-model-mixed: SumX/fetch	wrong	not what legend-pure answers
+sheet-model-to-model-mixed: SumX/checked	wrong	not what legend-pure answers
+sheet-model-to-model-mixed: SumX/first2	wrong	not what legend-pure answers
+sheet-model-to-model-mixed: SumX/cols	wrong	not what legend-pure answers
+sheet-model-to-model-mixed: SumX/grouped	wrong	not what legend-pure answers
+sheet-model-to-model-mixed: JoinedX/cols	wrong	not what legend-pure answers
+sheet-model-to-model-mixed: JoinedX/grouped	wrong	not what legend-pure answers
 sheet-model-to-model-mixed: MadeX/fetch	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 sheet-model-to-model-mixed: MadeX/checked	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 sheet-model-to-model-mixed: MadeX/first2	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
@@ -372,6 +1017,8 @@ sheet-model-to-model-mixed: MadeX/none	refused	NotImplementedException: object-s
 sheet-model-to-model-mixed: MadeMaybeX/fetch	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 sheet-model-to-model-mixed: MadeMaybeX/checked	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 sheet-model-to-model-mixed: MadeMaybeX/first2	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
+sheet-model-to-model-mixed: MadeMaybeX/cols on h2	wrong	not what legend-pure answers
+sheet-model-to-model-mixed: MadeMaybeX/cols2 on h2	wrong	not what legend-pure answers
 sheet-model-to-model-mixed: MadeEachX/fetch	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
 sheet-model-to-model-mixed: MadeEachX/checked	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
 sheet-model-to-model-mixed: MadeEachX/first2	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
@@ -397,22 +1044,52 @@ sheet-model-to-model-mixed: StarredX/filter	refused	MappingResolutionException: 
 sheet-model-to-model-mixed: StarredX/none	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 sheet-model-to-model-mixed: StarredX/size	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 reviews-777: XJ/g1	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: aggregate function calls cannot 
+reviews-777: XJ/g1 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/g1 on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
 reviews-777: XJ/g2	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: GROUP BY clause cannot contain a
+reviews-777: XJ/g2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/g2 on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
 reviews-777: XJ/g2b	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: GROUP BY clause cannot contain a
+reviews-777: XJ/g2b on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/g2b on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
 reviews-777: XJ/g3	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-777: XJ/g3b	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-777: XJ/g3c	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-777: XJ/g3d	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-777: XJ/g3e	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-777: XJ/g4	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the
+reviews-777: XJ/g4 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ/g4b	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-777: XJ/g4c	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-777: XJ/g5	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: aggregate function calls cannot 
+reviews-777: XJ/g5 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/g5 on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
 reviews-777: XJ/g6	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
-reviews-777: XJ/r7	refused	IllegalStateException: resolver bug: row-read rewrite hit TypedSubQuery, outside the normalizer's emission voc
+reviews-777: XJ/r1 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/r2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/r3 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/r3b on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/r3c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/r4 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/r5 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/r5b on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/r6 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/r6b on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/r7	breaks	IllegalStateException: resolver bug: row-read rewrite hit TypedSubQuery, outside the normalizer's emission voc
+reviews-777: XJ/r8 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/r9 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/r9b on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/r9c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ/r10	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
 reviews-777: XJ/r10b	refused	NotImplementedException: class-typed property '$t.orders' used as a whole value is graph output (Phase H4)
+reviews-777: XJ/r11 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/r12 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/r13 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/r14 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/r15 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ/r16	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the
+reviews-777: XJ/r16 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/r17 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ/loa	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
 reviews-777: XJ/lob	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
 reviews-777: XJ/lof	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
@@ -422,6 +1099,8 @@ reviews-777: XJ/l1f	refused	NotImplementedException: class-result mapper reads i
 reviews-777: XJ/l2a	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
 reviews-777: XJ/l2b	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
 reviews-777: XJ/l2f	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
+reviews-777: XJ/l3a on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+reviews-777: XJ/l3b on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 reviews-777: XJ/l3f	refused	NotImplementedException: a graph child whose objects its owner's own record holds is not supported yet
 reviews-777: XJ/l4a	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
 reviews-777: XJ/l4b	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
@@ -429,6 +1108,8 @@ reviews-777: XJ/l4f	refused	NotImplementedException: object-space operation Type
 reviews-777: XJ/l5a	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
 reviews-777: XJ/l5b	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
 reviews-777: XJ/l5f	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
+reviews-777: XJ/l6a on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+reviews-777: XJ/l6b on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 reviews-777: XJ/l6f	refused	NotImplementedException: a graph child whose objects its owner's own record holds is not supported yet
 reviews-777: XJ/loitem0	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-777: XJ/loitem1	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
@@ -451,6 +1132,13 @@ reviews-777: XJ/l2m1	refused	NotImplementedException: class-result mapper reads 
 reviews-777: XJ/l2all0	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
 reviews-777: XJ/l2all1	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
 reviews-777: XJ/l2all2	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
+reviews-777: XJ/l6item0 on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+reviews-777: XJ/l6item1 on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+reviews-777: XJ/l6m0 on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
+reviews-777: XJ/l6m1 on h2	refused	DialectCapability: LIST_MAX reached a dialect without a list encoding
+reviews-777: XJ/l6all0 on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+reviews-777: XJ/l6all1 on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+reviews-777: XJ/l6all2 on h2	refused	DialectCapability: collection membership reached a dialect without a list encoding [collection: Call LIST_FLAT
 reviews-777: XJ/l4item0	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-777: XJ/l4item1	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-777: XJ/l4m0	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
@@ -458,7 +1146,14 @@ reviews-777: XJ/l4m1	refused	NotImplementedException: object-space operation Typ
 reviews-777: XJ/l4all0	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-777: XJ/l4all1	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-777: XJ/l4all2	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+reviews-777: XJ/y1 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/y2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/y3 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/y4 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ/y5	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the
+reviews-777: XJ/y5 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/ex on h2	refused	DialectCapability: collection exists reached a dialect without a list-predicate encoding
+reviews-777: XJ/fl on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 reviews-777: XJ_2/h1a	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
 reviews-777: XJ_2/h1b	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
 reviews-777: XJ_2/h1s	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
@@ -487,12 +1182,28 @@ reviews-777: XJ_2/h7a	refused	NotImplementedException: auto-map mapper body node
 reviews-777: XJ_2/h7b	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
 reviews-777: XJ_2/h7s	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-777: XJ_2/h7f	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+reviews-777: XJ_2/x1 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ_2/x2	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the
+reviews-777: XJ_2/x2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ_2/x3 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ_2/p6 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ_3/a0 on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+reviews-777: XJ_3/a1 on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+reviews-777: XJ_3/a2 on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+reviews-777: XJ_3/a3 on h2	refused	DialectCapability: collection membership reached a dialect without a list encoding [collection: Call LIST_TRAN
+reviews-777: XJ_3/a4 on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-777: XJ_3/f1 on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+reviews-777: XJ_3/f2 on h2	refused	DialectCapability: collection exists reached a dialect without a list-predicate encoding
+reviews-777: XJ_3/f3 on h2	refused	DialectCapability: collection membership reached a dialect without a list encoding [collection: Call LIST_TRAN
 reviews-777: XJ_3/s1	refused	NotImplementedException: reducer 'meta::pure::functions::collection::size' over an unregistered computed ->map
+reviews-777: XJ_3/c1 on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 reviews-777: XJ_3/fe	refused	NotImplementedException: a graph child whose objects its owner's own record holds is not supported yet
-reviews-777: XT/g1	fails inside	DataError: Binder Error: aggregate function calls cannot be nested LINE 1: SELECT t0.LA AS l, SUM((SELECT SUM(
-reviews-777: XT/g2	fails inside	DataError: Binder Error: GROUP BY clause cannot contain aggregates! LINE 3: GROUP BY (SELECT SUM(t0.ID) AS agg
-reviews-777: XT/g2b	fails inside	DataError: Binder Error: GROUP BY clause cannot contain aggregates! LINE 3: GROUP BY (SELECT MAX(t0.ID) AS agg
+reviews-777: XT/g1	fails inside	DataError: Binder Error: aggregate function calls cannot be nested
+reviews-777: XT/g1 on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: SUM())
+reviews-777: XT/g2	fails inside	DataError: Binder Error: GROUP BY clause cannot contain aggregates!
+reviews-777: XT/g2 on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (aggregate functions are not allowed in the GROUP BY c
+reviews-777: XT/g2b	fails inside	DataError: Binder Error: GROUP BY clause cannot contain aggregates!
+reviews-777: XT/g2b on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (aggregate functions are not allowed in the GROUP BY c
 reviews-777: XT/g3	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-777: XT/g3b	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-777: XT/g3c	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
@@ -501,9 +1212,10 @@ reviews-777: XT/g3e	refused	NotImplementedException: object-space operation Type
 reviews-777: XT/g4	fails inside	DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate functi
 reviews-777: XT/g4b	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-777: XT/g4c	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
-reviews-777: XT/g5	fails inside	DataError: Binder Error: aggregate function calls cannot be nested LINE 1: SELECT SUM((SELECT SUM(t0.ID) AS ag
+reviews-777: XT/g5	fails inside	DataError: Binder Error: aggregate function calls cannot be nested
+reviews-777: XT/g5 on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: SUM())
 reviews-777: XT/g6	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
-reviews-777: XT/r7	refused	IllegalStateException: resolver bug: row-read rewrite hit TypedSubQuery, outside the normalizer's emission voc
+reviews-777: XT/r7	breaks	IllegalStateException: resolver bug: row-read rewrite hit TypedSubQuery, outside the normalizer's emission voc
 reviews-777: XT/r10	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
 reviews-777: XT/r10b	refused	NotImplementedException: class-typed property '$t.orders' used as a whole value is graph output (Phase H4)
 reviews-777: XT/r15	fails inside	DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate functi
@@ -596,16 +1308,45 @@ reviews-777: XT_2/h7b	refused	NotImplementedException: auto-map mapper body node
 reviews-777: XT_2/h7s	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-777: XT_2/h7f	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-777: XT_2/x2	fails inside	DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate functi
+reviews-777: YJ/q00 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ/q01 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ/q02 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ/q03 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ/q04 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ/q05 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ/q06 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ/q07 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ/q08 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: YJ/q11	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the
 reviews-777: YJ/q12	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the
+reviews-777: YJ/q12 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ/q13 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: YJ/q14	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the
+reviews-777: YJ/q14 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: YJ/q15	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the
+reviews-777: YJ/q15 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ/q16 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ/q17 on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+reviews-777: YJ/q18 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: YJ/q19	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the
+reviews-777: YJ/q19 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ/q20 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: YJ/q21	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the
+reviews-777: YJ/q21 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ/q22 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: YJ/q23	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the
+reviews-777: YJ/q23 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ/q24 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ/w1 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: YJ/w2	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: WHERE clause cannot contain aggr
+reviews-777: YJ/w2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ/w2 on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
 reviews-777: YJ/w3	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: GROUP BY clause cannot contain a
+reviews-777: YJ/w3 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ/w3 on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
 reviews-777: YJ/w4	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: aggregate function calls cannot 
+reviews-777: YJ/w4 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ/w4 on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
 reviews-777: YJ/a1b	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
 reviews-777: YJ/a1s	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
 reviews-777: YJ/a1t	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
@@ -638,12 +1379,20 @@ reviews-777: YT/q12	fails inside	DataError: Binder Error: column "ID" must appea
 reviews-777: YT/q13	fails inside	DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate functi
 reviews-777: YT/q14	fails inside	DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate functi
 reviews-777: YT/q15	fails inside	DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate functi
+reviews-777: YT/q16 on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+reviews-777: YT/q17 on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 reviews-777: YT/q19	fails inside	DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate functi
+reviews-777: YT/q20 on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 reviews-777: YT/q21	fails inside	DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate functi
+reviews-777: YT/q21 on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+reviews-777: YT/q22 on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 reviews-777: YT/q23	fails inside	DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate functi
-reviews-777: YT/w2	fails inside	DataError: Binder Error: WHERE clause cannot contain aggregates! LINE 3: WHERE (SELECT SUM(t0.AGE) AS agg FROM
-reviews-777: YT/w3	fails inside	DataError: Binder Error: GROUP BY clause cannot contain aggregates! LINE 3: GROUP BY (SELECT SUM(t0.AGE) AS ag
-reviews-777: YT/w4	fails inside	DataError: Binder Error: aggregate function calls cannot be nested LINE 1: SELECT t1.CITY AS a, SUM((SELECT CO
+reviews-777: YT/w2	fails inside	DataError: Binder Error: WHERE clause cannot contain aggregates!
+reviews-777: YT/w2 on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: SUM())
+reviews-777: YT/w3	fails inside	DataError: Binder Error: GROUP BY clause cannot contain aggregates!
+reviews-777: YT/w3 on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (aggregate functions are not allowed in the GROUP BY c
+reviews-777: YT/w4	fails inside	DataError: Binder Error: aggregate function calls cannot be nested
+reviews-777: YT/w4 on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: COUNT())
 reviews-777: YT/a1b	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
 reviews-777: YT/a1s	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
 reviews-777: YT/a1t	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
@@ -671,7 +1420,20 @@ reviews-777: YT/a8t	refused	NotImplementedException: class-result mapper ignores
 reviews-777: YT/a9b	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
 reviews-777: YT/a9s	refused	NotImplementedException: class-result mapper ignores its parameter — the splice would collapse per-element sem
 reviews-777: YT/a9t	refused	NotImplementedException: class-result mapper ignores its parameter — the splice would collapse per-element sem
+reviews-777: YJ_2/a on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ_2/a2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ_2/a3 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ_2/a4 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ_2/a5 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ_2/a6 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ_2/b on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ_2/b2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ_2/b3 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ_2/b4 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ_2/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: YJ_2/c0 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: YJ_2/d	fails inside	DataError: Division by zero
+reviews-777: YJ_2/d on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: YJ_2/e	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
 reviews-777: YT_2/d	fails inside	DataError: Division by zero
 reviews-777: YT_2/e	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
@@ -712,7 +1474,9 @@ reviews-777: YJ_3/b9m	refused	NotImplementedException: auto-map mapper body node
 reviews-777: YJ_3/b9t	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
 reviews-777: YJ_3/b9g	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
 reviews-777: YJ_3/pp	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the
+reviews-777: YJ_3/pp on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: YJ_3/pq	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the
+reviews-777: YJ_3/pq on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: YT_3/b1b	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
 reviews-777: YT_3/b1m	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
 reviews-777: YT_3/b1t	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
@@ -751,8 +1515,10 @@ reviews-777: YT_3/b9t	refused	NotImplementedException: class-result mapper reads
 reviews-777: YT_3/b9g	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
 reviews-777: YT_3/pp	fails inside	DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate functi
 reviews-777: YT_3/pq	fails inside	DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate functi
-reviews-777: YT_3/pf	fails inside	DataError: Binder Error: WHERE clause cannot contain aggregates! LINE 4: WHERE (SELECT SUM(t1.QTY) AS agg FROM
-reviews-777: YT_3/pf3	fails inside	DataError: Binder Error: WHERE clause cannot contain aggregates! LINE 4: WHERE (SELECT SUM(t1.QTY) AS agg FROM
+reviews-777: YT_3/pf	fails inside	DataError: Binder Error: WHERE clause cannot contain aggregates!
+reviews-777: YT_3/pf on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: SUM())
+reviews-777: YT_3/pf3	fails inside	DataError: Binder Error: WHERE clause cannot contain aggregates!
+reviews-777: YT_3/pf3 on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: SUM())
 reviews-777: YT_3/pj	fails inside	DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate functi
 reviews-777: YT_3/b1f	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-780: X/AChecked	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
@@ -781,12 +1547,12 @@ reviews-780: One/FChecked	refused	NotImplementedException: cast(@s::Street) over
 reviews-780: One/F	refused	NotImplementedException: cast(@s::Street) over a row of s::Loc: the row carries no columns of 's::Street' (not
 reviews-780: Leaf/AChecked	refused	NotImplementedException: property 'far' of class 's::Street' is mapped through the target's own join slots; ne
 reviews-780: Leaf/A	refused	NotImplementedException: property 'far' of class 's::Street' is mapped through the target's own join slots; ne
-reviews-780: Leaf/FChecked	refused	IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
-reviews-780: Leaf/F	refused	IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
+reviews-780: Leaf/FChecked	breaks	IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
+reviews-780: Leaf/F	breaks	IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
 reviews-780: Uni/AChecked	fails inside	DataError: Cast exception: <computed> cannot be cast to Street
 reviews-780: Uni/A	fails inside	DataError: Cast exception: <computed> cannot be cast to Street
-reviews-780: Uni/FChecked	refused	IllegalStateException: serialize leaf 'addr' references column 'stc_s__Street___owns', unresolvable in the env
-reviews-780: Uni/F	refused	IllegalStateException: serialize leaf 'addr' references column 'stc_s__Street___owns', unresolvable in the env
+reviews-780: Uni/FChecked	breaks	IllegalStateException: serialize leaf 'addr' references column 'stc_s__Street___owns', unresolvable in the env
+reviews-780: Uni/F	breaks	IllegalStateException: serialize leaf 'addr' references column 'stc_s__Street___owns', unresolvable in the env
 reviews-780: One_2/AChecked	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
 reviews-780: One_2/A	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
 reviews-780: One_2/BChecked	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
@@ -805,12 +1571,12 @@ reviews-780: One_2/PChecked	refused	NotImplementedException: a graph child that 
 reviews-780: One_2/P	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 reviews-780: One_2/NChecked	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 reviews-780: One_2/N	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
-reviews-780: Leaf_2/DChecked	refused	IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
-reviews-780: Leaf_2/D	refused	IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
-reviews-780: Leaf_2/EChecked	refused	IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
-reviews-780: Leaf_2/E	refused	IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
-reviews-780: Leaf_2/FChecked	refused	IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
-reviews-780: Leaf_2/F	refused	IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
+reviews-780: Leaf_2/DChecked	breaks	IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
+reviews-780: Leaf_2/D	breaks	IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
+reviews-780: Leaf_2/EChecked	breaks	IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
+reviews-780: Leaf_2/E	breaks	IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
+reviews-780: Leaf_2/FChecked	breaks	IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
+reviews-780: Leaf_2/F	breaks	IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
 reviews-780: Leaf_2/HChecked	refused	NotImplementedException: property 'far' of class 's::Lane' is mapped through the target's own join slots; nest
 reviews-780: Leaf_2/H	refused	NotImplementedException: property 'far' of class 's::Lane' is mapped through the target's own join slots; nest
 reviews-780: Leaf_2/LChecked	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
@@ -819,28 +1585,31 @@ reviews-780: Leaf_2/PChecked	refused	NotImplementedException: a graph child that
 reviews-780: Leaf_2/P	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 reviews-780: Leaf_2/NChecked	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 reviews-780: Leaf_2/N	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
-reviews-780: Uni_2/AChecked	refused	IllegalStateException: serialize leaf 'addr' references column 'stc_s__Street___own', unresolvable in the enve
-reviews-780: Uni_2/A	refused	IllegalStateException: serialize leaf 'addr' references column 'stc_s__Street___own', unresolvable in the enve
-reviews-780: Uni_2/DChecked	refused	IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___own', unresolvable in the envelo
-reviews-780: Uni_2/D	refused	IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___own', unresolvable in the envelo
-reviews-780: Uni_2/EChecked	refused	IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___owns', unresolvable in the envel
-reviews-780: Uni_2/E	refused	IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___owns', unresolvable in the envel
-reviews-780: Uni_2/FChecked	refused	IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___owns', unresolvable in the envel
-reviews-780: Uni_2/F	refused	IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___owns', unresolvable in the envel
+reviews-780: Uni_2/AChecked	breaks	IllegalStateException: serialize leaf 'addr' references column 'stc_s__Street___own', unresolvable in the enve
+reviews-780: Uni_2/A	breaks	IllegalStateException: serialize leaf 'addr' references column 'stc_s__Street___own', unresolvable in the enve
+reviews-780: Uni_2/DChecked	breaks	IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___own', unresolvable in the envelo
+reviews-780: Uni_2/D	breaks	IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___own', unresolvable in the envelo
+reviews-780: Uni_2/EChecked	breaks	IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___owns', unresolvable in the envel
+reviews-780: Uni_2/E	breaks	IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___owns', unresolvable in the envel
+reviews-780: Uni_2/FChecked	breaks	IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___owns', unresolvable in the envel
+reviews-780: Uni_2/F	breaks	IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___owns', unresolvable in the envel
 reviews-780: Uni_2/LChecked	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 reviews-780: Uni_2/L	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 reviews-780: Uni_2/PChecked	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 reviews-780: Uni_2/P	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 reviews-780: Uni_2/NChecked	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
 reviews-780: Uni_2/N	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
+reviews-780: One_3/KChecked on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-780: Leaf_3/KChecked on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-780: Uni_3/IChecked	fails inside	DataError: Cast exception: <computed> cannot be cast to Street
 reviews-780: Uni_3/I	fails inside	DataError: Cast exception: <computed> cannot be cast to Street
 reviews-780: Uni_3/KChecked	fails inside	DataError: Cast exception: <computed> cannot be cast to Street
+reviews-780: Uni_3/KChecked on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-780: Uni_3/K	fails inside	DataError: Cast exception: <computed> cannot be cast to Street
 reviews-780: Uni_3/JChecked	fails inside	DataError: Cast exception: <computed> cannot be cast to Street
 reviews-780: Uni_3/J	fails inside	DataError: Cast exception: <computed> cannot be cast to Street
-reviews-780: Own/Q	refused	UnfoldableRef: ZIP
-reviews-780: Own/QC	refused	UnfoldableRef: ZIP
+reviews-780: Own/Q	breaks	UnfoldableRef: ZIP
+reviews-780: Own/QC	breaks	UnfoldableRef: ZIP
 reviews-780: Same/EChecked	refused	NotImplementedException: property 'nick' of class 's::Lane' is mapped through the target's own join slots; nes
 reviews-780: Same/E	refused	NotImplementedException: property 'nick' of class 's::Lane' is mapped through the target's own join slots; nes
 reviews-780: Same/FChecked	refused	NotImplementedException: class-typed property '$_s1.own' used as a whole value is graph output (Phase H4)
@@ -849,8 +1618,8 @@ reviews-780: Same/GChecked	refused	NotImplementedException: object-space express
 reviews-780: Same/G	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-780: Same/IChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-780: Same/I	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780: Same/KChecked	refused	IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
-reviews-780: Same/K	refused	IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
+reviews-780: Same/KChecked	breaks	IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
+reviews-780: Same/K	breaks	IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
 reviews-780: OneLeaf/EChecked	refused	NotImplementedException: property 'nick' of class 's::Lane' is mapped through the target's own join slots; nes
 reviews-780: OneLeaf/E	refused	NotImplementedException: property 'nick' of class 's::Lane' is mapped through the target's own join slots; nes
 reviews-780: OneLeaf/FChecked	refused	NotImplementedException: class-typed property '$_s1.own' used as a whole value is graph output (Phase H4)
@@ -859,8 +1628,8 @@ reviews-780: OneLeaf/GChecked	refused	NotImplementedException: object-space expr
 reviews-780: OneLeaf/G	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-780: OneLeaf/IChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-780: OneLeaf/I	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780: OneLeaf/KChecked	refused	IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
-reviews-780: OneLeaf/K	refused	IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
+reviews-780: OneLeaf/KChecked	breaks	IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
+reviews-780: OneLeaf/K	breaks	IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
 reviews-780: Two/BChecked	refused	NotImplementedException: navigation through class-typed slot property 'own' is not supported yet [assocs=[subT
 reviews-780: Two/B	refused	NotImplementedException: navigation through class-typed slot property 'own' is not supported yet [assocs=[subT
 reviews-780: Two/CChecked	refused	MappingResolutionException: property 'gone' of class 's::Loc' has no binding in mapping 't::M' (unmapped, or r
@@ -880,16 +1649,17 @@ reviews-780: Same_2/G	refused	NotImplementedException: property 'far' of class '
 reviews-780: Same_2/HChecked	refused	NotImplementedException: cast(@s::Own2) over a row of s::Own: the row carries no columns of 's::Own2' (not a m
 reviews-780: Same_2/H	refused	NotImplementedException: cast(@s::Own2) over a row of s::Own: the row carries no columns of 's::Own2' (not a m
 reviews-780: SameI/BChecked	fails inside	DataError: Invalid Input Error: More than one row returned by a subquery used as an expression - scalar subque
+reviews-780: SameI/BChecked on h2	fails inside	DataError: Scalar subquery contains more than one row [90053-252]
 reviews-780: SameI/GChecked	fails inside	DataError: Cast exception: <computed> cannot be cast to Sub
 reviews-780: SameI/G	fails inside	DataError: Cast exception: <computed> cannot be cast to Sub
 reviews-780: SameI/HChecked	fails inside	DataError: Cast exception: <computed> cannot be cast to Own2
 reviews-780: SameI/H	fails inside	DataError: Cast exception: <computed> cannot be cast to Own2
 reviews-780: Two_2/AChecked	refused	NotImplementedException: navigation through class-typed slot property 'own' is not supported yet [assocs=[subT
 reviews-780: Two_2/A	refused	NotImplementedException: navigation through class-typed slot property 'own' is not supported yet [assocs=[subT
-reviews-780: Two_2/CChecked	refused	IllegalStateException: resolver bug: undemanded navigation 'gobj.name' — the demand scan and the rewrite disag
-reviews-780: Two_2/C	refused	IllegalStateException: resolver bug: undemanded navigation 'gobj.name' — the demand scan and the rewrite disag
-reviews-780: Two_2/DChecked	refused	IllegalStateException: resolver bug: undemanded navigation 'gun.u' — the demand scan and the rewrite disagreed
-reviews-780: Two_2/D	refused	IllegalStateException: resolver bug: undemanded navigation 'gun.u' — the demand scan and the rewrite disagreed
+reviews-780: Two_2/CChecked	breaks	IllegalStateException: resolver bug: undemanded navigation 'gobj.name' — the demand scan and the rewrite disag
+reviews-780: Two_2/C	breaks	IllegalStateException: resolver bug: undemanded navigation 'gobj.name' — the demand scan and the rewrite disag
+reviews-780: Two_2/DChecked	breaks	IllegalStateException: resolver bug: undemanded navigation 'gun.u' — the demand scan and the rewrite disagreed
+reviews-780: Two_2/D	breaks	IllegalStateException: resolver bug: undemanded navigation 'gun.u' — the demand scan and the rewrite disagreed
 reviews-780: Two_2/FChecked	refused	NotImplementedException: multi-hop navigation own.up.zip through an embedded/slot head is not supported yet [a
 reviews-780: Two_2/F	refused	NotImplementedException: multi-hop navigation own.up.zip through an embedded/slot head is not supported yet [a
 reviews-780: Two_2/GChecked	refused	NotImplementedException: property 'far' of class 's::Sub' is mapped through the target's own join slots; neste
@@ -962,11 +1732,12 @@ reviews-789: H/instOther	refused	NotImplementedException: object-space expressio
 reviews-789: H/typeName	refused	NotImplementedException: 'typeName' with 1 argument(s) is legend-engine's meta::pure::functions::meta::typeNam
 reviews-789: H/capture	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-789: H/captureName	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-789: H/atNeg	refused	IsolationWall: extend/project columns [k, a] reference names unresolvable even after isolation [col='a' ref='u
+reviews-789: H/atNeg	breaks	IsolationWall: extend/project columns [k, a] reference names unresolvable even after isolation [col='a' ref='u
 reviews-789: H/bothX	refused	MappingResolutionException: property 'stc_s__Both___x' of nested navigation '$held:customer.address' is not ma
 reviews-789: H/matchBothBill	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-789: H/castX	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
 reviews-789: H/atSubFilter	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
+reviews-789: H/atIsEmptyExists on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-789: H/atFilterList	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
 reviews-789: H/atInstance	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
 reviews-789: H/mapInstance	refused	NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
@@ -1012,7 +1783,7 @@ reviews-789: H_2/matchSize	refused	NotImplementedException: object-space express
 reviews-789: H_2/matchNoArm	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-789: H_2/matchOnlyEmpty	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-789: H_2/atTags	refused	NotImplementedException: class query under TypedMap is not resolvable yet (H2 vocabulary)
-reviews-789: H_2/atTagsOfItem	refused	IsolationWall: extend/project columns [k, a] reference names unresolvable even after isolation [col='a' ref='u
+reviews-789: H_2/atTagsOfItem	breaks	IsolationWall: extend/project columns [k, a] reference names unresolvable even after isolation [col='a' ref='u
 reviews-789: H_2/fetchCast	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
 reviews-789: H_2/notInst	refused	NotImplementedException: negated 'meta::pure::functions::meta::instanceOf' over a to-many crossing — the engin
 reviews-789: H_2/atBoth	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
@@ -1492,8 +2263,8 @@ reviews-789: MP_2/fl2A	refused	NotImplementedException: the class mapping 's::Bl
 reviews-789: MP_2/fl2P	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
 reviews-789: MP_2/fszA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
 reviews-789: MP_2/fszP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MP_2/twoA	refused	IllegalStateException: synthetic-head identity over a property containing '#' (quoted-name property or compose
-reviews-789: MP_2/twoP	refused	IllegalStateException: synthetic-head identity over a property containing '#' (quoted-name property or compose
+reviews-789: MP_2/twoA	breaks	IllegalStateException: synthetic-head identity over a property containing '#' (quoted-name property or compose
+reviews-789: MP_2/twoP	breaks	IllegalStateException: synthetic-head identity over a property containing '#' (quoted-name property or compose
 reviews-789: MP_2/mixA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
 reviews-789: MP_2/mixP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
 reviews-789: MP_2/noneA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
@@ -1510,8 +2281,8 @@ reviews-789: MD_2/fl2A	refused	NotImplementedException: the class mapping 's::Bl
 reviews-789: MD_2/fl2P	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
 reviews-789: MD_2/fszA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
 reviews-789: MD_2/fszP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MD_2/twoA	refused	IllegalStateException: synthetic-head identity over a property containing '#' (quoted-name property or compose
-reviews-789: MD_2/twoP	refused	IllegalStateException: synthetic-head identity over a property containing '#' (quoted-name property or compose
+reviews-789: MD_2/twoA	breaks	IllegalStateException: synthetic-head identity over a property containing '#' (quoted-name property or compose
+reviews-789: MD_2/twoP	breaks	IllegalStateException: synthetic-head identity over a property containing '#' (quoted-name property or compose
 reviews-789: MD_2/mixA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
 reviews-789: MD_2/mixP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
 reviews-789: MD_2/noneA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
@@ -1538,7 +2309,7 @@ reviews-789: ND/sA	refused	NotImplementedException: the class mapping 's::Block'
 reviews-789: ND/sP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
 reviews-789: ND/gA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
 reviews-789: ND/gP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: OM/xsP	refused	IllegalStateException: resolver bug: converted-slot read in unrecognized shape — $row.its consumed other than 
+reviews-789: OM/xsP	breaks	IllegalStateException: resolver bug: converted-slot read in unrecognized shape — $row.its consumed other than 
 reviews-789: TP/etk	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
 reviews-789: TP/etkn	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
 reviews-789: TP/edr	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
@@ -1571,6 +2342,8 @@ reviews-789: TD/of	refused	NotImplementedException: the class mapping 's::Block'
 reviews-789: TD/olim	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
 reviews-789: TD/oflt	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
 reviews-789: TD/onone	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
+reviews-789: TD_2/odr on h2	differs	[x1, o1] [x1, o2] [x2, o3]
+reviews-789: TD_2/osl on h2	differs	[x1, o1]
 reviews-789: DU/iA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
 reviews-789: DU/iP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
 reviews-789: DU/fA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
@@ -1605,6 +2378,7 @@ reviews-790: TAKE/q	refused	MappingResolutionException: property 'j' of class 't
 reviews-790: NULLOR/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: NULLIF/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: NULLSIDE/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
+reviews-790: NULLPIF/q on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-790: LAYERS/q1	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: LAYERS/q2	refused	MappingResolutionException: property 'p' of class 't::K' has no binding in mapping 't::M': its class requires 
 reviews-790: LAYERS/q3	refused	MappingResolutionException: property 'p' of class 't::K' has no binding in mapping 't::M': its class requires 
@@ -1616,6 +2390,7 @@ reviews-790: ORT/q	refused	MappingResolutionException: property 'j' of class 't:
 reviews-790: EQSTR/q	refused	ModelException: == compares Integer with String: two values are equal only when they have the same type and th
 reviews-790: EQNONE/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: CASTP/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
+reviews-790: NEWMAP/q on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-790: INNONE/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: KEEP/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: NEWBOTH/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
@@ -1631,9 +2406,12 @@ reviews-790: MATCHU/q	refused	MappingResolutionException: property 'j' of class 
 reviews-790: NEWU/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: NEWU2/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: EXU/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
+reviews-790: NEWTHIS/q on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-790: NEST/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
+reviews-790: FNMK/q on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-790: DLET/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: DBOOL/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
+reviews-790: IG/q on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-790: AT/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: PAIR_2/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: TOM/q	refused	TypeInferenceException: in function 't::E$constraint$0': no overload of 'meta::pure::functions::collection::in
@@ -1641,7 +2419,10 @@ reviews-790: SAME/q	refused	MappingResolutionException: property 'j' of class 't
 reviews-790: MSG/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: EMPTYO/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: NESTP/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
+reviews-790: DMKP/q on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-790: DLNUM/q on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-790: DNUM/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
+reviews-790: IGOR/q on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-790: FIRST/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: IFK/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: ANDF_2/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
@@ -1659,6 +2440,7 @@ reviews-790: MULT/q	refused	MappingResolutionException: property 'j' of class 't
 reviews-790: TWOC/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: EXB/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: COPY_2/q	refused	NotImplementedException: a query over a class mapped in Pure, 't::E', reads a whole object of t::E in TypedVar
+reviews-790: COPYF/q on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-790: COPYFOR/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: MKOR/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: DMKOR/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
@@ -1667,6 +2449,7 @@ reviews-790: DLOR/q	refused	MappingResolutionException: property 'j' of class 't
 reviews-790: BOTH/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: IFMADE/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: EXMADE/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
+reviews-790: LETMADE/q on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-791: DerivedJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 reviews-791: DerivedJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 reviews-791: DerivedT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
@@ -1871,15 +2654,22 @@ reviews-791: SubsUpJ/f	refused	MappingResolutionException: class 'ask::E' set 'a
 reviews-791: SubsUpJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 reviews-791: LocalJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 reviews-791: StarJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
+reviews-791: StarJ/g on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-791: StarJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
+reviews-791: StarJ/g_2 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-791: StarJ/gj on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 reviews-791: StarJ/j	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 reviews-791: HandJ/f	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+reviews-791: HandJ/g on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-791: HandJ/c	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+reviews-791: HandJ/g_2 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-791: HandJ/gj on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 reviews-791: HandJ/j	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-791: HandMapJ/f	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-791: HandFiltJ/f	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-791: HandBothJ/f	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
 reviews-791: HandNumsJ/f	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+reviews-791: PlainSetJ/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-791: SameJ_2/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 reviews-791: SameHandJ/f	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-791: FirmJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
@@ -1894,6 +2684,9 @@ reviews-791: ChkTagsJ/c	refused	MappingResolutionException: class 'ask::E' set '
 reviews-791: ChkTagsJ/j	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 reviews-791: TagT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 reviews-791: TagT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
+reviews-791: SrcJ/raw on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-791: SrcJ/rawj on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SrcJ/rawj on sqlite	differs	[1, x0,y0,x0,y0] [2, ] [3, x2,y2] [4, x3,y3]
 reviews-791: Conc/f	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
 reviews-791: Conc/k	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
 reviews-791: ConcT/f	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re

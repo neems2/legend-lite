@@ -962,6 +962,8 @@ ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 [{"k":2,"p":[]}]
 [{"k":3,"p":["cup"]}]
 [{"k":4,"p":["box"]}]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@q ValuesJ checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
@@ -969,11 +971,15 @@ ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"orders\":[]}"},"value":{"id":2,"orders":[]}},"value":{"k":2,"p":[]}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[{\"id\":31,\"item\":\"cup\",\"qty\":30,\"maker\":{\"name\":\"Ikea\"},\"parts\":[{\"name\":\"lid\"}]}]}"},"value":{"id":3,"orders":[{"item":"cup"}]}},"value":{"k":3,"p":["cup"]}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\",\"orders\":[{\"id\":41,\"item\":\"box\",\"qty\":5,\"note\":\"big\"}]}"},"value":{"id":4,"orders":[{"item":"box"}]}},"value":{"k":4,"p":["box"]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q ValuesJ first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
 [{"k":1,"p":["pen","ink"]}]
 [{"k":2,"p":[]}]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@q ValuesJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
 @@a
@@ -982,14 +988,20 @@ ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
 [2, null]
 [3, cup]
 [4, box]
+@@on h2
+!! DialectCapability: UNNEST reached a dialect without an unnest placement
 @@q ValuesJ filter ask::RT
 ask::T.all()->filter(t|$t.p->exists(v|$v == 'pen'))->project([t|$t.k], ['k'])
 @@a
 [1]
+@@on h2
+!! DialectCapability: collection exists reached a dialect without a list-predicate encoding
 @@q ValuesJ none ask::RT
 ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
 @@a
 [2]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@q ValuesJ size ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
 @@a
@@ -997,6 +1009,8 @@ ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@seed ValuesT
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null
@@ -1105,6 +1119,8 @@ ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 [{"k":2,"p":0}]
 [{"k":3,"p":1}]
 [{"k":4,"p":1}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q CountJ checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
@@ -1113,11 +1129,15 @@ ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 [{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[{\"id\":31,\"item\":\"cup\",\"qty\":30,\"maker\":{\"name\":\"Ikea\"},\"parts\":[{\"name\":\"lid\"}]}]}"},"value":{"id":3}},"value":{"k":3,"p":1}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\",\"orders\":[{\"id\":41,\"item\":\"box\",\"qty\":5,\"note\":\"big\"}]}"},"value":{"id":4}},"value":{"k":4,"p":1}}]
 @@wrong not what legend-pure answers
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q CountJ first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
 [{"k":1,"p":2}]
 [{"k":2,"p":0}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q CountJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
 @@a
@@ -1125,16 +1145,22 @@ ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q CountJ filter ask::RT
 ask::T.all()->filter(t|$t.p == 2)->project([t|$t.k], ['k'])
 @@a
 [1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q CountJ grouped ask::RT
 ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
 @@a
 [0, 1]
 [1, 2]
 [2, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@seed CountT
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null
@@ -1238,6 +1264,8 @@ ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 [{"k":2,"p":0}]
 [{"k":3,"p":30}]
 [{"k":4,"p":5}]
+@@on h2
+!! DialectCapability: LIST_SUM reached a dialect without a list encoding
 @@q SumJ checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
@@ -1245,11 +1273,15 @@ ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"orders\":[]}"},"value":{"id":2,"orders":[]}},"value":{"k":2,"p":0}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[{\"id\":31,\"item\":\"cup\",\"qty\":30,\"maker\":{\"name\":\"Ikea\"},\"parts\":[{\"name\":\"lid\"}]}]}"},"value":{"id":3,"orders":[{"qty":30}]}},"value":{"k":3,"p":30}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\",\"orders\":[{\"id\":41,\"item\":\"box\",\"qty\":5,\"note\":\"big\"}]}"},"value":{"id":4,"orders":[{"qty":5}]}},"value":{"k":4,"p":5}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q SumJ first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
 [{"k":1,"p":3}]
 [{"k":2,"p":0}]
+@@on h2
+!! DialectCapability: LIST_SUM reached a dialect without a list encoding
 @@q SumJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
 @@a
@@ -1257,10 +1289,14 @@ ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
 [2, 0]
 [3, 30]
 [4, 5]
+@@on h2
+!! DialectCapability: LIST_SUM reached a dialect without a list encoding
 @@q SumJ filter ask::RT
 ask::T.all()->filter(t|$t.p == 30)->project([t|$t.k], ['k'])
 @@a
 [3]
+@@on h2
+!! DialectCapability: LIST_SUM reached a dialect without a list encoding
 @@q SumJ grouped ask::RT
 ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
 @@a
@@ -1268,6 +1304,8 @@ ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
 [3, 1]
 [30, 1]
 [5, 1]
+@@on h2
+!! DialectCapability: LIST_SUM reached a dialect without a list encoding
 @@seed SumT
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null
@@ -1376,6 +1414,8 @@ ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 [{"k":2,"p":""}]
 [{"k":3,"p":"cup"}]
 [{"k":4,"p":"box"}]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 @@q JoinedJ checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
@@ -1383,11 +1423,15 @@ ask::T.all()->graphFetchChecked(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"orders\":[]}"},"value":{"id":2,"orders":[]}},"value":{"k":2,"p":""}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[{\"id\":31,\"item\":\"cup\",\"qty\":30,\"maker\":{\"name\":\"Ikea\"},\"parts\":[{\"name\":\"lid\"}]}]}"},"value":{"id":3,"orders":[{"item":"cup"}]}},"value":{"k":3,"p":"cup"}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\",\"orders\":[{\"id\":41,\"item\":\"box\",\"qty\":5,\"note\":\"big\"}]}"},"value":{"id":4,"orders":[{"item":"box"}]}},"value":{"k":4,"p":"box"}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q JoinedJ first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
 [{"k":1,"p":"pen,ink"}]
 [{"k":2,"p":""}]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 @@q JoinedJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
 @@a
@@ -1395,10 +1439,14 @@ ask::T.all()->project([t|$t.k, t|$t.p], ['k', 'p'])
 [2, ]
 [3, cup]
 [4, box]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 @@q JoinedJ filter ask::RT
 ask::T.all()->filter(t|$t.p == 'cup')->project([t|$t.k], ['k'])
 @@a
 [3]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 @@q JoinedJ grouped ask::RT
 ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
 @@a
@@ -1406,6 +1454,8 @@ ask::T.all()->groupBy([t|$t.p], [agg(t|$t.k, y|$y->count())], ['p', 'n'])
 [box, 1]
 [cup, 1]
 [pen,ink, 1]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 @@seed JoinedT
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null
@@ -1654,6 +1704,8 @@ ask::T.all()->graphFetch(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{ask::T{
 [{"k":2,"p":[]}]
 [{"k":3,"p":[{"item":"cup","qty":30,"note":null}]}]
 [{"k":4,"p":[{"item":"box","qty":5,"note":"big"}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q ListJ checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{ask::T{k, p{item, qty, note}}}#)
 @@a
@@ -1661,11 +1713,15 @@ ask::T.all()->graphFetchChecked(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"orders\":[]}"},"value":{"id":2,"orders":[]}},"value":{"k":2,"p":[]}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[{\"id\":31,\"item\":\"cup\",\"qty\":30,\"maker\":{\"name\":\"Ikea\"},\"parts\":[{\"name\":\"lid\"}]}]}"},"value":{"id":3,"orders":[{"item":"cup","note":null,"qty":30}]}},"value":{"k":3,"p":[{"item":"cup","qty":30,"note":null}]}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\",\"orders\":[{\"id\":41,\"item\":\"box\",\"qty\":5,\"note\":\"big\"}]}"},"value":{"id":4,"orders":[{"item":"box","note":"big","qty":5}]}},"value":{"k":4,"p":[{"item":"box","qty":5,"note":"big"}]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q ListJ first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{ask::T{k, p{item, qty, note}}}#)
 @@a
 [{"k":1,"p":[{"item":"pen","qty":2,"note":"red"},{"item":"ink","qty":1,"note":null}]}]
 [{"k":2,"p":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q ListJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.item], ['k', 'v'])
 @@a
@@ -1674,6 +1730,8 @@ ask::T.all()->project([t|$t.k, t|$t.p.item], ['k', 'v'])
 [2, null]
 [3, cup]
 [4, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q ListJ cols2 ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.item, t|$t.p.qty], ['k', 'v', 'w'])
 @@a
@@ -1682,14 +1740,20 @@ ask::T.all()->project([t|$t.k, t|$t.p.item, t|$t.p.qty], ['k', 'v', 'w'])
 [2, null, null]
 [3, cup, 30]
 [4, box, 5]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q ListJ filter ask::RT
 ask::T.all()->filter(t|$t.p->exists(o|$o.item == 'pen'))->project([t|$t.k], ['k'])
 @@a
 [1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q ListJ none ask::RT
 ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
 @@a
 [2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q ListJ size ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
 @@a
@@ -1697,6 +1761,8 @@ ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@seed ListT
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null
@@ -1813,6 +1879,8 @@ ask::T.all()->graphFetch(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{ask::T{
 [{"k":2,"p":[]}]
 [{"k":3,"p":[{"item":"cup","qty":30,"note":null}]}]
 [{"k":4,"p":[{"item":"box","qty":5,"note":"big"}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q KeptJ checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{ask::T{k, p{item, qty, note}}}#)
 @@a
@@ -1820,11 +1888,15 @@ ask::T.all()->graphFetchChecked(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"orders\":[]}"},"value":{"id":2,"orders":[]}},"value":{"k":2,"p":[]}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[{\"id\":31,\"item\":\"cup\",\"qty\":30,\"maker\":{\"name\":\"Ikea\"},\"parts\":[{\"name\":\"lid\"}]}]}"},"value":{"id":3,"orders":[{"item":"cup","note":null,"qty":30}]}},"value":{"k":3,"p":[{"item":"cup","qty":30,"note":null}]}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\",\"orders\":[{\"id\":41,\"item\":\"box\",\"qty\":5,\"note\":\"big\"}]}"},"value":{"id":4,"orders":[{"item":"box","note":"big","qty":5}]}},"value":{"k":4,"p":[{"item":"box","qty":5,"note":"big"}]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q KeptJ first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{item, qty, note}}}#)->serialize(#{ask::T{k, p{item, qty, note}}}#)
 @@a
 [{"k":1,"p":[{"item":"pen","qty":2,"note":"red"}]}]
 [{"k":2,"p":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q KeptJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.item], ['k', 'v'])
 @@a
@@ -1832,6 +1904,8 @@ ask::T.all()->project([t|$t.k, t|$t.p.item], ['k', 'v'])
 [2, null]
 [3, cup]
 [4, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q KeptJ cols2 ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.item, t|$t.p.qty], ['k', 'v', 'w'])
 @@a
@@ -1839,14 +1913,20 @@ ask::T.all()->project([t|$t.k, t|$t.p.item, t|$t.p.qty], ['k', 'v', 'w'])
 [2, null, null]
 [3, cup, 30]
 [4, box, 5]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q KeptJ filter ask::RT
 ask::T.all()->filter(t|$t.p->exists(o|$o.item == 'pen'))->project([t|$t.k], ['k'])
 @@a
 [1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q KeptJ none ask::RT
 ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
 @@a
 [2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q KeptJ size ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
 @@a
@@ -1854,6 +1934,8 @@ ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@seed KeptT
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null
@@ -1968,6 +2050,8 @@ ask::T.all()->graphFetch(#{ask::T{k, p{item, maker{nm}}}}#)->serialize(#{ask::T{
 [{"k":2,"p":[]}]
 [{"k":3,"p":[{"item":"cup","maker":{"nm":"Ikea"}}]}]
 [{"k":4,"p":[{"item":"box","maker":null}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q DeepJ checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p{item, maker{nm}}}}#)->serialize(#{ask::T{k, p{item, maker{nm}}}}#)
 @@a
@@ -1975,11 +2059,15 @@ ask::T.all()->graphFetchChecked(#{ask::T{k, p{item, maker{nm}}}}#)->serialize(#{
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"orders\":[]}"},"value":{"id":2,"orders":[]}},"value":{"k":2,"p":[]}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[{\"id\":31,\"item\":\"cup\",\"qty\":30,\"maker\":{\"name\":\"Ikea\"},\"parts\":[{\"name\":\"lid\"}]}]}"},"value":{"id":3,"orders":[{"item":"cup","maker":{"name":"Ikea"}}]}},"value":{"k":3,"p":[{"item":"cup","maker":{"nm":"Ikea"}}]}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\",\"orders\":[{\"id\":41,\"item\":\"box\",\"qty\":5,\"note\":\"big\"}]}"},"value":{"id":4,"orders":[{"item":"box","maker":null}]}},"value":{"k":4,"p":[{"item":"box","maker":null}]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q DeepJ first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{item, maker{nm}}}}#)->serialize(#{ask::T{k, p{item, maker{nm}}}}#)
 @@a
 [{"k":1,"p":[{"item":"pen","maker":{"nm":"Bic"}},{"item":"ink","maker":null}]}]
 [{"k":2,"p":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q DeepJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.item], ['k', 'v'])
 @@a
@@ -1988,6 +2076,8 @@ ask::T.all()->project([t|$t.k, t|$t.p.item], ['k', 'v'])
 [2, null]
 [3, cup]
 [4, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q DeepJ colsDeep ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.maker.nm], ['k', 'v'])
 @@a
@@ -1996,14 +2086,20 @@ ask::T.all()->project([t|$t.k, t|$t.p.maker.nm], ['k', 'v'])
 [2, null]
 [3, Ikea]
 [4, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q DeepJ filter ask::RT
 ask::T.all()->filter(t|$t.p->exists(o|$o.item == 'pen'))->project([t|$t.k], ['k'])
 @@a
 [1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q DeepJ none ask::RT
 ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
 @@a
 [2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q DeepJ size ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
 @@a
@@ -2011,6 +2107,8 @@ ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@seed DeepT
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null
@@ -2127,6 +2225,8 @@ ask::T.all()->graphFetch(#{ask::T{k, p{item, parts{nm}}}}#)->serialize(#{ask::T{
 [{"k":2,"p":[]}]
 [{"k":3,"p":[{"item":"cup","parts":[{"nm":"lid"}]}]}]
 [{"k":4,"p":[{"item":"box","parts":[]}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q NestedJ checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p{item, parts{nm}}}}#)->serialize(#{ask::T{k, p{item, parts{nm}}}}#)
 @@a
@@ -2134,11 +2234,15 @@ ask::T.all()->graphFetchChecked(#{ask::T{k, p{item, parts{nm}}}}#)->serialize(#{
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"orders\":[]}"},"value":{"id":2,"orders":[]}},"value":{"k":2,"p":[]}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[{\"id\":31,\"item\":\"cup\",\"qty\":30,\"maker\":{\"name\":\"Ikea\"},\"parts\":[{\"name\":\"lid\"}]}]}"},"value":{"id":3,"orders":[{"item":"cup","parts":[{"name":"lid"}]}]}},"value":{"k":3,"p":[{"item":"cup","parts":[{"nm":"lid"}]}]}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\",\"orders\":[{\"id\":41,\"item\":\"box\",\"qty\":5,\"note\":\"big\"}]}"},"value":{"id":4,"orders":[{"item":"box","parts":[]}]}},"value":{"k":4,"p":[{"item":"box","parts":[]}]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q NestedJ first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{item, parts{nm}}}}#)->serialize(#{ask::T{k, p{item, parts{nm}}}}#)
 @@a
 [{"k":1,"p":[{"item":"pen","parts":[{"nm":"nib"},{"nm":"cap"}]},{"item":"ink","parts":[]}]}]
 [{"k":2,"p":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q NestedJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.item], ['k', 'v'])
 @@a
@@ -2147,6 +2251,8 @@ ask::T.all()->project([t|$t.k, t|$t.p.item], ['k', 'v'])
 [2, null]
 [3, cup]
 [4, box]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q NestedJ colsDeep ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.parts.nm], ['k', 'v'])
 @@a
@@ -2156,14 +2262,20 @@ ask::T.all()->project([t|$t.k, t|$t.p.parts.nm], ['k', 'v'])
 [2, null]
 [3, lid]
 [4, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q NestedJ filter ask::RT
 ask::T.all()->filter(t|$t.p->exists(o|$o.item == 'pen'))->project([t|$t.k], ['k'])
 @@a
 [1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q NestedJ none ask::RT
 ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
 @@a
 [2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q NestedJ size ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
 @@a
@@ -2171,6 +2283,8 @@ ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@seed NestedT
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null
@@ -2415,6 +2529,12 @@ ask::T.all()->project([t|$t.k, t|$t.p.nm], ['k', 'v'])
 [2, null]
 [3, Cy]
 [4, Di]
+@@on h2
+[1, null]
+[2, null]
+[3, "Cy"]
+[4, "Di"]
+@@wrong not what legend-pure answers
 @@q MadeMaybeJ cols2 ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.nm, t|$t.p.city], ['k', 'v', 'w'])
 @@a
@@ -2422,6 +2542,12 @@ ask::T.all()->project([t|$t.k, t|$t.p.nm, t|$t.p.city], ['k', 'v', 'w'])
 [2, null, null]
 [3, Cy, x]
 [4, Di, x]
+@@on h2
+[1, null, null]
+[2, null, null]
+[3, "Cy", "x"]
+[4, "Di", "x"]
+@@wrong not what legend-pure answers
 @@q MadeMaybeJ filter ask::RT
 ask::T.all()->filter(t|$t.p.nm == 'Cy')->project([t|$t.k], ['k'])
 @@a
@@ -2490,6 +2616,12 @@ ask::T.all()->project([t|$t.k, t|$t.p.nm], ['k', 'v'])
 [2, null]
 [3, Cy]
 [4, Di]
+@@on h2
+[1, null]
+[2, null]
+[3, "Cy"]
+[4, "Di"]
+@@wrong not what legend-pure answers
 @@q MadeMaybeT cols2 ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.nm, t|$t.p.city], ['k', 'v', 'w'])
 @@a
@@ -2497,6 +2629,12 @@ ask::T.all()->project([t|$t.k, t|$t.p.nm, t|$t.p.city], ['k', 'v', 'w'])
 [2, null, null]
 [3, Cy, x]
 [4, Di, x]
+@@on h2
+[1, null, null]
+[2, null, null]
+[3, "Cy", "x"]
+[4, "Di", "x"]
+@@wrong not what legend-pure answers
 @@q MadeMaybeT filter ask::RT
 ask::T.all()->filter(t|$t.p.nm == 'Cy')->project([t|$t.k], ['k'])
 @@a
@@ -3306,6 +3444,8 @@ ask::T.all()->graphFetch(#{ask::T{k, p{item, qty}}}#)->serialize(#{ask::T{k, p{i
 [{"k":2,"p":[]}]
 [{"k":3,"p":[{"item":"cup?","qty":30}]}]
 [{"k":4,"p":[{"item":"box?","qty":5}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q ChainListJ checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p{item, qty}}}#)->serialize(#{ask::T{k, p{item, qty}}}#)
 @@a
@@ -3313,11 +3453,15 @@ ask::T.all()->graphFetchChecked(#{ask::T{k, p{item, qty}}}#)->serialize(#{ask::T
 [{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"orders\":[]}"},"value":{"id":2,"orders":[]}},"value":{"id":2,"os":[]}},"value":{"k":2,"p":[]}}]
 [{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":\"Oslo\"},\"orders\":[{\"id\":31,\"item\":\"cup\",\"qty\":30,\"maker\":{\"name\":\"Ikea\"},\"parts\":[{\"name\":\"lid\"}]}]}"},"value":{"id":3,"orders":[{"item":"cup","qty":30}]}},"value":{"id":3,"os":[{"it":"cup?","n":30}]}},"value":{"k":3,"p":[{"item":"cup?","qty":30}]}}]
 [{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\",\"orders\":[{\"id\":41,\"item\":\"box\",\"qty\":5,\"note\":\"big\"}]}"},"value":{"id":4,"orders":[{"item":"box","qty":5}]}},"value":{"id":4,"os":[{"it":"box?","n":5}]}},"value":{"k":4,"p":[{"item":"box?","qty":5}]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q ChainListJ first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{item, qty}}}#)->serialize(#{ask::T{k, p{item, qty}}}#)
 @@a
 [{"k":1,"p":[{"item":"pen?","qty":2},{"item":"ink?","qty":1}]}]
 [{"k":2,"p":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q ChainListJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.item], ['k', 'v'])
 @@a
@@ -3326,6 +3470,8 @@ ask::T.all()->project([t|$t.k, t|$t.p.item], ['k', 'v'])
 [2, null]
 [3, cup?]
 [4, box?]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q ChainListJ cols2 ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.item, t|$t.p.qty], ['k', 'v', 'w'])
 @@a
@@ -3334,14 +3480,20 @@ ask::T.all()->project([t|$t.k, t|$t.p.item, t|$t.p.qty], ['k', 'v', 'w'])
 [2, null, null]
 [3, cup?, 30]
 [4, box?, 5]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q ChainListJ filter ask::RT
 ask::T.all()->filter(t|$t.p->exists(o|$o.item == 'pen?'))->project([t|$t.k], ['k'])
 @@a
 [1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q ChainListJ none ask::RT
 ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
 @@a
 [2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q ChainListJ size ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
 @@a
@@ -3349,6 +3501,8 @@ ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@seed ChainListT
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null

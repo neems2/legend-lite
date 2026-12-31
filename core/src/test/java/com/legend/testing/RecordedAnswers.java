@@ -26,17 +26,28 @@ import java.util.Objects;
  * ({@code @@seed <name>}: a table, then a row's cells, {@code |} between them), and queries
  * ({@code @@q <model> <name> <runtime>}, then the value of each date the query is given, {@code <parameter>=<date>})
  * each with its answer ({@code @@a}): its rows, a line each, sorted as text, or as they come ({@code @@a in order}).
- * {@code @@wrong <why>} after an answer says the answer recorded is known not to be the right one. The queries after
- * {@code @@from <file>} are asked of the models of that file.
+ * {@code @@wrong <why>} after an answer says the answer recorded is known not to be the right one.
+ * {@code @@on <lane>} after a query's answer is the answer of that lane's database, where it is not that one, and may
+ * have a {@code @@wrong} of its own. The queries after {@code @@from <file>} are asked of the models of that file.
  */
 public final class RecordedAnswers {
 
     private RecordedAnswers() {}
 
-    /** {@code from}: the file that has the model. {@code wrong}: why the answer is not the right one; null where it
-     *  is, or is a refusal. */
+    /** {@code wrong}: why the answer is not the right one; null where it is, is a refusal, or no one judged it. */
+    public record Answer(String text, @Nullable String wrong) {}
+
+    /** {@code from}: the file that has the model. {@code answer}, {@code wrong}: the platform's database's.
+     *  {@code lanes}: the answer of each lane whose database answers otherwise. */
     public record Asked(String file, String from, String model, String name, String runtime, Map<String, LocalDate> dates,
-            String query, String answer, boolean inOrder, @Nullable String wrong) {
+            String query, String answer, boolean inOrder, @Nullable String wrong, Map<String, Answer> lanes) {
+
+        /** The answer recorded for {@code lane}'s database; null names the platform's. */
+        public Answer on(@Nullable String lane) {
+            Answer own = lane == null ? null : lanes.get(lane);
+            return own != null ? own : new Answer(answer, wrong);
+        }
+
         @Override
         public String toString() {
             return file + ": " + model + "/" + name;
@@ -71,6 +82,7 @@ public final class RecordedAnswers {
         String[] head = null;
         String[] query = null;
         String text = null;
+        String lane = null;
         StringBuilder body = new StringBuilder();
         for (String line : lines) {
             if (!line.startsWith("@@")) {
@@ -86,12 +98,24 @@ public final class RecordedAnswers {
                         text = body.toString().trim();
                     }
                     case "from" -> from = head[1];
-                    case "a" -> asked.add(new Asked(file, from, Objects.requireNonNull(query)[1], query[2], query[3],
-                            dates(query), text, body.toString().trim(), head.length > 1, null));
+                    case "a" -> {
+                        asked.add(new Asked(file, from, Objects.requireNonNull(query)[1], query[2], query[3],
+                                dates(query), text, body.toString().trim(), head.length > 1, null, new LinkedHashMap<>()));
+                        lane = null;
+                    }
+                    case "on" -> {
+                        lane = head[1];
+                        asked.get(asked.size() - 1).lanes().put(lane, new Answer(body.toString().trim(), null));
+                    }
                     case "wrong" -> {
-                        Asked a = asked.remove(asked.size() - 1);
-                        asked.add(new Asked(a.file(), a.from(), a.model(), a.name(), a.runtime(), a.dates(), a.query(),
-                                a.answer(), a.inOrder(), String.join(" ", List.of(head).subList(1, head.length))));
+                        String why = String.join(" ", List.of(head).subList(1, head.length));
+                        Asked a = asked.get(asked.size() - 1);
+                        if (lane != null) {
+                            a.lanes().put(lane, new Answer(a.lanes().get(lane).text(), why));
+                        } else {
+                            asked.set(asked.size() - 1, new Asked(a.file(), a.from(), a.model(), a.name(), a.runtime(),
+                                    a.dates(), a.query(), a.answer(), a.inOrder(), why, a.lanes()));
+                        }
                     }
                     default -> throw new IllegalStateException(file + ": @@" + head[0]);
                 }

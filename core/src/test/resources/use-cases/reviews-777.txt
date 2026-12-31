@@ -19,15 +19,27 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q XJ g1 ask::RT
 ask::S.all()->groupBy([t|$t.last],[agg(t|$t.orders->map(x|$t.id)->sum(), y|$y->sum())],['l','v'])
 @@a
-!! DataError: the statement reading the data: payload was refused: Binder Error: aggregate function calls cannot be nested LINE 1: ...((t0.data ->> 'last') AS VARCHAR) AS l, SUM(coalesce((SELECT SUM(CAST((t0.data ->> 'id') AS BIGINT)) AS agg FROM ( SELECT... ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+!! DataError: the statement reading the data: payload was refused: Binder Error: aggregate function calls cannot be nested
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: SUM())
 @@q XJ g2 ask::RT
 ask::S.all()->groupBy([t|$t.orders->map(x|$t.id)->sum()],[agg(t|$t.id, y|$y->count())],['l','v'])
 @@a
-!! DataError: the statement reading the data: payload was refused: Binder Error: GROUP BY clause cannot contain aggregates! LINE 5: GROUP BY coalesce((SELECT SUM(CAST((t0.data ->> 'id') AS BIGINT)) AS agg FROM ( SELECT... ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+!! DataError: the statement reading the data: payload was refused: Binder Error: GROUP BY clause cannot contain aggregates!
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (aggregate functions are not allowed in the GROUP BY clause)
 @@q XJ g2b ask::RT
 ask::S.all()->groupBy([t|$t.orders->map(x|$t.id)->max()],[agg(t|$t.id, y|$y->count())],['l','v'])
 @@a
-!! DataError: the statement reading the data: payload was refused: Binder Error: GROUP BY clause cannot contain aggregates! LINE 5: GROUP BY (SELECT MAX(CAST((t0.data ->> 'id') AS BIGINT)) AS agg FROM ( SELECT... ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+!! DataError: the statement reading the data: payload was refused: Binder Error: GROUP BY clause cannot contain aggregates!
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (aggregate functions are not allowed in the GROUP BY clause)
 @@q XJ g3 ask::RT
 ask::T.all()->groupBy([t|$t.k],[agg(t|$t.lo.m->sum(), y|$y->sum())],['l','v'])
 @@a
@@ -51,7 +63,11 @@ ask::T.all()->filter(t|$t.lo.m->sum()>2)->groupBy([t|$t.k],[agg(t|$t.k, y|$y->co
 @@q XJ g4 ask::RT
 ask::S.all()->project(~[k:t|$t.id, v:t|$t.orders->map(x|$t.id)->sum()])->groupBy(~[v], ~[c:x|$x.k:y|$y->sum()])
 @@a
-!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important. LINE 3: SELECT CAST((t0.data ->> 'id') AS BIGINT) AS k, coalesce((SELECT SUM... ^^^^^^^
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[6, 1]
 @@q XJ g4b ask::RT
 ask::T.all()->project(~[k:t|$t.k, v:t|$t.lo.m->sum()])->groupBy(~[v], ~[c:x|$x.k:y|$y->sum()])
 @@a
@@ -63,7 +79,11 @@ ask::T.all()->project(~[k:t|$t.k, v:t|$t.lo.m->sum()])->groupBy(~[k], ~[c:x|$x.v
 @@q XJ g5 ask::RT
 ask::S.all()->groupBy([],[agg(t|$t.orders->map(x|$t.id)->sum(), y|$y->sum())],['v'])
 @@a
-!! DataError: the statement reading the data: payload was refused: Binder Error: aggregate function calls cannot be nested LINE 1: SELECT SUM(coalesce((SELECT SUM(CAST((t0.data ->> 'id') AS BIGINT)) AS agg FROM ( SELECT... ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+!! DataError: the statement reading the data: payload was refused: Binder Error: aggregate function calls cannot be nested
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: SUM())
 @@q XJ g6 ask::RT
 ask::T.all()->sortBy(t|$t.lo.m->sum())->project([t|$t.k],['k'])
 @@a
@@ -75,12 +95,16 @@ ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.qty>0)->map(o|$t.orders
 [1, pen]
 [2, null]
 [3, cup]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ r2 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->filter(z|$z.qty>1).item)],['k','v'])
 @@a
 [1, pen]
 [2, null]
 [3, cup]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ r3 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$t.orders.item)],['k','v'])
 @@a
@@ -88,6 +112,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$t.orders.item)],['k','v
 [1, pen]
 [2, null]
 [3, cup]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ r3b ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$t.orders.qty)],['k','v'])
 @@a
@@ -95,6 +121,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$t.orders.qty)],['k','v'
 [1, 2]
 [2, null]
 [3, 30]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ r3c ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$i+$t.orders.item->joinStrings(','))],['k','v'])
 @@a
@@ -102,6 +130,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$i+$t.orders.item->joinS
 [1, penpen,ink]
 [2, null]
 [3, cupcup]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ r4 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->filter(z|$z.qty>$o.qty)->size())],['k','v'])
 @@a
@@ -109,6 +139,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->filter(z|$z.qty>$o
 [1, 1]
 [2, null]
 [3, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ r5 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.qty * $t.orders.qty->sum())],['k','v'])
 @@a
@@ -116,6 +148,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.qty * $t.orders.qty->sum()
 [1, 6]
 [2, null]
 [3, 900]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ r5b ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.qty * $t.orders.qty->max()->toOne())],['k','v'])
 @@a
@@ -123,19 +157,25 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.qty * $t.orders.qty->max()
 [1, 4]
 [2, null]
 [3, 900]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ r6 ask::RT
 ask::S.all()->filter(s|$s.orders->exists(o|$o.qty == $s.orders.qty->max()))->project([t|$t.id],['k'])
 @@a
 [1]
 [3]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ r6b ask::RT
 ask::S.all()->filter(s|$s.orders->exists(o|$s.orders->exists(p|$p.qty>$o.qty)))->project([t|$t.id],['k'])
 @@a
 [1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ r7 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->filter(o|$o.qty == $t.orders.qty->max()).item],['k','v'])
 @@a
-!! IllegalStateException: resolver bug: row-read rewrite hit TypedSubQuery, outside the normalizer's emission vocabulary
+!!! IllegalStateException: resolver bug: row-read rewrite hit TypedSubQuery, outside the normalizer's emission vocabulary
 @@q XJ r8 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|if($t.orders->size()>1,|$o.item,|'x'))],['k','v'])
 @@a
@@ -143,6 +183,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|if($t.orders->size()>1,|$o.it
 [1, pen]
 [2, null]
 [3, x]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ r9 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item->in($t.orders.item))],['k','v'])
 @@a
@@ -150,6 +192,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item->in($t.orders.item))]
 [1, true]
 [2, null]
 [3, true]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ r9b ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.item->contains($o.item))],['k','v'])
 @@a
@@ -157,6 +201,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.item->contains($o.i
 [1, true]
 [2, null]
 [3, true]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ r9c ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->isEmpty())],['k','v'])
 @@a
@@ -164,6 +210,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->isEmpty())],['k','
 [1, false]
 [2, null]
 [3, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ r10 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->sortBy(z|$z.qty)->first().item)],['k','v'])
 @@a
@@ -179,6 +227,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->map(z|$z.qty*$o.qt
 [1, 6]
 [2, null]
 [3, 900]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ r12 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.item->distinct()->size())],['k','v'])
 @@a
@@ -186,16 +236,22 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.item->distinct()->s
 [1, 2]
 [2, null]
 [3, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ r13 ask::RT
 ask::S.all()->map(s|$s.orders->map(o|$o.qty + $s.orders.qty->sum()))
 @@a
 [4]
 [5]
 [60]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ r14 ask::RT
 ask::S.all()->filter(s|$s.orders->map(o|$s.orders.item)->contains('pen'))->project([t|$t.id],['k'])
 @@a
 [1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ r15 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.item)->joinStrings(',')],['k','v'])
 @@a
@@ -203,14 +259,22 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.item)->joinStrings(
 [1, pen,pen]
 [2, ]
 [3, cup]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ r16 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.item)->size()],['k','v'])
 @@a
-!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important. LINE 11: SELECT CAST((t0.data ->> 'id') AS BIGINT) AS k, (SELECT COUNT(CAST((t4... ^^^^^^^
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[1, 3]
 @@q XJ r17 ask::RT
 ask::S.all()->filter(s|$s.orders.item->exists(i|$i == 'pen' && $s.orders.item->exists(j|$j=='ink')))->project([t|$t.id],['k'])
 @@a
 [1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ loa ask::RT
 ask::T.all()->project([t|$t.k,t|$t.lo.all],['k','v'])
 @@a
@@ -253,12 +317,16 @@ ask::T.all()->project([t|$t.k,t|$t.l3.all],['k','v'])
 [1, [pen, ink, pen, ink]]
 [2, []]
 [3, [cup]]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@q XJ l3b ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l3.item,t|$t.l3.all,t|$t.l3.m],['k','i','a','m'])
 @@a
 [1, [pen, ink], [pen, ink, pen, ink], [2, 2]]
 [2, [], [], []]
 [3, [cup], [cup], [1]]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@q XJ l3f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l3{item,all,m}}}#)->serialize(#{ask::T{k,l3{item,all,m}}}#)
 @@a
@@ -293,12 +361,16 @@ ask::T.all()->project([t|$t.k,t|$t.l6.all],['k','v'])
 [1, [11, 12, 11, 12]]
 [2, []]
 [3, [31]]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@q XJ l6b ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l6.item,t|$t.l6.all,t|$t.l6.m],['k','i','a','m'])
 @@a
 [1, [pen, ink], [11, 12, 11, 12], [1, 1]]
 [2, [], [], []]
 [3, [cup], [31], [1]]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@q XJ l6f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l6{item,all,m}}}#)->serialize(#{ask::T{k,l6{item,all,m}}}#)
 @@a
@@ -393,42 +465,56 @@ ask::T.all()->project([t|$t.k,t|$t.l6.item->size()],['k','v'])
 [1, 2]
 [2, 0]
 [3, 1]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@q XJ l6item1 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l6.item->joinStrings(',')],['k','v'])
 @@a
 [1, pen,ink]
 [2, ]
 [3, cup]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 @@q XJ l6m0 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l6.m->sum()],['k','v'])
 @@a
 [1, 2]
 [2, 0]
 [3, 1]
+@@on h2
+!! DialectCapability: LIST_SUM reached a dialect without a list encoding
 @@q XJ l6m1 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l6.m->max()],['k','v'])
 @@a
 [1, 1]
 [2, null]
 [3, 1]
+@@on h2
+!! DialectCapability: LIST_MAX reached a dialect without a list encoding
 @@q XJ l6all0 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l6.all->size()],['k','v'])
 @@a
 [1, 4]
 [2, 0]
 [3, 1]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@q XJ l6all1 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l6.all->joinStrings(',')],['k','v'])
 @@a
 [1, 11,12,11,12]
 [2, ]
 [3, 31]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 @@q XJ l6all2 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l6.all->contains('11')],['k','v'])
 @@a
 [1, true]
 [2, false]
 [3, false]
+@@on h2
+!! DialectCapability: collection membership reached a dialect without a list encoding [collection: Call LIST_FLATTEN]
 @@q XJ l4item0 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l4.item->size()],['k','v'])
 @@a
@@ -464,6 +550,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$t.orders.qty)->size()],
 [1, 2]
 [2, 0]
 [3, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ y2 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.qty>0).item->map(i|$t.orders.qty)->size()],['k','v'])
 @@a
@@ -471,30 +559,44 @@ ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.qty>0).item->map(i|$t.o
 [1, 2]
 [2, 0]
 [3, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ y3 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$t.orders->filter(z|$z.qty>1).qty)->sum()],['k','v'])
 @@a
 [1, 4]
 [2, 0]
 [3, 30]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ y4 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$i+'x')->size()],['k','v'])
 @@a
 [1, 2]
 [2, 0]
 [3, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ y5 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.qty>0)->map(o|$t.orders.qty)->sum()],['k','v'])
 @@a
-!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important. LINE 11: SELECT CAST((t0.data ->> 'id') AS BIGINT) AS k, coalesce((SELECT SUM... ^^^^^^^
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[1, 33]
 @@q XJ ex ask::RT
 ask::T.all()->filter(t|$t.l6->exists(e|$e.item=='pen' && $e.all->contains('12')))->project([t|$t.k],['k'])
 @@a
 [1]
+@@on h2
+!! DialectCapability: collection exists reached a dialect without a list-predicate encoding
 @@q XJ fl ask::RT
 ask::T.all()->filter(t|$t.l6.all->size()==4)->project([t|$t.k],['k'])
 @@a
 [1]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@model XJ_2
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
@@ -632,10 +734,16 @@ ask::S.all()->project([t|$t.id,t|$t.orders.maker->map(m|$t.orders.item)],['k','v
 [1, pen]
 [2, null]
 [3, cup]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ_2 x2 ask::RT
 ask::S.all()->project([t|$t.id,t|$t.orders.maker->map(m|$t.orders.item)->size()],['k','v'])
 @@a
-!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important. LINE 11: SELECT CAST((t0.data ->> 'id') AS BIGINT) AS k, (SELECT COUNT(CAST((t4... ^^^^^^^
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[1, 3]
 @@q XJ_2 x3 ask::RT
 ask::S.all()->project([t|$t.id,t|$t.orders->map(o|$t.orders.maker.name)],['k','v'])
 @@a
@@ -643,6 +751,8 @@ ask::S.all()->project([t|$t.id,t|$t.orders->map(o|$t.orders.maker.name)],['k','v
 [1, Pel]
 [2, null]
 [3, Ikea]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ_2 p6 ask::RT
 ask::S.all()->project([t|$t.id,t|$t.orders.maker->map(m|$m.name+$t.orders.item->toOne())],['k','v'])
 @@a
@@ -650,6 +760,8 @@ ask::S.all()->project([t|$t.id,t|$t.orders.maker->map(m|$m.name+$t.orders.item->
 [1, Pelink]
 [2, null]
 [3, Ikeacup]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model XJ_3
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
@@ -673,42 +785,58 @@ ask::T.all()->project([t|$t.k,t|$t.l.item->size()],['k','v'])
 [1, 2]
 [2, 0]
 [3, 1]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@q XJ_3 a1 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l.item->joinStrings(',')],['k','v'])
 @@a
 [1, pen,ink]
 [2, ]
 [3, cup]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 @@q XJ_3 a2 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l.item->isEmpty()],['k','v'])
 @@a
 [1, false]
 [2, true]
 [3, false]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@q XJ_3 a3 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l.item->contains('pen')],['k','v'])
 @@a
 [1, true]
 [2, false]
 [3, false]
+@@on h2
+!! DialectCapability: collection membership reached a dialect without a list encoding [collection: Call LIST_TRANSFORM]
 @@q XJ_3 a4 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l.item->distinct()->size()],['k','v'])
 @@a
 [1, 2]
 [2, 0]
 [3, 1]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@q XJ_3 f1 ask::RT
 ask::T.all()->filter(t|$t.l.item->size()==2)->project([t|$t.k],['k'])
 @@a
 [1]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@q XJ_3 f2 ask::RT
 ask::T.all()->filter(t|$t.l->exists(e|$e.item=='pen'))->project([t|$t.k],['k'])
 @@a
 [1]
+@@on h2
+!! DialectCapability: collection exists reached a dialect without a list-predicate encoding
 @@q XJ_3 f3 ask::RT
 ask::T.all()->filter(t|$t.l.item->contains('pen'))->project([t|$t.k],['k'])
 @@a
 [1]
+@@on h2
+!! DialectCapability: collection membership reached a dialect without a list encoding [collection: Call LIST_TRANSFORM]
 @@q XJ_3 s1 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l->size()],['k','v'])
 @@a
@@ -719,6 +847,8 @@ ask::T.all()->project([t|$t.k,t|$t.l.item],['k','v'])
 [1, [pen, ink]]
 [2, []]
 [3, [cup]]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@q XJ_3 fe ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{item}}}#)->serialize(#{ask::T{k,l{item}}}#)
 @@a
@@ -755,15 +885,33 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q XT g1 ask::RT
 ask::S.all()->groupBy([t|$t.last],[agg(t|$t.orders->map(x|$t.id)->sum(), y|$y->sum())],['l','v'])
 @@a
-!! DataError: Binder Error: aggregate function calls cannot be nested LINE 1: SELECT t0.LA AS l, SUM((SELECT SUM(t0.ID) AS agg FROM ORD AS t1 WHERE t0.ID = t1.PID))... ^^^^^^^^^^
+!! DataError: Binder Error: aggregate function calls cannot be nested
+@@on h2
+[Fox, 3]
+[Lee, 2]
+[Ray, null]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: SUM())
 @@q XT g2 ask::RT
 ask::S.all()->groupBy([t|$t.orders->map(x|$t.id)->sum()],[agg(t|$t.id, y|$y->count())],['l','v'])
 @@a
-!! DataError: Binder Error: GROUP BY clause cannot contain aggregates! LINE 3: GROUP BY (SELECT SUM(t0.ID) AS agg FROM ORD AS t1 WHERE t0.ID = t1.PID) ^^^^^^^^^^
+!! DataError: Binder Error: GROUP BY clause cannot contain aggregates!
+@@on h2
+[2, 1]
+[3, 1]
+[null, 1]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (aggregate functions are not allowed in the GROUP BY clause)
 @@q XT g2b ask::RT
 ask::S.all()->groupBy([t|$t.orders->map(x|$t.id)->max()],[agg(t|$t.id, y|$y->count())],['l','v'])
 @@a
-!! DataError: Binder Error: GROUP BY clause cannot contain aggregates! LINE 3: GROUP BY (SELECT MAX(t0.ID) AS agg FROM ORD AS t1 WHERE t0.ID = t1.PID) ^^^^^^^^^^
+!! DataError: Binder Error: GROUP BY clause cannot contain aggregates!
+@@on h2
+[1, 1]
+[3, 1]
+[null, 1]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (aggregate functions are not allowed in the GROUP BY clause)
 @@q XT g3 ask::RT
 ask::T.all()->groupBy([t|$t.k],[agg(t|$t.lo.m->sum(), y|$y->sum())],['l','v'])
 @@a
@@ -787,7 +935,13 @@ ask::T.all()->filter(t|$t.lo.m->sum()>2)->groupBy([t|$t.k],[agg(t|$t.k, y|$y->co
 @@q XT g4 ask::RT
 ask::S.all()->project(~[k:t|$t.id, v:t|$t.orders->map(x|$t.id)->sum()])->groupBy(~[v], ~[c:x|$x.k:y|$y->sum()])
 @@a
-!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important. LINE 3: SELECT t0.ID AS k, (SELECT SUM(t0.ID) AS agg FROM ORD AS t1 WHERE... ^^^^^
+!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important.
+@@on h2
+[2, 1]
+[3, 3]
+[null, 2]
+@@on sqlite
+[6, 1]
 @@q XT g4b ask::RT
 ask::T.all()->project(~[k:t|$t.k, v:t|$t.lo.m->sum()])->groupBy(~[v], ~[c:x|$x.k:y|$y->sum()])
 @@a
@@ -799,7 +953,11 @@ ask::T.all()->project(~[k:t|$t.k, v:t|$t.lo.m->sum()])->groupBy(~[k], ~[c:x|$x.v
 @@q XT g5 ask::RT
 ask::S.all()->groupBy([],[agg(t|$t.orders->map(x|$t.id)->sum(), y|$y->sum())],['v'])
 @@a
-!! DataError: Binder Error: aggregate function calls cannot be nested LINE 1: SELECT SUM((SELECT SUM(t0.ID) AS agg FROM ORD AS t1 WHERE t0.ID = t1.PID))... ^^^^^^^^^^
+!! DataError: Binder Error: aggregate function calls cannot be nested
+@@on h2
+[5]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: SUM())
 @@q XT g6 ask::RT
 ask::T.all()->sortBy(t|$t.lo.m->sum())->project([t|$t.k],['k'])
 @@a
@@ -871,7 +1029,7 @@ ask::S.all()->filter(s|$s.orders->exists(o|$s.orders->exists(p|$p.qty>$o.qty)))-
 @@q XT r7 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->filter(o|$o.qty == $t.orders.qty->max()).item],['k','v'])
 @@a
-!! IllegalStateException: resolver bug: row-read rewrite hit TypedSubQuery, outside the normalizer's emission vocabulary
+!!! IllegalStateException: resolver bug: row-read rewrite hit TypedSubQuery, outside the normalizer's emission vocabulary
 @@q XT r8 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|if($t.orders->size()>1,|$o.item,|'x'))],['k','v'])
 @@a
@@ -935,11 +1093,25 @@ ask::S.all()->filter(s|$s.orders->map(o|$s.orders.item)->contains('pen'))->proje
 @@q XT r15 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.item)->joinStrings(',')],['k','v'])
 @@a
-!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important. LINE 1: SELECT t0.ID AS k, (SELECT STRING_AGG(t1.ITEM, ',') AS agg FROM... ^^^^^
+!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important.
+@@on h2
+[1, ink,ink]
+[1, pen,pen]
+[2, null]
+[3, cup]
+@@on sqlite
+[1, ink,pen,cup]
 @@q XT r16 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.item)->size()],['k','v'])
 @@a
-!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important. LINE 1: SELECT t0.ID AS k, (SELECT COUNT(t1.ITEM) FROM ORD AS t2 WHERE... ^^^^^
+!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important.
+@@on h2
+[1, 2]
+[1, 2]
+[2, 0]
+[3, 1]
+@@on sqlite
+[1, 3]
 @@q XT r17 ask::RT
 ask::S.all()->filter(s|$s.orders.item->exists(i|$i == 'pen' && $s.orders.item->exists(j|$j=='ink')))->project([t|$t.id],['k'])
 @@a
@@ -1197,7 +1369,14 @@ ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$i+'x')->size()],['k','v
 @@q XT y5 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.qty>0)->map(o|$t.orders.qty)->sum()],['k','v'])
 @@a
-!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important. LINE 1: SELECT t0.ID AS k, (SELECT SUM(t1.QTY) AS agg FROM ORD AS t2 WHERE... ^^^^^
+!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important.
+@@on h2
+[1, 2]
+[1, 4]
+[2, null]
+[3, 30]
+@@on sqlite
+[1, 33]
 @@q XT ex ask::RT
 ask::T.all()->filter(t|$t.l6->exists(e|$e.item=='pen' && $e.all->contains('12')))->project([t|$t.k],['k'])
 @@a
@@ -1362,7 +1541,14 @@ ask::S.all()->project([t|$t.id,t|$t.orders.maker->map(m|$t.orders.item)],['k','v
 @@q XT_2 x2 ask::RT
 ask::S.all()->project([t|$t.id,t|$t.orders.maker->map(m|$t.orders.item)->size()],['k','v'])
 @@a
-!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important. LINE 1: SELECT t0.ID AS k, (SELECT COUNT(t1.ITEM) FROM ORD AS t2 JOIN MK... ^^^^^
+!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important.
+@@on h2
+[1, 2]
+[1, 2]
+[2, 0]
+[3, 1]
+@@on sqlite
+[1, 3]
 @@q XT_2 x3 ask::RT
 ask::S.all()->project([t|$t.id,t|$t.orders->map(o|$t.orders.maker.name)],['k','v'])
 @@a
@@ -1401,6 +1587,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders.item->size()],['k','v'])
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ q01 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)->size()],['k','v'])
 @@a
@@ -1408,6 +1596,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)->size()],['k','v'])
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ q02 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item+'x')->size()],['k','v'])
 @@a
@@ -1415,6 +1605,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item+'x')->size()],['k','v
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ q03 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.maker->size()],['k','v'])
 @@a
@@ -1422,6 +1614,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders.maker->size()],['k','v'])
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ q04 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|'x')->size()],['k','v'])
 @@a
@@ -1429,6 +1623,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|'x')->size()],['k','v']
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ q05 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|$m.name)->size()],['k','v'])
 @@a
@@ -1436,6 +1632,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|$m.name)->size()],['k',
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ q06 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker->map(m|'x'))->size()],['k','v'])
 @@a
@@ -1443,6 +1641,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker->map(m|'x'))->size()
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ q07 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker->toOne().name)->size()],['k','v'])
 @@a
@@ -1450,6 +1650,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker->toOne().name)->size
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ q08 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker.name->toOne())->size()],['k','v'])
 @@a
@@ -1457,6 +1659,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker.name->toOne())->size
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ q09 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.firm->map(f|'x')->size()],['k','v'])
 @@a
@@ -1474,11 +1678,22 @@ ask::S.all()->project([t|$t.id, t|$t.firm->map(f|$f.name)->size()],['k','v'])
 @@q YJ q11 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.firm->map(f|$t.first)->size()],['k','v'])
 @@a
-!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important. LINE 3: SELECT CAST((t0.data ->> 'id') AS BIGINT) AS k, (SELECT COUNT(CAST((t0... ^^^^^^^
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important.
+@@on h2
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 0]
+@@on sqlite
+[1, 4]
 @@q YJ q12 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|$t.first)->size()],['k','v'])
 @@a
-!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important. LINE 9: SELECT CAST((t0.data ->> 'id') AS BIGINT) AS k, (SELECT COUNT(CAST((t0... ^^^^^^^
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[1, 4]
 @@q YJ q13 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|$t.first)->joinStrings(',')],['k','v'])
 @@a
@@ -1486,14 +1701,24 @@ ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|$t.first)->joinStrings(
 [2, ]
 [3, Cy]
 [4, Di]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ q14 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|$t.age)->sum()],['k','v'])
 @@a
-!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important. LINE 9: SELECT CAST((t0.data ->> 'id') AS BIGINT) AS k, coalesce((SELECT SUM... ^^^^^^^
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[1, 42]
 @@q YJ q15 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.age)->size()],['k','v'])
 @@a
-!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important. LINE 3: SELECT CAST((t0.data ->> 'id') AS BIGINT) AS k, (SELECT COUNT(CAST((t0... ^^^^^^^
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[1, 2]
 @@q YJ q16 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.first)->distinct()->size()],['k','v'])
 @@a
@@ -1501,6 +1726,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.first)->distinct()->size()
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ q17 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.first)->distinct()->joinStrings(',')],['k','v'])
 @@a
@@ -1508,6 +1735,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.first)->distinct()->joinSt
 [2, ]
 [3, Cy]
 [4, Di]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 @@q YJ q18 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->sortBy(o|$o.qty)->map(o|$t.first+$o.item)->joinStrings(',')],['k','v'])
 @@a
@@ -1515,10 +1744,16 @@ ask::S.all()->project([t|$t.id, t|$t.orders->sortBy(o|$o.qty)->map(o|$t.first+$o
 [2, ]
 [3, Cycup]
 [4, Dimug]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ q19 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.age)->average()],['k','v'])
 @@a
-!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important. LINE 3: SELECT CAST((t0.data ->> 'id') AS BIGINT) AS k, (SELECT AVG(1.0 * CAST... ^^^^^^^
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[1, 21.0]
 @@q YJ q20 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->size())->sum()],['k','v'])
 @@a
@@ -1526,10 +1761,16 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->size())->sum()],['
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ q21 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->limit(1)->map(o|$t.id)->sum()],['k','v'])
 @@a
-!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important. LINE 3: SELECT CAST((t0.data ->> 'id') AS BIGINT) AS k, coalesce((SELECT SUM... ^^^^^^^
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[1, 10]
 @@q YJ q22 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->filter(z|$z.qty>$o.qty)->size())->max()],['k','v'])
 @@a
@@ -1537,10 +1778,16 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->filter(z|$z.qty>$o
 [2, null]
 [3, 0]
 [4, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ q23 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.maker.name=='Bic')->map(o|$t.id)->sum()],['k','v'])
 @@a
-!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important. LINE 9: SELECT CAST((t0.data ->> 'id') AS BIGINT) AS k, coalesce((SELECT SUM... ^^^^^^^
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[1, 10]
 @@q YJ q24 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.item->concatenate($t.first)->size()],['k','v'])
 @@a
@@ -1548,21 +1795,37 @@ ask::S.all()->project([t|$t.id, t|$t.orders.item->concatenate($t.first)->size()]
 [2, 1]
 [3, 2]
 [4, 2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ w1 ask::RT
 ask::S.all()->filter(t|$t.orders->map(o|$o.item)->size()==2)->project([t|$t.id],['k'])
 @@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ w2 ask::RT
 ask::S.all()->filter(t|$t.orders->map(o|$t.age)->sum()>30)->project([t|$t.id],['k'])
 @@a
-!! DataError: the statement reading the data: payload was refused: Binder Error: WHERE clause cannot contain aggregates! LINE 7: WHERE coalesce((SELECT SUM(CAST((t0.data ->> 'age') AS BIGINT)) AS agg FROM ( SELECT... ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+!! DataError: the statement reading the data: payload was refused: Binder Error: WHERE clause cannot contain aggregates!
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: SUM())
 @@q YJ w3 ask::RT
 ask::S.all()->groupBy([t|$t.orders->map(o|$t.age)->sum()],[agg(t|$t.orders->map(o|$t.age)->sum(),y|$y->sum())],['a','b'])
 @@a
-!! DataError: the statement reading the data: payload was refused: Binder Error: GROUP BY clause cannot contain aggregates! LINE 13: GROUP BY coalesce((SELECT SUM(CAST((t0.data ->> 'age') AS BIGINT)) AS agg FROM __let0... ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+!! DataError: the statement reading the data: payload was refused: Binder Error: GROUP BY clause cannot contain aggregates!
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (aggregate functions are not allowed in the GROUP BY clause)
 @@q YJ w4 ask::RT
 ask::S.all()->groupBy([t|$t.firm.city],[agg(t|$t.orders->map(o|$t.firm.city)->size(),y|$y->sum())],['a','b'])
 @@a
-!! DataError: the statement reading the data: payload was refused: Binder Error: aggregate function calls cannot be nested LINE 1: ... CAST((t2.data ->> 'city') AS VARCHAR) AS a, SUM((SELECT COUNT(CAST((t2.data ->> 'city') AS VARCHAR)) FROM ( SELECT... ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+!! DataError: the statement reading the data: payload was refused: Binder Error: aggregate function calls cannot be nested
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: COUNT())
 @@q YJ a1b ask::RT
 ask::T.all()->project([t|$t.k,t|$t.a1.item,t|$t.a1.m],['k','i','m'])
 @@a
@@ -1788,23 +2051,58 @@ ask::S.all()->project([t|$t.id, t|$t.firm->map(f|$f.name)->size()],['k','v'])
 @@q YT q11 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.firm->map(f|$t.first)->size()],['k','v'])
 @@a
-!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important. LINE 1: SELECT t0.ID AS k, (SELECT COUNT(t0.FI) FROM FI AS t1 WHERE t0... ^^^^^
+!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important.
+@@on h2
+[1, 1]
+[2, 0]
+[3, 1]
+[4, 0]
+@@on sqlite
+[1, 4]
 @@q YT q12 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|$t.first)->size()],['k','v'])
 @@a
-!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important. LINE 1: SELECT t0.ID AS k, (SELECT COUNT(t0.FI) FROM ORD AS t1 JOIN MK... ^^^^^
+!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important.
+@@on h2
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+@@on sqlite
+[1, 4]
 @@q YT q13 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|$t.first)->joinStrings(',')],['k','v'])
 @@a
-!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important. LINE 1: SELECT t0.ID AS k, (SELECT STRING_AGG(t0.FI, ',') AS agg FROM ORD... ^^^^^
+!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important.
+@@on h2
+[1, Ann,Ann]
+[2, null]
+[3, Cy]
+[4, Di]
+@@on sqlite
+[1, Ann,Bob,Cy,Di]
 @@q YT q14 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|$t.age)->sum()],['k','v'])
 @@a
-!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important. LINE 1: SELECT t0.ID AS k, (SELECT SUM(t0.AGE) AS agg FROM ORD AS t1 JOIN... ^^^^^
+!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important.
+@@on h2
+[1, 60]
+[2, null]
+[3, 12]
+[4, null]
+@@on sqlite
+[1, 42]
 @@q YT q15 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.age)->size()],['k','v'])
 @@a
-!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important. LINE 1: SELECT t0.ID AS k, (SELECT COUNT(t0.AGE) FROM ORD AS t1 WHERE t0... ^^^^^
+!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important.
+@@on h2
+[1, 3]
+[2, 0]
+[3, 1]
+[4, 0]
+@@on sqlite
+[1, 2]
 @@q YT q16 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.first)->distinct()->size()],['k','v'])
 @@a
@@ -1812,6 +2110,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.first)->distinct()->size()
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
 @@q YT q17 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.first)->distinct()->joinStrings(',')],['k','v'])
 @@a
@@ -1819,6 +2119,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.first)->distinct()->joinSt
 [2, null]
 [3, Cy]
 [4, Di]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
 @@q YT q18 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->sortBy(o|$o.qty)->map(o|$t.first+$o.item)->joinStrings(',')],['k','v'])
 @@a
@@ -1829,7 +2131,14 @@ ask::S.all()->project([t|$t.id, t|$t.orders->sortBy(o|$o.qty)->map(o|$t.first+$o
 @@q YT q19 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.age)->average()],['k','v'])
 @@a
-!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important. LINE 1: SELECT t0.ID AS k, (SELECT AVG(1.0 * t0.AGE) AS agg FROM ORD AS... ^^^^^
+!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important.
+@@on h2
+[1, 30.0]
+[2, null]
+[3, 12.0]
+[4, null]
+@@on sqlite
+[1, 21.0]
 @@q YT q20 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->size())->sum()],['k','v'])
 @@a
@@ -1837,10 +2146,16 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->size())->sum()],['
 [2, null]
 [3, 1]
 [4, 4]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
 @@q YT q21 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->limit(1)->map(o|$t.id)->sum()],['k','v'])
 @@a
-!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important. LINE 1: SELECT t0.ID AS k, (SELECT SUM(t0.ID) AS agg FROM ( SELECT * FROM... ^^^^^
+!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important.
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@on sqlite
+[1, 10]
 @@q YT q22 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->filter(z|$z.qty>$o.qty)->size())->max()],['k','v'])
 @@a
@@ -1848,10 +2163,19 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->filter(z|$z.qty>$o
 [2, null]
 [3, 0]
 [4, 1]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
 @@q YT q23 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.maker.name=='Bic')->map(o|$t.id)->sum()],['k','v'])
 @@a
-!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important. LINE 1: SELECT t0.ID AS k, (SELECT SUM(t0.ID) AS agg FROM ORD AS t1 LEFT... ^^^^^
+!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important.
+@@on h2
+[1, 1]
+[2, null]
+[3, null]
+[4, 4]
+@@on sqlite
+[1, 10]
 @@q YT q24 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.item->concatenate($t.first)->size()],['k','v'])
 @@a
@@ -1865,15 +2189,31 @@ ask::S.all()->filter(t|$t.orders->map(o|$o.item)->size()==2)->project([t|$t.id],
 @@q YT w2 ask::RT
 ask::S.all()->filter(t|$t.orders->map(o|$t.age)->sum()>30)->project([t|$t.id],['k'])
 @@a
-!! DataError: Binder Error: WHERE clause cannot contain aggregates! LINE 3: WHERE (SELECT SUM(t0.AGE) AS agg FROM ORD AS t1 WHERE t0.ID = t1.PID)... ^^^^^^^^^^^
+!! DataError: Binder Error: WHERE clause cannot contain aggregates!
+@@on h2
+[1]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: SUM())
 @@q YT w3 ask::RT
 ask::S.all()->groupBy([t|$t.orders->map(o|$t.age)->sum()],[agg(t|$t.orders->map(o|$t.age)->sum(),y|$y->sum())],['a','b'])
 @@a
-!! DataError: Binder Error: GROUP BY clause cannot contain aggregates! LINE 3: GROUP BY (SELECT SUM(t0.AGE) AS agg FROM ORD AS t1 WHERE t0.ID = t1.PID) ^^^^^^^^^^^
+!! DataError: Binder Error: GROUP BY clause cannot contain aggregates!
+@@on h2
+[12, 12]
+[90, 90]
+[null, null]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (aggregate functions are not allowed in the GROUP BY clause)
 @@q YT w4 ask::RT
 ask::S.all()->groupBy([t|$t.firm.city],[agg(t|$t.orders->map(o|$t.firm.city)->size(),y|$y->sum())],['a','b'])
 @@a
-!! DataError: Binder Error: aggregate function calls cannot be nested LINE 1: SELECT t1.CITY AS a, SUM((SELECT COUNT(t1.CITY) FROM ORD AS t2 WHERE t0.ID = t2.PID)) AS b ^^^^^^^^^^^^^^
+!! DataError: Binder Error: aggregate function calls cannot be nested
+@@on h2
+[Oslo, 1]
+[Rome, 3]
+[null, 0]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: COUNT())
 @@q YT a1b ask::RT
 ask::T.all()->project([t|$t.k,t|$t.a1.item,t|$t.a1.m],['k','i','m'])
 @@a
@@ -2006,6 +2346,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)->size()],['k','v'])
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ_2 a2 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)->joinStrings(',')],['k','v'])
 @@a
@@ -2013,6 +2355,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)->joinStrings(',')],[
 [2, ]
 [3, cup]
 [4, mug]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ_2 a3 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)],['k','v'])
 @@a
@@ -2022,6 +2366,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)],['k','v'])
 [2, null]
 [3, cup]
 [4, mug]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ_2 a4 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item->toUpper())->size()],['k','v'])
 @@a
@@ -2029,6 +2375,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item->toUpper())->size()],
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ_2 a5 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)->count()],['k','v'])
 @@a
@@ -2036,6 +2384,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)->count()],['k','v'])
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ_2 a6 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)->isEmpty()],['k','v'])
 @@a
@@ -2043,6 +2393,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)->isEmpty()],['k','v'
 [2, true]
 [3, false]
 [4, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ_2 b ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker.name->toOne())],['k','v'])
 @@a
@@ -2052,6 +2404,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker.name->toOne())],['k'
 [2, null]
 [3, Ikea]
 [4, Bic]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ_2 b2 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker.name->toOne())->joinStrings(',')],['k','v'])
 @@a
@@ -2059,6 +2413,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker.name->toOne())->join
 [2, ]
 [3, Ikea]
 [4, Bic]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ_2 b3 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker.name->toOne())->size()],['k','v'])
 @@a
@@ -2066,6 +2422,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker.name->toOne())->size
 [2, 0]
 [3, 1]
 [4, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ_2 b4 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.maker->isEmpty())->map(o|$o.maker.name->toOne())->size()],['k','v'])
 @@a
@@ -2073,16 +2431,24 @@ ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.maker->isEmpty())->map(
 [2, 0]
 [3, 0]
 [4, 0]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ_2 c ask::RT
 ask::S.all()->filter(t|$t.orders->map(o|$o.item)->size()==2)->project([t|$t.id],['k'])
 @@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ_2 c0 ask::RT
 ask::S.all()->filter(t|$t.orders.item->size()==2)->project([t|$t.id],['k'])
 @@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ_2 d ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.qty/0)->size()],['k','v'])
 @@a
 !! DataError: Division by zero
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ_2 e ask::RT
 ask::T.all()->project([t|$t.k,t|$t.a1.item->size(),t|$t.a1.item->joinStrings(',')],['k','s','j'])
 @@a
@@ -2378,11 +2744,19 @@ ask::T.all()->filter(t|$t.b9.m->sum()>3)->groupBy([t|$t.b9.m->max()],[agg(t|$t.b
 @@q YJ_3 pp ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(z|$t.orders.qty)->sum()],['k','v'])
 @@a
-!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important. LINE 11: SELECT CAST((t0.data ->> 'id') AS BIGINT) AS k, coalesce((SELECT SUM... ^^^^^^^
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[1, 46]
 @@q YJ_3 pq ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(z|$t.orders.qty)->size()],['k','v'])
 @@a
-!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important. LINE 11: SELECT CAST((t0.data ->> 'id') AS BIGINT) AS k, (SELECT COUNT(CAST((t4... ^^^^^^^
+!! DataError: the statement reading the data: payload was refused: Binder Error: column "data" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("data") if the exact value of "data" is not important.
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[1, 5]
 @@seed YT_3
 PE|1|Ann|Lee|30|Acme
 PE|2|Bob|Ray|null|null
@@ -2567,23 +2941,60 @@ ask::T.all()->filter(t|$t.b9.m->sum()>3)->groupBy([t|$t.b9.m->max()],[agg(t|$t.b
 @@q YT_3 pp ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(z|$t.orders.qty)->sum()],['k','v'])
 @@a
-!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important. LINE 1: SELECT t0.ID AS k, (SELECT SUM(t1.QTY) AS agg FROM ORD AS t2 WHERE... ^^^^^
+!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important.
+@@on h2
+[1, 15]
+[1, 3]
+[1, 6]
+[2, null]
+[3, 30]
+[4, 14]
+[4, 16]
+@@on sqlite
+[1, 53]
 @@q YT_3 pq ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(z|$t.orders.qty)->size()],['k','v'])
 @@a
-!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important. LINE 1: SELECT t0.ID AS k, (SELECT COUNT(t1.QTY) FROM ORD AS t2 WHERE t0... ^^^^^
+!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important.
+@@on h2
+[1, 3]
+[1, 3]
+[1, 3]
+[2, 0]
+[3, 1]
+[4, 2]
+[4, 2]
+@@on sqlite
+[1, 6]
 @@q YT_3 pf ask::RT
 ask::S.all()->filter(t|$t.orders->map(z|$t.orders.qty)->sum()==24)->project([t|$t.id],['k'])
 @@a
-!! DataError: Binder Error: WHERE clause cannot contain aggregates! LINE 4: WHERE (SELECT SUM(t1.QTY) AS agg FROM ORD AS t2 WHERE t0.ID = t2.PID)... ^^^^^^^^^^^
+!! DataError: Binder Error: WHERE clause cannot contain aggregates!
+@@on h2
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: SUM())
 @@q YT_3 pf3 ask::RT
 ask::S.all()->filter(t|$t.orders->map(z|$t.orders.qty)->sum()==15)->project([t|$t.id],['k'])
 @@a
-!! DataError: Binder Error: WHERE clause cannot contain aggregates! LINE 4: WHERE (SELECT SUM(t1.QTY) AS agg FROM ORD AS t2 WHERE t0.ID = t2.PID)... ^^^^^^^^^^^
+!! DataError: Binder Error: WHERE clause cannot contain aggregates!
+@@on h2
+[1]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: SUM())
 @@q YT_3 pj ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(z|$t.orders.item)->joinStrings(',')],['k','v'])
 @@a
-!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important. LINE 1: SELECT t0.ID AS k, (SELECT STRING_AGG(t1.ITEM, ',') AS agg FROM... ^^^^^
+!! DataError: Binder Error: column "ID" must appear in the GROUP BY clause or must be part of an aggregate function. Either add it to the GROUP BY list, or use ANY_VALUE("ID") if the exact value of "ID" is not important.
+@@on h2
+[1, cap,cap,cap]
+[1, ink,ink,ink]
+[1, pen,pen,pen]
+[2, null]
+[3, cup]
+[4, mug,mug]
+[4, null]
+@@on sqlite
+[1, cap,ink,pen,cup,mug]
 @@q YT_3 b1f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,b1{item,m}}}#)->serialize(#{ask::T{k,b1{item,m}}}#)
 @@a
