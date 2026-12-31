@@ -14,6 +14,13 @@ their totals are wrong. `work/plain-class.md` has what was approved, `work/plain
 
 Newest first. One line each: the day, what you saw, and how to see it again.
 
+- 31 December (step 2's review, a note). A delivery whose model reads its files another way than when they landed is refused in words that say the
+  model "reads more of its files' columns now", also where it reads fewer: the refusal is right and the words are not. See it: `REQUEST_READ_OTHERWISE`.
+- 31 December (step 2's review, a note). A CSV file whose header leaves a quote open (`O'NEIL`, with a quote character of `'`) has its first 64 KiB sent
+  to the planner as its first line, data lines and all: the names are still read right. See it: `firstLine` in the three clients.
+- 31 December (step 2's review, mended before it landed). A file that landed as one of several and now comes alone is still asked what it says against the
+  whole table, so its fellows' rows count as changed and it is refused: right to stop, since landing it alone would end their rows, but the words say its
+  rows changed. See it: `HistoryPlanner.changedSince`, the branch for a file that is all its delivery is.
 - 31 December. Where a query runs when it is given no runtime is found, not said: it works where the product is deployed in one database alone. With test
   and production every ask must name the place, and the day a team's file lists a second database every ask that relied on the default is refused. An
   expert would have the asker say the environment once, or let a product mark one deployment as its default. See it: `asked-through-a-data-space`, "refused by name".
