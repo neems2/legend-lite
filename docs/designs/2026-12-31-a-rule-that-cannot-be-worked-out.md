@@ -74,17 +74,39 @@ comes to the missing property is settled there.
 **It answers a closed set of rules, and refuses every other as today.** The first trial answered every rule it
 could not name a reason against, and an independent look found rules it answered wrongly (a read inside
 `coalesce`, a read through a child that may not be there, a read handed to a function as an argument). The cause
-was the default, so the default is turned round. A rule is answered only where all of this holds:
+was the default, so the default is turned round.
 
-- the missing property is read of the rule's own object (`$this.j`, also through a property that is worked out
-  with no parameters, `$this.number`), and the rule reads one such property only;
-- the read stands under comparisons and `!` only (`==`, `<`, `<=`, `>`, `>=`), which work out both sides whoever
-  runs them, and what stands before it in the comparison is a value as written or a plain read, which cannot fail
-  first (the comparisons are every edition's: legend-engine's code is typed with functions of its own for them);
-- around that, `&&`, `||` and `if`, whose first side reads no missing property: the defect is then for the objects
-  that get past the first side;
-- the rule's code gives no value a name (no `let`, no function called with more than a variable): a named value
-  is worked out where the name is read, which is not where legend-engine works it out.
+The review of the pull request found the default still there on one path. Whether a rule reads a missing property
+was told by looking for the read in the rule as written; a read that is no longer in it counted as no read, and the
+rule was answered as if it read none: `^P(a=$this.j, b=1).b == 1` gives `j` to an object and reads back only `b`,
+and was reported as satisfied. So that is turned round too: **the resolver notes each read of a missing property
+where it writes one, and a rule is settled from that note**, whatever is left of the read.
+
+- A rule for which none was written is worked out exactly as before.
+- A rule for which one was written is answered only where all of the following holds. Any other is refused by the
+  sentence every such rule is refused by today: "property 'j' of class 't::E' has no binding in mapping 't::M': its
+  class requires it, and its set gives it no line".
+
+  - Every read that was written is still in the rule as written. No way for one to go missing is known to be
+    right, so none is allowed. (The two rules that a value as written decides, `false && ($this.j == 1)` and
+    `if(true, |true, |$this.j == 1)`, lose no read: the choice is written with the read behind it, and they answer.)
+  - The missing property is read of the rule's own object (`$this.j`, also through a property that is worked out
+    with no parameters, `$this.number`), and the rule reads one such property only.
+  - The read stands under comparisons and `!` only (`==`, `<`, `<=`, `>`, `>=`), which work out both sides whoever
+    runs them, and what stands before it in the comparison is a value as written or a plain read, which cannot fail
+    first (the comparisons are every edition's: legend-engine's code is typed with functions of its own for them).
+  - Around that, `&&`, `||` and `if`, whose first side reads no missing property: the defect is then for the objects
+    that get past the first side.
+  - The rule's code gives no value a name: a named value is worked out where the name is read, which is not where
+    legend-engine works it out. This too is told by what the code is, not by what it is not. It is one expression
+    made of values as written, variables, reads of properties, `if`, lists, and calls of a native function (a
+    lambda given to one too) or of a function of the model that is given variables only and whose own code is made
+    so; and it has no `let`, in a lambda either (the type-checker writes a lambda's `let` into its uses, so the
+    code as written is asked). Anything else is refused: a `let`, an argument that is more than a variable, an
+    object the rule makes (`^P(...)`, a copy), a `match`, a step over a list (`map`, `filter`).
+
+- A message is settled from the same note: one for which such a read was written is refused where the rule can
+  fail too, and is of no row where the rule can never be worked out.
 
 **Legend-engine was asked** the same rules (4.145.0, sixteen questions:
 `docs/records/parity-program-2026-12-23/model-to-model/step-3/unlined-rules-answers.txt`). The eight rules of the
@@ -116,6 +138,11 @@ A rule that reads no missing property is written exactly as it is today.
 - A record that breaks its own class (a required value not there): legend-engine writes no object, with the defect
   "No Input Available", and "Invalid multiplicity for n: expected [1] found [0]" on its source. That is the
   source's own rules, the piece after this one.
+- `&&` whose first side has no value, for the same kind of record (`{"o":1}`, so `i` is nothing):
+  `($this.i < 10) && ($this.j == 1)` is reported as "Constraint :[0] violated in the Class E", where lite's own `&&`
+  of the same first side, `($this.i < 10) && ($this.o == 1)`, says "Unable to evaluate constraint [0]: data not
+  available - check your mappings". A defect is written either way. Telling the two apart would write the first
+  side twice in the SQL, so it is left as it is.
 
 ## What moves
 
@@ -128,6 +155,11 @@ A rule that reads no missing property is written exactly as it is today.
 
 1. **A now, B left out for now**: a rule that raises on a row's data still fails the fetch.
 2. The text of the defect is legend-engine's ("Unable to evaluate constraint [id]: No mapping for property 'p'").
+   It is the second sentence that starts "Unable to evaluate constraint" in the one catalog
+   (`ErrorKind.CONSTRAINT_LACKS_MAPPING`, beside `CONSTRAINT_UNEVALUABLE`, "... data not available - check your
+   mappings"), so the frozen row of ruled sentences `error/ErrorKind.java | Unable to evaluate constraint` counts 2
+   where it counted 1 (`TerminalRowsFrozenTest`, `CompatSpellingGuardTest`). That row moves on the user's word
+   only: the sign-off of this page is that word.
 3. **Lite's answer where the fetch's tree leaves out a property the rule reads** (the register row
    `checked-rule-over-an-unfetched-property`): the rule is worked out over the object's own values, where
    legend-engine reads a number the tree did not name as 0.

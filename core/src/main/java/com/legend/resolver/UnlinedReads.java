@@ -14,7 +14,8 @@ import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.model.FunctionId;
-import java.util.HashSet;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -27,7 +28,9 @@ import java.util.function.Supplier;
  * the constraint only where the constraint comes to it: a side of {@code ||}, {@code &&} or {@code if} that is not
  * reached is not read. Which sides are reached is the rows' to say; that a read has no line is the mapping's, known
  * here. Only the constraints whose order of working out is the same everywhere are said so: the read under
- * comparisons, in the sides of those three. Any other is refused.
+ * comparisons, in the sides of those three. Any other is refused. That a constraint reads such a property is what
+ * the resolver wrote while it read the constraint, not what is left in the constraint as written: a value given to
+ * an object the constraint makes, and never read back, is in it no longer.
  */
 final class UnlinedReads {
     private static final FunctionId AND = FunctionId.of(Pure.AND__BOOLEAN_1__BOOLEAN_1);
@@ -45,21 +48,31 @@ final class UnlinedReads {
 
     /**
      * {@code rule}, a constraint's test, with no such read left in it: null where it comes to one whatever the row,
-     * else a test that has no value for the rows where it comes to one. Each part of the rule is written once; a
-     * rule that this cannot be said of so is refused with {@code refusal}: one that reads two such properties, and
-     * one whose code gives a value a name ({@code named}), which is worked out where the name is read.
+     * else a test that has no value for the rows where it comes to one. {@code made}: each such read written while
+     * the constraint was read; a rule with none is as it is. Each part of the rule is written once; a rule that this
+     * cannot be said of so is refused with {@code refusal}: one that no longer holds a read made for it, so that
+     * nothing here says where the constraint comes to it; one that reads two such properties; and one whose code
+     * gives a value a name ({@code named}), which is worked out where the name is read.
      */
-    static @com.legend.base.Nullable TypedSpec settled(TypedSpec rule, boolean named,
+    static @com.legend.base.Nullable TypedSpec settled(TypedSpec rule, List<TypedSpec> made, boolean named,
             Supplier<RuntimeException> refusal) {
-        Set<String> lacked = new HashSet<>();
-        lacked(rule, lacked);
-        if (lacked.isEmpty()) {
+        if (made.isEmpty()) {
             return rule;
         }
-        if (named || lacked.size() > 1) {
+        Set<TypedSpec> dropped = Collections.newSetFromMap(new IdentityHashMap<>());
+        dropped.addAll(made);
+        kept(rule, dropped);
+        String property = RowReads.lacked(made.get(0));
+        if (!dropped.isEmpty() || named || !made.stream().allMatch(r -> Objects.equals(RowReads.lacked(r), property))) {
             throw refusal.get();
         }
         return settled(rule, refusal);
+    }
+
+    /** Takes out of {@code reads} each one that {@code n} holds. */
+    private static void kept(TypedSpec n, Set<TypedSpec> reads) {
+        reads.remove(n);
+        n.children().forEach(part -> kept(part, reads));
     }
 
     private static @com.legend.base.Nullable TypedSpec settled(TypedSpec rule, Supplier<RuntimeException> refusal) {
@@ -83,13 +96,6 @@ final class UnlinedReads {
             }
         }
         throw refusal.get();
-    }
-
-    private static void lacked(TypedSpec n, Set<String> into) {
-        if (RowReads.isLacked(n)) {
-            into.add(Objects.requireNonNull(RowReads.lacked(n)));
-        }
-        n.children().forEach(part -> lacked(part, into));
     }
 
     private static TypedSpec known(@com.legend.base.Nullable TypedSpec side) {

@@ -114,5 +114,7 @@ WritePlansTest#aProgramThatWritesIsPlannedAsItsSteps	measured 2026-10-29: an INS
 WorkedAnswersTest#answers[#3762]	measured 2026-12-29 (a new test): json-column: checkedchildC/g0 answers !! DialectCapability: nested checked defects reached a dialect without list lambda
 WorkedAnswersTest#answers[#3925]	measured 2026-12-30 (a new test): mapped-checked: childruleJ/q answers !! DialectCapability: nested checked defects reached a dialect without list lambdas
 WorkedAnswersTest#answers[#3926]	measured 2026-12-30 (a new test): mapped-checked: childruleT/q answers !! DialectCapability: nested checked defects reached a dialect without list lambdas
-WorkedAnswersTest#answers[#4236]	measured 2026-12-30 (a new test): mapped-subtypes: B/BothByName answers !! DataError: multiple class matches [o::Street, s::Street] for Street to t::Both.
-WorkedAnswersTest#answers[#4455]	measured 2026-12-31 (a new test): owner-reads: OwnersTwoT/fetch answers [{"k":1,"l":[{"n":"Ann Lee","q":2},{"n":"Ann Lee","q":1}]}] [{"k":2,"l":[]}] [{"k"
+WorkedAnswersTest#answers[#4362]	measured 2026-12-30 (a new test): mapped-subtypes: B/BothByName answers !! DataError: multiple class matches [o::Street, s::Street] for Street to t::Both.
+WorkedAnswersTest#answers[#4401]	measured 2026-12-31 (a new test): checked-subtype-sources: UnionNested/ATyped answers !! DataError: [SQLITE_ERROR] SQL error or missing database (wrong nu
+WorkedAnswersTest#answers[#4475]	measured 2026-12-31 (a new test): checked-subtype-sources: UnderBothBindsNone/ATyped answers !! DataError: [SQLITE_ERROR] SQL error or missing database (w
+WorkedAnswersTest#answers[#4733]	measured 2026-12-31 (a new test): owner-reads: OwnersTwoT/fetch answers [{"k":1,"l":[{"n":"Ann Lee","q":2},{"n":"Ann Lee","q":1}]}] [{"k":2,"l":[]}] [{"k"

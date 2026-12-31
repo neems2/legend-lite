@@ -10,11 +10,14 @@ import com.legend.sql.SqlSelect;
 import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
-/** Refuses an aggregate that reads the rows around its select and none of the select's own, where those rows are not
- *  grouped: a database works such a one out over the rows around it, one value for all of them, and not over the rows
- *  it stands among. Around grouped rows it is the group's own aggregate, read where a lookup needs it. */
+/** Refuses an aggregate whose argument reads, itself and not through a query inside it, the rows around its select and
+ *  none of the select's own, where those rows are not grouped: a database works such a one out over the rows around
+ *  it, one value for all of them, and not over the rows it stands among. Around grouped rows it is the group's own
+ *  aggregate, read where a lookup needs it. */
 final class OwnAggregates extends SqlRewriter {
 
     /** The selects around the one walked, the nearest first. */
@@ -53,7 +56,8 @@ final class OwnAggregates extends SqlRewriter {
             return;
         }
         if (e instanceof SqlAgg.Reducer || e instanceof SqlExpr.OrderedListAgg || e instanceof SqlExpr.JsonArrayAgg) {
-            Set<String> reads = OuterReads.of(e);
+            Set<String> reads = new LinkedHashSet<>();
+            e.children().forEach(c -> itself(c, Set.of(), reads));
             if (!reads.isEmpty() && !reads.contains(OuterReads.UNNAMED) && Collections.disjoint(reads, own)
                     && !ofAGroup(reads)) {
                 throw new NotImplementedException("a question about the values of a list that read the row the list is"
@@ -62,6 +66,33 @@ final class OwnAggregates extends SqlRewriter {
             return;
         }
         e.children().forEach(c -> check(c, own));
+    }
+
+    /** Adds to {@code reads} the sources {@code e} reads itself, not through a query inside it; {@code named}: the
+     *  parameters of the lambdas around it. */
+    private static void itself(SqlExpr e, Set<String> named, Set<String> reads) {
+        if (e instanceof SqlExpr.Column c) {
+            if (c.table() != null) {
+                reads.add(c.table());
+            } else if (!named.contains(c.name())) {
+                reads.add(OuterReads.UNNAMED);
+            }
+        } else if (e instanceof SqlExpr.Star s) {
+            if (s.table() != null) {
+                reads.add(s.table());
+            }
+        } else if (e instanceof SqlExpr.StarExcept s) {
+            if (s.table() != null) {
+                reads.add(s.table());
+            }
+        } else if (e instanceof SqlExpr.Lambda l) {
+            Set<String> inside = new HashSet<>(named);
+            inside.addAll(l.params());
+            itself(l.body(), inside, reads);
+        } else {
+            // a query inside has no children here: what it reads is its own to answer for
+            e.children().forEach(c -> itself(c, named, reads));
+        }
     }
 
     /** Whether the nearest select around that gives one of {@code reads} is grouped. */

@@ -117,8 +117,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q MadeListJ c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
 @@a
-!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
 @@q MadeListJ only ask::RT
 ask::T.all()->project([t|$t.k,t|$t.es.all],['0','1'])
 @@a
-!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet

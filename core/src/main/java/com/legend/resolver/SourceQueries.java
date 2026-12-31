@@ -201,6 +201,9 @@ final class SourceQueries {
     /** The reads that are the column of the query's own being evaluated: a list that one gives is a row for each of
      *  its values. */
     private final Set<TypedSpec> asRows = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    /** The reads written by a name that says their property has no line ({@link RowReads#lacks}), in the order
+     *  written. */
+    private final List<TypedSpec> unlined = new ArrayList<>();
     /** The dates the query's root class is read at. */
     private final List<TypedSpec> rootDates;
     /** The sets of the union whose one the query is of. */
@@ -351,6 +354,15 @@ final class SourceQueries {
             toAnother.add(read);
         }
         return to;
+    }
+
+    /** What {@code written} writes, and into {@code made} each read written meanwhile by a name that says its
+     *  property has no line ({@link RowReads#lacks}), whether or not what {@code written} writes still holds it. */
+    <T> T unlined(List<TypedSpec> made, java.util.function.Supplier<T> written) {
+        int before = unlined.size();
+        T out = written.get();
+        made.addAll(unlined.subList(before, unlined.size()));
+        return out;
     }
 
     /** What {@code written} writes, where that reads what is {@link #notInTables}; null where it reads none. */
@@ -1271,7 +1283,71 @@ final class SourceQueries {
         TypedSpec objects = where == null ? each.objects() : new TypedFilter(each.objects(),
                 over(x, where),
                 some(each.objects()), TypedFilter.Stamp.NONE);
-        return each(objects, name, v -> value.apply(each.made()));
+        // a function of plain values in one list is worked out on the list where it is: no row is an item
+        boolean onItsRows = !inOneList(each.objects());
+        if (onItsRows && where != null) {
+            ofItsItem(where, Set.of(name), false);
+        }
+        return each(objects, name, v -> {
+            Val of = value.apply(each.made());
+            if (onItsRows) {
+                ofItsItem(base(of), Set.of(name), false);
+            }
+            return of;
+        });
+    }
+
+    /** Whether {@code objects} are plain values in one list: one written or worked out in place, or one a JSON record
+     *  holds, read by a path into the record or as a property of the document's own row. */
+    private boolean inOneList(TypedSpec objects) {
+        if (Type.asClassType(objects.info().type()) instanceof Type.ClassType) {
+            return false;
+        }
+        if (!(ledFrom(objects) instanceof TypedVariable)) {
+            return true;
+        }
+        return objects instanceof TypedPropertyAccess read && (RowReads.heldAt(read.property()) != null
+                || read.source() instanceof TypedVariable row && rows.get(row) instanceof TypedGetAll record
+                        && JsonSourceFrame.mappingOf(record.setId()) != null);
+    }
+
+    /** Refuses {@code value}, one read of an object made for each item of a list, unless every list in it is its
+     *  item's own, or one written in place that a question is about: {@code items} names the item, and what the
+     *  functions around a part of {@code value} are of; {@code asked}, that {@code value} is the list of such a
+     *  question. Written on the item's rows, any other list would be read a row an item, or held whole in each row.
+     *  What else it holds is one value of the list's owner, or a question about a list of the owner's, which is
+     *  answered apart from the rows. */
+    private static void ofItsItem(TypedSpec value, Set<String> items, boolean asked) {
+        TypedSpec list = Questions.asks(value) ? Questions.listOf(value) : null;
+        if (list != null && ledFrom(list) instanceof TypedVariable owner && !items.contains(owner.name())) {
+            return;
+        }
+        if (value.info().multiplicity().isMany()) {
+            TypedSpec from = ledFrom(value);
+            if (!(from instanceof TypedVariable item ? items.contains(item.name())
+                    : asked && from instanceof TypedCollection)) {
+                throw new Cannot(CatalogFeature.M2M_TARGET_INSTANTIATION, "a value of an object made for each item"
+                        + " of a list that holds or reads a list other than the item's own, outside a question about"
+                        + " it (its size, a sum, whether one is there)");
+            }
+        }
+        if (value instanceof TypedLambda l && !l.parameters().isEmpty()) {
+            Set<String> inside = new java.util.LinkedHashSet<>(items);
+            inside.addAll(l.parameters());
+            l.body().forEach(b -> ofItsItem(b, inside, false));
+            return;
+        }
+        TypedSpec led = list != null ? list : asked ? Questions.stepFrom(value) : null;
+        value.children().forEach(c -> ofItsItem(c, items, c == led));
+    }
+
+    /** What the steps of {@code list} lead from. */
+    private static TypedSpec ledFrom(TypedSpec list) {
+        TypedSpec from = list;
+        while (Questions.stepFrom(from) instanceof TypedSpec before) {
+            from = before;
+        }
+        return from;
     }
 
     /** {@code e}, a line of the set of the object {@code m}, of it: objects it gives another set are seen through
@@ -1579,8 +1655,10 @@ final class SourceQueries {
         }
         if (p.multiplicity() instanceof Multiplicity.Bounded b && b.lower() > 0) {
             if (of.ruled() && !(Type.asClassType(p.type()) instanceof Type.ClassType)) {
-                return new Plain(new TypedPropertyAccess(of.base(), RowReads.lacks(property),
-                        new ExprType(p.type(), p.multiplicity())));
+                TypedSpec read = new TypedPropertyAccess(of.base(), RowReads.lacks(property),
+                        new ExprType(p.type(), p.multiplicity()));
+                unlined.add(read);
+                return new Plain(read);
             }
             throw required(set, property);
         }

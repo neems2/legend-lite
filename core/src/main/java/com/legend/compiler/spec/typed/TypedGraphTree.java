@@ -24,7 +24,9 @@ public record TypedGraphTree(String property, List<TypedGraphTree> children,
         /** Nowhere: a checked fetch reached them for a constraint, so their defects are answered and their value is
          *  not. */
         DEFECTS,
-        /** Beside its value, as what the object was made from: a checked object's source. */
+        /** Beside its value, as what the object was made from: a checked object's source. A node of a class under
+         *  its object's own that is placed here is a source's: what was read of the object as that class, and no view
+         *  of the class that a fetch's tree asks. */
         SOURCE
     }
 
