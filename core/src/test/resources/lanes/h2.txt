@@ -1099,6 +1099,7 @@ WorkedAnswersTest#answers[#4037]	measured 2026-12-30 (a new test): mapped-made: 
 WorkedAnswersTest#answers[#4038]	measured 2026-12-30 (a new test): mapped-made: EachJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
 WorkedAnswersTest#answers[#4041]	measured 2026-12-30 (a new test): mapped-made: EachNoSetJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
 WorkedAnswersTest#answers[#4042]	measured 2026-12-30 (a new test): mapped-made: EachNoSetJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4045]	measured 2026-12-31 (a new test): mapped-made: EachOfBothJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
 WorkedAnswersTest#answers[#4046]	measured 2026-12-30 (a new test): mapped-made: EachOfBothJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
 WorkedAnswersTest#answers[#4049]	measured 2026-12-30 (a new test): mapped-made: EachForSomeJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2,
 WorkedAnswersTest#answers[#4050]	measured 2026-12-30 (a new test): mapped-made: EachForSomeJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
@@ -1110,99 +1111,124 @@ WorkedAnswersTest#answers[#4101]	measured 2026-12-30 (a new test): mapped-made: 
 WorkedAnswersTest#answers[#4102]	measured 2026-12-30 (a new test): mapped-made: ListInsideJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
 WorkedAnswersTest#answers[#4153]	measured 2026-12-30 (a new test): mapped-made: EachSortedConstantJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reac
 WorkedAnswersTest#answers[#4157]	measured 2026-12-30 (a new test): mapped-made: SortedSetConstantJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reach
+WorkedAnswersTest#answers[#4165]	measured 2026-12-31 (a new test): mapped-made: EachOwnersValueJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached
 WorkedAnswersTest#answers[#4166]	measured 2026-12-30 (a new test): mapped-made: EachOwnersValueJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached 
-WorkedAnswersTest#answers[#4173]	measured 2026-12-30 (a new test): mapped-made: OwnersValueOfEachJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reach
-WorkedAnswersTest#answers[#4174]	measured 2026-12-30 (a new test): mapped-made: OwnersValueOfEachJ/cols answers !! DialectCapability: a list's places over a list that is no literal reache
-WorkedAnswersTest#answers[#4206]	measured 2026-12-30 (a new test): mapped-subtypes: J/RuleChecked answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t:
-WorkedAnswersTest#answers[#4209]	measured 2026-12-30 (a new test): mapped-subtypes: B/BothByName answers !! DataError: multiple class matches [o::Street, s::Street] for Street to t::Both.
-WorkedAnswersTest#answers[#4211]	measured 2026-12-30 (a new test): mapped-subtypes: L/ListOfASubclass answers !! DialectCapability: a list's places over a list that is no literal reached 
-WorkedAnswersTest#answers[#4213]	measured 2026-12-30 (a new test): mapped-subtypes: L/ListChecked answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
-WorkedAnswersTest#answers[#4214]	measured 2026-12-30 (a new test): mapped-subtypes: L/NestedChecked answers !! DialectCapability: a list's places over a list that is no literal reached H2
-WorkedAnswersTest#answers[#4215]	measured 2026-12-30 (a new test): mapped-subtypes: L/PlainLines answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
-WorkedAnswersTest#answers[#4216]	measured 2026-12-30 (a new test): mapped-subtypes: L/PlainLinesChecked answers !! DialectCapability: a list's places over a list that is no literal reache
-WorkedAnswersTest#answers[#4256]	measured 2026-12-31 (a new test): held-lists: L/lines answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
-WorkedAnswersTest#answers[#4257]	measured 2026-12-31 (a new test): held-lists: L/listLines answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
-WorkedAnswersTest#answers[#4258]	measured 2026-12-31 (a new test): held-lists: L/size answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
-WorkedAnswersTest#answers[#4259]	measured 2026-12-31 (a new test): held-lists: L/isEmpty answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
-WorkedAnswersTest#answers[#4260]	measured 2026-12-31 (a new test): held-lists: L/first answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to s::Person.all()-
-WorkedAnswersTest#answers[#4261]	measured 2026-12-31 (a new test): held-lists: L/filter answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
-WorkedAnswersTest#answers[#4262]	measured 2026-12-31 (a new test): held-lists: L/exists answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
-WorkedAnswersTest#answers[#4263]	measured 2026-12-31 (a new test): held-lists: L/sum answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to 
-WorkedAnswersTest#answers[#4264]	measured 2026-12-31 (a new test): held-lists: L/lineStreet answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
-WorkedAnswersTest#answers[#4265]	measured 2026-12-31 (a new test): held-lists: L/mapLines answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
-WorkedAnswersTest#answers[#4266]	measured 2026-12-31 (a new test): held-lists: L/mapSize answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
-WorkedAnswersTest#answers[#4267]	measured 2026-12-31 (a new test): held-lists: L/mapFirst answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
-WorkedAnswersTest#answers[#4268]	measured 2026-12-31 (a new test): held-lists: L/mapFilter answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
-WorkedAnswersTest#answers[#4269]	measured 2026-12-31 (a new test): held-lists: L/mapExists answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
-WorkedAnswersTest#answers[#4270]	measured 2026-12-31 (a new test): held-lists: L/item answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Person.all(
-WorkedAnswersTest#answers[#4271]	measured 2026-12-31 (a new test): held-lists: L/second answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Person.al
-WorkedAnswersTest#answers[#4272]	measured 2026-12-31 (a new test): held-lists: L/pastTheEnd answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Perso
-WorkedAnswersTest#answers[#4273]	measured 2026-12-31 (a new test): held-lists: L/guarded answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Person.a
-WorkedAnswersTest#answers[#4274]	measured 2026-12-31 (a new test): held-lists: L/subItem answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Person.a
-WorkedAnswersTest#answers[#4275]	measured 2026-12-31 (a new test): held-lists: L/subItemStreet answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Pe
-WorkedAnswersTest#answers[#4276]	measured 2026-12-31 (a new test): held-lists: L/subItemCity answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Pers
-WorkedAnswersTest#answers[#4277]	measured 2026-12-31 (a new test): held-lists: L/two answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Person.all()
-WorkedAnswersTest#answers[#4278]	measured 2026-12-31 (a new test): held-lists: L/inFilter answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Person.
-WorkedAnswersTest#answers[#4279]	measured 2026-12-31 (a new test): held-lists: L/isEmptyAfter answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
-WorkedAnswersTest#answers[#4280]	measured 2026-12-31 (a new test): held-lists: L/mapItem answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
-WorkedAnswersTest#answers[#4281]	measured 2026-12-31 (a new test): held-lists: L/mapItemPastTheEnd answers !! DialectCapability: a list's places over a list that is no literal reached H2,
-WorkedAnswersTest#answers[#4283]	measured 2026-12-31 (a new test): held-lists: L/itemThenItem answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Per
-WorkedAnswersTest#answers[#4284]	measured 2026-12-31 (a new test): held-lists: L/itemThenItemGuarded answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to
-WorkedAnswersTest#answers[#4285]	measured 2026-12-31 (a new test): held-lists: L/itemThenItemPastTheEnd answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding
-WorkedAnswersTest#answers[#4286]	measured 2026-12-31 (a new test): held-lists: L/pastTheEndThenItem answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to 
-WorkedAnswersTest#answers[#4290]	measured 2026-12-31 (a new test): held-type-name: T/inMap answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
-WorkedAnswersTest#answers[#4299]	measured 2026-12-31 (a new test): exploded-joins: J/ordersOfBlock answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s:
-WorkedAnswersTest#answers[#4300]	measured 2026-12-31 (a new test): exploded-joins: J/blocksOfOrder answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s:
-WorkedAnswersTest#answers[#4301]	measured 2026-12-31 (a new test): exploded-joins: J/accountAndBlock answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to 
-WorkedAnswersTest#answers[#4302]	measured 2026-12-31 (a new test): exploded-joins: J/products answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Bloc
-WorkedAnswersTest#answers[#4303]	measured 2026-12-31 (a new test): exploded-joins: J/tradesOfOrder answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s:
-WorkedAnswersTest#answers[#4304]	measured 2026-12-31 (a new test): exploded-joins: J/ordersAndTrades answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to 
-WorkedAnswersTest#answers[#4305]	measured 2026-12-31 (a new test): exploded-joins: J/productOfOrders answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to 
-WorkedAnswersTest#answers[#4306]	measured 2026-12-31 (a new test): exploded-joins: J/summed answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block.
-WorkedAnswersTest#answers[#4307]	measured 2026-12-31 (a new test): exploded-joins: J/counted answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block
-WorkedAnswersTest#answers[#4308]	measured 2026-12-31 (a new test): exploded-joins: J/filteredByOrder answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to 
-WorkedAnswersTest#answers[#4309]	measured 2026-12-31 (a new test): exploded-joins: J/filteredByBlock answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to 
-WorkedAnswersTest#answers[#4310]	measured 2026-12-31 (a new test): exploded-joins: J/fetched answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block
-WorkedAnswersTest#answers[#4311]	measured 2026-12-31 (a new test): exploded-joins: J/fetchedBack answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::O
-WorkedAnswersTest#answers[#4312]	measured 2026-12-31 (a new test): exploded-joins: J/oneFiltered answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::B
-WorkedAnswersTest#answers[#4313]	measured 2026-12-31 (a new test): exploded-joins: J/filteredAndNot answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s
-WorkedAnswersTest#answers[#4314]	measured 2026-12-31 (a new test): exploded-joins: J/twiceFiltered answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s:
-WorkedAnswersTest#answers[#4316]	measured 2026-12-31 (a new test): exploded-joins: J/filterThrough answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s:
-WorkedAnswersTest#answers[#4317]	measured 2026-12-31 (a new test): exploded-joins: J/viewColumn answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Fl
-WorkedAnswersTest#answers[#4319]	measured 2026-12-31 (a new test): exploded-joins: J/classAfterAJoin answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to 
-WorkedAnswersTest#answers[#4320]	measured 2026-12-31 (a new test): exploded-joins: J/classAfterAJoinBeside answers !! DialectCapability: UNNEST reached a dialect without an unnest placeme
-WorkedAnswersTest#answers[#4324]	measured 2026-12-31 (a new test): exploded-joins: N/teamsOfFirm answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::F
-WorkedAnswersTest#answers[#4325]	measured 2026-12-31 (a new test): exploded-joins: N/firmOfTeam answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Te
-WorkedAnswersTest#answers[#4326]	measured 2026-12-31 (a new test): exploded-joins: N/ownTeams answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Firm
-WorkedAnswersTest#answers[#4327]	measured 2026-12-31 (a new test): exploded-joins: V/ordersOfBlock answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s:
-WorkedAnswersTest#answers[#4328]	measured 2026-12-31 (a new test): exploded-joins: V/blocksOfOrder answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s:
-WorkedAnswersTest#answers[#4329]	measured 2026-12-31 (a new test): exploded-joins: C/classAfterAJoin answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to 
-WorkedAnswersTest#answers[#4330]	measured 2026-12-31 (a new test): exploded-joins: C/filteredAfterAJoin answers !! DialectCapability: UNNEST reached a dialect without an unnest placement 
-WorkedAnswersTest#answers[#4331]	measured 2026-12-31 (a new test): exploded-joins: C/filteredAfterAJoinBeside answers !! DialectCapability: UNNEST reached a dialect without an unnest plac
-WorkedAnswersTest#answers[#4332]	measured 2026-12-31 (a new test): exploded-joins: I/throughAnIncludedStore answers !! DialectCapability: UNNEST reached a dialect without an unnest placem
-WorkedAnswersTest#answers[#4333]	measured 2026-12-31 (a new test): exploded-joins: I/filteredThroughAnIncludedStore answers !! DialectCapability: UNNEST reached a dialect without an unnes
-WorkedAnswersTest#answers[#4334]	measured 2026-12-31 (a new test): exploded-joins: I/filteredAfterAJoinToItself answers !! DialectCapability: UNNEST reached a dialect without an unnest pl
-WorkedAnswersTest#answers[#4336]	measured 2026-12-31 (a new test): exploded-joins: F/back answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Order.al
-WorkedAnswersTest#answers[#4339]	measured 2026-12-31 (a new test): exploded-joins: RA/throughIncludedMappings answers !! DialectCapability: UNNEST reached a dialect without an unnest plac
-WorkedAnswersTest#answers[#4340]	measured 2026-12-31 (a new test): exploded-joins: RA/filteredThroughIncludedMappings answers !! DialectCapability: UNNEST reached a dialect without an unn
-WorkedAnswersTest#answers[#4341]	measured 2026-12-31 (a new test): exploded-joins: TS/withASecondSet answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to 
-WorkedAnswersTest#answers[#4342]	measured 2026-12-31 (a new test): exploded-joins: TS/filteredWithASecondSet answers !! DialectCapability: UNNEST reached a dialect without an unnest place
-WorkedAnswersTest#answers[#4346]	measured 2026-12-31 (a new test): exploded-joins: DR/besideAFilteredRoot answers !! DialectCapability: UNNEST reached a dialect without an unnest placemen
-WorkedAnswersTest#answers[#4347]	measured 2026-12-31 (a new test): exploded-joins: DR/filteredBesideAFilteredRoot answers !! DialectCapability: UNNEST reached a dialect without an unnest 
-WorkedAnswersTest#answers[#4348]	measured 2026-12-31 (a new test): exploded-joins: QM/underAMappingWithARootOfItsOwn answers !! DialectCapability: UNNEST reached a dialect without an unne
-WorkedAnswersTest#answers[#4350]	measured 2026-12-31 (a new test): exploded-joins: XP/toAPlainRootWhereAnotherClassHasTheId answers !! DialectCapability: UNNEST reached a dialect without 
-WorkedAnswersTest#answers[#4355]	measured 2026-12-31 (a new test): held-arms: N/sizeOfANullList answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
-WorkedAnswersTest#answers[#4356]	measured 2026-12-31 (a new test): held-arms: N/itemOfANullList answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::P
-WorkedAnswersTest#answers[#4357]	measured 2026-12-31 (a new test): held-arms: N/itemBesideANullList answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to 
-WorkedAnswersTest#answers[#4359]	measured 2026-12-31 (a new test): unlined-rules: OR/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()->g
-WorkedAnswersTest#answers[#4360]	measured 2026-12-31 (a new test): unlined-rules: ALWAYS/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all(
-WorkedAnswersTest#answers[#4361]	measured 2026-12-31 (a new test): unlined-rules: QUAL/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()-
-WorkedAnswersTest#answers[#4362]	measured 2026-12-31 (a new test): unlined-rules: AND/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()->
-WorkedAnswersTest#answers[#4363]	measured 2026-12-31 (a new test): unlined-rules: IF/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()->g
-WorkedAnswersTest#answers[#4364]	measured 2026-12-31 (a new test): unlined-rules: CHAIN/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()
-WorkedAnswersTest#answers[#4365]	measured 2026-12-31 (a new test): unlined-rules: NESTED/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all(
-WorkedAnswersTest#answers[#4366]	measured 2026-12-31 (a new test): unlined-rules: FIRST/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()
-WorkedAnswersTest#answers[#4371]	measured 2026-12-31 (a new test): unlined-rules: CLEAN/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()
-WorkedAnswersTest#answers[#4377]	measured 2026-12-31 (a new test): unlined-rules: NEGATED/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all
-WorkedAnswersTest#answers[#4378]	measured 2026-12-31 (a new test): unlined-rules: UNFETCHED/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.a
-WorkedAnswersTest#answers[#4379]	measured 2026-12-31 (a new test): unlined-rules: UNFETCHEDNONE/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t:
+WorkedAnswersTest#answers[#4169]	measured 2026-12-31 (a new test): mapped-made: EachAskedJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4170]	measured 2026-12-31 (a new test): mapped-made: EachAskedJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4173]	measured 2026-12-31 (a new test): mapped-made: EachOwnersValueAskedJ/fetch answers !! DialectCapability: a list's places over a list that is no literal re
+WorkedAnswersTest#answers[#4174]	measured 2026-12-31 (a new test): mapped-made: EachOwnersValueAskedJ/cols answers !! DialectCapability: a list's places over a list that is no literal rea
+WorkedAnswersTest#answers[#4185]	measured 2026-12-30 (a new test): mapped-made: OwnersValueOfEachJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reach
+WorkedAnswersTest#answers[#4186]	measured 2026-12-30 (a new test): mapped-made: OwnersValueOfEachJ/cols answers !! DialectCapability: a list's places over a list that is no literal reache
+WorkedAnswersTest#answers[#4219]	measured 2026-12-30 (a new test): mapped-subtypes: J/RuleChecked answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t:
+WorkedAnswersTest#answers[#4222]	measured 2026-12-30 (a new test): mapped-subtypes: B/BothByName answers !! DataError: multiple class matches [o::Street, s::Street] for Street to t::Both.
+WorkedAnswersTest#answers[#4224]	measured 2026-12-30 (a new test): mapped-subtypes: L/ListOfASubclass answers !! DialectCapability: a list's places over a list that is no literal reached 
+WorkedAnswersTest#answers[#4226]	measured 2026-12-30 (a new test): mapped-subtypes: L/ListChecked answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+WorkedAnswersTest#answers[#4227]	measured 2026-12-30 (a new test): mapped-subtypes: L/NestedChecked answers !! DialectCapability: a list's places over a list that is no literal reached H2
+WorkedAnswersTest#answers[#4228]	measured 2026-12-30 (a new test): mapped-subtypes: L/PlainLines answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4229]	measured 2026-12-30 (a new test): mapped-subtypes: L/PlainLinesChecked answers !! DialectCapability: a list's places over a list that is no literal reache
+WorkedAnswersTest#answers[#4269]	measured 2026-12-31 (a new test): held-lists: L/lines answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+WorkedAnswersTest#answers[#4270]	measured 2026-12-31 (a new test): held-lists: L/listLines answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
+WorkedAnswersTest#answers[#4271]	measured 2026-12-31 (a new test): held-lists: L/size answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+WorkedAnswersTest#answers[#4272]	measured 2026-12-31 (a new test): held-lists: L/isEmpty answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
+WorkedAnswersTest#answers[#4273]	measured 2026-12-31 (a new test): held-lists: L/first answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to s::Person.all()-
+WorkedAnswersTest#answers[#4274]	measured 2026-12-31 (a new test): held-lists: L/filter answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+WorkedAnswersTest#answers[#4275]	measured 2026-12-31 (a new test): held-lists: L/exists answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+WorkedAnswersTest#answers[#4276]	measured 2026-12-31 (a new test): held-lists: L/sum answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to 
+WorkedAnswersTest#answers[#4277]	measured 2026-12-31 (a new test): held-lists: L/lineStreet answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+WorkedAnswersTest#answers[#4278]	measured 2026-12-31 (a new test): held-lists: L/mapLines answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#4279]	measured 2026-12-31 (a new test): held-lists: L/mapSize answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
+WorkedAnswersTest#answers[#4280]	measured 2026-12-31 (a new test): held-lists: L/mapFirst answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#4281]	measured 2026-12-31 (a new test): held-lists: L/mapFilter answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
+WorkedAnswersTest#answers[#4282]	measured 2026-12-31 (a new test): held-lists: L/mapExists answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
+WorkedAnswersTest#answers[#4283]	measured 2026-12-31 (a new test): held-lists: L/item answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Person.all(
+WorkedAnswersTest#answers[#4284]	measured 2026-12-31 (a new test): held-lists: L/second answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Person.al
+WorkedAnswersTest#answers[#4285]	measured 2026-12-31 (a new test): held-lists: L/pastTheEnd answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Perso
+WorkedAnswersTest#answers[#4286]	measured 2026-12-31 (a new test): held-lists: L/guarded answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Person.a
+WorkedAnswersTest#answers[#4287]	measured 2026-12-31 (a new test): held-lists: L/subItem answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Person.a
+WorkedAnswersTest#answers[#4288]	measured 2026-12-31 (a new test): held-lists: L/subItemStreet answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Pe
+WorkedAnswersTest#answers[#4289]	measured 2026-12-31 (a new test): held-lists: L/subItemCity answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Pers
+WorkedAnswersTest#answers[#4290]	measured 2026-12-31 (a new test): held-lists: L/two answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Person.all()
+WorkedAnswersTest#answers[#4291]	measured 2026-12-31 (a new test): held-lists: L/inFilter answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Person.
+WorkedAnswersTest#answers[#4292]	measured 2026-12-31 (a new test): held-lists: L/isEmptyAfter answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+WorkedAnswersTest#answers[#4293]	measured 2026-12-31 (a new test): held-lists: L/mapItem answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
+WorkedAnswersTest#answers[#4294]	measured 2026-12-31 (a new test): held-lists: L/mapItemPastTheEnd answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+WorkedAnswersTest#answers[#4296]	measured 2026-12-31 (a new test): held-lists: L/itemThenItem answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Per
+WorkedAnswersTest#answers[#4297]	measured 2026-12-31 (a new test): held-lists: L/itemThenItemGuarded answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to
+WorkedAnswersTest#answers[#4298]	measured 2026-12-31 (a new test): held-lists: L/itemThenItemPastTheEnd answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+WorkedAnswersTest#answers[#4299]	measured 2026-12-31 (a new test): held-lists: L/pastTheEndThenItem answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to 
+WorkedAnswersTest#answers[#4303]	measured 2026-12-31 (a new test): held-type-name: T/inMap answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
+WorkedAnswersTest#answers[#4312]	measured 2026-12-31 (a new test): exploded-joins: J/ordersOfBlock answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s:
+WorkedAnswersTest#answers[#4313]	measured 2026-12-31 (a new test): exploded-joins: J/blocksOfOrder answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s:
+WorkedAnswersTest#answers[#4314]	measured 2026-12-31 (a new test): exploded-joins: J/accountAndBlock answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to 
+WorkedAnswersTest#answers[#4315]	measured 2026-12-31 (a new test): exploded-joins: J/products answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Bloc
+WorkedAnswersTest#answers[#4316]	measured 2026-12-31 (a new test): exploded-joins: J/tradesOfOrder answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s:
+WorkedAnswersTest#answers[#4317]	measured 2026-12-31 (a new test): exploded-joins: J/ordersAndTrades answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to 
+WorkedAnswersTest#answers[#4318]	measured 2026-12-31 (a new test): exploded-joins: J/productOfOrders answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to 
+WorkedAnswersTest#answers[#4319]	measured 2026-12-31 (a new test): exploded-joins: J/summed answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block.
+WorkedAnswersTest#answers[#4320]	measured 2026-12-31 (a new test): exploded-joins: J/counted answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block
+WorkedAnswersTest#answers[#4321]	measured 2026-12-31 (a new test): exploded-joins: J/filteredByOrder answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to 
+WorkedAnswersTest#answers[#4322]	measured 2026-12-31 (a new test): exploded-joins: J/filteredByBlock answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to 
+WorkedAnswersTest#answers[#4323]	measured 2026-12-31 (a new test): exploded-joins: J/fetched answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block
+WorkedAnswersTest#answers[#4324]	measured 2026-12-31 (a new test): exploded-joins: J/fetchedBack answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::O
+WorkedAnswersTest#answers[#4325]	measured 2026-12-31 (a new test): exploded-joins: J/oneFiltered answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::B
+WorkedAnswersTest#answers[#4326]	measured 2026-12-31 (a new test): exploded-joins: J/filteredAndNot answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s
+WorkedAnswersTest#answers[#4327]	measured 2026-12-31 (a new test): exploded-joins: J/twiceFiltered answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s:
+WorkedAnswersTest#answers[#4329]	measured 2026-12-31 (a new test): exploded-joins: J/filterThrough answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s:
+WorkedAnswersTest#answers[#4330]	measured 2026-12-31 (a new test): exploded-joins: J/viewColumn answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Fl
+WorkedAnswersTest#answers[#4332]	measured 2026-12-31 (a new test): exploded-joins: J/classAfterAJoin answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to 
+WorkedAnswersTest#answers[#4333]	measured 2026-12-31 (a new test): exploded-joins: J/classAfterAJoinBeside answers !! DialectCapability: UNNEST reached a dialect without an unnest placeme
+WorkedAnswersTest#answers[#4337]	measured 2026-12-31 (a new test): exploded-joins: N/teamsOfFirm answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::F
+WorkedAnswersTest#answers[#4338]	measured 2026-12-31 (a new test): exploded-joins: N/firmOfTeam answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Te
+WorkedAnswersTest#answers[#4339]	measured 2026-12-31 (a new test): exploded-joins: N/ownTeams answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Firm
+WorkedAnswersTest#answers[#4340]	measured 2026-12-31 (a new test): exploded-joins: V/ordersOfBlock answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s:
+WorkedAnswersTest#answers[#4341]	measured 2026-12-31 (a new test): exploded-joins: V/blocksOfOrder answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s:
+WorkedAnswersTest#answers[#4342]	measured 2026-12-31 (a new test): exploded-joins: C/classAfterAJoin answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to 
+WorkedAnswersTest#answers[#4343]	measured 2026-12-31 (a new test): exploded-joins: C/filteredAfterAJoin answers !! DialectCapability: UNNEST reached a dialect without an unnest placement 
+WorkedAnswersTest#answers[#4344]	measured 2026-12-31 (a new test): exploded-joins: C/filteredAfterAJoinBeside answers !! DialectCapability: UNNEST reached a dialect without an unnest plac
+WorkedAnswersTest#answers[#4345]	measured 2026-12-31 (a new test): exploded-joins: I/throughAnIncludedStore answers !! DialectCapability: UNNEST reached a dialect without an unnest placem
+WorkedAnswersTest#answers[#4346]	measured 2026-12-31 (a new test): exploded-joins: I/filteredThroughAnIncludedStore answers !! DialectCapability: UNNEST reached a dialect without an unnes
+WorkedAnswersTest#answers[#4347]	measured 2026-12-31 (a new test): exploded-joins: I/filteredAfterAJoinToItself answers !! DialectCapability: UNNEST reached a dialect without an unnest pl
+WorkedAnswersTest#answers[#4349]	measured 2026-12-31 (a new test): exploded-joins: F/back answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Order.al
+WorkedAnswersTest#answers[#4352]	measured 2026-12-31 (a new test): exploded-joins: RA/throughIncludedMappings answers !! DialectCapability: UNNEST reached a dialect without an unnest plac
+WorkedAnswersTest#answers[#4353]	measured 2026-12-31 (a new test): exploded-joins: RA/filteredThroughIncludedMappings answers !! DialectCapability: UNNEST reached a dialect without an unn
+WorkedAnswersTest#answers[#4354]	measured 2026-12-31 (a new test): exploded-joins: TS/withASecondSet answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to 
+WorkedAnswersTest#answers[#4355]	measured 2026-12-31 (a new test): exploded-joins: TS/filteredWithASecondSet answers !! DialectCapability: UNNEST reached a dialect without an unnest place
+WorkedAnswersTest#answers[#4359]	measured 2026-12-31 (a new test): exploded-joins: DR/besideAFilteredRoot answers !! DialectCapability: UNNEST reached a dialect without an unnest placemen
+WorkedAnswersTest#answers[#4360]	measured 2026-12-31 (a new test): exploded-joins: DR/filteredBesideAFilteredRoot answers !! DialectCapability: UNNEST reached a dialect without an unnest 
+WorkedAnswersTest#answers[#4361]	measured 2026-12-31 (a new test): exploded-joins: QM/underAMappingWithARootOfItsOwn answers !! DialectCapability: UNNEST reached a dialect without an unne
+WorkedAnswersTest#answers[#4363]	measured 2026-12-31 (a new test): exploded-joins: XP/toAPlainRootWhereAnotherClassHasTheId answers !! DialectCapability: UNNEST reached a dialect without 
+WorkedAnswersTest#answers[#4368]	measured 2026-12-31 (a new test): held-arms: N/sizeOfANullList answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4369]	measured 2026-12-31 (a new test): held-arms: N/itemOfANullList answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::P
+WorkedAnswersTest#answers[#4370]	measured 2026-12-31 (a new test): held-arms: N/itemBesideANullList answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to 
+WorkedAnswersTest#answers[#4372]	measured 2026-12-31 (a new test): unlined-rules: OR/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()->g
+WorkedAnswersTest#answers[#4373]	measured 2026-12-31 (a new test): unlined-rules: ALWAYS/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all(
+WorkedAnswersTest#answers[#4374]	measured 2026-12-31 (a new test): unlined-rules: QUAL/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()-
+WorkedAnswersTest#answers[#4375]	measured 2026-12-31 (a new test): unlined-rules: AND/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()->
+WorkedAnswersTest#answers[#4376]	measured 2026-12-31 (a new test): unlined-rules: IF/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()->g
+WorkedAnswersTest#answers[#4377]	measured 2026-12-31 (a new test): unlined-rules: CHAIN/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()
+WorkedAnswersTest#answers[#4378]	measured 2026-12-31 (a new test): unlined-rules: NESTED/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all(
+WorkedAnswersTest#answers[#4379]	measured 2026-12-31 (a new test): unlined-rules: FIRST/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()
+WorkedAnswersTest#answers[#4384]	measured 2026-12-31 (a new test): unlined-rules: CLEAN/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()
+WorkedAnswersTest#answers[#4390]	measured 2026-12-31 (a new test): unlined-rules: NEGATED/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all
+WorkedAnswersTest#answers[#4391]	measured 2026-12-31 (a new test): unlined-rules: UNFETCHED/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.a
+WorkedAnswersTest#answers[#4392]	measured 2026-12-31 (a new test): unlined-rules: UNFETCHEDNONE/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t:
+WorkedAnswersTest#answers[#4393]	measured 2026-12-31 (a new test): owner-reads: BothJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+WorkedAnswersTest#answers[#4394]	measured 2026-12-31 (a new test): owner-reads: BothJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
+WorkedAnswersTest#answers[#4396]	measured 2026-12-31 (a new test): owner-reads: BothJ/summed answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+WorkedAnswersTest#answers[#4401]	measured 2026-12-31 (a new test): owner-reads: BothNoSetJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4403]	measured 2026-12-31 (a new test): owner-reads: DeepJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+WorkedAnswersTest#answers[#4405]	measured 2026-12-31 (a new test): owner-reads: DeepOwnerJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4407]	measured 2026-12-31 (a new test): owner-reads: DeepItemJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4409]	measured 2026-12-31 (a new test): owner-reads: KeptJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+WorkedAnswersTest#answers[#4411]	measured 2026-12-31 (a new test): owner-reads: ChoiceJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+WorkedAnswersTest#answers[#4413]	measured 2026-12-31 (a new test): owner-reads: OptionalJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4419]	measured 2026-12-31 (a new test): owner-reads: TwoListsJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4421]	measured 2026-12-31 (a new test): owner-reads: SortedJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+WorkedAnswersTest#answers[#4423]	measured 2026-12-31 (a new test): owner-reads: OwnersObjectJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2
+WorkedAnswersTest#answers[#4427]	measured 2026-12-31 (a new test): owner-reads: OwnerOnlyJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4429]	measured 2026-12-31 (a new test): owner-reads: HoldsOwnersJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+WorkedAnswersTest#answers[#4431]	measured 2026-12-31 (a new test): owner-reads: InsideEachJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+WorkedAnswersTest#answers[#4433]	measured 2026-12-31 (a new test): owner-reads: ForSomeJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+WorkedAnswersTest#answers[#4435]	measured 2026-12-31 (a new test): owner-reads: OwnersTwoJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4436]	measured 2026-12-31 (a new test): owner-reads: OwnersTwoT/fetch answers [{"k":1,"l":[{"n":"Ann Lee","q":2},{"n":"Ann Lee","q":1}]}] [{"k":2,"l":[]}] [{"k"
+WorkedAnswersTest#answers[#4437]	measured 2026-12-31 (a new test): owner-reads: SetWorksJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
