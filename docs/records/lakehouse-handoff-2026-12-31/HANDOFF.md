@@ -371,8 +371,8 @@ For live tests through Bazel add two lines to `~/.bazelrc`:
 `test --test_env=JAVA_TOOL_OPTIONS --test_env=HTTPS_PROXY --test_env=https_proxy --test_env=NO_PROXY --test_env=no_proxy`.
 
 **Who gives the rights, in the story.** On Postgres and Snowflake each person has the rights that lite's `rights` prints for their account, and no others.
-On Postgres they sign in with accounts of their own, and one more account, `security`, stands for the entitlements service and gives them. One right is given by
-hand on both: RISK's analyst may read RISK's own tables, which lite's list does not have.
+On Postgres they sign in with accounts of their own, and one more account, `security`, stands for the entitlements service and gives them. On Snowflake the test user's
+first role does that. One right is given by hand on both: RISK's analyst may read RISK's own tables, which lite's list does not have.
 
 **GitHub.** In a cloud session only `gh api` with REST works (`gh pr` and the like are refused). A pull request's events reach the session
 that subscribed to it. A failed job's log: `gh api repos/neems2/legend-lite/actions/jobs/<id>/logs`.

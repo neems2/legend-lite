@@ -79,7 +79,7 @@ script's. It also shows a few ways round and wishes, which are not counted.
 | 9.23 | fin_cat | Reads RISK's product in SQL | |
 | 9.24 | fin_cat | Asks RISK's data space, by RISK's class, in Python | Step 3 |
 | 9.25 | fin_cat | Asks lite whether that number is Monday's | Step 6 |
-| 9.26 | fin_cat | Is refused the desk's product, which nobody gave them | On DuckDB, piece 4 |
+| 9.26 | fin_cat | Is refused the desk's product, which nobody has given them yet. After this step the desk does | On DuckDB, piece 4 |
 | | | **Tuesday evening: New York's file does not come until Wednesday morning** | |
 | 9.27 | desk_load | The evening's last load says what the day still waits for | |
 | 9.28 | risk_load | At 06:00 is told that the last complete day is Monday, and does not start | Step 6 |
