@@ -34,8 +34,8 @@ nothing. A check may only come to ask for more.
 
 | Of 55 | DuckDB | Postgres | Snowflake |
 |---|---|---|---|
-| **`main` (adba593a28)** | **14** | **17** | **16** |
-| after step 1 of the seven | 16 | 19 | 18 |
+| `main` before the seven steps (adba593a28) | 14 | 17 | 16 |
+| **`main` now: step 1 is on it (ed66446901, 31 December 18:35 UTC), played with its own package on all three** | **16** | **19** | **18** |
 | after step 2 | 20 | 24 | 25 |
 | after step 3 | 22 | 26 | 27 |
 | after step 4 | 36 | 40 | 41 |
