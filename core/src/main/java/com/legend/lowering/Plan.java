@@ -23,6 +23,7 @@ import com.legend.compiler.spec.typed.TypedExtend;
 import com.legend.compiler.spec.typed.TypedFilter;
 import com.legend.compiler.spec.typed.TypedFrom;
 import com.legend.compiler.spec.typed.TypedFuncCol;
+import com.legend.compiler.spec.typed.TypedGraphTree;
 import com.legend.compiler.spec.typed.TypedIf;
 import com.legend.compiler.spec.typed.TypedJoin;
 import com.legend.compiler.spec.typed.TypedLambda;
@@ -31,8 +32,11 @@ import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedProject;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
 import com.legend.compiler.spec.typed.TypedSelect;
+import com.legend.compiler.spec.typed.TypedSerializeGraph;
 import com.legend.compiler.spec.typed.TypedSlice;
 import com.legend.compiler.spec.typed.TypedSort;
+import com.legend.compiler.spec.typed.TypedSortBy;
+import com.legend.compiler.spec.typed.TypedSourceUrl;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedTableReference;
 import com.legend.compiler.spec.typed.TypedTypeRef;
@@ -56,11 +60,11 @@ import java.util.Map;
 final class Plan {
 
     /** One step of a plan. */
-    sealed interface Step permits Source, Filter, Compute, Join, Distinct, Order, Cut {
+    sealed interface Step permits Source, Filter, Compute, Join, Distinct, Order, OrderBy, Cut {
     }
 
     /** A step that rows begin at; {@code number} says which of the plan's reads it is, the first being 0. */
-    sealed interface Source extends Step permits Read, Combine, Rows {
+    sealed interface Source extends Step permits Read, Document, Combine, Rows {
         int number();
     }
 
@@ -74,6 +78,22 @@ final class Plan {
 
         Rows(Plan plan, int number) {
             this.plan = plan;
+            this.number = number;
+        }
+
+        @Override
+        public int number() {
+            return number;
+        }
+    }
+
+    /** The rows of the document at a URL. */
+    static final class Document implements Source {
+        final TypedSourceUrl at;
+        final int number;
+
+        Document(TypedSourceUrl at, int number) {
+            this.at = at;
             this.number = number;
         }
 
@@ -201,6 +221,17 @@ final class Plan {
         Order(List<TypedSort.TypedSortKey> keys, int[] reads) {
             this.keys = keys;
             this.reads = reads;
+        }
+    }
+
+    /** The rows in the order of a value worked out of each. */
+    static final class OrderBy implements Step {
+        final Value key;
+        final boolean ascending;
+
+        OrderBy(Value key, boolean ascending) {
+            this.key = key;
+            this.ascending = ascending;
         }
     }
 
@@ -451,6 +482,20 @@ final class Plan {
     private final List<TypedSpec> queries;
     private final List<Plan> inside;
 
+    private Plan(List<TypedSpec> queries, List<Plan> inside, ExprType type) {
+        this.queries = queries;
+        this.inside = inside;
+        this.steps = List.of();
+        this.names = new String[0];
+        this.from = new int[0];
+        this.slots = new int[0];
+        this.reads = 0;
+        this.answer = new int[0];
+        this.whole = 0;
+        this.picked = new BitSet();
+        this.type = type;
+    }
+
     private Plan(Draft draft, ExprType type, int[] answer, int whole, BitSet picked) {
         this.queries = draft.queries == null ? List.of() : draft.queries;
         this.inside = draft.inside == null ? List.of() : draft.inside;
@@ -535,13 +580,38 @@ final class Plan {
      * ({@link Held#holds}). Nothing is lowered and no name is taken here, so a null costs the query nothing.
      */
     static @com.legend.base.Nullable Plan of(Lowerer lowerer, TypedSpec query) {
-        return of(lowerer, query, null);
+        TypedSpec root = query;
+        while (root instanceof TypedFrom from) {
+            root = from.source();
+        }
+        return root instanceof TypedSerializeGraph graph ? objects(lowerer, graph) : of(lowerer, query, null, null);
+    }
+
+    /**
+     * The plan of a statement that answers the objects {@code graph} writes: it has no rows of its own, and holds the
+     * plan of the rows of each graph that writes them. The rows of an object inside another are a plan that the plan
+     * of the rows outside it holds, as a table query inside a value is; the objects themselves are values, and are
+     * not the plan's yet.
+     */
+    private static @com.legend.base.Nullable Plan objects(Lowerer lowerer, TypedSerializeGraph graph) {
+        List<TypedSerializeGraph> writers = graph.writers();
+        ArrayList<TypedSpec> queries = new ArrayList<>(writers.size());
+        ArrayList<Plan> rows = new ArrayList<>(writers.size());
+        for (TypedSerializeGraph writer : writers) {
+            Plan plan = of(lowerer, writer.source(), null, writer);
+            if (plan == null) {
+                return null;
+            }
+            queries.add(writer.source());
+            rows.add(plan);
+        }
+        return new Plan(queries, rows, graph.info());
     }
 
     /** {@code query} as a plan where it stands inside a value that {@code outer} reads: its values may read the rows
      *  that value reads, and a mapping's own condition ties its rows to them. */
     private static @com.legend.base.Nullable Plan of(Lowerer lowerer, TypedSpec query,
-            @com.legend.base.Nullable Reads outer) {
+            @com.legend.base.Nullable Reads outer, @com.legend.base.Nullable TypedSerializeGraph written) {
         TypedSpec root = query;
         while (root instanceof TypedFrom from) {
             root = from.source();
@@ -553,18 +623,19 @@ final class Plan {
         // the query's steps, from its last down to the rows they begin at
         ArrayList<TypedSpec> over = new ArrayList<>();
         TypedSpec source = root;
-        while (!(source instanceof TypedTableReference || source instanceof TypedConcatenate)) {
+        while (!(source instanceof TypedTableReference || source instanceof TypedSourceUrl
+                || source instanceof TypedConcatenate)) {
             TypedSpec under = switch (source) {
                 case TypedLimit limit -> limit.source();
                 case TypedDrop drop -> drop.source();
                 case TypedSlice slice -> slice.source();
                 case TypedSort sort -> sort.source();
+                case TypedSortBy by -> by.source();
                 case TypedDistinct distinct -> distinct.source();
                 case TypedProject p -> p.source();
                 case TypedExtend e -> e.source();
                 case TypedSelect sel when Fold.restrictOverWholeRowDistinct(sel) == null -> sel.source();
-                case TypedFilter f when f.stamp() == TypedFilter.Stamp.NONE
-                        || (outer != null && f.stamp() == TypedFilter.Stamp.CORRELATION) -> f.source();
+                case TypedFilter f when f.stamp() != TypedFilter.Stamp.CORRELATION || outer != null -> f.source();
                 case TypedJoin j -> j.left();
                 default -> null;
             };
@@ -587,16 +658,24 @@ final class Plan {
                 held = Held.LISTED;
                 next--;
             }
+        } else if (source instanceof TypedSourceUrl document) {
+            row = draft.document(document, draft.steps);
         } else {
             row = draft.read((TypedTableReference) source, draft.steps);
         }
         // a step that lists no columns gives the rows it was given: what a column carries is as its list said
         ExprType type = source.info();
+        // rows in the order of a value worked out of each are cut, and nothing else is said of them, in a plan yet
+        boolean keyed = false;
         for (; next >= 0 && row != null; next--) {
             TypedSpec node = over.get(next);
+            if (keyed && !(node instanceof TypedLimit || node instanceof TypedDrop || node instanceof TypedSlice)) {
+                return null;
+            }
             if (!held.holds(node)) {
                 // an extend over rows cut or made different has rules of its own, which are not the plan's yet
-                Plan made = node instanceof TypedExtend ? null : draft.finished(row, type);
+                Plan made = node instanceof TypedExtend || node instanceof TypedSortBy || keyed ? null
+                        : draft.finished(row, type);
                 if (made == null) {
                     return null;
                 }
@@ -616,10 +695,15 @@ final class Plan {
             if (row != null) {
                 held = held.after(node, draft.steps.get(draft.steps.size() - 1));
                 type = lists(node) ? node.info() : type;
+                keyed |= node instanceof TypedSortBy;
             }
         }
-        return row == null ? null : draft.finished(row, type);
+        if (row == null || (written != null && !draft.objects(written, row, new ArrayList<>(2), new ArrayList<>(2)))) {
+            return null;
+        }
+        return draft.finished(row, type);
     }
+
 
     /** Whether {@code node} is a step that lists its rows' columns. */
     private static boolean lists(TypedSpec node) {
@@ -683,6 +767,8 @@ final class Plan {
                 case TypedJoin j -> !cut && !distinct && order.isEmpty() && !heldSince;
                 // rows in an order, or cut, are sorted anew from outside
                 case TypedSort sort -> !cut && order.isEmpty();
+                // by a value worked out, of rows as their table has them: a column a list made may not be read in place
+                case TypedSortBy by -> !cut && !distinct && !listed && order.isEmpty();
                 // the smaller of two cuts is kept only where each is its own; rows skipped may still be cut
                 case TypedLimit limit -> !kept;
                 case TypedDrop drop -> !cut;
@@ -700,6 +786,7 @@ final class Plan {
                 case TypedFilter f -> new Held(joined, joined, listed, distinct, kept, skipped, order);
                 case TypedJoin j -> new Held(true, heldSince, listed, distinct, kept, skipped, order);
                 case TypedSort sort -> new Held(joined, heldSince, listed, distinct, kept, skipped, ((Order) last).keys);
+                case TypedSortBy by -> this;
                 case TypedDistinct d -> new Held(joined, heldSince, listed || !d.columns().isEmpty(), true, kept,
                         skipped, order);
                 case TypedSelect sel -> new Held(joined, heldSince, true, distinct, kept, skipped, order);
@@ -754,6 +841,57 @@ final class Plan {
             this.outer = outer;
         }
 
+        /** {@code query}, a table query inside one of this plan's values, has {@code plan}. */
+        void holds(TypedSpec query, Plan plan) {
+            if (queries == null || inside == null) {
+                queries = new ArrayList<>(2);
+                inside = new ArrayList<>(2);
+            }
+            queries.add(query);
+            inside.add(plan);
+        }
+
+        /**
+         * The rows of each object that an object of {@code graph}, written of {@code row}, holds: a plan each, which
+         * reads the row. An object written of the same row stands in no rows of its own, and what it holds is found
+         * the same way; {@code through} and {@code rows} are the names the row is read by so far.
+         */
+        boolean objects(TypedSerializeGraph graph, Row row, ArrayList<String> through, ArrayList<Row> rows) {
+            through.add(graph.rowVar());
+            rows.add(row);
+            for (TypedSerializeGraph.Child child : graph.nested()) {
+                if (!object(child, row, through, rows)) {
+                    return false;
+                }
+            }
+            for (TypedSerializeGraph.SubTypePatch patch : graph.subTypePatches()) {
+                for (TypedSerializeGraph.Child child : patch.children()) {
+                    if (!object(child, row, through, rows)) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        private boolean object(TypedSerializeGraph.Child child, Row row, ArrayList<String> through,
+                ArrayList<Row> rows) {
+            TypedSerializeGraph node = child.node();
+            if (node.inlineChild() || child.place() == TypedGraphTree.Place.SOURCE) {
+                return objects(node, row, through, rows);
+            }
+            if (node.writers().size() != 1) {
+                return false;
+            }
+            Reads reads = new Reads(this, List.copyOf(through), List.copyOf(rows));
+            Plan plan = Plan.of(lowerer, node.source(), reads, node);
+            if (plan == null) {
+                return false;
+            }
+            holds(node.source(), plan);
+            return true;
+        }
+
         /** {@code node} as the next step over {@code row}, in a select that holds {@code held} so far: the row it
          *  gives, or null where the plan has no such step. */
         @com.legend.base.Nullable Row step(TypedSpec node, Row row, Held held) {
@@ -776,6 +914,15 @@ final class Plan {
                         return null;
                     }
                     steps.add(sorted);
+                    return row;
+                }
+                case TypedSortBy by -> {
+                    Value key = by.key().parameters().size() != 1 ? null
+                            : value(by.key(), LambdaBinding.last(by.key()), List.of(row));
+                    if (key == null) {
+                        return null;
+                    }
+                    steps.add(new OrderBy(key, by.ascending()));
                     return row;
                 }
                 case TypedLimit limit -> {
@@ -903,6 +1050,18 @@ final class Plan {
             return new TableRow(this, read.number, declared.columns());
         }
 
+        /** The read of {@code document}'s rows added to {@code into}: their row, or null where a column of it is
+         *  itself a row. */
+        @com.legend.base.Nullable Row document(TypedSourceUrl document, List<Step> into) {
+            Type.RelationType declared = Type.schemaView(document.info().type());
+            if (declared == null || nests(declared)) {
+                return null;
+            }
+            Document read = new Document(document, reads++);
+            into.add(read);
+            return new TableRow(this, read.number, declared.columns());
+        }
+
         /** {@code together}'s rows added to {@code into}, each different one once where {@code once} says so: their
          *  row, or null where one of its queries is no plan. */
         @com.legend.base.Nullable Row combine(TypedConcatenate together, @com.legend.base.Nullable TypedDistinct once,
@@ -923,7 +1082,7 @@ final class Plan {
             ArrayList<TypedSpec> queries = new ArrayList<>();
             Lowerer.together(together, queries);
             for (TypedSpec query : queries) {
-                Plan plan = Plan.of(lowerer, query, outer);
+                Plan plan = Plan.of(lowerer, query, outer, null);
                 if (plan == null) {
                     return false;
                 }
@@ -943,7 +1102,7 @@ final class Plan {
             TypedSpec s = node;
             while (!(s instanceof TypedTableReference || s instanceof TypedConcatenate)) {
                 TypedSpec under = switch (s) {
-                    case TypedFilter f when f.stamp() == TypedFilter.Stamp.NONE -> f.source();
+                    case TypedFilter f when f.stamp() != TypedFilter.Stamp.CORRELATION -> f.source();
                     case TypedJoin j -> j.left();
                     default -> null;
                 };
@@ -1190,16 +1349,11 @@ final class Plan {
                     || v instanceof TypedSlice || v instanceof TypedDrop || v instanceof TypedConcatenate)) {
                 return false;
             }
-            Plan plan = Plan.of(lowerer, v, this);
+            Plan plan = Plan.of(lowerer, v, this, null);
             if (plan == null) {
                 return false;
             }
-            if (draft.queries == null || draft.inside == null) {
-                draft.queries = new ArrayList<>(2);
-                draft.inside = new ArrayList<>(2);
-            }
-            draft.queries.add(v);
-            draft.inside.add(plan);
+            draft.holds(v, plan);
             return true;
         }
 

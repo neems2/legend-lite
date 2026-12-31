@@ -96,6 +96,10 @@ final class PlanWriter {
                     keys.add(new SqlSelect.SortKey(at(order.reads[i]), k.ascending(), Sorts.nullsOf(k, true), k.column()));
                 }
                 out = out.withOrderBy(keys);
+            } else if (step instanceof Plan.OrderBy by) {
+                // the database's own place for a key that is absent, as the fold rules leave it
+                out = out.withOrderBy(List.of(new SqlSelect.SortKey(lowerer.scalar(by.key.body, reader(by.key)),
+                        by.ascending, null, null)));
             } else if (step instanceof Plan.Cut cut) {
                 out = cut.skip < 0 ? out : out.withOffset(cut.skip);
                 out = cut.keep < 0 ? out : out.withLimit(cut.keep);
@@ -110,6 +114,10 @@ final class PlanWriter {
         List<SqlExpr> held = new ArrayList<>();
         for (Plan.Step step : steps) {
             switch (step) {
+                case Plan.Document d -> {
+                    select = lowerer.documentRead(d.at);
+                    rows[d.number] = select.from();
+                }
                 case Plan.Read r -> {
                     select = lowerer.tableRead(r.table);
                     rows[r.number] = select.from();
@@ -140,6 +148,7 @@ final class PlanWriter {
                 // a select's last parts are written once its columns are listed
                 case Plan.Distinct d -> { }
                 case Plan.Order o -> { }
+                case Plan.OrderBy o -> { }
                 case Plan.Cut c -> { }
             }
         }
