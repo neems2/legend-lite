@@ -144,7 +144,7 @@ before. Refused, each by name but the last:
   $src.orders->map(z|$z.item), item = $o.item))`), as columns: a list read again inside a function of each of its
   items, which `main` answers wrongly in a query with no mapping at all (one value an item, where it is every
   item's). It is refused in the planner for every query (`Substitution.inlineParam`; `read-again.txt`, 10
-  questions); fetched, it answers;
+  questions); fetched, it is refused as the second item above is;
 - a made object of a class that no set of the property's class maps from: the mapping does not compile, as in Pure.
 
 The first three are part 2's, each still to be tried before it is built.
