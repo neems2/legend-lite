@@ -1255,7 +1255,71 @@ final class SourceQueries {
         TypedSpec objects = where == null ? each.objects() : new TypedFilter(each.objects(),
                 over(x, where),
                 some(each.objects()), TypedFilter.Stamp.NONE);
-        return each(objects, name, v -> value.apply(each.made()));
+        // a function of plain values in one list is worked out on the list where it is: no row is an item
+        boolean onItsRows = !inOneList(each.objects());
+        if (onItsRows && where != null) {
+            ofItsItem(where, Set.of(name), false);
+        }
+        return each(objects, name, v -> {
+            Val of = value.apply(each.made());
+            if (onItsRows) {
+                ofItsItem(base(of), Set.of(name), false);
+            }
+            return of;
+        });
+    }
+
+    /** Whether {@code objects} are plain values in one list: one written or worked out in place, or one a JSON record
+     *  holds, read by a path into the record or as a property of the document's own row. */
+    private boolean inOneList(TypedSpec objects) {
+        if (Type.asClassType(objects.info().type()) instanceof Type.ClassType) {
+            return false;
+        }
+        if (!(ledFrom(objects) instanceof TypedVariable)) {
+            return true;
+        }
+        return objects instanceof TypedPropertyAccess read && (RowReads.heldAt(read.property()) != null
+                || read.source() instanceof TypedVariable row && rows.get(row) instanceof TypedGetAll record
+                        && JsonSourceFrame.mappingOf(record.setId()) != null);
+    }
+
+    /** Refuses {@code value}, one read of an object made for each item of a list, unless every list in it is its
+     *  item's own, or one written in place that a question is about: {@code items} names the item, and what the
+     *  functions around a part of {@code value} are of; {@code asked}, that {@code value} is the list of such a
+     *  question. Written on the item's rows, any other list would be read a row an item, or held whole in each row.
+     *  What else it holds is one value of the list's owner, or a question about a list of the owner's, which is
+     *  answered apart from the rows. */
+    private static void ofItsItem(TypedSpec value, Set<String> items, boolean asked) {
+        TypedSpec list = Questions.asks(value) ? Questions.listOf(value) : null;
+        if (list != null && ledFrom(list) instanceof TypedVariable owner && !items.contains(owner.name())) {
+            return;
+        }
+        if (value.info().multiplicity().isMany()) {
+            TypedSpec from = ledFrom(value);
+            if (!(from instanceof TypedVariable item ? items.contains(item.name())
+                    : asked && from instanceof TypedCollection)) {
+                throw new Cannot(CatalogFeature.M2M_TARGET_INSTANTIATION, "a value of an object made for each item"
+                        + " of a list that holds or reads a list other than the item's own, outside a question about"
+                        + " it (its size, a sum, whether one is there)");
+            }
+        }
+        if (value instanceof TypedLambda l && !l.parameters().isEmpty()) {
+            Set<String> inside = new java.util.LinkedHashSet<>(items);
+            inside.addAll(l.parameters());
+            l.body().forEach(b -> ofItsItem(b, inside, false));
+            return;
+        }
+        TypedSpec led = list != null ? list : asked ? Questions.stepFrom(value) : null;
+        value.children().forEach(c -> ofItsItem(c, items, c == led));
+    }
+
+    /** What the steps of {@code list} lead from. */
+    private static TypedSpec ledFrom(TypedSpec list) {
+        TypedSpec from = list;
+        while (Questions.stepFrom(from) instanceof TypedSpec before) {
+            from = before;
+        }
+        return from;
     }
 
     /** {@code e}, a line of the set of the object {@code m}, of it: objects it gives another set are seen through

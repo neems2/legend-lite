@@ -413,8 +413,10 @@ public class MariaDb extends AnsiSqlRenderer {
     /** The explosion markers in scope of the select being written: alias, then each exploded column's list. */
     private final Deque<Map<String, Map<String, SqlExpr>>> laterals = new ArrayDeque<>();
 
-    /** Root values written as their text ({@link #jsonIsBinary}), by identity. */
-    private final java.util.Set<SqlExpr> asText = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+    /** The root columns written as their text ({@link #jsonIsBinary}): each a projection {@link #delivered} made for
+     *  its place in the list, so a value listed twice is two of them. */
+    private final java.util.Set<SqlSelect.Projection> asText =
+            java.util.Collections.newSetFromMap(new IdentityHashMap<>());
 
     /** The labels of the statement being rendered, as planned (its root's outputs before this dialect's passes). */
     private final Deque<List<com.legend.sql.OutputCol>> roots = new ArrayDeque<>();
@@ -686,20 +688,25 @@ public class MariaDb extends AnsiSqlRenderer {
         }
         List<SqlSelect.Projection> ps = new ArrayList<>();
         Map<String, SqlExpr> moved = new LinkedHashMap<>();
+        boolean texts = false;
         for (int i = 0; i < s.projections().size(); i++) {
             SqlSelect.Projection p = s.projections().get(i);
             SqlExpr value = deliveredValue(p.expr(), labels.get(i).type());
             SqlType label = labels.get(i).type();
-            if (jsonIsBinary() && (nested(label)) && !(value instanceof SqlExpr.Star)
-                    && !(value instanceof SqlExpr.StarExcept) && !(value instanceof SqlExpr.NullLit)) {
-                asText.add(value);
-            }
+            boolean text = jsonIsBinary() && (nested(label)) && !(value instanceof SqlExpr.Star)
+                    && !(value instanceof SqlExpr.StarExcept) && !(value instanceof SqlExpr.NullLit);
             if (value != p.expr() && p.outputName() != null) {
                 moved.put(p.outputName(), p.expr());
             }
-            ps.add(value == p.expr() ? p : new SqlSelect.Projection(value, p.outputName(), p.out()));
+            SqlSelect.Projection out = value != p.expr() ? new SqlSelect.Projection(value, p.outputName(), p.out())
+                    : text ? new SqlSelect.Projection(value, p.alias(), p.out()) : p;
+            if (text) {
+                asText.add(out);
+                texts = true;
+            }
+            ps.add(out);
         }
-        if (moved.isEmpty()) {
+        if (moved.isEmpty() && !texts) {
             return s;
         }
         List<SqlSelect.SortKey> order = new ArrayList<>();
@@ -1103,12 +1110,17 @@ public class MariaDb extends AnsiSqlRenderer {
     }
 
     @Override
-    protected SqlWriter expr(SqlWriter writer, SqlExpr e, int parentPrec) {
-        if (!asText.isEmpty() && asText.remove(e)) {
+    protected SqlWriter projectionValue(SqlWriter writer, SqlSelect.Projection p) {
+        if (!asText.isEmpty() && asText.remove(p)) {
             writer.append("CAST(");
-            expr(writer, e, 0);
+            super.projectionValue(writer, p);
             return writer.append(" AS CHAR)");
         }
+        return super.projectionValue(writer, p);
+    }
+
+    @Override
+    protected SqlWriter expr(SqlWriter writer, SqlExpr e, int parentPrec) {
         return switch (e) {
             case SqlExpr.ArrayLit a -> writer.append("JSON_ARRAY(").join(a.elements(), ", ", (w, x) -> w.piece(json(x)))
                     .append(")");

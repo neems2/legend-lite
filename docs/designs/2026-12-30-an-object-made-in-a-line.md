@@ -128,7 +128,26 @@ object that is not there); 1 that `main` answered with a list in one cell gives 
 before. Refused, each by name but the last:
 
 - an object made only for some rows **of a table**, fetched (from JSON it answers, and as columns from both);
-- one for each of a list whose values also read the list's owner, fetched (as columns it answers);
+- one for each of a list whose values also read the list's owner, fetched (as columns it answers, within the next
+  item's rule);
+- a value of an object made for each item of a list that holds or reads a list other than the item's own: a list
+  of the list's owner (`$src.orders->map(o|^E(all = $src.orders.item, item = $o.item))`, read as `$t.l.all` or under
+  a question, `$t.l.all->size()`), or one written in place (`all = [$src.first, $o.item]`). It is refused where the
+  value is read (`SourceQueries.ofItsItem`), from tables and from JSON, however the list is reached: held as it is,
+  through a filter or a function, in the condition the object is made under, or through the owner or a list that the
+  made object holds and its set reads. Written on the item's rows the owner's list is read a row an item, a fault
+  `main` has in a query with no mapping (`FOLLOW-UPS.md`, row k), and a written one comes as one list in a cell,
+  counted once an item. What a value may hold, and is answered: its item and lists of the item's own; one value of
+  the list's owner; a list of the owner's inside a question about it (`$src.orders.qty->sum()`), which is answered
+  apart from the rows; and a list written in place inside a question about it (`[$o.qty, $src.id]->sum()`, and so
+  `+`). The other values of the same object answer. From JSON a list's `toOne()` is one value by the time it is read
+  here, or an error where the list is not one value long, and answers. Objects made of plain values in one list stay
+  as on `main`, which answers them: a list that a JSON record holds (`$src.orders.item->map(i|^E(…))`,
+  `$src.tags->map(…)`) or one written in place (`[1, 2]->map(i|^E(…))`). Their function is worked out on the list
+  where it is, and no row is an item; read as a column, those of a list written in place come as one list in a cell,
+  on `main` too. A question about such a list reaches the planner as a question about a list value's `map`, which it
+  refused where the function was more than a path; it answers again, and with no object made too
+  (`$t.tags->map(x|$x + '!')->size()`);
 - one for each of a list of values that are no objects (`$src.orders.item->map(i|^O(n = $i))`), fetched (as columns
   it answers);
 - a list of made objects written out, fetched;
@@ -137,21 +156,30 @@ before. Refused, each by name but the last:
 - a fixed value of each object of a sorted list, as a column: `main` gave it once a row, however many objects the
   list held;
 - a question about a list's values that read only the row the list is of (`$t.l.m->sum()`, where every `m` is the
-  row's own value): a database takes such an aggregate as the outer query's. On `main` SQLite answered one row for
-  the whole table with no error, with no object made too; it is refused in the lowering (`OwnAggregates`) until the
-  value is made a column of the list's rows;
-- an object made for each of a list that also holds the list again (`$src.orders->map(o|^E(all =
-  $src.orders->map(z|$z.item), item = $o.item))`), as columns: a list read again inside a function of each of its
-  items, which `main` answers wrongly in a query with no mapping at all (one value an item, where it is every
-  item's). It is refused in the planner for every query (`Substitution.inlineParam`; `read-again.txt`, 10
-  questions); fetched, it is refused as the second item above is;
+  row's own value): a database takes an aggregate whose argument itself reads only rows around its query as the
+  outer query's. On `main` SQLite answered one row for the whole table with no error, with no object made too; it is
+  refused in the lowering (`OwnAggregates`) until the value is made a column of the list's rows. Around grouped rows
+  it is not refused: there it may be the group's own aggregate, read where a lookup needs it. In a grouped query's
+  filter, in a key or inside another aggregate it is no group's own, and DuckDB and SQLite refuse the statement
+  themselves; H2 answers it, on `main` too with no object made, so it is not refused by name here (`FOLLOW-UPS.md`).
+  An aggregate that reads the rows around only through a query inside it
+  (`$s.orders->map(o|$s.orders->size())->size()`, and `$t.l.m->size()` where `m` is `$src.orders.qty->sum()`) is not
+  refused: DuckDB and H2 answer it, the first as on `main`. SQLite takes it as the outer query's, and answers one row
+  for the whole table or fails, as it does the first on `main`; the lowering cannot tell the two apart, nor which
+  database it writes for (`FOLLOW-UPS.md`);
+- in a query with no mapping, a list read again inside a function of each of its items
+  (`$t.orders.item->map(i|$t.orders.item)`), which `main` answers wrongly (one value an item, where it is every
+  item's): refused in the planner where the read is the list itself (`Substitution.inlineParam`; `read-again.txt`).
+  Read by another path it is as on `main`;
 - a made object of a class that no set of the property's class maps from: the mapping does not compile, as in Pure.
 
 The first three are part 2's, each still to be tried before it is built.
 
-**Three reviews failed on one kind of fault,** a fault of `main` that a made object reaches more often: a function
-applied to each object of a list, or to an object that may not be there, that reads nothing of that object. The value
-was given where there was no object, once a row where there were several, and its aggregate collapsed the query's
-rows. It is answered where the object says it is there (`Substitution.readOf`), and refused by name where it cannot be
-yet (the two refusals above; `FOLLOW-UPS.md`, "What is left of an object made in a line", has three shapes still wrong
-on `main` and here).
+**Four reviews failed on one kind of fault,** a fault of `main` that a made object reaches more often: a function
+applied to each object of a list, or to an object that may not be there, that reads nothing of that object, or reads
+the list's owner. The value was given where there was no object, once a row where there were several, its aggregate
+collapsed the query's rows, and a list of the owner's was read a row an item. It is answered where the object says it
+is there (`Substitution.readOf`), and refused by name where it cannot be yet (the refusals above; `FOLLOW-UPS.md`,
+"What is left of an object made in a line", has three shapes still wrong on `main` and here). Since the fourth
+review the made objects say what a value of one made for each item may read, and refuse every other value, where
+before they refused the shapes found wrong.
