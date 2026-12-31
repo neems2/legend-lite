@@ -1198,3 +1198,17 @@ WorkedAnswersTest#answers[#4382]	measured 2026-12-31 (a new test): exploded-join
 WorkedAnswersTest#answers[#4387]	measured 2026-12-31 (a new test): held-arms: N/sizeOfANullList answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
 WorkedAnswersTest#answers[#4388]	measured 2026-12-31 (a new test): held-arms: N/itemOfANullList answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::P
 WorkedAnswersTest#answers[#4389]	measured 2026-12-31 (a new test): held-arms: N/itemBesideANullList answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to 
+WorkedAnswersTest#answers[#4393]	measured 2026-12-31 (a new test): exploded-owners: P/size answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block.a
+WorkedAnswersTest#answers[#4394]	measured 2026-12-31 (a new test): exploded-owners: P/val answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block.al
+WorkedAnswersTest#answers[#4395]	measured 2026-12-31 (a new test): exploded-owners: P/flt answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block.al
+WorkedAnswersTest#answers[#4396]	measured 2026-12-31 (a new test): exploded-owners: P/sum answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block.al
+WorkedAnswersTest#answers[#4397]	measured 2026-12-31 (a new test): exploded-owners: P/exists answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block
+WorkedAnswersTest#answers[#4398]	measured 2026-12-31 (a new test): exploded-owners: P/fetch answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block.
+WorkedAnswersTest#answers[#4399]	measured 2026-12-31 (a new test): exploded-owners: P/ids answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block.al
+WorkedAnswersTest#answers[#4415]	measured 2026-12-31 (a new test): exploded-owners: SOLE/size answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Bloc
+WorkedAnswersTest#answers[#4416]	measured 2026-12-31 (a new test): exploded-owners: SOLE/ids answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block
+WorkedAnswersTest#answers[#4420]	measured 2026-12-31 (a new test): exploded-owners: RT/size answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block.
+WorkedAnswersTest#answers[#4424]	measured 2026-12-31 (a new test): exploded-owners: MU/os answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::V.all()-
+WorkedAnswersTest#answers[#4432]	measured 2026-12-31 (a new test): exploded-owners: G/idOnly answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block
+WorkedAnswersTest#answers[#4433]	measured 2026-12-31 (a new test): exploded-owners: G/s answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block.all(
+WorkedAnswersTest#answers[#4435]	measured 2026-12-31 (a new test): exploded-owners: GD/s answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block.all
