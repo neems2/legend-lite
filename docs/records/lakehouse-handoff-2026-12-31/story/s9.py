@@ -7,8 +7,8 @@ def mine(text):
     for w in ('desk', 'risk'): text = re.sub(rf'(?<![\w:]){w}(?=::|__)', p + w, text).replace(f'datasetGroup={w} ', f'datasetGroup={p}{w} ')
     return text
 def S(n, theme, rows_, what, do, want=None, needs=None, **k):
-    """A step, with the theme it proves and the rows of the matrix it stands for. `needs`: what the database must have for it to mean anything."""
-    if needs and needs in L.why: print(f"{'skipped':17} {n:6}         [{theme}: {rows_}] {what}\n{'':31}{L.why[needs]}", flush=True); STEPS.append([n, what, 'skipped', L.why[needs], 0]); THEMES[n] = theme; return None
+    """A step, with the theme it proves and the rows of the matrix it stands for. `needs`: what the database must have for it. Where it has not, the step counts, and does not pass."""
+    if needs and needs in L.why: print(f"{'NOT HERE':17} {n:6}         [{theme}: {rows_}] {what}\n{'':31}{L.why[needs]}", flush=True); STEPS.append([n, what, 'NOT HERE', L.why[needs], 0]); THEMES[n] = theme; return None
     THEMES[n] = theme; return step(n, f'[{theme}: {rows_}] {what}', do, want, **k)
 def missing(words_): raise NotImplementedError(words_)
 def has(*names):
@@ -149,8 +149,8 @@ def main():
     old = [tradesfile(f'trades-{r}-{d}', traded(d, r)) for d in HISTORY for r in REGIONS]; past = [pricesfile(f'prices-{d}', priced(d)) for d in HISTORY]
     S('9.4', 'ingest', 'I10 I18', f'four weeks of trades: {len(old)} CSV files, given to one load', lambda: put('Trades', old, HISTORY[-1], True, 'history'), lambda r: r[0]['inserted'] == 240)
     if not ok(): S('9.4b', 'ingest', 'I10', '... joined into one file by hand', lambda: put('Trades', tradesfile('history', [t for d in HISTORY for r in REGIONS for t in traded(d, r)]), HISTORY[-1], True, 'history'), lambda r: r[0]['inserted'] == 240, way=True)
-    if not L.parquet: S('9.5', 'ingest', 'I10', 'the prices, as Parquet files', None, needs='parquet')
-    S('9.5' + '' * L.parquet if L.parquet else '9.5c', 'ingest', 'I10 I18', f'four weeks of prices: {len(past)} {"Parquet" if L.parquet else "CSV"} files, given to one load', lambda: put('Prices', past, HISTORY[-1], True, 'history-prices'), lambda r: r[0]['inserted'] == 60)
+    if not L.parquet: note(L.why['parquet'])
+    S('9.5', 'ingest', 'I10 I18', f'four weeks of prices: {len(past)} {"Parquet" if L.parquet else "CSV"} files, given to one load', lambda: put('Prices', past, HISTORY[-1], True, 'history-prices'), lambda r: r[0]['inserted'] == 60)
     if not ok(): S('9.5b', 'ingest', 'I10', '... joined into one file by hand', lambda: put('Prices', pricesfile('history-prices', [x for d in HISTORY for x in priced(d)]), HISTORY[-1], True, 'history-prices'), lambda r: r[0]['inserted'] == 60, way=True)
     for d in HISTORY: [known.take(traded(d, r)) for r in REGIONS]; known.take(prices=priced(d))
     S('9.6', 'matviews', 'M1 M2 M7', 'the view that joins the two feeds has followed by itself, and the product is right', sees, known.picture()); shown = known.picture()
@@ -247,7 +247,8 @@ def main():
     print("\n-- Friday evening: London's file is cut in half on its way", flush=True)
     prices(FRI27); full = pathlib.Path(tradesfile('cut', traded(FRI27, 'EMEA'))).read_text(); half = FILES / f'{WHERE}-cut.csv'; half.write_text(full[:len(full) // 2 + 3])
     S('9.38', 'ingest', 'I7', 'the file is refused whole, by its name and the line', lambda: put('Trades', str(half), FRI27, False, 'cut'), refused='line')
-    if L.parquet:
+    if not L.parquet: S('9.38b', 'ingest', 'I7', '... and so is a Parquet file cut in half, as a broken file', None, needs='parquet')
+    else:
         whole_ = pathlib.Path(pricesfile('cutprices', priced(FRI27))).read_bytes(); hp = FILES / f'{WHERE}-cutprices.parquet'; hp.write_bytes(whole_[:len(whole_) // 2])
         def broken():
             try: put('Prices', str(hp), FRI27, True, 'cutprices')
@@ -336,5 +337,5 @@ def end():
         print(f'\n-- by theme, on {L.name}')
         for t in ('ingest', 'matviews', 'availability', 'products', 'query', 'rights'):
             of = [s for s in STEPS if THEMES.get(s[0]) == t]; c = collections.Counter('way' if 'way' in s[2] else 'wish' if 'wish' in s[2] else s[2] for s in of)
-            print(f"   {t:13} {c['PASS']:2} pass, {c['FAIL']:2} fail" + (f", {c['skipped']} have no meaning here" if c['skipped'] else '') + (': ' + ' '.join(s[0] for s in of if s[2] == 'FAIL') if c['FAIL'] else ''), flush=True)
+            print(f"   {t:13} {c['PASS']:2} pass, {c['FAIL']:2} fail" + (f", {c['NOT HERE']} cannot be done here" if c['NOT HERE'] else '') + (': ' + ' '.join(s[0] for s in of if s[2] == 'FAIL') if c['FAIL'] else ''), flush=True)
 if __name__ == '__main__': played(f's9.{WHERE}', end)

@@ -12,17 +12,17 @@ Python, through lite's server and from the browser: each team with its own model
 
 | Database | `main` | The seven steps, not yet on `main` |
 |---|---|---|
-| DuckDB | 26 of 51 story steps pass | 44 of 51 |
-| Postgres | 28 of 54 | 47 of 54 |
+| DuckDB | 26 of 55 story steps pass | 44 of 55 |
+| Postgres | 28 of 55 | 47 of 55 |
 | Snowflake | 27 of 55 | 48 of 55 |
 
 Played on 31 December. **All of it from Python.** Through lite's server and from the browser, parts are tested and the story is not:
 section 13 has the table.
 
-The counts differ because a step that means nothing on a database is left out there. Four are about separate accounts, and a DuckDB file has none.
-Lite's own DuckDB server has them, and three of the four pass there (section 7). One is about a Parquet file cut in half, and Postgres reads no
-Parquet. **On the 50 steps that
-all three share, the seven steps bring 43 on each,** and `main` has 25, 24 and 23.
+All three are out of the same 55. With the seven steps **the same seven fail on each:** 9.13 9.30 9.43 9.52 9.53 9.54 9.55. What else does not pass
+cannot be done on that database yet, and counts against it. On DuckDB that is four steps about separate accounts (9.3 9.16 9.17 9.26), since a
+DuckDB file has none: lite's own DuckDB server has them, and three of the four pass there (section 7). On Postgres it is one about a Parquet file
+(9.38b), which Postgres does not read.
 
 The seven steps are eight draft pull requests, each on top of the one before. All are built and reviewed, but for the rest of the seventh, which was
 to play the story through the server and from the browser too. **None is merged: they wait for the owner's yes** to the answers they change
@@ -53,9 +53,9 @@ case, then the story through the server and from the browser (section 7).
 3. See that nothing has moved since this was written (section 5 has the numbers to compare with):
 
    ```bash
-   for n in 755 770 774 775 776 782 783 784 786; do gh api repos/neems2/legend-lite/pulls/$n --jq \
+   for n in 755 770 774 775 776 782 783 784; do gh api repos/neems2/legend-lite/pulls/$n --jq \
      '"#\(.number) \(.state) draft=\(.draft) merged=\(.merged) \(.head.sha[0:10]) on \(.base.ref)"'; done
-   git fetch origin main && git log -1 --format='%h %ad %s' FETCH_HEAD      # e7f6fd4350 on 31 December
+   git fetch origin main && git log -1 --format='%h %ad %s' FETCH_HEAD      # 7b31e7ad24 on 31 December
    ```
 
 4. Play the story once, with the package that CI built of the last step. You then know that it works where you are:
@@ -65,8 +65,8 @@ case, then the story through the server and from the browser (section 7).
    /tmp/handoff/story/play.sh /tmp/lite-784.zip duckdb postgres                             # 33 seconds here
    ```
 
-   Expect 44 passed and 7 failed on DuckDB, 47 and 7 on Postgres, the same seven: 9.13 9.30 9.43 9.52 9.53 9.54 9.55. The exit code is 1
-   because of those seven.
+   Expect 44 of 55 passed on DuckDB and 47 of 55 on Postgres. The same seven fail on both, 9.13 9.30 9.43 9.52 9.53 9.54 9.55, and what the
+   database cannot do is named after them. The exit code is 1 because not every step passes.
 5. Look for the owner's answers to `DECISIONS.md` in their first message.
    - **Answered yes:** go to section 6.
    - **Not answered:** ask once, with the question at the top of `DECISIONS.md`, then wait. Merge nothing and start nothing of section 7. You
@@ -80,7 +80,8 @@ case, then the story through the server and from the browser (section 7).
    administrator of the repository may), and the record lines of reviews may not count (`tools/ci/audit_gate.py`).
 2. **The environment** (the cloud environment's menu in the session's title bar, then Edit): network access unrestricted, and two
    variables, `DB_AWS_ACCESS_KEY_ID` and `DB_AWS_SECRET_ACCESS_KEY`, with the values the old environment has. Type them there, never in a
-   chat. They are read when a session starts. Only the Snowflake runs by hand need them: CI has its own.
+   chat. They are read when a session starts. Only the Snowflake runs by hand need them: CI has its own. The old environment's
+   setup script is not needed: `tools/cloud-lane-credentials.sh` writes the same keys (section 8).
 3. **Stop the old sessions.** A pull request's events go to one session at a time, and the old ones hold them. Archive "Lakehouse End to
    End", "Getting data in" and "Teams use each other's data": all their work is on GitHub or in this folder. Leave "Model to Model" and
    "Compiler Optimization", which work on other things. The older sessions named "Lakehouse ..." have been idle for days, and this work needs
@@ -89,29 +90,23 @@ case, then the story through the server and from the browser (section 7).
    account from `background/reminder-duckdb-2.0.2.md`. Not both.
 5. **Three private pages** (the matrix of what lite can really do, reading Iceberg tables across catalogs, and what was tried for that) are
    not in this folder, because the repository is public. The owner has them as files, and gives them to the new session if they want.
-6. **The first message.** A new session may push only to its own branch unless it is told otherwise. This says it. Fill in the answers:
+6. **The first message.** A new session may push only to its own branch unless it is told otherwise. This says it. Fill in the two answers at its
+   end; one left empty is not decided, and the new session will ask:
 
    ```
    Take over the lakehouse work in neems2/legend-lite. First run, in the checkout:
      mkdir -p /tmp/handoff && git fetch origin claude/gifted-mccarthy-363y7h
      git archive FETCH_HEAD docs/records/lakehouse-handoff-2026-12-31 | tar -x -C /tmp/handoff --strip-components=3
-   Then read /tmp/handoff/HANDOFF.md whole, and DECISIONS.md beside it.
+   Then read /tmp/handoff/HANDOFF.md whole, and DECISIONS.md beside it, and go on from there.
 
    You may push to these branches: claude/getting-data-in, claude/a-product-only-grows, claude/another-teams-product,
    claude/built-on-another-teams-product, claude/a-team-publishes-its-data-space, claude/barriers-across-teams,
    claude/a-data-space-with-no-runtime, claude/the-teams-story-through-the-server, claude/gifted-mccarthy-363y7h,
    and to new claude/... branches that you make for a fix, a revert or the next piece.
 
-   My answers to DECISIONS.md (yes, no, or what should change; empty is not decided):
-   - Land steps 1 and 2 (#755, #770):
-   - Step 3's changed answers, and its larger recorded numbers (#774):
-   - Step 4's changed answers (#775):
-   - Step 5's changed answers and its two register rows (#776):
-   - Step 6 as built, points 1 and 2 (#782):
-   - Step 6's new points 3 to 6, not built yet:
-   - Step 7's changed answers, and the amendment to the Deephaven page (#783):
-   - Step 7's tests (#784):
-   - #786, another session's fix of main's calendar tests, on which step 1 waits: may you merge it, if it is still open?
+   My answers (yes, no, or what should change; empty means not decided):
+   - Everything DECISIONS.md lists, so that the seven steps land on main in order:
+   - A one-day token on my Snowflake user, for its second role only and removed after each run, to test the teams through lite's server:
    ```
 
 ## 3. The words used here
@@ -174,7 +169,7 @@ that `AGENTS.md` wants first in every report belong in the text of a pull reques
 
 ## 5. Where each step stands
 
-Looked up on GitHub on 31 December, 14:00 UTC. `main` was e7f6fd4350. All eight are drafts. #755 and #770 are based on `main`, every other on
+Looked up on GitHub on 31 December, 15:20 UTC. `main` was 7b31e7ad24. All eight are drafts. #755 and #770 are based on `main`, every other on
 the branch of the one before it. A full sha: `gh api repos/neems2/legend-lite/pulls/<n> --jq .head.sha`.
 
 | Step | Pull request, branch | Head | What people get |
@@ -207,9 +202,9 @@ the branch of the one before it. A full sha: `gh api repos/neems2/legend-lite/pu
   `//spec:update_reference_lane_test`.
 - **They may be recorded only after the owner's yes.** An attempt to write them before it was refused by the session's permission check,
   rightly. Do not look for a way round.
-- **`main` itself is red** since 31 December on `//core:iq_parity_test` and `//core:iq_parity_postgres_test` (a case about the calendar).
-  Another session's #786 fixes it: green and reviewed on 31 December, and still a draft. The nightly also had `//duckdb:duckdb_test` time out
-  on Windows.
+- **`main` is green** since #786 landed on 31 December, 14:23 UTC. It mended `//core:iq_parity_test` and `//core:iq_parity_postgres_test`, a case
+  about the calendar that fails from that day on: they are the "two of `main`'s" above, and pass again once `main` is merged in. The nightly
+  also had `//duckdb:duckdb_test` time out on Windows.
 - **Read next**, both on #784's branch in `docs/records/lakehouse-end-to-end-2026-12-30/`: `PLAN.md` (the list, and what "done" means) and
   `STORY.md` (every step of the story, with its result on each database).
 
@@ -217,8 +212,9 @@ the branch of the one before it. A full sha: `gh api repos/neems2/legend-lite/pu
 
 Only after the owner's yes to the step in hand. The rules in full: `AGENTS.md`, "Landing a change"; `docs/decisions/merge-flow-2026-12-10.md`.
 
-**Before anything:** #786, or another fix, is on `main` and `main` is green. Otherwise nobody can tell whether a merge broke something. #786
-is another session's: if it is still open and the owner's first message does not say what to do with it, ask them.
+**Before anything:** see that `main` is green, as it was on 31 December. Otherwise nobody can tell whether a merge broke something. And fetch enough
+history: a cloud session's checkout holds only the last 50 commits, and a merge is refused ("unrelated histories") once `main` has moved on
+further than that. Where `git rev-parse --is-shallow-repository` says true: `git fetch --shallow-since=2026-12-20 origin main` (8 seconds here).
 
 **Step 1, #755.** Its CI ran on an older `main`. Merge `main` in, push, and wait for green: a clean merge keeps the review. Then:
 
@@ -296,13 +292,14 @@ In this order, unless the owner says otherwise. A piece that needs a design goes
 | What | Story | Where it is |
 |---|---|---|
 | **A class with no dates gives old rows too.** Over a table that keeps history, a query and a data product add old and new rows together, without a word; a kept view gives the current ones. The owner approved the change on 27 December: current rows by default | | Not built: it had dropped out of the list. `work/plain-class.md` has what was approved, `work/plain-class.py` shows it. One page for their sign-off, then the build |
-| **The story through lite's server and from the browser:** the rest of step 7 | all | Not built, so nobody knows what it will find. The table in section 13 says what is tested already. Through the server: the script hands each person's session to lite (`opens`), and has to hand it a server they signed in to (`server`). `python/tests/test_teams_server_kerberos.py` does that for three people on Postgres. On Snowflake `engine-client/test/snowflake-account.ts` makes a token for the length of one test, for the role that the key's file names. One more, for the user's second role, is enough to play every person through the server, since that role can hold one person's rights at a time (`story/lakes.py`): ask the owner before making it. On DuckDB the server runs no load, refresh or deploy: the next row. A page is driven in `datacube/test/history/history.mjs` and `KerberosDataCubePostgresTest.java` |
-| **DuckDB for many people:** lite's server with one DuckDB inside it that knows who is asking, each with their own rights and their own rows. The owner's idea of 26 December, and DuckDB's part of step 7 | 9.3, 9.16, 9.17, 9.26 on DuckDB | Nothing is built, and the page is not signed: #686, `docs/designs/2026-12-26-one-duckdb-many-people.md` on `claude/deephaven-duckdb-with-people`. **Bring the page up to date before asking for the signature.** It knows an owner, who may do anything, and readers. Two days later the owner of this repository signed four kinds of account (`docs/designs/2026-12-28-who-makes-and-who-loads.md`). By the page as it is, a team that loads would be an owner, and could read and change every team's tables. It also says that lite reads a product from its tables on Postgres and Snowflake, which is no longer so. **What is there today** is lite's own DuckDB server, the warehouse (`warehouse/`, on `main`, designed in `docs/SERVER_PROGRAM_2026_09_26.md`): people sign in with a password, an owner gives rights, a reader reads what they were given and no more, each their own rows. A page's own code can deploy, load, refresh and ask there (`runsOnWarehouse`). Python and lite's server cannot, and a team cannot load, since only an owner writes. `story/duckserver.sh` shows in half a minute who may read what there, over the products that the story deployed |
+| **The story through lite's server and from the browser:** the rest of step 7 | all | Not built, so nobody knows what it will find. The table in section 13 says what is tested already. Through the server: the script hands each person's session to lite (`opens`), and has to hand it a server they signed in to (`server`). `python/tests/test_teams_server_kerberos.py` does that for three people on Postgres. On Snowflake `engine-client/test/snowflake-account.ts` makes a token for the length of one test, for the role that the key's file names. One more, for the user's second role, is enough to play every person through the server, since that role can hold one person's rights at a time (`story/lakes.py`). The owner was asked for it on 31 December: make it only on their yes. On DuckDB the server runs no load, refresh or deploy: the next row. A page is driven in `datacube/test/history/history.mjs` and `KerberosDataCubePostgresTest.java` |
+| **DuckDB for many people:** lite's server with one DuckDB inside it that knows who is asking, each with their own rights and their own rows. The owner's idea of 26 December, and DuckDB's part of step 7 | 9.3, 9.16, 9.17, 9.26 on DuckDB | Nothing is built, and the page is not signed: #686, `docs/designs/2026-12-26-one-duckdb-many-people.md` on `claude/deephaven-duckdb-with-people`. **Bring the page up to date, on a new branch from `main`, before asking for the signature.** It knows an owner, who may do anything, and readers. Two days later the owner of this repository signed four kinds of account (`docs/designs/2026-12-28-who-makes-and-who-loads.md`). By the page as it is, a team that loads would be an owner, and could read and change every team's tables. It also says that lite reads a product from its tables on Postgres and Snowflake, which is no longer so. **What is there today** is lite's own DuckDB server, the warehouse (`warehouse/`, on `main`, designed in `docs/SERVER_PROGRAM_2026_09_26.md`): people sign in with a password, an owner gives rights, a reader reads what they were given and no more, each their own rows. A page's own code can deploy, load, refresh and ask there (`runsOnWarehouse`). Python and lite's server cannot, and a team cannot load, since only an owner writes. `story/duckserver.sh` shows in half a minute who may read what there, over the products that the story deployed |
 | Step 6's points 3 to 6: a view says its own day, a barrier may ask for every batch, a refresh can be told what to expect | 9.30 | `unsigned/2026-12-30-barriers-across-teams.md`. Not built. It waits for the yes in `DECISIONS.md` |
 | **A filter after a window runs before it.** `main` gives a wrong rank, total or previous value, on every database. The owner ruled on it on 13 December (register S16) | | Built: `handoff/window-land` in the bundle, text in `work/window-fix-pull-request.md`. Not run: PCT, `core_tests_exec`, Postgres, the clouds. It replaces #290 |
 | Past dates: a product or a class as it was on a day. Agreed since 29 December: each product is deployed twice from its one query, as it is now and as a function of a time | 9.53 to 9.55 | On hold. A new design, `unsigned/2026-12-30-asking-for-a-past-date.md`, replaces what #752 and `handoff/products-as-of` built. It needs the owner's yes, and the window fix first. The checks that found the faults, and what each is: `work/past-dates-checks.md` |
 | Taking a delivery back | 9.43 | `unsigned/2026-12-30-taking-a-delivery-back.md`: five decisions for the owner. Not built |
 | What each column means, in the database; who still reads a column | 9.13, 9.52 | No design yet |
+| Parquet files on Postgres | 9.38b | No design. Postgres reads none, so lite would have to read the file and send its rows. Ask the owner whether it is worth it |
 | Rows in the order that was asked: a sort followed by a join, a distinct or a limit can lose it on large tables | | Part 1 built, not reviewed: `handoff/rows-keep-their-order`, with its design page inside. Four answers of the owner, and larger recorded SQL sizes |
 | DataCube by itself on Iceberg tables in a catalog. It also mends two gaps for everybody: a deploy needs no right to read, and a reader needs no DuckDB file | | Built, not reviewed: `handoff/iceberg-page`. Two questions for the owner: a table's key is kept in a property of the table; tables made before have none, and must be made again |
 | Trees, whole objects and single values in views and products; a refresh that works out only what changed | | Signed on 26 December and not built: steps 2, 4 and 3 of `docs/designs/2026-12-26-any-query-as-a-view-or-a-product.md`. Today lite refuses the first three by name, and a refresh asks its whole query again |
@@ -453,11 +450,13 @@ Paths on #784's branch. The authority on layers is `AGENTS.md` ("Layer ownership
 
 ## 13. What was checked for this page, and what was not
 
-**Checked on 31 December:** the heads, bases and reviews on GitHub; that each branch holds the one below; the merges with `main`, tried
-without making them; the story from this folder on all three databases, with CI's package of #784; both test scripts; the bundle, in a fresh
-clone; that every command's target exists; the first line of section 7, on DuckDB; every signed page of this work, for what it promises and
-the code does not have. **A fresh agent followed this page with nothing else to go by,** in a clone of its own, without Bazel or Snowflake. It got
-through, and what it found wrong or missing is mended.
+**Checked on 31 December, and again at 15:30 UTC,** after `main` had moved to 7b31e7ad24: the heads and bases on GitHub, and CI's packages; that
+each branch holds the one below; the merges with `main`, tried without making them, and step 1's in a fresh cloud checkout too; that every file
+and branch named here exists; the story from this folder, on all three databases. `main`'s count on Snowflake is of its package just before, which
+differs by two test files alone. **Checked once:** the reviews on GitHub; both test scripts; the bundle, in a fresh clone; that every command's
+target exists; the first line of section 7, on DuckDB; every signed page of this work, for what it promises and the code does not have.
+**A fresh agent followed this page with nothing else to go by,** in a clone of its own, without Bazel or Snowflake. It got through, and what it
+found wrong or missing is mended.
 
 **What is tested from where.** "CI" is #784's head, 31 December. "Cloud" is the cloud databases' run on #770's head (step 2), 30 December, and
 nothing since. All of these passed.

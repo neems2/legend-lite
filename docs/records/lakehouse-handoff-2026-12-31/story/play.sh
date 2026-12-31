@@ -1,7 +1,8 @@
 #!/bin/bash
 # Plays the desk's week (s9.py) against one build of lite, on each database named, at the same time:
 #   play.sh <a folder that holds legend_lite | a .whl | CI's artifact .zip> [duckdb] [postgres] [snowflake]
-# With no database named: duckdb and postgres. Each line is one thing a person does: PASS or FAIL. Exit code 0 where every step passed.
+# With no database named: duckdb and postgres. Each line is one thing a person does: PASS, FAIL, or NOT HERE where that database cannot do it. All
+# three count, so that every database is out of the same 55. Exit code 0 where every step passed.
 # STORY_WORK (/tmp/legend-lite-story) gets everything made here: the Python environment, the files, <database>.txt. The Postgres cluster is in
 # /tmp/legend-lite-story-postgres-<port>, where the postgres user may go; it stays up for the next run (pg_ctl -D <there> stop).
 # DuckDB and Postgres take about a minute, Snowflake about 20. Snowflake reads the properties file that LEGENDLITE_PCT_CLOUD_PROPERTIES
@@ -35,4 +36,4 @@ done
 bad=0; ids=()
 for d in "$@"; do (cd "$here" && ON=$d PYTHONDONTWRITEBYTECODE=1 env -u PYTHONPATH "$py" -W ignore s9.py > "$W/$d.txt" 2>&1) & ids+=($!); done
 for i in "${ids[@]}"; do wait "$i" || bad=1; done
-for d in "$@"; do echo "$W/$d.txt: $(grep -a ' passed, ' "$W/$d.txt" | tail -n 1)"; done; exit $bad
+for d in "$@"; do echo "$W/$d.txt: $(grep -aE ' of [0-9]+ passed' "$W/$d.txt" | tail -n 1)"; done; exit $bad

@@ -71,5 +71,5 @@ def played(name, main):
     """The story, to its end or to where it stopped, its count, and an exit code: 0 where every counted step passed."""
     try: main()
     except Exception as e: STEPS.append(['stop', 'the story could not go on', 'FAIL', words(e), 0]); print(f'FAIL              the story could not go on: {words(e)[:900]}'); traceback.print_exc()
-    count = lambda k: sum(s[2] == k for s in STEPS); (WORK / f'{name}.steps.json').write_text(shown(json.dumps(STEPS, indent=0)))
-    print(f"\n{name}: {count('PASS')} passed, {count('FAIL')} failed: {' '.join(s[0] for s in STEPS if s[2] == 'FAIL')}", flush=True); sys.exit(count('FAIL') > 0)
+    of = lambda k: [s[0] for s in STEPS if s[2] == k]; every = len(of('PASS')) + len(of('FAIL')) + len(of('NOT HERE')); (WORK / f'{name}.steps.json').write_text(shown(json.dumps(STEPS, indent=0)))
+    print(f"\n{name}: {len(of('PASS'))} of {every} passed" + ''.join(f'; {said}: ' + ' '.join(of(k)) for k, said in (('FAIL', 'failed'), ('NOT HERE', 'cannot be done here')) if of(k)), flush=True); sys.exit(len(of('PASS')) < every)
