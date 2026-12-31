@@ -990,8 +990,11 @@ class CodeShapeGuardrailTest {
                 withOutputs++;
             }
         }
-        assertTrue(outputsOf <= 23, "outputsOf call sites grew: "
-                + outputsOf + " > 23 — outputs derive from projections;"
+        // 23 -> 24 (2026-12-30, docs/designs/2026-12-30-a-query-is-a-plan-of-steps.md, part one's first slice): the
+        // plan's writer (lowering.PlanWriter) attaches the contract slot to each projection it writes, as the fold
+        // rules' project and select do; those sites go with the fold rules, and the count with them
+        assertTrue(outputsOf <= 24, "outputsOf call sites grew: "
+                + outputsOf + " > 24 — outputs derive from projections;"
                 + " attach the contract slot per projection"
                 + " (SqlSelect.paired / Fold.named), never assert a"
                 + " frame's outputs from the schema");

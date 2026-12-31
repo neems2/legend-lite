@@ -389,7 +389,7 @@ public final class Lowerer {
     }
 
     /** {@code condition} lowered by {@code columns}, as a positive condition where {@code positive}. */
-    private SqlExpr predicate(TypedSpec condition, boolean positive, ColumnResolver columns) {
+    SqlExpr predicate(TypedSpec condition, boolean positive, ColumnResolver columns) {
         return positive ? asCondition(condition, () -> scalar(condition, columns)) : scalar(condition, columns);
     }
 
@@ -863,12 +863,27 @@ public final class Lowerer {
             cellGrids = cellGrids(body);   // before the lets are lowered (withQueryLets)
         }
         TypedSpec root = withQueryLets(body);
+        Plan plan = Plan.of(this, root);
+        if (plan == null || !BothRoads.COMPARED) {
+            return statement(root, plan);
+        }
+        Names start = names();
+        SqlQuery planned = statement(root, plan);
+        Names end = names();
+        back(start);
+        BothRoads.same(planned, statement(root, null), end.equals(names()));
+        return planned;
+    }
+
+    /** {@code root} as its statement, tidied by the passes over a whole statement: its rows written from
+     *  {@code plan}, or by the fold rules where it has none. */
+    private SqlQuery statement(TypedSpec root, @com.legend.base.Nullable Plan plan) {
         SqlQuery q;
         if (sharing == null && shareRelations) {
             // a relation read more than once, written once (SharedRelations; J23)
-            q = sharedLower(root);
+            q = sharedLower(root, plan);
         } else {
-            q = lower(root);
+            q = lower(root, plan);
         }
         // J-tail: demand-driven subselect column pruning (engine parity —
         // isolated composites enumerate only consumed columns)
@@ -883,12 +898,13 @@ public final class Lowerer {
 
     /** {@code root} lowered with each relation it reads more than once written once (SharedRelations): the statement's
      *  own names are its query lets and plan parameters, which its head reads as every part of it does. */
-    private SqlQuery sharedLower(TypedSpec root) {
+    private SqlQuery sharedLower(TypedSpec root, @com.legend.base.Nullable Plan plan) {
         SharedRelations.Frame frame =
                 new SharedRelations.Frame(SharedRelations.of(root, new java.util.HashSet<>(letBindings.keySet())));
         sharing = frame;
         try {
-            SqlQuery reads = lower(root);   // first: the reads write the expressions
+            // first: the reads write the expressions; a statement that shares a relation is the fold rules' to write
+            SqlQuery reads = lower(root, frame.nodes.isEmpty() ? plan : null);
             return SqlWith.prepend(List.copyOf(frame.written), reads);
         } finally {
             sharing = null;
@@ -1030,7 +1046,7 @@ public final class Lowerer {
     /** The scan of the typed table {@code t}: a planned frame's CTE where its rows are a frame's (rung 12: the CTE's
      *  columns keep the table's declared spelling, a quoted one quoted at every reader), else the table; under a
      *  reloaded slice's swap, the slice's rows for it ({@link TableSwaps#read}). */
-    private SqlSelect tableRead(TypedTableReference t) {
+    SqlSelect tableRead(TypedTableReference t) {
         if (t.frame() != null) {
             unswapped(t, "a planned frame");
             return SqlSelect.starOf(new SqlSource.Cte(t.frame(),
@@ -1137,6 +1153,11 @@ public final class Lowerer {
 
     /** Lower a typed query to SQL: relation pipelines and scalar roots. */
     public SqlQuery lower(TypedSpec spec) {
+        return lower(spec, null);
+    }
+
+    /** {@code spec} lowered, its own rows written from {@code plan} where it has one. */
+    private SqlQuery lower(TypedSpec spec, @com.legend.base.Nullable Plan plan) {
         com.legend.base.RunScope.planning("lower a spec");
         if (cellGrids == null) {
             cellGrids = cellGrids(List.of(spec));
@@ -1145,7 +1166,7 @@ public final class Lowerer {
         // the SQL is its source's. (Relation-typed from-roots take the
         // relation() arm below; a GRAPH-typed root needs the unwrap here.)
         if (spec instanceof TypedFrom from) {
-            return lower(from.source());
+            return lower(from.source(), plan);
         }
         // The resolved GRAPH envelope keeps its CLASS-typed info (the
         // result-shape contract) but lowers as a relation.
@@ -1170,8 +1191,8 @@ public final class Lowerer {
         // lowers through the relation pipeline; a COLLECTION-shaped root
         // filters empty cells at egress (Fold#collectionRootEgress).
         if (Type.schemaView(spec.info().type()) instanceof Type.RelationType rrt) {
-            SqlQuery rows = Fold.collectionRootEgress(relation(spec), rrt,
-                    Stamps.isMany(spec), this::nextAlias);
+            SqlQuery rows = Fold.collectionRootEgress(plan != null ? PlanWriter.write(this, plan, spec.info())
+                    : relation(spec), rrt, Stamps.isMany(spec), this::nextAlias);
             // the toOne() of a table's rows at the statement's ROOT: the database checks it is exactly one row; a toOne
             // nested in a pipeline keeps upstream's look-through
             return checkedToOne(spec) ? ToOneGuard.exactlyOne(rows, this::nextAlias) : rows;
@@ -1215,6 +1236,32 @@ public final class Lowerer {
         return Fold.conformValueEgress(
                 Fold.declaredKindEnvelope(scalarRoot(spec), spec.info().type()),
                 LiteralSpelling.ValueLane.SCALAR_ROOT);
+    }
+
+    /** The names a statement's writing takes and notes, to write the statement again from where it started. */
+    private record Names(int alias, int tds, Map<String, List<String>> keys, Map<String, SqlQuery> swapped,
+            java.util.Set<String> tied) {
+    }
+
+    private Names names() {
+        return new Names(aliasCounter, tdsCounter, new HashMap<>(tableKeys), new HashMap<>(swappedScans),
+                new java.util.HashSet<>(tied));
+    }
+
+    private void back(Names to) {
+        aliasCounter = to.alias();
+        tdsCounter = to.tds();
+        tableKeys.clear();
+        tableKeys.putAll(to.keys());
+        swappedScans.clear();
+        swappedScans.putAll(to.swapped());
+        tied.clear();
+        tied.addAll(to.tied());
+    }
+
+    /** Whether {@code name} is one of the query's own lets or parameters. */
+    boolean letBound(String name) {
+        return letBindings.containsKey(name);
     }
 
     /**
@@ -3316,28 +3363,41 @@ public final class Lowerer {
         SqlSource right = asRightSide(rightSel, j.frameName());
         // a USER join lambda's ON keeps pure's null-safe equality (testJoinOnNullKey);
         // a RESOLVER-SYNTHESIZED join is the mapping's definition — plain '=' (slotDemandJoins)
-        SqlExpr on;
-        if (j.userCondition()) {
-            on = sideCondition(j.condition(), left, right, leftCarry);
-        } else {
-            boolean prevVerbatim = verbatimEquality;
-            verbatimEquality = true;
-            try {
-                on = sideCondition(j.condition(), left, right, leftCarry);
-            } finally {
-                verbatimEquality = prevVerbatim;
-            }
+        SqlSource l = left;
+        List<SqlSelect.Projection> carry = leftCarry;
+        SqlExpr on = asWritten(j.userCondition(), () -> sideCondition(j.condition(), l, right, carry));
+        SqlSelect out = joined(new SqlSource.Join(left, right, joinKind(j.kind().value()), on),
+                j.prefix(), j.right(), j.info(), leftCarry);
+        return out;
+    }
+
+    /** A join's condition: the query's own compares absent keys as Pure does, and a mapping's is written as it is. */
+    private SqlExpr asWritten(boolean users, java.util.function.Supplier<SqlExpr> condition) {
+        if (users) {
+            return condition.get();
         }
-        SqlSource.Join.Kind kind = switch (j.kind().value()) {
+        boolean prevVerbatim = verbatimEquality;
+        verbatimEquality = true;
+        try {
+            return condition.get();
+        } finally {
+            verbatimEquality = prevVerbatim;
+        }
+    }
+
+    /** A plan's join condition {@code on}, its two rows read through {@code reads}. */
+    SqlExpr joinCondition(TypedSpec on, boolean users, ColumnResolver reads) {
+        return asWritten(users, () -> asCondition(on, () -> scalar(on, reads)));
+    }
+
+    static SqlSource.Join.Kind joinKind(String kind) {
+        return switch (kind) {
             case "INNER" -> SqlSource.Join.Kind.INNER;
             case "LEFT" -> SqlSource.Join.Kind.LEFT;
             case "RIGHT" -> SqlSource.Join.Kind.RIGHT;
             case "FULL" -> SqlSource.Join.Kind.FULL;
-            default -> throw new IllegalStateException("unknown join kind " + j.kind().value());
+            default -> throw new IllegalStateException("unknown join kind " + kind);
         };
-        SqlSelect out = joined(new SqlSource.Join(left, right, kind, on),
-                j.prefix(), j.right(), j.info(), leftCarry);
-        return out;
     }
 
     /** asOfJoin: DuckDB ASOF LEFT JOIN; ON = optional keys AND the match inequality. */
@@ -3560,7 +3620,7 @@ public final class Lowerer {
 
     /** {@code frameName}: the derived table's model identity (a view-
      * backed join target) — rides the Subselect for dialect grouping. */
-    private SqlSource asRightSide(SqlSelect side, @com.legend.base.Nullable String frameName) {
+    SqlSource asRightSide(SqlSelect side, @com.legend.base.Nullable String frameName) {
         return isBareSelect(side) && !(side.from() instanceof SqlSource.Join)
                 ? side.from()
                 : new SqlSource.Subselect(side, nextAlias(), frameName);
