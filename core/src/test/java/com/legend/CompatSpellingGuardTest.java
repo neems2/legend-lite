@@ -228,7 +228,11 @@ class CompatSpellingGuardTest {
             "error/ErrorKind.java | Match failure: | 2 | RULED",
             "error/ErrorKind.java | The map key list does not align | 1 | RULED",
             "error/ErrorKind.java | Unable to compute sqrt of | 1 | RULED",
-            "error/ErrorKind.java | Unable to evaluate constraint | 1 | RULED",
+            // 1 -> 2 (2026-12-31, a rule that cannot be worked out: docs/designs/2026-12-31-a-rule-that-cannot-be-worked-out.md,
+            // which the user signs before this lands): legend-engine's second sentence of the kind, of a constraint that
+            // reads a property its class requires and its mapping leaves out ("No mapping for property"), a checked
+            // graph's defect text beside the first, in the one catalog
+            "error/ErrorKind.java | Unable to evaluate constraint | 2 | RULED",
             "error/ErrorKind.java | Unsupported number of bits to shift | 1 | RULED",
             // stage B's B2b S3 (2026-11-24): legend-pure's default constraint sentence in the one catalog, RULED by the
             // user's ruling of 2026-11-24 ("keep errors close to pure when cheap/fast", relayed by the orchestrator)

@@ -118,11 +118,18 @@ final class SourceQueries {
      *  a dated property of theirs is read at where it names none: those the way to them states, else those they were
      *  themselves asked for at. Empty where there are none, null where they are not all read at one. {@code rows}: what
      *  holds them in tables, where a line led to them; null for those of the set's own extent, and where the class it
-     *  maps from is in none. */
+     *  maps from is in none. {@code ruled}: whether a constraint is read over them: a property of theirs which the
+     *  class requires and the set gives no line is then read by a name that says so ({@link RowReads#lacks}), for
+     *  the caller to settle, where any other code is refused. */
     record Mapped(TypedSpec base, ClassSources.PureSet set, @com.legend.base.Nullable List<TypedSpec> at,
-            @com.legend.base.Nullable SourceRows rows) implements Val {
+            @com.legend.base.Nullable SourceRows rows, boolean ruled) implements Val {
+        Mapped(TypedSpec base, ClassSources.PureSet set, @com.legend.base.Nullable List<TypedSpec> at,
+                @com.legend.base.Nullable SourceRows rows) {
+            this(base, set, at, rows, false);
+        }
+
         @Override public Mapped seen(TypedSpec other) {
-            return new Mapped(other, set, at, rows);
+            return new Mapped(other, set, at, rows, ruled && other.equals(base));
         }
     }
 
@@ -197,8 +204,6 @@ final class SourceQueries {
     /** What the query reads that is not in tables as it stands: classes mapped in Pure, and properties that only another
      *  of the sets it is {@link #among} maps. */
     private final List<String> notInTables = new ArrayList<>();
-    /** The object that the constraint being read is written over; null where none is. */
-    private @com.legend.base.Nullable TypedSpec ruled;
     private static final java.util.function.Predicate<TypedSpec> IS_HELD = c -> c instanceof TypedPropertyAccess read
             && RowReads.heldAt(read.property()) != null;
     private final SourceTrees trees;
@@ -1543,7 +1548,7 @@ final class SourceQueries {
                     + "' is not mapped in mapping '" + set.mappingFqn() + "'", set.classFqn());
         }
         if (p.multiplicity() instanceof Multiplicity.Bounded b && b.lower() > 0) {
-            if (of.base().equals(ruled) && !(Type.asClassType(p.type()) instanceof Type.ClassType)) {
+            if (of.ruled() && !(Type.asClassType(p.type()) instanceof Type.ClassType)) {
                 return new Plain(new TypedPropertyAccess(of.base(), RowReads.lacks(property),
                         new ExprType(p.type(), p.multiplicity())));
             }
@@ -1555,19 +1560,6 @@ final class SourceQueries {
     /** The refusal of a read of {@code property}, which its class requires and {@code set} gives no line. */
     static MappingResolutionException required(ClassSources.PureSet set, String property) {
         return noBinding(set, property, ": its class requires it, and its set gives it no line");
-    }
-
-    /** {@code rule}, a constraint's function, over {@code object}, the one its class's set makes: a property of that
-     *  object which the class requires and the set gives no line is read by a name that says so
-     *  ({@link RowReads#lacks}), for the caller to settle, where any other code is refused. */
-    TypedSpec ruled(TypedSpec rule, TypedSpec object, Env env) {
-        TypedSpec was = ruled;
-        ruled = object;
-        try {
-            return plain(rule, env);
-        } finally {
-            ruled = was;
-        }
     }
 
     private static MappingResolutionException noBinding(ClassSources.PureSet set, String property, String why) {

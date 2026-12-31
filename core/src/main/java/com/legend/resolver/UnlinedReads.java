@@ -36,9 +36,9 @@ final class UnlinedReads {
 
     /** The functions that work out every argument before they answer: the comparisons, as every edition writes them,
      *  and {@code !}. */
-    private static final Set<FunctionId> WORK_OUT_ALL = Set.copyOf(FunctionId.all(Comparisons.EQUAL, Comparisons.EQ,
+    private static final List<FunctionId> WORK_OUT_ALL = FunctionId.all(Comparisons.EQUAL, Comparisons.EQ,
             Comparisons.LESS_THAN, Comparisons.LESS_THAN_EQUAL, Comparisons.GREATER_THAN,
-            Comparisons.GREATER_THAN_EQUAL, Pure.AT_BOOLEAN_NOT));
+            Comparisons.GREATER_THAN_EQUAL, Pure.AT_BOOLEAN_NOT);
 
     private UnlinedReads() {
     }
