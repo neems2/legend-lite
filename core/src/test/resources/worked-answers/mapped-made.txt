@@ -3127,7 +3127,9 @@ ask::T.all()->graphFetch(#{ask::T{k, l{n}}}#)->serialize(#{ask::T{k, l{n}}}#)
 @@q EachOwnersValueAskedT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.l.n->joinStrings(',')], ['k', 'names'])
 @@a
-!! NotImplementedException: a question about the values of a list that read the row the list is of and nothing of the list's own is not supported yet
+[1, Ann,Ann]
+[2, null]
+[3, Cy]
 @@model OwnersValueOfEachAskedJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
@@ -3148,11 +3150,15 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q OwnersValueOfEachAskedJ fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, v}}#)->serialize(#{ask::T{k, v}}#)
 @@a
-!! NotImplementedException: a question about the values of a list that read the row the list is of and nothing of the list's own is not supported yet
+[{"k":1,"v":2}]
+[{"k":2,"v":0}]
+[{"k":3,"v":3}]
 @@q OwnersValueOfEachAskedJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.v], ['k', 'v'])
 @@a
-!! NotImplementedException: a question about the values of a list that read the row the list is of and nothing of the list's own is not supported yet
+[1, 2]
+[2, 0]
+[3, 3]
 @@seed OwnersValueOfEachAskedT
 PE|1|Ann|Lee|30|Acme
 PE|2|Bob|Ray|null|null
@@ -3185,11 +3191,15 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q OwnersValueOfEachAskedT fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, v}}#)->serialize(#{ask::T{k, v}}#)
 @@a
-!! NotImplementedException: a question about the values of a list that read the row the list is of and nothing of the list's own is not supported yet
+[{"k":1,"v":2}]
+[{"k":2,"v":null}]
+[{"k":3,"v":3}]
 @@q OwnersValueOfEachAskedT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.v], ['k', 'v'])
 @@a
-!! NotImplementedException: a question about the values of a list that read the row the list is of and nothing of the list's own is not supported yet
+[1, 2]
+[2, null]
+[3, 3]
 @@model OwnersValueOfAnObjectJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
@@ -3322,7 +3332,9 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q OwnersValueOfEachT fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, v}}#)->serialize(#{ask::T{k, v}}#)
 @@a
-!! NotImplementedException: a question about the values of a list that read the row the list is of and nothing of the list's own is not supported yet
+[{"k":1,"v":["Ann","Ann"]}]
+[{"k":2,"v":[]}]
+[{"k":3,"v":["Cy"]}]
 @@q OwnersValueOfEachT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.v], ['k', 'v'])
 @@a
@@ -3400,3 +3412,4 @@ ask::T.all()->project([t|$t.k, t|$t.v], ['k', 'v'])
 [1, Ann]
 [2, null]
 [3, Cy]
+

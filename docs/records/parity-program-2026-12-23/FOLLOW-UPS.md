@@ -543,16 +543,13 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   (`v: 'set'`). Fetched it answers. As a column it gave the value once a row, however many objects the list held, on
   `main` too; now it is refused by name (`Substitution.appliedWhereItHoldsAValue`: a value that reads nothing of a
   class's objects, where there may be none or several). The same list unsorted answers: a row an object.
-- **A question about a list's values that read only the row the list is of:** `$t.orders->map(x|$t.id)->sum()`, and
-  so `$t.l.n->joinStrings(',')` where `l: $src.orders->map(x|^O(n = $src.first))`; `size` and `max` too, and such a
-  list fetched over tables. Refused by name, in the lowering (`OwnAggregates`). A database takes an aggregate that
-  reads only the rows around its query as the outer query's: on `main` SQLite answered one row for the whole table,
-  with no error, and DuckDB refused the statement; H2 alone answered. To answer it, the value is made a column of
-  the list's rows before it is aggregated. A value that reads the list's item too (`$x.qty + $t.id`), and a fixed
-  one, answer. Under a grouped query the check lets such an aggregate through, as a group's own is one. In the
-  grouped query's filter, in a key or inside another aggregate (`groupBy([t|$t.orders->map(x|$t.id)->sum()], …)`) it
-  is no group's own: DuckDB and SQLite refuse the statement themselves, and H2 answers it, on `main` too. Refusing it
-  by name in the lowering takes H2's answers away; a check that knew the database would keep them.
+- **A list's aggregate as a key a query groups by, from JSON on DuckDB:**
+  `S.all()->groupBy([t|$t.orders->map(x|$t.id)->sum()], …)` over a JSON source. The key reads the source again, and
+  each read of a JSON source is a parameter of its own, so DuckDB does not take the key written among the columns for
+  the key it groups by ("column must appear in the GROUP BY clause"). SQLite answers it; over tables every database
+  does. To answer, the key is a column of a select beneath the grouping one. (The question this stood under, about a
+  list's values that read only the row the list is of, answers on every database since the lowering makes the value a
+  column of the list's rows first: `OwnAggregates`.)
 - **A list as a value of an object made for each item of a list:** a list of the list's owner (`l:
   $src.orders->map(x|^O(all = $src.orders.item))`), read as it is or through a filter, a function or the owner, or
   one written in place (`all = [$src.first, $x.item]`). Refused by name where the value is read
@@ -562,12 +559,13 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   the value's list is joined to the item's rows as a list of its own. Objects made for each value of a list written
   in place (`[1, 2]->map(i|^O(m = $i))`) are worked out on the list where it is, as on `main`: a question about them
   is right, and read as a column they come as one list in a cell, as a list written in a column does on `main`.
-- **How many values a list has, where each value is a question about the row's own list:**
-  `$s.orders->map(o|$s.orders->size())->size()`, and `$t.l.m->size()` where `l: $src.orders->map(x|^O(m =
-  $src.orders.qty->sum()))`. The count's argument is a query that reads only the rows around. DuckDB and H2 count
-  the list's rows and are right. SQLite takes the count as the outer query's and answers one row for the whole table,
-  with no error, on `main` too. `sum`, `max` and `joinStrings` of the same values are right everywhere: their values
-  are a column of the list's rows first. The count is right the same way, once it is written so.
+- **A `sum` or a joined text of values that read only the row around their list, in a grouped query's filter, in a
+  key or inside another aggregate** (`groupBy([t|$t.k], [agg(t|$t.orders->map(x|$t.id)->sum(), y|$y->sum())])`, and
+  the same through a made object whose value is one of its owner's): the inner aggregate's argument reads only the
+  rows around, so DuckDB and SQLite take it for the outer query's and refuse the statement themselves; H2 answers.
+  On `main` too. The cure is to write such a value where its item's row is, so that every aggregate reads its own
+  rows; it belongs with `map` over a list keeping its item (below), on `main`. How many such values there are is
+  answered: a count of values that are each exactly one value is a count of the list's rows, on every database.
 - **A derived property that reads nothing of its object** (`kon() {'c'}: String[1]`), read through an object that
   may not be there: `$t.firm.kon` is `c` for a row with no firm, as a column and in a filter; fetched it is right. On
   `main` too. The step that puts a derived property's body in the call's place does not say where there is an object.
