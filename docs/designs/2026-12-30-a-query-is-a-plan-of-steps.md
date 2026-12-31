@@ -112,3 +112,53 @@ as written and still opens with its own trial, over the shapes spike C left out.
 Tier 2. One PR a slice, each through the gates and its review; the comparison lands first. SQL text pins move with a
 slice and are named in its PR; answers do not. Part one ends with the PR that deletes the old road and its switch.
 Parts two and three each open with their trial's results added to this page, on the user's word.
+
+## Amended 2026-12-31: part one lands whole, hardest first
+
+**Signed off:** not yet; this section is the user's to sign.
+
+The fear it answers: the first slices land, the rest prove too hard, and `main` is left with two roads. So how part
+one lands changes; its design does not. This replaces "the comparison lands first" above.
+
+- **Nothing of part one lands on `main` before the PR that deletes the old road is ready.** A slice is still one PR,
+  through CI and its review when it is built, stacked on the slice under it. The stack lands in order in one run, each
+  PR by the merge flow's rule for a stacked PR, and the last is the deletion. `main` holds one road throughout.
+- **A fix to today's road that adds no second road lands when it is ready** (as #779, #785 and #786 did).
+- **Hardest first.** Each family left opens with a trial of two hours, its pass mark fixed before it starts: the
+  family's statements become plans; both roads write the same SQL on every statement the tests plan; no ordinary
+  statement plans slower. The order: a table query inside a value, graph fetch, group and totals, then by size.
+- **The stop rule.** A trial that misses its mark stops there and goes to the user with what blocked it. The choices
+  are the user's: another design for that family, or the stack closed. `main` is untouched by either.
+- **A review point.** After the first two trials the user is told what each cost and what the rest is expected to
+  cost, before the rest is built.
+- **No tuning pass is built until the old road is deleted.** "Cut rows first" (#788) is built and shows a pass pays; it
+  waits beside the stack and lands after the deletion, on the user's rulings on it.
+- **The stack is kept fresh:** `main` is merged in, bottom up, whenever `main` changes the lowering, and at least
+  twice a week.
+- **Every slice's PR leads with one line:** "statements the old road still writes N -> 0", counted as below.
+
+**What is left**, counted 2026-12-31 at the top of the stack (#787) with a throwaway counter over the statements that
+`//core:core_tests_integration`, `//core:core_tests_normalizer` and `//core:core_tests_planner` plan: 39,282
+statements, 21,926 on the new road (55.8%), 17,356 on the old.
+
+| Family still on the old road | Statements | Share |
+|---|---|---|
+| graph fetch to JSON | 5,161 | 13.1% |
+| a table query inside a value | 2,898 | 7.4% |
+| a single value, no table | 2,493 | 6.3% |
+| group and totals | 1,848 | 4.7% |
+| a class's `sortBy` | 1,318 | 3.4% |
+| known steps in an order or a kind of join the plan refuses | 1,163 | 3.0% |
+| rows read from a URL | 834 | 2.1% |
+| a relation read twice | 483 | 1.2% |
+| literal tables | 400 | 1.0% |
+| windows | 343 | 0.9% |
+| sixteen small kinds (pivot, rename, as-of join and others) | 415 | 1.1% |
+
+Literal tables are 24% of the table queries of all 42 test targets (the count of #781), since the PCT suites are made
+of them. The table of parts above did not name graph fetch or group; both are part one's, since the old road cannot be
+deleted while it writes them.
+
+**A better order was looked for and not found:** deleting the old road one kind of step at a time. A step's old rule
+is reached by every statement the plan refuses, whatever made it refuse, so no rule dies before the last family is on
+the new road. The deletion is one PR, at the end.
