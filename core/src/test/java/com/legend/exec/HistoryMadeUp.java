@@ -27,8 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * SEQUENCES OF DELIVERIES NOBODY THOUGHT OF, on the history target {@link HistoryLoads} runs on: one file or several,
- * changes or all there is, an empty one, one with a wrong row in it, the same one again, one of an earlier day, one with a
- * new column, one stopped on its way. The history each leaves is worked out here with none of lite's SQL ({@link Kept}),
+ * changes or all there is, an empty one, one with a wrong row in it, the same one again, one of its files again beside
+ * new ones, one of an earlier day, one with a new column, one stopped on its way. The history each leaves is worked out here with none of lite's SQL ({@link Kept}),
  * and after every delivery every version of every row is compared with it.
  */
 abstract class HistoryMadeUp {
@@ -338,6 +338,10 @@ abstract class HistoryMadeUp {
         /** What each request brought, by its id. */
         private final Map<String, Brought> landed = new LinkedHashMap<>();
         private final Set<String> files = new HashSet<>();
+        /** What the last batch brought; null before the first. */
+        private @Nullable Brought last;
+        /** The rows of each file, by its dataset's name and its text. */
+        private final Map<String, List<Row>> written = new HashMap<>();
 
         Sequence(Kind kind, int seed) throws Exception {
             this.kind = kind;
@@ -364,6 +368,7 @@ abstract class HistoryMadeUp {
                     case 1 -> again();
                     case 2 -> empty(id);
                     case 3 -> stopped(id);
+                    case 5 -> beside(id);
                     case 4 -> {
                         if (more || landed.isEmpty()) {
                             lands(id);
@@ -389,11 +394,17 @@ abstract class HistoryMadeUp {
                 rows.put(d, its);
                 int parts = Math.min(its.size(), random.nextInt(3) == 0 ? 1 + random.nextInt(4) : 1);
                 for (int i = 0; i < parts; i++) {
-                    all.addAll(List.of(d, file(kind, its.subList(i * its.size() / parts, (i + 1) * its.size() / parts), more, random,
-                            null)));
+                    all.addAll(List.of(d, written(d, its.subList(i * its.size() / parts, (i + 1) * its.size() / parts))));
                 }
             }
             return tell(all);
+        }
+
+        /** A file of {@code rows} for {@code d}. */
+        private String written(String d, List<Row> rows) {
+            String text = file(kind, rows, more, random, null);
+            written.put(d + text, List.copyOf(rows));
+            return text;
         }
 
         private String[] tell(List<String> delivery) {
@@ -414,6 +425,71 @@ abstract class HistoryMadeUp {
                 landed.put(id, new Brought(delivery, rows, more));
             }
             assertEquals(expected(rows), counts(p.load(named ? id : null, delivery)), told.toString());
+            last = new Brought(delivery, rows, more);
+        }
+
+        /** The first file of a dataset as the last batch landed it, beside a new one that says the rest of that dataset's
+         *  rows anew, and with no id: no batch has changed what it says since, so they land, each row once. Where the table
+         *  only grows its rows would be there twice, and it is refused. */
+        private void beside(String id) throws Exception {
+            Brought was = last;
+            String d = DATASETS.get(random.nextInt(DATASETS.size()));
+            List<String> its = new ArrayList<>();
+            for (int i = 1; was != null && i < was.files().length; i += 2) {
+                if (was.files()[i - 1].equals(d)) {
+                    its.add(was.files()[i]);
+                }
+            }
+            List<Row> first = its.isEmpty() ? List.of() : written.get(d + its.getFirst());
+            if (was == null || was.more() != more || first.isEmpty()) {
+                lands(id);
+                return;
+            }
+            told.append("the first file of ").append(d).append(" again, beside others\n");
+            Set<String> before = new HashSet<>(added);
+            Map<String, List<Row>> rows = new TreeMap<>();
+            List<String> all = new ArrayList<>();
+            for (String other : DATASETS) {
+                if (!other.equals(d)) {
+                    rows.put(other, rows(kind, random, more, added));
+                    all.addAll(List.of(other, written(other, rows.get(other))));
+                }
+            }
+            List<Row> rest = new ArrayList<>();
+            for (String text : its.subList(1, its.size())) {
+                for (Row row : written.get(d + text)) {
+                    rest.add(new Row(row.key(), row.day(), kind.changes() && random.nextInt(4) == 0 ? null : says(random, more)));
+                }
+            }
+            if (kind == Kind.ADDED) {
+                rest = List.of(new Row("x" + added.size(), 0, says(random, more)));
+            } else if (rest.isEmpty()) {
+                // a key that no file of a delivery has, on a day the first file says something of
+                rest.add(new Row("xe", first.getFirst().day(), says(random, more)));
+            }
+            String anew = written(d, rest);
+            all.addAll(List.of(d, its.getFirst(), d, anew));
+            List<Row> both = new ArrayList<>(first);
+            both.addAll(rest);
+            rows.put(d, both);
+            String[] delivery = tell(all);
+            if (kind == Kind.ADDED) {
+                added.retainAll(before);
+                String said = HistoryLoads.refused(told.toString(), () -> p.load(null, delivery));
+                assertTrue(said.contains("landed before") && said.contains("only grows"), told + said);
+                return;
+            }
+            boolean seen = false;
+            for (int i = 1; i < delivery.length; i += 2) {
+                seen |= !files.add(delivery[i - 1] + delivery[i]) && !delivery[i].equals(its.getFirst());
+            }
+            // with another file that some delivery had, by an id of its own
+            told.append("  lands").append(seen ? " as " + id : "").append('\n');
+            if (seen) {
+                landed.put(id, new Brought(delivery, rows, more));
+            }
+            assertEquals(expected(rows), counts(p.load(seen ? id : null, delivery)), told.toString());
+            last = new Brought(delivery, rows, more);
         }
 
         /** {@code rows} landed in what is kept, and what the load says of it. */
@@ -438,7 +514,7 @@ abstract class HistoryMadeUp {
             Map<String, List<Row>> rows = new TreeMap<>();
             List<String> delivery = new ArrayList<>(List.of(delivery(rows)));
             String d = DATASETS.get(random.nextInt(DATASETS.size()));
-            String nothing = file(kind, List.of(), more, random, null);
+            String nothing = written(d, List.of());
             if (random.nextBoolean()) {
                 delivery.addAll(List.of(d, nothing));
             } else {
@@ -461,6 +537,7 @@ abstract class HistoryMadeUp {
             told.append("  lands, as it may be, as ").append(id).append('\n');
             emptied(d, rows.get(d));
             assertEquals(expected(rows), counts(p.loadMaybeEmpty(id, sent)), told.toString());
+            last = new Brought(sent, rows, more);
         }
 
         /** A file among them with a wrong row, which is named; or a key twice, or fewer rows than were sent. */
@@ -540,6 +617,7 @@ abstract class HistoryMadeUp {
             was.rows().forEach((d, its) -> emptied(d, its));
             expected(was.rows());
             assertEquals(before, everything(kept), told.toString());
+            last = was;
         }
 
         /** A file with no rows that is all there is leaves none. */
@@ -583,6 +661,7 @@ abstract class HistoryMadeUp {
             assertTrue(now.equals(then) || now.equals(everything(kept)), told + "is neither of\n" + then + "\n" + everything(kept)
                     + "\nbut\n" + now);
             p.load(id, delivery);
+            last = new Brought(delivery, rows, more);
         }
 
         // ---- what is held

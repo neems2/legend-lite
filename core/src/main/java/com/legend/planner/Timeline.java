@@ -194,6 +194,30 @@ record Timeline(SqlDdl.CreateTable kept, String name, SqlSource file, List<SqlDd
                 not(stands))), List.of(one())));
     }
 
+    /** Whether what is known on a day the file speaks of, of what it speaks for, is another thing than it was at the batch
+     *  {@code then}: a row known now that was not, and one known then that is not. A period that a later batch cut short and
+     *  added again says of its days what it said. Asked of one file among several, which alone does not say all that holds
+     *  on a day: of the kept rows {@code t} beside {@code beside}, two questions. */
+    Stream<SqlSelect> knownOtherwiseSince(SqlSource beside, SqlExpr then) {
+        SqlSource rows = new SqlSource.Join(cross(beside, read(kept, "t")), new SqlSource.Subselect(days(null), "d", null),
+                SqlSource.Join.Kind.INNER, keptInItsPartition(covers("t", inner("d", "at"))));
+        SqlExpr asItIs = and(key.stream().map(k -> EqSame.ofThePlansOwn(column("u", k), column("t", k))).reduce(
+                HistoryPlanner.Batch::and).orElseThrow(), and(EqSame.ofThePlansOwn(column("u", IngestWords.LAKE_DIGEST),
+                        kept(IngestWords.LAKE_DIGEST)), covers("u", inner("d", "at"))));
+        SqlExpr nowAlone = and(and(open(), after(kept(IngestWords.LAKE_IN_ID), then)), not(new SqlExpr.Exists(select(
+                read(kept, "u"), and(asItIs, knownAt("u", then)), List.of(one())))));
+        SqlExpr thenAlone = and(and(knownAt("t", then), not(open())), not(new SqlExpr.Exists(select(read(kept, "u"),
+                and(asItIs, EqSame.ofThePlansOwn(column("u", IngestWords.LAKE_OUT_ID), new SqlExpr.IntLit(
+                        IngestWords.OPEN_BATCH_ID))), List.of(one())))));
+        return Stream.of(select(rows, nowAlone, List.of(one())), select(rows, thenAlone, List.of(one())));
+    }
+
+    /** The kept row {@code alias} was known once the batch {@code then} had landed. */
+    private static SqlExpr knownAt(String alias, SqlExpr then) {
+        return and(SqlExpr.Call.of(SqlFn.LESS_EQUAL, column(alias, IngestWords.LAKE_IN_ID), then), SqlExpr.Call.of(
+                SqlFn.GREATER_EQUAL, column(alias, IngestWords.LAKE_OUT_ID), then));
+    }
+
     /** The days the file says something for that no row may show, added to {@link #SAID}; null where there are none. */
     @Nullable SqlDml.InsertSelect says(java.util.function.UnaryOperator<SqlSource> beside, SqlExpr number) {
         SqlDdl.CreateTable said = this.said;
@@ -658,7 +682,12 @@ record Timeline(SqlDdl.CreateTable kept, String name, SqlSource file, List<SqlDd
 
     /** The kept row {@code t} holds {@code on} a date. */
     private static SqlExpr covers(SqlExpr on) {
-        return and(SqlExpr.Call.of(SqlFn.LESS_EQUAL, kept(IngestWords.LAKE_FROM), on), after(kept(IngestWords.LAKE_THRU), on));
+        return covers("t", on);
+    }
+
+    private static SqlExpr covers(String alias, SqlExpr on) {
+        return and(SqlExpr.Call.of(SqlFn.LESS_EQUAL, column(alias, IngestWords.LAKE_FROM), on), after(column(alias,
+                IngestWords.LAKE_THRU), on));
     }
 
     /** The kept row {@code t} is one the file may change: any, where it says everything; or one that holds on its earliest
