@@ -595,7 +595,7 @@ own_corpus.matched:src/test/java/com/legend/lowering/Part1SemanticsTest.java	1
 
 own_corpus.matched:src/test/java/com/legend/lowering/PlanGeneratedTest.java	1
 
-own_corpus.matched:src/test/java/com/legend/lowering/PlanGraphTest.java	7
+own_corpus.matched:src/test/java/com/legend/lowering/PlanGraphTest.java	16
 
 own_corpus.matched:src/test/java/com/legend/lowering/PlanTest.java	1
 

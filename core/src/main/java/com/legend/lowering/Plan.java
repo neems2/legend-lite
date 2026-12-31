@@ -6,6 +6,7 @@ package com.legend.lowering;
 import com.legend.builtin.Pure;
 import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Type;
+import com.legend.compiler.spec.typed.FreeVars;
 import com.legend.compiler.spec.typed.TypedCBoolean;
 import com.legend.compiler.spec.typed.TypedCDate;
 import com.legend.compiler.spec.typed.TypedCDecimal;
@@ -852,26 +853,84 @@ final class Plan {
         }
 
         /**
-         * The rows of each object that an object of {@code graph}, written of {@code row}, holds: a plan each, which
-         * reads the row. An object written of the same row stands in no rows of its own, and what it holds is found
-         * the same way; {@code through} and {@code rows} are the names the row is read by so far.
+         * Whether everything an object of {@code graph}, written of {@code row}, reads rows for is the plan's: each
+         * of its fields a value the plan can read, and the rows of each object it holds a plan, which reads the row.
+         * An object written of the same row stands in no rows of its own, and what it holds is found the same way;
+         * {@code through} and {@code rows} are the names the row is read by so far.
          */
         boolean objects(TypedSerializeGraph graph, Row row, ArrayList<String> through, ArrayList<Row> rows) {
             through.add(graph.rowVar());
             rows.add(row);
+            for (TypedFuncCol leaf : graph.leaves()) {
+                if (!field(leaf, row, through, rows)) {
+                    return false;
+                }
+            }
             for (TypedSerializeGraph.Child child : graph.nested()) {
                 if (!object(child, row, through, rows)) {
                     return false;
                 }
             }
             for (TypedSerializeGraph.SubTypePatch patch : graph.subTypePatches()) {
+                for (TypedFuncCol leaf : patch.leaves()) {
+                    if (!field(leaf, row, through, rows)) {
+                        return false;
+                    }
+                }
+                if (!field(patch.member(), row, through, rows)) {
+                    return false;
+                }
                 for (TypedSerializeGraph.Child child : patch.children()) {
                     if (!object(child, row, through, rows)) {
                         return false;
                     }
                 }
             }
+            TypedSerializeGraph.ObjectReference reference = graph.objectReference();
+            if (reference != null) {
+                for (TypedFuncCol key : reference.primaryKey()) {
+                    if (!field(key, row, through, rows)) {
+                        return false;
+                    }
+                }
+            }
+            List<TypedSerializeGraph.CheckedConstraint> checks = graph.checkedConstraints();
+            if (checks != null) {
+                for (TypedSerializeGraph.CheckedConstraint check : checks) {
+                    TypedFuncCol message = check.message();
+                    if (!field(check.predicate(), row, through, rows)
+                            || (message != null && !field(message, row, through, rows))) {
+                        return false;
+                    }
+                }
+            }
             return true;
+        }
+
+        /**
+         * Whether {@code field}, a value the object code writes of {@code row}, is one the plan can read: a table
+         * query inside it is a plan of its own, as inside any value. The object code reads its row by whatever name
+         * a field uses, so each name the field leaves open is the row's, but one that a row outside already has.
+         */
+        private boolean field(TypedFuncCol field, Row row, List<String> through, List<Row> rows) {
+            TypedLambda fn = field.fn();
+            if (fn.body().size() != 1) {
+                return false;
+            }
+            TypedSpec body = LambdaBinding.last(fn);
+            ArrayList<String> names = new ArrayList<>(through);
+            ArrayList<Row> read = new ArrayList<>(rows);
+            for (String name : FreeVars.of(body)) {
+                if (names.contains(name) || lowerer.letBound(name)) {
+                    continue;
+                }
+                if (outer != null && outer.binds(name)) {
+                    return false;
+                }
+                names.add(name);
+                read.add(row);
+            }
+            return new Reads(this, names, read).of(body);
         }
 
         private boolean object(TypedSerializeGraph.Child child, Row row, ArrayList<String> through,
