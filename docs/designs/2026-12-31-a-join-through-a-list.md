@@ -41,11 +41,14 @@ This is legend-engine's answer, read from its runner (4.145.0, 2026-12-31): a bl
 Legend-engine's shape, said with what the mapping normalizer already has. No new kind of step, no new SQL node:
 
 1. **The rows of the table that holds the list, exploded**: `rows->lateral(row | items(row)->flatten(~exploded0))`, one
-   `lateral` a nested list. `lateral` and `flatten` are the relation functions a query can write today.
+   `lateral` a nested list. `lateral` and `flatten` are the relation functions a query can write today. Each item
+   has its place in its list beside it (`exploded0_at`), as the lists of a JSON source are read
+   (`TypedCollectionRelation.place`; every dialect that explodes a list has its own form for the place).
 2. **The join's condition is read over those rows**: each `explodeSemiStructured(...)` in it is the column `exploded0`.
 3. **A hop to the table that holds the list** (order to block) lands on the exploded rows, by the condition.
 4. **A hop from it** (block to order) lands on the other table's rows paired with the exploded rows that the
-   condition holds of (an inner join), by the holding table's primary key.
+   condition holds of (an inner join), by the holding table's primary key. The item's place rides beside that key:
+   the two are what tells one exploded row from another where a list names an item twice.
 5. **A class read through the join** is that hop, then a step to the class's own set by the key of the table landed
    on. The hop is the same slot that a value read through the join uses, so `account` and `block.id` read in one
    query are of one row, as legend-engine shares the join's node.
@@ -53,6 +56,8 @@ Legend-engine's shape, said with what the mapping normalizer already has. No new
 6. **A read that the query filters takes its own rows of the join**, the filter inside them
    (`$x.orders->filter(o|$o.quantity >= 100).id`): an item whose order the filter drops brings no row, and beside
    another read of the property the two multiply, as legend-engine joins a filtered property by a node of its own.
+   The same holds where an association leads to the class (`$x.bs.orders->filter(...)`): its route takes the same
+   decision (`AssociationJoins`), so both routes give the same rows.
    It is the resolver's bundling of a chained hop (`OccurrenceBundling`), taken here for the join's own two steps
    and nothing else. The resolver does not work out which steps those are: the normalizer, which writes them,
    says so on the second (`TypedNavigate.sameRowAs`, the slot whose rows the step makes instances of), and it
@@ -67,7 +72,8 @@ aggregate, a fetched tree. A table and a view alike (legend-engine's tests read 
     LEFT OUTER JOIN (
       SELECT t1.ID, t5.ID AS of_ID
       FROM Orders AS t1
-      JOIN (SELECT * FROM Blocks AS t2 CROSS JOIN LATERAL (SELECT UNNEST(<the list>) AS exploded0) AS t4) AS t5
+      JOIN (SELECT * FROM Blocks AS t2 CROSS JOIN LATERAL (
+              SELECT * FROM UNNEST(<the list>) WITH ORDINALITY AS t3(exploded0, exploded0_at)) AS t4) AS t5
         ON (t5.exploded0 ->> 'tag') = 'order' AND (t5.exploded0 ->> 'tagId') = t1.ID
     ) AS t6 ON t0.ID = t6.of_ID
     LEFT OUTER JOIN Orders AS t7 ON t6.ID = t7.ID
@@ -105,13 +111,16 @@ would hold an object for each item. A stack is the other reader that joins every
 stacked with another's (the members of a union or of an inheritance, the sets a property's routes go to), the
 resolver's one stack builder reads each row of an arm as one object, and it refuses an arm whose rows are made
 through such a join. The refusal is there because only there is every stacking known: an operation may be written in
-a mapping that includes the set's, and a property's routes are another set's lines. A `~distinct` set has a second
-reader of the same kind: the resolver joins what a query reads of the set beneath the set's DISTINCT, the joins of a
-class the set goes to among them, and the exploded rows carry nothing that tells one item from another. So where it
-puts those joins beneath the DISTINCT (`Pipelines.walk`), it refuses rows made through a join that explodes a list,
-whoever brought the join in. The normalizer's refusal of the set's own hop stays beside it: a query's filter through
-the set's own line, and the set's `(INNER)` filter, do not reach that place (the resolver fails on them earlier, in
-other words).
+a mapping that includes the set's, and a property's routes are another set's lines.
+
+**A `~distinct` set that reads through the join answers.** A set that is distinct and goes to a class by an ordinary
+join has that class's joins beneath its DISTINCT, the exploded rows among them. The DISTINCT is over the set's row and
+the rows joined to it, so the item's place (point 4) is in it: an item a list names twice stays two rows, and equal
+rows of the set itself still fold. Its answers are a plain set's wherever the set's own rows have no duplicates
+(`o2, o1, o2`; a grouped sum 120; a count 3). A view's own `~distinct` is another thing, and is as it was: it is
+distinct over the view's columns, which the place is not one of, so a `~distinct` view over `OID: @Block_Order |
+Orders.ID` folds the order named twice to one row. Nothing is worked out from a shape for either: the place is a
+column of the rows the normalizer writes, and each DISTINCT is over the columns it always was.
 
 **A chain of joins stays as it is.** A filtered class, or a filtered read, behind `@A > @B` keeps a row for each row
 of the chain's first join, in legend-engine (its runner, 2026-12-31) and in lite alike: there the filter is on the
@@ -130,7 +139,6 @@ steps in lite, needs point 6.
 | The function anywhere but a join's condition | legend-engine has no meaning for it there |
 | The join in an association's mapping, to a class of several routes, to a class read through a view that renames its table's columns, between a table and itself | not built; none is in legend-engine's tests |
 | The join taken from a `~distinct` set (by a line, an expression or its filter), or to a class from a `~groupBy` set | the hop is a slot of the owner's rows: a distinct set would be distinct by the items, one object for each, and a grouped set's class line is read from the groups. A `~distinct` set is refused whole, a grouped set's property where it is read. A value beneath the grouping answers (`s: sum(@Block_Order \| Orders.QUANTITY)`). Legend-engine was not asked |
-| The join read through a `~distinct` set that does not write it: the set goes to a class by an ordinary join, that class's line takes this one, and a query reads through both as rows (`x\|$x.blocks.ids`, `x\|$x.blocks.one.q`, a filter of them, a `groupBy` over them) | the joins of what is read stand beneath the set's DISTINCT, and the exploded rows carry nothing that tells one item from another, so an item a list names twice would be read once (`o2, o1` for `o2, o1, o2`; a grouped sum 110 for 120; a count 2 for 3). Refused by the resolver where it puts the joins beneath the DISTINCT, at the query that reads so; one value a row (`->size()`, `->sum()`) and a graph fetch answer, and so does the same query of a set that is not distinct. Legend-engine was not asked |
 | The join anywhere in the rows of a set that is stacked with another: a member of an operation (a union or an inheritance of several sets), in its mapping or in one that includes it; a set a property goes to by several routes | a stack joins every slot of its arms, so an object would be read once for each item (`Block.all()->size()` answered 10 for 6, the property never read). Refused by the resolver where the stack is built, at the first query that reaches it; the same set read alone answers, and so does an inheritance of one set. Legend-engine was not asked |
 | A filter that reads the row the property is read from (`$x.orders->filter(o|$o.id == $x.account)`) | it cannot go inside the join's rows |
 | A class whose set is not the plain set over the table or view the join lands on: a `~filter` in its mapping, `~distinct`, `~groupBy`, a set that extends another, a set over another view or table, an operation (a union or an inheritance of sets) | shared, the hop would keep a row for an item whose object the set leaves out. Legend-engine fails on these too (its runner: "SelectSQLQuery cannot be cast to Table" for a filter, a SQL error for `~distinct`). The property's line is refused, so every read of it; the other direction answers |

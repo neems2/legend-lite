@@ -996,13 +996,40 @@ final class AssociationJoins {
                 target.pipeline(), targetDemand);
         Map<String, NavMaterializer.NavMat> tailMats = new java.util.LinkedHashMap<>();
         final String chainKey0 = chainKey;
+        // a filtered read of a step that is one join with its hop takes its own rows of the hop, as it does where
+        // a property leads to this class
+        Set<String> withTheirHop = new LinkedHashSet<>();
+        TypedSpec targetRows = target.pipeline();
+        for (String aln : tNavDemand3) {
+            var step = tNavSteps3.get(aln);
+            List<List<String>> deeper = subTailsByAlias.get(aln);
+            String property = InnerDemand.headOf(aln, tailNavAliases);
+            if (step == null || deeper == null || navMaterializer == null
+                    || !(step.target() instanceof TypedGetAll of)
+                    || !OccurrenceBundling.filteredThroughItsHop(synthetics, aln, step, Map.of(aln, property),
+                            tt.otherHeads())) {
+                continue;
+            }
+            NavMaterializer.NavMat nm = navMaterializer.targetOf(temporal, property,
+                    sources.navTarget(target, of.classFqn(), ClassSources.stepOf(target, aln), property),
+                    of.classFqn(), deeper, chainKey0 + "." + property, inForce);
+            CorrelatedSubselects.CompositeChain own = navMaterializer.withItsHop(temporal, target, aln, step,
+                    nm.pipeline(), chainKey0, property, of.classFqn());
+            tailMats.put(aln, new NavMaterializer.NavMat(own.pipeline(), nm.slotPrefixes(), nm.stripped(),
+                    nm.subNavs()));
+            targetRows = NavMaterializer.rewriteNavPredicate(targetRows, aln, own.orientedCond());
+            withTheirHop.add(aln);
+        }
         Pipelines.Materialized tMat0 = tNavDemand3.isEmpty()
                 ? Pipelines.materialize(
                         target.pipeline(), targetDemand, target.classFqn())
                 : Pipelines.materialize(
-                        target.pipeline(), targetDemand, tNavDemand3,
+                        targetRows, targetDemand, tNavDemand3,
                         target.classFqn(),
                         (aln, tcn) -> {
+                            if (withTheirHop.contains(aln)) {
+                                return java.util.Objects.requireNonNull(tailMats.get(aln)).pipeline();
+                            }
                             List<List<String>> deeper = subTailsByAlias.get(aln);
                             if (deeper != null && navMaterializer != null) {
                                 String property = InnerDemand.headOf(aln, tailNavAliases);

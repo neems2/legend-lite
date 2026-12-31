@@ -9,9 +9,13 @@ from the other table), by an inheritance of two sets (INH), by an operation of a
 by a property of two routes (RT: blocks); the join from a ~distinct set (D a class's line, DV a value's, DE an
 expression's, DF its filter, DI its (INNER) filter); and to a class from a set that groups (G: val). Reached from
 another class's set through an ordinary join: a plain set answers (NP: x1's block names o2, o1, o2, and every one is
-read); a ~distinct set is refused by name wherever the join would stand beneath its distinct (ND: ids, one, a grouped
-sum or count, a filter), and answers where it does not (ND: sum and size in a row, fetch). The fetched tree (P fetch)
-leaves block 1 out: a fetched list comes in the database's order.
+read); a ~distinct set answers the same (ND): each exploded row carries its item's place in the list, so the o2 that
+block 1 names twice stays two beneath the set's distinct. A ~distinct view over a column through the join, read as a
+set's main table (VD: gi, gc), by a value's line (VD: w, wsz) and by a class's line (VD: hg, hgsz, hf): the view's own
+distinct folds the o2 named twice to one row. A filtered read of the property behind an association and behind a
+property of the same join give the same rows, an item whose order the filter drops bringing none (AF: ass and prop,
+none and nonep, aobj and pobj). The fetched tree (P fetch) leaves block 1 out: a fetched list comes in the database's
+order.
 @@seed P
 Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
 Blocks|2|a2|{}
@@ -1497,23 +1501,32 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
 @@q ND ids t::RT
 s::X.all()->project([x|$x.id,x|$x.blocks.ids],['a','b'])
 @@a
-!! NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath the distinct, through a join that explodes a list: an item that a list names twice would be read once; that shape is not supported by this platform yet
+[x1, o1]
+[x1, o2]
+[x1, o2]
+[x2, o3]
 @@q ND val t::RT
 s::X.all()->project([x|$x.id,x|$x.blocks.one.q],['a','b'])
 @@a
-!! NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath the distinct, through a join that explodes a list: an item that a list names twice would be read once; that shape is not supported by this platform yet
+[x1, 100]
+[x1, 10]
+[x1, 10]
+[x2, 30]
 @@q ND flt t::RT
 s::X.all()->filter(x|$x.id=='x1')->project([x|$x.id,x|$x.blocks.one->filter(o|$o.q<50).id],['a','b'])
 @@a
-!! NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath the distinct, through a join that explodes a list: an item that a list names twice would be read once; that shape is not supported by this platform yet
+[x1, o2]
+[x1, o2]
 @@q ND grp t::RT
 s::X.all()->groupBy([x|$x.id],[agg(x|$x.blocks.one.q,y|$y->sum())],['a','b'])
 @@a
-!! NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath the distinct, through a join that explodes a list: an item that a list names twice would be read once; that shape is not supported by this platform yet
+[x1, 120]
+[x2, 30]
 @@q ND cnt t::RT
 s::X.all()->groupBy([x|$x.id],[agg(x|$x.blocks.ids,y|$y->count())],['a','b'])
 @@a
-!! NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath the distinct, through a join that explodes a list: an item that a list names twice would be read once; that shape is not supported by this platform yet
+[x1, 3]
+[x2, 1]
 @@q ND size t::RT
 s::X.all()->project([x|$x.id,x|$x.blocks.ids->size()],['a','b'])
 @@a
@@ -1528,3 +1541,195 @@ s::X.all()->project([x|$x.id,x|$x.blocks.one.q->sum()],['a','b'])
 s::X.all()->filter(x|$x.id=='x1')->graphFetch(#{s::X{id,blocks{id,one{q}}}}#)->serialize(#{s::X{id,blocks{id,one{q}}}}#)
 @@a
 [{"id":"x1","blocks":[{"id":"1","one":[{"q":100},{"q":10},{"q":10}]}]}]
+@@seed VD
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model VD
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::G { id: String[0..1]; }
+Class s::H { id: String[1]; w: String[*]; g: s::G[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  View W ( ~distinct WID: Blocks.ID, OID: @BO | Orders.ID )
+  Join XW(X.B = W.WID)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::G: Relational { ~mainTable [t::DB]W id: [t::DB]W.OID }
+*s::H: Relational { ~mainTable [t::DB]X id: [t::DB]X.ID, w: [t::DB]@XW | [t::DB]W.OID, g: [t::DB]@XW }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q VD gi t::RT
+s::G.all()->project([x|$x.id],['c0'])
+@@a
+[null]
+[o1]
+[o2]
+[o3]
+@@q VD gc t::RT
+s::G.all()->size()
+@@a
+[4]
+@@q VD hc t::RT
+s::H.all()->size()
+@@a
+[2]
+@@q VD hid t::RT
+s::H.all()->project([x|$x.id],['c0'])
+@@a
+[x1]
+[x2]
+@@q VD w t::RT
+s::H.all()->project([x|$x.id,x|$x.w],['c0','c1'])
+@@a
+[x1, o1]
+[x1, o2]
+[x2, o3]
+@@q VD wsz t::RT
+s::H.all()->project([x|$x.id,x|$x.w->size()],['c0','c1'])
+@@a
+[x1, 2]
+[x2, 1]
+@@q VD hg t::RT
+s::H.all()->project([x|$x.id,x|$x.g.id],['c0','c1'])
+@@a
+[x1, o1]
+[x1, o2]
+[x2, o3]
+@@q VD hgsz t::RT
+s::H.all()->project([x|$x.id,x|$x.g->size()],['c0','c1'])
+@@a
+[x1, 2]
+[x2, 1]
+@@q VD hf t::RT
+s::H.all()->graphFetch(#{s::H{id,g{id}}}#)->serialize(#{s::H{id,g{id}}}#)
+@@a
+[{"id":"x1","g":[{"id":"o2"},{"id":"o1"}]}]
+[{"id":"x2","g":[{"id":"o3"}]}]
+@@seed AF
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model AF
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Association s::XBk { bs: s::Block[*]; xs: s::X[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, one: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+*s::X[x1]: Relational {  ~mainTable [t::DB]X id: [t::DB]X.ID, blocks: [t::DB]@XB }
+*s::XBk: Relational { AssociationMapping ( bs: [t::DB]@XB, xs: [t::DB]@XB ) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q AF ass t::RT
+s::X.all()->project([x|$x.id,x|$x.bs.one->filter(o|$o.q<50).id],['c0','c1'])
+@@a
+[x1, o2]
+[x1, o2]
+[x2, o3]
+@@q AF prop t::RT
+s::X.all()->project([x|$x.id,x|$x.blocks.one->filter(o|$o.q<50).id],['c0','c1'])
+@@a
+[x1, o2]
+[x1, o2]
+[x2, o3]
+@@q AF none t::RT
+s::X.all()->project([x|$x.id,x|$x.bs.one->filter(o|$o.q<5).id],['c0','c1'])
+@@a
+[x1, null]
+[x2, null]
+@@q AF nonep t::RT
+s::X.all()->project([x|$x.id,x|$x.blocks.one->filter(o|$o.q<5).id],['c0','c1'])
+@@a
+[x1, null]
+[x2, null]
+@@q AF aobj t::RT
+s::X.all()->filter(x|$x.id=='x1').bs.one->filter(o|$o.q<50).id
+@@a
+[o2]
+[o2]
+@@q AF pobj t::RT
+s::X.all()->filter(x|$x.id=='x1').blocks.one->filter(o|$o.q<50).id
+@@a
+[o2]
+[o2]
+@@q AF block t::RT
+s::Block.all()->project([x|$x.id,x|$x.one->filter(o|$o.q<50).id],['c0','c1'])
+@@a
+[1, o2]
+[1, o2]
+[2, null]
+[3, o3]

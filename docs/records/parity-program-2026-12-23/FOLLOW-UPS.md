@@ -593,8 +593,7 @@ JSON column holds, taken by a class's line, a value's line, a chain and a filter
   Lean would be a navigation that lands on the set's rows paired with another relation, which every reader of a
   navigation in the resolver would have to learn.
 - **Refused, by name:** the join in an association's mapping, to a class of several routes, to a class read through
-  a view that renames its table's columns, between a table and itself; from a `~distinct` set, read as rows
-  through a `~distinct` set that goes to the class whose line takes it, to a class from a
+  a view that renames its table's columns, between a table and itself; from a `~distinct` set, to a class from a
   set that groups, and anywhere in a set whose rows are stacked with another's (a member of a union or an
   inheritance of several sets, a set a property goes to by several routes); a condition that
   explodes two lists side by side (legend-engine refuses that too); a table with no primary key where the hop needs
@@ -611,8 +610,14 @@ JSON column holds, taken by a class's line, a value's line, a chain and a filter
   DISTINCT, so two rows that differ in nothing the joins bring are read once. `X` is `~distinct` and goes to `Block`
   by one join; `Block` has `ids: @BI | I.O`; the table `I` has no key and holds the row `(2, 1, 'o2')` twice:
   `X.all()->project([x|$x.id, x|$x.blocks.ids], ...)` answers x1 with o1 and o2, where `$x.blocks.ids->size()`
-  answers 3. The DISTINCT belongs on the set's own rows, beneath those joins; placed there, the refusal above of a
-  join that explodes a list read through a `~distinct` set is no longer needed, and comes out with that fix.
+  answers 3. A limit counts the joined rows for the same reason, with any join: `X.all()->sortBy(x|$x.id)->take(1)
+  ->project([x|$x.id, x|$x.blocks.ids], ...)` answers one row where a plain `X` answers x1's three (`main`, with
+  `@BI | I.O` and a key on `I`; the same through a join that explodes a list). The DISTINCT belongs on the set's own
+  rows, beneath those joins. A join that explodes a list does not lose an item this way: each exploded row carries
+  its item's place.
+- **A count over a plain view with a to-many column, on `main`** (the third review's note; not fixed here):
+  `$x.g->size()` answers 1 where reading the values gives 3 rows, and `G.all()->size()` 3 for 5, the view's join
+  dropped from the count; with an ordinary join too, and a view over a join that explodes a list inherits it.
 - **A class behind another join and then this one** (`blocks[Block]: @Order_Product > @Block_Order`): refused, by
   the resolver ("deep composite chains are not built here"): the step to the class reads the exploded hop, which
   reads the hop before it. A value behind the same two joins answers.
