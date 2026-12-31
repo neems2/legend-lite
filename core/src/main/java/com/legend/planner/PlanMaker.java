@@ -295,13 +295,12 @@ public final class PlanMaker {
     }
 
     /**
-     * The value each let of {@code body} at {@code places} is planned as: its own, under the {@code from()} around its
-     * reads -- in the answer, or in the lets that read it, each under those around its own. A let means, at each place
-     * that reads it, what its value would written there, which is how a database that splices it reads it: a class's
-     * rows through the mapping the query names. Read under more than one, a let is no one table, and is refused by
-     * name.
+     * What each let of {@code body} at {@code places} means where it is read: its value, under the {@code from()}
+     * around each of its reads -- in the answer, or in the lets that read it, each under those around its own. A let
+     * means, at each place that reads it, what its value would written there, which is how a database that splices it
+     * reads it: a class's rows through the mapping the query names.
      */
-    private static Map<Integer, TypedSpec> underItsReads(List<TypedSpec> body, Set<Integer> places, String database) {
+    private static Map<Integer, List<TypedSpec>> underItsReads(List<TypedSpec> body, Set<Integer> places) {
         Map<String, List<Optional<TypedFrom>>> reads = new HashMap<>();
         java.util.function.BiConsumer<String, Optional<TypedFrom>> read = (name, under) -> {
             List<Optional<TypedFrom>> known = reads.computeIfAbsent(name, n -> new ArrayList<>());
@@ -311,7 +310,7 @@ public final class PlanMaker {
             }
         };
         FreeVars.readsUnder(body.subList(body.size() - 1, body.size()), Optional.empty(), read);
-        Map<Integer, TypedSpec> planned = new HashMap<>();
+        Map<Integer, List<TypedSpec>> meanings = new HashMap<>();
         for (int i = body.size() - 2; i >= 0; i--) {
             if (!(body.get(i) instanceof TypedLet let)) {
                 continue;
@@ -325,16 +324,16 @@ public final class PlanMaker {
             if (!places.contains(i)) {
                 continue;
             }
-            java.util.function.Function<Optional<TypedFrom>, TypedSpec> meant = under -> under.<TypedSpec>map(
-                    from -> from.withSource(value, value.info())).orElse(value);
-            TypedSpec one = meant.apply(unders.get(0));
-            if (!unders.stream().allMatch(under -> one.equals(meant.apply(under)))) {
-                throw new NotImplementedException("the relation let " + let.name() + ", kept on " + database
-                        + ", is read under more than one from(): a kept let's statement is one");
+            List<TypedSpec> meant = new ArrayList<>();
+            for (Optional<TypedFrom> under : unders) {
+                TypedSpec as = under.<TypedSpec>map(from -> from.withSource(value, value.info())).orElse(value);
+                if (!meant.contains(as)) {
+                    meant.add(as);
+                }
             }
-            planned.put(i, one);
+            meanings.put(i, meant);
         }
-        return planned;
+        return meanings;
     }
 
     /** A query's kept lets planned ({@link #kept}): each one's step, in order, and the query's statements with each
@@ -345,12 +344,12 @@ public final class PlanMaker {
     /**
      * Each relation let of {@code query} at {@code places} ({@link #keptLets}) PLANNED ALONE, a statement of its own
      * before the answer (the phase 5 design's point 2, "as SQL would make a temporary table once"): from its value and
-     * the lets before it, under the from() around its reads ({@link #underItsReads}) and from nothing else of what
-     * reads it, so no column a reader prunes and no filter it pushes down reaches
-     * it, and one value plans one statement, one identity, in every query that reads it. Each is a step sent for the
-     * table it makes (an effect), and the let is bound, for the lets and the statement after it, to a read of the table
-     * the session holds under that statement's identity ({@link TypedHeldTable}: the MIR's {@code SqlSource.Held},
-     * which the answer's request reads by its {@code reads}).
+     * the lets before it, as it is meant where it is read ({@link #underItsReads}), so no column a reader prunes and
+     * no filter it pushes down reaches it, and one value plans one statement, one identity, in every query that reads
+     * it. A let whose statement is not the same at each place that reads it is no one table, and is refused by name.
+     * Each is a step sent for the table it makes (an effect), and the let is bound, for the lets and the statement
+     * after it, to a read of the table the session holds under that statement's identity ({@link TypedHeldTable}: the
+     * MIR's {@code SqlSource.Held}, which the answer's request reads by its {@code reads}).
      */
     private static Kept kept(TypedQuery query, String runtime, List<SqlExpr.PlanParam> slots, Set<Feature> features,
             Set<Integer> places, boolean projectDatabase) {
@@ -359,7 +358,7 @@ public final class PlanMaker {
         ExecutionPlan.Target target = target(decided.target(), runtime, query.context(), dialect, projectDatabase);
         String database = dialect.getClass().getSimpleName();
         List<TypedSpec> body = query.body();
-        Map<Integer, TypedSpec> values = underItsReads(body, places, database);
+        Map<Integer, List<TypedSpec>> meanings = underItsReads(body, places);
         List<TypedSpec> statements = new ArrayList<>();
         List<ExecutionPlan.Node> steps = new ArrayList<>();
         for (int i = 0; i < body.size() - 1; i++) {
@@ -368,44 +367,71 @@ public final class PlanMaker {
                 statements.add(let);
                 continue;
             }
-            ProgramFrames frames = new ProgramFrames();
-            ProductStatements.Statement st = ProductStatements.prepare(query, with(statements,
-                    values.getOrDefault(i, let.value())), runtime, null, features, frames);
-            SqlQuery q = DataSources.read(EnumValueTables.apply(ProductStatements.lower(query,
-                    ProductStatements.planned(st), false, withStamps(slots, frames), new ObjectSites())), dialect);
-            if (!stagedShared(dialect, q, target, 0).tables().isEmpty()) {
-                throw new NotImplementedException("the relation let " + let.name() + ", kept on " + database
-                        + ", stages a relation it reads twice in a table of its own: a kept let's statement is one");
+            List<TypedSpec> meant = meanings.get(i);
+            if (meant == null) {
+                throw new IllegalStateException("the relation let " + let.name() + ", kept on " + database
+                        + ", is read by a later statement, and no read of it was found");
             }
-            ExecutionPlan.Sql made = sql(q, dialect, target);
-            String own = st.reads().ownStamp();
-            if (own != null && reads(made, own)) {
-                throw new NotImplementedException("the relation let " + let.name() + ", kept on " + database
-                        + ", reads an inline execute(...)'s activity comment: the step that makes its table binds no"
-                        + " stamp");
+            KeptStatement made = null;
+            for (TypedSpec value : meant) {
+                KeptStatement as = keptStatement(query, let, with(statements, value), runtime, slots, features,
+                        dialect, target, database);
+                if (made != null && !made.request().identity().equals(as.request().identity())) {
+                    throw new NotImplementedException("the relation let " + let.name() + ", kept on " + database
+                            + ", is read under more than one from(), and is not the same statement under each: a"
+                            + " kept let's statement is one");
+                }
+                made = made == null ? as : made;
             }
-            ExecutionPlan.Request request = made.request();
-            if (request == null) {
-                throw new IllegalStateException("the relation let " + let.name() + ", kept on " + database + ", is"
-                        + " sent as text: a database that keeps a table it makes current is sent its statements as"
-                        + " requests, each named by its identity");
-            }
-            // the table's columns are the statement's, read by their names: the let's relation's, in order
-            Type.RelationType schema = Type.relationSchema(let.value().info().type());
-            List<String> columns = q.outputs().stream().map(OutputCol::name).toList();
-            if (schema == null || !schema.dynamicColumns().isEmpty()
-                    || !columns.equals(schema.columns().stream().map(Type.Column::name).toList())) {
-                throw new NotImplementedException("the relation let " + let.name() + ", kept on " + database
-                        + ": its statement answers the columns " + columns + ", and its relation's are "
-                        + (schema == null ? "not known" : schema.columns().stream().map(Type.Column::name).toList()
-                                + (schema.dynamicColumns().isEmpty() ? "" : " and columns known when it runs"))
-                        + " -- a table its session holds is read by its columns' names");
-            }
-            steps.add(new ExecutionPlan.Effect(made));
-            statements.add(StagedRows.heldBoundTo(let, request.identity(), q.outputs()));
+            Objects.requireNonNull(made);
+            steps.add(new ExecutionPlan.Effect(made.sql()));
+            statements.add(StagedRows.heldBoundTo(let, made.request().identity(), made.outputs()));
         }
         statements.add(body.get(body.size() - 1));
         return new Kept(steps, statements);
+    }
+
+    /** A kept let's statement: what is sent for its table, the request that names it, and its columns. */
+    private record KeptStatement(ExecutionPlan.Sql sql, ExecutionPlan.Request request, List<OutputCol> outputs) {
+    }
+
+    /** The statement {@code let}'s table is made by, where {@code statements} are the lets before it and its value. */
+    private static KeptStatement keptStatement(TypedQuery query, TypedLet let, List<TypedSpec> statements,
+            String runtime, List<SqlExpr.PlanParam> slots, Set<Feature> features, SqlDialect dialect,
+            ExecutionPlan.Target target, String database) {
+        ProgramFrames frames = new ProgramFrames();
+        ProductStatements.Statement st = ProductStatements.prepare(query, statements, runtime, null, features, frames);
+        SqlQuery q = DataSources.read(EnumValueTables.apply(ProductStatements.lower(query,
+                ProductStatements.planned(st), false, withStamps(slots, frames), new ObjectSites())), dialect);
+        if (!stagedShared(dialect, q, target, 0).tables().isEmpty()) {
+            throw new NotImplementedException("the relation let " + let.name() + ", kept on " + database
+                    + ", stages a relation it reads twice in a table of its own: a kept let's statement is one");
+        }
+        ExecutionPlan.Sql made = sql(q, dialect, target);
+        String own = st.reads().ownStamp();
+        if (own != null && reads(made, own)) {
+            throw new NotImplementedException("the relation let " + let.name() + ", kept on " + database
+                    + ", reads an inline execute(...)'s activity comment: the step that makes its table binds no"
+                    + " stamp");
+        }
+        ExecutionPlan.Request request = made.request();
+        if (request == null) {
+            throw new IllegalStateException("the relation let " + let.name() + ", kept on " + database + ", is"
+                    + " sent as text: a database that keeps a table it makes current is sent its statements as"
+                    + " requests, each named by its identity");
+        }
+        // the table's columns are the statement's, read by their names: the let's relation's, in order
+        Type.RelationType schema = Type.relationSchema(let.value().info().type());
+        List<String> columns = q.outputs().stream().map(OutputCol::name).toList();
+        if (schema == null || !schema.dynamicColumns().isEmpty()
+                || !columns.equals(schema.columns().stream().map(Type.Column::name).toList())) {
+            throw new NotImplementedException("the relation let " + let.name() + ", kept on " + database
+                    + ": its statement answers the columns " + columns + ", and its relation's are "
+                    + (schema == null ? "not known" : schema.columns().stream().map(Type.Column::name).toList()
+                            + (schema.dynamicColumns().isEmpty() ? "" : " and columns known when it runs"))
+                    + " -- a table its session holds is read by its columns' names");
+        }
+        return new KeptStatement(made, request, q.outputs());
     }
 
     /**
