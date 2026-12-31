@@ -77,7 +77,11 @@ python3 suite.py sheets                                          # the five shee
 python3 suite.py file reviews-<pr>-<round> '<a line of what it is>' <review's question files>
 python3 suite.py record <build>                                  # the answers, the lanes' lines, KNOWN.txt
 python3 suite.py plans <build>                                   # plans/
+python3 suite.py changes                                         # what the recorded answers change of main's
 ```
+
+A pull request that changes what lite answers records the suite again, and `suite.py changes` is what it reports:
+how many refusals became answers, and each answer of `main` that moved, with what it was and what it is.
 
 Recorded 2026-12-31 on `main`: 4,009 queries. 1,930 answer (65 of them known wrong), 1,907 are refused by name (most
 of the reviews' queries are of pieces not on `main` yet: each becomes an answer in the pull request that lands its

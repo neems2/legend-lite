@@ -7,6 +7,8 @@
 #   suite.py record <build>                        every file asked of <build> on DuckDB, H2 and SQLite, twice; the
 #                                                  answers, the lanes' floor lines and KNOWN.txt written from them
 #   suite.py plans <build>                         use-cases/plans: what each other database refuses to plan
+#   suite.py changes [<git ref>]                   what this checkout's recorded answers change of <git ref>'s (main's):
+#                                                  by file and kind, and each answer of <git ref>'s that moved
 #
 # A question whose answer changes from one run to the next, on any database, and one whose rows a database cannot
 # load, is taken out of its file and written into use-cases/LEFT-OUT.txt: a test cannot hold it, and it stays out.
@@ -251,6 +253,52 @@ def plans(build):
                            'com.legend.planner.UseCasesOnEveryDatabaseTest', U + 'plans'], env=env)
 
 
+def recorded(text):
+    """question -> (answer, whether marked wrong, query) of a file's text."""
+    ls = text.rstrip('\n').split('\n'); out = collections.OrderedDict(); i = 0
+    while i < len(ls):
+        if not ls[i].startswith('@@q '):
+            i += 1; continue
+        w = ls[i].split(); j = i + 3
+        while j < len(ls) and not ls[j].startswith('@@'): j += 1
+        out[w[1] + '/' + w[2]] = ('\n'.join(ls[i + 3:j]), j < len(ls) and ls[j].startswith('@@wrong'), ls[i + 1])
+        i = j
+    return out
+
+
+def kind(answer):
+    return 'fails inside' if answer.startswith('!! DataError: ') else 'refused' if answer.startswith('!! ') else 'answer'
+
+
+def changes(ref):
+    moved = []; total = collections.Counter()
+    for f in files():
+        path = 'core/src/test/resources/use-cases/%s.txt' % f
+        try:
+            before = recorded(subprocess.check_output(['git', '-C', REPO, 'show', '%s:%s' % (ref, path)],
+                                                      stderr=subprocess.DEVNULL).decode('utf-8'))
+        except subprocess.CalledProcessError:
+            before = {}
+        now = recorded(io.open(U + f + '.txt', encoding='utf-8').read()); here = collections.Counter()
+        for k, (answer, wrong, query) in now.items():
+            if k not in before:
+                here['new'] += 1
+            elif before[k][0] == answer:
+                here['same'] += 1
+            else:
+                here['%s -> %s' % (kind(before[k][0]), kind(answer))] += 1
+                if kind(before[k][0]) == 'answer':
+                    moved.append((f, k, before[k], answer, query))
+        here['gone'] += sum(1 for k in before if k not in now)
+        total.update(here)
+        print('%-28s %s' % (f, ', '.join('%s %d' % x for x in sorted(here.items()) if x[1])))
+    print('%-28s %s' % ('all', ', '.join('%s %d' % x for x in sorted(total.items()) if x[1])))
+    print('answers of %s that moved: %d' % (ref, len(moved)))
+    for f, k, (was, wrong, _), answer, query in moved:
+        print('  %s: %s%s\n      %s\n      was %s\n      now %s' % (f, k, ' (known wrong)' if wrong else '', query[:160],
+                                                                 was.replace('\n', ' ')[:140], answer.replace('\n', ' ')[:140]))
+
+
 if __name__ == '__main__':
     what = sys.argv[1]
     if what == 'file':
@@ -262,3 +310,5 @@ if __name__ == '__main__':
         record(sys.argv[2])
     elif what == 'plans':
         plans(sys.argv[2])
+    elif what == 'changes':
+        changes(sys.argv[2] if len(sys.argv) > 2 else 'origin/main')
