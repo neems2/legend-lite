@@ -214,13 +214,17 @@ public final class ClassSources {
      *  resolver's, too. */
     public ClassSources(ModelContext ctx, SpecCompiler specs, StampedCode outside,
             com.legend.compiler.spec.AccessPointReads.@com.legend.base.Nullable Served served) {
-        this(new SourceLinks(Objects.requireNonNull(ctx, "ctx")), new LinkedHashSet<>(), specs, outside, served);
+        this(new SourceLinks(Objects.requireNonNull(ctx, "ctx")), new LinkedHashSet<>(), specs, outside, served,
+                head -> null);
     }
 
-    /** The sources of a resolution that shares {@code links} with the one it is nested in. */
+    /** The sources of a resolution that shares {@code links} with the one it is nested in. {@code picks}: the place,
+     *  from 0, of the one item that a head of a list reads of it; null for any other head. */
     ClassSources(SourceLinks links, LinkedHashSet<Asked> resolving, SpecCompiler specs, StampedCode outside,
-            com.legend.compiler.spec.AccessPointReads.@com.legend.base.Nullable Served served) {
+            com.legend.compiler.spec.AccessPointReads.@com.legend.base.Nullable Served served,
+            java.util.function.Function<String, @com.legend.base.Nullable Integer> picks) {
         this.links = links;
+        this.picks = picks;
         this.resolving = resolving;
         this.ctx = links.model();
         this.specs = Objects.requireNonNull(specs, "specs");
@@ -745,12 +749,7 @@ public final class ClassSources {
                 : get(rows.mappingFqn(), rows.classFqn(), rows.setId(), rows.context());
     }
 
-    /** The place, from 0, of the one item that a head of a list reads of it; null for any other head. */
-    private java.util.function.Function<String, @com.legend.base.Nullable Integer> picks = head -> null;
-
-    void picks(java.util.function.Function<String, @com.legend.base.Nullable Integer> picks) {
-        this.picks = picks;
-    }
+    private final java.util.function.Function<String, @com.legend.base.Nullable Integer> picks;
 
     /**
      * THE TARGET OF A NAVIGATION — the one lookup: what {@code property} of {@code source}, whose binding reads
