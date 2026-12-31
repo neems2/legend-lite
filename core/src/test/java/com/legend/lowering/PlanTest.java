@@ -50,6 +50,8 @@ class PlanTest {
     /** The firms that the person read as {@code x} works at. */
     private static final String THEIR_FIRMS = FIRM + "->filter(f|$f.F_NAME == $x.FIRM)";
     private static final String CITY = "#>{test::DB.T_CITY}#";
+    /** The cities that the firm read as {@code t} is in. */
+    private static final String THEIR_CITIES = CITY + "->filter(d|$d.C_NAME == $t.CITY)";
     /** A person's firm beside them, its columns under {@code f_}. */
     private static final String EMPLOYED = "->join(" + FIRM + ", JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME}, 'f_')";
     /** A firm with its city beside it, the city's columns under {@code c_}. */
@@ -593,6 +595,17 @@ class PlanTest {
         // a table query inside a value that reads a column worked out in the same select
         PERSON + "->extend(~older: x|$x.AGE + 1)->filter(x|" + FIRM
                 + "->filter(f|($f.F_NAME == $x.FIRM) && ($x.older > 40))->isNotEmpty())",
+        // a table query that reads a row a function inside the value binds: a column of it, plain or worked out
+        PERSON + "->filter(x|" + FIRM + "->exists(t|" + THEIR_CITIES + "->isNotEmpty()))",
+        PERSON + "->filter(x|" + FIRM + "->limit(5)->exists(t|" + THEIR_CITIES + "->isNotEmpty()))",
+        PERSON + "->filter(x|" + FIRM + "->distinct()->forAll(t|" + THEIR_CITIES + "->isNotEmpty()))",
+        PERSON + "->filter(x|" + FIRM + "->extend(~n: f|" + CITY + "->filter(c|$c.C_NAME == $f.CITY)->size())"
+                + "->exists(t|" + CITY + "->filter(d|$d.C_NAME->length() == $t.n)->isNotEmpty()))",
+        PERSON + "->filter(x|" + FIRM + "->extend(~n: f|" + CITY + "->filter(c|$c.C_NAME == $f.CITY)->isNotEmpty())"
+                + "->exists(t|" + CITY + "->filter(d|($d.C_NAME == $x.NAME) && $t.n)->isNotEmpty()))",
+        // a table query inside a join's condition
+        PERSON + "->join(" + FIRM + ", JoinKind.INNER, {x, f|" + CITY
+                + "->filter(c|($c.C_NAME == $f.CITY) && ($x.FIRM == $f.F_NAME))->isNotEmpty()})",
     })
     void leftToTheFolds(String query) {
         assertNull(planOf(query), query);
@@ -629,6 +642,9 @@ class PlanTest {
         PERSON + "->filter(x|" + THEIR_FIRMS + "->isNotEmpty())->sort(~NAME->ascending())->limit(10)",
         // over a joined row
         PERSON + EMPLOYED + "->filter(x|" + CITY + "->filter(c|$c.C_NAME == $x.f_CITY)->isNotEmpty())",
+        // inside a function that binds a row of its own, which the query does not read
+        PERSON + "->filter(x|" + FIRM + "->exists(t|($t.F_NAME == $x.FIRM) && " + CITY
+                + "->filter(d|$d.C_NAME == $x.NAME)->isNotEmpty()))",
         // on rows that are a table of their own first: each once, cut, joined and cut, and so inside the value
         PERSON + "->distinct()->filter(x|" + THEIR_FIRMS + "->isNotEmpty())",
         PERSON + "->sort(~AGE->ascending())->limit(5)->filter(x|!" + THEIR_FIRMS + "->isEmpty())",

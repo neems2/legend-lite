@@ -1166,10 +1166,14 @@ final class Plan {
             return inner.contains(name) || through.contains(name) || (draft.outer != null && draft.outer.binds(name));
         }
 
-        /** A read of {@code p} made by a plan inside this value, of the row {@code name} that is not that plan's. */
+        /**
+         * A read of {@code p} made by a plan inside this value, of the row {@code name} that is not that plan's. A row
+         * that a function inside the value binds is no plan's: whether a column of it can be read in place is found
+         * only as the value is written, so a plan that reads one is refused.
+         */
         private boolean outside(String name, TypedPropertyAccess p) {
             if (inner.contains(name)) {
-                return true;
+                return false;
             }
             if (through.contains(name)) {
                 return column(p, rows.get(through.indexOf(name)));

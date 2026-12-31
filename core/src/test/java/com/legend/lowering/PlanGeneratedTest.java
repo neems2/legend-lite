@@ -46,6 +46,7 @@ class PlanGeneratedTest {
     private static final int UNIONS = 2000;
     private static final int STEPS = 3000;
     private static final int INSIDE = 2000;
+    private static final int OF_EACH = 1000;
 
     private final Random random = new Random(20261230L);
 
@@ -802,6 +803,67 @@ class PlanGeneratedTest {
                 fail("query " + i + ": " + query + "\n" + e.getMessage(), e);
             }
         }
+    }
+
+    /** A question asked of each of U's rows by a function inside a value, about V's rows: they belong to the U row,
+     *  or read a column of it that a question about V's rows worked out, and now and then the row read as
+     *  {@code x}. */
+    private String askedOfEach() {
+        StringBuilder rows = new StringBuilder(U.table()).append(cutOrOnce());
+        String theirs = "($d.U_ID == $t.UID)";
+        String each = one(List.of("->exists(t|", "->forAll(t|"));
+        int made = random.nextInt(4);
+        if (made < 2) {
+            // forAll reads a column worked out before it as many values
+            each = "->exists(t|";
+        }
+        switch (made) {
+            case 0 -> {
+                rows.append("->extend(~n: f|").append(V.table()).append("->filter(c|$c.U_ID == $f.UID)->size())");
+                theirs = random.nextBoolean() ? "($d.VID > $t.n)" : theirs + " && ($d.VID > $t.n)";
+            }
+            case 1 -> {
+                rows.append("->extend(~n: f|").append(V.table())
+                        .append("->filter(c|$c.U_ID == $f.UID)->isNotEmpty())");
+                theirs = (random.nextBoolean() ? "($d.VID == $x.ID)" : theirs) + " && $t.n";
+            }
+            case 2 -> theirs = "($d.U_ID == $x.ID)";
+            default -> { }
+        }
+        if (random.nextBoolean()) {
+            theirs += " && ($d.VID > $x.AGE)";
+        }
+        String inside = "(" + V.table() + "->filter(d|" + theirs + ")"
+                + one(List.of("->isNotEmpty()", "->isEmpty()", "->size() > 1")) + ")";
+        return rows + each + (random.nextBoolean() ? "($t.T_ID == $x.ID) && " : "") + inside + ")";
+    }
+
+    @Test
+    @DisplayName("a thousand made queries with a table query inside a function inside a value, which reads the row "
+            + "the function binds or the row outside: each is written, a plan's statement as the fold rules' statement")
+    void madeQueriesInsideAFunctionInsideAValueAreWritten() {
+        assertTrue(BothRoads.COMPARED, "-Dlegend.plan.bothroads=true is every test lane's (tools/junit/defs.bzl)");
+        ModelContext model = Compiler.compileModel(MODEL);
+        int planned = 0;
+        for (int i = 0; i < OF_EACH; i++) {
+            String query = "#>{gen::DB.T}#" + cutOrOnce() + "->filter(x|" + askedOfEach() + ")";
+            TypedSpec typed;
+            try {
+                typed = Compiler.query(model, query).expression();
+            } catch (RuntimeException e) {
+                fail("query " + i + " does not compile: " + query + "\n" + e.getMessage(), e);
+                return;
+            }
+            if (Plan.of(lowerer(), typed) != null) {
+                planned++;
+            }
+            try {
+                lowerer().lower(List.of(typed));
+            } catch (RuntimeException e) {
+                fail("query " + i + ": " + query + "\n" + e.getMessage(), e);
+            }
+        }
+        assertTrue(planned > OF_EACH / 10, "only " + planned + " of the made queries are plans");
     }
 
     @Test
