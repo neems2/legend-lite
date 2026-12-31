@@ -556,6 +556,9 @@ JSON column holds, taken by a class's line, a value's line, a chain and a filter
   a view that renames its table's columns, from a set that groups, between a table and itself; a condition that
   explodes two lists side by side (legend-engine refuses that too); a table with no primary key where the hop needs
   one; the function anywhere but a join's condition.
+- **A class behind another join and then this one** (`blocks[Block]: @Order_Product > @Block_Order`): refused, by
+  the resolver ("deep composite chains are not built here"): the step to the class reads the exploded hop, which
+  reads the hop before it. A value behind the same two joins answers.
 - **`parseJson` in a `Binding` line through a join** (`join::testJoinOnSemiStructuredPropertyWithQPFilter`): the
   line is not read as a mapped property.
 - **A list declared `[1..*]` that is empty** raises in lite, as Pure does; legend-engine's SQL answers nothing

@@ -3,11 +3,12 @@ orders are the orders that the items of its list name. The join's rows are a blo
 condition holds of the three, so a block is joined to an order once for each item that names it (block 2 names o2
 twice), an item that names no order brings none (block 2's o7), and a block whose list is empty, or that has none,
 stays, alone (blocks 3 and 4). From the order's side the same rows, read the other way (o9 is in no block). A value
-read through the join and an instance read through it are of one row (accountAndBlock). Through a second join after
-it (products), through two such joins (tradesOfOrder), in a filter, an aggregate and a fetched tree. A list that an
-item of a list holds is exploded in turn (N). Blocks read from a view (V). Refused, by name: a join that explodes two
-lists, a join from the table that holds the list where it declares no primary key, and the function anywhere but in
-a join's condition.
+read through the join and an instance read through it are of one row (accountAndBlock). Through a second join after it
+(products), through two such joins (tradesOfOrder), in a filter, an aggregate and a fetched tree; in a set's filter
+(filterThrough) and a view's column (viewColumn). A list that an item of a list holds is exploded in turn (N). Blocks
+read from a view (V). Refused, by name: a class behind another join and then this one (afterAJoin), a join that
+explodes two lists, a join from the table that holds the list where it declares no primary key, and the function
+anywhere but in a join's condition.
 
 @@seed J
 Blocks|1|a1|{"relatedEntities": [{"tag": "trade", "tagId": "t1"}, {"tag": "order", "tagId": "o1"}]}
@@ -26,10 +27,12 @@ Bare|1|{"relatedEntities": [{"tag": "order", "tagId": "o1"}]}
 ###Pure
 Class s::Order { id: String[1]; quantity: Integer[1]; block: s::Block[*]; account: String[*]; trades: String[*]; product: s::Product[0..1]; }
 Class s::Trade { id: String[1]; status: String[1]; }
-Class s::Product { id: String[1]; name: String[1]; }
+Class s::Product { id: String[1]; name: String[1]; blocks: s::Block[*]; }
 Class s::Block { id: String[1]; account: String[1]; orders: s::Order[*]; trades: s::Trade[*]; products: String[*]; }
 Class s::Bare { id: String[1]; orders: s::Order[*]; }
 Class s::Two { id: String[1]; orders: s::Order[*]; }
+Class s::Big { id: String[1]; }
+Class s::Flat { id: String[1]; order: String[0..1]; }
 Class s::Loose { id: String[1]; items: String[*]; }
 ###Relational
 Database t::DB
@@ -44,6 +47,8 @@ Database t::DB
   Join Block_Trade(extractFromSemiStructured(explodeSemiStructured(Blocks.BLOCKDATA, 'relatedEntities', 'SEMISTRUCTURED'), 'tag', 'VARCHAR') = 'trade'
     and extractFromSemiStructured(explodeSemiStructured(Blocks.BLOCKDATA, 'relatedEntities', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Trades.ID)
   Join Order_Product(Orders.PRODUCT = Products.ID)
+  Filter BigOrder(Orders.QUANTITY >= 100)
+  View BlockOrders ( ID: Blocks.ID PRIMARY KEY, ORDER_ID: @Block_Order | Orders.ID )
   Join Bare_Order(extractFromSemiStructured(explodeSemiStructured(Bare.BLOCKDATA, 'relatedEntities', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
   Join Two_Lists(extractFromSemiStructured(explodeSemiStructured(Blocks.BLOCKDATA, 'relatedEntities', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID
     and extractFromSemiStructured(explodeSemiStructured(Blocks.BLOCKDATA, 'others', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.PRODUCT)
@@ -58,7 +63,10 @@ Mapping t::M
     block[s_Block]: [t::DB]@Block_Order, account: [t::DB]@Block_Order | [t::DB]Blocks.ACCOUNT,
     trades: [t::DB]@Block_Order > [t::DB]@Block_Trade | [t::DB]Trades.ID, product[s_Product]: [t::DB]@Order_Product }
   *s::Trade: Relational { ~mainTable [t::DB]Trades id: [t::DB]Trades.ID, status: [t::DB]Trades.STATUS }
-  *s::Product: Relational { ~mainTable [t::DB]Products id: [t::DB]Products.ID, name: [t::DB]Products.NAME }
+  *s::Product: Relational { ~mainTable [t::DB]Products id: [t::DB]Products.ID, name: [t::DB]Products.NAME,
+    blocks[s_Block]: [t::DB]@Order_Product > [t::DB]@Block_Order }
+  *s::Big: Relational { ~filter [t::DB]@Block_Order | [t::DB]BigOrder ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID }
+  *s::Flat: Relational { ~mainTable [t::DB]BlockOrders id: [t::DB]BlockOrders.ID, order: [t::DB]BlockOrders.ORDER_ID }
 )
 Mapping t::MBare
 (
@@ -181,6 +189,24 @@ s::Order.all()->graphFetch(#{s::Order{id,block{id}}}#)->serialize(#{s::Order{id,
 [{"id":"o1","block":[{"id":"1"},{"id":"2"}]}]
 [{"id":"o2","block":[{"id":"2"},{"id":"2"}]}]
 [{"id":"o9","block":[]}]
+@@q J filterThrough t::RT
+s::Big.all()->project([x|$x.id],['Id'])
+@@a
+[1]
+[2]
+@@q J viewColumn t::RT
+s::Flat.all()->project([x|$x.id, x|$x.order],['Id','Order'])
+@@a
+[1, o1]
+[2, o1]
+[2, o2]
+[2, o2]
+[3, null]
+[4, null]
+@@q J afterAJoin t::RT
+s::Product.all()->project([x|$x.id, x|$x.blocks.id],['Id','Block'])
+@@a
+!! NotImplementedException: chained joinslot condition reads a further sibling slot — deep composite chains are not built here
 @@q J noKey t::RTBare
 s::Bare.all()->project([x|$x.id, x|$x.orders.id],['Id','Order'])
 @@a

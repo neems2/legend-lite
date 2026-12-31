@@ -79,6 +79,7 @@ explode, some columns), each a table's rows or a view's, where they were one tab
 | A condition that explodes two lists of a row, side by side | legend-engine: "only one unique explode allowed in operation in join" |
 | The function anywhere but a join's condition | legend-engine has no meaning for it there |
 | The join in an association's mapping, to a class of several routes, to a class read through a view that renames its table's columns, from a set that groups, between a table and itself | not built; none is in legend-engine's tests |
+| A class behind another join and then this one (`blocks[Block]: @Order_Product > @Block_Order`) | not built: the resolver reads one hop before a step to a class, not two. A value behind the same joins answers |
 
 ## What it costs, and what is left
 
@@ -97,7 +98,7 @@ Legend-engine's JSON column tests: 91 -> **104 of 156**, none lost that passed b
 `explodeSemiStructured` stopped, 13 pass; the 4 left: the product above (1); the expected text writes `null` for an
 empty cell (1, the edge's); a list declared `[1..*]` that is empty raises in lite as Pure does (1, the pending
 question of legend-engine's SQL answering otherwise than Pure); `parseJson` in a line through a join (1).
-Lite's own questions: `worked-answers/exploded-joins.txt` (21), the same on DuckDB and SQLite.
+Lite's own questions: `worked-answers/exploded-joins.txt` (24), the same on DuckDB and SQLite.
 
 ## Open, for the user
 
