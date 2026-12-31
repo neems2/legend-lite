@@ -621,7 +621,7 @@ final class AssociationSynthesis {
             tables.put(landed.table(), target);
         }
         return new RelOpTranslator(b, tables, target, null, RelOpTranslator.PipelineView.outside(true, md.names()))
-                .translate(landed.on());
+                .joinCondition(landed.on());
     }
 
     /** The set whose table ANCHORS an association end in the predicate: the class's own

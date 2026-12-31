@@ -243,7 +243,7 @@ final class JoinChainEmission {
             if (!toTable.equals(fromTable)) {
                 scope.put(toTable, target);
             }
-            return new RelOpTranslator(b, scope, target, rowBind, view).translate(on);
+            return new RelOpTranslator(b, scope, target, rowBind, view).joinCondition(on);
         }
 
         boolean readsWhatItLeaves(RelationalOperation op) {
@@ -427,7 +427,7 @@ final class JoinChainEmission {
                     Map<String, TypedSpec> scope = new LinkedHashMap<>();
                     scope.put(mainTable, s);
                     scope.put(arm.table(), p.b.read(t, arm.alias()));
-                    return new RelOpTranslator(p.b, scope, t, null, outside).translate(on);
+                    return new RelOpTranslator(p.b, scope, t, null, outside).joinCondition(on);
                 }));
             } else {
                 String rPrev = java.util.Objects.requireNonNull(prevTable);
