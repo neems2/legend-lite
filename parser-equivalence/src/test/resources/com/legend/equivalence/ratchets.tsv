@@ -593,6 +593,10 @@ own_corpus.matched:src/test/java/com/legend/lowering/OptionalCollectionNullDropT
 
 own_corpus.matched:src/test/java/com/legend/lowering/Part1SemanticsTest.java	1
 
+own_corpus.matched:src/test/java/com/legend/lowering/PlanGeneratedTest.java	1
+
+own_corpus.matched:src/test/java/com/legend/lowering/PlanTest.java	1
+
 own_corpus.matched:src/test/java/com/legend/lowering/QuotedColumnNameTest.java	3
 
 own_corpus.matched:src/test/java/com/legend/lowering/ReadThroughExecuteValuesTest.java	5

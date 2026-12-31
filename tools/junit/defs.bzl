@@ -55,6 +55,8 @@ def junit_test(
         "-Dfile.encoding=UTF-8",
         # G11 (the goals of record, 2026-11-07): every plan the product door makes survives its JSON (Execution.roundTrip)
         "-Dlegend.plan.roundtrip=true",
+        # a statement written from a plan is written by the fold rules too, and the two are one (lowering.BothRoads)
+        "-Dlegend.plan.bothroads=true",
         "-Xmx%dm" % memory_mb,
     ] + jvm_flags
     inputs = list(data)
