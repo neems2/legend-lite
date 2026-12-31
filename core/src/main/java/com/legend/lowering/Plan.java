@@ -6,7 +6,6 @@ package com.legend.lowering;
 import com.legend.builtin.Pure;
 import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Type;
-import com.legend.compiler.spec.typed.FreeVars;
 import com.legend.compiler.spec.typed.TypedCBoolean;
 import com.legend.compiler.spec.typed.TypedCDate;
 import com.legend.compiler.spec.typed.TypedCDecimal;
@@ -861,8 +860,9 @@ final class Plan {
         boolean objects(TypedSerializeGraph graph, Row row, ArrayList<String> through, ArrayList<Row> rows) {
             through.add(graph.rowVar());
             rows.add(row);
+            Reads fields = new Reads(this, through, rows, row);
             for (TypedFuncCol leaf : graph.leaves()) {
-                if (!field(leaf, row, through, rows)) {
+                if (!field(leaf, fields)) {
                     return false;
                 }
             }
@@ -873,11 +873,11 @@ final class Plan {
             }
             for (TypedSerializeGraph.SubTypePatch patch : graph.subTypePatches()) {
                 for (TypedFuncCol leaf : patch.leaves()) {
-                    if (!field(leaf, row, through, rows)) {
+                    if (!field(leaf, fields)) {
                         return false;
                     }
                 }
-                if (!field(patch.member(), row, through, rows)) {
+                if (!field(patch.member(), fields)) {
                     return false;
                 }
                 for (TypedSerializeGraph.Child child : patch.children()) {
@@ -889,7 +889,7 @@ final class Plan {
             TypedSerializeGraph.ObjectReference reference = graph.objectReference();
             if (reference != null) {
                 for (TypedFuncCol key : reference.primaryKey()) {
-                    if (!field(key, row, through, rows)) {
+                    if (!field(key, fields)) {
                         return false;
                     }
                 }
@@ -898,8 +898,7 @@ final class Plan {
             if (checks != null) {
                 for (TypedSerializeGraph.CheckedConstraint check : checks) {
                     TypedFuncCol message = check.message();
-                    if (!field(check.predicate(), row, through, rows)
-                            || (message != null && !field(message, row, through, rows))) {
+                    if (!field(check.predicate(), fields) || (message != null && !field(message, fields))) {
                         return false;
                     }
                 }
@@ -907,30 +906,11 @@ final class Plan {
             return true;
         }
 
-        /**
-         * Whether {@code field}, a value the object code writes of {@code row}, is one the plan can read: a table
-         * query inside it is a plan of its own, as inside any value. The object code reads its row by whatever name
-         * a field uses, so each name the field leaves open is the row's, but one that a row outside already has.
-         */
-        private boolean field(TypedFuncCol field, Row row, List<String> through, List<Row> rows) {
+        /** Whether {@code field}, a value the object code writes of a row, is one {@code fields} can read: a table
+         *  query inside it is a plan of its own, as inside any value. */
+        private static boolean field(TypedFuncCol field, Reads fields) {
             TypedLambda fn = field.fn();
-            if (fn.body().size() != 1) {
-                return false;
-            }
-            TypedSpec body = LambdaBinding.last(fn);
-            ArrayList<String> names = new ArrayList<>(through);
-            ArrayList<Row> read = new ArrayList<>(rows);
-            for (String name : FreeVars.of(body)) {
-                if (names.contains(name) || lowerer.letBound(name)) {
-                    continue;
-                }
-                if (outer != null && outer.binds(name)) {
-                    return false;
-                }
-                names.add(name);
-                read.add(row);
-            }
-            return new Reads(this, names, read).of(body);
+            return fn.body().size() == 1 && fields.of(LambdaBinding.last(fn));
         }
 
         private boolean object(TypedSerializeGraph.Child child, Row row, ArrayList<String> through,
@@ -1337,15 +1317,34 @@ final class Plan {
         private final Lowerer lowerer;
         private final List<String> through;
         private final List<Row> rows;
+        /** The row every name reads that nothing else has, for a value the object code writes: it reads its row by
+         *  whatever name a field uses. Null for any other value. */
+        private final @com.legend.base.Nullable Row any;
         private final ArrayList<String> inner = new ArrayList<>();
         int[] ids = new int[4];
         int count;
 
         Reads(Draft draft, List<String> through, List<Row> rows) {
+            this(draft, through, rows, null);
+        }
+
+        Reads(Draft draft, List<String> through, List<Row> rows, @com.legend.base.Nullable Row any) {
             this.draft = draft;
             this.lowerer = draft.lowerer;
             this.through = through;
             this.rows = rows;
+            this.any = any;
+        }
+
+        /** The row this value reads by {@code name}, or null where the name is not its own: a let's and a name that
+         *  a row outside has are never the row of an object's field. */
+        private @com.legend.base.Nullable Row own(String name) {
+            int at = through.indexOf(name);
+            if (at >= 0) {
+                return rows.get(at);
+            }
+            return any != null && !lowerer.letBound(name) && (draft.outer == null || !draft.outer.binds(name))
+                    ? any : null;
         }
 
         boolean of(TypedSpec v) {
@@ -1360,13 +1359,13 @@ final class Plan {
                 case TypedEnumValue e -> true;
                 case TypedTypeRef t -> true;
                 case TypedVariable var -> inner.contains(var.name())
-                        || (!through.contains(var.name()) && lowerer.letBound(var.name()));
+                        || (own(var.name()) == null && lowerer.letBound(var.name()));
                 case TypedPropertyAccess p when p.source() instanceof TypedVariable var
-                        && through.contains(var.name()) && !inner.contains(var.name()) ->
-                        column(p, rows.get(through.indexOf(var.name())));
+                        && !inner.contains(var.name()) && own(var.name()) instanceof Row row -> column(p, row);
+                // a field of an object reads no row outside by name: the object code would read its own
                 case TypedPropertyAccess p when draft.outer != null && p.source() instanceof TypedVariable var
                         && !inner.contains(var.name()) && draft.outer.binds(var.name()) ->
-                        draft.outer.outside(var.name(), p);
+                        any == null && draft.outer.outside(var.name(), p);
                 case TypedPropertyAccess p -> of(p.source());
                 // a total with no rule of its own as a value is its group's to write, and a calendar's total likewise
                 case TypedNativeCall c -> (Scalars.ruled(c) || Aggregates.reducerOrNull(c.callee()) == null)
@@ -1381,7 +1380,7 @@ final class Plan {
 
         /** Whether {@code name} is a row this value, or one it stands inside, reads through. */
         private boolean binds(String name) {
-            return inner.contains(name) || through.contains(name) || (draft.outer != null && draft.outer.binds(name));
+            return inner.contains(name) || own(name) != null || (draft.outer != null && draft.outer.binds(name));
         }
 
         /**
@@ -1393,10 +1392,12 @@ final class Plan {
             if (inner.contains(name)) {
                 return false;
             }
-            if (through.contains(name)) {
-                return column(p, rows.get(through.indexOf(name)));
+            Row row = own(name);
+            if (row != null) {
+                return column(p, row);
             }
-            return draft.outer != null && draft.outer.outside(name, p);
+            // nor does a plan inside a field of an object read a row outside by name
+            return any == null && draft.outer != null && draft.outer.outside(name, p);
         }
 
         /** A table query inside the value: a plan of its own, which reads this value's rows where it reads outside
