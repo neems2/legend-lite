@@ -1469,6 +1469,13 @@ public final class Pipelines {
         if (overAList(n)) {
             return n.mapChildren(c -> prefixColumns(c, rowVar, colPrefix, varRewrite));
         }
+        if (n instanceof TypedNativeCall at && Anchors.isStaticAt(at)
+                && JsonSourceFrame.listRead(at.args().get(0)) != null) {
+            // one item of the list is one value
+            TypedSpec items = at.args().get(0);
+            return at.mapChildren(c -> c == items
+                    ? items.mapChildren(k -> prefixColumns(k, rowVar, colPrefix, varRewrite)) : c);
+        }
         String list = JsonSourceFrame.listRead(n);
         if (list != null) {
             // as a column it is one cell of several values: whatever reads it there is refused by its name

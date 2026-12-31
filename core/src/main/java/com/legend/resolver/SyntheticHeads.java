@@ -979,8 +979,13 @@ final class SyntheticHeads {
         }
         if (!(src instanceof com.legend.compiler.spec.typed.TypedNativeCall at)
                 || !Anchors.isStaticAt(at)
-                || !(at.args().get(0) instanceof TypedPropertyAccess nav)
-                || !isLiftableNav(nav)
+                || !(at.args().get(0) instanceof TypedPropertyAccess list)) {
+            return null;
+        }
+        // a list of an item that is picked in its turn: the pick below is a head first, and this one a step from it
+        TypedPropertyAccess nav = !isLiftableNav(list) && liftPositionalRead(list) instanceof TypedPropertyAccess below
+                ? below : list;
+        if (!isLiftableNav(nav)
                 || !(Type.asClassType(nav.info().type()) instanceof Type.ClassType)
                 || !(nav.info().multiplicity() instanceof Multiplicity.Bounded nb) || !nb.isMany()) {
             return null;

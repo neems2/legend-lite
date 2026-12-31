@@ -148,6 +148,14 @@ final class JsonSourceFrame {
                 && held.step().at() != null;
     }
 
+    /** Whether the rows {@code setId} names are read through a place of a list: one item of it, or what such an item
+     *  holds. Their data is that list, and what they are is asked of it where it is read: a row a record, whether or
+     *  not the list reaches the place. */
+    private static boolean throughAPlace(@Nullable String setId) {
+        return setId != null && Holder.of(setId) instanceof Holder held
+                && (held.step().at() != null || throughAPlace(held.setId()));
+    }
+
     /** The step from a record to itself, an object as those it holds are. */
     private static final RowReads.Step ITSELF = new RowReads.Step("", false);
 
@@ -317,6 +325,19 @@ final class JsonSourceFrame {
             records = records.children().get(0);
         }
         String setId = Objects.requireNonNull(of.setId());
+        if (throughAPlace(setId)) {
+            Property p = step.equals(ITSELF) ? null
+                    : Objects.requireNonNull(read(ctx, of.mappingFqn(), of.classFqn(), step.property()));
+            if (p != null && step.at() == null && (step.one() || p.multiplicity().isMany())) {
+                throw new NotImplementedException(com.legend.error.CatalogFeature.BINDING, "the list '" + p.name()
+                        + "' of one item of a list that a record holds is read by the place of an item of its own:"
+                        + " any other read of it is not supported yet");
+            }
+            TypedVariable r = new TypedVariable("r_record", ExprType.one(Type.requireRelationSchema(records.info().type())));
+            return source(ctx, of.mappingFqn(), p == null ? of.classFqn() : Objects.requireNonNull(objects(p)).fqn(),
+                    new Holder(setId, of.classFqn(), step).id(), keyed(records, r, keys(records), DATA, data(r), null),
+                    of.context());
+        }
         if (step.equals(ITSELF)) {
             TypedVariable r = new TypedVariable("r_record", ExprType.one(Type.requireRelationSchema(records.info().type())));
             return source(ctx, of.mappingFqn(), of.classFqn(), new Holder(setId, of.classFqn(), step).id(), keyed(records,
@@ -395,16 +416,29 @@ final class JsonSourceFrame {
     }
 
     /** The JSON of the object that {@code row}, one of the set {@code setId}'s, is. One item of a list is read of the
-     *  list at its place, where Pure's {@code at} raises past the end. */
+     *  list at its place, where Pure's {@code at} raises past the end, and what such an item holds is read of the item
+     *  so. */
     private static TypedSpec record(ModelContext ctx, String setId, TypedSpec data) {
         Holder holder = Holder.of(setId);
-        if (holder != null && holder.step().at() instanceof Integer place) {
+        if (holder == null) {
+            return data;
+        }
+        TypedSpec held = data;
+        if (throughAPlace(holder.setId())) {
+            TypedSpec above = record(ctx, holder.setId(), data);
+            if (holder.step().equals(ITSELF)) {
+                return above;
+            }
+            held = get(ctx, above, Objects.requireNonNull(read(ctx, Objects.requireNonNull(mappingOf(setId)),
+                    holder.classFqn(), holder.step().property())).name());
+        }
+        if (holder.step().at() instanceof Integer place) {
             return new TypedNativeCall(new Callees(ctx).of(com.legend.builtin.Pure.AT__T_MANY__INTEGER_1), List.of(
-                    valuesIn(ctx, data, VARIANT, Multiplicity.Bounded.ZERO_MANY), new com.legend.compiler.spec.typed
+                    valuesIn(ctx, held, VARIANT, Multiplicity.Bounded.ZERO_MANY), new com.legend.compiler.spec.typed
                             .TypedCInteger((long) place, ExprType.one(Type.Primitive.INTEGER))), ExprType.one(VARIANT));
         }
-        return holder == null || !holder.step().one() ? data
-                : valuesIn(ctx, data, VARIANT, Multiplicity.Bounded.ONE);
+        return holder.step().one() ? valuesIn(ctx, held, VARIANT, Multiplicity.Bounded.ONE)
+                : held.withInfo(ExprType.one(VARIANT));
     }
 
     /** What each of {@code records} holds under {@code p}, whatever it is. */
@@ -518,6 +552,9 @@ final class JsonSourceFrame {
             boolean list = of == null && p.multiplicity().isMany() && !(rows instanceof TypedSourceUrl);
             if (of == null && !list) {
                 reads.put(name, row -> inPlace(ctx, record(ctx, setId, data(row)), p, setOf(setId) != null));
+                continue;
+            }
+            if (of == null && throughAPlace(setId)) {
                 continue;
             }
             String slot = free(name, columns);

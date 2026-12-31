@@ -2398,31 +2398,62 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
                 .map(b -> ofOne(b, each, one, rows, asked.fqn())).toList(), map.mapper().info()), map.info());
     }
 
-    /** Refuses what {@code n} asks of the one item of a held list that {@code at} takes by its place, but a plain
-     *  value of the item's own: that one is read of the list where it is read, and Pure's {@code at} raises there past
-     *  the end. What the item holds in its turn would be rows of their own, worked out for every record, and whether
-     *  the item is there would ask no value of it. A list read of each object of another list is one list to Pure,
-     *  and its items are found here an object at a time: an item of it is refused too. */
+    /** Refuses what {@code n} asks through one item of a held list that {@code at} takes by its place, but a plain
+     *  value at the end of the way: of the item, of an object it holds, or of an item of a list it holds, taken by
+     *  its place in turn. Such a value is read of the list where it is read, and Pure's {@code at} raises there past
+     *  the end. A list read whole, and whether an object is there, would be asked of rows that are there only where
+     *  the item is, and would answer nothing where Pure raises. A list read of each object of another list is one list
+     *  to Pure, and its items are found here an object at a time: an item of it is refused too. */
     private void onlyValuesOfAnItem(TypedSpec n, StoreResolver.Context context, Function<String, String> mappingOf) {
         if (through(n) != n) {
             return;
         }
+        if (n instanceof TypedNativeCall at && item(at, context, mappingOf) instanceof String item
+                && through(at.args().get(0)) instanceof TypedPropertyAccess list
+                && list.source().info().multiplicity().isMany()) {
+            throw new NotImplementedException(com.legend.error.CatalogFeature.BINDING, item
+                    + ", where the list is read of each object of another list, is not supported yet");
+        }
         for (TypedSpec asked : n.children()) {
-            if (through(asked) instanceof TypedNativeCall at && Anchors.isStaticAt(at)
-                    && led(at.args().get(0)) instanceof Type.ClassType rows
-                    && castTarget(context, mappingOf, rows) == null) {
-                String item = "the item at place " + ((com.legend.compiler.spec.typed.TypedCInteger) at.args().get(1))
-                        .value() + " of a list of '" + rows.fqn() + "' that a record holds";
-                if (through(at.args().get(0)) instanceof TypedPropertyAccess list
-                        && list.source().info().multiplicity().isMany()) {
-                    throw new NotImplementedException(com.legend.error.CatalogFeature.BINDING, item
-                            + ", where the list is read of each object of another list, is not supported yet");
-                }
-                if (!(n instanceof TypedPropertyAccess read && read.source() == asked
-                        && Type.asClassType(read.info().type()) == null)) {
-                    throw new NotImplementedException(com.legend.error.CatalogFeature.BINDING, item
-                            + " is read for a plain value of its own: any other use of it is not supported yet");
-                }
+            String item = Type.asClassType(asked.info().type()) == null ? null : throughAnItem(asked, context, mappingOf);
+            if (item == null) {
+                continue;
+            }
+            boolean list = asked.info().multiplicity().isMany();
+            boolean value = n instanceof TypedPropertyAccess read && read.source() == asked && !list
+                    && (Type.asClassType(read.info().type()) != null || !read.info().multiplicity().isMany());
+            boolean itsItem = n instanceof TypedNativeCall at && Anchors.isStaticAt(at) && at.args().get(0) == asked;
+            if (!value && !itsItem) {
+                throw new NotImplementedException(com.legend.error.CatalogFeature.BINDING, item + " is read for a plain"
+                        + " value, its own or one of what it holds: any other use of it is not supported yet");
+            }
+        }
+    }
+
+    /** What to call the item that {@code at} takes, where it takes one of a list of objects that a record holds; else
+     *  null. */
+    private @com.legend.base.Nullable String item(TypedNativeCall at, StoreResolver.Context context,
+            Function<String, String> mappingOf) {
+        return Anchors.isStaticAt(at) && led(at.args().get(0)) instanceof Type.ClassType rows
+                && castTarget(context, mappingOf, rows) == null ? "the item at place "
+                        + ((com.legend.compiler.spec.typed.TypedCInteger) at.args().get(1)).value() + " of a list of '"
+                        + rows.fqn() + "' that a record holds" : null;
+    }
+
+    /** The item that {@code n} leads through, where it is a way of properties from one ({@code item}); else null. */
+    private @com.legend.base.Nullable String throughAnItem(TypedSpec n, StoreResolver.Context context,
+            Function<String, String> mappingOf) {
+        TypedSpec way = through(n);
+        while (true) {
+            if (way instanceof TypedNativeCall at && item(at, context, mappingOf) instanceof String item) {
+                return item;
+            }
+            if (way instanceof TypedNativeCall at && Anchors.isStaticAt(at)) {
+                way = through(at.args().get(0));
+            } else if (way instanceof TypedPropertyAccess step) {
+                way = through(step.source());
+            } else {
+                return null;
             }
         }
     }

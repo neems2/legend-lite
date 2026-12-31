@@ -2,10 +2,12 @@ What a class under a held object's own adds, read through "subType": a list of o
 list of the object's own is (its values, its size, whether it is empty, its first, a filter, exists, a sum), directly and
 inside "->map(a|...)", and a value that a class under the list's own adds (lineStreet). Then one item of a list of
 objects, taken by its place with "at": a plain value of the item's own, or one a class under its own adds, in a column
-and in a filter. Past the end of the list Pure's "at" raises, where the value is read: the rows a filter drops are not
-asked (guarded), the others raise (pastTheEnd, and mapItem on the address with no lines). Refused, by name: anything
-else asked of the item (what it holds in its turn, whether it is there), and an item of a list read of each object of
-another list, which is one list to Pure and a list an object to legend-engine.
+and in a filter, and a value of an item of a list that the item holds, taken by its place in turn (itemThenItem). Past
+the end of a list Pure's "at" raises, where the value is read: the rows a filter drops are not asked (guarded), the
+others raise (pastTheEnd, itemThenItemPastTheEnd, pastTheEndThenItem, and mapItemPastTheEnd on the address with no
+lines). Refused, by name: anything else asked through the item (a list it holds read whole, whether it is there), and
+an item of a list read of each object of another list, which is one list to Pure and a list an object to
+legend-engine.
 
 @@seed L
 P|1|Peter|{"legalName":"Firm X","address":{"@type":"s::AddressWithLines","name":"A1","lines":[{"@type":"s::StreetLine","lineno":1,"street":"s1"},{"@type":"s::CityLine","lineno":2,"city":"c1"}]},"addresses":[{"@type":"s::AddressWithLines","name":"B1","lines":[{"lineno":7},{"lineno":8}]},{"name":"B2"}]}
@@ -208,15 +210,27 @@ s::Person.all()->filter(x|$x.id == 1)->project([x|$x.id, x|$x.firm.addresses->su
 @@q L itemThenList t::RT
 s::Person.all()->filter(x|$x.id == 1)->project([x|$x.id, x|$x.firm.addresses->at(0)->subType(@s::AddressWithLines).lines.lineno],['k','a'])
 @@a
-!! NotImplementedException: the item at place 0 of a list of 's::Address' that a record holds is read for a plain value of its own: any other use of it is not supported yet
+!! NotImplementedException: the item at place 0 of a list of 's::Address' that a record holds is read for a plain value, its own or one of what it holds: any other use of it is not supported yet
 @@q L itemThenItem t::RT
 s::Person.all()->filter(x|$x.id == 1)->project([x|$x.id, x|$x.firm.addresses->at(0)->subType(@s::AddressWithLines).lines->at(1).lineno],['k','a'])
 @@a
-!! NotImplementedException: the item at place 0 of a list of 's::Address' that a record holds is read for a plain value of its own: any other use of it is not supported yet
+[1, 8]
+@@q L itemThenItemGuarded t::RT
+s::Person.all()->filter(x|$x.id == 4)->project([x|$x.id, x|$x.firm.addresses->at(1)->subType(@s::AddressWithLines).lines->at(1).lineno],['k','a'])
+@@a
+[4, 9]
+@@q L itemThenItemPastTheEnd t::RT
+s::Person.all()->filter(x|$x.id == 1)->project([x|$x.id, x|$x.firm.addresses->at(0)->subType(@s::AddressWithLines).lines->at(2).lineno],['k','a'])
+@@a
+!! DataError: The system is trying to get an element at offset 2 where the collection is of size <computed>
+@@q L pastTheEndThenItem t::RT
+s::Person.all()->filter(x|$x.id == 1)->project([x|$x.id, x|$x.firm.addresses->at(5)->subType(@s::AddressWithLines).lines->at(0).lineno],['k','a'])
+@@a
+!! DataError: The system is trying to get an element at offset 5 where the collection is of size <computed>
 @@q L isItThere t::RT
 s::Person.all()->project([x|$x.id, x|$x.firm.addresses->at(0)->isEmpty()],['k','a'])
 @@a
-!! NotImplementedException: the item at place 0 of a list of 's::Address' that a record holds is read for a plain value of its own: any other use of it is not supported yet
+!! NotImplementedException: the item at place 0 of a list of 's::Address' that a record holds is read for a plain value, its own or one of what it holds: any other use of it is not supported yet
 @@q L listThenItem t::RT
 s::Person.all()->filter(x|$x.id == 4)->project([x|$x.id, x|$x.firm.addresses->subType(@s::AddressWithLines).lines->at(0).lineno],['k','a'])
 @@a

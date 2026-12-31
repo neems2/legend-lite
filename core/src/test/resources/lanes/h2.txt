@@ -1146,3 +1146,7 @@ WorkedAnswersTest#answers[#4278]	measured 2026-12-31 (a new test): held-lists: L
 WorkedAnswersTest#answers[#4279]	measured 2026-12-31 (a new test): held-lists: L/isEmptyAfter answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
 WorkedAnswersTest#answers[#4280]	measured 2026-12-31 (a new test): held-lists: L/mapItem answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
 WorkedAnswersTest#answers[#4281]	measured 2026-12-31 (a new test): held-lists: L/mapItemPastTheEnd answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+WorkedAnswersTest#answers[#4283]	measured 2026-12-31 (a new test): held-lists: L/itemThenItem answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Per
+WorkedAnswersTest#answers[#4284]	measured 2026-12-31 (a new test): held-lists: L/itemThenItemGuarded answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to
+WorkedAnswersTest#answers[#4285]	measured 2026-12-31 (a new test): held-lists: L/itemThenItemPastTheEnd answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+WorkedAnswersTest#answers[#4286]	measured 2026-12-31 (a new test): held-lists: L/pastTheEndThenItem answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to 
