@@ -113,6 +113,11 @@ final class LiftedViews {
                 "view '" + view.name() + "' is not declared by any database of this model");
     }
 
+    /** Whether the class {@code cls} is {@code of}, or one below it. */
+    boolean isA(String cls, String of) {
+        return cls.equals(of) || model.knowledge().isSubtype(cls, of);
+    }
+
     /** The table or view {@code table} names in {@code db}. */
     StoreRelation relation(String db, String table) {
         return StoreRelation.of(new com.legend.model.LegacyMappingDefinition.TableReference(db, table), model);

@@ -194,21 +194,26 @@ final class ExplodedJoin {
     }
 
     /**
-     * The id of the set that a hop of this join to instances of {@code target} is written to: the one the line names
-     * ({@code setId}), else the class's set of its default id, else its root, as the line's mapping sees them and as
-     * a line through any join is read. The hop is written to that id, so the set checked here is the set it reads.
-     * Refused unless the set makes an instance of each row of {@code landed}, which the join lands on, as it is: the
-     * hop goes from those rows to the instance each is, so a set that leaves some out, or makes its instances of
-     * other rows, would leave a row of the join with no instance. Legend-engine fails on such a set too.
+     * The id of the set that a hop of this join to instances of {@code target} is written to, found as a line through
+     * any join finds its set: the one the line names ({@code setId}), else the one of the class's default id, where
+     * that is a set of the class or of one below it; else the class's root. The hop is written to that id, which
+     * names a set of the class, so the set checked here is the set it reads. Refused unless the set makes an instance
+     * of each row of {@code landed}, which the join lands on, as it is: the hop goes from those rows to the instance
+     * each is, so a set that leaves some out, or makes its instances of other rows, would leave a row of the join
+     * with no instance. Legend-engine fails on such a set too.
      */
     String itsSet(String target, @Nullable String setId, StoreRelation landed, ResolvedMapping md, LiftedViews views) {
         ClassMapping named = md.set(setId != null ? setId : com.legend.model.SetId.defaultFor(target));
-        ClassMapping of = named != null || setId != null ? named : md.root(target);
+        if (named == null && setId != null) {
+            throw RelOpTranslator.gap("the join '" + name + "' explodes a list, and is taken to the set '" + setId
+                    + "', which the mapping '" + md.qualifiedName() + "' and those it includes do not have; that"
+                    + " shape is not supported by this platform yet");
+        }
+        ClassMapping of = named != null && views.isA(named.className(), target) ? named : md.root(target);
         if (of == null) {
             throw RelOpTranslator.gap("the join '" + name + "' explodes a list, and is taken to instances of '"
                     + target + "', of which the mapping '" + md.qualifiedName() + "' and those it includes have no"
-                    + " set" + (setId == null ? "" : " '" + setId + "'") + "; that shape is not supported by this"
-                    + " platform yet");
+                    + " set; that shape is not supported by this platform yet");
         }
         LegacyMappingDefinition.TableReference main = of instanceof ClassMapping.Relational set
                 && set.filter() == null && !set.distinct() && set.groupBy().isEmpty() && set.extendsSetId() == null
