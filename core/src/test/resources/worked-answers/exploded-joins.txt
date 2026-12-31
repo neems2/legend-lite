@@ -8,10 +8,13 @@ read through the join and an instance read through it are of one row (accountAnd
 the property takes its own rows of the join, the filter inside them (oneFiltered: block 2's o2 brings no empty row), so
 beside another read of it the two multiply (filteredAndNot, twiceFiltered), as legend-engine joins a filtered property
 by a node of its own; in a set's filter (filterThrough) and a view's column (viewColumn). A list that an item of a list
-holds is exploded in turn (N). Blocks read from a view (V). Refused, by name: a filter that reads the row the property
-is read from (filteredByItsRow), a class behind another join and then this one (afterAJoin), a join that explodes two
-lists, a join from the table that holds the list where it declares no primary key, and the function anywhere but in a
-join's condition.
+holds is exploded in turn (N). Blocks read from a view (V). A class whose set leaves objects out is read the same way,
+the set's rows inside the join's: a filter of its mapping, on the far side (F) and on the list's holder (HF), and a
+view that filters (VS); an item whose object is left out brings no empty row. Legend-engine fails on these
+("SelectSQLQuery cannot be cast to Table"). Refused, by name: a filter that reads the row the property is read from
+(filteredByItsRow), a class behind another join and then this one (afterAJoin), a join that explodes two lists, a join
+from the table that holds the list where it declares no primary key, and the function anywhere but in a join's
+condition.
 
 @@seed J
 Blocks|1|a1|{"relatedEntities": [{"tag": "trade", "tagId": "t1"}, {"tag": "order", "tagId": "o1"}]}
@@ -357,3 +360,114 @@ s::Order.all()->project([x|$x.id, x|$x.account, x|$x.block.id],['Id','Account','
 [o2, a1, 1]
 [o2, a2, 2]
 [o9, null, null]
+@@seed F
+Blocks|1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|{}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|10
+@@model F
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; block: s::Block[*]; acc: String[*]; }
+Class s::Block { id: String[1]; orders: s::Order[*]; ids: String[*]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Filter Big(Orders.Q >= 100)
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+)
+###Mapping
+Mapping t::M
+(
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, orders[s_Order]: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+*s::Order: Relational { ~filter [t::DB]Big ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q, block[s_Block]: [t::DB]@BO }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q F kept t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders.id],['Id','Order'])
+@@a
+[1, o1]
+[2, null]
+@@q F back t::RT
+s::Order.all()->project([x|$x.id, x|$x.block.id],['Id','Block'])
+@@a
+[o1, 1]
+@@q F counted t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders->size()],['Id','Orders'])
+@@a
+[1, 1]
+[2, 0]
+@@seed HF
+Blocks|1|{"r":[{"tagId":"o1"}]}
+Blocks|2|{"r":[{"tagId":"o1"}]}
+Blocks|3|{"r":[{"tagId":"o1"}]}
+Orders|o1|100
+@@model HF
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; block: s::Block[*]; acc: String[*]; }
+Class s::Block { id: String[1]; orders: s::Order[*]; ids: String[*]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Filter One(Blocks.ID = '1')
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+)
+###Mapping
+Mapping t::M
+(
+*s::Block: Relational { ~filter [t::DB]One ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, orders[s_Order]: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q, block[s_Block]: [t::DB]@BO }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q HF back t::RT
+s::Order.all()->project([x|$x.id, x|$x.block.id],['Id','Block'])
+@@a
+[o1, 1]
+@@q HF deep t::RT
+s::Order.all()->project([x|$x.id, x|$x.block.orders.id],['Id','Order'])
+@@a
+[o1, o1]
+@@seed VS
+Blocks|1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|{}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|10
+@@model VS
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; block: s::Block[*]; acc: String[*]; }
+Class s::Block { id: String[1]; orders: s::Order[*]; ids: String[*]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Filter Big(Orders.Q >= 100)
+  View VO ( ~filter Big  ID: Orders.ID PRIMARY KEY, Q: Orders.Q )
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+)
+###Mapping
+Mapping t::M
+(
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, orders[s_Order]: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+*s::Order: Relational { ~mainTable [t::DB]VO id: [t::DB]VO.ID, q: [t::DB]VO.Q }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q VS kept t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders.id],['Id','Order'])
+@@a
+[1, o1]
+[2, null]

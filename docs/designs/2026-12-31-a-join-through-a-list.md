@@ -50,10 +50,13 @@ Legend-engine's shape, said with what the mapping normalizer already has. No new
    on. The hop is the same slot that a value read through the join uses, so `account` and `block.id` read in one
    query are of one row, as legend-engine shares the join's node.
 
-6. **A filtered read of the property takes its own rows of the join**, the filter inside them
-   (`$x.orders->filter(o|$o.quantity >= 100).id`): an item whose order the filter drops brings no row, and beside
-   another read of the property the two multiply, as legend-engine joins a filtered property by a node of its own.
-   It is the resolver's bundling of a chained hop (`OccurrenceBundling`), taken here whenever a read is filtered.
+6. **Objects that may be fewer than the rows the join lands on take their own rows of the join**, what leaves one
+   out inside them: a filter in the query (`$x.orders->filter(o|$o.quantity >= 100).id`), or the class's own set
+   not being the whole relation (a `~filter` in its mapping, a view that filters). An item whose order is left out
+   brings no row, and beside another read of the property the two multiply, as legend-engine joins a filtered
+   property by a node of its own. It is the resolver's bundling of a chained hop (`OccurrenceBundling`), taken here
+   whenever objects may be left out. Legend-engine itself fails on a class whose mapping filters, behind such a join
+   ("SelectSQLQuery cannot be cast to Table"); lite answers it as it answers the query's filter.
 
 Everything after the hop is the chained-join machinery as it is: a second join after it, a filter, `exists`, `size`, an
 aggregate, a fetched tree. A table and a view alike (legend-engine's tests read views).
@@ -73,8 +76,13 @@ measured. It answers each pair once, where legend-engine answers once an item; a
 loop over every pair of rows: 20,000 blocks against 20,000 orders took 322 seconds. The shape above takes 5.
 
 **The resolver learns two things:** the rows a join slot lands on may be made of whole relations (a pairing, an
-explode, some columns), each a table's rows or a view's, where they were one table's or one view's; and a filtered
-read through such a slot is bundled with it (point 6).
+explode, some columns), each a table's rows or a view's, where they were one table's or one view's; and objects
+that may be fewer than such a slot's rows are bundled with it (point 6).
+
+**A chain of plain joins stays as it is.** A filtered class, or a filtered read, behind `@A > @B` keeps a row for
+each row of the chain's first join, in legend-engine (its runner, 2026-12-31) and in lite alike: there the filter
+is on the last join alone. Only the exploded join, which is one join in legend-engine and two steps in lite, needs
+point 6.
 
 ## What is refused, by name
 
@@ -103,7 +111,7 @@ Legend-engine's JSON column tests: 91 -> **107 of 156**, none lost. Of the 17 th
 legend-engine's SQL answering otherwise than Pure), and `parseJson` in a line through a join. One more test passes
 by the way: legend-engine's helper reads an empty cell and the text `null` alike, and lite's harness now does.
 20,000 blocks against 20,000 orders: 5 seconds.
-Lite's own questions: `worked-answers/exploded-joins.txt` (28), the same on DuckDB and SQLite. The stress corpus's
+Lite's own questions: `worked-answers/exploded-joins.txt` (34), the same on DuckDB and SQLite. The stress corpus's
 two explode services over DuckDB documents and legend-engine's engine model test of the function
 (`relational-semistructured-explode`) answer their own expected rows.
 

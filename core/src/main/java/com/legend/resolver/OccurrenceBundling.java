@@ -99,21 +99,24 @@ final class OccurrenceBundling {
         }
     }
 
-    /** Whether the reads of the step {@code alias} each take their own rows of the hop before it because that hop
-     *  explodes a list and one of the reads is filtered. A filter is of the rows the list's items find, so it goes
-     *  inside them with the hop, as legend-engine joins a filtered property by a node of its own; reads that share
-     *  the hop would keep a row of it for an item whose row the filter drops. Reads with no filter share the hop. */
-    static boolean filteredThroughExploded(SyntheticHeads synthetics, String alias, TypedNavigate nav,
+    /** Whether the reads of the step {@code alias} each take their own rows of the hop before it, because that hop
+     *  explodes a list and the objects read may be fewer than the rows it lands on: a read is filtered, or their
+     *  set's rows are not the whole relation. What leaves an object out goes inside the hop's rows with it, as
+     *  legend-engine joins such a property by a node of its own; reads that share the hop would keep a row of it
+     *  for an item whose object is left out. Reads of every object of the relation share the hop. */
+    static boolean fewerThroughExploded(SyntheticHeads synthetics, String alias, TypedNavigate nav,
             Map<String, TypedJoinSlot> slots, Map<String, String> navHeadByAlias,
-            Map<String, String> extraNavHeads) {
-        boolean exploded = false;
+            Map<String, String> extraNavHeads, java.util.function.Supplier<ClassSource> target) {
+        TypedSpec landed = null;
         for (Map.Entry<String, TypedJoinSlot> slot : slots.entrySet()) {
-            exploded |= Pipelines.ofExploded(slot.getValue().target()) && readsSiblingSlot(nav, Set.of(slot.getKey()));
+            if (Pipelines.ofExploded(slot.getValue().target()) && readsSiblingSlot(nav, Set.of(slot.getKey()))) {
+                landed = Pipelines.landedOn(slot.getValue().target());
+            }
         }
-        if (!exploded) {
+        if (landed == null) {
             return false;
         }
-        boolean filtered = false;
+        boolean fewer = !Pipelines.rowsOf(target.get().pipeline()).equals(landed);
         for (String h : heads(alias, navHeadByAlias, extraNavHeads)) {
             String k = h.substring(h.lastIndexOf('.') + 1);
             if (synthetics.correlatedPred(k) != null) {
@@ -121,9 +124,9 @@ final class OccurrenceBundling {
                         + " join that explodes a list, with a filter that reads the row it is read from; that shape"
                         + " is not supported by this platform yet");
             }
-            filtered |= synthetics.hasPred(k);
+            fewer |= synthetics.hasPred(k);
         }
-        return filtered;
+        return fewer;
     }
 
     /** Composite this identity's frame (mid ⋈ filtered-target with

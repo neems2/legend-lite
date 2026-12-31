@@ -1174,3 +1174,9 @@ WorkedAnswersTest#answers[#4323]	measured 2026-12-31 (a new test): exploded-join
 WorkedAnswersTest#answers[#4324]	measured 2026-12-31 (a new test): exploded-joins: N/ownTeams answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Firm
 WorkedAnswersTest#answers[#4325]	measured 2026-12-31 (a new test): exploded-joins: V/ordersOfBlock answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s:
 WorkedAnswersTest#answers[#4326]	measured 2026-12-31 (a new test): exploded-joins: V/blocksOfOrder answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s:
+WorkedAnswersTest#answers[#4327]	measured 2026-12-31 (a new test): exploded-joins: F/kept answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block.al
+WorkedAnswersTest#answers[#4328]	measured 2026-12-31 (a new test): exploded-joins: F/back answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Order.al
+WorkedAnswersTest#answers[#4329]	measured 2026-12-31 (a new test): exploded-joins: F/counted answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block
+WorkedAnswersTest#answers[#4330]	measured 2026-12-31 (a new test): exploded-joins: HF/back answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Order.a
+WorkedAnswersTest#answers[#4331]	measured 2026-12-31 (a new test): exploded-joins: HF/deep answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Order.a
+WorkedAnswersTest#answers[#4332]	measured 2026-12-31 (a new test): exploded-joins: VS/kept answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::Block.a

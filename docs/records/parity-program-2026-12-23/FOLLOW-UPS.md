@@ -561,6 +561,10 @@ JSON column holds, taken by a class's line, a value's line, a chain and a filter
   (`explode::testComplexProjectFlattenedAndExplodedPropertiesInProject`). One more of the family the user is to rule.
 - **H2** places no `UNNEST` in a `FROM` yet: every question of the piece is its known limit (`lanes/h2.txt`).
 
+**Found on the way, a raw error on `main` for a plain chain:** a fetched tree that reads a list of values mapped
+through two joins (`names: @A > @B | T.NAME`) fails with `UnfoldableRef: <a column>`, lite's own unworded error. A
+chain that begins with an exploded join fails the same way; it is not of this piece.
+
 **Found on the way, a wrong answer on `main` for a plain join:** a to-many join read by a value's line
 (`account: @Block_Order | Blocks.ACCOUNT`) and by a class's line (`block: @Block_Order`) in one projection answers
 their product, where legend-engine reads both from one row of the join. An exploded join does not have it (the two

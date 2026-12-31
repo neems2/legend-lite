@@ -594,6 +594,22 @@ public final class Pipelines {
                 || n instanceof TypedSelect s && ofExploded(s.source());
     }
 
+    /** The relation whose rows a join that explodes a list lands on, of {@code n}, what it lands on: the far
+     *  relation's, or those of the list's holder. */
+    static TypedSpec landedOn(TypedSpec n) {
+        return n instanceof TypedSelect s ? landedOn(s.source()) : n instanceof TypedJoin j ? j.left()
+                : exploded(n) ? landedOn(n.children().get(0)) : n;
+    }
+
+    /** The rows that a set's own slots and steps are read from. */
+    static TypedSpec rowsOf(TypedSpec pipeline) {
+        return switch (pipeline) {
+            case TypedJoinSlot slot -> rowsOf(slot.source());
+            case TypedNavigate step -> rowsOf(step.source());
+            default -> pipeline;
+        };
+    }
+
     /** {@code n}, made of the rows of whole relations, each that carries slots walked in its own scope, as a framed
      *  view's rows are where a slot lands on them. */
     private static TypedSpec wholes(TypedSpec n, @com.legend.base.Nullable TargetResolver targets, String classFqn) {
