@@ -481,6 +481,8 @@ t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":5,\"o\":1}"},"value":{"n":5,"o":1}},"value":{"i":5}}]
 [{"defects":[{"id":"0","externalId":null,"message":"Constraint :[0] violated in the Class E","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":1,"record":"{\"o\":1}"},"value":{"n":null,"o":1}},"value":{"i":null}}]
 [{"defects":[{"id":"0","externalId":null,"message":"Constraint :[0] violated in the Class E","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":3,"record":"{\"n\":20}"},"value":{"n":20,"o":null}},"value":{"i":20}}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@model LAYERS
 ###Pure
 Class s::N { n: Integer[1]; o: Integer[0..1]; }
@@ -687,6 +689,8 @@ t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@model INNONE
 ###Pure
 Class s::N { n: Integer[1]; o: Integer[0..1]; }
@@ -1008,6 +1012,8 @@ t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
 [{"defects":[{"id":"0","externalId":null,"message":"Constraint :[0] violated in the Class E","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@model NEST
 ###Pure
 Class s::N { n: Integer[1]; o: Integer[0..1]; }
@@ -1063,6 +1069,8 @@ t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
 [{"defects":[{"id":"0","externalId":null,"message":"Constraint :[0] violated in the Class E","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@model DLET
 ###Pure
 Class s::N { n: Integer[1]; o: Integer[0..1]; }
@@ -1145,6 +1153,8 @@ t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
 [{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@model AT
 ###Pure
 Class s::N { n: Integer[1]; o: Integer[0..1]; }
@@ -1362,6 +1372,8 @@ t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
 [{"defects":[{"id":"0","externalId":null,"message":"Constraint :[0] violated in the Class E","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@model DLNUM
 ###Pure
 Class s::N { n: Integer[1]; o: Integer[0..1]; }
@@ -1390,6 +1402,8 @@ t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
 [{"defects":[{"id":"0","externalId":null,"message":"Constraint :[0] violated in the Class E","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@model DNUM
 ###Pure
 Class s::N { n: Integer[1]; o: Integer[0..1]; }
@@ -1445,6 +1459,8 @@ t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
 [{"defects":[{"id":"0","externalId":null,"message":"Constraint :[0] violated in the Class E","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@model FIRST
 ###Pure
 Class s::N { n: Integer[1]; o: Integer[0..1]; }
@@ -1936,6 +1952,8 @@ t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
 [{"defects":[{"id":"0","externalId":null,"message":"Constraint :[0] violated in the Class E","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@model COPYFOR
 ###Pure
 Class s::N { n: Integer[1]; o: Integer[0..1]; }
@@ -2198,3 +2216,5 @@ t::E.all()->graphFetchChecked(#{t::E{i}}#)->serialize(#{t::E{i}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"n\":5}"},"value":{"n":5}},"value":{"i":5}}]
 [{"defects":[{"id":"0","externalId":null,"message":"Constraint :[0] violated in the Class E","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::E","path":[]}],"source":{"defects":[],"source":{"number":2,"record":"{\"n\":20,\"o\":1}"},"value":{"n":20}},"value":{"i":20}}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding

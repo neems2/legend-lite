@@ -3,10 +3,14 @@
 
 package com.legend.integration;
 
+import com.legend.error.LegendError;
+import com.legend.error.NotImplementedException;
 import com.legend.exec.Sessions;
+import com.legend.sql.DialectCapability;
 import com.legend.testing.LaneFloor;
 import com.legend.testing.Lean;
 import com.legend.testing.RecordedAnswers;
+import com.legend.testing.RecordedAnswers.Answer;
 import com.legend.testing.RecordedAnswers.Asked;
 import com.legend.testing.RecordedAnswers.Read;
 import org.junit.jupiter.api.AfterAll;
@@ -31,11 +35,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * What lite answers today to the queries a user would write and to every query a review has asked, whether the answer
  * is right, wrong or a refusal: a change that moves one is seen here before a reviewer finds it. The files of
- * {@code use-cases/} are {@link RecordedAnswers}'; {@code KNOWN.txt} lists every query whose answer is not the right
- * one, and a query leaves that list by being answered rightly.
- *
- * <p>A lane's floor names a query by its place in the order of {@code FILES.txt} ({@code answers[#N]}), so a new
- * query goes at the end of the last file, or in a new file after it.
+ * {@code use-cases/} are {@link RecordedAnswers}', each with the whole answer of every lane's database, so a lane has
+ * no floor line here. {@code KNOWN.txt} lists every answer that is none, that an oracle judged wrong, or that is not
+ * what the platform's database answers; an answer leaves that list by becoming the right one.
  */
 @org.junit.jupiter.api.extension.ExtendWith(LaneFloor.class)
 class UseCasesTest {
@@ -88,41 +90,62 @@ class UseCasesTest {
         } catch (com.legend.error.DataError raised) {
             said = "!! DataError: " + statement(String.valueOf(raised.getMessage()).replaceAll("\\s+", " "));
         } catch (RuntimeException refused) {
-            said = "!! " + refused.getClass().getSimpleName() + ": "
+            said = (itsOwn(refused) ? "!! " : BROKE) + refused.getClass().getSimpleName() + ": "
                     + String.valueOf(refused.getMessage()).replaceAll("\\s+", " ");
         }
-        // a lane's floor holds a failure by the start of its message: what was said, before the query
-        String told = said;
-        assertEquals(a.answer(), said, () -> a + " answers " + (told.length() > 90 ? told.substring(0, 90) : told)
-                + " to " + a.query());
+        assertEquals(a.on(LaneFloor.lane()).text(), said, () -> a + ": " + a.query());
     }
 
-    /** {@code message} without the name and size of the statement a database refused: they change with its text. */
+    /** What an answer starts with where lite failed with an error that is none of its own. */
+    private static final String BROKE = "!!! ";
+
+    /** {@code e} is lite's own word that it does not do what was asked. */
+    private static boolean itsOwn(RuntimeException e) {
+        return e instanceof LegendError || e instanceof NotImplementedException || e instanceof DialectCapability;
+    }
+
+    /** {@code message} without the statement a database refused, its name and its size: they change with its text. */
     private static String statement(String message) {
-        return message.replaceAll("payload [0-9a-f]+ \\(\\d+ characters\\)", "payload");
+        return message.replaceAll("payload [0-9a-f]+ \\(\\d+ characters\\)", "payload")
+                .replaceAll("( LINE \\d+:|; SQL statement:).*$", "").strip();
     }
 
     @Test
     void theKnownListIsWhatTheFilesSay() {
-        String known = FILES.stream().flatMap(f -> read(f).asked().stream()).map(UseCasesTest::known)
-                .filter(Objects::nonNull).collect(Collectors.joining("\n"));
+        String known = FILES.stream().flatMap(f -> read(f).asked().stream()).flatMap(UseCasesTest::known)
+                .collect(Collectors.joining("\n"));
         String listed;
         try (InputStream in = UseCasesTest.class.getResourceAsStream("/use-cases/KNOWN.txt")) {
             listed = new String(Objects.requireNonNull(in).readAllBytes(), StandardCharsets.UTF_8).strip();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        assertEquals(listed, known, "use-cases/KNOWN.txt is each query not answered rightly, as the files record it");
+        assertEquals(listed, known, "use-cases/KNOWN.txt is each answer known not to be right, as the files record it");
     }
 
-    /** The known list's line of {@code a}; null where its answer is the right one. */
-    private static String known(Asked a) {
-        String kind = a.wrong() != null ? "wrong" : a.answer().startsWith("!! DataError: ") ? "fails inside"
-                : a.answer().startsWith("!! ") ? "refused" : null;
-        if (kind == null) {
-            return null;
-        }
-        String why = a.wrong() != null ? a.wrong() : a.answer().substring(3);
-        return a + "\t" + kind + "\t" + (why.length() > 110 ? why.substring(0, 110) : why);
+    /** The known list's lines of {@code a}: its answer's, then each lane's own. */
+    private static Stream<String> known(Asked a) {
+        Answer platform = a.on(null);
+        Stream<String> lanes = a.lanes().entrySet().stream().map(l -> {
+            String kind = kind(l.getValue());
+            // an answer no one judged wrong, where the platform's database answers otherwise: one of the two is wrong
+            return kind == null && !platform.text().startsWith("!!") ? line(a + " on " + l.getKey(), "differs",
+                    l.getValue().text().replace('\n', ' ')) : line(a + " on " + l.getKey(), kind, why(l.getValue()));
+        });
+        return Stream.concat(Stream.of(line(a.toString(), kind(platform), why(platform))), lanes)
+                .filter(Objects::nonNull);
+    }
+
+    private static String kind(Answer said) {
+        return said.wrong() != null ? "wrong" : said.text().startsWith("!! DataError: ") ? "fails inside"
+                : said.text().startsWith(BROKE) ? "breaks" : said.text().startsWith("!! ") ? "refused" : null;
+    }
+
+    private static String why(Answer said) {
+        return said.wrong() != null ? said.wrong() : said.text().replaceFirst("^!+ ", "");
+    }
+
+    private static String line(String what, String kind, String why) {
+        return kind == null ? null : what + "\t" + kind + "\t" + (why.length() > 110 ? why.substring(0, 110) : why);
     }
 }

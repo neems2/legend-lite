@@ -47,47 +47,70 @@ and lite answers as Pure does.
 
 Both sheets, three more made from them, and every query the reviews of the model-to-model pull requests asked are
 recorded in `core/src/test/resources/use-cases/`, and run on every pull request (`UseCasesTest`, on DuckDB, H2 and
-SQLite): what lite answers today, **right, wrong or refused**. A change that moves an answer is seen in CI, in minutes,
-before a reviewer finds it.
+SQLite): what lite answers today, **right, wrong or refused**, the whole answer of each database. A change that moves
+an answer, on any of the three, is seen in CI, in minutes, before a reviewer finds it.
 
 | File | What | How it is judged |
 |---|---|---|
-| `sheet-model-to-model`, `sheet-lists` | the two sheets above | against legend-pure's answers |
-| `sheet-model-to-model-dirty`, `sheet-lists-dirty` | the same questions over rows a careless source holds: a value that must be there missing, an object named that is not there, a row twice | no oracle: what lite answers |
-| `sheet-model-to-model-mixed` | the model-to-model sheet, the people from records and their orders from tables through an association | against the same question asked of tables alone (a checked fetch aside: its source differs) |
-| `reviews-<pull request>` | every query a review asked, each model and query once | no oracle: what lite answers. None is marked wrong yet; an `@@wrong` line goes under an answer when a review shows it wrong |
+| `sheet-model-to-model`, `sheet-lists` | the two sheets above | each database's answer against legend-pure's (`compare.py`, `compare_lists.py`) |
+| `sheet-model-to-model-mixed` | the model-to-model sheet, the people from records and their orders from tables through an association | each database's answer against legend-pure's, the people being the same (`compare.py <build> <db> mixed`); of a checked fetch its value and defects, its source being another model's |
+| `sheet-model-to-model-dirty`, `sheet-lists-dirty` | the same questions over rows a careless source holds: a value that must be there missing, an object named that is not there, a row twice | **no oracle**: what lite answers, vouched for by no one |
+| `reviews-<pull request>` | every query a review asked, each model and query once | **no oracle**. An `@@wrong <why>` line is put by hand under an answer a review shows wrong, and stays while the answer does |
 
-- **`KNOWN.txt`** lists every query whose recorded answer is not the right one: `wrong` (an `@@wrong` line under the
-  answer says why), `refused` (lite says by name what it does not do) or `fails inside` (a database refused lite's
-  statement). A test holds the list to the files. A query leaves it by being answered rightly; not fixing one is
-  allowed, not knowing of one is not. A reviewer is given the list.
+- **A file holds each database's answer.** `@@a` is DuckDB's; `@@on h2` or `@@on sqlite` after it is that database's
+  own, where it is not the same, and the test compares all of it (no lane's floor line: a floor holds 60 characters).
+- **`KNOWN.txt`** lists every answer known not to be right, a line each, ` on h2` or ` on sqlite` after the query
+  where the line is that database's alone. A test holds the list to the files. An answer leaves it by becoming right;
+  not fixing one is allowed, not knowing of one is not. A reviewer is given the list. Its kinds:
+  - `wrong`: an oracle, or a hand, judged the answer wrong (the `@@wrong` line says why);
+  - `refused`: lite says by name what it does not do (one of its own errors);
+  - `breaks`: lite failed with an error that is none of its own (a `resolver bug`, an invariant): recorded `!!! `;
+  - `fails inside`: a database refused lite's statement;
+  - `differs`: a lane's answer that no one judged wrong and that is not DuckDB's answer: one of the two is wrong. On
+    a judged sheet it is the right one, and DuckDB's line says `wrong`.
+- **What the list does not say.** An answer with no line is right only where an oracle judged it: on the dirty
+  sheets and the reviews' files an answer with no line is not vouched for (`suite.py changes` says of each moved
+  answer which it was). On the lists sheet a row of nothing more than legend-pure gives, the join's rule above, is
+  not listed as wrong, nor is an answer no oracle answered.
 - **`plans/<database>.txt`** (`UseCasesOnEveryDatabaseTest`, a planner test: it opens no database): of the queries
   DuckDB answers, those each other database lite writes SQL for refuses to plan, by the refusal. A database with no
   file refuses none. A change that takes a feature from a database adds a line there.
-- **Every query a review asks goes in**, in a new file after the last in `FILES.txt`
-  (`reviews-<pull request>-<round>`): a lane's floor names a query by its place.
+- **Every query a review asks goes in**, in a new file listed last in `FILES.txt` (`reviews-<pull request>-<round>`).
 - **What it does not hold.** The order of rows: the test compares them sorted. The sheets are judged on the rows as
-  DuckDB gives them, so a `wrong` there may be of the order alone. And **`LEFT-OUT.txt`** lists the queries a test
-  cannot hold, which `suite.py record` keeps out: one whose answer changes from one run to the next, one whose rows a
-  database cannot load.
+  each database gives them, so a `wrong` there may be of the order alone, and says so where another database gets
+  the same rows right. The text of a statement a database refused is cut from its message (it changes with the SQL).
+  And **`LEFT-OUT.txt`** lists the queries a test cannot hold, which `suite.py record` keeps out: one whose answer
+  changes from one run to the next, one whose rows a database cannot load.
 
 ```
 python3 grid.py && python3 lists.py                              # the sheets' question files
 python3 suite.py sheets                                          # the five sheets' files, without answers
 python3 suite.py file reviews-<pr>-<round> '<a line of what it is>' <review's question files>
-python3 suite.py record <build>                                  # the answers, the lanes' lines, KNOWN.txt
+python3 suite.py ask <build> <folder>                            # every file on three databases: the raw answers
+python3 suite.py record <build> <folder>                         # the files' answers and KNOWN.txt, from them
 python3 suite.py plans <build>                                   # plans/
 python3 suite.py changes                                         # what the recorded answers change of main's
 ```
 
-A pull request that changes what lite answers records the suite again, and `suite.py changes` is what it reports:
-how many refusals became answers, and each answer of `main` that moved, with what it was and what it is.
+A pull request that changes what lite answers records the suite again, and `suite.py changes` is what it reports, for
+each database: how many refusals became answers, and each answer of `main` that moved, with what it was, what it is,
+and whether it was known wrong, judged, or not judged.
 
-Recorded 2026-12-31 on `main`: 4,009 queries. 1,930 answer (65 of them known wrong), 1,907 are refused by name (most
-of the reviews' queries are of pieces not on `main` yet: each becomes an answer in the pull request that lands its
-piece) and 107 fail inside a database. Left out (`LEFT-OUT.txt`): one query whose answer on H2 changes from run to run
-(`T/RowsStepCutrowsList`), and the 22 queries of two of the reviews' models whose rows cannot be loaded. The reviews' eight models written for another database are not in: the plans check asks every query of each
-database.
+Recorded 2026-12-31 on `main`, 4,009 queries:
+
+| | answers | of them known wrong | refused by name | breaks | fails inside | not DuckDB's answer, unjudged |
+|---|---|---|---|---|---|---|
+| DuckDB | 1,995 | 72 | 1,868 | 39 | 107 | |
+| H2, where it is not DuckDB's | 40 | 7 | 706 | 2 | 10 | 9 |
+| SQLite, where it is not DuckDB's | 55 | 5 | 0 | 4 | 37 | 6 |
+
+Most of the refusals are the reviews' queries of pieces not on `main` yet: each becomes an answer in the pull request
+that lands its piece. H2's are lite's dialect not writing the list shape yet. Among the lanes' own wrong answers: H2
+puts JSON's quotes inside a made object's text (`"Cy"` for `Cy`, `MadeMaybe…/cols`), and SQLite answers one row for
+all the people where a list is read again inside its own function (`…/Againsize`). Left out (`LEFT-OUT.txt`): one
+query whose answer on H2 changes from run to run (`T/RowsStepCutrowsList`), and the 22 queries of two of the reviews'
+models whose rows cannot be loaded. The reviews' eight models written for another database are not in: the plans
+check asks every query of each database.
 
 ## Where it stands (2026-12-31, DuckDB; the tables are in `tables/`)
 

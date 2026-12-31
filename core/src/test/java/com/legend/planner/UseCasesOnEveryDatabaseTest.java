@@ -66,7 +66,7 @@ class UseCasesOnEveryDatabaseTest {
             ModelContext ctx = null;
             String broken = null;
             for (Asked a : read(file).asked()) {
-                if (a.answer().startsWith("!! ") && !a.answer().startsWith("!! DataError: ")) {
+                if (a.answer().startsWith("!!") && !a.answer().startsWith("!! DataError: ")) {
                     continue;
                 }
                 if (!a.model().equals(open)) {

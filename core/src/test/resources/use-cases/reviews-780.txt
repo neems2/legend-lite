@@ -704,11 +704,11 @@ t::E.all()->graphFetch(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
 @@q Leaf FChecked t::RT
 t::F.all()->graphFetchChecked(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
 @@q Leaf F t::RT
 t::F.all()->graphFetch(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
 @@q Leaf HChecked t::RT
 t::H.all()->graphFetchChecked(#{t::H{zip,addr}}#)->serialize(#{t::H{zip,addr}}#)
 @@a
@@ -823,11 +823,11 @@ t::E.all()->graphFetch(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
 @@q Uni FChecked t::RT
 t::F.all()->graphFetchChecked(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Street___owns', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Street___owns', unresolvable in the envelope source
 @@q Uni F t::RT
 t::F.all()->graphFetch(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Street___owns', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Street___owns', unresolvable in the envelope source
 @@q Uni HChecked t::RT
 t::H.all()->graphFetchChecked(#{t::H{zip,addr}}#)->serialize(#{t::H{zip,addr}}#)
 @@a
@@ -1079,27 +1079,27 @@ t::C.all()->graphFetch(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
 @@q Leaf_2 DChecked t::RT
 t::D.all()->graphFetchChecked(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
 @@q Leaf_2 D t::RT
 t::D.all()->graphFetch(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
 @@q Leaf_2 EChecked t::RT
 t::E.all()->graphFetchChecked(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
 @@q Leaf_2 E t::RT
 t::E.all()->graphFetch(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
 @@q Leaf_2 FChecked t::RT
 t::F.all()->graphFetchChecked(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
 @@q Leaf_2 F t::RT
 t::F.all()->graphFetch(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'owns', unresolvable in the envelope source
 @@q Leaf_2 GChecked t::RT
 t::G.all()->graphFetchChecked(#{t::G{zip,addr}}#)->serialize(#{t::G{zip,addr}}#)
 @@a
@@ -1202,11 +1202,11 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q Uni_2 AChecked t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Street___own', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Street___own', unresolvable in the envelope source
 @@q Uni_2 A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Street___own', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Street___own', unresolvable in the envelope source
 @@q Uni_2 BChecked t::RT
 t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
 @@a
@@ -1234,27 +1234,27 @@ t::C.all()->graphFetch(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
 @@q Uni_2 DChecked t::RT
 t::D.all()->graphFetchChecked(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___own', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___own', unresolvable in the envelope source
 @@q Uni_2 D t::RT
 t::D.all()->graphFetch(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___own', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___own', unresolvable in the envelope source
 @@q Uni_2 EChecked t::RT
 t::E.all()->graphFetchChecked(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___owns', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___owns', unresolvable in the envelope source
 @@q Uni_2 E t::RT
 t::E.all()->graphFetch(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___owns', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___owns', unresolvable in the envelope source
 @@q Uni_2 FChecked t::RT
 t::F.all()->graphFetchChecked(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___owns', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___owns', unresolvable in the envelope source
 @@q Uni_2 F t::RT
 t::F.all()->graphFetch(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___owns', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'stc_s__Lane___owns', unresolvable in the envelope source
 @@q Uni_2 GChecked t::RT
 t::G.all()->graphFetchChecked(#{t::G{zip,addr}}#)->serialize(#{t::G{zip,addr}}#)
 @@a
@@ -1397,6 +1397,8 @@ t::K.all()->graphFetchChecked(#{t::K{zip,addr}}#)->serialize(#{t::K{zip,addr}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"st"}}]
 [{"defects":[{"id":"ok","externalId":null,"message":"Constraint :[ok] violated in the Class K","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::K","path":[]}],"source":{"defects":[],"value":{"zip":"5"}},"value":{"zip":"5","addr":"s5"}}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@q One_3 K t::RT
 t::K.all()->graphFetch(#{t::K{zip,addr}}#)->serialize(#{t::K{zip,addr}}#)
 @@a
@@ -1494,6 +1496,8 @@ t::K.all()->graphFetchChecked(#{t::K{zip,addr}}#)->serialize(#{t::K{zip,addr}}#)
 @@a
 [{"defects":[],"source":{"defects":[],"value":{"zip":"2"}},"value":{"zip":"2","addr":"st"}}]
 [{"defects":[{"id":"ok","externalId":null,"message":"Constraint :[ok] violated in the Class K","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::K","path":[]}],"source":{"defects":[],"value":{"zip":"5"}},"value":{"zip":"5","addr":"s5"}}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@q Leaf_3 K t::RT
 t::K.all()->graphFetch(#{t::K{zip,addr}}#)->serialize(#{t::K{zip,addr}}#)
 @@a
@@ -1595,6 +1599,8 @@ t::I.all()->graphFetch(#{t::I{zip,addr}}#)->serialize(#{t::I{zip,addr}}#)
 t::K.all()->graphFetchChecked(#{t::K{zip,addr}}#)->serialize(#{t::K{zip,addr}}#)
 @@a
 !! DataError: Cast exception: <computed> cannot be cast to Street
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@q Uni_3 K t::RT
 t::K.all()->graphFetch(#{t::K{zip,addr}}#)->serialize(#{t::K{zip,addr}}#)
 @@a
@@ -1727,11 +1733,11 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ s::DB: [ c: s::C ] ]; }
 @@q Own Q t::RT
 s::Loc.all()->graphFetch(#{s::Loc{zip,->subType(@s::Lane){lane,own{name}}}}#)->serialize(#{s::Loc{zip,->subType(@s::Lane){lane,own{name}}}}#)
 @@a
-!! UnfoldableRef: ZIP
+!!! UnfoldableRef: ZIP
 @@q Own QC t::RT
 s::Loc.all()->graphFetchChecked(#{s::Loc{zip,->subType(@s::Lane){lane,own{name}}}}#)->serialize(#{s::Loc{zip,->subType(@s::Lane){lane,own{name}}}}#)
 @@a
-!! UnfoldableRef: ZIP
+!!! UnfoldableRef: ZIP
 @@seed Same
 LANE|2|st|ln|alt
 ROAD|4|rd|r2
@@ -1870,11 +1876,11 @@ t::J.all()->graphFetch(#{t::J{zip,addr}}#)->serialize(#{t::J{zip,addr}}#)
 @@q Same KChecked t::RT
 t::K.all()->graphFetchChecked(#{t::K{zip,addr}}#)->serialize(#{t::K{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
 @@q Same K t::RT
 t::K.all()->graphFetch(#{t::K{zip,addr}}#)->serialize(#{t::K{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
 @@seed OneLeaf
 LANE|2|st|ln|alt
 ROAD|4|rd|r2
@@ -2013,11 +2019,11 @@ t::J.all()->graphFetch(#{t::J{zip,addr}}#)->serialize(#{t::J{zip,addr}}#)
 @@q OneLeaf KChecked t::RT
 t::K.all()->graphFetchChecked(#{t::K{zip,addr}}#)->serialize(#{t::K{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
 @@q OneLeaf K t::RT
 t::K.all()->graphFetch(#{t::K{zip,addr}}#)->serialize(#{t::K{zip,addr}}#)
 @@a
-!! IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
+!!! IllegalStateException: serialize leaf 'addr' references column 'own', unresolvable in the envelope source
 @@seed Two
 LANE|2|st|ln|alt
 ROAD|4|rd|r2
@@ -2393,6 +2399,11 @@ t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
 @@a
 !! DataError: Invalid Input Error: More than one row returned by a subquery used as an expression - scalar subqueries can only return a single row. Use "SET scalar_subquery_error_on_multiple_rows=false" to revert to previous behavior of returning a random row.
+@@on h2
+!! DataError: Scalar subquery contains more than one row [90053-252]
+@@on sqlite
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2","own":{"town":null}}},"value":{"zip":"2","addr":"rome"}}]
+[{"defects":[],"source":{"defects":[],"value":{"zip":"2","own":{"town":null}}},"value":{"zip":"2","addr":null}}]
 @@q SameI B t::RT
 t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
 @@a
@@ -2553,19 +2564,19 @@ t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
 @@q Two_2 CChecked t::RT
 t::C.all()->graphFetchChecked(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
 @@a
-!! IllegalStateException: resolver bug: undemanded navigation 'gobj.name' — the demand scan and the rewrite disagreed
+!!! IllegalStateException: resolver bug: undemanded navigation 'gobj.name' — the demand scan and the rewrite disagreed
 @@q Two_2 C t::RT
 t::C.all()->graphFetch(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
 @@a
-!! IllegalStateException: resolver bug: undemanded navigation 'gobj.name' — the demand scan and the rewrite disagreed
+!!! IllegalStateException: resolver bug: undemanded navigation 'gobj.name' — the demand scan and the rewrite disagreed
 @@q Two_2 DChecked t::RT
 t::D.all()->graphFetchChecked(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
 @@a
-!! IllegalStateException: resolver bug: undemanded navigation 'gun.u' — the demand scan and the rewrite disagreed
+!!! IllegalStateException: resolver bug: undemanded navigation 'gun.u' — the demand scan and the rewrite disagreed
 @@q Two_2 D t::RT
 t::D.all()->graphFetch(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
 @@a
-!! IllegalStateException: resolver bug: undemanded navigation 'gun.u' — the demand scan and the rewrite disagreed
+!!! IllegalStateException: resolver bug: undemanded navigation 'gun.u' — the demand scan and the rewrite disagreed
 @@q Two_2 EChecked t::RT
 t::E.all()->graphFetchChecked(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
 @@a

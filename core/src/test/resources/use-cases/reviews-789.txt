@@ -206,7 +206,7 @@ s::Order.all()->project([x|$x.id, x|$x.customer.address->match([b:s::Bill[1]|['p
 @@q H atNeg t::RT
 s::Order.all()->project([x|$x.id, x|$x.customer.addresses->at(-1).name],['k','a'])
 @@a
-!! IsolationWall: extend/project columns [k, a] reference names unresolvable even after isolation [col='a' ref='u_held_customer_addresses'] over [null, u_held_customer_data, u_held_customer_u_frame_of_0]
+!!! IsolationWall: extend/project columns [k, a] reference names unresolvable even after isolation [col='a' ref='u_held_customer_addresses'] over [null, u_held_customer_data, u_held_customer_u_frame_of_0]
 @@q H bothX t::RT
 s::Order.all()->project([x|$x.id, x|$x.customer.address->subType(@s::Both).x, x|$x.customer.address->subType(@s::Both).z],['k','a','b'])
 @@a
@@ -229,6 +229,8 @@ s::Order.all()->project([x|$x.id, x|$x.customer.addresses->at(0)->isEmpty()],['k
 [1, false]
 [2, false]
 [3, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q H atFilterList t::RT
 s::Order.all()->project([x|$x.id, x|$x.customer.addresses->filter(a|$a.name!='n1')->at(0).name],['k','a'])
 @@a
@@ -502,7 +504,7 @@ s::Order.all()->filter(x|$x.id==1)->project([x|$x.id, x|$x.customer.address->sub
 @@q H_2 atTagsOfItem t::RT
 s::Order.all()->filter(x|$x.id==1)->project([x|$x.id, x|$x.customer.addresses->at(0)->subType(@s::Both).tags],['k','a'])
 @@a
-!! IsolationWall: extend/project columns [k, a] reference names unresolvable even after isolation [col='a' ref='u_held_customer_addresses'] over [null, u_held_customer_data, u_held_customer_u_frame_of_0]
+!!! IsolationWall: extend/project columns [k, a] reference names unresolvable even after isolation [col='a' ref='u_held_customer_addresses'] over [null, u_held_customer_data, u_held_customer_u_frame_of_0]
 @@q H_2 fetchCast t::RT
 s::Order.all()->filter(x|$x.customer.address->instanceOf(s::Both))->graphFetch(#{s::Order{id,customer{address{name}}}}#)->serialize(#{s::Order{id,customer{address{name}}}}#)
 @@a
@@ -5872,11 +5874,11 @@ s::X.all()->project([x|$x.id,x|$x.blocks.one(%2023-01-01)->filter(o|$o.q<50)->si
 @@q MP_2 twoA t::RT
 s::X.all()->project([x|$x.id,x|$x.bs.one(%2021-01-01)->filter(o|$o.q<50).q,x|$x.bs.one(%2023-01-01)->filter(o|$o.q<50).q],['c0','c1','c2'])
 @@a
-!! IllegalStateException: synthetic-head identity over a property containing '#' (quoted-name property or composed synthetic — resolver bug): one#f0
+!!! IllegalStateException: synthetic-head identity over a property containing '#' (quoted-name property or composed synthetic — resolver bug): one#f0
 @@q MP_2 twoP t::RT
 s::X.all()->project([x|$x.id,x|$x.blocks.one(%2021-01-01)->filter(o|$o.q<50).q,x|$x.blocks.one(%2023-01-01)->filter(o|$o.q<50).q],['c0','c1','c2'])
 @@a
-!! IllegalStateException: synthetic-head identity over a property containing '#' (quoted-name property or composed synthetic — resolver bug): one#f0
+!!! IllegalStateException: synthetic-head identity over a property containing '#' (quoted-name property or composed synthetic — resolver bug): one#f0
 @@q MP_2 mixA t::RT
 s::X.all()->project([x|$x.id,x|$x.bs.one(%2021-01-01)->filter(o|$o.q<50).q,x|$x.bs.one(%2023-01-01).q],['c0','c1','c2'])
 @@a
@@ -5997,11 +5999,11 @@ s::X.all()->project([x|$x.id,x|$x.blocks.one(%2023-01-01)->filter(o|$o.q<50)->si
 @@q MD_2 twoA t::RT
 s::X.all()->project([x|$x.id,x|$x.bs.one(%2021-01-01)->filter(o|$o.q<50).q,x|$x.bs.one(%2023-01-01)->filter(o|$o.q<50).q],['c0','c1','c2'])
 @@a
-!! IllegalStateException: synthetic-head identity over a property containing '#' (quoted-name property or composed synthetic — resolver bug): one#f0
+!!! IllegalStateException: synthetic-head identity over a property containing '#' (quoted-name property or composed synthetic — resolver bug): one#f0
 @@q MD_2 twoP t::RT
 s::X.all()->project([x|$x.id,x|$x.blocks.one(%2021-01-01)->filter(o|$o.q<50).q,x|$x.blocks.one(%2023-01-01)->filter(o|$o.q<50).q],['c0','c1','c2'])
 @@a
-!! IllegalStateException: synthetic-head identity over a property containing '#' (quoted-name property or composed synthetic — resolver bug): one#f0
+!!! IllegalStateException: synthetic-head identity over a property containing '#' (quoted-name property or composed synthetic — resolver bug): one#f0
 @@q MD_2 mixA t::RT
 s::X.all()->project([x|$x.id,x|$x.bs.one(%2021-01-01)->filter(o|$o.q<50).q,x|$x.bs.one(%2023-01-01).q],['c0','c1','c2'])
 @@a
@@ -6293,7 +6295,7 @@ s::Block.all()->project([x|$x.id,x|$x.its.n,x|$x.io],['c0','c1','c2'])
 @@q OM xsP t::RT
 s::Block.all()->project([x|$x.id,x|$x.xs.blocks.its->filter(o|$o.n<3).n],['c0','c1'])
 @@a
-!! IllegalStateException: resolver bug: converted-slot read in unrecognized shape — $row.its consumed other than as a sub-row column read
+!!! IllegalStateException: resolver bug: converted-slot read in unrecognized shape — $row.its consumed other than as a sub-row column read
 @@q OM xsA t::RT
 s::Block.all()->project([x|$x.id,x|$x.xs.bs.its->filter(o|$o.n<3).n],['c0','c1'])
 @@a
@@ -6794,10 +6796,16 @@ s::X.all()->sortBy(x|$x.id)->drop(1)->project([x|$x.id,x|$x.blocks.its],['a','b'
 [x1, o2]
 [x1, o2]
 [x2, o3]
+@@on h2
+[x1, o1]
+[x1, o2]
+[x2, o3]
 @@q TD_2 osl t::RT
 s::X.all()->sortBy(x|$x.id)->slice(1,2)->project([x|$x.id,x|$x.blocks.its],['a','b'])
 @@a
 [x1, o2]
+@@on h2
+[x1, o1]
 @@q TD_2 of t::RT
 s::X.all()->sortBy(x|$x.id)->first()->toOne()->project([x|$x.id,x|$x.blocks.its],['a','b'])
 @@a
