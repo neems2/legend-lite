@@ -5536,8 +5536,8 @@ stress::SD_BigQty / SD_BigQty_suite / expected_rows	same	same		a3-dynafunction q
 stress::SD_Body / SD_Body_suite / expected_rows	same	same		a9-binding-transformer q-projection s9-binding-over-a-semi-structured-column
 stress::SD_BodyDates / SD_BodyDates_suite / expected_rows	same	same		a9-binding-transformer q-navigation-depth-3 q-projection s9-binding-over-a-semi-structured-column
 stress::SD_Dates / SD_Dates_suite / expected_rows	same	same		a3-dynafunction q-projection s9-semi-structured-navigation
-stress::SD_Explode / SD_Explode_suite / expected_rows	same	refused	a function lite does not have	d4-join-w-dynafunction q-projection s9-semi-structured-explode
-stress::SD_ExplodeAny / SD_ExplodeAny_suite / expected_rows	same	refused	a function lite does not have	d4-join-w-dynafunction q-emptiness-over-to-many q-projection s9-semi-structured-explode
+stress::SD_Explode / SD_Explode_suite / expected_rows	same	same		d4-join-w-dynafunction q-projection s9-semi-structured-explode
+stress::SD_ExplodeAny / SD_ExplodeAny_suite / expected_rows	same	same		d4-join-w-dynafunction q-emptiness-over-to-many q-projection s9-semi-structured-explode
 stress::SD_Fee / SD_Fee_suite / expected_rows	F90	same		a3-dynafunction q-projection
 stress::SD_Flatten / SD_Flatten_suite / expected_rows	same	same		a9-binding-transformer q-navigation-depth-3 q-projection s9-semi-structured-flatten
 stress::SD_FlattenLegs / SD_FlattenLegs_suite / expected_rows	same	same		a9-binding-transformer q-navigation-depth-3 q-projection s9-semi-structured-flatten
