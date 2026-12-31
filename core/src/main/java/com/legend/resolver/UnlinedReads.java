@@ -8,12 +8,14 @@ import com.legend.compiler.element.type.Multiplicity;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedCBoolean;
 import com.legend.compiler.spec.typed.TypedIf;
-import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedMissingCell;
 import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.model.FunctionId;
+import java.util.HashSet;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -21,12 +23,20 @@ import java.util.function.Supplier;
  * constraint is worked out for each object, and one that cannot be is a defect of that object, so such a read fails
  * the constraint only where the constraint comes to it: a side of {@code ||}, {@code &&} or {@code if} that is not
  * reached is not read. Which sides are reached is the rows' to say; that a read has no line is the mapping's, known
- * here.
+ * here. Only the constraints whose order of working out is the same everywhere are said so: the read under
+ * comparisons, in the sides of those three. Any other is refused.
  */
 final class UnlinedReads {
     private static final FunctionId AND = FunctionId.of(Pure.AND__BOOLEAN_1__BOOLEAN_1);
     private static final FunctionId OR = FunctionId.of(Pure.OR__BOOLEAN_1__BOOLEAN_1);
     private static final ExprType KNOWN_OR_NOT = new ExprType(Type.Primitive.BOOLEAN, Multiplicity.Bounded.ZERO_ONE);
+
+    /** The functions that work out every argument before they answer. */
+    private static final Set<String> WORK_OUT_ALL = Set.of(Pure.EQUAL__ANY_MANY__ANY_MANY.qualifiedName(),
+            Pure.EQ__ANY_1__ANY_1.qualifiedName(), Pure.NOT__BOOLEAN_1.qualifiedName(),
+            Pure.LESS_THAN__NUMBER_1__NUMBER_1.qualifiedName(), Pure.LESS_THAN_EQUAL__NUMBER_1__NUMBER_1.qualifiedName(),
+            Pure.GREATER_THAN__NUMBER_1__NUMBER_1.qualifiedName(),
+            Pure.GREATER_THAN_EQUAL__NUMBER_1__NUMBER_1.qualifiedName());
 
     private UnlinedReads() {
     }
@@ -34,9 +44,23 @@ final class UnlinedReads {
     /**
      * {@code rule}, a constraint's test, with no such read left in it: null where it comes to one whatever the row,
      * else a test that has no value for the rows where it comes to one. Each part of the rule is written once; a
-     * rule that this cannot be said of so is refused with {@code refusal}.
+     * rule that this cannot be said of so is refused with {@code refusal}: one that reads two such properties, and
+     * one whose code gives a value a name ({@code named}), which is worked out where the name is read.
      */
-    static @com.legend.base.Nullable TypedSpec settled(TypedSpec rule, Supplier<RuntimeException> refusal) {
+    static @com.legend.base.Nullable TypedSpec settled(TypedSpec rule, boolean named,
+            Supplier<RuntimeException> refusal) {
+        Set<String> lacked = new HashSet<>();
+        lacked(rule, lacked);
+        if (lacked.isEmpty()) {
+            return rule;
+        }
+        if (named || lacked.size() > 1) {
+            throw refusal.get();
+        }
+        return settled(rule, refusal);
+    }
+
+    private static @com.legend.base.Nullable TypedSpec settled(TypedSpec rule, Supplier<RuntimeException> refusal) {
         if (RowReads.lacked(rule) == null) {
             return rule;
         }
@@ -59,22 +83,32 @@ final class UnlinedReads {
         throw refusal.get();
     }
 
+    private static void lacked(TypedSpec n, Set<String> into) {
+        if (RowReads.isLacked(n)) {
+            into.add(Objects.requireNonNull(RowReads.lacked(n)));
+        }
+        n.children().forEach(part -> lacked(part, into));
+    }
+
     private static TypedSpec known(@com.legend.base.Nullable TypedSpec side) {
         return side != null ? side : new TypedMissingCell(KNOWN_OR_NOT);
     }
 
-    /** Whether {@code n} comes to such a read whenever it is worked out: one that is in no side that may be passed
-     *  over, and in no function that may not be called. */
+    /** Whether {@code n} comes to such a read whenever it is worked out: the read itself, or an argument of a
+     *  function that works every argument out; of a choice, what it asks first. */
     private static boolean always(TypedSpec n) {
-        if (n instanceof TypedLambda) {
-            return false;
+        if (RowReads.isLacked(n)) {
+            return true;
         }
         if (n instanceof TypedIf choice) {
             return always(choice.condition());
         }
-        if (n instanceof TypedNativeCall call && (AND.equals(call.callee().id()) || OR.equals(call.callee().id()))) {
+        if (!(n instanceof TypedNativeCall call)) {
+            return false;
+        }
+        if (AND.equals(call.callee().id()) || OR.equals(call.callee().id())) {
             return always(call.args().get(0));
         }
-        return RowReads.isLacked(n) || n.children().stream().anyMatch(UnlinedReads::always);
+        return WORK_OUT_ALL.contains(call.callee().qualifiedName()) && call.args().stream().anyMatch(UnlinedReads::always);
     }
 }

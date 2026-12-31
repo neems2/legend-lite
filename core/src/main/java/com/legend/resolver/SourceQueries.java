@@ -198,7 +198,7 @@ final class SourceQueries {
      *  of the sets it is {@link #among} maps. */
     private final List<String> notInTables = new ArrayList<>();
     /** Whether what is read is a constraint: {@link #ruled}. */
-    private boolean inARule;
+    private @com.legend.base.Nullable TypedSpec ruled;
     private static final java.util.function.Predicate<TypedSpec> IS_HELD = c -> c instanceof TypedPropertyAccess read
             && RowReads.heldAt(read.property()) != null;
     private final SourceTrees trees;
@@ -1543,7 +1543,7 @@ final class SourceQueries {
                     + "' is not mapped in mapping '" + set.mappingFqn() + "'", set.classFqn());
         }
         if (p.multiplicity() instanceof Multiplicity.Bounded b && b.lower() > 0) {
-            if (inARule && !(Type.asClassType(p.type()) instanceof Type.ClassType)) {
+            if (of.base().equals(ruled) && !(Type.asClassType(p.type()) instanceof Type.ClassType)) {
                 return new Plain(new TypedPropertyAccess(of.base(), RowReads.lacks(property),
                         new ExprType(p.type(), p.multiplicity())));
             }
@@ -1557,16 +1557,16 @@ final class SourceQueries {
         return noBinding(set, property, ": its class requires it, and its set gives it no line");
     }
 
-    /** {@code rule}, a constraint's function, over the object its class's set makes: a property the class requires
-     *  and the set gives no line is read by a name that says so ({@link RowReads#lacks}), for the caller to settle,
-     *  where any other code is refused. */
-    TypedSpec ruled(TypedSpec rule, Env env) {
-        boolean was = inARule;
-        inARule = true;
+    /** {@code rule}, a constraint's function, over {@code object}, the one its class's set makes: a property of that
+     *  object which the class requires and the set gives no line is read by a name that says so
+     *  ({@link RowReads#lacks}), for the caller to settle, where any other code is refused. */
+    TypedSpec ruled(TypedSpec rule, TypedSpec object, Env env) {
+        TypedSpec was = ruled;
+        ruled = object;
         try {
             return plain(rule, env);
         } finally {
-            inARule = was;
+            ruled = was;
         }
     }
 

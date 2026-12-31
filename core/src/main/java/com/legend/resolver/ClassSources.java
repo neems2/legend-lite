@@ -1341,6 +1341,33 @@ public final class ClassSources {
                 callsInlined(cf.body().get(cf.body().size() - 1)));
     }
 
+    /** Whether the code of the function {@code fqn}, as written, gives a value a name: a let, or an argument of a
+     *  function it calls that is more than a variable. Such a value is worked out where its name is read, in whatever
+     *  part of the code that is. */
+    boolean namesAValue(String fqn) {
+        List<TypedFunction> fns = ctx.findFunction(fqn);
+        return fns.size() != 1 || namesAValue(specs.compile(fns.get(0)).body(), new java.util.HashSet<>());
+    }
+
+    private boolean namesAValue(List<TypedSpec> code, java.util.Set<com.legend.model.FunctionId> within) {
+        return code.size() != 1 || namesAValue(code.get(0), within);
+    }
+
+    private boolean namesAValue(TypedSpec n, java.util.Set<com.legend.model.FunctionId> within) {
+        if (n instanceof com.legend.compiler.spec.typed.TypedLet) {
+            return true;
+        }
+        if (n instanceof TypedUserCall call && call.callee().body().isPresent()) {
+            com.legend.model.FunctionId called = call.callee().id();
+            if (!call.args().stream().allMatch(TypedVariable.class::isInstance)
+                    || !within.add(called) || namesAValue(specs.compile(call.callee()).body(), within)) {
+                return true;
+            }
+            within.remove(called);
+        }
+        return n.children().stream().anyMatch(part -> namesAValue(part, within));
+    }
+
     /** A constraint's function and its message's, as compiled. */
     List<CompiledFunction> constraintBodies(com.legend.compiler.element.TypedConstraint constraint) {
         List<CompiledFunction> out = new ArrayList<>();

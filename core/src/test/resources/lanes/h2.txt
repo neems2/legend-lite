@@ -1203,3 +1203,6 @@ WorkedAnswersTest#answers[#4364]	measured 2026-12-31 (a new test): unlined-rules
 WorkedAnswersTest#answers[#4365]	measured 2026-12-31 (a new test): unlined-rules: NESTED/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all(
 WorkedAnswersTest#answers[#4366]	measured 2026-12-31 (a new test): unlined-rules: FIRST/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()
 WorkedAnswersTest#answers[#4371]	measured 2026-12-31 (a new test): unlined-rules: CLEAN/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all()
+WorkedAnswersTest#answers[#4377]	measured 2026-12-31 (a new test): unlined-rules: NEGATED/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all
+WorkedAnswersTest#answers[#4378]	measured 2026-12-31 (a new test): unlined-rules: UNFETCHED/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.a
+WorkedAnswersTest#answers[#4379]	measured 2026-12-31 (a new test): unlined-rules: UNFETCHEDNONE/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t:

@@ -344,7 +344,7 @@ final class SourceTrees {
         TypedVariable v = one(of);
         TypedSpec written = rule(con.predicateFqn(), of, v);
         String lacks = RowReads.lacked(written);
-        TypedSpec test = UnlinedReads.settled(written,
+        TypedSpec test = UnlinedReads.settled(written, lacks != null && sources.namesAValue(con.predicateFqn()),
                 () -> SourceQueries.required(of.set(), Objects.requireNonNull(lacks)));
         TypedVariable told = one(of);
         TypedSpec message = con.messageFqn().map(f -> rule(f, of, told)).orElse(null);
@@ -366,7 +366,7 @@ final class SourceTrees {
     private TypedSpec rule(String constraint, Mapped of, TypedVariable v) {
         ClassSources.Derived d = sources.constraintBody(constraint);
         boolean versions = of.at() != null && of.at().isEmpty() && queries.datesOf(of.set().classFqn()) != null;
-        return queries.ruled(d.body(), Env.MAPPING.with(d.thisVar(),
+        return queries.ruled(d.body(), v, Env.MAPPING.with(d.thisVar(),
                 new Mapped(v, of.set(), versions ? null : of.at(), of.rows())));
     }
 

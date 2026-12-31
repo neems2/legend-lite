@@ -41,10 +41,11 @@ database catches a raise for lite; a raise has to be data before it reaches the 
 mapping leaves out is known when the query is compiled. So where a rule reads one, the compiler writes "not
 available" in place of the read, and carries it up the rule as it types it:
 
-- an operator that needs the value is itself not available, known at compile time (`$this.expected == 'Hello'`);
+- a comparison that needs the value is itself not available, known at compile time (`$this.expected == 'Hello'`);
 - `&&`, `||` and `if` keep their order: `a || <not available>` is "true where `a`, else not available", which is the
   CASE lite already writes for a `||` read as a value, with nothing in its last arm;
-- at the rule's head, "not available" is the defect, with legend-engine's words and the property's name.
+- at the rule's head, "not available" is the defect, with legend-engine's words and the property's name;
+- a rule this cannot be said of exactly is refused, as every such rule is today (the trial lists which).
 
 No raise, no second copy of anything, the same SQL on every database, and legend-engine's answer for both objects
 above. It is a fold of a fact fixed by the model, which the folds ruling allows. Four tests.
@@ -67,27 +68,53 @@ does.
 
 ## The trial of piece A (2026-12-31, local, not pushed)
 
-Built as described, in the resolver, where the mapping is known (`UnlinedReads`): the rule is read once, and each
-side that comes to the missing property is settled there.
+Built in the resolver, where the mapping is known (`UnlinedReads`): the rule is read once, and each side that
+comes to the missing property is settled there.
 
-- **Answers.** Legend-engine's four tests pass, and no other pinned test moves. Thirteen questions are recorded
-  (`worked-answers/unlined-rules.txt`), DuckDB and SQLite alike; H2 refuses every checked fetch with a rule, as
-  before.
-- **What it answers.** A read the rule always comes to (`3 < $this.i`, also through a property that is worked out,
-  `$this.number > 1`): the defect, for every object. A read behind a side that decides, to any depth
-  (`a || …`, `a && …`, `if(a, |…, |…)` where `a` reads no missing property): the defect only for the objects that get
-  there.
-- **What it still refuses, as today:** a first side that itself only sometimes comes to the read
-  (`(a || $this.missing == 1) && b`), a `!` over one, a function that may not be called (`->exists(x|… $this.missing
-  …)`), and a message that reads the property where the rule can also fail. Each would need a condition written
-  twice, or legend-engine's answer is not known; none is in a test.
-- **The SQL.** The defect's CASE is the rule's own choices, each condition once. For
-  `$this.i < 10 || $this.expected == 'Hello'`:
+**It answers a closed set of rules, and refuses every other as today.** The first trial answered every rule it
+could not name a reason against, and an independent look found rules it answered wrongly (a read inside
+`coalesce`, a read through a child that may not be there, a read handed to a function as an argument). The cause
+was the default, so the default is turned round. A rule is answered only where all of this holds:
 
-      CASE WHEN n < 10 THEN NULL ELSE json_object('id', '0', …, 'message',
-           'Unable to evaluate constraint [0]: No mapping for property ''expected''', …) END
+- the missing property is read of the rule's own object (`$this.j`, also through a property that is worked out
+  with no parameters, `$this.number`), and the rule reads one such property only;
+- the read stands under comparisons and `!` only (`==`, `<`, `<=`, `>`, `>=`), which work out both sides whoever
+  runs them;
+- around that, `&&`, `||` and `if`, whose first side reads no missing property: the defect is then for the objects
+  that get past the first side;
+- the rule's code gives no value a name (no `let`, no function called with more than a variable): a named value
+  is worked out where the name is read, which is not where legend-engine works it out.
 
-  A rule that reads no missing property is written exactly as it is today.
+**Legend-engine was asked** the same rules (4.145.0, sixteen questions:
+`docs/records/parity-program-2026-12-23/model-to-model/step-3/unlined-rules-answers.txt`). The eight rules of the
+closed set answer as legend-engine does, object for object, where the fetch's tree names what the rule reads; the
+two rules outside it that lite could have got wrong are refused. Legend-engine's four tests pass, and no other
+pinned test moves. Twenty-one questions are recorded (`worked-answers/unlined-rules.txt`), DuckDB and SQLite alike;
+H2 refuses every checked fetch with a rule, as before.
+
+**One difference from legend-engine, for the user to rule** (the register row
+`checked-rule-over-an-unfetched-property`, pending). Where a rule reads a property with no line, legend-engine
+works the rule out over an object that holds only what the fetch's tree names: a number the tree did not name is
+read as 0, an optional value as nothing. So `($this.i < 10) || ($this.j == 1)` fetched with a tree that does not
+name `i` passes for every object, `0 < 10`. Lite reads the object's own values, whatever the tree names. I
+recommend lite's answer: a rule is a fact about the object, and legend-engine itself fetches what a rule reads
+where the mapping has a line for all of it.
+
+**The SQL.** The defect's CASE is the rule's own choices, each condition once. For
+`$this.i < 10 || $this.expected == 'Hello'`:
+
+    CASE WHEN n < 10 THEN NULL ELSE json_object('id', '0', …, 'message',
+         'Unable to evaluate constraint [0]: No mapping for property ''expected''', …) END
+
+A rule that reads no missing property is written exactly as it is today.
+
+**Found on the way, not of this piece** (recorded in the follow-ups):
+
+- A missing property read into a `let` or an argument that nothing reads: lite never works the value out and
+  answers as if the read were not there, on `main` today; legend-engine cannot work the rule out for any object.
+- A record that breaks its own class (a required value not there): legend-engine writes no object, with the defect
+  "No Input Available", and "Invalid multiplicity for n: expected [1] found [0]" on its source. That is the
+  source's own rules, the piece after this one.
 
 ## What moves
 
@@ -100,3 +127,6 @@ side that comes to the missing property is settled there.
 
 1. **A now, B left out for now**: a rule that raises on a row's data still fails the fetch.
 2. The text of the defect is legend-engine's ("Unable to evaluate constraint [id]: No mapping for property 'p'").
+3. **Lite's answer where the fetch's tree leaves out a property the rule reads** (the register row
+   `checked-rule-over-an-unfetched-property`): the rule is worked out over the object's own values, where
+   legend-engine reads a number the tree did not name as 0.
