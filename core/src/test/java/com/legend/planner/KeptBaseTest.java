@@ -247,6 +247,47 @@ class KeptBaseTest {
                 "the base the table a query reading it once makes");
     }
 
+    /** {@link #MODEL} with a class over its trades, mapped twice: the runtime lists neither mapping, so a query says
+     *  which. */
+    private static final ModelContext MAPPED = Compiler.compileModel(MODEL + """
+            ###Pure
+            Class risk::Trade { id: Integer[1]; desk: String[1]; notional: Float[0..1]; }
+            ###Mapping
+            Mapping risk::Map ( *risk::Trade: Relational { ~mainTable [risk::Ref] trades
+              id: [risk::Ref] trades.id, desk: [risk::Ref] trades.desk, notional: [risk::Ref] trades.notional } )
+            Mapping risk::ByRegion ( *risk::Trade: Relational { ~mainTable [risk::Ref] trades
+              id: [risk::Ref] trades.id, desk: [risk::Ref] trades.region, notional: [risk::Ref] trades.notional } )
+            """);
+
+    private static final String TRADES = "risk::Trade.all()->project(~[id: t|$t.id, desk: t|$t.desk, notional: t|$t.notional])";
+
+    /** A base means what it would where it is read: it is planned under the from() around its reads, as a database
+     *  that splices it reads it there. So a class's rows asked through a mapping are that mapping's, the same table as
+     *  when the from() is written on the base, and another table than another mapping's. */
+    @Test
+    void aBaseIsPlannedUnderTheFromAroundItsReads() {
+        String reader = "$base->filter(x|$x.desk == 'FX')->select(~[id, notional])";
+        String through = baseOf(Compiler.query(MAPPED, "{| let base = " + TRADES + "; " + reader
+                + "->from(risk::Map, risk::RT); }").executionPlan("risk::RT"), "a from() around the read");
+        assertEquals(through, baseOf(Compiler.query(MAPPED, "{| let base = " + TRADES + "->from(risk::Map, risk::RT); "
+                + reader + "; }").executionPlan("risk::RT"), "the from() on the base"));
+        assertNotEquals(through, baseOf(Compiler.query(MAPPED, "{| let base = " + TRADES + "; " + reader
+                + "->from(risk::ByRegion, risk::RT); }").executionPlan("risk::RT"), "another mapping"));
+        // a let over the base, kept too, is planned under the same from(), and the base under it through that let
+        ExecutionPlan chained = Compiler.query(MAPPED, "{| let base = " + TRADES + "; let fx = $base->filter(x|$x.desk =="
+                + " 'FX'); $fx->select(~[id, notional])->from(risk::Map, risk::RT); }").executionPlan("risk::RT");
+        ExecutionPlan.Sequence steps = assertInstanceOf(ExecutionPlan.Sequence.class, chained.root());
+        assertEquals(3, steps.steps().size(), "the base, the let over it, then the answer");
+        assertEquals(through, java.util.Objects.requireNonNull(assertInstanceOf(ExecutionPlan.Effect.class,
+                steps.steps().get(0)).sql().request()).identity(), "the base read through a let is the same table");
+        // read under two, it is no one table
+        var two = assertThrows(com.legend.error.NotImplementedException.class, () -> Compiler.query(MAPPED,
+                "{| let base = " + TRADES + "; $base->from(risk::Map, risk::RT)->concatenate($base->from(risk::ByRegion,"
+                        + " risk::RT)); }").executionPlan("risk::RT"));
+        assertEquals("the relation let base, kept on Deephaven, is read under more than one from(): a kept let's"
+                + " statement is one", two.getMessage());
+    }
+
     /** A query reading a kept base plans as steps, so it has no text plan: refused by name for its own reason, a
      *  relation let kept as a table of its own, never a write or shared relations its query does not have (PR #377's
      *  audit's should-fix 2, 2026-12-19). */

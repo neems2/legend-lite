@@ -12,8 +12,9 @@ import { describe, it } from 'node:test';
 import { runfileFromEnv } from '../../tools/js/runfiles.mts';
 import { DESK_IN_TAB, DESK_MODEL, DESK_ON_DEEPHAVEN, DESK_SPACE, IN_TAB, MARKET_PROJECT, ON_DEEPHAVEN } from '../demo/deephaven/market/model.ts';
 import { MARKET_TABLES } from '../demo/market-sim/tables.ts';
-import { lambda } from '../../pure-protocol/src/index.ts';
+import { fn, lambda, lit } from '../../pure-protocol/src/index.ts';
 import { modelShelf } from '../src/project-sources.ts';
+import { letBased } from '../src/runner.ts';
 import { engineOf, runtimeConnections, runtimesOf } from '../src/runtime-connections.ts';
 import { OPENED_BY } from '../src/saved-queries.ts';
 import { plannerFor } from './catalog-builder.ts';
@@ -148,6 +149,13 @@ describe('the trading desk\'s model', () => {
     assert.match(here!.sql, /^\s*(SELECT|WITH)\b/i, here!.sql.slice(0, 120));
     assert.ok(here!.columns.length > 0);
     assert.deepEqual(here!.columns.map((c) => [c.name, c.type]), onServer!.columns.map((c) => [c.name, c.type]));
+    // and as a grid sends it, its base a `let`, which Deephaven keeps as a statement of its own: through the mapping too
+    const based = letBased(lambda([], fn('limit', query, lit.integer(10))), query);
+    assert.equal(based.body.length, 2);
+    for (const on of [DESK_ON_DEEPHAVEN, DESK_IN_TAB]) {
+      const kept = await planner.withModel(model, on, { mapping: 'marketdata::mapping::MarketData' }).plan(based);
+      assert.deepEqual(kept.columns.map((c) => [c.name, c.type]), here!.columns.map((c) => [c.name, c.type]), on);
+    }
   });
 
   it('both its deployments serve every table: each dataset the world writes, and what its data product publishes', async () => {
