@@ -115,7 +115,7 @@ Parts two and three each open with their trial's results added to this page, on 
 
 ## Amended 2026-12-31: part one lands whole, hardest first
 
-**Signed off:** not yet; this section is the user's to sign.
+**Signed off:** the user, 2026-12-31: "Yes let's go, let's do it - follow the plan and let's get it done"
 
 The fear it answers: the first slices land, the rest prove too hard, and `main` is left with two roads. So how part
 one lands changes; its design does not. This replaces "the comparison lands first" above.
