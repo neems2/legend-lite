@@ -40,21 +40,6 @@ class LegendLiteGapTest {
         assertNull(reject(src), label + " is expected to be ACCEPTED at model build");
     }
 
-    /** A gap of lite's in a mapping is no model error (the normalizer on demand, 2026-12-16; register row S1): the
-     *  model compiles, as legend-engine compiles it, and the class is refused when a query needs it, naming the
-     *  gap. */
-    private void refusedWhenUsed(String label, String fragment, String src, String mapping, String classFqn) {
-        assertNull(reject(src), label + " is a gap of lite's, never a model error: the model compiles");
-        var model = com.legend.Compiler.compileModel(src);
-        String poison = model.mappingPoison(mapping, classFqn).map(com.legend.model.Withheld::reason).orElseGet(
-                () -> com.legend.testing.TypedCode.unwritten(model).get(mapping + "$class$" + classFqn));
-        assertNotNull(poison, label + " is realized now — the gap has CLOSED. Remove it from "
-                + "this test and from the exclusion that skips it.");
-        assertTrue(poison.contains(fragment),
-                label + " is still refused but with a different message, so the reason for the "
-                        + "exclusion may have changed: " + poison);
-    }
-
     /** A gap of lite's in a line of {@code demo::Tgt}'s set is no model error (register row S1): the model compiles,
      *  as legend-engine compiles it, and a query that reads the line's {@code property} is refused, naming the gap;
      *  one that reads the set's others answers. */
@@ -78,6 +63,29 @@ class LegendLiteGapTest {
                 + "the gap has CLOSED. Remove it from this test and from the exclusion that skips it.");
         assertTrue(refused.getMessage().contains("property '" + property + "' of 'demo::Tgt' is not supported")
                         && refused.getMessage().contains(fragment),
+                label + " is still refused but with a different message, so the reason for the "
+                        + "exclusion may have changed: " + refused);
+    }
+
+    /** A set of {@code demo::Tgt} that lite writes and cannot ask at the root yet: the model compiles, and a query
+     *  for the class is refused, naming the gap. */
+    private void refusedWhenAsked(String label, String fragment, String src) {
+        assertEquals(List.of(), com.legend.Compiler.compileErrors(src),
+                label + " is a gap of lite's, never a model error: the model compiles");
+        var ctx = com.legend.Compiler.compileModel(src + """
+                ###Runtime
+                Runtime demo::R
+                {
+                  mappings: [demo::M];
+                  connections: [ ModelStore: [ j: #{ JsonModelConnection { class: demo::Src;
+                    url: 'data:application/json,[{"k":"a"}]'; } }# ] ];
+                }
+                """);
+        Throwable refused = assertThrows(Throwable.class, () -> com.legend.Compiler.query(ctx,
+                "|demo::Tgt.all()->graphFetch(#{demo::Tgt{k}}#)->serialize(#{demo::Tgt{k}}#)->from(demo::M, demo::R)")
+                .plan("demo::R"), label + " is realized now — the gap has CLOSED. Remove it from this test and from "
+                + "the exclusion that skips it.");
+        assertTrue(refused.getMessage().contains(fragment),
                 label + " is still refused but with a different message, so the reason for the "
                         + "exclusion may have changed: " + refused);
     }
@@ -166,14 +174,14 @@ class LegendLiteGapTest {
     }
 
     @Test
-    @DisplayName("an M2M explosion (prop*:) compiles, and its class is refused when used")
+    @DisplayName("a set with a starred line (prop*:) compiles, and its class is refused when asked at the root")
     void m2mExplosion() {
-        refusedWhenUsed("an M2M explosion", "M2M explosion", """
+        refusedWhenAsked("a set with a starred line, asked at the root", "(a starred line)", """
                 Class demo::Src { k: String[1]; parts: String[*]; }
                 Class demo::Tgt { k: String[1]; part: String[0..1]; }
                 ###Mapping
                 Mapping demo::M ( demo::Tgt: Pure { ~src demo::Src k: $src.k, part*: $src.parts } )
-                """, "demo::M", "demo::Tgt");
+                """);
     }
 
     @Test
