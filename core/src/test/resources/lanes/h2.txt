@@ -1132,58 +1132,63 @@ WorkedAnswersTest#answers[#4253]	measured 2026-12-31 (a new test): made-values: 
 WorkedAnswersTest#answers[#4258]	measured 2026-12-31 (a new test): made-values: NqT/x1 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::S.all()->pr
 WorkedAnswersTest#answers[#4260]	measured 2026-12-31 (a new test): made-values: NqT/x3 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::S.all()->pr
 WorkedAnswersTest#answers[#4261]	measured 2026-12-31 (a new test): made-values: NqT/x4 answers !! DialectCapability: LIST_MAX reached a dialect without a list encoding to ask::S.all()->fi
-WorkedAnswersTest#answers[#4264]	measured 2026-12-31 (a new test): made-values: NqJ/m1b answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to ask::T.all()-
-WorkedAnswersTest#answers[#4265]	measured 2026-12-31 (a new test): made-values: NqJ/m2a answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.al
-WorkedAnswersTest#answers[#4266]	measured 2026-12-31 (a new test): made-values: NqJ/m2b answers !! DialectCapability: collection membership reached a dialect without a list encoding [col 
-WorkedAnswersTest#answers[#4267]	measured 2026-12-31 (a new test): made-values: NqJ/m2c answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.al
-WorkedAnswersTest#answers[#4268]	measured 2026-12-31 (a new test): made-values: NqJ/m2d answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e 
-WorkedAnswersTest#answers[#4270]	measured 2026-12-31 (a new test): made-values: NqJ/m3a answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.al
-WorkedAnswersTest#answers[#4271]	measured 2026-12-31 (a new test): made-values: NqJ/m3b answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e 
-WorkedAnswersTest#answers[#4272]	measured 2026-12-31 (a new test): made-values: NqJ/m3c answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.al
-WorkedAnswersTest#answers[#4273]	measured 2026-12-31 (a new test): made-values: NqJ/m3d answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::T.all()->p
-WorkedAnswersTest#answers[#4274]	measured 2026-12-31 (a new test): made-values: NqJ/m3e answers !! DialectCapability: LIST_MAX reached a dialect without a list encoding to ask::T.all()->p
-WorkedAnswersTest#answers[#4280]	measured 2026-12-31 (a new test): made-values: NqJ/d6 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
-WorkedAnswersTest#answers[#4281]	measured 2026-12-31 (a new test): made-values: NqJ/c1 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
-WorkedAnswersTest#answers[#4282]	measured 2026-12-31 (a new test): made-values: NqJ/c2 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
-WorkedAnswersTest#answers[#4283]	measured 2026-12-31 (a new test): made-values: NqJ/c3 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
-WorkedAnswersTest#answers[#4285]	measured 2026-12-31 (a new test): made-values: NqJ/c5 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::T.all()->pr
-WorkedAnswersTest#answers[#4287]	measured 2026-12-31 (a new test): made-values: NqJ/c7 answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
-WorkedAnswersTest#answers[#4289]	measured 2026-12-31 (a new test): made-values: NqJ/c9 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
-WorkedAnswersTest#answers[#4290]	measured 2026-12-31 (a new test): made-values: NqJ/c10 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
-WorkedAnswersTest#answers[#4291]	measured 2026-12-31 (a new test): made-values: NqJ/c11 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
-WorkedAnswersTest#answers[#4292]	measured 2026-12-31 (a new test): made-values: NqJ/p4 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
-WorkedAnswersTest#answers[#4296]	measured 2026-12-31 (a new test): made-values: NqJ/d10 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T.all()
-WorkedAnswersTest#answers[#4297]	measured 2026-12-31 (a new test): made-values: NqJ/i1 answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.all
-WorkedAnswersTest#answers[#4298]	measured 2026-12-31 (a new test): made-values: NqJ/i2 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::T.all()->pr
-WorkedAnswersTest#answers[#4299]	measured 2026-12-31 (a new test): made-values: NqJ/i3 answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.all
-WorkedAnswersTest#answers[#4300]	measured 2026-12-31 (a new test): made-values: NqJ/i4 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T.all()-
-WorkedAnswersTest#answers[#4301]	measured 2026-12-31 (a new test): made-values: NqJ/i5 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T.all()-
-WorkedAnswersTest#answers[#4302]	measured 2026-12-31 (a new test): made-values: NqJ/i6 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::T.all()->pr
-WorkedAnswersTest#answers[#4303]	measured 2026-12-31 (a new test): made-values: NqJ/i7 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::T.all()->pr
-WorkedAnswersTest#answers[#4304]	measured 2026-12-31 (a new test): made-values: NqJ/i8 answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
-WorkedAnswersTest#answers[#4305]	measured 2026-12-31 (a new test): made-values: NqJ/i9 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::T.all()->pr
-WorkedAnswersTest#answers[#4306]	measured 2026-12-31 (a new test): made-values: NqJ/i10 answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e 
-WorkedAnswersTest#answers[#4307]	measured 2026-12-31 (a new test): made-values: NqJ/i11 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::T.all()->f
-WorkedAnswersTest#answers[#4308]	measured 2026-12-31 (a new test): made-values: NqJ/i12 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T.all()
-WorkedAnswersTest#answers[#4309]	measured 2026-12-31 (a new test): made-values: NqJ/c12 answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to ask::T.all()->p
-WorkedAnswersTest#answers[#4310]	measured 2026-12-31 (a new test): made-values: NqJ/c13 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
-WorkedAnswersTest#answers[#4311]	measured 2026-12-31 (a new test): made-values: NqJ/c14 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::T.all()->p
-WorkedAnswersTest#answers[#4312]	measured 2026-12-31 (a new test): made-values: NqJ/c15 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
-WorkedAnswersTest#answers[#4313]	measured 2026-12-31 (a new test): made-values: NqJ/c16 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
-WorkedAnswersTest#answers[#4314]	measured 2026-12-31 (a new test): made-values: NqJ/c17 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
-WorkedAnswersTest#answers[#4315]	measured 2026-12-31 (a new test): made-values: NqJ/c18 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T.all()
-WorkedAnswersTest#answers[#4316]	measured 2026-12-31 (a new test): made-values: NqJ/x1 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::S.all()->pr
-WorkedAnswersTest#answers[#4318]	measured 2026-12-31 (a new test): made-values: NqJ/x3 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::S.all()->pr
-WorkedAnswersTest#answers[#4319]	measured 2026-12-31 (a new test): made-values: NqJ/x4 answers !! DialectCapability: LIST_MAX reached a dialect without a list encoding to ask::S.all()->fi
-WorkedAnswersTest#answers[#4320]	measured 2026-12-31 (a new test): made-values: NqJ/x5 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
-WorkedAnswersTest#answers[#4321]	measured 2026-12-31 (a new test): made-values: NqP/n1 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T.all()-
-WorkedAnswersTest#answers[#4322]	measured 2026-12-31 (a new test): made-values: NqP/n2 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::T.all()->pr
-WorkedAnswersTest#answers[#4323]	measured 2026-12-31 (a new test): made-values: NqP/n3 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T.all()-
-WorkedAnswersTest#answers[#4324]	measured 2026-12-31 (a new test): made-values: NqP/n4 answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to ask::T.all()->
-WorkedAnswersTest#answers[#4325]	measured 2026-12-31 (a new test): made-values: NqP/n5 answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to ask::T.all()->
-WorkedAnswersTest#answers[#4327]	measured 2026-12-31 (a new test): made-values: NqP/x7 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::S.all()-
-WorkedAnswersTest#answers[#4328]	measured 2026-12-31 (a new test): made-values: NqP/x8 answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
-WorkedAnswersTest#answers[#4329]	measured 2026-12-31 (a new test): made-values: NqP/x9 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::S.all()->pr
-WorkedAnswersTest#answers[#4330]	measured 2026-12-31 (a new test): made-values: NqP/x10 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::S.all()->p
-WorkedAnswersTest#answers[#4331]	measured 2026-12-31 (a new test): made-values: NqP/x11 answers !! DialectCapability: LIST_MAX reached a dialect without a list encoding to ask::S.all()->f
-WorkedAnswersTest#answers[#4332]	measured 2026-12-31 (a new test): made-values: NqP/x12 answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e 
+WorkedAnswersTest#answers[#4269]	measured 2026-12-31 (a new test): made-values: NqJ/m1b answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to ask::T.all()-
+WorkedAnswersTest#answers[#4270]	measured 2026-12-31 (a new test): made-values: NqJ/m2a answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.al
+WorkedAnswersTest#answers[#4271]	measured 2026-12-31 (a new test): made-values: NqJ/m2b answers !! DialectCapability: collection membership reached a dialect without a list encoding [col 
+WorkedAnswersTest#answers[#4272]	measured 2026-12-31 (a new test): made-values: NqJ/m2c answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.al
+WorkedAnswersTest#answers[#4273]	measured 2026-12-31 (a new test): made-values: NqJ/m2d answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e 
+WorkedAnswersTest#answers[#4275]	measured 2026-12-31 (a new test): made-values: NqJ/m3a answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.al
+WorkedAnswersTest#answers[#4276]	measured 2026-12-31 (a new test): made-values: NqJ/m3b answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e 
+WorkedAnswersTest#answers[#4277]	measured 2026-12-31 (a new test): made-values: NqJ/m3c answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.al
+WorkedAnswersTest#answers[#4278]	measured 2026-12-31 (a new test): made-values: NqJ/m3d answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::T.all()->p
+WorkedAnswersTest#answers[#4279]	measured 2026-12-31 (a new test): made-values: NqJ/m3e answers !! DialectCapability: LIST_MAX reached a dialect without a list encoding to ask::T.all()->p
+WorkedAnswersTest#answers[#4285]	measured 2026-12-31 (a new test): made-values: NqJ/d6 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+WorkedAnswersTest#answers[#4286]	measured 2026-12-31 (a new test): made-values: NqJ/c1 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+WorkedAnswersTest#answers[#4287]	measured 2026-12-31 (a new test): made-values: NqJ/c2 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+WorkedAnswersTest#answers[#4288]	measured 2026-12-31 (a new test): made-values: NqJ/c3 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+WorkedAnswersTest#answers[#4290]	measured 2026-12-31 (a new test): made-values: NqJ/c5 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::T.all()->pr
+WorkedAnswersTest#answers[#4292]	measured 2026-12-31 (a new test): made-values: NqJ/c7 answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
+WorkedAnswersTest#answers[#4293]	measured 2026-12-31 (a new test): made-values: NqJ/c8 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+WorkedAnswersTest#answers[#4294]	measured 2026-12-31 (a new test): made-values: NqJ/c9 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+WorkedAnswersTest#answers[#4295]	measured 2026-12-31 (a new test): made-values: NqJ/c10 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+WorkedAnswersTest#answers[#4296]	measured 2026-12-31 (a new test): made-values: NqJ/c11 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+WorkedAnswersTest#answers[#4297]	measured 2026-12-31 (a new test): made-values: NqJ/p4 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+WorkedAnswersTest#answers[#4301]	measured 2026-12-31 (a new test): made-values: NqJ/d10 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T.all()
+WorkedAnswersTest#answers[#4302]	measured 2026-12-31 (a new test): made-values: NqJ/i1 answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.all
+WorkedAnswersTest#answers[#4303]	measured 2026-12-31 (a new test): made-values: NqJ/i2 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::T.all()->pr
+WorkedAnswersTest#answers[#4304]	measured 2026-12-31 (a new test): made-values: NqJ/i3 answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding to ask::T.all
+WorkedAnswersTest#answers[#4305]	measured 2026-12-31 (a new test): made-values: NqJ/i4 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T.all()-
+WorkedAnswersTest#answers[#4306]	measured 2026-12-31 (a new test): made-values: NqJ/i5 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T.all()-
+WorkedAnswersTest#answers[#4307]	measured 2026-12-31 (a new test): made-values: NqJ/i6 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::T.all()->pr
+WorkedAnswersTest#answers[#4308]	measured 2026-12-31 (a new test): made-values: NqJ/i7 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::T.all()->pr
+WorkedAnswersTest#answers[#4309]	measured 2026-12-31 (a new test): made-values: NqJ/i8 answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
+WorkedAnswersTest#answers[#4310]	measured 2026-12-31 (a new test): made-values: NqJ/i9 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::T.all()->pr
+WorkedAnswersTest#answers[#4311]	measured 2026-12-31 (a new test): made-values: NqJ/i10 answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e 
+WorkedAnswersTest#answers[#4312]	measured 2026-12-31 (a new test): made-values: NqJ/i11 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::T.all()->f
+WorkedAnswersTest#answers[#4313]	measured 2026-12-31 (a new test): made-values: NqJ/i12 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T.all()
+WorkedAnswersTest#answers[#4314]	measured 2026-12-31 (a new test): made-values: NqJ/c12 answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to ask::T.all()->p
+WorkedAnswersTest#answers[#4315]	measured 2026-12-31 (a new test): made-values: NqJ/c13 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+WorkedAnswersTest#answers[#4316]	measured 2026-12-31 (a new test): made-values: NqJ/c14 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::T.all()->p
+WorkedAnswersTest#answers[#4317]	measured 2026-12-31 (a new test): made-values: NqJ/c15 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+WorkedAnswersTest#answers[#4318]	measured 2026-12-31 (a new test): made-values: NqJ/c16 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+WorkedAnswersTest#answers[#4319]	measured 2026-12-31 (a new test): made-values: NqJ/c17 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+WorkedAnswersTest#answers[#4320]	measured 2026-12-31 (a new test): made-values: NqJ/c18 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T.all()
+WorkedAnswersTest#answers[#4321]	measured 2026-12-31 (a new test): made-values: NqJ/x1 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::S.all()->pr
+WorkedAnswersTest#answers[#4323]	measured 2026-12-31 (a new test): made-values: NqJ/x3 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::S.all()->pr
+WorkedAnswersTest#answers[#4324]	measured 2026-12-31 (a new test): made-values: NqJ/x4 answers !! DialectCapability: LIST_MAX reached a dialect without a list encoding to ask::S.all()->fi
+WorkedAnswersTest#answers[#4325]	measured 2026-12-31 (a new test): made-values: NqJ/x5 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+WorkedAnswersTest#answers[#4326]	measured 2026-12-31 (a new test): made-values: NqP/n1 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T.all()-
+WorkedAnswersTest#answers[#4327]	measured 2026-12-31 (a new test): made-values: NqP/n2 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::T.all()->pr
+WorkedAnswersTest#answers[#4328]	measured 2026-12-31 (a new test): made-values: NqP/n3 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T.all()-
+WorkedAnswersTest#answers[#4329]	measured 2026-12-31 (a new test): made-values: NqP/n4 answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to ask::T.all()->
+WorkedAnswersTest#answers[#4330]	measured 2026-12-31 (a new test): made-values: NqP/n5 answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to ask::T.all()->
+WorkedAnswersTest#answers[#4332]	measured 2026-12-31 (a new test): made-values: NqP/x7 answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::S.all()-
+WorkedAnswersTest#answers[#4333]	measured 2026-12-31 (a new test): made-values: NqP/x8 answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
+WorkedAnswersTest#answers[#4334]	measured 2026-12-31 (a new test): made-values: NqP/x9 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::S.all()->pr
+WorkedAnswersTest#answers[#4335]	measured 2026-12-31 (a new test): made-values: NqP/x10 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::S.all()->p
+WorkedAnswersTest#answers[#4336]	measured 2026-12-31 (a new test): made-values: NqP/x11 answers !! DialectCapability: LIST_MAX reached a dialect without a list encoding to ask::S.all()->f
+WorkedAnswersTest#answers[#4337]	measured 2026-12-31 (a new test): made-values: NqP/x12 answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e 
+WorkedAnswersTest#answers[#4338]	measured 2026-12-31 (a new test): made-values: NqJ/s1c answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+WorkedAnswersTest#answers[#4339]	measured 2026-12-31 (a new test): made-values: NqJ/p1 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+WorkedAnswersTest#answers[#4340]	measured 2026-12-31 (a new test): made-values: NqJ/p2 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+WorkedAnswersTest#answers[#4341]	measured 2026-12-31 (a new test): made-values: NqJ/p3 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
