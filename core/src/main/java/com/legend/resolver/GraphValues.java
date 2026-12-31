@@ -36,6 +36,30 @@ record GraphValues(List<TypedGraphTree> tree, @Nullable List<TypedGraphTree.Rule
         return new GraphValues(graph.tree(), graph.source() instanceof TypedGraphFetch f ? f.rules() : null);
     }
 
+    /** What {@code n} is made of: its parts and, of a graph, the values of its tree and its rules. */
+    static List<TypedSpec> parts(TypedSpec n) {
+        if (!(n instanceof TypedSerialize graph)) {
+            return n.children();
+        }
+        List<TypedSpec> out = new ArrayList<>(n.children());
+        out.addAll(of(graph).functions());
+        return out;
+    }
+
+    /** {@code n}, each of its {@link #parts} {@code changed}. */
+    static TypedSpec mapParts(TypedSpec n, UnaryOperator<TypedSpec> changed) {
+        TypedSpec mapped = n.mapChildren(changed);
+        return mapped instanceof TypedSerialize graph ? of(graph).with(f -> (TypedLambda) changed.apply(f)).in(graph)
+                : mapped;
+    }
+
+    /** {@code graph} with these as the values of its tree and as its rules. */
+    TypedSerialize in(TypedSerialize graph) {
+        TypedSpec source = graph.source() instanceof TypedGraphFetch fetch ? new TypedGraphFetch(fetch.source(), tree,
+                fetch.info(), fetch.checked(), fetch.as(), rules) : graph.source();
+        return new TypedSerialize(source, tree, graph.config(), graph.info(), graph.readThroughExecuteValues());
+    }
+
     boolean areNone() {
         return functions().isEmpty();
     }

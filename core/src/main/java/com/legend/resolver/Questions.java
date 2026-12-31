@@ -101,6 +101,11 @@ final class Questions {
             return names;
         }
 
+        /** What the place {@code name} is filled with. */
+        TypedSpec read(String name) {
+            return reads.get(names.indexOf(name));
+        }
+
         /** The place of {@code read}. */
         TypedSpec of(TypedSpec read) {
             int same = reads.indexOf(read);
@@ -129,7 +134,7 @@ final class Questions {
             if (n instanceof TypedLambda l) {
                 out.addAll(l.parameters());
             }
-            n.children().forEach(c -> variables(c, out));
+            GraphValues.parts(n).forEach(c -> variables(c, out));
         }
     }
 
@@ -619,22 +624,17 @@ final class Questions {
     private TypedSpec asked(TypedSpec q, String of, Set<String> row, Set<String> enclosing) {
         Places places = Places.in(q, placesAround);
         TypedSpec list = listOf(q);
-        TypedSpec open = q instanceof TypedSerialize graph
-                ? openedValues((TypedSerialize) replaced(graph, list, openedList(withinEach(list), row, places)), row, places)
+        TypedSpec open = q instanceof TypedSerialize graph ? ofOpenedValues((TypedSerialize) replaced(graph, list,
+                openedList(withinEach(list), row, places)), row, places)
                 : q.mapChildren(c -> c == list ? openedList(withinEach(c), row, places)
                         : opened(c, row, Set.of(), places));
         TypedSubQuery asked = places.question(of, open, q.info());
         return asked.mapChildren(r -> of(r, row, enclosing));
     }
 
-    /** SPIKE: {@code graph}, the values its objects read of the row left as places too. */
-    private TypedSerialize openedValues(TypedSerialize graph, Set<String> row, Places places) {
-        if (!(graph.source() instanceof com.legend.compiler.spec.typed.TypedGraphFetch fetch)) {
-            return graph;
-        }
-        GraphValues values = GraphValues.of(graph).with(f -> (TypedLambda) opened(f, row, Set.of(), places));
-        return new TypedSerialize(new com.legend.compiler.spec.typed.TypedGraphFetch(fetch.source(), values.tree(),
-                fetch.info(), fetch.checked(), fetch.as(), values.rules()), values.tree(), graph.config(), graph.info());
+    /** {@code graph}, the values its objects read of the row left as places as its list's are. */
+    private TypedSerialize ofOpenedValues(TypedSerialize graph, Set<String> row, Places places) {
+        return GraphValues.of(graph).with(f -> (TypedLambda) opened(f, row, Set.of(), places)).in(graph);
     }
 
     /** {@code list} opened but for the steps it takes. */
@@ -652,6 +652,10 @@ final class Questions {
     private TypedSpec opened(TypedSpec n, Set<String> row, Set<String> bound, Places places) {
         if (n instanceof TypedLambda l) {
             return l.mapChildren(c -> opened(c, row, union(bound, new LinkedHashSet<>(l.parameters())), places));
+        }
+        if (n instanceof TypedSerialize) {
+            // a graph is opened where it stands, its objects' values with it
+            return GraphValues.mapParts(n, c -> opened(c, row, bound, places));
         }
         boolean given = n instanceof TypedVariable v ? !bound.contains(v.name())
                 : row.stream().anyMatch(r -> readsVar(n, r)) && bound.stream().noneMatch(b -> readsVar(n, b));
@@ -720,7 +724,26 @@ final class Questions {
         if (n instanceof TypedLambda l && l.parameters().contains(var)) {
             return false;
         }
-        return n.children().stream().anyMatch(c -> readsVar(c, var));
+        return GraphValues.parts(n).stream().anyMatch(c -> readsVar(c, var));
+    }
+
+    /** The places of {@code names} that {@code n} reads, each with its type, into {@code out}. */
+    static void placesRead(TypedSpec n, List<String> names, Map<String, ExprType> out) {
+        if (n instanceof TypedVariable v && names.contains(v.name())) {
+            out.put(v.name(), v.info());
+        }
+        GraphValues.parts(n).forEach(c -> placesRead(c, names, out));
+    }
+
+    /** {@code n}, each variable {@code by} names replaced by what it names: a place's name is no other variable's. */
+    static TypedSpec named(TypedSpec n, Map<String, TypedSpec> by) {
+        return n instanceof TypedVariable v && by.containsKey(v.name()) ? by.get(v.name())
+                : GraphValues.mapParts(n, c -> named(c, by));
+    }
+
+    /** Whether {@code n} holds a question of its own: it is then no value of a row. */
+    static boolean holdsAQuestion(TypedSpec n) {
+        return n instanceof TypedSubQuery || n.children().stream().anyMatch(Questions::holdsAQuestion);
     }
 
     /** {@code resolved}, the values each question in it reads of its row put in their places, the innermost question
