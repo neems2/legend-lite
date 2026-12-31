@@ -5,8 +5,8 @@ repository, or named in section 2 as something only the owner can give. "The own
 
 **What the work is.** Teams in a company must be able to do this for real with lite, on DuckDB, Snowflake and Postgres: bring their
 files in every evening, keep views on them, publish data products, and build on each other's products. One story of a trading desk's
-week, played by a script, measures it. **It is finished when** that story passes whole on all three databases, in one build of `main`: each
-team with its own model, files and accounts, and nobody using a way round.
+week, played by a script, measures it. **It is finished when** that story passes whole on all three databases, in one build of `main`, from
+Python, through lite's server and from the browser: each team with its own model, files and accounts, and nobody using a way round.
 
 **Where it stands.**
 
@@ -16,11 +16,19 @@ team with its own model, files and accounts, and nobody using a way round.
 | Postgres | 28 of 54 | 47 of 54 |
 | Snowflake | 25 of 53 | 46 of 53 |
 
-Played on 31 December, but for `main` on Snowflake, played on the 30th. The seven steps are eight draft pull requests, each on top of the one
-before. All are built and reviewed. **None is merged: they wait for the owner's yes** to the answers they change (`DECISIONS.md`).
+Played on 31 December, but for `main` on Snowflake, played on the 30th. **All of it from Python.** Through lite's server and from the browser,
+parts are tested and the story is not: section 13 has the table.
 
-**What is left.** 1. The owner's yes. 2. Land the seven steps, in order (section 6). 3. What comes after, first a wrong
-answer in an ordinary case (section 7).
+The counts differ because a step that means nothing on a database is left out there. Four are about separate accounts: DuckDB has none, and the
+Snowflake test account can show two of the four. One is about a Parquet file cut in half, and Postgres reads no Parquet. **On the 50 steps that
+all three share, the seven steps bring 43 on each,** and `main` has 25, 24 and 23.
+
+The seven steps are eight draft pull requests, each on top of the one before. All are built and reviewed, but for the rest of the seventh, which was
+to play the story through the server and from the browser too. **None is merged: they wait for the owner's yes** to the answers they change
+(`DECISIONS.md`).
+
+**What is left.** 1. The owner's yes. 2. Land the seven steps, in order (section 6). 3. What comes after: first a wrong answer in an ordinary
+case, then the story through the server and from the browser (section 7).
 
 | In this folder | |
 |---|---|
@@ -177,7 +185,7 @@ the branch of the one before it. A full sha: `gh api repos/neems2/legend-lite/pu
 | 5 | #776 `claude/a-team-publishes-its-data-space` | c7d8029f32 | One small public file is all that another team needs |
 | 6 | #782 `claude/barriers-across-teams` | 05081920a3 | A view waits for another team's product by its barrier; a product says which day it holds |
 | 7 | #783 `claude/a-data-space-with-no-runtime` | c3ac19b5ea | DataCube opens such a data space; SQL reads `p('desk::Book.positions')` |
-| 7 | #784 `claude/the-teams-story-through-the-server` | 5802425013 | The proof: the same steps through lite's server, each team a person of its own, and in a browser |
+| 7 | #784 `claude/the-teams-story-through-the-server` | 5802425013 | The proof, in part: the teams' 19 tests through lite's server on Postgres, each team a person of its own, and a data space opened in a browser |
 
 | Pull request | Last passing review | CI on that head | CI's package |
 |---|---|---|---|
@@ -245,7 +253,7 @@ tell the owner either way.
 | 5, #776 | Three conflicts, all with what you wrote in step 3. The register row `asked-through-a-data-space.md` is one long line: take the branch's, and write the owner's words into it again. `PeRatchets.java`: keep both sides. The parser's `ratchets.tsv`: take either, the command writes it again. Then the parser's counts, and the owner's words in `docs/register/published-access-point.md`, where it says "Not yet ruled" |
 | 6, #782 | The page `unsigned/2026-12-30-barriers-across-teams.md` goes into `docs/designs/`, with the owner's words as its sign-off, for the points they said yes to |
 | 7, #783 | One conflict, in the same register row: the same way. Then the parser's counts, and the owner's words in the amendment at the end of `docs/designs/2026-12-18-deephaven-landing-phase-5.md`, which says "not yet" |
-| 7, #784 | `PLAN.md` and `STORY.md` brought up to date with what is on `main` |
+| 7, #784 | `PLAN.md` and `STORY.md` brought up to date with what is on `main`. `PLAN.md` says that the teams' tests ran through the server on DuckDB too: they did not, only on Postgres |
 
 **If a step had to be reverted,** do not merge `main` into the next one: that takes the reverted step's code out of it as well, without a word (tried
 with step 2: no conflict, and two source files gone) or with many conflicts (with step 3: 14). First bring the step back: a new branch from
@@ -287,6 +295,7 @@ In this order, unless the owner says otherwise. A piece that needs a design goes
 | What | Story | Where it is |
 |---|---|---|
 | **A class with no dates gives old rows too.** Over a table that keeps history, a query and a data product add old and new rows together, without a word; a kept view gives the current ones. The owner approved the change on 27 December: current rows by default | | Not built: it had dropped out of the list. `work/plain-class.md` has what was approved, `work/plain-class.py` shows it. One page for their sign-off, then the build |
+| **The story through lite's server and from the browser:** the rest of step 7 | all | Not built, so nobody knows what it will find. The table in section 13 says what is tested already. Through the server: the script hands each person's session to lite (`opens`), and has to hand it a server they signed in to (`server`). `python/tests/test_teams_server_kerberos.py` does that for three people on Postgres. On Snowflake `engine-client/test/snowflake-account.ts` makes a token for the length of one test: ask the owner before making one for each role. A page is driven in `datacube/test/history/history.mjs` and `KerberosDataCubePostgresTest.java` |
 | Step 6's points 3 to 6: a view says its own day, a barrier may ask for every batch, a refresh can be told what to expect | 9.30 | `unsigned/2026-12-30-barriers-across-teams.md`. Not built. It waits for the yes in `DECISIONS.md` |
 | **A filter after a window runs before it.** `main` gives a wrong rank, total or previous value, on every database. The owner ruled on it on 13 December (register S16) | | Built: `handoff/window-land` in the bundle, text in `work/window-fix-pull-request.md`. Not run: PCT, `core_tests_exec`, Postgres, the clouds. It replaces #290 |
 | Past dates: a product or a class as it was on a day. Agreed since 29 December: each product is deployed twice from its one query, as it is now and as a function of a time | 9.53 to 9.55 | On hold. A new design, `unsigned/2026-12-30-asking-for-a-past-date.md`, replaces what #752 and `handoff/products-as-of` built. It needs the owner's yes, and the window fix first. The checks that found the faults, and what each is: `work/past-dates-checks.md` |
@@ -441,14 +450,22 @@ clone; that every command's target exists; the first line of section 7, on DuckD
 the code does not have. **A fresh agent followed this page with nothing else to go by,** in a clone of its own, without Bazel or Snowflake. It got
 through, and what it found wrong or missing is mended.
 
+**What is tested from where.** "CI" is #784's head, 31 December. "Cloud" is the cloud databases' run on #770's head (step 2), 30 December, and
+nothing since. All of these passed.
+
+| | From Python | Through lite's server | From the browser |
+|---|---|---|---|
+| The desk's week | DuckDB, Postgres, Snowflake, by hand | No | No |
+| One team: files in, views kept, a product shown, all of it asked | DuckDB and Postgres, CI: `//python:deployment_test`, `deployment_postgres_test`. Snowflake, cloud: `deployment_snowflake_live_test` | Postgres, CI: `//core:kerberos_deployment_test`, `//python:server_kerberos_test`. Snowflake, cloud: `//engine-client:snowflake_server_live_test`. Not DuckDB | The page's own DuckDB, CI: `//datacube:browser_history_test`. Postgres through the server, CI: `kerberos_datacube_test`. Snowflake without the server and through it, cloud: `snowflake_live_test`, `snowflake_server_live_test` |
+| Several teams that use each other's products | DuckDB and Postgres, CI: `//python:teams_test`, `teams_postgres_test`. Snowflake, by hand: `teams_snowflake_live_test` | Postgres, CI: `//python:teams_server_kerberos_test`. Not DuckDB, not Snowflake | Only that a data space over a product opens: on the page's own DuckDB (`//datacube:verify_live_desk_test`) and on Postgres through the server (`kerberos_datacube_test`), CI. Not a view kept on another team's product, nor a barrier that waits for it, nor their public file |
+
 **Not shown by anything yet:**
 
 - Steps 3 to 7 on the cloud databases in CI (`run-cloud` ran on step 2 only). The story and the teams' live tests were run on Snowflake by
   hand.
-- Lite's server on Snowflake with people of their own. It needs a token made for a person, and the test account has a key pair only.
+- Several teams through lite's server on Snowflake. One person's work is, by a token that the test makes for itself and takes away.
 - Several people on Snowflake at all: the test account is one user with two roles.
 - Several people on one DuckDB through the server: no signed design (#686).
-- The whole story through the server or the browser. It is played from Python; #784 tests its main steps through the server on DuckDB and
-  Postgres, and opens a data space in a browser.
+- The story through the server or from the browser: it is played from Python alone.
 - The recorded numbers in section 6: they are what CI printed on 30 and 31 December, before the merge of `main`.
 - Older stories (1 to 8) stop at rules that came after them. They were left out, and are not needed.

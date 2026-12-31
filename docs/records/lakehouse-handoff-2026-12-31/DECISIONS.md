@@ -141,7 +141,7 @@ Three more things that the review asked to have put before you:
 - In `latest`, the row of one's own feed shows what its batch was given; the row of another team's product shows what
   its rows say.
 
-## Step 7 (#783, and its tests in #784): the whole story from Python, the server and the browser
+## Step 7 (#783, and its tests in #784): a data space that names a product and no runtime, and part of the proof
 
 | What | Before | Now | Why |
 |---|---|---|---|
@@ -183,13 +183,16 @@ what the tables above say: `history-target`, `ingest-csv-layout`, `ingest-keep-a
 
 ## What is still not proven
 
-- **Through lite's server on Snowflake.** The server signs a person in there only with a token of their own; the test
-  account has a key pair only. Proving it needs a token made for your Snowflake user, which nobody should make unasked.
+- **The story is played from Python alone.** The plan's step 7 was to play it through lite's server and from the browser
+  too, and that is not done. What is tested there is less: through the server, the teams' tests on Postgres, each team a
+  person; in the browser, one team's work on all three databases, and a data space over a product opened on DuckDB and
+  Postgres.
+- **Several teams through lite's server on Snowflake.** The server signs a person in there with a token of their own. One
+  person's work is tested so, by a token that the test makes for your Snowflake user and takes away; for the teams it
+  takes one for each role, which nobody should make unasked.
 - **DuckDB through the server for several people** has no signed design.
 - **On Snowflake the teams are one user with two roles.** The rights between teams are proven on Postgres, with an
   account for each person.
-- **The story is played from Python alone.** Its steps through the server are tests, on DuckDB and on Postgres with
-  Kerberos; the browser's part is DataCube's own tests.
 - **The cloud databases' lane** has run on step 2's head, which holds step 1, and passed. It runs once on each later
   step's final commit.
 - **`main` itself is red since the date turned to 31 December:** one dated test case of the calendar
