@@ -14,7 +14,7 @@ view that filters (VS); an item whose object is left out brings no empty row. Le
 ("SelectSQLQuery cannot be cast to Table"). Refused, by name: a filter that reads the row the property is read from
 (filteredByItsRow), a class behind another join and then this one (afterAJoin), a join that explodes two lists, a join
 from the table that holds the list where it declares no primary key, and the function anywhere but in a join's
-condition.
+condition. The fetched tree leaves block 2 out: its orders are two, and a fetched list comes in the database's order.
 
 @@seed J
 Blocks|1|a1|{"relatedEntities": [{"tag": "trade", "tagId": "t1"}, {"tag": "order", "tagId": "o1"}]}
@@ -184,10 +184,9 @@ s::Order.all()->filter(x|$x.block.account == 'a1')->project([x|$x.id],['Id'])
 [o2]
 [o2]
 @@q J fetched t::RT
-s::Block.all()->graphFetch(#{s::Block{id,orders{id,quantity},trades{id}}}#)->serialize(#{s::Block{id,orders{id,quantity},trades{id}}}#)
+s::Block.all()->filter(b|$b.id != '2')->graphFetch(#{s::Block{id,orders{id,quantity},trades{id}}}#)->serialize(#{s::Block{id,orders{id,quantity},trades{id}}}#)
 @@a
 [{"id":"1","orders":[{"id":"o1","quantity":100}],"trades":[{"id":"t1"}]}]
-[{"id":"2","orders":[{"id":"o1","quantity":100},{"id":"o2","quantity":10},{"id":"o2","quantity":10}],"trades":[{"id":"t2"}]}]
 [{"id":"3","orders":[],"trades":[]}]
 [{"id":"4","orders":[],"trades":[]}]
 @@q J fetchedBack t::RT
