@@ -1,0 +1,581 @@
+// Copyright 2026 Legend Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+package com.legend.lowering;
+
+import com.legend.Compiler;
+import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.sql.SqlExpr;
+import com.legend.sql.SqlQuery;
+import com.legend.sql.SqlSelect;
+import com.legend.sql.SqlSource;
+import com.legend.sql.SqlUnion;
+import com.legend.sql.TypeFact;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Which queries are written from a {@link Plan}, and that a planned statement is the one the fold rules write
+ * ({@link BothRoads}, on in every test lane).
+ */
+class PlanTest {
+
+    private static final String MODEL = """
+            ###Relational
+            Database test::DB
+            (
+              Table T_PERSON (NAME VARCHAR(100) NOT NULL, AGE INTEGER NOT NULL, FIRM VARCHAR(50))
+              Table T_FIRM (F_NAME VARCHAR(50) NOT NULL, CITY VARCHAR(50) NOT NULL)
+              Table T_CITY (C_NAME VARCHAR(50) NOT NULL, COUNTRY VARCHAR(50))
+            )
+            """;
+
+    private static final String PERSON = "#>{test::DB.T_PERSON}#";
+    private static final String FIRM = "#>{test::DB.T_FIRM}#";
+    private static final String CITY = "#>{test::DB.T_CITY}#";
+    /** A person's firm beside them, its columns under {@code f_}. */
+    private static final String EMPLOYED = "->join(" + FIRM + ", JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME}, 'f_')";
+    /** A firm with its city beside it, the city's columns under {@code c_}. */
+    private static final String PLACED = FIRM + "->join(" + CITY + ", JoinKind.LEFT, {f, c|$f.CITY == $c.C_NAME}, 'c_')";
+
+    /** Firms and cities as names and places, and the two put together. */
+    private static final String FIRMS = FIRM + "->project(~[name: f|$f.F_NAME, place: f|$f.CITY])";
+    private static final String CITIES = CITY + "->project(~[name: c|$c.C_NAME, place: c|$c.COUNTRY])";
+    private static final String PLACES = FIRMS + "->concatenate(" + CITIES + ")";
+
+    private static TypedSpec typed(String query) {
+        return Compiler.query(Compiler.compileModel(MODEL), query).expression();
+    }
+
+    private static Lowerer lowerer() {
+        return new Lowerer(PlatformRegistrations.catalogTable());
+    }
+
+    private static @com.legend.base.Nullable Plan planOf(String query) {
+        return Plan.of(lowerer(), typed(query));
+    }
+
+    @Test
+    @DisplayName("the test lanes write a planned statement both ways")
+    void theLanesCompare() {
+        assertTrue(BothRoads.COMPARED, "-Dlegend.plan.bothroads=true is every test lane's (tools/junit/defs.bzl)");
+    }
+
+    @ParameterizedTest
+    @DisplayName("a table, the conditions on its rows and one list of columns over them are a plan")
+    @ValueSource(strings = {
+        PERSON,
+        PERSON + "->filter(x|$x.AGE > 30)",
+        PERSON + "->filter(x|$x.AGE > 30)->filter(x|$x.FIRM->isNotEmpty() && $x.NAME->startsWith('A'))",
+        PERSON + "->filter(x|$x.AGE > 30)->project(~[name: x|$x.NAME, older: x|$x.AGE + 1])",
+        PERSON + "->project(~[name: x|$x.NAME->toUpper(), firm: x|if($x.FIRM->isEmpty(), |'none', |$x.FIRM->toOne())])",
+        PERSON + "->filter(x|$x.AGE > 30)->extend(~older: x|$x.AGE + 1)",
+        PERSON + "->filter(x|$x.NAME->in(['Ann', 'Bob']))->select(~[NAME, FIRM])",
+        PERSON + "->select(~[AGE])",
+        PERSON + "->select(~[NAME, AGE, FIRM])",
+        PERSON + "->project(~[NAME: x|$x.NAME, AGE: x|$x.AGE])",
+        // a value with a row of its own inside it
+        PERSON + "->filter(x|[30, 40]->exists(y|$y == $x.AGE))",
+    })
+    void planned(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertInstanceOf(Plan.Read.class, plan.steps.get(0));
+        // the statement written from the plan is the fold rules' statement, or this throws (BothRoads)
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @Test
+    @DisplayName("a plan's steps are the query's, in order, and its columns are numbered where they are born")
+    void stepsAndColumns() {
+        Plan plan = planOf(PERSON + "->filter(x|$x.AGE > 30)->filter(x|$x.AGE < 60)"
+                + "->project(~[name: x|$x.NAME, older: x|$x.AGE + 1])");
+        assertNotNull(plan);
+        assertEquals(List.of(Plan.Read.class, Plan.Filter.class, Plan.Filter.class, Plan.Compute.class),
+                plan.steps.stream().map(Object::getClass).toList());
+        // AGE and NAME of the table, each once however often it is read, then the two made
+        assertEquals(4, plan.columns());
+        assertEquals(List.of("AGE", "NAME", "name", "older"),
+                List.of(plan.nameOf(0), plan.nameOf(1), plan.nameOf(2), plan.nameOf(3)));
+        assertTrue(plan.ofATable(0) && plan.ofATable(1) && !plan.ofATable(2) && !plan.ofATable(3));
+        assertEquals(List.of(2, 3), List.of(plan.answer()[0], plan.answer()[1]));
+        Plan.Filter second = (Plan.Filter) plan.steps.get(2);
+        assertEquals(1, second.condition.reads.length);
+        assertEquals(0, second.condition.reads[0], "the second condition reads the column the first numbered");
+    }
+
+    private static SqlSelect written(String query) {
+        return assertInstanceOf(SqlSelect.class, lowerer().lower(List.of(typed(query))));
+    }
+
+    @Test
+    @DisplayName("a project's columns are written under their names, a table's own column under its own name too")
+    void aProjectNamesEveryColumn() {
+        SqlSelect made = written(PERSON + "->project(~[NAME: x|$x.NAME, older: x|$x.AGE + 1])");
+        assertEquals(List.of("NAME", "older"), made.projections().stream().map(SqlSelect.Projection::alias).toList());
+    }
+
+    @Test
+    @DisplayName("a select lists its columns as themselves, the whole row in the table's order too; the star is the "
+            + "table's row that no step listed")
+    void aSelectListsItsColumns() {
+        SqlSelect listed = written(PERSON + "->select(~[NAME, AGE, FIRM])");
+        assertEquals(3, listed.projections().size());
+        assertTrue(listed.projections().stream().allMatch(p -> p.alias() == null && p.expr() instanceof SqlExpr.Column));
+        SqlSelect extended = written(PERSON + "->extend(~older: x|$x.AGE + 1)");
+        assertEquals(2, extended.projections().size());
+        assertInstanceOf(SqlExpr.Star.class, extended.projections().get(0).expr());
+        assertEquals("older", extended.projections().get(1).alias());
+        assertTrue(written(PERSON + "->filter(x|$x.AGE > 30)").projections().isEmpty());
+    }
+
+    @Test
+    @DisplayName("a value reads the query's own lets, which are not its row's")
+    void aLetIsTheQuerys() {
+        List<TypedSpec> body = Compiler.query(Compiler.compileModel(MODEL),
+                "{|let floor = 30; " + PERSON + "->filter(x|$x.AGE > $floor)->project(~[name: x|$x.NAME]);}").body();
+        assertEquals(2, body.size());
+        Lowerer lowerer = lowerer();
+        SqlQuery written = assertDoesNotThrow(() -> lowerer.lower(body));
+        assertNotNull(Plan.of(lowerer, body.get(1)), "planned, once the let is the query's");
+        assertNotNull(written);
+    }
+
+    // ------------------------------------------------------------------ joins
+
+    @ParameterizedTest
+    @DisplayName("tables joined one after another or inside one another, with conditions on either side, are a plan")
+    @ValueSource(strings = {
+        PERSON + EMPLOYED,
+        PERSON + EMPLOYED + "->filter(x|$x.f_CITY == 'Oslo')->project(~[name: x|$x.NAME, city: x|$x.f_CITY])",
+        PERSON + "->filter(x|$x.AGE > 30)" + EMPLOYED + "->select(~[NAME, f_CITY])",
+        PERSON + "->join(" + FIRM + "->filter(f|$f.CITY == 'Oslo'), JoinKind.INNER, {p, f|$p.FIRM == $f.F_NAME}, 'f_')"
+                + "->extend(~older: x|$x.AGE + 1)",
+        // two in a row: the second reads a column the first joined
+        PERSON + EMPLOYED + "->join(" + CITY + ", JoinKind.LEFT, {x, c|$x.f_CITY == $c.C_NAME}, 'c_')"
+                + "->project(~[name: x|$x.NAME, country: x|$x.c_COUNTRY])",
+        // one inside another
+        PERSON + "->join(" + PLACED + ", JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME}, 'f_')"
+                + "->filter(x|$x.f_c_COUNTRY->isNotEmpty())",
+        // an empty prefix is an underscore by the time the join is typed
+        PERSON + "->join(" + FIRM + ", JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME}, '')->select(~[NAME, _CITY])",
+        PERSON + "->join(" + PLACED + "->filter(f|$f.c_COUNTRY == 'NO'), JoinKind.INNER, "
+                + "{p, f|$p.FIRM == $f.F_NAME && $f.c_COUNTRY->isNotEmpty()}, 'f_')->select(~[f_c_COUNTRY, NAME])",
+    })
+    void joined(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertTrue(plan.steps.stream().anyMatch(Plan.Join.class::isInstance), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @Test
+    @DisplayName("a join is one step: its side has steps of its own, and a column of the side has its number once, "
+            + "whichever name it is read by")
+    void aJoinIsAStep() {
+        Plan plan = planOf(PERSON + "->join(" + FIRM + "->filter(f|$f.CITY == 'Oslo'), JoinKind.LEFT, "
+                + "{p, f|$p.FIRM == $f.F_NAME}, 'f_')->filter(x|$x.f_CITY != 'Rome')->project(~[city: x|$x.f_CITY])");
+        assertNotNull(plan);
+        assertEquals(List.of(Plan.Read.class, Plan.Join.class, Plan.Filter.class, Plan.Compute.class),
+                plan.steps.stream().map(Object::getClass).toList());
+        assertEquals(2, plan.reads());
+        Plan.Join join = (Plan.Join) plan.steps.get(1);
+        assertEquals(List.of(Plan.Read.class, Plan.Filter.class), join.side.stream().map(Object::getClass).toList());
+        assertNull(join.whole, "one table's rows are not listed");
+        // the side's own condition, the query's condition and its column all read the one CITY
+        int city = ((Plan.Filter) join.side.get(1)).condition.reads[0];
+        assertEquals("CITY", plan.nameOf(city));
+        assertEquals(1, plan.readOf(city));
+        assertEquals(city, ((Plan.Filter) plan.steps.get(2)).condition.reads[0]);
+        assertEquals(city, ((Plan.Compute) plan.steps.get(3)).values.get(0).reads[0]);
+        // the join's condition reads a column of each side
+        assertEquals(List.of(0, 1), List.of(plan.readOf(join.condition.reads[0]), plan.readOf(join.condition.reads[1])));
+    }
+
+    private static SqlSource.Join joinOf(String query) {
+        return assertInstanceOf(SqlSource.Join.class, written(query).from());
+    }
+
+    @Test
+    @DisplayName("a joined table is joined as itself; rows with conditions on them, on either side, are a table of "
+            + "their own first")
+    void rowsWithConditionsAreATableOfTheirOwn() {
+        SqlSource.Join plain = joinOf(PERSON + EMPLOYED);
+        assertInstanceOf(SqlSource.Table.class, plain.left());
+        assertInstanceOf(SqlSource.Table.class, plain.right());
+        SqlSource.Join held = joinOf(PERSON + "->filter(x|$x.AGE > 30)->join(" + FIRM
+                + "->filter(f|$f.CITY == 'Oslo'), JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME}, 'f_')");
+        SqlSelect left = assertInstanceOf(SqlSelect.class, assertInstanceOf(SqlSource.Subselect.class, held.left()).inner());
+        SqlSelect right = assertInstanceOf(SqlSelect.class, assertInstanceOf(SqlSource.Subselect.class, held.right()).inner());
+        assertNotNull(left.where());
+        assertNotNull(right.where());
+        assertTrue(left.projections().isEmpty() && right.projections().isEmpty(), "each is its table's whole row");
+        // a condition over the join is the statement's own
+        assertNotNull(written(PERSON + EMPLOYED + "->filter(x|$x.f_CITY == 'Oslo')").where());
+    }
+
+    @Test
+    @DisplayName("a joined row is its first table's star and each joined column under its prefixed name; a side of two "
+            + "tables lists its row so, and is read by those names")
+    void aJoinedRowIsListed() {
+        SqlSelect one = written(PERSON + EMPLOYED);
+        assertEquals(3, one.projections().size());
+        assertInstanceOf(SqlExpr.Star.class, one.projections().get(0).expr());
+        assertEquals(List.of("f_F_NAME", "f_CITY"),
+                one.projections().stream().skip(1).map(SqlSelect.Projection::alias).toList());
+        Plan plan = planOf(PERSON + "->join(" + PLACED + ", JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME}, 'f_')");
+        assertNotNull(plan);
+        Plan.Whole whole = ((Plan.Join) plan.steps.get(1)).whole;
+        assertNotNull(whole);
+        assertEquals(List.of("F_NAME", "CITY", "c_C_NAME", "c_COUNTRY"), List.of(whole.names));
+        assertEquals(2, whole.first);
+        SqlSource.Join outer = joinOf(PERSON + "->join(" + PLACED + ", JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME}, 'f_')");
+        SqlSelect side = assertInstanceOf(SqlSelect.class, assertInstanceOf(SqlSource.Subselect.class, outer.right()).inner());
+        // the statement's tidy passes then write the side's star as its columns
+        assertEquals(List.of("F_NAME", "CITY", "c_C_NAME", "c_COUNTRY"),
+                side.projections().stream().map(SqlSelect.Projection::outputName).toList());
+        SqlSelect all = written(PERSON + "->join(" + PLACED + ", JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME}, 'f_')");
+        assertEquals(java.util.Arrays.asList(null, "f_F_NAME", "f_CITY", "f_c_C_NAME", "f_c_COUNTRY"),
+                all.projections().stream().map(SqlSelect.Projection::alias).toList());
+        SqlExpr.Column country = assertInstanceOf(SqlExpr.Column.class, all.projections().get(4).expr());
+        assertEquals("c_COUNTRY", country.name(), "read of the side by the name the side lists it under");
+        assertEquals(outer.right().alias(), country.table());
+    }
+
+    private static boolean mayBeAbsent(SqlExpr column) {
+        return assertInstanceOf(TypeFact.Typed.class, assertInstanceOf(SqlExpr.Column.class, column).type()).nullable();
+    }
+
+    @Test
+    @DisplayName("a column of the joined side may be absent after a join that keeps unmatched rows, and is its own in "
+            + "the join's condition and after a join that keeps none")
+    void aKeptRowsJoinedColumnsMayBeAbsent() {
+        String project = "->project(~[firm: x|$x.f_F_NAME])";
+        SqlSelect kept = written(PERSON + EMPLOYED + project);
+        assertTrue(mayBeAbsent(kept.projections().get(0).expr()));
+        SqlExpr.Call on = assertInstanceOf(SqlExpr.Call.class, ((SqlSource.Join) kept.from()).on());
+        assertTrue(on.args().stream().filter(SqlExpr.Column.class::isInstance)
+                .map(SqlExpr.Column.class::cast).filter(c -> c.name().equals("F_NAME"))
+                .noneMatch(PlanTest::mayBeAbsent), "F_NAME is declared NOT NULL, and the condition reads it so");
+        SqlSelect matched = written(PERSON
+                + "->join(" + FIRM + ", JoinKind.INNER, {p, f|$p.FIRM == $f.F_NAME}, 'f_')" + project);
+        assertTrue(!mayBeAbsent(matched.projections().get(0).expr()));
+    }
+
+    @ParameterizedTest
+    @DisplayName("a join the plan does not have yet is left to the fold rules")
+    @ValueSource(strings = {
+        // no prefix: the row is both tables' columns under their own names
+        PERSON + "->join(" + FIRM + ", JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME})",
+        // a join that keeps the right side's unmatched rows
+        PERSON + "->join(" + FIRM + ", JoinKind.RIGHT, {p, f|$p.FIRM == $f.F_NAME}, 'f_')",
+        PERSON + "->join(" + FIRM + ", JoinKind.FULL, {p, f|$p.FIRM == $f.F_NAME}, 'f_')",
+        // a condition between two joins makes the first a table of its own
+        PERSON + EMPLOYED + "->filter(x|$x.f_CITY == 'Oslo')"
+                + "->join(" + CITY + ", JoinKind.LEFT, {x, c|$x.f_CITY == $c.C_NAME}, 'c_')",
+        // a side that is more than tables and conditions
+        PERSON + "->join(" + FIRM + "->select(~[F_NAME]), JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME}, 'f_')",
+        PERSON + "->join(" + FIRM + "->distinct(), JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME}, 'f_')",
+    })
+    void joinsLeftToTheFolds(String query) {
+        assertNull(planOf(query), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a select's last parts are steps: each different row once, the rows in an order, the rows cut")
+    @ValueSource(strings = {
+        PERSON + "->sort(~AGE->ascending())",
+        PERSON + "->filter(x|$x.AGE > 30)->sort([~FIRM->ascending(), ~AGE->descending()])->limit(2)",
+        PERSON + "->project(~[name: x|$x.NAME, age: x|$x.AGE])->sort(~age->descending())",
+        PERSON + "->project(~[name: x|$x.NAME, older: x|$x.AGE + 1])->sort(~name->ascending())->drop(1)->limit(2)",
+        PERSON + "->select(~[NAME, AGE])->slice(1, 3)",
+        PERSON + "->limit(2)",
+        PERSON + "->drop(2)",
+        PERSON + "->slice(0, 2)",
+        PERSON + "->distinct()",
+        PERSON + "->distinct(~[FIRM])",
+        PERSON + "->distinct(~[FIRM, NAME])->sort(~NAME->ascending())",
+        PERSON + "->project(~[firm: x|$x.FIRM])->distinct()->sort(~firm->ascending())->limit(3)",
+        PERSON + "->project(~[FIRM: x|$x.FIRM, older: x|$x.AGE + 1])->distinct()",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->sort(~AGE->ascending())",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->distinct()",
+        // a distinct that names columns of a list, made ones among them
+        PERSON + "->project(~[name: x|$x.NAME, older: x|$x.AGE + 1])->distinct(~[older])",
+        PERSON + "->project(~[name: x|$x.NAME, firm: x|$x.FIRM, older: x|$x.AGE + 1])->distinct(~[older, firm])"
+                + "->sort(~firm->ascending())",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->distinct(~[older, NAME])->sort(~NAME->ascending())",
+        // over joined rows: a key of the other side, which may be absent, and one a condition says is there
+        PERSON + EMPLOYED + "->sort(~f_CITY->ascending())->limit(5)",
+        PERSON + EMPLOYED + "->filter(x|$x.f_CITY == 'Oslo')->sort([~f_CITY->descending(), ~NAME->ascending()])",
+        PERSON + EMPLOYED + "->project(~[name: x|$x.NAME, city: x|$x.f_CITY])->distinct()->sort(~city->ascending())",
+    })
+    void ordered(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @Test
+    @DisplayName("the last parts are steps in a select's own order, after the list of columns")
+    void theLastPartsAreSteps() {
+        Plan plan = planOf(PERSON + "->project(~[firm: x|$x.FIRM])->distinct()->sort(~firm->ascending())->drop(1)->limit(3)");
+        assertNotNull(plan);
+        assertEquals(List.of(Plan.Read.class, Plan.Compute.class, Plan.Distinct.class, Plan.Order.class, Plan.Cut.class),
+                plan.steps.stream().map(Object::getClass).toList());
+        Plan.Cut cut = (Plan.Cut) plan.steps.get(4);
+        assertEquals(List.of(1L, 3L), List.of(cut.skip, cut.keep));
+        Plan.Order order = (Plan.Order) plan.steps.get(3);
+        assertEquals("firm", plan.nameOf(order.reads[0]), "the key is the column the project made");
+    }
+
+    @Test
+    @DisplayName("a sort's key is its table's column under whatever name the row has it, an absent value last going "
+            + "up and first going down")
+    void aKeyIsItsTablesColumn() {
+        SqlSelect sorted = written(PERSON + "->project(~[name: x|$x.NAME, age: x|$x.AGE])"
+                + "->sort([~age->descending(), ~name->ascending()])");
+        assertEquals(2, sorted.orderBy().size());
+        SqlSelect.SortKey first = sorted.orderBy().get(0);
+        assertEquals("AGE", assertInstanceOf(SqlExpr.Column.class, first.expr()).name());
+        assertEquals("age", first.outputName());
+        assertTrue(!first.ascending() && first.nullOrder() == SqlSelect.SortKey.NullOrder.NULLS_FIRST);
+        SqlSelect.SortKey second = sorted.orderBy().get(1);
+        assertEquals("NAME", assertInstanceOf(SqlExpr.Column.class, second.expr()).name());
+        assertTrue(second.ascending() && second.nullOrder() == SqlSelect.SortKey.NullOrder.NULLS_LAST);
+    }
+
+    @Test
+    @DisplayName("rows are cut by what the query wrote: a drop passes rows over, a limit keeps so many, a slice does "
+            + "both and passes none over from the first row")
+    void rowsAreCut() {
+        SqlSelect both = written(PERSON + "->drop(4)->limit(2)");
+        assertEquals(List.of(4L, 2L), List.of(both.offset(), both.limit()));
+        SqlSelect slice = written(PERSON + "->slice(4, 6)");
+        assertEquals(List.of(4L, 2L), List.of(slice.offset(), slice.limit()));
+        SqlSelect fromTheFirst = written(PERSON + "->slice(0, 6)");
+        assertNull(fromTheFirst.offset());
+        assertEquals(6L, fromTheFirst.limit());
+        SqlSelect dropped = written(PERSON + "->drop(0)");
+        assertEquals(0L, dropped.offset());
+        assertNull(dropped.limit());
+    }
+
+    @Test
+    @DisplayName("a distinct lists the columns it names, a table's own column as itself whatever step read it")
+    void aDistinctListsItsColumns() {
+        SqlSelect whole = written(PERSON + "->distinct()");
+        assertTrue(whole.distinct());
+        assertEquals(3, whole.projections().size());
+        assertTrue(whole.projections().stream().allMatch(p -> p.alias() == null && p.expr() instanceof SqlExpr.Column));
+        SqlSelect made = written(PERSON + "->project(~[FIRM: x|$x.FIRM, firm: x|$x.FIRM])->distinct()");
+        assertTrue(made.distinct());
+        assertEquals(java.util.Arrays.asList(null, "firm"),
+                made.projections().stream().map(SqlSelect.Projection::alias).toList());
+    }
+
+    @ParameterizedTest
+    @DisplayName("a step after a select's last parts, or a last part the plan does not have yet, is left to the fold "
+            + "rules")
+    @ValueSource(strings = {
+        // a list of columns or a condition over rows in an order or cut
+        PERSON + "->sort(~AGE->ascending())->project(~[name: x|$x.NAME])",
+        PERSON + "->sort(~AGE->ascending())->filter(x|$x.AGE > 30)",
+        PERSON + "->limit(2)->filter(x|$x.AGE > 30)",
+        PERSON + "->limit(2)->select(~[NAME])",
+        // rows cut, then ordered or cut again
+        PERSON + "->limit(5)->sort(~AGE->ascending())",
+        PERSON + "->limit(5)->limit(2)",
+        PERSON + "->limit(5)->drop(2)",
+        PERSON + "->slice(1, 5)->limit(2)",
+        // an order over an order, and each different row of rows in an order
+        PERSON + "->sort(~AGE->ascending())->sort(~NAME->ascending())",
+        PERSON + "->sort(~AGE->ascending())->distinct()",
+        // a key that is worked out
+        PERSON + "->project(~[name: x|$x.NAME, older: x|$x.AGE + 1])->sort(~older->ascending())",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->sort(~older->ascending())",
+        // a count that is worked out
+        PERSON + "->limit(1 + 1)",
+    })
+    void lastPartsLeftToTheFolds(String query) {
+        assertNull(planOf(query), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("the rows of several queries put together are a plan, and so are the steps over them")
+    @ValueSource(strings = {
+        PERSON + "->concatenate(" + PERSON + ")",
+        PERSON + "->filter(x|$x.AGE > 60)->concatenate(" + PERSON + "->filter(x|$x.AGE < 20))",
+        PLACES,
+        PLACES + "->filter(x|$x.name == 'Oslo')",
+        PLACES + "->project(~[n: x|$x.name])",
+        PLACES + "->select(~[place])",
+        PLACES + "->extend(~known: x|$x.place->isNotEmpty())",
+        PLACES + "->sort(~name->ascending())->limit(5)",
+        PLACES + "->filter(x|$x.name != 'Oslo')->project(~[n: x|$x.name, p: x|$x.place])->sort(~p->descending())",
+        PLACES + "->distinct()",
+        PLACES + "->distinct()->sort(~name->ascending())->limit(3)",
+        PLACES + "->distinct(~[name, place])",
+        PLACES + "->distinct(~[place])",
+        PERSON + "->concatenate(" + PERSON + ")->distinct()",
+        // three of them, in a row and one inside another
+        FIRMS + "->concatenate(" + CITIES + ")->concatenate(" + FIRMS + ")",
+        FIRMS + "->concatenate(" + CITIES + "->concatenate(" + FIRMS + "))",
+        // one of them with last parts or steps of its own, or itself rows put together
+        FIRMS + "->sort(~name->ascending())->limit(2)->concatenate(" + CITIES + ")",
+        FIRMS + "->distinct()->concatenate(" + CITIES + ")",
+        "(" + PLACES + ")->filter(x|$x.name == 'Oslo')->concatenate(" + FIRMS + ")",
+        "(" + PLACES + ")->distinct()->concatenate(" + FIRMS + ")",
+        "(" + PLACES + ")->limit(4)->concatenate(" + FIRMS + ")",
+        PERSON + EMPLOYED + "->select(~[NAME, f_CITY])->concatenate(" + PERSON + EMPLOYED + "->select(~[NAME, f_CITY]))",
+        // beside a join
+        PERSON + "->join(" + PLACES + ", JoinKind.LEFT, {p, x|$p.FIRM == $x.name}, 'x_')",
+        PLACES + "->join(" + PERSON + ", JoinKind.INNER, {x, p|$x.name == $p.FIRM}, 'p_')",
+        PLACES + "->join(" + PERSON + ", JoinKind.INNER, {x, p|$x.name == $p.FIRM}, 'p_')->filter(x|$x.p_AGE > 30)",
+        PLACES + "->filter(x|$x.name != 'Oslo')->join(" + PERSON + ", JoinKind.LEFT, {x, p|$x.name == $p.FIRM}, 'p_')",
+        PERSON + "->join(" + PLACES + "->filter(x|$x.name != 'Oslo'), JoinKind.LEFT, {p, x|$p.FIRM == $x.name}, 'x_')",
+        PLACES + "->join(" + PLACES + ", JoinKind.LEFT, {a, b|$a.name == $b.name}, 'b_')",
+    })
+    void combined(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    private static List<Class<?>> steps(Plan plan) {
+        return plan.steps.stream().<Class<?>>map(Object::getClass).toList();
+    }
+
+    @Test
+    @DisplayName("rows put together are where a plan's rows begin, each of their queries a plan of its own, and a "
+            + "step over them reads their columns as it reads a table's")
+    void rowsPutTogetherAreWhereRowsBegin() {
+        Plan plan = planOf(FIRMS + "->concatenate(" + CITIES + "->concatenate(" + FIRMS + "))"
+                + "->filter(x|$x.name == 'Oslo')");
+        assertNotNull(plan);
+        assertEquals(List.of(Plan.Combine.class, Plan.Filter.class), steps(plan));
+        Plan.Combine together = (Plan.Combine) plan.steps.get(0);
+        assertEquals(3, together.branches.size(), "rows put together inside rows put together are one list of them");
+        for (Plan each : together.branches) {
+            assertEquals(List.of(Plan.Read.class, Plan.Compute.class), steps(each));
+        }
+        assertNull(together.once);
+        Plan.Filter held = (Plan.Filter) plan.steps.get(1);
+        assertEquals("name", plan.nameOf(held.condition.reads[0]));
+        assertTrue(plan.ofATable(held.condition.reads[0]), "a column of the rows put together, made by no step");
+    }
+
+    @Test
+    @DisplayName("a statement that is only rows put together is their union; under a step the union is a table of "
+            + "its own, and the step is written once over it")
+    void aUnionIsATableOfItsOwnUnderAStep() {
+        SqlUnion bare = assertInstanceOf(SqlUnion.class, lowerer().lower(List.of(typed(PLACES))));
+        assertTrue(bare.all());
+        assertEquals(2, bare.branches().size());
+        SqlSelect over = written(PLACES + "->filter(x|$x.name == 'Oslo')");
+        SqlSource.Subselect table = assertInstanceOf(SqlSource.Subselect.class, over.from());
+        SqlUnion under = assertInstanceOf(SqlUnion.class, table.inner());
+        assertTrue(under.all());
+        assertNotNull(over.where());
+        for (SqlQuery each : under.branches()) {
+            assertNull(assertInstanceOf(SqlSelect.class, each).where(), "the condition is not written in each");
+        }
+    }
+
+    @Test
+    @DisplayName("each different row of rows put together is how they are put together: the union that keeps one of "
+            + "each, and no step after it")
+    void eachDifferentRowIsTheUnionsOwn() {
+        Plan plan = planOf(PLACES + "->distinct()->sort(~name->ascending())");
+        assertNotNull(plan);
+        assertEquals(List.of(Plan.Combine.class, Plan.Order.class), steps(plan));
+        assertNotNull(((Plan.Combine) plan.steps.get(0)).once);
+        SqlSelect once = written(PLACES + "->distinct()");
+        assertTrue(!once.distinct());
+        SqlSource.Subselect table = assertInstanceOf(SqlSource.Subselect.class, once.from());
+        assertTrue(!assertInstanceOf(SqlUnion.class, table.inner()).all());
+        // each different value of some of the columns is a step over the union that keeps every row
+        Plan some = planOf(PLACES + "->distinct(~[place])");
+        assertNotNull(some);
+        assertEquals(List.of(Plan.Combine.class, Plan.Distinct.class), steps(some));
+        assertNull(((Plan.Combine) some.steps.get(0)).once);
+    }
+
+    @Test
+    @DisplayName("one of the queries put together that has an order or a cut of its own is a table of its own there")
+    void aQueryInAnOrderIsATableOfItsOwn() {
+        SqlUnion union = assertInstanceOf(SqlUnion.class, lowerer().lower(List.of(
+                typed(FIRMS + "->sort(~name->ascending())->limit(2)->concatenate(" + CITIES + ")"))));
+        SqlSelect first = assertInstanceOf(SqlSelect.class, union.branches().get(0));
+        assertNull(first.limit());
+        SqlSelect own = assertInstanceOf(SqlSelect.class,
+                assertInstanceOf(SqlSource.Subselect.class, first.from()).inner());
+        assertEquals(2L, own.limit());
+        assertEquals(1, own.orderBy().size());
+        assertInstanceOf(SqlSource.Table.class, assertInstanceOf(SqlSelect.class, union.branches().get(1)).from());
+    }
+
+    @ParameterizedTest
+    @DisplayName("rows put together with a query that is no plan, or with a step the plan does not have over them, "
+            + "are left to the fold rules")
+    @ValueSource(strings = {
+        // one of the queries is no plan
+        FIRMS + "->concatenate(" + CITIES + "->filter(x|$x.name == 'Oslo'))",
+        FIRMS + "->concatenate(" + CITIES + "->limit(3)->sort(~name->ascending()))",
+        PERSON + "->join(" + FIRMS + "->concatenate(" + CITIES + "->filter(x|$x.name == 'Oslo'))"
+                + ", JoinKind.LEFT, {p, x|$p.FIRM == $x.name}, 'x_')",
+        // a step after a last part
+        PLACES + "->distinct()->select(~[name])",
+        PLACES + "->distinct()->filter(x|$x.name == 'Oslo')",
+        PLACES + "->limit(3)->filter(x|$x.name == 'Oslo')",
+        // a group
+        PLACES + "->groupBy(~place, ~n: x|$x.name: y|$y->count())",
+    })
+    void combinedLeftToTheFolds(String query) {
+        assertNull(planOf(query), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a query with a step the plan does not have yet is left to the fold rules")
+    @ValueSource(strings = {
+        // a step over a list of columns
+        PERSON + "->project(~[name: x|$x.NAME])->filter(x|$x.name == 'Ann')",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->extend(~oldest: x|$x.older + 1)",
+        PERSON + "->select(~[NAME, AGE])->select(~[NAME])",
+        // steps of other kinds
+        PERSON + "->groupBy(~FIRM, ~n: x|$x.AGE: y|$y->sum())",
+        // a table query inside a value
+        PERSON + "->filter(x|#>{test::DB.T_FIRM}#->filter(f|$f.F_NAME == $x.FIRM)->isNotEmpty())",
+    })
+    void leftToTheFolds(String query) {
+        assertNull(planOf(query), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @Test
+    @DisplayName("a statement the plan and the fold rules write differently is refused, and so are different names after")
+    void theComparisonRefusesADifference() {
+        SqlQuery older = lowerer().lower(List.of(typed(PERSON + "->filter(x|$x.AGE > 30)")));
+        SqlQuery younger = lowerer().lower(List.of(typed(PERSON + "->filter(x|$x.AGE < 30)")));
+        assertDoesNotThrow(() -> BothRoads.same(older, older, true));
+        IllegalStateException differs =
+                assertThrows(IllegalStateException.class, () -> BothRoads.same(older, younger, true));
+        assertTrue(differs.getMessage().contains("from the plan") && differs.getMessage().contains("by the folds"),
+                differs.getMessage());
+        assertThrows(IllegalStateException.class, () -> BothRoads.same(older, older, false));
+    }
+}
