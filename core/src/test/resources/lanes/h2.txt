@@ -1013,6 +1013,7 @@ WorkedAnswersTest#answers[#3812]	measured 2026-12-29 (a new test): table-column:
 WorkedAnswersTest#answers[#3813]	measured 2026-12-29 (a new test): table-column: own/joined answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
 WorkedAnswersTest#answers[#3814]	measured 2026-12-29 (a new test): table-column: own/kept answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
 WorkedAnswersTest#answers[#3815]	measured 2026-12-29 (a new test): table-column: own/first answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to s::Row.all()
+WorkedAnswersTest#answers[#3816]	measured 2026-12-31 (an item by its place is read of the list, which lite's H2 dialect does not filter yet): table-column: own/at answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 WorkedAnswersTest#answers[#3817]	measured 2026-12-29 (a new test): table-column: own/there answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
 WorkedAnswersTest#answers[#3820]	measured 2026-12-29 (a new test): table-column: own/boss_items answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
 WorkedAnswersTest#answers[#3827]	measured 2026-12-30 (a new test): table-column: joined/own_and_boss_first_fetch answers !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
@@ -1119,3 +1120,29 @@ WorkedAnswersTest#answers[#4213]	measured 2026-12-30 (a new test): mapped-subtyp
 WorkedAnswersTest#answers[#4214]	measured 2026-12-30 (a new test): mapped-subtypes: L/NestedChecked answers !! DialectCapability: a list's places over a list that is no literal reached H2
 WorkedAnswersTest#answers[#4215]	measured 2026-12-30 (a new test): mapped-subtypes: L/PlainLines answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
 WorkedAnswersTest#answers[#4216]	measured 2026-12-30 (a new test): mapped-subtypes: L/PlainLinesChecked answers !! DialectCapability: a list's places over a list that is no literal reache
+WorkedAnswersTest#answers[#4256]	measured 2026-12-31 (a new test): held-lists: L/lines answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+WorkedAnswersTest#answers[#4257]	measured 2026-12-31 (a new test): held-lists: L/listLines answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
+WorkedAnswersTest#answers[#4258]	measured 2026-12-31 (a new test): held-lists: L/size answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to
+WorkedAnswersTest#answers[#4259]	measured 2026-12-31 (a new test): held-lists: L/isEmpty answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
+WorkedAnswersTest#answers[#4260]	measured 2026-12-31 (a new test): held-lists: L/first answers !! DialectCapability: LIST_GET reached a dialect without a list encoding to s::Person.all()-
+WorkedAnswersTest#answers[#4261]	measured 2026-12-31 (a new test): held-lists: L/filter answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+WorkedAnswersTest#answers[#4262]	measured 2026-12-31 (a new test): held-lists: L/exists answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+WorkedAnswersTest#answers[#4263]	measured 2026-12-31 (a new test): held-lists: L/sum answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri to 
+WorkedAnswersTest#answers[#4264]	measured 2026-12-31 (a new test): held-lists: L/lineStreet answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+WorkedAnswersTest#answers[#4265]	measured 2026-12-31 (a new test): held-lists: L/mapLines answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#4266]	measured 2026-12-31 (a new test): held-lists: L/mapSize answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
+WorkedAnswersTest#answers[#4267]	measured 2026-12-31 (a new test): held-lists: L/mapFirst answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#4268]	measured 2026-12-31 (a new test): held-lists: L/mapFilter answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
+WorkedAnswersTest#answers[#4269]	measured 2026-12-31 (a new test): held-lists: L/mapExists answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
+WorkedAnswersTest#answers[#4270]	measured 2026-12-31 (a new test): held-lists: L/item answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Person.all(
+WorkedAnswersTest#answers[#4271]	measured 2026-12-31 (a new test): held-lists: L/second answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Person.al
+WorkedAnswersTest#answers[#4272]	measured 2026-12-31 (a new test): held-lists: L/pastTheEnd answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Perso
+WorkedAnswersTest#answers[#4273]	measured 2026-12-31 (a new test): held-lists: L/guarded answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Person.a
+WorkedAnswersTest#answers[#4274]	measured 2026-12-31 (a new test): held-lists: L/subItem answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Person.a
+WorkedAnswersTest#answers[#4275]	measured 2026-12-31 (a new test): held-lists: L/subItemStreet answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Pe
+WorkedAnswersTest#answers[#4276]	measured 2026-12-31 (a new test): held-lists: L/subItemCity answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Pers
+WorkedAnswersTest#answers[#4277]	measured 2026-12-31 (a new test): held-lists: L/two answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Person.all()
+WorkedAnswersTest#answers[#4278]	measured 2026-12-31 (a new test): held-lists: L/inFilter answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to s::Person.
+WorkedAnswersTest#answers[#4279]	measured 2026-12-31 (a new test): held-lists: L/isEmptyAfter answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+WorkedAnswersTest#answers[#4280]	measured 2026-12-31 (a new test): held-lists: L/mapItem answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
+WorkedAnswersTest#answers[#4281]	measured 2026-12-31 (a new test): held-lists: L/mapItemPastTheEnd answers !! DialectCapability: a list's places over a list that is no literal reached H2,
