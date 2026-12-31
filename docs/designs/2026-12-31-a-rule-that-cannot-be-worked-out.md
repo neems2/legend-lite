@@ -1,7 +1,8 @@
 # A rule that cannot be worked out is a defect, not a failed fetch (2026-12-31)
 
-**Not signed off yet.** A draft for the user: nothing of it is built. It is the plan's next row ("a rule that raises
-is written as a defect, not a failed fetch; then the source's own rules are worked out").
+**Not signed off yet.** A draft for the user. Piece A is built as a trial, not pushed (see "The trial"); nothing
+else of it is built. It is the plan's next row ("a rule that raises is written as a defect, not a failed fetch;
+then the source's own rules are worked out").
 
 ## The problem
 
@@ -63,6 +64,30 @@ the cause named, is honest. B can be designed if a user needs it.
 source's class that reads what the source's mapping leaves out is a defect of the source, as legend-engine has it,
 and one that lite cannot read at all refuses the fetch by name, as any query that reaches something lite cannot run
 does.
+
+## The trial of piece A (2026-12-31, local, not pushed)
+
+Built as described, in the resolver, where the mapping is known (`UnlinedReads`): the rule is read once, and each
+side that comes to the missing property is settled there.
+
+- **Answers.** Legend-engine's four tests pass, and no other pinned test moves. Thirteen questions are recorded
+  (`worked-answers/unlined-rules.txt`), DuckDB and SQLite alike; H2 refuses every checked fetch with a rule, as
+  before.
+- **What it answers.** A read the rule always comes to (`3 < $this.i`, also through a property that is worked out,
+  `$this.number > 1`): the defect, for every object. A read behind a side that decides, to any depth
+  (`a || …`, `a && …`, `if(a, |…, |…)` where `a` reads no missing property): the defect only for the objects that get
+  there.
+- **What it still refuses, as today:** a first side that itself only sometimes comes to the read
+  (`(a || $this.missing == 1) && b`), a `!` over one, a function that may not be called (`->exists(x|… $this.missing
+  …)`), and a message that reads the property where the rule can also fail. Each would need a condition written
+  twice, or legend-engine's answer is not known; none is in a test.
+- **The SQL.** The defect's CASE is the rule's own choices, each condition once. For
+  `$this.i < 10 || $this.expected == 'Hello'`:
+
+      CASE WHEN n < 10 THEN NULL ELSE json_object('id', '0', …, 'message',
+           'Unable to evaluate constraint [0]: No mapping for property ''expected''', …) END
+
+  A rule that reads no missing property is written exactly as it is today.
 
 ## What moves
 
