@@ -2033,9 +2033,11 @@ public final class StoreResolver {
         for (String alias : demandedNavs) {
             var nav = java.util.Objects.requireNonNull(navSteps.get(alias));
             if (OccurrenceBundling.readsSiblingSlot(nav, slotAliases)
-                    && OccurrenceBundling.perOccurrenceBundles(synthetics,
+                    && (OccurrenceBundling.perOccurrenceBundles(synthetics,
                             alias, navHeadByAlias, extraNavHeads,
-                            head -> JoinDates.between(temporal, cs, null, temporal.root(), head, nav))) {
+                            head -> JoinDates.between(temporal, cs, null, temporal.root(), head, nav))
+                            || OccurrenceBundling.filteredThroughExploded(synthetics, alias, nav,
+                                    Pipelines.slotSteps(cs.pipeline()), navHeadByAlias, extraNavHeads))) {
                 compositedNavs.add(alias);
                 continue;   // mid bundles into each occurrence's frame
             }

@@ -589,7 +589,7 @@ public final class Pipelines {
 
     /** Whether {@code n} is what a join that explodes a list lands on: a relation's rows exploded, the pairs of
      *  another's rows and those, or some columns of either. */
-    private static boolean ofExploded(TypedSpec n) {
+    static boolean ofExploded(TypedSpec n) {
         return exploded(n) || n instanceof TypedJoin j && exploded(j.right())
                 || n instanceof TypedSelect s && ofExploded(s.source());
     }

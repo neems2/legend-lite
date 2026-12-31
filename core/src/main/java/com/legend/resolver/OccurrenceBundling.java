@@ -3,6 +3,7 @@
 
 package com.legend.resolver;
 
+import com.legend.compiler.spec.typed.TypedJoinSlot;
 import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedNavigate;
 import com.legend.compiler.spec.typed.TypedSpec;
@@ -90,6 +91,40 @@ final class OccurrenceBundling {
                 }
             }
         }
+    }
+
+    /** Whether the reads of the step {@code alias} each take their own rows of the hop before it because that hop
+     *  explodes a list and one of the reads is filtered. A filter is of the rows the list's items find, so it goes
+     *  inside them with the hop, as legend-engine joins a filtered property by a node of its own; reads that share
+     *  the hop would keep a row of it for an item whose row the filter drops. Reads with no filter share the hop. */
+    static boolean filteredThroughExploded(SyntheticHeads synthetics, String alias, TypedNavigate nav,
+            Map<String, TypedJoinSlot> slots, Map<String, String> navHeadByAlias,
+            Map<String, String> extraNavHeads) {
+        boolean exploded = false;
+        for (Map.Entry<String, TypedJoinSlot> slot : slots.entrySet()) {
+            exploded |= Pipelines.ofExploded(slot.getValue().target()) && readsSiblingSlot(nav, Set.of(slot.getKey()));
+        }
+        if (!exploded) {
+            return false;
+        }
+        List<String> heads = new ArrayList<>();
+        heads.add(navHeadByAlias.getOrDefault(alias, alias));
+        for (var e : extraNavHeads.entrySet()) {
+            if (e.getValue().equals(alias)) {
+                heads.add(e.getKey());
+            }
+        }
+        boolean filtered = false;
+        for (String h : heads) {
+            String k = h.substring(h.lastIndexOf('.') + 1);
+            if (synthetics.correlatedPred(k) != null) {
+                throw new com.legend.error.NotImplementedException("the property '" + alias + "' is read through a"
+                        + " join that explodes a list, with a filter that reads the row it is read from; that shape"
+                        + " is not supported by this platform yet");
+            }
+            filtered |= synthetics.hasPred(k);
+        }
+        return filtered;
     }
 
     /** Composite this identity's frame (mid ⋈ filtered-target with

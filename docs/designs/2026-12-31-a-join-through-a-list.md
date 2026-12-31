@@ -50,6 +50,11 @@ Legend-engine's shape, said with what the mapping normalizer already has. No new
    on. The hop is the same slot that a value read through the join uses, so `account` and `block.id` read in one
    query are of one row, as legend-engine shares the join's node.
 
+6. **A filtered read of the property takes its own rows of the join**, the filter inside them
+   (`$x.orders->filter(o|$o.quantity >= 100).id`): an item whose order the filter drops brings no row, and beside
+   another read of the property the two multiply, as legend-engine joins a filtered property by a node of its own.
+   It is the resolver's bundling of a chained hop (`OccurrenceBundling`), taken here whenever a read is filtered.
+
 Everything after the hop is the chained-join machinery as it is: a second join after it, a filter, `exists`, `size`, an
 aggregate, a fetched tree. A table and a view alike (legend-engine's tests read views).
 
@@ -67,8 +72,9 @@ aggregate, a fetched tree. A table and a view alike (legend-engine's tests read 
 measured. It answers each pair once, where legend-engine answers once an item; and a database can only run it as a
 loop over every pair of rows: 20,000 blocks against 20,000 orders took 322 seconds. The shape above takes 5.
 
-**The resolver learns one thing:** the rows a join slot lands on may be made of whole relations (a pairing, an
-explode, some columns), each a table's rows or a view's, where they were one table's or one view's.
+**The resolver learns two things:** the rows a join slot lands on may be made of whole relations (a pairing, an
+explode, some columns), each a table's rows or a view's, where they were one table's or one view's; and a filtered
+read through such a slot is bundled with it (point 6).
 
 ## What is refused, by name
 
@@ -79,6 +85,7 @@ explode, some columns), each a table's rows or a view's, where they were one tab
 | A condition that explodes two lists of a row, side by side | legend-engine: "only one unique explode allowed in operation in join" |
 | The function anywhere but a join's condition | legend-engine has no meaning for it there |
 | The join in an association's mapping, to a class of several routes, to a class read through a view that renames its table's columns, from a set that groups, between a table and itself | not built; none is in legend-engine's tests |
+| A filter that reads the row the property is read from (`$x.orders->filter(o|$o.id == $x.account)`) | it cannot go inside the join's rows |
 | A class behind another join and then this one (`blocks[Block]: @Order_Product > @Block_Order`) | not built: the resolver reads one hop before a step to a class, not two. A value behind the same joins answers |
 
 ## What it costs, and what is left
@@ -87,18 +94,14 @@ explode, some columns), each a table's rows or a view's, where they were one tab
   and the step to the class's set joins it again by its key. A keyed join; the SQL is not the leanest it could be.
   Removing it means a navigation that lands on a set's rows paired with another relation, which every reader of a
   navigation in the resolver would have to learn: a larger piece, for later if it is ever wanted.
-- **A filtered and an unfiltered read of the property in one projection** (`$x.orders->filter(...).id` beside
-  `$x.orders.id`) are of one row in lite, where legend-engine multiplies them. That is how lite reads any chained
-  join today (`OccurrenceBundling`: a mixed group shares the hop). One of legend-engine's tests expects the product.
 - **H2**: lite's H2 dialect places no `UNNEST` in a `FROM` yet; every such query is refused there by name.
 
 ## Measured
 
-Legend-engine's JSON column tests: 91 -> **104 of 156**, none lost that passed before the piece. Of the 17 that
-`explodeSemiStructured` stopped, 13 pass; the 4 left: the product above (1); the expected text writes `null` for an
-empty cell (1, the edge's); a list declared `[1..*]` that is empty raises in lite as Pure does (1, the pending
-question of legend-engine's SQL answering otherwise than Pure); `parseJson` in a line through a join (1).
-Lite's own questions: `worked-answers/exploded-joins.txt` (24), the same on DuckDB and SQLite.
+MEASURE
+Lite's own questions: `worked-answers/exploded-joins.txt` (28), the same on DuckDB and SQLite. The stress corpus's
+two explode services over DuckDB documents and legend-engine's engine model test of the function
+(`relational-semistructured-explode`) answer their own expected rows.
 
 ## Open, for the user
 

@@ -4,11 +4,14 @@ condition holds of the three, so a block is joined to an order once for each ite
 twice), an item that names no order brings none (block 2's o7), and a block whose list is empty, or that has none,
 stays, alone (blocks 3 and 4). From the order's side the same rows, read the other way (o9 is in no block). A value
 read through the join and an instance read through it are of one row (accountAndBlock). Through a second join after it
-(products), through two such joins (tradesOfOrder), in a filter, an aggregate and a fetched tree; in a set's filter
-(filterThrough) and a view's column (viewColumn). A list that an item of a list holds is exploded in turn (N). Blocks
-read from a view (V). Refused, by name: a class behind another join and then this one (afterAJoin), a join that
-explodes two lists, a join from the table that holds the list where it declares no primary key, and the function
-anywhere but in a join's condition.
+(products), through two such joins (tradesOfOrder), in a filter, an aggregate and a fetched tree. A filtered read of
+the property takes its own rows of the join, the filter inside them (oneFiltered: block 2's o2 brings no empty row), so
+beside another read of it the two multiply (filteredAndNot, twiceFiltered), as legend-engine joins a filtered property
+by a node of its own; in a set's filter (filterThrough) and a view's column (viewColumn). A list that an item of a list
+holds is exploded in turn (N). Blocks read from a view (V). Refused, by name: a filter that reads the row the property
+is read from (filteredByItsRow), a class behind another join and then this one (afterAJoin), a join that explodes two
+lists, a join from the table that holds the list where it declares no primary key, and the function anywhere but in a
+join's condition.
 
 @@seed J
 Blocks|1|a1|{"relatedEntities": [{"tag": "trade", "tagId": "t1"}, {"tag": "order", "tagId": "o1"}]}
@@ -189,6 +192,34 @@ s::Order.all()->graphFetch(#{s::Order{id,block{id}}}#)->serialize(#{s::Order{id,
 [{"id":"o1","block":[{"id":"1"},{"id":"2"}]}]
 [{"id":"o2","block":[{"id":"2"},{"id":"2"}]}]
 [{"id":"o9","block":[]}]
+@@q J oneFiltered t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders->filter(o|$o.quantity >= 100).id],['Id','Big'])
+@@a
+[1, o1]
+[2, o1]
+[3, null]
+[4, null]
+@@q J filteredAndNot t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders->filter(o|$o.quantity >= 100).id, x|$x.orders.id],['Id','Big','Order'])
+@@a
+[1, o1, o1]
+[2, o1, o1]
+[2, o1, o2]
+[2, o1, o2]
+[3, null, null]
+[4, null, null]
+@@q J twiceFiltered t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders->filter(o|$o.quantity >= 100).id, x|$x.orders->filter(o|$o.quantity < 100).id],['Id','Big','Small'])
+@@a
+[1, o1, null]
+[2, o1, o2]
+[2, o1, o2]
+[3, null, null]
+[4, null, null]
+@@q J filteredByItsRow t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders->filter(o|$o.id == $x.account).id],['Id','Order'])
+@@a
+!! NotImplementedException: the property 'orders' is read through a join that explodes a list, with a filter that reads the row it is read from; that shape is not supported by this platform yet
 @@q J filterThrough t::RT
 s::Big.all()->project([x|$x.id],['Id'])
 @@a

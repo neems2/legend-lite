@@ -137,16 +137,11 @@ tried first: `docs/designs/2026-12-31-a-join-through-a-list.md`.
 | A hop | `JoinChainEmission.walkChain`: to the holding table, the exploded rows by the condition; from it, the other table's rows paired with the exploded rows, by the holding table's key. |
 | A class through it | That hop, shared with a value read through the join, then a step to the class's set by the key of the table landed on. |
 | The resolver | `Pipelines.wholes`: what a slot lands on may be made of whole relations, each walked in its own scope as a framed view is. |
+| A filtered read | `OccurrenceBundling.filteredThroughExploded`: it takes its own rows of the join, the filter inside them, by the bundling a chained hop already has; reads with no filter share the hop. |
+| The tests' text | Legend-engine's helper reads an empty cell and the text `null` alike (`sortCsv`); the harness's expected lines now do (`SemiStructuredTests`). |
 | Refused, by name | See the design's table. |
 
-**Measured.** Legend-engine's JSON column tests: 91 -> **104 of 156**, none lost that passed before the piece; its
-model to model tests unchanged (89 of 231). 20,000 blocks against 20,000 orders: 5 seconds (the first form, an
-`exists` over the list in the join's condition: 322). The piece's own questions: `worked-answers/exploded-joins.txt`
-(24), the same on DuckDB and SQLite; H2's dialect places no `UNNEST` in a `FROM` yet (floor lines).
-
-**What stops the 52 left:** the table above without its first row, and of that row's 17 the 4 that
-`FOLLOW-UPS.md` names (a filtered and an unfiltered read in one projection; the expected text's `null`; an empty
-`[1..*]` list, which joins the 22 of the second row; `parseJson` in a line through a join).
+PLANMEASURE
 
 ## The trial: a query's own read takes the reader that a mapping's line takes
 

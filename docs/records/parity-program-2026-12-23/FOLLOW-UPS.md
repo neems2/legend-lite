@@ -544,18 +544,14 @@ plain value of it and of what it holds, an item of a list that the item holds in
 Built (`docs/designs/2026-12-31-a-join-through-a-list.md`): a store's join whose condition explodes a list that a
 JSON column holds, taken by a class's line, a value's line, a chain and a filter, over tables and views. What is left:
 
-- **A filtered and an unfiltered read of the property in one projection** (`$x.orders->filter(...).id` beside
-  `$x.orders.id`): lite reads both from one row of the join, legend-engine multiplies them (one of its tests,
-  `explode::testFilterOnExplodedPropertyFilteringInsideProject`). It is how lite reads any chained join where one
-  read is filtered and one is not (`OccurrenceBundling`: a mixed group shares the hop); what legend-engine answers
-  for a plain chain there is not asked of it yet.
 - **A class read through the join joins the far table twice**: once inside the pairing, once to its set by its key.
   Lean would be a navigation that lands on the set's rows paired with another relation, which every reader of a
   navigation in the resolver would have to learn.
 - **Refused, by name:** the join in an association's mapping, to a class of several routes, to a class read through
   a view that renames its table's columns, from a set that groups, between a table and itself; a condition that
   explodes two lists side by side (legend-engine refuses that too); a table with no primary key where the hop needs
-  one; the function anywhere but a join's condition.
+  one; the function anywhere but a join's condition; a filter of the property that reads the row the property is
+  read from.
 - **A class behind another join and then this one** (`blocks[Block]: @Order_Product > @Block_Order`): refused, by
   the resolver ("deep composite chains are not built here"): the step to the class reads the exploded hop, which
   reads the hop before it. A value behind the same two joins answers.
@@ -563,8 +559,6 @@ JSON column holds, taken by a class's line, a value's line, a chain and a filter
   line is not read as a mapped property.
 - **A list declared `[1..*]` that is empty** raises in lite, as Pure does; legend-engine's SQL answers nothing
   (`explode::testComplexProjectFlattenedAndExplodedPropertiesInProject`). One more of the family the user is to rule.
-- **`nested::testNestedExplode`** answers the right rows; its expected text writes `null` where every other test
-  writes an empty cell. The edge's.
 - **H2** places no `UNNEST` in a `FROM` yet: every question of the piece is its known limit (`lanes/h2.txt`).
 
 **Found on the way, a wrong answer on `main` for a plain join:** a to-many join read by a value's line
