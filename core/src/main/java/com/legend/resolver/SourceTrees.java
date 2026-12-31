@@ -228,7 +228,7 @@ final class SourceTrees {
 
     /** What is read of an object of {@code classFqn}, as a tree of the properties it holds: {@code reads}, by their
      *  names. What the class does not hold, and a class under it that the object was read as does, is under that
-     *  class's node: an object shows it where it is of that class, as legend-engine's source does. */
+     *  class's node, one of a source: an object shows it where its line's own read of the class reads it. */
     private List<TypedGraphTree> asked(ConstraintReads reads, String classFqn) {
         List<TypedGraphTree> out = new ArrayList<>();
         Map<String, Set<String>> under = new TreeMap<>();
@@ -246,17 +246,20 @@ final class SourceTrees {
                 }
             }
         }
-        // an object of a class is of every class above it: the lowest class it is of says all it shows
-        List<String> lowestFirst = under.keySet().stream().sorted(Comparator.comparingLong((String c) ->
-                under.keySet().stream().filter(above -> sources.ctx().isSubtype(c, above)).count()).reversed()).toList();
-        for (String as : lowestFirst) {
-            for (String other : lowestFirst) {
-                if (!sources.ctx().isSubtype(as, other) && !sources.ctx().isSubtype(other, as)
-                        && sources.ctx().subtree(as).stream().anyMatch(sources.ctx().subtree(other)::contains)) {
-                    throw new Cannot("the source of an object read as two classes that one class is under both of, in a"
-                            + " checked fetch");
+        Set<String> nodes = new TreeSet<>(under.keySet());
+        for (String one : under.keySet()) {
+            for (String other : under.keySet()) {
+                if (!sources.ctx().isSubtype(one, other) && !sources.ctx().isSubtype(other, one)) {
+                    // an object of a class under both is of both, and neither's node says all it shows
+                    sources.ctx().subtree(one).stream().filter(sources.ctx().subtree(other)::contains)
+                            .forEach(nodes::add);
                 }
             }
+        }
+        // an object of a class is of every class above it: the lowest class it is of says all it shows
+        List<String> lowestFirst = nodes.stream().sorted(Comparator.comparingLong((String c) ->
+                under.keySet().stream().filter(above -> sources.ctx().isSubtype(c, above)).count()).reversed()).toList();
+        for (String as : lowestFirst) {
             List<TypedGraphTree> shown = new ArrayList<>();
             under.forEach((above, properties) -> {
                 if (sources.ctx().isSubtype(as, above)) {
@@ -264,7 +267,8 @@ final class SourceTrees {
                 }
             });
             if (!shown.isEmpty()) {
-                out.add(new TypedGraphTree("->subType", shown, null, List.of(), false, as));
+                out.add(new TypedGraphTree("->subType", shown, null, List.of(), false, as, null, null, null,
+                        Place.SOURCE));
             }
         }
         return out;

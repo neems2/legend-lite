@@ -2611,6 +2611,13 @@ final class Substitution {
      * (rewriteMultiHop's head-join + embedded-tail arm). */
     private TypedSpec assocBindingRead(AssocSub a, String leaf,
             TypedSpec leafBinding) {
+        return bindingRead(a, leaf, leafBinding, a.readVar() != null ? a.readVar() : target.freshRowVar(),
+                a.readRowType() != null ? a.readRowType() : target.rowType());
+    }
+
+    /** {@code leafBinding}, what {@code a} binds {@code leaf} to, as a read of the row {@code readVar}. */
+    static TypedSpec bindingRead(AssocSub a, String leaf, TypedSpec leafBinding, String readVar,
+            Type.RelationType readRow) {
         TypedSpec leafInner = Pipelines.unwrapToOne(leafBinding);
         if (leafInner instanceof TypedNewInstance) {
             throw new NotImplementedException("class-typed property '" + leaf
@@ -2637,9 +2644,6 @@ final class Substitution {
                     a.targetSlotPrefixes(), Set.of(),
                     v -> new TypedVariable(a.targetRowVar(), v.info()));
         }
-        String readVar = a.readVar() != null ? a.readVar() : target.freshRowVar();
-        Type.RelationType readRow = a.readRowType() != null ? a.readRowType()
-                : target.rowType();
         return Pipelines.prefixColumns(leafBinding, a.targetRowVar(), a.prefix(),
                 v -> new TypedVariable(readVar,
                         new ExprType(readRow, Multiplicity.Bounded.ONE)));
