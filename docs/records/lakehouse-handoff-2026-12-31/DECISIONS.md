@@ -11,6 +11,11 @@ downside, its row says so.
 **The question:** do you approve what this file lists (the changed answers of each step, the four new points of step 6's design, the
 amendment to the Deephaven design, and step 3's larger recorded numbers), so that the seven steps land on `main` in order?
 
+**Answered: yes.** The owner, 31 December 2026, 18:19 UTC: "Yes, land the seven steps in order", asked "Is it yes to everything `DECISIONS.md`
+lists, with these three written into `LATER.md` as lines for later?" after each row below was gone through with its downside. The three are in
+`LATER.md`, "Found on the way". Their words before it, the same day: "I think I agree with all except I don't understand the data space without an
+execution context", which was then explained (a context that names a product and no runtime; steps 3 and 7).
+
 ## Step 1 (#755): an empty file
 
 The design is signed (`docs/designs/2026-12-29-getting-data-in.md`, on the branches of #755 and up: "Okay do it", asked with "including refusing empty

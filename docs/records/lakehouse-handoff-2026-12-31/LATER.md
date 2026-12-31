@@ -14,6 +14,14 @@ their totals are wrong. `work/plain-class.md` has what was approved, `work/plain
 
 Newest first. One line each: the day, what you saw, and how to see it again.
 
+- 31 December. Where a query runs when it is given no runtime is found, not said: it works where the product is deployed in one database alone. With test
+  and production every ask must name the place, and the day a team's file lists a second database every ask that relied on the default is refused. An
+  expert would have the asker say the environment once, or let a product mark one deployment as its default. See it: `asked-through-a-data-space`, "refused by name".
+- 31 December. Where a product is comes from the public file, which carries its address: a team that moves database must hand out a new file. The depot, signed
+  on 29 December and listed below, is the cure.
+- 31 December. "Which products place a query" was written in step 3 and amended in steps 5 and 7, and has several clauses (`asked-through-a-data-space`,
+  `data-product-shape`): to be said, and tested, as one rule.
+
 ## Built, and not on `main`
 
 | What | Where it is |
