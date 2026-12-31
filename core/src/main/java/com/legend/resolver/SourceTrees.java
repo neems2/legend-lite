@@ -390,8 +390,8 @@ final class SourceTrees {
     private TypedSpec rule(String constraint, Mapped of, TypedVariable v) {
         ClassSources.Derived d = sources.constraintBody(constraint);
         boolean versions = of.at() != null && of.at().isEmpty() && queries.datesOf(of.set().classFqn()) != null;
-        return queries.ruled(d.body(), v, Env.MAPPING.with(d.thisVar(),
-                new Mapped(v, of.set(), versions ? null : of.at(), of.rows())));
+        return queries.plain(d.body(), Env.MAPPING.with(d.thisVar(),
+                new Mapped(v, of.set(), versions ? null : of.at(), of.rows(), true)));
     }
 
     /** A rule an earlier layer wrote, read through the next mapping. */

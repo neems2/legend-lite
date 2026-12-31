@@ -960,7 +960,7 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **Measured:** legend-pure 5.99.0 and legend-engine 4.145.0, 2026-12-29
   (`docs/records/parity-program-2026-12-23/model-to-model/step-8/ANSWERS.md`).
 
-### 80. A JSON record's class is read where a mapping asks it (signed by the user with the model to model design, 2026-12-25; registers `json-record-type-null`, `json-record-class-read-where-asked`: the second waits for the user's word)
+### 80. A JSON record's class is read where a mapping asks it (signed by the user with the model to model design, 2026-12-25; registers `json-record-type-null`, `json-record-class-read-where-asked`, `checked-source-of-nested-classes`: the second and the third wait for the user's word)
 - **You write** a mapping in Pure that asks its source's class, over JSON records:
   `*Out: Pure { ~src Loc   addr: if($src->instanceOf(Street), |$src->cast(@Street).street, |'unknown') }`, with
   records such as `{"@type": "s::Street", "street": "Main"}`.
@@ -976,8 +976,14 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   asks none.
 - **A checked fetch's source,** where the record was read as a subclass: the same keys and values, the record's own
   class's keys first where legend-engine writes all of them by name.
-- **Refused by name, for now:** `typeName()`; a checked fetch whose mapping reads an object that a subclass holds; a
-  `match` over a list; a set whose source is a subclass of another set's.
+- **A checked fetch's source, where the record was read as a class and as one under it** (a `Lane` is a `Street`, and
+  the mapping reads `lane` of a Lane and `street` of a Street): lite shows every value read of the record, `lane` and
+  `street`. Legend-engine shows what was read as one of the two classes, the first by the classes' names that the
+  record is of: here `lane` alone, and with classes named `Mid` and `Zed` the upper class's value alone. The objects
+  themselves are the same.
+- **Refused by name, for now:** `typeName()`; a `match` over a list; a set whose source is a subclass of another
+  set's. **Fails as "not mapped", for now:** a line that reads an object a subclass holds
+  (`$src->cast(@Sub).lead.name`).
 - **Measured:** legend-engine 4.145.0, 2026-12-30
   (`docs/records/parity-program-2026-12-23/model-to-model/step-5/answers.txt`).
 
