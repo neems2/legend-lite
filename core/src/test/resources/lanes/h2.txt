@@ -1115,3 +1115,4 @@ WorkedAnswersTest#answers[#4174]	measured 2026-12-30 (a new test): mapped-made: 
 WorkedAnswersTest#answers[#4178]	measured 2026-12-30 (a new test): mapped-made: EachOwnersValueAskedJ/cols answers !! DialectCapability: a list's places over a list that is no literal rea
 WorkedAnswersTest#answers[#4189]	measured 2026-12-30 (a new test): mapped-made: OwnersValueOfEachJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reach
 WorkedAnswersTest#answers[#4190]	measured 2026-12-30 (a new test): mapped-made: OwnersValueOfEachJ/cols answers !! DialectCapability: a list's places over a list that is no literal reache
+WorkedAnswersTest#answers[#4199]	measured 2026-12-31 (a new test): read-again: AgainJ/againBoth answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
