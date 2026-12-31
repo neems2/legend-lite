@@ -1,0 +1,118 @@
+diff --git a/changelog.d/commit-transaction-table-create.md b/changelog.d/commit-transaction-table-create.md
+new file mode 100644
+index 0000000..b67168f
+--- /dev/null
++++ b/changelog.d/commit-transaction-table-create.md
+@@ -0,0 +1,5 @@
++### Fixes
++
++- Committing changes to several tables in one transaction (`transactions/commit`) no longer requires
++  `TABLE_CREATE`. It requires `TABLE_WRITE_PROPERTIES` on each table, as a single-table update does.
++  A transaction that would create a table is still rejected.
+diff --git a/extensions/auth/ranger/src/main/java/org/apache/polaris/extension/auth/ranger/RangerPolarisOperationSemantics.java b/extensions/auth/ranger/src/main/java/org/apache/polaris/extension/auth/ranger/RangerPolarisOperationSemantics.java
+index b8146d6..20d3deb 100644
+--- a/extensions/auth/ranger/src/main/java/org/apache/polaris/extension/auth/ranger/RangerPolarisOperationSemantics.java
++++ b/extensions/auth/ranger/src/main/java/org/apache/polaris/extension/auth/ranger/RangerPolarisOperationSemantics.java
+@@ -237,7 +237,7 @@ public record RangerPolarisOperationSemantics(
+     RBAC_SEMANTICS_BY_OPERATION.put(
+         PolarisAuthorizableOperation.COMMIT_TRANSACTION,
+         new RangerPolarisOperationSemantics(
+-            toSet(TABLE_WRITE_PROPERTIES, TABLE_CREATE), null, ResolvedPathRooting.ROOT));
++            toSet(TABLE_WRITE_PROPERTIES), null, ResolvedPathRooting.ROOT));
+     RBAC_SEMANTICS_BY_OPERATION.put(
+         PolarisAuthorizableOperation.LIST_VIEWS,
+         new RangerPolarisOperationSemantics(toSet(VIEW_LIST), null, ResolvedPathRooting.ROOT));
+diff --git a/polaris-core/src/main/java/org/apache/polaris/core/auth/RbacOperationSemantics.java b/polaris-core/src/main/java/org/apache/polaris/core/auth/RbacOperationSemantics.java
+index f70f09c..946ecdc 100644
+--- a/polaris-core/src/main/java/org/apache/polaris/core/auth/RbacOperationSemantics.java
++++ b/polaris-core/src/main/java/org/apache/polaris/core/auth/RbacOperationSemantics.java
+@@ -343,7 +343,7 @@ record RbacOperationSemantics(
+     register(DROP_TABLE_WITH_PURGE, EnumSet.of(TABLE_DROP, TABLE_WRITE_DATA));
+     register(TABLE_EXISTS, TABLE_LIST);
+     register(RENAME_TABLE, EnumSet.of(TABLE_DROP), EnumSet.of(TABLE_LIST, TABLE_CREATE));
+-    register(COMMIT_TRANSACTION, EnumSet.of(TABLE_WRITE_PROPERTIES, TABLE_CREATE));
++    register(COMMIT_TRANSACTION, TABLE_WRITE_PROPERTIES);
+ 
+     // View operations
+     register(LIST_VIEWS, VIEW_LIST);
+diff --git a/runtime/service/src/main/java/org/apache/polaris/service/catalog/iceberg/IcebergCatalogHandler.java b/runtime/service/src/main/java/org/apache/polaris/service/catalog/iceberg/IcebergCatalogHandler.java
+index c6c5180..1ddaf7a 100644
+--- a/runtime/service/src/main/java/org/apache/polaris/service/catalog/iceberg/IcebergCatalogHandler.java
++++ b/runtime/service/src/main/java/org/apache/polaris/service/catalog/iceberg/IcebergCatalogHandler.java
+@@ -1495,10 +1495,10 @@ public abstract class IcebergCatalogHandler extends CatalogHandler implements Au
+ 
+   public void commitTransaction(CommitTransactionRequest commitTransactionRequest) {
+     PolarisAuthorizableOperation op = PolarisAuthorizableOperation.COMMIT_TRANSACTION;
+-    // TODO: The authz actually needs to detect hidden updateForStagedCreate UpdateTableRequests
+-    // and have some kind of per-item conditional privilege requirement if we want to make it
+-    // so that only the stageCreate updates need TABLE_CREATE whereas everything else only
+-    // needs TABLE_WRITE_PROPERTIES.
++    // Same privilege as a single-table update. A change that creates a table (assert-create) is
++    // rejected below, so TABLE_CREATE is not required.
++    // TODO: If creating tables in a transaction becomes supported, those changes must require
++    // TABLE_CREATE.
+     authorizeCollectionOfTableLikeOperationOrThrow(
+         op,
+         PolarisEntitySubType.ICEBERG_TABLE,
+diff --git a/runtime/service/src/test/java/org/apache/polaris/service/catalog/iceberg/AbstractIcebergCatalogHandlerAuthzTest.java b/runtime/service/src/test/java/org/apache/polaris/service/catalog/iceberg/AbstractIcebergCatalogHandlerAuthzTest.java
+index e6dd698..262902d 100644
+--- a/runtime/service/src/test/java/org/apache/polaris/service/catalog/iceberg/AbstractIcebergCatalogHandlerAuthzTest.java
++++ b/runtime/service/src/test/java/org/apache/polaris/service/catalog/iceberg/AbstractIcebergCatalogHandlerAuthzTest.java
+@@ -42,9 +42,11 @@ import org.apache.iceberg.PartitionSpec;
+ import org.apache.iceberg.SortOrder;
+ import org.apache.iceberg.TableMetadata;
+ import org.apache.iceberg.TableMetadataParser;
++import org.apache.iceberg.UpdateRequirement;
+ import org.apache.iceberg.catalog.Catalog;
+ import org.apache.iceberg.catalog.Namespace;
+ import org.apache.iceberg.catalog.TableIdentifier;
++import org.apache.iceberg.exceptions.BadRequestException;
+ import org.apache.iceberg.exceptions.ForbiddenException;
+ import org.apache.iceberg.exceptions.NoSuchNamespaceException;
+ import org.apache.iceberg.expressions.Expressions;
+@@ -1470,8 +1472,8 @@ public abstract class AbstractIcebergCatalogHandlerAuthzTest extends PolarisAuth
+     return authzTestsBuilder("commitTransaction")
+         .action(() -> newHandler().commitTransaction(req))
+         .shouldPassWith(PolarisPrivilege.TABLE_FULL_METADATA)
+-        .shouldPassWith(PolarisPrivilege.TABLE_CREATE, PolarisPrivilege.TABLE_WRITE_DATA)
+-        .shouldPassWith(PolarisPrivilege.TABLE_CREATE, PolarisPrivilege.TABLE_WRITE_PROPERTIES)
++        .shouldPassWith(PolarisPrivilege.TABLE_WRITE_DATA)
++        .shouldPassWith(PolarisPrivilege.TABLE_WRITE_PROPERTIES)
+         .shouldPassWith(PolarisPrivilege.CATALOG_MANAGE_CONTENT)
+         .shouldPassWith(PolarisPrivilege.CATALOG_MANAGE_METADATA)
+         .createTests();
+@@ -1524,18 +1526,25 @@ public abstract class AbstractIcebergCatalogHandlerAuthzTest extends PolarisAuth
+         newRootAdminService()
+             .grantPrivilegeOnTableToRole(
+                 CATALOG_NAME, CATALOG_ROLE1, TABLE_NS2_1, PolarisPrivilege.TABLE_WRITE_PROPERTIES));
+-    Assertions.assertThatThrownBy(() -> newHandler().commitTransaction(req))
+-        .isInstanceOf(ForbiddenException.class);
++    newHandler().commitTransaction(req);
++  }
+ 
+-    // Also grant TABLE_CREATE directly on TABLE_NS2_1
+-    // TODO: If we end up having fine-grained differentiation between updateForStagedCreate
+-    // and update, then this one should only be TABLE_CREATE on the *parent* of this last table
+-    // and the table shouldn't exist.
++  @Test
++  public void testCommitTransactionCannotCreateTable() {
+     assertSuccess(
+         newRootAdminService()
+-            .grantPrivilegeOnTableToRole(
+-                CATALOG_NAME, CATALOG_ROLE1, TABLE_NS2_1, PolarisPrivilege.TABLE_CREATE));
+-    newHandler().commitTransaction(req);
++            .grantPrivilegeOnCatalogToRole(
++                CATALOG_NAME, CATALOG_ROLE1, PolarisPrivilege.TABLE_WRITE_PROPERTIES));
++    CommitTransactionRequest req =
++        new CommitTransactionRequest(
++            List.of(
++                UpdateTableRequest.create(
++                    TABLE_NS1_1,
++                    List.of(new UpdateRequirement.AssertTableDoesNotExist()),
++                    List.of())));
++
++    Assertions.assertThatThrownBy(() -> newHandler().commitTransaction(req))
++        .isInstanceOf(BadRequestException.class);
+   }
+ 
+   @TestFactory
