@@ -84,8 +84,13 @@ rows are asserted by the corpus", `StoreResolver`), and a question about a list 
 legend-engine has it" (`QuestionPlanner`; `CorrelatedSubselects.emptyGroupValue` gives 0 to a count alone, the
 register's S22). Over records the same questions get Pure's answers (`Questions.ofNoValues`). So one query answers
 differently by where its data lives, and over tables it is not Pure's answer. A person kept once by a `project` through
-a list is ruled (S153); that a `sum` or a `joinStrings` of nothing has no value over tables, and that a step keeps a row
-of nothing, are in no register row found. Which answer lite's edition gives is the user's to rule, and then a row each.
+a list is ruled (S153). The other two were kept by a signed design
+(`docs/designs/2026-12-25-a-question-is-a-query-of-its-own.md`: "Kept as legend-engine has it: the row a query's own
+root keeps for an object that leads to none, its values empty; a sum, a maximum or a joined text of no values is
+null"); the row is also in the register's `function-of-a-missing-object`, and the `sum` and the `joinStrings` were the
+plan's open question 5. The user answered it on 2026-12-31: "Yes make all the engine quirks on engine door/edition".
+So legend-engine's edition keeps both, and lite's and Pure's answer as Pure does, wherever the data lives; the design
+page for that is the next piece after this line.
 
 The other 19 are faults: five small ones, each of its own cause.
 
