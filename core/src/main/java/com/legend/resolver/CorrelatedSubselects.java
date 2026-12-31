@@ -2176,10 +2176,10 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
 
     private TypedSpec subTypeNavCastCanon(TypedSpec n, StoreResolver.Context context,
             Function<String, String> mappingOf, TypedFunction isNotEmpty) {
-        onlyValuesOfAnItem(n, context, mappingOf);
         if (ofANavigation(n, context, mappingOf, isNotEmpty) instanceof TypedSpec asked) {
             return asked;
         }
+        onlyValuesOfAnItem(n, context, mappingOf);
         if (throughSubType(n, context, mappingOf) instanceof TypedSpec read) {
             return read;
         }
@@ -2315,6 +2315,13 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
      *  {@code n} asks no such thing. */
     private @com.legend.base.Nullable TypedSpec ofANavigation(TypedSpec n, StoreResolver.Context context,
             Function<String, String> mappingOf, TypedFunction isNotEmpty) {
+        if (n instanceof TypedNativeCall name && name.args().size() == 1
+                && com.legend.builtin.NativeFn.SubtypeForm.of(name.callee().id()).orElse(null)
+                        == com.legend.builtin.NativeFn.SubtypeForm.TYPE_NAME
+                && object(name.args().get(0)) instanceof Type.ClassType rows
+                && castTarget(context, mappingOf, rows) == null) {
+            return nameOfItsClass(name, rows, isNotEmpty);
+        }
         Type.ClassType held = n instanceof TypedNativeCall test && !test.args().isEmpty() ? navigated(test.args().get(0))
                 : n instanceof TypedPropertyAccess read && read.source() instanceof TypedCast cast ? navigated(cast.source())
                 : n instanceof com.legend.compiler.spec.typed.TypedMatchRuntime match ? navigated(match.input()) : null;
@@ -2403,9 +2410,10 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
      *  its place in turn. Such a value is read of the list where it is read, and Pure's {@code at} raises there past
      *  the end. A list read whole, and whether an object is there, would be asked of rows that are there only where
      *  the item is, and would answer nothing where Pure raises. A list read of each object of another list is one list
-     *  to Pure, and its items are found here an object at a time: an item of it is refused too. */
+     *  to Pure, and its items are found here an object at a time: an item of it is refused too. A question about a
+     *  whole list is left to the reader of such questions. */
     private void onlyValuesOfAnItem(TypedSpec n, StoreResolver.Context context, Function<String, String> mappingOf) {
-        if (through(n) != n) {
+        if (through(n) != n || Questions.asks(n)) {
             return;
         }
         if (n instanceof TypedNativeCall at && item(at, context, mappingOf) instanceof String item
@@ -2487,6 +2495,29 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
                 return stepped && way instanceof TypedVariable ? Type.asClassType(n.info().type()) : null;
             }
         }
+    }
+
+    /** The name of the class of the object that {@code asked} asks it of, one of {@code rows}: of the lowest class
+     *  under theirs that its rows say it is of, else of their own, as Pure's {@code typeName} names an object's
+     *  class. A class is asked before any above it: its rows say it of every class it is under. */
+    private TypedSpec nameOfItsClass(TypedNativeCall asked, Type.ClassType rows, TypedFunction isNotEmpty) {
+        List<String> below = new ArrayList<>(sources.ctx().subtree(rows.fqn()));
+        below.sort(java.util.Comparator.<String>comparingInt(c -> -sources.ctx().subtree(c).size())
+                .thenComparing(java.util.Comparator.reverseOrder()));
+        TypedSpec name = new TypedCString(ChainDispatch.nameOf(rows.fqn()), asked.info());
+        for (String c : below) {
+            name = new TypedIf(isOf(asked.args().get(0), c, isNotEmpty),
+                    new TypedCString(ChainDispatch.nameOf(c), asked.info()), Optional.of(name), asked.info());
+        }
+        return name;
+    }
+
+    /** The class of the one object {@code n} is, where another's rows may hold it: one a way of properties leads to,
+     *  or a variable's; else null. One that {@code toOne()} holds to one is none: it raises where there is none, and
+     *  the rows of an object that is not there say no class. */
+    private static Type.@com.legend.base.Nullable ClassType object(TypedSpec n) {
+        return n instanceof TypedVariable ? Type.asClassType(n.info().type())
+                : Pipelines.unwrapToOne(n) == n ? navigated(n) : null;
     }
 
     /** The class of the one object {@code n} leads to, where it is a way of properties from a variable; else null. */

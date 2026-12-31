@@ -2178,6 +2178,9 @@ public final class Pure {
     public static final NativeFunctionDefinition CORE_CURRENT_USER_ID__STRING_1 = signature("native function meta::core::runtime::currentUserId():meta::pure::metamodel::type::String[1];");
     public static final NativeFunctionDefinition PAGINATED__T_MANY__INTEGER_1__INTEGER_1 = signature("native function meta::pure::functions::collection::paginated<T>(set:T[*], pageNumber:meta::pure::metamodel::type::Integer[1], pageSize:meta::pure::metamodel::type::Integer[1]):T[*];");
     public static final NativeFunctionDefinition UNION__T_MANY__T_MANY = signature("native function meta::pure::functions::collection::union<T>(set1:T[*], set2:T[*]):T[*];");
+    // legend-engine's metaExtension.pure:850, a Pure function there ($any->type().name->toOne()); a native here, as
+    // elementToPath is: lite has no type() to write it with
+    public static final NativeFunctionDefinition TYPE_NAME__ANY_1 = signature("native function meta::pure::functions::meta::typeName(any:meta::pure::metamodel::type::Any[1]):meta::pure::metamodel::type::String[1];");
     public static final NativeFunctionDefinition WHEN_SUB_TYPE__ANY_1__T_1 = signature("native function meta::pure::functions::lang::whenSubType<T>(source:meta::pure::metamodel::type::Any[1], object:T[1]):T[0..1];");
     public static final NativeFunctionDefinition WHEN_SUB_TYPE__ANY_01__T_1 = signature("native function meta::pure::functions::lang::whenSubType<T>(source:meta::pure::metamodel::type::Any[0..1], object:T[1]):T[0..1];");
     public static final NativeFunctionDefinition WHEN_SUB_TYPE__ANY_MANY__T_1 = signature("native function meta::pure::functions::lang::whenSubType<T>(source:meta::pure::metamodel::type::Any[*], object:T[1]):T[*];");
@@ -3676,6 +3679,7 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_META_GENERIC_TYPE = com.legend.model.FunctionId.ofAll(GENERIC_TYPE__ANY_MANY);
     public static final List<com.legend.model.FunctionId> AT_META_ID = com.legend.model.FunctionId.ofAll(ID__ANY_1);
     public static final List<com.legend.model.FunctionId> AT_META_INSTANCE_OF = com.legend.model.FunctionId.ofAll(INSTANCE_OF__ANY_1__TYPE_1);
+    public static final List<com.legend.model.FunctionId> AT_META_TYPE_NAME = com.legend.model.FunctionId.ofAll(TYPE_NAME__ANY_1);
     public static final List<com.legend.model.FunctionId> AT_META_STEREOTYPE = com.legend.model.FunctionId.ofAll(STEREOTYPE__PROFILE_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_META_TYPE = com.legend.model.FunctionId.ofAll(TYPE__ANY_1);
     public static final List<com.legend.model.FunctionId> AT_MULTIPLICITY_TO_ONE = com.legend.model.FunctionId.ofAll(TO_ONE__T_MANY, TO_ONE__T_MANY__STRING_1);

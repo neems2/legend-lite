@@ -1,0 +1,79 @@
+The name of the class of an object that a JSON record holds, by "typeName": the lowest class under the property's
+own that the record says it is of by "@type" (by its path or its name, as a class is read anywhere), else the
+property's own class (none said, its own, or one the model has not: address of order 3 and 4, pay of order 4). In a
+column, in a filter, of each object of a list inside "->map(p|...)", and of a class with none under it (noSubclass).
+Pure names the object's class; legend-engine's SQL writes the record's "@type" as it stands, and nothing where there
+is none. Refused, by name: of one item of a list taken by its place (ofAnItem), of a row of a table (ofARow) and of a
+plain value (ofAValue).
+
+@@seed T
+O|1|{"id":"c1","address":{"@type":"BillingAddress","name":"A1","bill":"B1"},"details":{"pay":{"@type":"CashOnDeliveryPayment","pid":"P1","due":200}},"products":[{"@type":"ElectronicsProduct","pid":1,"brand":"B1"},{"@type":"SportsProduct","pid":2,"sport":"S1"}]}
+O|2|{"id":"c2","address":{"@type":"s::ShippingAddress","name":"A2","ship":"S2"},"details":{"pay":{"@type":"s::PrepaidPayment","pid":"P2","paid":150}},"products":[{"@type":"SportsProduct","pid":2,"sport":"S1"}]}
+O|3|{"id":"c3","address":{"name":"A3"},"details":{"pay":{"@type":"WalletPrepaidPayment","pid":"P3","paid":180,"wallet":20}}}
+O|4|{"id":"c4","address":{"@type":"Address","name":"A4"},"details":{"pay":{"@type":"Unknown","pid":"P4"}},"products":[{"pid":9}]}
+@@model T
+###Pure
+Class s::Order { id: Integer[1]; customer: s::Customer[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; details: s::Details[1]; products: s::Product[*]; }
+Class s::Details { pay: s::Payment[1]; }
+Class s::Address { name: String[1]; }
+Class s::BillingAddress extends s::Address { bill: String[1]; }
+Class s::ShippingAddress extends s::Address { ship: String[1]; }
+Class s::Payment { pid: String[1]; }
+Class s::CashOnDeliveryPayment extends s::Payment { due: Integer[1]; }
+Class s::PrepaidPayment extends s::Payment { paid: Integer[1]; }
+Class s::WalletPrepaidPayment extends s::PrepaidPayment { wallet: Integer[1]; }
+Class s::Product { pid: Integer[1]; }
+Class s::ElectronicsProduct extends s::Product { brand: String[1]; }
+Class s::SportsProduct extends s::Product { sport: String[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, CUSTOMER SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, customer: Binding s::Json : [t::DB]O.CUSTOMER }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q T name t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->typeName(), x|$x.customer.details.pay->typeName()],['k','a','p'])
+@@a
+[1, BillingAddress, CashOnDeliveryPayment]
+[2, ShippingAddress, PrepaidPayment]
+[3, Address, WalletPrepaidPayment]
+[4, Address, Payment]
+@@q T inFilter t::RT
+s::Order.all()->filter(x|$x.customer.details.pay->typeName() == 'CashOnDeliveryPayment')->project([x|$x.id, x|$x.customer.address->typeName()],['k','a'])
+@@a
+[1, BillingAddress]
+@@q T inMap t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.products->map(p|$p->typeName())],['k','a'])
+@@a
+[1, ElectronicsProduct]
+[1, SportsProduct]
+[2, SportsProduct]
+[3, null]
+[4, Product]
+@@q T noSubclass t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.details->typeName()],['k','a'])
+@@a
+[1, Details]
+[2, Details]
+[3, Details]
+[4, Details]
+@@q T ofAnItem t::RT
+s::Order.all()->filter(x|$x.id == 1)->project([x|$x.id, x|$x.customer.products->at(0)->typeName()],['k','a'])
+@@a
+!! NotImplementedException: the item at place 0 of a list of 's::Product' that a record holds is read for a plain value, its own or one of what it holds: any other use of it is not supported yet
+@@q T ofARow t::RT
+s::Order.all()->project([x|$x.id, x|$x->typeName()],['k','a'])
+@@a
+!! NotImplementedException: object-space use of the instance variable '$x' other than property access is not supported yet
+@@q T ofAValue t::RT
+s::Order.all()->project([x|$x.id, x|$x.id->typeName()],['k','a'])
+@@a
+!! NotImplementedException: typeName is answered of an object that a JSON record holds: of INTEGER it is not supported yet
