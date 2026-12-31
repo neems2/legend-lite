@@ -539,12 +539,13 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   the value's list is joined to the item's rows as a list of its own. Objects made for each value of a list written
   in place (`[1, 2]->map(i|^O(m = $i))`) are worked out on the list where it is, as on `main`: a question about them
   is right, and read as a column they come as one list in a cell, as a list written in a column does on `main`.
-- **How many values a list has, where each value is a question about the row's own list:**
-  `$s.orders->map(o|$s.orders->size())->size()`, and `$t.l.m->size()` where `l: $src.orders->map(x|^O(m =
-  $src.orders.qty->sum()))`. The count's argument is a query that reads only the rows around. DuckDB and H2 count
-  the list's rows and are right. SQLite takes the count as the outer query's and answers one row for the whole table,
-  with no error, on `main` too. `sum`, `max` and `joinStrings` of the same values are right everywhere: their values
-  are a column of the list's rows first. The count is right the same way, once it is written so.
+- **A `sum` or a joined text of values that read only the row around their list, in a grouped query's filter, in a
+  key or inside another aggregate** (`groupBy([t|$t.k], [agg(t|$t.orders->map(x|$t.id)->sum(), y|$y->sum())])`, and
+  the same through a made object whose value is one of its owner's): the inner aggregate's argument reads only the
+  rows around, so DuckDB and SQLite take it for the outer query's and refuse the statement themselves; H2 answers.
+  On `main` too. The cure is to write such a value where its item's row is, so that every aggregate reads its own
+  rows; it belongs with `map` over a list keeping its item (below), on `main`. How many such values there are is
+  answered: a count of values that are each exactly one value is a count of the list's rows, on every database.
 - **A derived property that reads nothing of its object** (`kon() {'c'}: String[1]`), read through an object that
   may not be there: `$t.firm.kon` is `c` for a row with no firm, as a column and in a filter; fetched it is right. On
   `main` too. The step that puts a derived property's body in the call's place does not say where there is an object.
@@ -673,9 +674,7 @@ The step's own list is in the plan ("Step 5"). Found with its first piece:
   alone: **waits for the user's word** to cover these, or they are to be refused. Found by the first piece's review.
 - **A source's keys, in a checked fetch of a record read as a subclass,** are written the record's own class's first
   and the subclass's after (`{"zip":"2","street":"High St"}`), where legend-engine writes them by name
-  (`{"street":"High St","zip":"2"}`). The same object; a comparison of JSON does not see it. Over tables where no
-  row says which class it is, the subclass's values are the object's own and come before the objects it holds; where
-  the rows say it, they come after.
+  (`{"street":"High St","zip":"2"}`). The same object; a comparison of JSON does not see it.
 - **An object that a subclass holds, read in a mapping's line** (`$src->cast(@Sub).lead.name`, or a `match` arm's
   `$s.lead.name`) fails, checked or not, as `property 'lead' of class 's::Sub' is not mapped in mapping …`: a JSON
   record gives a subclass's values and not yet its objects. It is lite's gap and reads as a fault of the mapping: to
@@ -685,16 +684,13 @@ The step's own list is in the plan ("Step 5"). Found with its first piece:
 - **A checked fetch of a record read as a class and as one under it** shows every value read, where legend-engine
   shows what was read as one of the two classes, the first by their names (register row
   `checked-source-of-nested-classes`: **waits for the user's word**).
-- **A checked fetch's source over tables follows lite's rule too,** and legend-engine was not asked there: the third
-  review's run of it lacked the model chain connection such a mapping needs. To be asked of it, with the row.
-- **A query's own `->subType(@Sub){…}` over rows that do not say their class** (an inheritance with one mapped table,
-  a class and a subclass mapped over one table) stays refused by name, as on `main`, though a mapping's cast reads the
-  subclass there and a checked source shows it: a tree's node asks which rows are of the class, and none says.
+- **Over tables a checked source shows the declared class's values,** as on `main`, and nothing of a subclass the
+  mapping read the row as. What legend-engine shows there has to be asked before anything is built: the third
+  review's run of it lacked the model chain connection such a mapping needs. A declared class's value that only a
+  `match` arm reads is shown there, where `main` leaves it out: to be asked with it.
 - **A checked fetch of a JSON record read as two classes that one class is under both of** is refused by name: which
   of the two nodes such a record shows is not asked of legend-engine yet. No test of legend-engine's has it. Over
-  tables, where `main` answers such a fetch, a row of a class under both shows what was read as either: the class has
-  a node of its own (`SourceTrees.asked`), and the fetch is refused by name only where a row may be of such a class
-  and no node says all it shows.
+  tables the fetch answers as on `main`.
 - **Four of legend-engine's checked tests cannot be judged** (`rootLevel::sourceRoot::*_Checked`, `*_checked`): their
   expected answer is not JSON (a comma or a quote missing in legend-engine's test). Lite answers their questions as
   legend-engine's own runner does (`model-to-model/step-5/answers-checked.txt`).

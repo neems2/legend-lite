@@ -4,7 +4,8 @@ inside a question about it and a list written in place inside one; every other l
 owner's list as it is, through a filter, a function, a longer path or a map, and a written list as a value). Objects
 made of plain values in one list, a record's or a written one, are worked out on the list where it is. A question
 about a list of plain values that a made object holds from a JSON record answers (its size, its joined text, a filter
-on it).
+on it). How many values a made object's list holds, where each is a question about the owner's list, is how many rows
+there are (c8, and of a query's own list p1 to p3, s1c): a count of values that are each exactly one counts the rows.
 @@seed NqT
 PE|1|Ann|Lee|30|Acme
 PE|2|Bob|Ray|null|null
@@ -334,6 +335,34 @@ ask::S.all()->filter(t|[1,2]->map(x|$x*$t.id)->max() > 3)->project([t|$t.id],['k
 ask::S.all()->project([t|$t.id, t|$t.orders->map(x|$t.first)->joinStrings(',')],['k','v'])
 @@a
 !! NotImplementedException: a question about the values of a list that read the row the list is of and nothing of the list's own is not supported yet
+@@q NqT s1c ask::RT
+ask::T.all()->groupBy([t|$t.lo.m->size()],[agg(t|$t.k, y|$y->count())],['l','v'])
+@@a
+[0, 1]
+[1, 1]
+[2, 1]
+@@q NqT c8 ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l4.all->size()],['k','v'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@q NqT p1 ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@q NqT p2 ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->size())->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q NqT p3 ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size(), s|$s.orders->map(o|$s.orders->size())->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
 @@model NqJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
@@ -486,7 +515,9 @@ ask::T.all()->project([t|$t.k,t|$t.l4.all->joinStrings(';')],['k','v'])
 @@q NqJ c8 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l4.all->size()],['k','v'])
 @@a
-!! NotImplementedException: a question about the values of a list that read the row the list is of and nothing of the list's own is not supported yet
+[1, 2]
+[2, 0]
+[3, 1]
 @@q NqJ c9 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l7.item,t|$t.l7.m],['k','i','v'])
 @@a
@@ -764,3 +795,26 @@ ask::S.all()->project([t|$t.id, t|$t.tags->map(x|$t.first)->joinStrings(',')],['
 [1, Ann,Ann]
 [2, ]
 [3, Cy]
+@@q NqJ s1c ask::RT
+ask::T.all()->groupBy([t|$t.lo.m->size()],[agg(t|$t.k, y|$y->count())],['l','v'])
+@@a
+[0, 1]
+[1, 1]
+[2, 1]
+@@q NqJ p1 ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+@@q NqJ p2 ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->size())->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q NqJ p3 ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size(), s|$s.orders->map(o|$s.orders->size())->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+
