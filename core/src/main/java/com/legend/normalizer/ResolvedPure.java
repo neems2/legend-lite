@@ -128,8 +128,10 @@ record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<Str
             return false;
         }
         ClassDefinition.PropertyDefinition stored = model.knowledge().propertyDef(target, name);
+        AssociationDefinition.AssociationEndDefinition end = stored != null ? null
+                : MissProbe.knownMiss(model.findAssociationEnd(target.qualifiedName(), name));
         com.legend.protocol.Multiplicity declared = stored != null ? stored.multiplicity()
-                : model.findAssociationEnd(target.qualifiedName(), name).map(end -> end.multiplicity()).orElse(null);
+                : end != null ? end.multiplicity() : null;
         return declared != null && com.legend.compiler.element.type.Multiplicity.from(declared).isMany();
     }
 
@@ -140,9 +142,9 @@ record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<Str
      */
     private static Explosion explosion(ClassMapping.Pure.PropertyBinding pb, String key, String source,
             @Nullable ClassDefinition target, @Nullable EnumerationMapping decode, ModelBuilder model) {
-        ClassDefinition.PropertyDefinition held = model.knowledge().propertyDef(target, key);
-        boolean one = held != null && com.legend.compiler.element.type.Multiplicity.Bounded.ONE.equals(
-                com.legend.compiler.element.type.Multiplicity.from(held.multiplicity()));
+        ClassDefinition.PropertyDefinition given = model.knowledge().propertyDef(target, key);
+        boolean one = given != null && com.legend.compiler.element.type.Multiplicity.Bounded.ONE.equals(
+                com.legend.compiler.element.type.Multiplicity.from(given.multiplicity()));
         String valueClass = decode != null ? null : MappingNormalizer.m2mTargetClass(pb, target, model);
         List<String> path = new ArrayList<>();
         ValueSpecification at = pb.expression();
@@ -160,13 +162,16 @@ record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<Str
                     : MissProbe.knownMiss(model.findAssociationEnd(of.qualifiedName(), name));
             if (stored == null && end == null) {
                 gap = "reads '" + name + "', which is no property or association end its class declares";
-            } else if (com.legend.compiler.element.type.Multiplicity.from(stored != null ? stored.multiplicity()
-                    : end.multiplicity()).isMany()) {
+                break;
+            }
+            com.legend.protocol.Multiplicity held = stored != null ? stored.multiplicity()
+                    : java.util.Objects.requireNonNull(end).multiplicity();
+            TypeExpression to = stored != null ? stored.type() : java.util.Objects.requireNonNull(end).targetClass();
+            if (com.legend.compiler.element.type.Multiplicity.from(held).isMany()) {
                 gap = list < 0 ? null : "reads a list of each item of a list";
                 list = i;
             }
-            of = MissProbe.knownMiss(model.knowledge().hierarchyClass(TypeExpression.rawClassName(
-                    stored != null ? stored.type() : java.util.Objects.requireNonNull(end).targetClass())));
+            of = MissProbe.knownMiss(model.knowledge().hierarchyClass(TypeExpression.rawClassName(to)));
         }
         if (gap == null && list < 0) {
             gap = "reads no list";
