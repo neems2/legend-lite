@@ -422,9 +422,11 @@ it is read as columns.
   and that set reads what the object was given; nothing is built, the database works out its values. One function reads
   a line as "for each of some objects, an object made of it" (`SourceQueries.madeIn`), and one branch of the fetch's
   tree builder writes it (`SourceTrees.made`).
-- **Measured:** 116 recorded questions (`worked-answers/mapped-made`: 30 ways, from JSON and from tables, fetched and
-  as columns): `main` refused 102, 13 are refused now, each by name, and no answer `main` gave moved. Four recorded
-  refusals elsewhere turned into right answers. Legend-engine's own tests: 75 to 76, none lost.
+- **Measured:** 184 recorded questions (`worked-answers/mapped-made`: 47 ways, from JSON and from tables, fetched and
+  as columns): `main` refused or failed 143, and 35 are refused now, each by name but the 4 whose mapping does not
+  compile, as in Pure. 14 answers that `main` got wrong with no object made (a value for an object that is not there)
+  are Pure's now; 2 it gave once a row, wrongly, are refused. Four recorded refusals elsewhere turned into right
+  answers. Legend-engine's own tests: 75 to 76, none lost.
 - **Left of it, each tried before it is built:** fetched, an object made only for some rows of a table (from JSON it
   answers); a list of made objects written out; one for each of a list whose values also read the list's owner. A
   checked fetch of a made object waits for the rules (row 7 of the order).
