@@ -338,19 +338,23 @@ final class SourceTrees {
     /** A constraint of an object a set makes. Where it comes to a property its class requires and the set gives no
      *  line, it cannot be worked out: for want of that property ({@code lacks}), on the rows its test has no value
      *  for. Its message is then of no row unless the test can fail too, which is refused where the message reads
-     *  such a property itself. */
+     *  such a property itself. Whether either reads one is what was written while it was read
+     *  ({@link SourceQueries#unlined}), whatever is left of the read. */
     private TypedGraphTree.Rule rule(HeldConstraint check, Mapped of) {
         TypedConstraint con = check.constraint();
         TypedVariable v = one(of);
-        TypedSpec written = rule(con.predicateFqn(), of, v);
-        String lacks = RowReads.lacked(written);
-        TypedSpec test = UnlinedReads.settled(written, lacks != null && sources.namesAValue(con.predicateFqn()),
+        List<TypedSpec> unlined = new ArrayList<>();
+        TypedSpec written = queries.unlined(unlined, () -> rule(con.predicateFqn(), of, v));
+        String lacks = unlined.isEmpty() ? null : RowReads.lacked(unlined.get(0));
+        boolean named = lacks != null && sources.namesAValue(con.predicateFqn());
+        TypedSpec test = UnlinedReads.settled(written, unlined, named,
                 () -> SourceQueries.required(of.set(), Objects.requireNonNull(lacks)));
         TypedVariable told = one(of);
-        TypedSpec message = con.messageFqn().map(f -> rule(f, of, told)).orElse(null);
-        if (message != null && RowReads.lacked(message) instanceof String unlined) {
+        List<TypedSpec> said = new ArrayList<>();
+        TypedSpec message = con.messageFqn().map(f -> queries.unlined(said, () -> rule(f, of, told))).orElse(null);
+        if (!said.isEmpty()) {
             if (test != null) {
-                throw SourceQueries.required(of.set(), unlined);
+                throw SourceQueries.required(of.set(), Objects.requireNonNull(RowReads.lacked(said.get(0))));
             }
             message = null;
         }

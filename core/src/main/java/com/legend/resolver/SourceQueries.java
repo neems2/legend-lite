@@ -192,6 +192,9 @@ final class SourceQueries {
     /** The reads that are the column of the query's own being evaluated: a list that one gives is a row for each of
      *  its values. */
     private final Set<TypedSpec> asRows = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    /** The reads written by a name that says their property has no line ({@link RowReads#lacks}), in the order
+     *  written. */
+    private final List<TypedSpec> unlined = new ArrayList<>();
     /** The dates the query's root class is read at. */
     private final List<TypedSpec> rootDates;
     /** The sets of the union whose one the query is of. */
@@ -342,6 +345,15 @@ final class SourceQueries {
             toAnother.add(read);
         }
         return to;
+    }
+
+    /** What {@code written} writes, and into {@code made} each read written meanwhile by a name that says its
+     *  property has no line ({@link RowReads#lacks}), whether or not what {@code written} writes still holds it. */
+    <T> T unlined(List<TypedSpec> made, java.util.function.Supplier<T> written) {
+        int before = unlined.size();
+        T out = written.get();
+        made.addAll(unlined.subList(before, unlined.size()));
+        return out;
     }
 
     /** What {@code written} writes, where that reads what is {@link #notInTables}; null where it reads none. */
@@ -1549,8 +1561,10 @@ final class SourceQueries {
         }
         if (p.multiplicity() instanceof Multiplicity.Bounded b && b.lower() > 0) {
             if (of.ruled() && !(Type.asClassType(p.type()) instanceof Type.ClassType)) {
-                return new Plain(new TypedPropertyAccess(of.base(), RowReads.lacks(property),
-                        new ExprType(p.type(), p.multiplicity())));
+                TypedSpec read = new TypedPropertyAccess(of.base(), RowReads.lacks(property),
+                        new ExprType(p.type(), p.multiplicity()));
+                unlined.add(read);
+                return new Plain(read);
             }
             throw required(set, property);
         }

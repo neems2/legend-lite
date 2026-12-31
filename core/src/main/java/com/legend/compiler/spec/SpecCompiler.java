@@ -116,6 +116,18 @@ public final class SpecCompiler {
         return ctx;
     }
 
+    /** Whether the body of {@code fn}, as written, gives a value a name by a let, in a lambda of it too: the typed
+     *  body of a lambda has each let's value where its name is read, and no let. A body that is not written as Pure
+     *  is not known to give none. */
+    public boolean bindsALet(TypedFunction fn) {
+        return !(fn.body().orElse(null) instanceof com.legend.model.FunctionBody.Statements written)
+                || written.statements().stream().anyMatch(SpecCompiler::bindsALet);
+    }
+
+    private static boolean bindsALet(ValueSpecification n) {
+        return SourceSubst.letName(n) != null || n.children().stream().anyMatch(SpecCompiler::bindsALet);
+    }
+
     /**
      * The public entry: type-check {@code fn}'s body, demand-driven and memoized
      * &mdash; compiled once per (F-cached) {@link TypedFunction} and cached for the
