@@ -79,7 +79,12 @@ class FallbackLedgerTest {
             // MODEL-TO-MODEL-PLAN.md, step 2a): what a Pure set takes of its source class is found where its lines are
             // resolved. That class, which the model may lack or which may be none (refused by its name where a query
             // reaches the set, so there is nothing to take), is met there (1 -> 2). The package's total goes from 26 to 27
-            Map.entry("ResolvedPure.java", 2),
+            // 2026-12-31, one object for each item of a list (docs/designs/
+            // 2026-12-31-one-object-for-each-item-of-a-list.md): a starred line's path is walked where the set's lines
+            // are resolved, and the class a step leads to is asked for by its name. A step whose value is no class of
+            // the model (a String, a Date) has none: the miss is the answer, and a step after it is refused by its name
+            // ("is no property or association end its class declares") (2 -> 3). The package's total goes up by one
+            Map.entry("ResolvedPure.java", 3),
             // 2026-12-24, a filter through joins reads the table its joins end at: a view's filter refused by the
             // table its joins end at takes no empty answer now (4 -> 3)
             // 2026-12-25, the single walk of a relational set (PR #628): the build's two steps that emitted a

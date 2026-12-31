@@ -929,6 +929,8 @@ public class DuckDb extends AnsiSqlRenderer {
         // a chain of levels laid out again, each value once at its lowest level: two words' identical windows one
         // (SelectLayers, 2026-11-04, #169)
         ps.add(new SelectLayers(java.util.function.UnaryOperator.identity()));
+        // after the merges, which would write the two selects as one again
+        ps.add(new ArrowsInAggregates());
         ps.add(new DecimalPlacesKept());
         ps.add(new KeysWrittenOnce());
         // last of this dialect's passes (StoredReads follows), on the statement root only: a stored Variant

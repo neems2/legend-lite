@@ -5,7 +5,7 @@
 reference functions	12380
 our functions	16885
 our bodies typed	17990
-our bodies FAILED	986
+our bodies FAILED	978
 our sources DROPPED	4
 functions in both	12106
 reference only	274
@@ -553,12 +553,7 @@ meta::pure::mapping::modelToModel::test::alloy::autoMapping::testComplexTypePass
 meta::pure::mapping::modelToModel::test::alloy::autoMapping::testComplexTypePassThroughWithoutAnyOtherProperty__Boolean_1_
 meta::pure::mapping::modelToModel::test::alloy::autoMapping::testMultipleComplexTypePassThrough__Boolean_1_
 meta::pure::mapping::modelToModel::test::alloy::constraints::_C$constraint$0__C_1__Boolean_1_
-meta::pure::mapping::modelToModel::test::alloy::explosion::basicExplosionMapping$class$meta::pure::mapping::modelToModel::test::shared::dest::FirmEmployee__FirmEmployee_MANY_
 meta::pure::mapping::modelToModel::test::alloy::explosion::enumExplosionMapping$class$meta::pure::mapping::modelToModel::test::shared::dest::Trade__Trade_MANY_
-meta::pure::mapping::modelToModel::test::alloy::explosion::explosionWithConstraintMapping$class$meta::pure::mapping::modelToModel::test::alloy::explosion::FirmEmployeeWithConstraint__FirmEmployeeWithConstraint_MANY_
-meta::pure::mapping::modelToModel::test::alloy::explosion::mappingWithSetsUsingAndNotUsingExplosion$class$meta::pure::mapping::modelToModel::test::alloy::explosion::FirmEmployeeWithConstraint__FirmEmployeeWithConstraint_MANY_
-meta::pure::mapping::modelToModel::test::alloy::explosion::mappingWithSetsUsingAndNotUsingExplosion$class$meta::pure::mapping::modelToModel::test::shared::dest::FirmEmployee__FirmEmployee_MANY_
-meta::pure::mapping::modelToModel::test::alloy::explosion::multipleExplosionMapping$class$meta::pure::mapping::modelToModel::test::shared::dest::FirmEmployee__FirmEmployee_MANY_
 meta::pure::mapping::modelToModel::test::alloy::milestoning::model::M2MMappingNestedMilestonedTargetFromMilestonedSource$class$meta::pure::mapping::modelToModel::test::alloy::milestoning::model::T_Owner__T_Owner_MANY_
 meta::pure::mapping::modelToModel::test::alloy::propertyUnion::largePropertyUnionMap$class$meta::pure::mapping::modelToModel::test::alloy::propertyUnion::dest::TargetChild__TargetChild_MANY_
 meta::pure::mapping::modelToModel::test::alloy::propertyUnion::multiLevelUnionMapping$class$meta::pure::mapping::modelToModel::test::alloy::propertyUnion::dest::TargetChild__TargetChild_MANY_
@@ -599,9 +594,6 @@ meta::pure::mapping::modelToModel::test::mft::mapping::filter::filterUnionMappin
 meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterMapping__MFTMappingTest_1_
 meta::pure::mapping::modelToModel::test::mft::mapping::filter::testFilterUnionMapping__MFTMappingTest_1_
 meta::pure::mapping::modelToModel::test::mft::mapping::merge::testMergeMapping__MFTMappingTest_1_
-meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::rowexplosionTestMapping$class$meta::pure::mft::tests::collection::Person__Person_MANY_
-meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::rowexplosionTestUnionMapping$class$meta::pure::mft::tests::collection::Person$set$p1__Person_MANY_
-meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::rowexplosionTestUnionMapping$class$meta::pure::mft::tests::collection::Person$set$p2__Person_MANY_
 meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::rowexplosionTestUnionMapping$class$meta::pure::mft::tests::collection::Person__Person_MANY_
 meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionMapping__MFTMappingTest_1_
 meta::pure::mapping::modelToModel::test::mft::mapping::rowexplosion::testRowExplosionUnionMapping__MFTMappingTest_1_

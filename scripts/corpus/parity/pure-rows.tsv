@@ -714,11 +714,11 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::test
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::unmappedConstraintPropertiesCauseDefects	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::dataQuality::unmappedConstraintPropertiesViaQualifierCauseDefects	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testBasicExplosion	same	refused	a model-to-model explosion (property*)
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testExplosionAtPropertyLevel	same	refused	a model-to-model explosion (property*)
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testExplosionAtPropertyLevelNotUsingAllProperties	same	refused	a model-to-model explosion (property*)
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testExplosionAtPropertyLevelWithNullResult	same	refused	a model-to-model explosion (property*)
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testExplosionAtPropertyLevel	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testExplosionAtPropertyLevelNotUsingAllProperties	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testExplosionAtPropertyLevelWithNullResult	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testExplosionWithEnums	same	refused	a model-to-model explosion (property*)
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testMappingWithExplosionAtPropertyLevel	same	refused	a model-to-model explosion (property*)
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testMappingWithExplosionAtPropertyLevel	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testMappingWithSetsUsingAndNotUsingExplosion	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testMultiplePropertyExplosion	same	refused	a model-to-model explosion (property*)
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::explosion::testTargetConstraintsViolatedWithExplosion	same	refused	a model-to-model explosion (property*)

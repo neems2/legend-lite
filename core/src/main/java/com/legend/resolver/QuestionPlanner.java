@@ -10,7 +10,9 @@ import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Multiplicity;
 import com.legend.compiler.element.type.Type;
+import com.legend.compiler.spec.typed.TypedExtend;
 import com.legend.compiler.spec.typed.TypedFilter;
+import com.legend.compiler.spec.typed.TypedFuncCol;
 import com.legend.compiler.spec.typed.TypedGetAll;
 import com.legend.compiler.spec.typed.TypedGraphFetch;
 import com.legend.compiler.spec.typed.TypedGraphTree;
@@ -328,6 +330,11 @@ final class QuestionPlanner {
                         : onTheRow.apply(q.filled(), context);
             }
             Rows extent = extentOf(hop.from(), hop.leads(), places);
+            if (over instanceof TypedSerialize graph) {
+                Owned owned = withOwnersValues(graph, extent, places);
+                extent = owned.rows();
+                over = owned.graph();
+            }
             ofADocument |= JsonSourceFrame.ofADocument(extent.of().pipeline());
             String id = EXTENT + fresh.getAsInt();
             extents.put(id, extent);
@@ -360,13 +367,66 @@ final class QuestionPlanner {
                 ? Questions.orOfNone(question, Questions.ofNoValues(c, ctx), callees) : question;
     }
 
+    /** A graph over the rows its objects are read of. */
+    private record Owned(TypedSerialize graph, Rows rows) {}
+
+    /** {@code graph} over {@code rows}, each value its objects read of the row the question is asked of made a column
+     *  of the rows: an object's values are then all its own row's. */
+    private static Owned withOwnersValues(TypedSerialize graph, Rows rows, Questions.Places places) {
+        Map<String, ExprType> given = new LinkedHashMap<>();
+        GraphValues values = GraphValues.of(graph);
+        values.with(f -> {
+            Questions.placesRead(f, places.names(), given);
+            return f;
+        });
+        if (given.isEmpty()) {
+            return new Owned(graph, rows);
+        }
+        ClassSource of = rows.of();
+        List<Type.Column> columns = new ArrayList<>(of.rowType().columns());
+        given.forEach((name, info) -> {
+            if (Questions.holdsAQuestion(places.read(name))) {
+                throw new NotImplementedException(CatalogFeature.FUNCTION_OVER_A_LIST, "an object of a list that reads"
+                        + " a question about the list's owner is not supported yet");
+            }
+            columns.add(new Type.Column(name, info.type(), info.multiplicity()));
+        });
+        Type.RelationType rowType = new Type.RelationType(columns);
+        TypedVariable row = new TypedVariable(of.rowVar(), ExprType.one(rowType));
+        List<TypedFuncCol> made = new ArrayList<>();
+        Map<String, TypedSpec> bindings = new LinkedHashMap<>(of.bindings());
+        given.forEach((name, info) -> {
+            made.add(new TypedFuncCol(name, new TypedLambda(List.of(of.rowVar()), List.of(new TypedVariable(name, info)),
+                    ExprType.one(new Type.FunctionType(List.of(new Type.Param(of.rowType(), Multiplicity.Bounded.ONE)),
+                            new Type.Param(info.type(), info.multiplicity())))), null));
+            bindings.put(name, new TypedPropertyAccess(row, name, info));
+        });
+        TypedSpec pipe = new TypedExtend(of.pipeline(), made, new ExprType(Type.relation(rowType),
+                of.pipeline().info().multiplicity()));
+        ClassSource widened = new ClassSource(of.mappingFqn(), of.classFqn(), of.setId(), pipe, of.rowVar(), bindings,
+                rowType, of.over(), of.composedPrefix(), of.castGate(), of.merged(), of.context());
+        GraphValues own = values.with(f -> {
+            TypedVariable object = new TypedVariable(f.parameters().get(0),
+                    ExprType.one(f.functionType().params().get(0).type()));
+            Map<String, TypedSpec> columnsOf = new LinkedHashMap<>();
+            given.forEach((name, info) -> columnsOf.put(name, new TypedPropertyAccess(object, name, info)));
+            return (TypedLambda) Questions.named(f, columnsOf);
+        });
+        return new Owned(own.in(graph), new Rows(widened, rows.dates()));
+    }
+
     /** {@code graph}, of what the row {@code of} holds itself: an object's nodes are the row's own, each read through
      *  the object, and a list of values is the row's. */
     private TypedSpec held(TypedSerialize graph, String of, Map<String, Place> row, StoreResolver.Context context) {
+        Place own = row.get(of);
         if (!(graph.source() instanceof TypedGraphFetch fetch)) {
+            if (own == null) {
+                // the row is not this query's: worked out here, the list would be read off the wrong row
+                throw new NotImplementedException(CatalogFeature.GRAPH_FETCH, "a list of values that an object of a list"
+                        + " holds, and that the record of the list's owner holds itself, is not supported yet");
+            }
             return graph.withChildren(List.of(onTheRow.apply(graph.source(), context)));
         }
-        Place own = row.get(of);
         Place object = at(fetch.source(), row, context);
         if (own == null || object == null || object.row() != own.row()) {
             throw new NotImplementedException(CatalogFeature.GRAPH_FETCH, "a graph child whose objects its owner's own"

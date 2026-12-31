@@ -1,32 +1,31 @@
-An object made in a line of a mapping written in Pure, "^Class(...)", is handed to the set of the property's class
-that maps from its class, and that set reads what the object was given; no object is built, the database works out its
+An object made in a line of a mapping written in Pure, "^Class(...)", is handed to the set of the property's class that
+maps from its class, and that set reads what the object was given; no object is built, the database works out its
 values. Each way is asked of records (J) and of tables (T), fetched (fetch) and as columns (cols). An object of the
 property's own class, its set mapping from that class (New), and of another class that the set maps from
-(NewFromAnother; SetWorksOnIt: the set works on what it was given; Subclass: of a subclass of that class); a value
-left out is no value (NotGiven); values worked out (Computed, Constant, Number) and by a function of the project
-(ByAFunction); an object inside the object (Inside), a source's own object and list held by it (HoldsSource,
-HoldsList) and a list of made objects in it (ListInside); one made only where a condition holds, written either way
-round (ForSome, ForSomeThen), and one of two by a condition (OnBothSides; OnBothSidesNone: legend-engine's own test,
-one side given no value); one for each of a list (Each), where a condition holds (EachForSome); a copy with a value
-changed (Copy); a computed property of the made object's class (SetComputed). A made object of the property's
-class, where that class has no set, is handed on as it was made (NewNoSet, ForSomeNoSet, EachNoSet, CopyNoSet;
-NoSetComputed: its computed property worked out of what it was given). Refused: a made object of a class that no set of the property's
-class maps from (NewNoSetFromIt: the mapping does not compile, as in Pure); and, by name, what lite does not write
-yet: an object made only for some rows of a table, fetched (ForSomeT, ForSomeThenT, ForSomeNoSetT: as columns it
-answers); one for each of a list that also reads the list's owner, fetched (EachOfBoth: as columns it answers); one
-for each of a list of values that are no objects, fetched (EachOfValues: as columns it answers); a list of them
-written out, fetched (WrittenOut); and a checked fetch of a made object (Checked). An object made only where
-a condition holds, or of an object that may not be there, is none on the other rows also where every value read of it
-is fixed: given so (ForSomeConstant, ForSomeElseConstant, ForSomeConstantNoSet, OfAnObjectConstant,
-OfAnObjectForSomeConstant) or by its set's line (ForSomeSetConstant; SetConstant: a source's own object, none made).
-A fixed value of each object of a sorted list is fetched, and as a column refused by name (EachSortedConstant;
-SortedSetConstant: the source's own sorted list). A value of the row itself, given for an object that may not be
-there or for each of a list, is given where there is one and once for each: to a made object, read as a column
-(OfAnObjectOwnersValue, EachOwnersValue; fetched these are refused by name), and with no object made
-(OwnersValueOfAnObject, OwnersValueOfEach, and OwnersValueOfAValue: for a value that may not be there). A question
-about a made list (EachAsked: a sum and a count of what each object reads of its own item) answers; one about values
-that read only the row the list is of is refused by name (EachOwnersValueAsked, OwnersValueOfEachAsked, and
-OwnersValueOfEach fetched over tables): a database works such an aggregate out over the rows around it.
+(NewFromAnother; SetWorksOnIt: the set works on what it was given; Subclass: of a subclass of that class); a value left
+out is no value (NotGiven); values worked out (Computed, Constant, Number) and by a function of the project
+(ByAFunction); an object inside the object (Inside), a source's own object and list held by it (HoldsSource, HoldsList)
+and a list of made objects in it (ListInside); one made only where a condition holds, written either way round (ForSome,
+ForSomeThen), and one of two by a condition (OnBothSides; OnBothSidesNone: legend-engine's own test, one side given no
+value); one for each of a list (Each), where a condition holds (EachForSome); a copy with a value changed (Copy); a
+computed property of the made object's class (SetComputed). A made object of the property's class, where that class has
+no set, is handed on as it was made (NewNoSet, ForSomeNoSet, EachNoSet, CopyNoSet; NoSetComputed: its computed property
+worked out of what it was given). Refused: a made object of a class that no set of the property's class maps from
+(NewNoSetFromIt: the mapping does not compile, as in Pure); and, by name, what lite does not write yet: an object made
+only for some rows of a table, fetched (ForSomeT, ForSomeThenT, ForSomeNoSetT: as columns it answers); one for each of a
+list of values that are no objects, fetched (EachOfValues: as columns it answers); a list of them written out, fetched
+(WrittenOut); and a checked fetch of a made object (Checked). One for each of a list that also reads the list's owner
+answers (EachOfBoth; owner-reads.txt has the ways). An object made only where a condition holds, or of an object that
+may not be there, is none on the other rows also where every value read of it is fixed: given so (ForSomeConstant,
+ForSomeElseConstant, ForSomeConstantNoSet, OfAnObjectConstant, OfAnObjectForSomeConstant) or by its set's line
+(ForSomeSetConstant; SetConstant: a source's own object, none made). A fixed value of each object of a sorted list is
+fetched, and as a column refused by name (EachSortedConstant; SortedSetConstant: the source's own sorted list). A value
+of the row itself, given for an object that may not be there or for each of a list, is given where there is one and once
+for each: to a made object (OfAnObjectOwnersValue, EachOwnersValue), and with no object made (OwnersValueOfAnObject,
+OwnersValueOfEach, and OwnersValueOfAValue: for a value that may not be there). A question about a made list (EachAsked:
+a sum and a count of what each object reads of its own item) answers; one about values that read only the row the list
+is of is refused by name (EachOwnersValueAsked over tables, OwnersValueOfEachAsked, and OwnersValueOfEach fetched over
+tables): a database works such an aggregate out over the rows around it.
 @@model NewJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; age: Integer[0..1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
@@ -750,7 +749,9 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q EachOfBothJ fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{n, q}}}#)->serialize(#{ask::T{k, l{n, q}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"n":"Ann:pen","q":3},{"n":"Ann:ink","q":2}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"n":"Cy:cup","q":33}]}]
 @@q EachOfBothJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.l.n, t|$t.l.q], ['k', 'l_n', 'l_q'])
 @@a
@@ -791,7 +792,9 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q EachOfBothT fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{n, q}}}#)->serialize(#{ask::T{k, l{n, q}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"n":"Ann:pen","q":3},{"n":"Ann:ink","q":2}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"n":"Cy:cup","q":33}]}]
 @@q EachOfBothT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.l.n, t|$t.l.q], ['k', 'l_n', 'l_q'])
 @@a
@@ -2860,7 +2863,9 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q OfAnObjectOwnersValueJ fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'o' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"o":{"n":"Ann"}}]
+[{"k":2,"o":null}]
+[{"k":3,"o":{"n":"Cy"}}]
 @@q OfAnObjectOwnersValueJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
 @@a
@@ -2900,7 +2905,9 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q OfAnObjectOwnersValueT fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, o{n}}}#)->serialize(#{ask::T{k, o{n}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'o' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"o":{"n":"Ann"}}]
+[{"k":2,"o":null}]
+[{"k":3,"o":{"n":"Cy"}}]
 @@q OfAnObjectOwnersValueT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.o.n], ['k', 'o_n'])
 @@a
@@ -2928,7 +2935,9 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q EachOwnersValueJ fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{n, q}}}#)->serialize(#{ask::T{k, l{n, q}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"n":"Ann","q":2},{"n":"Ann","q":1}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"n":"Cy","q":30}]}]
 @@q EachOwnersValueJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.l.n], ['k', 'l_n'])
 @@a
@@ -2969,7 +2978,9 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q EachOwnersValueT fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{n, q}}}#)->serialize(#{ask::T{k, l{n, q}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"n":"Ann","q":2},{"n":"Ann","q":1}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"n":"Cy","q":30}]}]
 @@q EachOwnersValueT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.l.n], ['k', 'l_n'])
 @@a
@@ -2998,7 +3009,9 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q EachAskedJ fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{q}}}#)->serialize(#{ask::T{k, l{q}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"q":2},{"q":1}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"q":30}]}]
 @@q EachAskedJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.l.q->sum(), t|$t.l.q->size()], ['k', 'total', 'count'])
 @@a
@@ -3038,7 +3051,9 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q EachAskedT fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{q}}}#)->serialize(#{ask::T{k, l{q}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"q":2},{"q":1}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"q":30}]}]
 @@q EachAskedT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.l.q->sum(), t|$t.l.q->size()], ['k', 'total', 'count'])
 @@a
@@ -3066,7 +3081,9 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q EachOwnersValueAskedJ fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{n}}}#)->serialize(#{ask::T{k, l{n}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"n":"Ann"},{"n":"Ann"}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"n":"Cy"}]}]
 @@q EachOwnersValueAskedJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.l.n->joinStrings(',')], ['k', 'names'])
 @@a
@@ -3106,7 +3123,9 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q EachOwnersValueAskedT fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{n}}}#)->serialize(#{ask::T{k, l{n}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"n":"Ann"},{"n":"Ann"}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"n":"Cy"}]}]
 @@q EachOwnersValueAskedT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.l.n->joinStrings(',')], ['k', 'names'])
 @@a
@@ -3395,4 +3414,3 @@ ask::T.all()->project([t|$t.k, t|$t.v], ['k', 'v'])
 [1, Ann]
 [2, null]
 [3, Cy]
-

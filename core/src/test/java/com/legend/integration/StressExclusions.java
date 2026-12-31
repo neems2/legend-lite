@@ -29,9 +29,11 @@ final class StressExclusions {
                     + "with 29-money.pure: the Money measure's mapping and runtime alone.",
             // 2026-12-16, the normalizer on demand: a gap of lite's is no model error, so the model builds; the class
             // is refused when a query needs it, and the file's queries need it
+            // 2026-12-31, a set with starred lines: lite writes the set and reads it at a property of another set;
+            // asked at the root, as the file's queries ask it, it is refused still
             "71-mapping-surface2.pure",
-            "M2M explosion 'part*' (one target instance per source collection element) "
-                    + "is a gap of lite's: the class is refused when a query needs it.",
+            "a set with a starred line, 'part*' (one target object for each item of a list of the source's), asked "
+                    + "at the root is a gap of lite's: the class is refused when a query needs it.",
             // 2026-10-21: the battery's services over 55's mappings and runtimes, generated apart so they leave with
             // it -- the model would otherwise name a mapping and a runtime it has not, which the compiler now refuses
             "94-canonical-services.pure",

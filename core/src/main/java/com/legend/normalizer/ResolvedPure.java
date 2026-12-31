@@ -4,9 +4,15 @@ package com.legend.normalizer;
 
 import com.legend.base.Nullable;
 import com.legend.compiler.ModelBuilder;
+import com.legend.error.CatalogFeature;
+import com.legend.error.UnsupportedMappingException;
 import com.legend.model.ClassDefinition;
 import com.legend.model.ClassMapping;
 import com.legend.model.EnumerationMapping;
+import com.legend.protocol.TypeExpression;
+import com.legend.protocol.spec.AppliedProperty;
+import com.legend.protocol.spec.ValueSpecification;
+import com.legend.protocol.spec.Variable;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -34,17 +40,27 @@ record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<Str
     record Local(ClassMapping.Pure.PropertyBinding written, boolean collides) implements Line {
     }
 
-    /** An explosion, a gap of lite's. */
-    record Explosion(ClassMapping.Pure.PropertyBinding written) implements Line {
+    /**
+     * A starred line: the set has one object for each item of a list of its source's, and the line gives it a value
+     * of the item. {@code key}: the property it is kept under. {@code list}: the properties that lead from the source
+     * to the list. {@code steps}: those that lead from an item to the value. {@code one}: the property holds exactly
+     * one, so the value is given as one whether the item has it or not, as legend-engine gives it. {@code decode}:
+     * the enumeration mapping the value is read through, null where it names none. {@code valueClass}: the
+     * property's class, where its value is an object of a class of the model. {@code gap}: why lite does not expand
+     * the line, null where it does.
+     */
+    record Explosion(ClassMapping.Pure.PropertyBinding written, String key, List<String> list, List<String> steps,
+            boolean one, @Nullable EnumerationMapping decode, @Nullable String valueClass, @Nullable String gap)
+            implements Line {
     }
 
     /**
      * A property's value. {@code key}: the property it is kept under. {@code decode}: the enumeration mapping it is
      * read through, null where it names none. {@code valueClass}: the property's class, where its value is an
-     * object of a class of the model.
+     * object of a class of the model. {@code several}: the property holds more than one.
      */
     record Value(ClassMapping.Pure.PropertyBinding written, String key, @Nullable EnumerationMapping decode,
-            @Nullable String valueClass) implements Line {
+            @Nullable String valueClass, boolean several) implements Line {
     }
 
     /**
@@ -57,6 +73,7 @@ record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<Str
             return new ResolvedPure(null, List.of(), List.of(), List.of());
         }
         ClassDefinition tgt = MissProbe.knownMiss(model.knowledge().hierarchyClass(pcm.className()));
+        ClassDefinition from = MissProbe.knownMiss(model.knowledge().hierarchyClass(pcm.sourceClass()));
         List<Line> lines = new ArrayList<>(pcm.propertyBindings().size());
         Set<String> mapped = new HashSet<>();
         List<String> again = new ArrayList<>(0);
@@ -94,14 +111,92 @@ record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<Str
                 again.add(key);
             }
             if (pb.explode()) {
-                lines.add(new Explosion(pb));
+                lines.add(explosion(pb, key, from, tgt, em, model));
                 continue;
             }
             // a class-typed property whose class no set maps is no name to decide: the value passes through as
             // written, and the typer checks its type against the property's where the set's function is typed
-            lines.add(new Value(pb, key, em, em != null ? null : MappingNormalizer.m2mTargetClass(pb, tgt, model)));
+            lines.add(new Value(pb, key, em, em != null ? null : MappingNormalizer.m2mTargetClass(pb, tgt, model),
+                    several(tgt, key, model)));
         }
-        return new ResolvedPure(tgt, lines, again, taken(pcm.sourceClass(), tgt, mapped, model));
+        return new ResolvedPure(tgt, lines, again, taken(from, tgt, mapped, model));
+    }
+
+    /** Whether the property {@code name} of {@code target} is known to hold more than one. */
+    private static boolean several(@Nullable ClassDefinition target, String name, ModelBuilder model) {
+        com.legend.protocol.Multiplicity declared = model.knowledge().propertyHolds(target, name);
+        return declared != null && com.legend.compiler.element.type.Multiplicity.from(declared).isMany();
+    }
+
+    /**
+     * The starred line {@code pb} of a set from {@code source}, kept under {@code key}: a path of properties from the
+     * source that comes to a list at one step. Legend-engine works a starred line out with every value that is not
+     * there kept as nothing in its place, which a path through one list is and no other expression is known to be.
+     */
+    private static Explosion explosion(ClassMapping.Pure.PropertyBinding pb, String key,
+            @Nullable ClassDefinition source, @Nullable ClassDefinition target, @Nullable EnumerationMapping decode,
+            ModelBuilder model) {
+        ClassDefinition.PropertyDefinition given = model.knowledge().propertyDef(target, key);
+        boolean one = given != null && com.legend.compiler.element.type.Multiplicity.Bounded.ONE.equals(
+                com.legend.compiler.element.type.Multiplicity.from(given.multiplicity()));
+        String valueClass = decode != null ? null : MappingNormalizer.m2mTargetClass(pb, target, model);
+        List<String> path = new ArrayList<>();
+        ValueSpecification at = pb.expression();
+        while (at instanceof AppliedProperty read) {
+            path.add(0, read.property());
+            at = read.receiver();
+        }
+        String gap = at instanceof Variable src && "src".equals(src.name()) ? null : "is no path of properties from $src";
+        int list = -1;
+        ClassDefinition of = source;
+        for (int i = 0; gap == null && i < path.size(); i++) {
+            String name = path.get(i);
+            com.legend.protocol.Multiplicity held = model.knowledge().propertyHolds(of, name);
+            TypeExpression to = model.knowledge().propertyType(of, name);
+            if (held == null || to == null) {
+                gap = "reads '" + name + "', which is no property or association end its class declares";
+                break;
+            }
+            if (com.legend.compiler.element.type.Multiplicity.from(held).isMany()) {
+                gap = list < 0 ? null : "reads a list of each item of a list";
+                list = i;
+            }
+            of = MissProbe.knownMiss(model.knowledge().hierarchyClass(TypeExpression.rawClassName(to)));
+        }
+        if (gap == null && list < 0) {
+            gap = "reads no list";
+        }
+        return gap != null ? new Explosion(pb, key, List.of(), List.of(), one, decode, valueClass, gap)
+                : new Explosion(pb, key, List.copyOf(path.subList(0, list + 1)),
+                        List.copyOf(path.subList(list + 1, path.size())), one, decode, valueClass, null);
+    }
+
+    /** Whether {@code set} has a starred line: as it is written, so of a set of any mapping. */
+    static boolean starred(ClassMapping.Pure set) {
+        return set.propertyBindings().stream().anyMatch(line -> !line.local() && line.explode());
+    }
+
+    /**
+     * The list its starred lines each read a value of an item of: the properties that lead to it from the source. Null
+     * where it has no starred line. A set whose starred lines lite does not expand is refused here, by name.
+     */
+    @Nullable List<String> items(String setClass, String mapping) {
+        List<String> list = null;
+        for (Line line : lines) {
+            if (!(line instanceof Explosion starred)) {
+                continue;
+            }
+            String gap = starred.gap() != null ? starred.gap() : list != null && !list.equals(starred.list())
+                    ? "reads another list than the starred lines before it" : null;
+            if (gap != null) {
+                throw new UnsupportedMappingException(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "the starred line '"
+                        + starred.written().propertyName() + "*' of '" + setClass + "' in mapping '" + mapping + "' "
+                        + gap + ": lite makes one object for each item of one list of the source's, of which every"
+                        + " starred line reads a value, and no other yet");
+            }
+            list = starred.list();
+        }
+        return list;
     }
 
     /**
@@ -110,9 +205,8 @@ record ResolvedPure(@Nullable ClassDefinition target, List<Line> lines, List<Str
      * name for, which can hold its values. As legend-engine (noMappingPassThruSourceProperty) and Pure's own executor
      * have it.
      */
-    private static List<String> taken(String source, @Nullable ClassDefinition target, Set<String> given,
-            ModelBuilder model) {
-        ClassDefinition from = MissProbe.knownMiss(model.knowledge().hierarchyClass(source));
+    private static List<String> taken(@Nullable ClassDefinition from, @Nullable ClassDefinition target,
+            Set<String> given, ModelBuilder model) {
         if (from == null || target == null) {
             return List.of();
         }
