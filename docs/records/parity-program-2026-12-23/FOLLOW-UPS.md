@@ -301,7 +301,7 @@ it says otherwise. `x` is an order with lists of objects (`firms`, each with a `
 - The first of a list of a source's objects, in a line (`$src.orders->filter(o|…)->first()`): a value that each object has is answered
   (2026-12-29), and a fetch of the object. A `toOne()` around the first changes nothing of it (2026-12-30). Refused in a column or a
   filter, the reader of rows having no cut over a list that a row leads to: a `map` or a `filter` of the first, a property an object
-  may lack, an object the first holds, and `at(n)`.
+  may lack, and an object the first holds. (`at(n)` of a JSON source's list answers since step 2d's third piece.)
   Over tables the first is any one, their rows having no order. In a query's own code over tables, `first()` of such a list is still
   passed over (difference 46, the parity program's). Two of the refused shapes had an answer before the fix (the review of pull
   request 760, 2026-12-30): a fetch of `$src.orders->first()->filter(o|…).item` as a list, which was right, and a property the
@@ -364,7 +364,8 @@ it says otherwise. `x` is an order with lists of objects (`firms`, each with a `
 - `at(n)` of a list of a document's values (`$x.doc.tags->at(0)`), answered since step 2d's first piece: past the end of a list that
   has values it raises Pure's error on every database; of an empty list, or with no document, DuckDB answers no value where Pure and
   SQLite raise. The check compares the place with the list's length, and DuckDB's length of no list is no value (`Scalars`, the rule of
-  `at`). Out of the worked answers until it is settled, with step 2d's "one item by its place".
+  `at`). Out of the worked answers until it is settled. An item of a list of objects is read otherwise since step 2d's third piece
+  (its list is always a list, empty where the record has none), and raises on every database.
 - One of legend-engine's JSON column tests, right in its rows and "wrong" in the list of its tests (`pure-rows.tsv`,
   `simple::testIfElseLogicOnEnumProperties`, and since step 2d's second piece its twin over a relation function, refused
   before): a result of one column whose row has no value is a blank line of the text, and the
@@ -511,6 +512,33 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   on `main` too; from JSON it answers, and as columns from both.
 - **A checked fetch of a made object:** its rules, with the rules' own piece.
 
+### What is left of a JSON column's lists and their items (step 2d's third piece)
+
+Built: a list that a class under a held object's own adds; one item of a list of objects by its place (`at(k)`), a
+plain value of it and of what it holds, an item of a list that the item holds in turn. What is left:
+
+- **Past the end of a list, and a `match` that no arm takes.** Pure raises, and so does lite, where the value is
+  read. Legend-engine's SQL for a JSON column answers nothing there, and sixteen of its tests expect that (ten for an
+  item past the end, six for a match). Whether its `engine` edition keeps that answer is the user's to rule, with a
+  design: the edition is read where code is typed, and what is a JSON column is known where a mapping is resolved.
+- **An item of a list read of each object of another list** (`addresses->subType(@AWL).lines->at(0).lineno`, two of
+  legend-engine's tests): refused by name. To Pure the lines of every address are one list, and the item is one of
+  it; legend-engine's SQL takes one item an address. The fix is a holder that names a way of steps and a place in the
+  list they flatten to.
+- **A list that a picked item holds, read whole** (`addresses->at(0).lines.lineno`, `->size()`, `->first()`), a list
+  of plain values of an item, and `typeName()` of an item: refused by name. Whether a value of the item is there
+  (`isEmpty`, `isNotEmpty`, `size` of one value) answers.
+- **An item under an item is not lean.** `addresses->at(0)->subType(@AWL).lines->at(1).lineno` writes the outer
+  item's read once for each use of it (`at` reads its list twice, a list's values are read three times, and the
+  inner item nests them). One item writes a column's name and no more. The cure is a column of the frame for the
+  item, read once.
+- **`first()` of a held list** could be the same step as `at(0)` with nothing past the end; it is answered today by
+  the reader of a filtered list's first.
+- **In a line of a mapping written in Pure** over a JSON source, an item answers the same way
+  (`$src.staff->at(0).first`, `$src.staff->at(1).pets->at(0).name`), and raises past the end as Pure's `at` does.
+  What legend-engine's reader answers past the end is not asked of it yet.
+- **H2** writes no list of a JSON column yet: every question of this piece is its known limit (`lanes/h2.txt`).
+
 ### What is left of subtypes (step 5)
 
 The step's own list is in the plan ("Step 5"). Found with its first piece:
@@ -540,7 +568,12 @@ The step's own list is in the plan ("Step 5"). Found with its first piece:
 - **The class asked of an object held in a property, or of one handed to a function:**
   `$src.lead->instanceOf(Sub)`, `f($src.lead)` whose body matches. Refused by name. A list kept by its class
   (`$src.staff->filter(x|$x->instanceOf(Sub))`) and one such object handed to the subclass's set answer.
-- **A `match` over a list, and `typeName()`:** refused by name.
+- **A `match` over a list:** refused by name.
+- **`typeName()`** names the class an object is read as, of an object that a JSON record holds (a JSON column's, or a
+  record that a mapping written in Pure reads). Refused by name: of one item of a list taken by its place, of a row
+  of a table, and of a source object that tables with an inheritance map
+  (`object-space use of the instance variable … other than property access`). On a JSON column legend-engine's SQL
+  writes the record's `"@type"` as it stands: the pending row `json-column-type-name`, on which four of its tests ride.
 - **H2:** a list of a record's objects kept by their class is the known limit of its JSON lists
   (`lanes/h2.txt`).
 
