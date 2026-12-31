@@ -80,8 +80,6 @@ is legend-engine's answer. Recorded: `worked-answers/starred-lines.txt`, 50 ques
 - such a set with a `~filter`, or in a union;
 - the made objects of a list of plain values (`$src.orders.item->map(i | ^Line(item = $i))`), fetched. The
   `^Class` commit that waits (pull request #777) wrote the bare values there, wrongly; it refuses by name now;
-- of tables only: the made objects fetched with a value of the owner and none of the item (a database takes such an
-  aggregate as the outer query's; from JSON it answers);
 - such objects read through a second mapping (the source class is itself mapped in Pure), fetched; as columns they
   answer;
 - a value of the owner that is a question (`n: $src.orders->size()`, and a choice made on one,
@@ -90,13 +88,9 @@ is legend-engine's answer. Recorded: `worked-answers/starred-lines.txt`, 50 ques
   same of an object made of one object, `$src.firm->map(x | ^L(a = $src.tags))`), fetched from JSON, where the
   owner's own record holds the list: it has no rows of its own to be asked of, and read where it stands it was read
   off the item's record, a wrong answer. Over tables it answers, and so does such a list of an object of the owner's
-  (`$src.firm.tags`), but where a filter on it reads the item, which is refused. As columns it is refused by name on
-  every source: it is a list read under another list with no value of that list's own;
-- an object made inside an object of a list (`m: $src.firm->map(f | ^X(...))` in each made object, a made list
-  inside the list) that is made of the owner or of what the owner holds, or reads a value of the owner, fetched: from
-  JSON it reached the database as a statement it refuses. One made of the item or of what the item holds, reading
-  nothing of the owner, answers; so does one written straight into the object's own values (`x: ^X(a = $o.tags, b =
-  $src.first)`), which has no rows of its own;
+  (`$src.firm.tags`). As columns it answers; from JSON an ordered question about it (`joinStrings`) comes out
+  reversed, as the same list read under another does on `main` with no mapping
+  (`$s.orders->map(o | $s.tags)->joinStrings(',')`);
 - a value that reads the owner and is neither of the two above (a question about the owner's list that reads the
   item too, `n: $src.tags->filter(t | $t != $o.item)->size()`), fetched: it was answered wrongly over tables. As
   columns it answers;
@@ -112,6 +106,19 @@ what the list's objects read of the owner (the walker of reads, above); an inter
 (the item is named afresh where the set's function is put in a line); an item's absent value read through an
 enumeration mapping raising, where legend-engine keeps nothing (the starred value is read through the same function
 as any line's).
+
+**A second look failed it on what a made object holds inside it.** An object made inside an object of the list, made
+of the owner or reading one of the owner's values (`m: $src.firm->map(f | ^X(b = $f.name + $o.item))`), reached DuckDB
+from JSON as a statement it refused; over tables SQLite gave a list of the owner's (`a: $src.tags`) wrongly, one row
+for the whole table; and the made objects fetched with a value of the owner and none of the item were refused over
+tables. One cause: which query a database takes an aggregate for. The lowering makes each aggregate its select's own
+(`OwnAggregates`, pull request #777), and DuckDB's dialect writes a select's values first where an aggregate holds a
+JSON member read of its own rows beside a column of a row around (`ArrowsInAggregates`: DuckDB tries `->` as a
+lambda's arrow first, and takes such an aggregate for the query around). They answer now, the same on DuckDB and
+SQLite, and on H2 as far as its lists go. Recorded: `worked-answers/made-inside-made.txt`, 179 of the questions that
+look asked, each on the three databases. The four left out join two lists of tables end to end
+(`$src.tags->concatenate($src.alt)`): fetched, DuckDB gives the two sides in either order from one run to the next,
+on `main` too and with no made object (the follow-ups).
 
 ## Piece C, not built: the set asked at the root
 

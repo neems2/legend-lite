@@ -1500,7 +1500,7 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q SubStarJ f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, es{item, sub{p}}}}#)->serialize(#{ask::T{k, es{item, sub{p}}}}#)
 @@a
-!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+!! NotImplementedException: property 'sub' of 'ask::E' is not supported: property 'sub' of 'ask::E' holds at most one object, and its line gives it the objects of the set of 'ask::U', which makes one for each item of a list (its starred lines)
 @@q SubStarJ c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.sub.p],['0','1','2'])
 @@a
@@ -1543,7 +1543,7 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q SubStarT f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, es{item, sub{p}}}}#)->serialize(#{ask::T{k, es{item, sub{p}}}}#)
 @@a
-!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+!! NotImplementedException: property 'sub' of 'ask::E' is not supported: property 'sub' of 'ask::E' holds at most one object, and its line gives it the objects of the set of 'ask::U', which makes one for each item of a list (its starred lines)
 @@q SubStarT c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.sub.p],['0','1','2'])
 @@a

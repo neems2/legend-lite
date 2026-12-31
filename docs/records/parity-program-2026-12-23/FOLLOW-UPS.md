@@ -576,7 +576,8 @@ Built, as a trial: an object of a list that reads the list's owner, fetched (`l:
 + ':' + $x.item))`), and a set with starred lines read at a property of another set (`es: $src` beside `*E: Pure {
 ~src S owner: $src.first, item*: $src.orders.item }`), which the normalizer writes as that shape. The design draft:
 `docs/designs/2026-12-31-one-object-for-each-item-of-a-list.md`. Recorded: `worked-answers/owner-reads`,
-`worked-answers/starred-lines` and `worked-answers/owner-reads-more`. Each of these is refused by name:
+`worked-answers/starred-lines`, `worked-answers/owner-reads-more`, `worked-answers/owner-lists-held` and
+`worked-answers/made-inside-made`. Each of these is refused by name:
 
 - **The set asked at the root** (`E.all()->graphFetch(…)`, and as columns), where no line gives it a source object:
   the design's piece C, and seven of legend-engine's tests with the eighteen of its mapping features' "row explosion".
@@ -599,15 +600,16 @@ Built, as a trial: an object of a list that reads the list's owner, fetched (`l:
   item's values). As columns it answers.
 - **A list of plain values of the owner's that each made object holds, fetched from JSON** (`all: $src.tags`), where
   the owner's own record holds the list. Over tables it answers. The way: the list handed in as a column of the
-  list's rows, as one value of the owner is (`QuestionPlanner.withOwnersValues`). As columns it is refused by name
-  on every source, and so is such a list of an object of the owner's where a filter on it reads the item.
-- **An object made inside an object of a list that is made of the owner, of what the owner holds, or reads a value
-  of the owner, fetched** (`m: $src.firm->map(f | ^X(b = $o.item + $f.name))` in each made object; a made list inside
-  the list that reads the owner two steps out). One made of the item's own that reads nothing of the owner answers.
+  list's rows, as one value of the owner is (`QuestionPlanner.withOwnersValues`). As columns from JSON it answers,
+  an ordered question about it in the wrong order: the planner's fault of a list read under another list.
 - **A value that reads the owner and is neither one value of it nor a list the object holds, fetched** (`n:
   $src.tags->filter(t | $t != $o.item)->size()`). As columns it answers.
 - **A line that reads the starred list again, as columns** (`all: $src.orders.item` beside `item*:
   $src.orders.item`): the planner's fault k of section 1, refused for every query. Fetched, it answers.
+- **Two lists of tables joined end to end, fetched** (`a: $src.tags->concatenate($src.alt)`, a plain line or a
+  value of a made object): the statement gathers the two sides with no order between them, and DuckDB answers
+  `["z0","x0","y0"]` on one run and `["x0","y0","z0"]` on the next. On `main` too. Read as a column it is right: that
+  statement numbers the sides and gathers in that order, and the fetched one is to do the same.
 
 ### What is left of a JSON column's lists and their items (step 2d's third piece)
 

@@ -1347,61 +1347,116 @@ WorkedAnswersTest#answers[#4756]	measured 2026-12-31 (a new test): unlined-rules
 WorkedAnswersTest#answers[#4757]	measured 2026-12-31 (a new test): unlined-rules: NATIVEFIRST/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E
 WorkedAnswersTest#answers[#4759]	measured 2026-12-31 (a new test): unlined-rules: NULLAND/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.all
 WorkedAnswersTest#answers[#4760]	measured 2026-12-31 (a new test): unlined-rules: NULLPLAIN/q answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t::E.a
-WorkedAnswersTest#answers[#4717]	measured 2026-12-31 (a new test): owner-reads: BothJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
-WorkedAnswersTest#answers[#4718]	measured 2026-12-31 (a new test): owner-reads: BothJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
-WorkedAnswersTest#answers[#4720]	measured 2026-12-31 (a new test): owner-reads: BothJ/summed answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
-WorkedAnswersTest#answers[#4725]	measured 2026-12-31 (a new test): owner-reads: BothNoSetJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
-WorkedAnswersTest#answers[#4727]	measured 2026-12-31 (a new test): owner-reads: DeepJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
-WorkedAnswersTest#answers[#4729]	measured 2026-12-31 (a new test): owner-reads: DeepOwnerJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
-WorkedAnswersTest#answers[#4731]	measured 2026-12-31 (a new test): owner-reads: DeepItemJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
-WorkedAnswersTest#answers[#4733]	measured 2026-12-31 (a new test): owner-reads: KeptJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
-WorkedAnswersTest#answers[#4735]	measured 2026-12-31 (a new test): owner-reads: ChoiceJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
-WorkedAnswersTest#answers[#4737]	measured 2026-12-31 (a new test): owner-reads: OptionalJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
-WorkedAnswersTest#answers[#4743]	measured 2026-12-31 (a new test): owner-reads: TwoListsJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
-WorkedAnswersTest#answers[#4745]	measured 2026-12-31 (a new test): owner-reads: SortedJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
-WorkedAnswersTest#answers[#4747]	measured 2026-12-31 (a new test): owner-reads: OwnersObjectJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2
-WorkedAnswersTest#answers[#4751]	measured 2026-12-31 (a new test): owner-reads: OwnerOnlyJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
-WorkedAnswersTest#answers[#4753]	measured 2026-12-31 (a new test): owner-reads: HoldsOwnersJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2,
-WorkedAnswersTest#answers[#4755]	measured 2026-12-31 (a new test): owner-reads: InsideEachJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
-WorkedAnswersTest#answers[#4757]	measured 2026-12-31 (a new test): owner-reads: ForSomeJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
-WorkedAnswersTest#answers[#4759]	measured 2026-12-31 (a new test): owner-reads: OwnersTwoJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
-WorkedAnswersTest#answers[#4760]	measured 2026-12-31 (a new test): owner-reads: OwnersTwoT/fetch answers [{"k":1,"l":[{"n":"Ann Lee","q":2},{"n":"Ann Lee","q":1}]}] [{"k":2,"l":[]}] [{"k"
-WorkedAnswersTest#answers[#4761]	measured 2026-12-31 (a new test): owner-reads: SetWorksJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
-WorkedAnswersTest#answers[#4763]	measured 2026-12-31 (a new test): starred-lines: OneJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
-WorkedAnswersTest#answers[#4764]	measured 2026-12-31 (a new test): starred-lines: OneJ/itemOnly answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
-WorkedAnswersTest#answers[#4765]	measured 2026-12-31 (a new test): starred-lines: OneJ/ownerOnly answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
-WorkedAnswersTest#answers[#4766]	measured 2026-12-31 (a new test): starred-lines: OneJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
-WorkedAnswersTest#answers[#4775]	measured 2026-12-31 (a new test): starred-lines: ManyJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
-WorkedAnswersTest#answers[#4776]	measured 2026-12-31 (a new test): starred-lines: ManyJ/some answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
-WorkedAnswersTest#answers[#4777]	measured 2026-12-31 (a new test): starred-lines: ManyJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
-WorkedAnswersTest#answers[#4785]	measured 2026-12-31 (a new test): starred-lines: WorkedJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
-WorkedAnswersTest#answers[#4787]	measured 2026-12-31 (a new test): starred-lines: OwnersObjectJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached 
-WorkedAnswersTest#answers[#4789]	measured 2026-12-31 (a new test): starred-lines: RequiredJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
-WorkedAnswersTest#answers[#4800]	measured 2026-12-31 (a new test): starred-lines: EnumJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
-WorkedAnswersTest#answers[#4802]	measured 2026-12-31 (a new test): starred-lines: ByAnEndJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
-WorkedAnswersTest#answers[#4804]	measured 2026-12-31 (a new test): starred-lines: HoldsOwnersJ/without answers !! DialectCapability: a list's places over a list that is no literal reached
-WorkedAnswersTest#answers[#4817]	measured 2026-12-31 (a new test): owner-reads-more: OwnerListFetchJ/f answers !! DialectCapability: a list's places over a list that is no literal reached
-WorkedAnswersTest#answers[#4818]	measured 2026-12-31 (a new test): owner-reads-more: CheckedJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
-WorkedAnswersTest#answers[#4820]	measured 2026-12-31 (a new test): owner-reads-more: CheckedMadeJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2
-WorkedAnswersTest#answers[#4821]	measured 2026-12-31 (a new test): owner-reads-more: CheckedFilterJ/f answers !! DialectCapability: a list's places over a list that is no literal reached 
-WorkedAnswersTest#answers[#4823]	measured 2026-12-31 (a new test): owner-reads-more: ChainJ/c answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
-WorkedAnswersTest#answers[#4827]	measured 2026-12-31 (a new test): owner-reads-more: ChainMadeJ/c answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
-WorkedAnswersTest#answers[#4828]	measured 2026-12-31 (a new test): owner-reads-more: NameJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
-WorkedAnswersTest#answers[#4829]	measured 2026-12-31 (a new test): owner-reads-more: NameOwnerJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
-WorkedAnswersTest#answers[#4830]	measured 2026-12-31 (a new test): owner-reads-more: EnumAbsentJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2,
-WorkedAnswersTest#answers[#4831]	measured 2026-12-31 (a new test): owner-reads-more: EnumAbsentJ/c answers !! DialectCapability: a list's places over a list that is no literal reached H2,
-WorkedAnswersTest#answers[#4864]	measured 2026-12-31 (a new test): owner-lists-held: PlainSetJ/f answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask
-WorkedAnswersTest#answers[#4865]	measured 2026-12-31 (a new test): owner-lists-held: PlainSetJ/c answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to ask:
-WorkedAnswersTest#answers[#4866]	measured 2026-12-31 (a new test): owner-lists-held: PlainSetJ/j answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without 
-WorkedAnswersTest#answers[#4870]	measured 2026-12-31 (a new test): owner-lists-held: FirmJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
-WorkedAnswersTest#answers[#4876]	measured 2026-12-31 (a new test): owner-lists-held: JoinedJ/f answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a 
-WorkedAnswersTest#answers[#4877]	measured 2026-12-31 (a new test): owner-lists-held: JoinedJ/c answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a 
-WorkedAnswersTest#answers[#4880]	measured 2026-12-31 (a new test): owner-lists-held: FirstJ/f answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T
-WorkedAnswersTest#answers[#4881]	measured 2026-12-31 (a new test): owner-lists-held: FirstJ/c answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T
-WorkedAnswersTest#answers[#4883]	measured 2026-12-31 (a new test): owner-lists-held: FirstT/c answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T
-WorkedAnswersTest#answers[#4884]	measured 2026-12-31 (a new test): owner-lists-held: ItemTagsJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
-WorkedAnswersTest#answers[#4885]	measured 2026-12-31 (a new test): owner-lists-held: ItemTagsJ/c answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
-WorkedAnswersTest#answers[#4886]	measured 2026-12-31 (a new test): owner-lists-held: ItemTagsJ/j answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
-WorkedAnswersTest#answers[#4890]	measured 2026-12-31 (a new test): owner-lists-held: To1ItemJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
-WorkedAnswersTest#answers[#4891]	measured 2026-12-31 (a new test): owner-lists-held: To1ItemJ/c answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
-WorkedAnswersTest#answers[#4910]	measured 2026-12-31 (a new test): owner-lists-held: DeepTagsJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4761]	measured 2026-12-31 (a new test): owner-reads: BothJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+WorkedAnswersTest#answers[#4762]	measured 2026-12-31 (a new test): owner-reads: BothJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
+WorkedAnswersTest#answers[#4764]	measured 2026-12-31 (a new test): owner-reads: BothJ/summed answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+WorkedAnswersTest#answers[#4769]	measured 2026-12-31 (a new test): owner-reads: BothNoSetJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4771]	measured 2026-12-31 (a new test): owner-reads: DeepJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+WorkedAnswersTest#answers[#4773]	measured 2026-12-31 (a new test): owner-reads: DeepOwnerJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4775]	measured 2026-12-31 (a new test): owner-reads: DeepItemJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4777]	measured 2026-12-31 (a new test): owner-reads: KeptJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+WorkedAnswersTest#answers[#4779]	measured 2026-12-31 (a new test): owner-reads: ChoiceJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+WorkedAnswersTest#answers[#4781]	measured 2026-12-31 (a new test): owner-reads: OptionalJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4787]	measured 2026-12-31 (a new test): owner-reads: TwoListsJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4789]	measured 2026-12-31 (a new test): owner-reads: SortedJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+WorkedAnswersTest#answers[#4791]	measured 2026-12-31 (a new test): owner-reads: OwnersObjectJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2
+WorkedAnswersTest#answers[#4795]	measured 2026-12-31 (a new test): owner-reads: OwnerOnlyJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4797]	measured 2026-12-31 (a new test): owner-reads: HoldsOwnersJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+WorkedAnswersTest#answers[#4799]	measured 2026-12-31 (a new test): owner-reads: InsideEachJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+WorkedAnswersTest#answers[#4801]	measured 2026-12-31 (a new test): owner-reads: ForSomeJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+WorkedAnswersTest#answers[#4803]	measured 2026-12-31 (a new test): owner-reads: OwnersTwoJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4804]	measured 2026-12-31 (a new test): owner-reads: OwnersTwoT/fetch answers [{"k":1,"l":[{"n":"Ann Lee","q":2},{"n":"Ann Lee","q":1}]}] [{"k":2,"l":[]}] [{"k"
+WorkedAnswersTest#answers[#4805]	measured 2026-12-31 (a new test): owner-reads: SetWorksJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4807]	measured 2026-12-31 (a new test): starred-lines: OneJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+WorkedAnswersTest#answers[#4808]	measured 2026-12-31 (a new test): starred-lines: OneJ/itemOnly answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4809]	measured 2026-12-31 (a new test): starred-lines: OneJ/ownerOnly answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4810]	measured 2026-12-31 (a new test): starred-lines: OneJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+WorkedAnswersTest#answers[#4819]	measured 2026-12-31 (a new test): starred-lines: ManyJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+WorkedAnswersTest#answers[#4820]	measured 2026-12-31 (a new test): starred-lines: ManyJ/some answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+WorkedAnswersTest#answers[#4821]	measured 2026-12-31 (a new test): starred-lines: ManyJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+WorkedAnswersTest#answers[#4829]	measured 2026-12-31 (a new test): starred-lines: WorkedJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4831]	measured 2026-12-31 (a new test): starred-lines: OwnersObjectJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached 
+WorkedAnswersTest#answers[#4833]	measured 2026-12-31 (a new test): starred-lines: RequiredJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+WorkedAnswersTest#answers[#4844]	measured 2026-12-31 (a new test): starred-lines: EnumJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+WorkedAnswersTest#answers[#4846]	measured 2026-12-31 (a new test): starred-lines: ByAnEndJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4848]	measured 2026-12-31 (a new test): starred-lines: HoldsOwnersJ/without answers !! DialectCapability: a list's places over a list that is no literal reached
+WorkedAnswersTest#answers[#4861]	measured 2026-12-31 (a new test): owner-reads-more: OwnerListFetchJ/f answers !! DialectCapability: a list's places over a list that is no literal reached
+WorkedAnswersTest#answers[#4862]	measured 2026-12-31 (a new test): owner-reads-more: CheckedJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4864]	measured 2026-12-31 (a new test): owner-reads-more: CheckedMadeJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2
+WorkedAnswersTest#answers[#4865]	measured 2026-12-31 (a new test): owner-reads-more: CheckedFilterJ/f answers !! DialectCapability: a list's places over a list that is no literal reached 
+WorkedAnswersTest#answers[#4867]	measured 2026-12-31 (a new test): owner-reads-more: ChainJ/c answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+WorkedAnswersTest#answers[#4871]	measured 2026-12-31 (a new test): owner-reads-more: ChainMadeJ/c answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+WorkedAnswersTest#answers[#4872]	measured 2026-12-31 (a new test): owner-reads-more: NameJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+WorkedAnswersTest#answers[#4873]	measured 2026-12-31 (a new test): owner-reads-more: NameOwnerJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+WorkedAnswersTest#answers[#4874]	measured 2026-12-31 (a new test): owner-reads-more: EnumAbsentJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+WorkedAnswersTest#answers[#4875]	measured 2026-12-31 (a new test): owner-reads-more: EnumAbsentJ/c answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+WorkedAnswersTest#answers[#4908]	measured 2026-12-31 (a new test): owner-lists-held: PlainSetJ/f answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask
+WorkedAnswersTest#answers[#4909]	measured 2026-12-31 (a new test): owner-lists-held: PlainSetJ/c answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to ask:
+WorkedAnswersTest#answers[#4910]	measured 2026-12-31 (a new test): owner-lists-held: PlainSetJ/j answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without 
+WorkedAnswersTest#answers[#4914]	measured 2026-12-31 (a new test): owner-lists-held: FirmJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+WorkedAnswersTest#answers[#4920]	measured 2026-12-31 (a new test): owner-lists-held: JoinedJ/f answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a 
+WorkedAnswersTest#answers[#4921]	measured 2026-12-31 (a new test): owner-lists-held: JoinedJ/c answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a 
+WorkedAnswersTest#answers[#4924]	measured 2026-12-31 (a new test): owner-lists-held: FirstJ/f answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T
+WorkedAnswersTest#answers[#4925]	measured 2026-12-31 (a new test): owner-lists-held: FirstJ/c answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T
+WorkedAnswersTest#answers[#4927]	measured 2026-12-31 (a new test): owner-lists-held: FirstT/c answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T
+WorkedAnswersTest#answers[#4928]	measured 2026-12-31 (a new test): owner-lists-held: ItemTagsJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4929]	measured 2026-12-31 (a new test): owner-lists-held: ItemTagsJ/c answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4930]	measured 2026-12-31 (a new test): owner-lists-held: ItemTagsJ/j answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4934]	measured 2026-12-31 (a new test): owner-lists-held: To1ItemJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4935]	measured 2026-12-31 (a new test): owner-lists-held: To1ItemJ/c answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4954]	measured 2026-12-31 (a new test): owner-lists-held: DeepTagsJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#5042]	measured 2026-12-31 (a new test): made-inside-made: FiltI/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+WorkedAnswersTest#answers[#5043]	measured 2026-12-31 (a new test): made-inside-made: FiltI/k answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+WorkedAnswersTest#answers[#5052]	measured 2026-12-31 (a new test): made-inside-made: OrdFil/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+WorkedAnswersTest#answers[#5053]	measured 2026-12-31 (a new test): made-inside-made: OrdFil/k answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+WorkedAnswersTest#answers[#5054]	measured 2026-12-31 (a new test): made-inside-made: OrdMap/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+WorkedAnswersTest#answers[#5055]	measured 2026-12-31 (a new test): made-inside-made: OrdMap/k answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+WorkedAnswersTest#answers[#5056]	measured 2026-12-31 (a new test): made-inside-made: OrdMapT/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+WorkedAnswersTest#answers[#5057]	measured 2026-12-31 (a new test): made-inside-made: OrdMapT/k answers !! DialectCapability: a list's places over a list that is no literal reached H2, whi
+WorkedAnswersTest#answers[#5068]	measured 2026-12-31 (a new test): made-inside-made: XInI/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+WorkedAnswersTest#answers[#5069]	measured 2026-12-31 (a new test): made-inside-made: XInI/k answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+WorkedAnswersTest#answers[#5070]	measured 2026-12-31 (a new test): made-inside-made: Parts/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+WorkedAnswersTest#answers[#5071]	measured 2026-12-31 (a new test): made-inside-made: Parts/k answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+WorkedAnswersTest#answers[#5076]	measured 2026-12-31 (a new test): made-inside-made: PartsP/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+WorkedAnswersTest#answers[#5077]	measured 2026-12-31 (a new test): made-inside-made: PartsP/k answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+WorkedAnswersTest#answers[#5078]	measured 2026-12-31 (a new test): made-inside-made: Shad/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+WorkedAnswersTest#answers[#5079]	measured 2026-12-31 (a new test): made-inside-made: Shad/k answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+WorkedAnswersTest#answers[#5080]	measured 2026-12-31 (a new test): made-inside-made: FirmO/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+WorkedAnswersTest#answers[#5081]	measured 2026-12-31 (a new test): made-inside-made: FirmO/k answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+WorkedAnswersTest#answers[#5082]	measured 2026-12-31 (a new test): made-inside-made: FirmO2/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+WorkedAnswersTest#answers[#5083]	measured 2026-12-31 (a new test): made-inside-made: FirmO2/k answers !! DialectCapability: a list's places over a list that is no literal reached H2, whic
+WorkedAnswersTest#answers[#5098]	measured 2026-12-31 (a new test): made-inside-made: Lit/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
+WorkedAnswersTest#answers[#5099]	measured 2026-12-31 (a new test): made-inside-made: Lit/k answers !! DialectCapability: a list's places over a list that is no literal reached H2, which w
+WorkedAnswersTest#answers[#5100]	measured 2026-12-31 (a new test): made-inside-made: LitL/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+WorkedAnswersTest#answers[#5101]	measured 2026-12-31 (a new test): made-inside-made: LitL/k answers !! DialectCapability: a list's places over a list that is no literal reached H2, which 
+WorkedAnswersTest#answers[#5102]	measured 2026-12-31 (a new test): made-inside-made: A/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
+WorkedAnswersTest#answers[#5103]	measured 2026-12-31 (a new test): made-inside-made: Ax/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#5104]	measured 2026-12-31 (a new test): made-inside-made: B/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
+WorkedAnswersTest#answers[#5105]	measured 2026-12-31 (a new test): made-inside-made: C/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
+WorkedAnswersTest#answers[#5106]	measured 2026-12-31 (a new test): made-inside-made: D/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
+WorkedAnswersTest#answers[#5107]	measured 2026-12-31 (a new test): made-inside-made: G/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
+WorkedAnswersTest#answers[#5108]	measured 2026-12-31 (a new test): made-inside-made: H/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
+WorkedAnswersTest#answers[#5109]	measured 2026-12-31 (a new test): made-inside-made: I/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
+WorkedAnswersTest#answers[#5110]	measured 2026-12-31 (a new test): made-inside-made: J/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
+WorkedAnswersTest#answers[#5111]	measured 2026-12-31 (a new test): made-inside-made: K/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
+WorkedAnswersTest#answers[#5112]	measured 2026-12-31 (a new test): made-inside-made: P/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
+WorkedAnswersTest#answers[#5113]	measured 2026-12-31 (a new test): made-inside-made: Q/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri
+WorkedAnswersTest#answers[#5114]	measured 2026-12-31 (a new test): made-inside-made: Q1/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#5115]	measured 2026-12-31 (a new test): made-inside-made: Q2/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#5116]	measured 2026-12-31 (a new test): made-inside-made: Q3/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#5117]	measured 2026-12-31 (a new test): made-inside-made: Q4/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#5118]	measured 2026-12-31 (a new test): made-inside-made: Q5/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#5119]	measured 2026-12-31 (a new test): made-inside-made: Q6/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#5120]	measured 2026-12-31 (a new test): made-inside-made: Q7/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#5121]	measured 2026-12-31 (a new test): made-inside-made: Q8/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#5122]	measured 2026-12-31 (a new test): made-inside-made: R1/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#5123]	measured 2026-12-31 (a new test): made-inside-made: R2/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#5124]	measured 2026-12-31 (a new test): made-inside-made: R3/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#5125]	measured 2026-12-31 (a new test): made-inside-made: R4/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#5126]	measured 2026-12-31 (a new test): made-inside-made: R5/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#5127]	measured 2026-12-31 (a new test): made-inside-made: R6/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#5128]	measured 2026-12-31 (a new test): made-inside-made: R7/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#5129]	measured 2026-12-31 (a new test): made-inside-made: R8/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#5134]	measured 2026-12-31 (a new test): made-inside-made: U5/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#5135]	measured 2026-12-31 (a new test): made-inside-made: U6/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr
+WorkedAnswersTest#answers[#5138]	measured 2026-12-31 (a new test): made-inside-made: U9/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wr

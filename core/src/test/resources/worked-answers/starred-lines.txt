@@ -118,7 +118,10 @@ ask::T.all()->graphFetch(#{ask::T{k, es{item}}}#)->serialize(#{ask::T{k, es{item
 @@q OneT ownerOnly ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, es{owner}}}#)->serialize(#{ask::T{k, es{owner}}}#)
 @@a
-!! NotImplementedException: a question about the values of a list that read the row the list is of and nothing of the list's own is not supported yet
+[{"k":1,"es":[{"owner":"Ann"},{"owner":"Ann"}]}]
+[{"k":2,"es":[]}]
+[{"k":3,"es":[{"owner":"Cy"}]}]
+[{"k":4,"es":[{"owner":"Di"}]}]
 @@q OneT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.es.owner, t|$t.es.item], ['k', 'owner', 'item'])
 @@a

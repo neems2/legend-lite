@@ -3123,7 +3123,9 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q EachOwnersValueAskedT fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{n}}}#)->serialize(#{ask::T{k, l{n}}}#)
 @@a
-!! NotImplementedException: a question about the values of a list that read the row the list is of and nothing of the list's own is not supported yet
+[{"k":1,"l":[{"n":"Ann"},{"n":"Ann"}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"n":"Cy"}]}]
 @@q EachOwnersValueAskedT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.l.n->joinStrings(',')], ['k', 'names'])
 @@a
@@ -3412,4 +3414,3 @@ ask::T.all()->project([t|$t.k, t|$t.v], ['k', 'v'])
 [1, Ann]
 [2, null]
 [3, Cy]
-
