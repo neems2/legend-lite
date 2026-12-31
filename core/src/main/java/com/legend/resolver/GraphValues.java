@@ -129,8 +129,7 @@ record GraphValues(List<TypedGraphTree> tree, @Nullable List<TypedGraphTree.Rule
         for (TypedGraphTree.Rule r : rules) {
             TypedLambda predicate = changed.apply(r.predicate());
             TypedLambda message = r.message();
-            out.add(new TypedGraphTree.Rule(r.id(), r.externalId(), r.level(), r.definer(), predicate,
-                    message == null ? null : changed.apply(message)));
+            out.add(r.with(predicate, message == null ? null : changed.apply(message)));
         }
         return out;
     }

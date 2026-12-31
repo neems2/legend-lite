@@ -18,6 +18,7 @@ import com.legend.compiler.spec.typed.TypedGraphFetch;
 import com.legend.compiler.spec.typed.TypedGraphTree;
 import com.legend.compiler.spec.typed.TypedGraphTree.Place;
 import com.legend.compiler.spec.typed.TypedLambda;
+import com.legend.compiler.spec.typed.TypedMissingCell;
 import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedNewInstance;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
@@ -334,28 +335,45 @@ final class SourceTrees {
         return v;
     }
 
+    /** A constraint of an object a set makes. Where it comes to a property its class requires and the set gives no
+     *  line, it cannot be worked out: for want of that property ({@code lacks}), on the rows its test has no value
+     *  for. Its message is then of no row unless the test can fail too, which is refused where the message reads
+     *  such a property itself. */
     private TypedGraphTree.Rule rule(HeldConstraint check, Mapped of) {
         TypedConstraint con = check.constraint();
+        TypedVariable v = one(of);
+        TypedSpec written = rule(con.predicateFqn(), of, v);
+        String lacks = RowReads.lacked(written);
+        TypedSpec test = UnlinedReads.settled(written,
+                () -> SourceQueries.required(of.set(), Objects.requireNonNull(lacks)));
+        TypedVariable told = one(of);
+        TypedSpec message = con.messageFqn().map(f -> rule(f, of, told)).orElse(null);
+        if (message != null && RowReads.lacked(message) instanceof String unlined) {
+            if (test != null) {
+                throw SourceQueries.required(of.set(), unlined);
+            }
+            message = null;
+        }
         return new TypedGraphTree.Rule(con.name(), con.externalId().orElse(null),
                 con.level() == TypedConstraint.EnforcementLevel.WARN ? "Warn" : "Error", check.definer(),
-                rule(con.predicateFqn(), of), con.messageFqn().map(f -> rule(f, of)).orElse(null));
+                over(v, test != null ? test : new TypedMissingCell(
+                        new ExprType(Type.Primitive.BOOLEAN, Multiplicity.Bounded.ZERO_ONE))),
+                message == null ? null : over(told, message), lacks);
     }
 
-    /** A constraint's function of an object a set makes, over the object it makes it of. The versions of a dated class
-     *  are not all read at one date. */
-    private TypedLambda rule(String constraint, Mapped of) {
+    /** A constraint's function of an object a set makes, over {@code v}, the object it makes it of. The versions of a
+     *  dated class are not all read at one date. */
+    private TypedSpec rule(String constraint, Mapped of, TypedVariable v) {
         ClassSources.Derived d = sources.constraintBody(constraint);
-        TypedVariable v = one(of);
         boolean versions = of.at() != null && of.at().isEmpty() && queries.datesOf(of.set().classFqn()) != null;
-        return over(v, queries.plain(d.body(), Env.MAPPING.with(d.thisVar(),
-                new Mapped(v, of.set(), versions ? null : of.at(), of.rows()))));
+        return queries.ruled(d.body(), Env.MAPPING.with(d.thisVar(),
+                new Mapped(v, of.set(), versions ? null : of.at(), of.rows())));
     }
 
     /** A rule an earlier layer wrote, read through the next mapping. */
     private TypedGraphTree.Rule again(TypedGraphTree.Rule r, Val of) {
         TypedLambda message = r.message();
-        return new TypedGraphTree.Rule(r.id(), r.externalId(), r.level(), r.definer(), again(r.predicate(), of),
-                message == null ? null : again(message, of));
+        return r.with(again(r.predicate(), of), message == null ? null : again(message, of));
     }
 
     private TypedLambda again(TypedLambda l, Val of) {

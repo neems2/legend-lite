@@ -84,8 +84,6 @@ final class CheckedEnvelope {
         List<SqlExpr> cases = new ArrayList<>();
         for (var cc : java.util.Objects.requireNonNull(
                 g.checkedConstraints(), "wrap() requires checked constraints")) {
-            SqlExpr pred = render.apply(cc.predicate());
-            TypedFuncCol own = cc.message();
             // a constraint with no ~message: the one catalog's sentence over its id and its class's simple name,
             // legend-pure's (DefaultConstraintHandler.java:90; legend-engine's alike) -- DATA in the answer, worded at
             // planning, the class's name a fact of the model (stage B's B2b S3, 2026-11-24, Q6: until then the
@@ -93,18 +91,13 @@ final class CheckedEnvelope {
             // audience rewords it, so no record rides in the plan, whose JSON stays as lean as it was (G3; the
             // lean-SQL baseline measured the record's +2,398 characters on DuckDB's checked graph fetches)
             String simple = cc.definerFqn().substring(cc.definerFqn().lastIndexOf(':') + 1);
-            SqlExpr msg = own != null ? render.apply(own)
-                    : new SqlExpr.StringLit(com.legend.error.ErrorKind.CONSTRAINT_VIOLATED.sentence(
-                            List.of(cc.id(), simple)));
-            List<SqlExpr.Case.When> whens = new ArrayList<>();
-            if (!told(pred)) {
-                // data in a successful answer: legend-engine's sentence over the constraint's id, a literal worded at
-                // planning, as a broken constraint's is
-                whens.add(new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.IS_NULL, pred), defect(cc, new SqlExpr.StringLit(
-                        com.legend.error.ErrorKind.CONSTRAINT_UNEVALUABLE.sentence(List.of(cc.id()))))));
-            }
-            whens.add(new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.NOT, pred), defect(cc, msg)));
-            cases.add(new SqlExpr.Case(whens, new SqlExpr.NullLit(), SqlExpr.Reason.CARRIER));
+            TypedFuncCol own = cc.message();
+            SqlExpr[] said = new SqlExpr[1];
+            java.util.function.Supplier<SqlExpr> msg = () -> said[0] != null ? said[0]
+                    : (said[0] = own != null ? render.apply(own)
+                            : new SqlExpr.StringLit(com.legend.error.ErrorKind.CONSTRAINT_VIOLATED.sentence(
+                                    List.of(cc.id(), simple))));
+            cases.add(defectBy(cc, cc.predicate().fn().body().get(0), msg, render));
         }
         SqlExpr own = cases.isEmpty() ? new SqlExpr.ArrayLit(List.of())
                 : new SqlExpr.CompactList(new SqlExpr.ArrayLit(cases));
@@ -120,6 +113,52 @@ final class CheckedEnvelope {
         }
         parts.addAll(List.of(new SqlExpr.StringLit("value"), obj));
         return new SqlExpr.JsonObject(parts);
+    }
+
+    /**
+     * The defect of an object that {@code test}, the constraint's or a side of it, fails or cannot be worked out for;
+     * null in SQL for one it holds of. A constraint that reads a property its mapping leaves out has, in place of
+     * each side that comes to the read, a cell with no value ({@code cc.lacks()}): the choices that lead there are
+     * the defect's own, each written once. {@code msg}: the words of a failed constraint, written when first wanted.
+     */
+    private static SqlExpr defectBy(TypedSerializeGraph.CheckedConstraint cc, com.legend.compiler.spec.typed.TypedSpec test,
+            java.util.function.Supplier<SqlExpr> msg, Function<TypedFuncCol, SqlExpr> render) {
+        String lacks = cc.lacks();
+        if (lacks != null) {
+            if (test instanceof com.legend.compiler.spec.typed.TypedMissingCell) {
+                return defect(cc, new SqlExpr.StringLit(
+                        com.legend.error.ErrorKind.CONSTRAINT_LACKS_MAPPING.sentence(List.of(cc.id(), lacks))));
+            }
+            if (test instanceof com.legend.compiler.spec.typed.TypedCBoolean known) {
+                return known.value() ? new SqlExpr.NullLit() : defect(cc, msg.get());
+            }
+            if (test instanceof com.legend.compiler.spec.typed.TypedIf choice && choice.elseBranch().isPresent()) {
+                return new SqlExpr.Case(List.of(new SqlExpr.Case.When(render.apply(side(cc, choice.condition())),
+                        defectBy(cc, choice.thenBranch(), msg, render))),
+                        defectBy(cc, choice.elseBranch().get(), msg, render), SqlExpr.Reason.CARRIER);
+            }
+        }
+        SqlExpr pred = render.apply(side(cc, test));
+        List<SqlExpr.Case.When> whens = new ArrayList<>();
+        if (!told(pred)) {
+            // data in a successful answer: legend-engine's sentence over the constraint's id, a literal worded at
+            // planning, as a broken constraint's is
+            whens.add(new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.IS_NULL, pred), defect(cc, new SqlExpr.StringLit(
+                    com.legend.error.ErrorKind.CONSTRAINT_UNEVALUABLE.sentence(List.of(cc.id()))))));
+        }
+        whens.add(new SqlExpr.Case.When(SqlExpr.Call.of(SqlFn.NOT, pred), defect(cc, msg.get())));
+        return new SqlExpr.Case(whens, new SqlExpr.NullLit(), SqlExpr.Reason.CARRIER);
+    }
+
+    /** {@code part}, the constraint's test or a side of it, as a function of the constraint's object. */
+    private static TypedFuncCol side(TypedSerializeGraph.CheckedConstraint cc,
+            com.legend.compiler.spec.typed.TypedSpec part) {
+        TypedFuncCol whole = cc.predicate();
+        if (part == whole.fn().body().get(0)) {
+            return whole;
+        }
+        return new TypedFuncCol(whole.name(), new com.legend.compiler.spec.typed.TypedLambda(whole.fn().parameters(),
+                List.of(part), whole.fn().info()), whole.documentation());
     }
 
     /** Whether {@code e} is true or false of any row, as a test of whether a value is there is: never missing. */

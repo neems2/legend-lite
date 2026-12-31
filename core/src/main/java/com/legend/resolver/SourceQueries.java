@@ -197,6 +197,8 @@ final class SourceQueries {
     /** What the query reads that is not in tables as it stands: classes mapped in Pure, and properties that only another
      *  of the sets it is {@link #among} maps. */
     private final List<String> notInTables = new ArrayList<>();
+    /** Whether what is read is a constraint: {@link #ruled}. */
+    private boolean inARule;
     private static final java.util.function.Predicate<TypedSpec> IS_HELD = c -> c instanceof TypedPropertyAccess read
             && RowReads.heldAt(read.property()) != null;
     private final SourceTrees trees;
@@ -1541,9 +1543,31 @@ final class SourceQueries {
                     + "' is not mapped in mapping '" + set.mappingFqn() + "'", set.classFqn());
         }
         if (p.multiplicity() instanceof Multiplicity.Bounded b && b.lower() > 0) {
-            throw noBinding(set, property, ": its class requires it, and its set gives it no line");
+            if (inARule && !(Type.asClassType(p.type()) instanceof Type.ClassType)) {
+                return new Plain(new TypedPropertyAccess(of.base(), RowReads.lacks(property),
+                        new ExprType(p.type(), p.multiplicity())));
+            }
+            throw required(set, property);
         }
         return nothing(p.type());
+    }
+
+    /** The refusal of a read of {@code property}, which its class requires and {@code set} gives no line. */
+    static MappingResolutionException required(ClassSources.PureSet set, String property) {
+        return noBinding(set, property, ": its class requires it, and its set gives it no line");
+    }
+
+    /** {@code rule}, a constraint's function, over the object its class's set makes: a property the class requires
+     *  and the set gives no line is read by a name that says so ({@link RowReads#lacks}), for the caller to settle,
+     *  where any other code is refused. */
+    TypedSpec ruled(TypedSpec rule, Env env) {
+        boolean was = inARule;
+        inARule = true;
+        try {
+            return plain(rule, env);
+        } finally {
+            inARule = was;
+        }
     }
 
     private static MappingResolutionException noBinding(ClassSources.PureSet set, String property, String why) {

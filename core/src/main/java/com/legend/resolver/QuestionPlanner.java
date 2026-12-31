@@ -406,8 +406,7 @@ final class QuestionPlanner {
 
     private static TypedGraphTree.Rule through(TypedGraphTree.Rule r, TypedSpec object, TypedVariable v) {
         TypedLambda message = r.message();
-        return new TypedGraphTree.Rule(r.id(), r.externalId(), r.level(), r.definer(), through(r.predicate(), object, v),
-                message == null ? null : through(message, object, v));
+        return r.with(through(r.predicate(), object, v), message == null ? null : through(message, object, v));
     }
 
     private static TypedLambda through(TypedLambda f, TypedSpec object, TypedVariable v) {

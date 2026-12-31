@@ -138,9 +138,12 @@ public record TypedSerializeGraph(TypedSpec source, String rowVar,
      * the remaining fields are the defect object's constants. {@code message}
      * is null where the constraint has no {@code ~message}: its defect's words
      * are the one catalog's ({@code ErrorKind.CONSTRAINT_VIOLATED}), written by
-     * the lowering (stage B's B2b S3, 2026-11-24). */
+     * the lowering (stage B's B2b S3, 2026-11-24). {@code lacks} names a property the
+     * constraint reads that its class requires and its mapping leaves out: a predicate
+     * that comes to no value could not be worked out for want of it. */
     public record CheckedConstraint(String id, @com.legend.base.Nullable String externalId, TypedFuncCol predicate,
-            @com.legend.base.Nullable TypedFuncCol message, String level, String definerFqn) {
+            @com.legend.base.Nullable TypedFuncCol message, String level, String definerFqn,
+            @com.legend.base.Nullable String lacks) {
     }
 
     public TypedSerializeGraph {
@@ -279,7 +282,7 @@ public record TypedSerializeGraph(TypedSpec source, String rowVar,
                 TypedFuncCol message = c.message();
                 TypedFuncCol msg = message == null ? null : new TypedFuncCol(message.name(),
                         (TypedLambda) kids.get(i++), message.documentation());
-                ccs.add(new CheckedConstraint(c.id(), c.externalId(), pr, msg, c.level(), c.definerFqn()));
+                ccs.add(new CheckedConstraint(c.id(), c.externalId(), pr, msg, c.level(), c.definerFqn(), c.lacks()));
             }
         }
         TypedSpec.expectChildren(kids, i, "TypedSerializeGraph");

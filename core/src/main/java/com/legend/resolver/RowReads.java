@@ -34,6 +34,8 @@ final class RowReads extends AbstractMap<String, TypedSpec> {
 
     private static final String HELD = "$held:";
 
+    private static final String LACKS = "$lacks:";
+
     /** Between two steps of a path: a column's quoted name may hold any other character. */
     private static final String STEP = "\u0000";
 
@@ -128,6 +130,31 @@ final class RowReads extends AbstractMap<String, TypedSpec> {
     /** The name a cell of {@code type} with no value in it is read by, of any row. */
     static String none(Type type) {
         return NONE + (type instanceof Type.PrecisionDecimal ? Type.Primitive.DECIMAL : type).typeName();
+    }
+
+    /** The name that stands, inside a constraint, for {@code property}, which its class requires and its set gives no
+     *  line: no row is read by it. */
+    static String lacks(String property) {
+        return LACKS + property;
+    }
+
+    /** Whether {@code n} is a read by such a name. */
+    static boolean isLacked(TypedSpec n) {
+        return n instanceof TypedPropertyAccess read && read.property().startsWith(LACKS);
+    }
+
+    /** The first property that {@code n} reads by such a name; null where it reads none. */
+    static @com.legend.base.Nullable String lacked(TypedSpec n) {
+        if (n instanceof TypedPropertyAccess read && read.property().startsWith(LACKS)) {
+            return read.property().substring(LACKS.length());
+        }
+        for (TypedSpec part : n.children()) {
+            String of = lacked(part);
+            if (of != null) {
+                return of;
+            }
+        }
+        return null;
     }
 
     /** Whether {@code n} reads a cell by such a name. */

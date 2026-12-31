@@ -72,6 +72,9 @@ public enum ErrorKind implements ErrorCode {
     RANGE_STEP_ZERO(Form.any("range step must not be 0")),
     /** [the constraint's id]: legend-engine's. */
     CONSTRAINT_UNEVALUABLE(Form.any("Unable to evaluate constraint [%1$s]: data not available - check your mappings")),
+    /** [the constraint's id, the property]: legend-engine's, of a constraint that reads a property its class requires
+     *  and its mapping leaves out. A checked graph's defect text, as {@link #CONSTRAINT_UNEVALUABLE}'s is. */
+    CONSTRAINT_LACKS_MAPPING(Form.any("Unable to evaluate constraint [%1$s]: No mapping for property '%2$s'")),
     /** [the constraint's id, its class's simple name]: legend-pure's (DefaultConstraintHandler.java:90,
      *  {@code "Constraint :[" + ruleId + "] violated in the Class " + constraintClass.getName()}), legend-engine's alike
      *  (stage B's B2b S3, 2026-11-24; the user's ruling of 2026-11-24, "keep errors close to pure when cheap/fast": until
@@ -405,7 +408,7 @@ public enum ErrorKind implements ErrorCode {
      *  {@link #CONSTRAINT_UNEVALUABLE}: its defect text, data in an answer; the latter since B2b's S7a, 2026-11-25). */
     public boolean isRaise() {
         return !isDatabases() && this != FILE_TOO_LARGE && this != LOAD_REFUSED && this != PAYLOAD_REFUSED
-                && this != CONSTRAINT_VIOLATED && this != CONSTRAINT_UNEVALUABLE;
+                && this != CONSTRAINT_VIOLATED && this != CONSTRAINT_UNEVALUABLE && this != CONSTRAINT_LACKS_MAPPING;
     }
 
     /** How the refusal of a table's change that no deploy makes ends. */
