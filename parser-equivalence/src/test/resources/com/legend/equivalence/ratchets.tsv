@@ -793,6 +793,8 @@ own_corpus.matched:src/test/java/com/legend/resolver/ResolveTemporalContextTest.
 
 own_corpus.matched:src/test/java/com/legend/resolver/RuntimeIfClassQueryTest.java	5
 
+own_corpus.matched:src/test/java/com/legend/resolver/SourceIsNotCheckedTest.java	19
+
 own_corpus.matched:src/test/java/com/legend/resolver/StoreResolverTest.java	4
 
 own_corpus.matched:src/test/java/com/legend/resolver/ValueMapPlacementTest.java	4
