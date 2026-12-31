@@ -1,0 +1,1550 @@
+What an object of a list reads of the list's owner, from records (J) and from tables (T), fetched (f), as columns (c)
+and as a joined text (j): a starred set (Star), a made object written by hand (Hand), both of one class (Same,
+SameHand), an object of the owner's (ObjTo1, Firm). One value of the owner answers. A list the object holds that is
+read of the owner answers fetched over tables, where it has rows of its own; from a record, which holds the list
+itself, it is refused by name, and as columns it is a list other than the item's own in a made object's value, refused
+by name too. Any other read of the owner left in a value is refused by name (a question about the owner's list that
+reads the item too: HandCnt). The controls answer as before.
+@@model StarJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
+Class ask::SF { name: String[1]; city: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src } *ask::E: Pure { ~src ask::S all: $src.tags, item*: $src.orders.item }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome","tags":["firm-Acme"]},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"tags":["item-pen"]},{"id":12,"item":"ink","qty":1,"tags":["item-ink"]}],"tags":["x0","y0"],"nums":[0,10]},{"id":2,"first":"Bob","last":"Ray","orders":[],"tags":["x1","y1"],"nums":[1,11]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo","tags":["firm-Bolt"]},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"tags":["item-cup"]}],"tags":["x2","y2"],"nums":[2,12]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big","tags":["item-box"]}],"tags":["x3","y3"],"nums":[3,13]}]'; } }# ] ]; }
+@@q StarJ f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+!! NotImplementedException: a list of values that an object of a list holds, and that the record of the list's owner holds itself, is not supported yet
+@@q StarJ c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q StarJ j ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.all->joinStrings(',')],['k','j'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@seed StarT
+PE|1|Ann|Acme
+PE|2|Bob|null
+PE|3|Cy|Bolt
+FI|Acme
+FI|Bolt
+ORD|11|1|pen
+ORD|12|1|ink
+ORD|31|3|cup
+TG|1|x0
+TG|1|y0
+TG|2|x1
+TG|3|x2
+NU|1|0
+NU|1|10
+NU|3|2
+OT|11|item-pen
+OT|12|item-ink
+OT|31|item-cup
+FT|Acme|firm-Acme
+FT|Bolt|firm-Bolt
+@@model StarT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; tags: String[*]; nums: Integer[*]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src } *ask::E: Pure { ~src ask::S all: $src.tags, item*: $src.orders.item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, firm[f]: [ask::DB]@PF, tags: [ask::DB]@PT | TG.V, nums: [ask::DB]@PN | NU.V, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, tags: [ask::DB]@FT | FT.V }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20)) Table TG (PID INTEGER, V VARCHAR(20)) Table NU (PID INTEGER, V INTEGER) Table OT (OID INTEGER, V VARCHAR(20)) Table FT (FNAME VARCHAR(20), V VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join PT (PE.ID = TG.PID) Join PN (PE.ID = NU.PID) Join OT (ORD.ID = OT.OID) Join FT (FI.NAME = FT.FNAME) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q StarT f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+[{"k":1,"es":[{"item":"pen","all":["x0","y0"]},{"item":"ink","all":["x0","y0"]}]}]
+[{"k":2,"es":[]}]
+[{"k":3,"es":[{"item":"cup","all":["x2"]}]}]
+@@q StarT c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q StarT j ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.all->joinStrings(',')],['k','j'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@model HandJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
+Class ask::SF { name: String[1]; city: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src.orders->map(o|^ask::E(all=$src.tags, item=$o.item)) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome","tags":["firm-Acme"]},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"tags":["item-pen"]},{"id":12,"item":"ink","qty":1,"tags":["item-ink"]}],"tags":["x0","y0"],"nums":[0,10]},{"id":2,"first":"Bob","last":"Ray","orders":[],"tags":["x1","y1"],"nums":[1,11]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo","tags":["firm-Bolt"]},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"tags":["item-cup"]}],"tags":["x2","y2"],"nums":[2,12]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big","tags":["item-box"]}],"tags":["x3","y3"],"nums":[3,13]}]'; } }# ] ]; }
+@@q HandJ f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+!! NotImplementedException: a list of values that an object of a list holds, and that the record of the list's owner holds itself, is not supported yet
+@@q HandJ c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q HandJ j ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.all->joinStrings(',')],['k','j'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@seed HandT
+PE|1|Ann|Acme
+PE|2|Bob|null
+PE|3|Cy|Bolt
+FI|Acme
+FI|Bolt
+ORD|11|1|pen
+ORD|12|1|ink
+ORD|31|3|cup
+TG|1|x0
+TG|1|y0
+TG|2|x1
+TG|3|x2
+NU|1|0
+NU|1|10
+NU|3|2
+OT|11|item-pen
+OT|12|item-ink
+OT|31|item-cup
+FT|Acme|firm-Acme
+FT|Bolt|firm-Bolt
+@@model HandT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; tags: String[*]; nums: Integer[*]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src.orders->map(o|^ask::E(all=$src.tags, item=$o.item)) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, firm[f]: [ask::DB]@PF, tags: [ask::DB]@PT | TG.V, nums: [ask::DB]@PN | NU.V, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, tags: [ask::DB]@FT | FT.V }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20)) Table TG (PID INTEGER, V VARCHAR(20)) Table NU (PID INTEGER, V INTEGER) Table OT (OID INTEGER, V VARCHAR(20)) Table FT (FNAME VARCHAR(20), V VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join PT (PE.ID = TG.PID) Join PN (PE.ID = NU.PID) Join OT (ORD.ID = OT.OID) Join FT (FI.NAME = FT.FNAME) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q HandT f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+[{"k":1,"es":[{"item":"pen","all":["x0","y0"]},{"item":"ink","all":["x0","y0"]}]}]
+[{"k":2,"es":[]}]
+[{"k":3,"es":[{"item":"cup","all":["x2"]}]}]
+@@q HandT c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q HandT j ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.all->joinStrings(',')],['k','j'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@model SameJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
+Class ask::SF { name: String[1]; city: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; tags: String[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src } *ask::E: Pure { ~src ask::S all: $src.tags, item*: $src.orders.item }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome","tags":["firm-Acme"]},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"tags":["item-pen"]},{"id":12,"item":"ink","qty":1,"tags":["item-ink"]}],"tags":["x0","y0"],"nums":[0,10]},{"id":2,"first":"Bob","last":"Ray","orders":[],"tags":["x1","y1"],"nums":[1,11]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo","tags":["firm-Bolt"]},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"tags":["item-cup"]}],"tags":["x2","y2"],"nums":[2,12]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big","tags":["item-box"]}],"tags":["x3","y3"],"nums":[3,13]}]'; } }# ] ]; }
+@@q SameJ f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+!! NotImplementedException: a list of values that an object of a list holds, and that the record of the list's owner holds itself, is not supported yet
+@@q SameJ c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q SameJ j ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.all->joinStrings(',')],['k','j'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@seed SameT
+PE|1|Ann|Acme
+PE|2|Bob|null
+PE|3|Cy|Bolt
+FI|Acme
+FI|Bolt
+ORD|11|1|pen
+ORD|12|1|ink
+ORD|31|3|cup
+TG|1|x0
+TG|1|y0
+TG|2|x1
+TG|3|x2
+NU|1|0
+NU|1|10
+NU|3|2
+OT|11|item-pen
+OT|12|item-ink
+OT|31|item-cup
+FT|Acme|firm-Acme
+FT|Bolt|firm-Bolt
+@@model SameT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; tags: String[*]; nums: Integer[*]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; tags: String[*]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src } *ask::E: Pure { ~src ask::S all: $src.tags, item*: $src.orders.item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, firm[f]: [ask::DB]@PF, tags: [ask::DB]@PT | TG.V, nums: [ask::DB]@PN | NU.V, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, tags: [ask::DB]@FT | FT.V }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, tags: [ask::DB]@OT | OT.V }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20)) Table TG (PID INTEGER, V VARCHAR(20)) Table NU (PID INTEGER, V INTEGER) Table OT (OID INTEGER, V VARCHAR(20)) Table FT (FNAME VARCHAR(20), V VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join PT (PE.ID = TG.PID) Join PN (PE.ID = NU.PID) Join OT (ORD.ID = OT.OID) Join FT (FI.NAME = FT.FNAME) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q SameT f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+[{"k":1,"es":[{"item":"pen","all":["x0","y0"]},{"item":"ink","all":["x0","y0"]}]}]
+[{"k":2,"es":[]}]
+[{"k":3,"es":[{"item":"cup","all":["x2"]}]}]
+@@q SameT c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q SameT j ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.all->joinStrings(',')],['k','j'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@model SameHandJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
+Class ask::SF { name: String[1]; city: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; tags: String[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src.orders->map(o|^ask::E(all=$src.tags, item=$o.item)) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome","tags":["firm-Acme"]},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"tags":["item-pen"]},{"id":12,"item":"ink","qty":1,"tags":["item-ink"]}],"tags":["x0","y0"],"nums":[0,10]},{"id":2,"first":"Bob","last":"Ray","orders":[],"tags":["x1","y1"],"nums":[1,11]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo","tags":["firm-Bolt"]},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"tags":["item-cup"]}],"tags":["x2","y2"],"nums":[2,12]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big","tags":["item-box"]}],"tags":["x3","y3"],"nums":[3,13]}]'; } }# ] ]; }
+@@q SameHandJ f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+!! NotImplementedException: a list of values that an object of a list holds, and that the record of the list's owner holds itself, is not supported yet
+@@q SameHandJ c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q SameHandJ j ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.all->joinStrings(',')],['k','j'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@seed SameHandT
+PE|1|Ann|Acme
+PE|2|Bob|null
+PE|3|Cy|Bolt
+FI|Acme
+FI|Bolt
+ORD|11|1|pen
+ORD|12|1|ink
+ORD|31|3|cup
+TG|1|x0
+TG|1|y0
+TG|2|x1
+TG|3|x2
+NU|1|0
+NU|1|10
+NU|3|2
+OT|11|item-pen
+OT|12|item-ink
+OT|31|item-cup
+FT|Acme|firm-Acme
+FT|Bolt|firm-Bolt
+@@model SameHandT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; tags: String[*]; nums: Integer[*]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; tags: String[*]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src.orders->map(o|^ask::E(all=$src.tags, item=$o.item)) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, firm[f]: [ask::DB]@PF, tags: [ask::DB]@PT | TG.V, nums: [ask::DB]@PN | NU.V, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, tags: [ask::DB]@FT | FT.V }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, tags: [ask::DB]@OT | OT.V }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20)) Table TG (PID INTEGER, V VARCHAR(20)) Table NU (PID INTEGER, V INTEGER) Table OT (OID INTEGER, V VARCHAR(20)) Table FT (FNAME VARCHAR(20), V VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join PT (PE.ID = TG.PID) Join PN (PE.ID = NU.PID) Join OT (ORD.ID = OT.OID) Join FT (FI.NAME = FT.FNAME) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q SameHandT f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+[{"k":1,"es":[{"item":"pen","all":["x0","y0"]},{"item":"ink","all":["x0","y0"]}]}]
+[{"k":2,"es":[]}]
+[{"k":3,"es":[{"item":"cup","all":["x2"]}]}]
+@@q SameHandT c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q SameHandT j ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.all->joinStrings(',')],['k','j'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@model ObjTo1J
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
+Class ask::SF { name: String[1]; city: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; tags: String[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; l: ask::L[0..1]; } Class ask::L { i: String[1]; a: String[*]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.firm->map(x|^ask::L(i=$x.name, a=$src.tags)) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome","tags":["firm-Acme"]},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"tags":["item-pen"]},{"id":12,"item":"ink","qty":1,"tags":["item-ink"]}],"tags":["x0","y0"],"nums":[0,10]},{"id":2,"first":"Bob","last":"Ray","orders":[],"tags":["x1","y1"],"nums":[1,11]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo","tags":["firm-Bolt"]},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"tags":["item-cup"]}],"tags":["x2","y2"],"nums":[2,12]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big","tags":["item-box"]}],"tags":["x3","y3"],"nums":[3,13]}]'; } }# ] ]; }
+@@q ObjTo1J f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{i,a}}}#)->serialize(#{ask::T{k, l{i,a}}}#)
+@@a
+!! NotImplementedException: a list of values that an object of a list holds, and that the record of the list's owner holds itself, is not supported yet
+@@q ObjTo1J c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l.i,t|$t.l.a],['0','1','2'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q ObjTo1J j ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l.a->joinStrings(',')],['k','j'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@seed ObjTo1T
+PE|1|Ann|Acme
+PE|2|Bob|null
+PE|3|Cy|Bolt
+FI|Acme
+FI|Bolt
+ORD|11|1|pen
+ORD|12|1|ink
+ORD|31|3|cup
+TG|1|x0
+TG|1|y0
+TG|2|x1
+TG|3|x2
+NU|1|0
+NU|1|10
+NU|3|2
+OT|11|item-pen
+OT|12|item-ink
+OT|31|item-cup
+FT|Acme|firm-Acme
+FT|Bolt|firm-Bolt
+@@model ObjTo1T
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; tags: String[*]; nums: Integer[*]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; tags: String[*]; }
+Class ask::T { k: Integer[1]; l: ask::L[0..1]; } Class ask::L { i: String[1]; a: String[*]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.firm->map(x|^ask::L(i=$x.name, a=$src.tags)) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, firm[f]: [ask::DB]@PF, tags: [ask::DB]@PT | TG.V, nums: [ask::DB]@PN | NU.V, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, tags: [ask::DB]@FT | FT.V }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, tags: [ask::DB]@OT | OT.V }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20)) Table TG (PID INTEGER, V VARCHAR(20)) Table NU (PID INTEGER, V INTEGER) Table OT (OID INTEGER, V VARCHAR(20)) Table FT (FNAME VARCHAR(20), V VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join PT (PE.ID = TG.PID) Join PN (PE.ID = NU.PID) Join OT (ORD.ID = OT.OID) Join FT (FI.NAME = FT.FNAME) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q ObjTo1T f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{i,a}}}#)->serialize(#{ask::T{k, l{i,a}}}#)
+@@a
+[{"k":1,"l":{"i":"Acme","a":["x0","y0"]}}]
+[{"k":2,"l":null}]
+[{"k":3,"l":{"i":"Bolt","a":["x2"]}}]
+@@q ObjTo1T c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l.i,t|$t.l.a],['0','1','2'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q ObjTo1T j ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l.a->joinStrings(',')],['k','j'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@model PlainSetJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
+Class ask::SF { name: String[1]; city: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; tags: String[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src } *ask::E: Pure { ~src ask::S all: $src.tags, item: $src.first }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome","tags":["firm-Acme"]},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"tags":["item-pen"]},{"id":12,"item":"ink","qty":1,"tags":["item-ink"]}],"tags":["x0","y0"],"nums":[0,10]},{"id":2,"first":"Bob","last":"Ray","orders":[],"tags":["x1","y1"],"nums":[1,11]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo","tags":["firm-Bolt"]},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"tags":["item-cup"]}],"tags":["x2","y2"],"nums":[2,12]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big","tags":["item-box"]}],"tags":["x3","y3"],"nums":[3,13]}]'; } }# ] ]; }
+@@q PlainSetJ f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+[{"k":1,"es":[{"all":["x0","y0"],"item":"Ann"}]}]
+[{"k":2,"es":[{"all":["x1","y1"],"item":"Bob"}]}]
+[{"k":3,"es":[{"all":["x2","y2"],"item":"Cy"}]}]
+[{"k":4,"es":[{"all":["x3","y3"],"item":"Di"}]}]
+@@q PlainSetJ c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
+@@a
+[1, Ann, x0]
+[1, Ann, y0]
+[2, Bob, x1]
+[2, Bob, y1]
+[3, Cy, x2]
+[3, Cy, y2]
+[4, Di, x3]
+[4, Di, y3]
+@@q PlainSetJ j ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.all->joinStrings(',')],['k','j'])
+@@a
+[1, x0,y0]
+[2, x1,y1]
+[3, x2,y2]
+[4, x3,y3]
+@@seed PlainSetT
+PE|1|Ann|Acme
+PE|2|Bob|null
+PE|3|Cy|Bolt
+FI|Acme
+FI|Bolt
+ORD|11|1|pen
+ORD|12|1|ink
+ORD|31|3|cup
+TG|1|x0
+TG|1|y0
+TG|2|x1
+TG|3|x2
+NU|1|0
+NU|1|10
+NU|3|2
+OT|11|item-pen
+OT|12|item-ink
+OT|31|item-cup
+FT|Acme|firm-Acme
+FT|Bolt|firm-Bolt
+@@model PlainSetT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; tags: String[*]; nums: Integer[*]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; tags: String[*]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src } *ask::E: Pure { ~src ask::S all: $src.tags, item: $src.first }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, firm[f]: [ask::DB]@PF, tags: [ask::DB]@PT | TG.V, nums: [ask::DB]@PN | NU.V, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, tags: [ask::DB]@FT | FT.V }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, tags: [ask::DB]@OT | OT.V }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20)) Table TG (PID INTEGER, V VARCHAR(20)) Table NU (PID INTEGER, V INTEGER) Table OT (OID INTEGER, V VARCHAR(20)) Table FT (FNAME VARCHAR(20), V VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join PT (PE.ID = TG.PID) Join PN (PE.ID = NU.PID) Join OT (ORD.ID = OT.OID) Join FT (FI.NAME = FT.FNAME) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q PlainSetT f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+[{"k":1,"es":[{"item":"Ann","all":["x0","y0"]}]}]
+[{"k":2,"es":[{"item":"Bob","all":["x1"]}]}]
+[{"k":3,"es":[{"item":"Cy","all":["x2"]}]}]
+@@q PlainSetT c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
+@@a
+[1, Ann, x0]
+[1, Ann, y0]
+[2, Bob, x1]
+[3, Cy, x2]
+@@q PlainSetT j ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.all->joinStrings(',')],['k','j'])
+@@a
+[1, x0,y0]
+[2, x1]
+[3, x2]
+@@model FirmJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
+Class ask::SF { name: String[1]; city: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; tags: String[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src } *ask::E: Pure { ~src ask::S all: $src.firm.tags, item*: $src.orders.item }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome","tags":["firm-Acme"]},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"tags":["item-pen"]},{"id":12,"item":"ink","qty":1,"tags":["item-ink"]}],"tags":["x0","y0"],"nums":[0,10]},{"id":2,"first":"Bob","last":"Ray","orders":[],"tags":["x1","y1"],"nums":[1,11]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo","tags":["firm-Bolt"]},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"tags":["item-cup"]}],"tags":["x2","y2"],"nums":[2,12]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big","tags":["item-box"]}],"tags":["x3","y3"],"nums":[3,13]}]'; } }# ] ]; }
+@@q FirmJ f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+[{"k":1,"es":[{"item":"pen","all":["firm-Acme"]},{"item":"ink","all":["firm-Acme"]}]}]
+[{"k":2,"es":[]}]
+[{"k":3,"es":[{"item":"cup","all":["firm-Bolt"]}]}]
+[{"k":4,"es":[{"item":"box","all":[]}]}]
+@@q FirmJ c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q FirmJ j ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.all->joinStrings(',')],['k','j'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@seed FirmT
+PE|1|Ann|Acme
+PE|2|Bob|null
+PE|3|Cy|Bolt
+FI|Acme
+FI|Bolt
+ORD|11|1|pen
+ORD|12|1|ink
+ORD|31|3|cup
+TG|1|x0
+TG|1|y0
+TG|2|x1
+TG|3|x2
+NU|1|0
+NU|1|10
+NU|3|2
+OT|11|item-pen
+OT|12|item-ink
+OT|31|item-cup
+FT|Acme|firm-Acme
+FT|Bolt|firm-Bolt
+@@model FirmT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; tags: String[*]; nums: Integer[*]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; tags: String[*]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src } *ask::E: Pure { ~src ask::S all: $src.firm.tags, item*: $src.orders.item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, firm[f]: [ask::DB]@PF, tags: [ask::DB]@PT | TG.V, nums: [ask::DB]@PN | NU.V, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, tags: [ask::DB]@FT | FT.V }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, tags: [ask::DB]@OT | OT.V }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20)) Table TG (PID INTEGER, V VARCHAR(20)) Table NU (PID INTEGER, V INTEGER) Table OT (OID INTEGER, V VARCHAR(20)) Table FT (FNAME VARCHAR(20), V VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join PT (PE.ID = TG.PID) Join PN (PE.ID = NU.PID) Join OT (ORD.ID = OT.OID) Join FT (FI.NAME = FT.FNAME) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q FirmT f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+[{"k":1,"es":[{"item":"pen","all":["firm-Acme"]},{"item":"ink","all":["firm-Acme"]}]}]
+[{"k":2,"es":[]}]
+[{"k":3,"es":[{"item":"cup","all":["firm-Bolt"]}]}]
+@@q FirmT c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@q FirmT j ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.all->joinStrings(',')],['k','j'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@model JoinedJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
+Class ask::SF { name: String[1]; city: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; tags: String[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src } *ask::E: Pure { ~src ask::S all: $src.tags->joinStrings(','), item*: $src.orders.item }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome","tags":["firm-Acme"]},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"tags":["item-pen"]},{"id":12,"item":"ink","qty":1,"tags":["item-ink"]}],"tags":["x0","y0"],"nums":[0,10]},{"id":2,"first":"Bob","last":"Ray","orders":[],"tags":["x1","y1"],"nums":[1,11]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo","tags":["firm-Bolt"]},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"tags":["item-cup"]}],"tags":["x2","y2"],"nums":[2,12]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big","tags":["item-box"]}],"tags":["x3","y3"],"nums":[3,13]}]'; } }# ] ]; }
+@@q JoinedJ f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+[{"k":1,"es":[{"all":["x0,y0"],"item":"pen"},{"all":["x0,y0"],"item":"ink"}]}]
+[{"k":2,"es":[]}]
+[{"k":3,"es":[{"all":["x2,y2"],"item":"cup"}]}]
+[{"k":4,"es":[{"all":["x3,y3"],"item":"box"}]}]
+@@q JoinedJ c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
+@@a
+[1, ink, x0,y0]
+[1, pen, x0,y0]
+[2, null, null]
+[3, cup, x2,y2]
+[4, box, x3,y3]
+@@seed JoinedT
+PE|1|Ann|Acme
+PE|2|Bob|null
+PE|3|Cy|Bolt
+FI|Acme
+FI|Bolt
+ORD|11|1|pen
+ORD|12|1|ink
+ORD|31|3|cup
+TG|1|x0
+TG|1|y0
+TG|2|x1
+TG|3|x2
+NU|1|0
+NU|1|10
+NU|3|2
+OT|11|item-pen
+OT|12|item-ink
+OT|31|item-cup
+FT|Acme|firm-Acme
+FT|Bolt|firm-Bolt
+@@model JoinedT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; tags: String[*]; nums: Integer[*]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; tags: String[*]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src } *ask::E: Pure { ~src ask::S all: $src.tags->joinStrings(','), item*: $src.orders.item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, firm[f]: [ask::DB]@PF, tags: [ask::DB]@PT | TG.V, nums: [ask::DB]@PN | NU.V, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, tags: [ask::DB]@FT | FT.V }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, tags: [ask::DB]@OT | OT.V }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20)) Table TG (PID INTEGER, V VARCHAR(20)) Table NU (PID INTEGER, V INTEGER) Table OT (OID INTEGER, V VARCHAR(20)) Table FT (FNAME VARCHAR(20), V VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join PT (PE.ID = TG.PID) Join PN (PE.ID = NU.PID) Join OT (ORD.ID = OT.OID) Join FT (FI.NAME = FT.FNAME) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q JoinedT f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+!! NotImplementedException: an object of a list that reads a question about the list's owner is not supported yet
+@@q JoinedT c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
+@@a
+[1, ink, x0,y0]
+[1, pen, x0,y0]
+[2, null, null]
+[3, cup, x2]
+@@model FirstJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
+Class ask::SF { name: String[1]; city: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; tags: String[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src } *ask::E: Pure { ~src ask::S all: $src.tags->at(0), item*: $src.orders.item }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome","tags":["firm-Acme"]},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"tags":["item-pen"]},{"id":12,"item":"ink","qty":1,"tags":["item-ink"]}],"tags":["x0","y0"],"nums":[0,10]},{"id":2,"first":"Bob","last":"Ray","orders":[],"tags":["x1","y1"],"nums":[1,11]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo","tags":["firm-Bolt"]},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"tags":["item-cup"]}],"tags":["x2","y2"],"nums":[2,12]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big","tags":["item-box"]}],"tags":["x3","y3"],"nums":[3,13]}]'; } }# ] ]; }
+@@q FirstJ f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+[{"k":1,"es":[{"all":["x0"],"item":"pen"},{"all":["x0"],"item":"ink"}]}]
+[{"k":2,"es":[]}]
+[{"k":3,"es":[{"all":["x2"],"item":"cup"}]}]
+[{"k":4,"es":[{"all":["x3"],"item":"box"}]}]
+@@q FirstJ c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
+@@a
+[1, ink, x0]
+[1, pen, x0]
+[2, null, null]
+[3, cup, x2]
+[4, box, x3]
+@@seed FirstT
+PE|1|Ann|Acme
+PE|2|Bob|null
+PE|3|Cy|Bolt
+FI|Acme
+FI|Bolt
+ORD|11|1|pen
+ORD|12|1|ink
+ORD|31|3|cup
+TG|1|x0
+TG|1|y0
+TG|2|x1
+TG|3|x2
+NU|1|0
+NU|1|10
+NU|3|2
+OT|11|item-pen
+OT|12|item-ink
+OT|31|item-cup
+FT|Acme|firm-Acme
+FT|Bolt|firm-Bolt
+@@model FirstT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; tags: String[*]; nums: Integer[*]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; tags: String[*]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src } *ask::E: Pure { ~src ask::S all: $src.tags->at(0), item*: $src.orders.item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, firm[f]: [ask::DB]@PF, tags: [ask::DB]@PT | TG.V, nums: [ask::DB]@PN | NU.V, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, tags: [ask::DB]@FT | FT.V }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, tags: [ask::DB]@OT | OT.V }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20)) Table TG (PID INTEGER, V VARCHAR(20)) Table NU (PID INTEGER, V INTEGER) Table OT (OID INTEGER, V VARCHAR(20)) Table FT (FNAME VARCHAR(20), V VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join PT (PE.ID = TG.PID) Join PN (PE.ID = NU.PID) Join OT (ORD.ID = OT.OID) Join FT (FI.NAME = FT.FNAME) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q FirstT f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+!! NotImplementedException: an object of a list that reads a question about the list's owner is not supported yet
+@@q FirstT c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
+@@a
+[1, ink, x0]
+[1, pen, x0]
+[2, null, null]
+[3, cup, x2]
+@@model ItemTagsJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
+Class ask::SF { name: String[1]; city: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; tags: String[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src.orders->map(o|^ask::E(all=$o.tags, item=$o.item)) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome","tags":["firm-Acme"]},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"tags":["item-pen"]},{"id":12,"item":"ink","qty":1,"tags":["item-ink"]}],"tags":["x0","y0"],"nums":[0,10]},{"id":2,"first":"Bob","last":"Ray","orders":[],"tags":["x1","y1"],"nums":[1,11]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo","tags":["firm-Bolt"]},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"tags":["item-cup"]}],"tags":["x2","y2"],"nums":[2,12]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big","tags":["item-box"]}],"tags":["x3","y3"],"nums":[3,13]}]'; } }# ] ]; }
+@@q ItemTagsJ f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+[{"k":1,"es":[{"item":"pen","all":["item-pen"]},{"item":"ink","all":["item-ink"]}]}]
+[{"k":2,"es":[]}]
+[{"k":3,"es":[{"item":"cup","all":["item-cup"]}]}]
+[{"k":4,"es":[{"item":"box","all":["item-box"]}]}]
+@@q ItemTagsJ c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
+@@a
+[1, ink, item-ink]
+[1, pen, item-pen]
+[2, null, null]
+[3, cup, item-cup]
+[4, box, item-box]
+@@q ItemTagsJ j ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.all->joinStrings(',')],['k','j'])
+@@a
+[1, item-pen,item-ink]
+[2, ]
+[3, item-cup]
+[4, item-box]
+@@seed ItemTagsT
+PE|1|Ann|Acme
+PE|2|Bob|null
+PE|3|Cy|Bolt
+FI|Acme
+FI|Bolt
+ORD|11|1|pen
+ORD|12|1|ink
+ORD|31|3|cup
+TG|1|x0
+TG|1|y0
+TG|2|x1
+TG|3|x2
+NU|1|0
+NU|1|10
+NU|3|2
+OT|11|item-pen
+OT|12|item-ink
+OT|31|item-cup
+FT|Acme|firm-Acme
+FT|Bolt|firm-Bolt
+@@model ItemTagsT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; tags: String[*]; nums: Integer[*]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; tags: String[*]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src.orders->map(o|^ask::E(all=$o.tags, item=$o.item)) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, firm[f]: [ask::DB]@PF, tags: [ask::DB]@PT | TG.V, nums: [ask::DB]@PN | NU.V, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, tags: [ask::DB]@FT | FT.V }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, tags: [ask::DB]@OT | OT.V }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20)) Table TG (PID INTEGER, V VARCHAR(20)) Table NU (PID INTEGER, V INTEGER) Table OT (OID INTEGER, V VARCHAR(20)) Table FT (FNAME VARCHAR(20), V VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join PT (PE.ID = TG.PID) Join PN (PE.ID = NU.PID) Join OT (ORD.ID = OT.OID) Join FT (FI.NAME = FT.FNAME) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q ItemTagsT f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+[{"k":1,"es":[{"item":"pen","all":["item-pen"]},{"item":"ink","all":["item-ink"]}]}]
+[{"k":2,"es":[]}]
+[{"k":3,"es":[{"item":"cup","all":["item-cup"]}]}]
+@@q ItemTagsT c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
+@@a
+[1, ink, item-ink]
+[1, pen, item-pen]
+[2, null, null]
+[3, cup, item-cup]
+@@q ItemTagsT j ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.all->joinStrings(',')],['k','j'])
+@@a
+[1, item-pen,item-ink]
+[2, null]
+[3, item-cup]
+@@model To1ItemJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
+Class ask::SF { name: String[1]; city: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; tags: String[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; l: ask::L[0..1]; } Class ask::L { i: String[1]; a: String[*]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.firm->map(x|^ask::L(i=$x.name, a=$x.tags)) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome","tags":["firm-Acme"]},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"tags":["item-pen"]},{"id":12,"item":"ink","qty":1,"tags":["item-ink"]}],"tags":["x0","y0"],"nums":[0,10]},{"id":2,"first":"Bob","last":"Ray","orders":[],"tags":["x1","y1"],"nums":[1,11]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo","tags":["firm-Bolt"]},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"tags":["item-cup"]}],"tags":["x2","y2"],"nums":[2,12]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big","tags":["item-box"]}],"tags":["x3","y3"],"nums":[3,13]}]'; } }# ] ]; }
+@@q To1ItemJ f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{i,a}}}#)->serialize(#{ask::T{k, l{i,a}}}#)
+@@a
+[{"k":1,"l":{"i":"Acme","a":["firm-Acme"]}}]
+[{"k":2,"l":null}]
+[{"k":3,"l":{"i":"Bolt","a":["firm-Bolt"]}}]
+[{"k":4,"l":null}]
+@@q To1ItemJ c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l.i,t|$t.l.a],['0','1','2'])
+@@a
+[1, Acme, firm-Acme]
+[2, null, null]
+[3, Bolt, firm-Bolt]
+[4, null, null]
+@@seed To1ItemT
+PE|1|Ann|Acme
+PE|2|Bob|null
+PE|3|Cy|Bolt
+FI|Acme
+FI|Bolt
+ORD|11|1|pen
+ORD|12|1|ink
+ORD|31|3|cup
+TG|1|x0
+TG|1|y0
+TG|2|x1
+TG|3|x2
+NU|1|0
+NU|1|10
+NU|3|2
+OT|11|item-pen
+OT|12|item-ink
+OT|31|item-cup
+FT|Acme|firm-Acme
+FT|Bolt|firm-Bolt
+@@model To1ItemT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; tags: String[*]; nums: Integer[*]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; tags: String[*]; }
+Class ask::T { k: Integer[1]; l: ask::L[0..1]; } Class ask::L { i: String[1]; a: String[*]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.firm->map(x|^ask::L(i=$x.name, a=$x.tags)) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, firm[f]: [ask::DB]@PF, tags: [ask::DB]@PT | TG.V, nums: [ask::DB]@PN | NU.V, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, tags: [ask::DB]@FT | FT.V }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, tags: [ask::DB]@OT | OT.V }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20)) Table TG (PID INTEGER, V VARCHAR(20)) Table NU (PID INTEGER, V INTEGER) Table OT (OID INTEGER, V VARCHAR(20)) Table FT (FNAME VARCHAR(20), V VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join PT (PE.ID = TG.PID) Join PN (PE.ID = NU.PID) Join OT (ORD.ID = OT.OID) Join FT (FI.NAME = FT.FNAME) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q To1ItemT f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{i,a}}}#)->serialize(#{ask::T{k, l{i,a}}}#)
+@@a
+[{"k":1,"l":{"i":"Acme","a":["firm-Acme"]}}]
+[{"k":2,"l":null}]
+[{"k":3,"l":{"i":"Bolt","a":["firm-Bolt"]}}]
+@@q To1ItemT c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.l.i,t|$t.l.a],['0','1','2'])
+@@a
+[1, Acme, firm-Acme]
+[2, null, null]
+[3, Bolt, firm-Bolt]
+@@model HandMapJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
+Class ask::SF { name: String[1]; city: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; tags: String[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src.orders->map(o|^ask::E(all=$src.tags->map(t|$t+'!'), item=$o.item)) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome","tags":["firm-Acme"]},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"tags":["item-pen"]},{"id":12,"item":"ink","qty":1,"tags":["item-ink"]}],"tags":["x0","y0"],"nums":[0,10]},{"id":2,"first":"Bob","last":"Ray","orders":[],"tags":["x1","y1"],"nums":[1,11]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo","tags":["firm-Bolt"]},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"tags":["item-cup"]}],"tags":["x2","y2"],"nums":[2,12]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big","tags":["item-box"]}],"tags":["x3","y3"],"nums":[3,13]}]'; } }# ] ]; }
+@@q HandMapJ f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+!! NotImplementedException: a list of values that an object of a list holds, and that the record of the list's owner holds itself, is not supported yet
+@@seed HandMapT
+PE|1|Ann|Acme
+PE|2|Bob|null
+PE|3|Cy|Bolt
+FI|Acme
+FI|Bolt
+ORD|11|1|pen
+ORD|12|1|ink
+ORD|31|3|cup
+TG|1|x0
+TG|1|y0
+TG|2|x1
+TG|3|x2
+NU|1|0
+NU|1|10
+NU|3|2
+OT|11|item-pen
+OT|12|item-ink
+OT|31|item-cup
+FT|Acme|firm-Acme
+FT|Bolt|firm-Bolt
+@@model HandMapT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; tags: String[*]; nums: Integer[*]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; tags: String[*]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src.orders->map(o|^ask::E(all=$src.tags->map(t|$t+'!'), item=$o.item)) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, firm[f]: [ask::DB]@PF, tags: [ask::DB]@PT | TG.V, nums: [ask::DB]@PN | NU.V, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, tags: [ask::DB]@FT | FT.V }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, tags: [ask::DB]@OT | OT.V }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20)) Table TG (PID INTEGER, V VARCHAR(20)) Table NU (PID INTEGER, V INTEGER) Table OT (OID INTEGER, V VARCHAR(20)) Table FT (FNAME VARCHAR(20), V VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join PT (PE.ID = TG.PID) Join PN (PE.ID = NU.PID) Join OT (ORD.ID = OT.OID) Join FT (FI.NAME = FT.FNAME) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q HandMapT f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+[{"k":1,"es":[{"item":"pen","all":["x0!","y0!"]},{"item":"ink","all":["x0!","y0!"]}]}]
+[{"k":2,"es":[]}]
+[{"k":3,"es":[{"item":"cup","all":["x2!"]}]}]
+@@model HandFiltJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
+Class ask::SF { name: String[1]; city: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; tags: String[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src.orders->map(o|^ask::E(all=$src.tags->filter(t|$t!='x0'), item=$o.item)) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome","tags":["firm-Acme"]},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"tags":["item-pen"]},{"id":12,"item":"ink","qty":1,"tags":["item-ink"]}],"tags":["x0","y0"],"nums":[0,10]},{"id":2,"first":"Bob","last":"Ray","orders":[],"tags":["x1","y1"],"nums":[1,11]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo","tags":["firm-Bolt"]},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"tags":["item-cup"]}],"tags":["x2","y2"],"nums":[2,12]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big","tags":["item-box"]}],"tags":["x3","y3"],"nums":[3,13]}]'; } }# ] ]; }
+@@q HandFiltJ f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+!! NotImplementedException: a list of values that an object of a list holds, and that the record of the list's owner holds itself, is not supported yet
+@@seed HandFiltT
+PE|1|Ann|Acme
+PE|2|Bob|null
+PE|3|Cy|Bolt
+FI|Acme
+FI|Bolt
+ORD|11|1|pen
+ORD|12|1|ink
+ORD|31|3|cup
+TG|1|x0
+TG|1|y0
+TG|2|x1
+TG|3|x2
+NU|1|0
+NU|1|10
+NU|3|2
+OT|11|item-pen
+OT|12|item-ink
+OT|31|item-cup
+FT|Acme|firm-Acme
+FT|Bolt|firm-Bolt
+@@model HandFiltT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; tags: String[*]; nums: Integer[*]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; tags: String[*]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src.orders->map(o|^ask::E(all=$src.tags->filter(t|$t!='x0'), item=$o.item)) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, firm[f]: [ask::DB]@PF, tags: [ask::DB]@PT | TG.V, nums: [ask::DB]@PN | NU.V, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, tags: [ask::DB]@FT | FT.V }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, tags: [ask::DB]@OT | OT.V }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20)) Table TG (PID INTEGER, V VARCHAR(20)) Table NU (PID INTEGER, V INTEGER) Table OT (OID INTEGER, V VARCHAR(20)) Table FT (FNAME VARCHAR(20), V VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join PT (PE.ID = TG.PID) Join PN (PE.ID = NU.PID) Join OT (ORD.ID = OT.OID) Join FT (FI.NAME = FT.FNAME) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q HandFiltT f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+[{"k":1,"es":[{"item":"pen","all":["y0"]},{"item":"ink","all":["y0"]}]}]
+[{"k":2,"es":[]}]
+[{"k":3,"es":[{"item":"cup","all":["x2"]}]}]
+@@model HandBothJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
+Class ask::SF { name: String[1]; city: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; tags: String[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src.orders->map(o|^ask::E(all=$src.tags->map(t|$t+$o.item), item=$o.item)) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome","tags":["firm-Acme"]},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"tags":["item-pen"]},{"id":12,"item":"ink","qty":1,"tags":["item-ink"]}],"tags":["x0","y0"],"nums":[0,10]},{"id":2,"first":"Bob","last":"Ray","orders":[],"tags":["x1","y1"],"nums":[1,11]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo","tags":["firm-Bolt"]},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"tags":["item-cup"]}],"tags":["x2","y2"],"nums":[2,12]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big","tags":["item-box"]}],"tags":["x3","y3"],"nums":[3,13]}]'; } }# ] ]; }
+@@q HandBothJ f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+!! NotImplementedException: a list of values that an object of a list holds, and that the record of the list's owner holds itself, is not supported yet
+@@seed HandBothT
+PE|1|Ann|Acme
+PE|2|Bob|null
+PE|3|Cy|Bolt
+FI|Acme
+FI|Bolt
+ORD|11|1|pen
+ORD|12|1|ink
+ORD|31|3|cup
+TG|1|x0
+TG|1|y0
+TG|2|x1
+TG|3|x2
+NU|1|0
+NU|1|10
+NU|3|2
+OT|11|item-pen
+OT|12|item-ink
+OT|31|item-cup
+FT|Acme|firm-Acme
+FT|Bolt|firm-Bolt
+@@model HandBothT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; tags: String[*]; nums: Integer[*]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; tags: String[*]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: String[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src.orders->map(o|^ask::E(all=$src.tags->map(t|$t+$o.item), item=$o.item)) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, firm[f]: [ask::DB]@PF, tags: [ask::DB]@PT | TG.V, nums: [ask::DB]@PN | NU.V, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, tags: [ask::DB]@FT | FT.V }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, tags: [ask::DB]@OT | OT.V }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20)) Table TG (PID INTEGER, V VARCHAR(20)) Table NU (PID INTEGER, V INTEGER) Table OT (OID INTEGER, V VARCHAR(20)) Table FT (FNAME VARCHAR(20), V VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join PT (PE.ID = TG.PID) Join PN (PE.ID = NU.PID) Join OT (ORD.ID = OT.OID) Join FT (FI.NAME = FT.FNAME) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q HandBothT f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+[{"k":1,"es":[{"item":"pen","all":["x0pen","y0pen"]},{"item":"ink","all":["x0ink","y0ink"]}]}]
+[{"k":2,"es":[]}]
+[{"k":3,"es":[{"item":"cup","all":["x2cup"]}]}]
+@@model HandNumsJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
+Class ask::SF { name: String[1]; city: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; tags: String[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: Integer[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src.orders->map(o|^ask::E(all=$src.nums, item=$o.item)) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome","tags":["firm-Acme"]},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"tags":["item-pen"]},{"id":12,"item":"ink","qty":1,"tags":["item-ink"]}],"tags":["x0","y0"],"nums":[0,10]},{"id":2,"first":"Bob","last":"Ray","orders":[],"tags":["x1","y1"],"nums":[1,11]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo","tags":["firm-Bolt"]},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"tags":["item-cup"]}],"tags":["x2","y2"],"nums":[2,12]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big","tags":["item-box"]}],"tags":["x3","y3"],"nums":[3,13]}]'; } }# ] ]; }
+@@q HandNumsJ f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+!! NotImplementedException: a list of values that an object of a list holds, and that the record of the list's owner holds itself, is not supported yet
+@@q HandNumsJ c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@seed HandNumsT
+PE|1|Ann|Acme
+PE|2|Bob|null
+PE|3|Cy|Bolt
+FI|Acme
+FI|Bolt
+ORD|11|1|pen
+ORD|12|1|ink
+ORD|31|3|cup
+TG|1|x0
+TG|1|y0
+TG|2|x1
+TG|3|x2
+NU|1|0
+NU|1|10
+NU|3|2
+OT|11|item-pen
+OT|12|item-ink
+OT|31|item-cup
+FT|Acme|firm-Acme
+FT|Bolt|firm-Bolt
+@@model HandNumsT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; tags: String[*]; nums: Integer[*]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; tags: String[*]; }
+Class ask::T { k: Integer[1]; g: String[*]; es: ask::E[*]; } Class ask::E { all: Integer[*]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, g: $src.tags, es: $src.orders->map(o|^ask::E(all=$src.nums, item=$o.item)) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, firm[f]: [ask::DB]@PF, tags: [ask::DB]@PT | TG.V, nums: [ask::DB]@PN | NU.V, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, tags: [ask::DB]@FT | FT.V }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, tags: [ask::DB]@OT | OT.V }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20)) Table TG (PID INTEGER, V VARCHAR(20)) Table NU (PID INTEGER, V INTEGER) Table OT (OID INTEGER, V VARCHAR(20)) Table FT (FNAME VARCHAR(20), V VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join PT (PE.ID = TG.PID) Join PN (PE.ID = NU.PID) Join OT (ORD.ID = OT.OID) Join FT (FI.NAME = FT.FNAME) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q HandNumsT f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
+@@a
+[{"k":1,"es":[{"item":"pen","all":[0,10]},{"item":"ink","all":[0,10]}]}]
+[{"k":2,"es":[]}]
+[{"k":3,"es":[{"item":"cup","all":[2]}]}]
+@@q HandNumsT c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@model HandCntJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
+Class ask::SF { name: String[1]; city: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; tags: String[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; es: ask::E[*]; } Class ask::E { n: Integer[1]; b: Boolean[1]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, es: $src.orders->map(o|^ask::E(n=$src.tags->filter(t|$t != $o.item)->size(), b=$src.tags->exists(t|$t == 'item-' + $o.item), item=$o.item)) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome","tags":["firm-Acme"]},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"tags":["item-pen"]},{"id":12,"item":"ink","qty":1,"tags":["item-ink"]}],"tags":["x0","y0"],"nums":[0,10]},{"id":2,"first":"Bob","last":"Ray","orders":[],"tags":["x1","y1"],"nums":[1,11]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo","tags":["firm-Bolt"]},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"tags":["item-cup"]}],"tags":["x2","y2"],"nums":[2,12]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big","tags":["item-box"]}],"tags":["x3","y3"],"nums":[3,13]}]'; } }# ] ]; }
+@@q HandCntJ f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{n, b, item}}}#)->serialize(#{ask::T{k, es{n, b, item}}}#)
+@@a
+!! NotImplementedException: a value of an object of a list that reads the list's owner, where it is not one value of the owner nor a list of the owner's that the object holds, is not supported yet
+@@q HandCntJ c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.n,t|$t.es.b],['0','1','2','3'])
+@@a
+!! NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a to-many navigation is not supported yet
+@@seed HandCntT
+PE|1|Ann|Acme
+PE|2|Bob|null
+PE|3|Cy|Bolt
+FI|Acme
+FI|Bolt
+ORD|11|1|pen
+ORD|12|1|ink
+ORD|31|3|cup
+TG|1|x0
+TG|1|y0
+TG|2|x1
+TG|3|x2
+NU|1|0
+NU|1|10
+NU|3|2
+OT|11|item-pen
+OT|12|item-ink
+OT|31|item-cup
+FT|Acme|firm-Acme
+FT|Bolt|firm-Bolt
+@@model HandCntT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; tags: String[*]; nums: Integer[*]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; tags: String[*]; }
+Class ask::T { k: Integer[1]; es: ask::E[*]; } Class ask::E { n: Integer[1]; b: Boolean[1]; item: String[1]; } 
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, es: $src.orders->map(o|^ask::E(n=$src.tags->filter(t|$t != $o.item)->size(), b=$src.tags->exists(t|$t == 'item-' + $o.item), item=$o.item)) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, firm[f]: [ask::DB]@PF, tags: [ask::DB]@PT | TG.V, nums: [ask::DB]@PN | NU.V, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, tags: [ask::DB]@FT | FT.V }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, tags: [ask::DB]@OT | OT.V }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20)) Table TG (PID INTEGER, V VARCHAR(20)) Table NU (PID INTEGER, V INTEGER) Table OT (OID INTEGER, V VARCHAR(20)) Table FT (FNAME VARCHAR(20), V VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join PT (PE.ID = TG.PID) Join PN (PE.ID = NU.PID) Join OT (ORD.ID = OT.OID) Join FT (FI.NAME = FT.FNAME) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q HandCntT f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{n, b, item}}}#)->serialize(#{ask::T{k, es{n, b, item}}}#)
+@@a
+!! NotImplementedException: a value of an object of a list that reads the list's owner, where it is not one value of the owner nor a list of the owner's that the object holds, is not supported yet
+@@q HandCntT c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.n,t|$t.es.b],['0','1','2','3'])
+@@a
+[1, ink, 2, false]
+[1, pen, 2, false]
+[2, null, null, null]
+[3, cup, 1, false]
+@@model DeepOwnJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
+Class ask::SF { name: String[1]; city: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; tags: String[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; l: ask::L[*]; } Class ask::L { i: String[1]; m: ask::X[*]; } Class ask::X { a: String[*]; b: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->map(x|^ask::L(i=$x.item, m=$src.orders->map(y|^ask::X(a=$src.tags, b=$y.item)))) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome","tags":["firm-Acme"]},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"tags":["item-pen"]},{"id":12,"item":"ink","qty":1,"tags":["item-ink"]}],"tags":["x0","y0"],"nums":[0,10]},{"id":2,"first":"Bob","last":"Ray","orders":[],"tags":["x1","y1"],"nums":[1,11]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo","tags":["firm-Bolt"]},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"tags":["item-cup"]}],"tags":["x2","y2"],"nums":[2,12]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big","tags":["item-box"]}],"tags":["x3","y3"],"nums":[3,13]}]'; } }# ] ]; }
+@@q DeepOwnJ f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{i,m{a,b}}}}#)->serialize(#{ask::T{k, l{i,m{a,b}}}}#)
+@@a
+!! NotImplementedException: a list of values that an object of a list holds, and that the record of the list's owner holds itself, is not supported yet
+@@seed DeepOwnT
+PE|1|Ann|Acme
+PE|2|Bob|null
+PE|3|Cy|Bolt
+FI|Acme
+FI|Bolt
+ORD|11|1|pen
+ORD|12|1|ink
+ORD|31|3|cup
+TG|1|x0
+TG|1|y0
+TG|2|x1
+TG|3|x2
+NU|1|0
+NU|1|10
+NU|3|2
+OT|11|item-pen
+OT|12|item-ink
+OT|31|item-cup
+FT|Acme|firm-Acme
+FT|Bolt|firm-Bolt
+@@model DeepOwnT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; tags: String[*]; nums: Integer[*]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; tags: String[*]; }
+Class ask::T { k: Integer[1]; l: ask::L[*]; } Class ask::L { i: String[1]; m: ask::X[*]; } Class ask::X { a: String[*]; b: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->map(x|^ask::L(i=$x.item, m=$src.orders->map(y|^ask::X(a=$src.tags, b=$y.item)))) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, firm[f]: [ask::DB]@PF, tags: [ask::DB]@PT | TG.V, nums: [ask::DB]@PN | NU.V, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, tags: [ask::DB]@FT | FT.V }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, tags: [ask::DB]@OT | OT.V }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20)) Table TG (PID INTEGER, V VARCHAR(20)) Table NU (PID INTEGER, V INTEGER) Table OT (OID INTEGER, V VARCHAR(20)) Table FT (FNAME VARCHAR(20), V VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join PT (PE.ID = TG.PID) Join PN (PE.ID = NU.PID) Join OT (ORD.ID = OT.OID) Join FT (FI.NAME = FT.FNAME) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q DeepOwnT f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{i,m{a,b}}}}#)->serialize(#{ask::T{k, l{i,m{a,b}}}}#)
+@@a
+[{"k":1,"l":[{"i":"pen","m":[{"b":"pen","a":["x0","y0"]},{"b":"ink","a":["x0","y0"]}]},{"i":"ink","m":[{"b":"pen","a":["x0","y0"]},{"b":"ink","a":["x0","y0"]}]}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"i":"cup","m":[{"b":"cup","a":["x2"]}]}]}]
+@@model DeepTagsJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
+Class ask::SF { name: String[1]; city: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; tags: String[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; l: ask::L[*]; } Class ask::L { i: String[1]; m: ask::X[*]; } Class ask::X { a: String[*]; b: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->map(x|^ask::L(i=$x.item, m=$src.orders->map(y|^ask::X(a=$x.tags, b=$y.item)))) }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome","tags":["firm-Acme"]},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"},"tags":["item-pen"]},{"id":12,"item":"ink","qty":1,"tags":["item-ink"]}],"tags":["x0","y0"],"nums":[0,10]},{"id":2,"first":"Bob","last":"Ray","orders":[],"tags":["x1","y1"],"nums":[1,11]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo","tags":["firm-Bolt"]},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"},"tags":["item-cup"]}],"tags":["x2","y2"],"nums":[2,12]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big","tags":["item-box"]}],"tags":["x3","y3"],"nums":[3,13]}]'; } }# ] ]; }
+@@q DeepTagsJ f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{i,m{a,b}}}}#)->serialize(#{ask::T{k, l{i,m{a,b}}}}#)
+@@a
+[{"k":1,"l":[{"i":"pen","m":[{"b":"pen","a":["item-pen"]},{"b":"ink","a":["item-pen"]}]},{"i":"ink","m":[{"b":"pen","a":["item-ink"]},{"b":"ink","a":["item-ink"]}]}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"i":"cup","m":[{"b":"cup","a":["item-cup"]}]}]}]
+[{"k":4,"l":[{"i":"box","m":[{"b":"box","a":["item-box"]}]}]}]
+@@seed DeepTagsT
+PE|1|Ann|Acme
+PE|2|Bob|null
+PE|3|Cy|Bolt
+FI|Acme
+FI|Bolt
+ORD|11|1|pen
+ORD|12|1|ink
+ORD|31|3|cup
+TG|1|x0
+TG|1|y0
+TG|2|x1
+TG|3|x2
+NU|1|0
+NU|1|10
+NU|3|2
+OT|11|item-pen
+OT|12|item-ink
+OT|31|item-cup
+FT|Acme|firm-Acme
+FT|Bolt|firm-Bolt
+@@model DeepTagsT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; tags: String[*]; nums: Integer[*]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; tags: String[*]; }
+Class ask::SO { id: Integer[1]; item: String[1]; tags: String[*]; }
+Class ask::T { k: Integer[1]; l: ask::L[*]; } Class ask::L { i: String[1]; m: ask::X[*]; } Class ask::X { a: String[*]; b: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, l: $src.orders->map(x|^ask::L(i=$x.item, m=$src.orders->map(y|^ask::X(a=$x.tags, b=$y.item)))) }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, firm[f]: [ask::DB]@PF, tags: [ask::DB]@PT | TG.V, nums: [ask::DB]@PN | NU.V, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, tags: [ask::DB]@FT | FT.V }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, tags: [ask::DB]@OT | OT.V }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20)) Table TG (PID INTEGER, V VARCHAR(20)) Table NU (PID INTEGER, V INTEGER) Table OT (OID INTEGER, V VARCHAR(20)) Table FT (FNAME VARCHAR(20), V VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join PT (PE.ID = TG.PID) Join PN (PE.ID = NU.PID) Join OT (ORD.ID = OT.OID) Join FT (FI.NAME = FT.FNAME) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q DeepTagsT f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, l{i,m{a,b}}}}#)->serialize(#{ask::T{k, l{i,m{a,b}}}}#)
+@@a
+[{"k":1,"l":[{"i":"pen","m":[{"b":"pen","a":["item-pen"]},{"b":"ink","a":["item-pen"]}]},{"i":"ink","m":[{"b":"pen","a":["item-ink"]},{"b":"ink","a":["item-ink"]}]}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"i":"cup","m":[{"b":"cup","a":["item-cup"]}]}]}]
+@@model SubStarJ
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; es: ask::E[*]; } Class ask::E { item: String[1]; sub: ask::U[0..1]; } Class ask::U { p: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, es: $src } *ask::E: Pure { ~src ask::S item*: $src.orders.item, sub: $src } *ask::U: Pure { ~src ask::S p*: $src.orders.item }
+)
+###Relational
+Database ask::DB ()
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,[{"id":1,"first":"Ann","last":"Lee","firm":{"name":"Acme","city":"Rome"},"orders":[{"id":11,"item":"pen","qty":2,"note":"red","maker":{"name":"Bic"}},{"id":12,"item":"ink","qty":1}],"nick":"A","boss":null},{"id":2,"first":"Bob","last":"Ray","orders":[]},{"id":3,"first":"Cy","last":"Fox","firm":{"name":"Bolt","city":"Oslo"},"orders":[{"id":31,"item":"cup","qty":30,"maker":{"name":"Ikea"}}]},{"id":4,"first":"Di","last":"Orr","orders":[{"id":41,"item":"box","qty":5,"note":"big"}]}]'; } }# ] ]; }
+@@q SubStarJ f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{item, sub{p}}}}#)->serialize(#{ask::T{k, es{item, sub{p}}}}#)
+@@a
+!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+@@q SubStarJ c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.sub.p],['0','1','2'])
+@@a
+!! NotImplementedException: property 'sub' of 'ask::E' is not supported: property 'sub' of 'ask::E' holds at most one object, and its line gives it the objects of the set of 'ask::U', which makes one for each item of a list (its starred lines)
+@@seed SubStarT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+ORD|41|4|box|5|big|null
+@@model SubStarT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; }
+Class ask::SM { name: String[1]; }
+Class ask::T { k: Integer[1]; es: ask::E[*]; } Class ask::E { item: String[1]; sub: ask::U[0..1]; } Class ask::U { p: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, es: $src } *ask::E: Pure { ~src ask::S item*: $src.orders.item, sub: $src } *ask::U: Pure { ~src ask::S p*: $src.orders.item }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20)) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MK VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MK = MK.NAME) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q SubStarT f ask::RT
+ask::T.all()->graphFetch(#{ask::T{k, es{item, sub{p}}}}#)->serialize(#{ask::T{k, es{item, sub{p}}}}#)
+@@a
+!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+@@q SubStarT c ask::RT
+ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.sub.p],['0','1','2'])
+@@a
+!! NotImplementedException: property 'sub' of 'ask::E' is not supported: property 'sub' of 'ask::E' holds at most one object, and its line gives it the objects of the set of 'ask::U', which makes one for each item of a list (its starred lines)

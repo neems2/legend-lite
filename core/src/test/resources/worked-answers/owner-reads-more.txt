@@ -27,11 +27,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q OwnerListJ c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
 @@a
-!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
 @@q OwnerListJ only ask::RT
 ask::T.all()->project([t|$t.k,t|$t.es.all],['0','1'])
 @@a
-!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
 @@seed OwnerListT
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null
@@ -70,11 +70,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q OwnerListT c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.es.item,t|$t.es.all],['0','1','2'])
 @@a
-!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
 @@q OwnerListT only ask::RT
 ask::T.all()->project([t|$t.k,t|$t.es.all],['0','1'])
 @@a
-!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
 @@model OwnerListFetchJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }

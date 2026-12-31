@@ -59,7 +59,7 @@ class WorkedAnswersTest {
             "relation-column", "mapped-checked", "sides-in-order", "mapped-made", "read-again", "made-values",
             "mapped-subtypes", "checked-subtype-sources", "class-of-a-held-object", "held-lists", "held-type-name",
             "exploded-joins", "held-arms", "exploded-owners", "unlined-rules", "owner-reads", "starred-lines",
-            "owner-reads-more");
+            "owner-reads-more", "owner-lists-held");
 
     /** {@code from}: the file that has the model. */
     private record Asked(String file, String from, String model, String name, String runtime,

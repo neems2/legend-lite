@@ -1351,3 +1351,18 @@ WorkedAnswersTest#answers[#4801]	measured 2026-12-31 (a new test): owner-reads-m
 WorkedAnswersTest#answers[#4802]	measured 2026-12-31 (a new test): owner-reads-more: NameOwnerJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
 WorkedAnswersTest#answers[#4803]	measured 2026-12-31 (a new test): owner-reads-more: EnumAbsentJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2,
 WorkedAnswersTest#answers[#4804]	measured 2026-12-31 (a new test): owner-reads-more: EnumAbsentJ/c answers !! DialectCapability: a list's places over a list that is no literal reached H2,
+WorkedAnswersTest#answers[#4837]	measured 2026-12-31 (a new test): owner-lists-held: PlainSetJ/f answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask
+WorkedAnswersTest#answers[#4838]	measured 2026-12-31 (a new test): owner-lists-held: PlainSetJ/c answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to ask:
+WorkedAnswersTest#answers[#4839]	measured 2026-12-31 (a new test): owner-lists-held: PlainSetJ/j answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without 
+WorkedAnswersTest#answers[#4843]	measured 2026-12-31 (a new test): owner-lists-held: FirmJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, which
+WorkedAnswersTest#answers[#4849]	measured 2026-12-31 (a new test): owner-lists-held: JoinedJ/f answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a 
+WorkedAnswersTest#answers[#4850]	measured 2026-12-31 (a new test): owner-lists-held: JoinedJ/c answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a 
+WorkedAnswersTest#answers[#4853]	measured 2026-12-31 (a new test): owner-lists-held: FirstJ/f answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T
+WorkedAnswersTest#answers[#4854]	measured 2026-12-31 (a new test): owner-lists-held: FirstJ/c answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T
+WorkedAnswersTest#answers[#4856]	measured 2026-12-31 (a new test): owner-lists-held: FirstT/c answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to ask::T
+WorkedAnswersTest#answers[#4857]	measured 2026-12-31 (a new test): owner-lists-held: ItemTagsJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4858]	measured 2026-12-31 (a new test): owner-lists-held: ItemTagsJ/c answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4859]	measured 2026-12-31 (a new test): owner-lists-held: ItemTagsJ/j answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4863]	measured 2026-12-31 (a new test): owner-lists-held: To1ItemJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4864]	measured 2026-12-31 (a new test): owner-lists-held: To1ItemJ/c answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4883]	measured 2026-12-31 (a new test): owner-lists-held: DeepTagsJ/f answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
