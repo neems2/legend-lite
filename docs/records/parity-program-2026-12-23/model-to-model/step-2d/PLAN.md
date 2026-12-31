@@ -141,7 +141,14 @@ tried first: `docs/designs/2026-12-31-a-join-through-a-list.md`.
 | The tests' text | Legend-engine's helper reads an empty cell and the text `null` alike (`sortCsv`); the harness's expected lines now do (`SemiStructuredTests`). |
 | Refused, by name | See the design's table. |
 
-PLANMEASURE
+**Measured.** Legend-engine's JSON column tests: 91 -> **107 of 156**, none lost; its model to model tests unchanged
+(89 of 231). 20,000 blocks against 20,000 orders: 5 seconds (the first form, an `exists` over the list in the join's
+condition: 322). The piece's own questions: `worked-answers/exploded-joins.txt` (28), the same on DuckDB and SQLite;
+H2's dialect places no `UNNEST` in a `FROM` yet (floor lines). The stress corpus's two explode services over DuckDB
+documents and legend-engine's engine model test of the function answer their own expected rows (`parity/`).
+
+**What stops the 49 left:** the table above without its first row, and of that row's 17 the 2 that `FOLLOW-UPS.md`
+names (an empty `[1..*]` list, which joins the 22 of the second row; `parseJson` in a line through a join).
 
 ## The trial: a query's own read takes the reader that a mapping's line takes
 

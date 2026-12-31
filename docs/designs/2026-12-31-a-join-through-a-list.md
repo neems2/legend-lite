@@ -98,7 +98,11 @@ read through such a slot is bundled with it (point 6).
 
 ## Measured
 
-MEASURE
+Legend-engine's JSON column tests: 91 -> **107 of 156**, none lost. Of the 17 that `explodeSemiStructured` stopped,
+15 pass; the 2 left: a list declared `[1..*]` that is empty raises in lite as Pure does (the pending question of
+legend-engine's SQL answering otherwise than Pure), and `parseJson` in a line through a join. One more test passes
+by the way: legend-engine's helper reads an empty cell and the text `null` alike, and lite's harness now does.
+20,000 blocks against 20,000 orders: 5 seconds.
 Lite's own questions: `worked-answers/exploded-joins.txt` (28), the same on DuckDB and SQLite. The stress corpus's
 two explode services over DuckDB documents and legend-engine's engine model test of the function
 (`relational-semistructured-explode`) answer their own expected rows.

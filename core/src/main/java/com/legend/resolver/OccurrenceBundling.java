@@ -39,14 +39,7 @@ final class OccurrenceBundling {
             String alias, Map<String, String> navHeadByAlias,
             Map<String, String> extraNavHeads,
             java.util.function.Function<String, Map<String, TemporalContext>> dates) {
-        String base = navHeadByAlias.getOrDefault(alias, alias);
-        List<String> heads = new ArrayList<>();
-        heads.add(base);
-        for (var e : extraNavHeads.entrySet()) {
-            if (e.getValue().equals(alias)) {
-                heads.add(e.getKey());
-            }
-        }
+        List<String> heads = heads(alias, navHeadByAlias, extraNavHeads);
         if (heads.size() < 2) {
             return false;
         }
@@ -61,6 +54,19 @@ final class OccurrenceBundling {
             }
         }
         return true;
+    }
+
+    /** The identities the step {@code alias} is read under: its own, then each filtered or dated read of it. */
+    private static List<String> heads(String alias, Map<String, String> navHeadByAlias,
+            Map<String, String> extraNavHeads) {
+        List<String> heads = new ArrayList<>();
+        heads.add(navHeadByAlias.getOrDefault(alias, alias));
+        for (var e : extraNavHeads.entrySet()) {
+            if (e.getValue().equals(alias)) {
+                heads.add(e.getKey());
+            }
+        }
+        return heads;
     }
 
     /** Does {@code nav}'s condition read any sibling joinslot? */
@@ -107,15 +113,8 @@ final class OccurrenceBundling {
         if (!exploded) {
             return false;
         }
-        List<String> heads = new ArrayList<>();
-        heads.add(navHeadByAlias.getOrDefault(alias, alias));
-        for (var e : extraNavHeads.entrySet()) {
-            if (e.getValue().equals(alias)) {
-                heads.add(e.getKey());
-            }
-        }
         boolean filtered = false;
-        for (String h : heads) {
+        for (String h : heads(alias, navHeadByAlias, extraNavHeads)) {
             String k = h.substring(h.lastIndexOf('.') + 1);
             if (synthetics.correlatedPred(k) != null) {
                 throw new com.legend.error.NotImplementedException("the property '" + alias + "' is read through a"

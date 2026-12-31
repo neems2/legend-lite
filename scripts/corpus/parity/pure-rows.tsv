@@ -884,7 +884,7 @@ semi-structured	meta::relational::tests::semistructured::explode::testAggregatio
 semi-structured	meta::relational::tests::semistructured::explode::testCanProperlyMixExtractAndExplode	same	same	
 semi-structured	meta::relational::tests::semistructured::explode::testComplexProjectFlattenedAndExplodedPropertiesInProject	same	refused	unnamed: DataError: Cannot cast a collection of size <computed> to multiplicity [N..*]
 semi-structured	meta::relational::tests::semistructured::explode::testComplexProjectMultiplePropertiesToExplodeInProject	same	same	
-semi-structured	meta::relational::tests::semistructured::explode::testFilterOnExplodedPropertyFilteringInsideProject	same	wrong	a value differs
+semi-structured	meta::relational::tests::semistructured::explode::testFilterOnExplodedPropertyFilteringInsideProject	same	same	
 semi-structured	meta::relational::tests::semistructured::explode::testJoinChainMultipleJoinsMultipleExplode	same	same	
 semi-structured	meta::relational::tests::semistructured::explode::testJoinChainMultipleJoinsSingleExplode	same	same	
 semi-structured	meta::relational::tests::semistructured::explode::testProjectWithExplodedPropertyAccessOnlyInFilter	same	same	
@@ -914,7 +914,7 @@ semi-structured	meta::relational::tests::semistructured::flattening::testSemiStr
 semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayDirectIsNotEmpty	same	same	
 semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayDirectSize	same	same	
 semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayFilterAtIndex	same	refused	unnamed: NotImplementedException: object-space expression node TypedFilter is not substitutable yet (HN vocab
-semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayFilterFirst	same	wrong	a value differs
+semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayFilterFirst	same	same	
 semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayFilterFirstInIfElse	same	same	
 semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayFilterFirstJoinStrings	same	same	
 semi-structured	meta::relational::tests::semistructured::flattening::testSemiStructuredArrayFilterFirstWithEnumComparison	same	same	
@@ -969,7 +969,7 @@ semi-structured	meta::relational::tests::semistructured::multiBinding::relationF
 semi-structured	meta::relational::tests::semistructured::multiBinding::testSemiStructuredPropertyAccessFromMultipleBindingMapping	same	same	
 semi-structured	meta::relational::tests::semistructured::multiBinding::testSemiStructuredPropertyAccessFromSingleBindingMapping	same	same	
 semi-structured	meta::relational::tests::semistructured::multiBinding::testSemiStructuredRelOpWithJoinPropertyAccessFromMultipleBindingMapping	same	same	
-semi-structured	meta::relational::tests::semistructured::nested::testNestedExplode	same	wrong	a value differs
+semi-structured	meta::relational::tests::semistructured::nested::testNestedExplode	same	same	
 semi-structured	meta::relational::tests::semistructured::parseJson::testParseJsonInMapping	same	refused	the store function parseJson
 semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testCombinedPrimitiveAndSemiStructuredPropertyAccess	same	same	
 semi-structured	meta::relational::tests::semistructured::simple::relationFunctionMapping::testCombinedPrimitiveAndSemiStructuredPropertyAccessParallel	same	same	
