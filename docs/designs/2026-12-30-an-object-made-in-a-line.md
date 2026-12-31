@@ -121,14 +121,37 @@ it.*
 
 Part 1, and the first shape of part 2 (an `if` that makes an object on both sides: it is one more line of the one
 function, and needed nothing new). `SourceQueries.madeIn` reads a line as the form; `SourceTrees.made` is the tree
-builder's one branch. 116 recorded questions (`core/src/test/resources/worked-answers/mapped-made.txt`): 30 ways, from
-JSON and from tables, fetched and as columns. `main` refused 102 of them; 13 are refused now, each by name:
+builder's one branch. 188 recorded questions (`core/src/test/resources/worked-answers/mapped-made.txt`): 48 ways, from
+JSON and from tables, fetched and as columns. `main` refused or failed 146 of them, and 37 are refused now. 111 that
+`main` refused answer; 14 that `main` answered wrongly, with no object made, answer as Pure does (a value for an
+object that is not there); 1 that `main` answered with a list in one cell gives a row for each object; 25 answer as
+before. Refused, each by name but the last:
 
 - an object made only for some rows **of a table**, fetched (from JSON it answers, and as columns from both);
 - one for each of a list whose values also read the list's owner, fetched (as columns it answers);
+- one for each of a list of values that are no objects (`$src.orders.item->map(i|^O(n = $i))`), fetched (as columns
+  it answers);
 - a list of made objects written out, fetched;
-- a made object handed to a set that has a `~filter` (found after the 116 were recorded: refused, not recorded);
+- a made object handed to a set that has a `~filter` (refused, not recorded);
 - a checked fetch of a made object (its rules: not in this design);
+- a fixed value of each object of a sorted list, as a column: `main` gave it once a row, however many objects the
+  list held;
+- a question about a list's values that read only the row the list is of (`$t.l.m->sum()`, where every `m` is the
+  row's own value): a database takes such an aggregate as the outer query's. On `main` SQLite answered one row for
+  the whole table with no error, with no object made too; it is refused in the lowering (`OwnAggregates`) until the
+  value is made a column of the list's rows;
+- an object made for each of a list that also holds the list again (`$src.orders->map(o|^E(all =
+  $src.orders->map(z|$z.item), item = $o.item))`), as columns: a list read again inside a function of each of its
+  items, which `main` answers wrongly in a query with no mapping at all (one value an item, where it is every
+  item's). It is refused in the planner for every query (`Substitution.inlineParam`; `read-again.txt`, 10
+  questions); fetched, it is refused as the second item above is;
 - a made object of a class that no set of the property's class maps from: the mapping does not compile, as in Pure.
 
 The first three are part 2's, each still to be tried before it is built.
+
+**Three reviews failed on one kind of fault,** a fault of `main` that a made object reaches more often: a function
+applied to each object of a list, or to an object that may not be there, that reads nothing of that object. The value
+was given where there was no object, once a row where there were several, and its aggregate collapsed the query's
+rows. It is answered where the object says it is there (`Substitution.readOf`), and refused by name where it cannot be
+yet (the two refusals above; `FOLLOW-UPS.md`, "What is left of an object made in a line", has three shapes still wrong
+on `main` and here).
