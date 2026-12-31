@@ -1502,16 +1502,18 @@ public final class PlanMaker {
      *  picks one where they are in more than one database. None where none places it; refused by name as {@link #runtimeOf}
      *  refuses it. */
     public static List<String> placesOf(TypedQuery query) {
-        java.util.SequencedSet<String> products = placedBy(query);
-        return products.isEmpty() ? List.of() : DeploymentPlanner.placesOf(query.context(), products).stream().map(
+        return DeploymentPlanner.placesOf(query.context(), placedBy(query)).stream().map(
                 com.legend.protocol.Protocol.PDeployment::qualifiedName).toList();
     }
 
-    /** The data products that say where a query given no place runs: those whose access points it reads, then the deployed
-     *  ones whose model it is asked through, a mapping that a model group of theirs names (a data space's context names the
-     *  product by it). */
-    private static java.util.SequencedSet<String> placedBy(TypedQuery query) {
-        java.util.SequencedSet<String> products = new java.util.LinkedHashSet<>(ProductStatements.products(query));
+    /** The data products that say where a query given no place runs: those whose access points it reads; where it reads
+     *  none, the deployed ones whose model it is asked through, a mapping that a model group of theirs names (a data
+     *  space's context names the product by it). */
+    private static DeploymentPlanner.Placing placedBy(TypedQuery query) {
+        java.util.SequencedSet<String> read = new java.util.LinkedHashSet<>(ProductStatements.products(query));
+        if (!read.isEmpty()) {
+            return new DeploymentPlanner.Placing(read, true);
+        }
         Set<String> through = new java.util.TreeSet<>();
         for (TypedSpec statement : inlined(query)) {
             for (com.legend.compiler.spec.typed.TypedFrom fr
@@ -1519,8 +1521,8 @@ public final class PlanMaker {
                 fr.mapping().ifPresent(m -> through.add(m.fullPath()));
             }
         }
-        products.addAll(DeploymentPlanner.modelsOf(query.context(), through));
-        return products;
+        return new DeploymentPlanner.Placing(new java.util.LinkedHashSet<>(DeploymentPlanner.modelsOf(query.context(), through)),
+                false);
     }
 
     /** The one runtime {@code query}'s {@code from()}s name; null where they name none, and refused where they name several. */

@@ -235,6 +235,15 @@ RelationalDatabaseConnection d::Db2 { store: d::Tables; type: DuckDB; specificat
     await assert.rejects(savedQueryRead(q, 'm', its), /the query reads the data space d::Shared, which is read on a deployment: this host reads none/);
     await assert.rejects(record(named(shelf.at('d::Shared none'), 'Held')),
       /d::Shared names no runtime for 'none', and d::Held reads no data product through d::Nowhere: nothing says where it runs/);
+    // a class of the mapping that nothing places, read before the one that is: the context opens all the same, and that
+    // class is refused by name when it is read
+    const mixed = await read(shared('').replace('DataProduct d::Book', 'DataProduct d::Gone { accessPoints: [ its [ rows: LH(|#I{d::Feed.HELD}#->latest()) ] ] }\nDataProduct d::Book')
+      .replace('function d::rows()', 'Class d::Aged { id: String[1]; }\nfunction d::old(): meta::pure::metamodel::relation::Relation<Any>[1] { #P{d::Gone.rows}# }\nfunction d::rows()')
+      .replace('Mapping d::Map ( *d::Held', 'Mapping d::Map ( *d::Aged: Relation { ~func d::old():Relation<Any>[1] id: ID }\n  *d::Held'));
+    assert.deepEqual(mixed.shelf.at('d::Shared product').map((o) => o.name), ['Aged', 'Held']);
+    assert.deepEqual(mixed.shelf.places[0], { id: 'd::Shared product', title: 'd::Shared: product' });
+    assert.equal((await record(named(mixed.shelf.at('d::Shared product'), 'Held'))).content, q.content);
+    await assert.rejects(record(named(mixed.shelf.at('d::Shared product'), 'Aged')), /no deployment of the model deploys the data product d::Gone/);
   });
 
   it('a class that keeps versions asks for its dates, the latest offered', async () => {

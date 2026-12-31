@@ -136,10 +136,38 @@ class AskedThroughADataSpaceTest {
             assertEquals(given, sql(ctx, TRADES + each, null), each);
             assertEquals(List.of("desk::On"), PlanMaker.placesOf(Compiler.query(ctx, TRADES + each)), each);
         }
+        // another product of the same model in another database: either's deployment will do, and the caller says which
+        ModelContext twice = Compiler.compileModel(plain.replace("DataProduct risk::Product", "DataProduct desk::Trial { accessPoints: ["
+                + " model Model { mapping: desk::OnTables; } [ ] ] }\nDataProduct risk::Product").replace("###DataProduct\n",
+                        "Deployment desk::Lab { deploys: [ desk::Trades, desk::Trial ]; history: desk::LabDb; }\n\n###DataProduct\n")
+                + "\n###Connection\nRelationalDatabaseConnection desk::LabDb { store: any::DB; type: DuckDB; specification: DuckDB {"
+                + " path: 'lab.duckdb'; }; auth: Test; }\n");
+        for (String each : List.of("->from(desk::Tables)", "->withMapping(desk::OnTables)")) {
+            assertEquals(List.of("desk::On", "desk::Lab"), PlanMaker.placesOf(Compiler.query(twice, TRADES + each)), each);
+            refused("the data products [desk::Plain, desk::Trial], whose model the query is asked through, are deployed in more"
+                    + " than one database, by desk::On, desk::Lab: which one it runs on is the caller's to say", twice, TRADES + each);
+            assertEquals(given, sql(twice, TRADES + each, "desk::On"), each);
+        }
         // one that no deployment deploys places nothing, and neither does a mapping that is no product's model
         refused(Compiler.NO_RUNTIME, Compiler.compileModel(plain.replace("desk::Book, desk::Plain ]", "desk::Book ]")),
                 TRADES + "->from(desk::Tables)");
         refused(Compiler.NO_RUNTIME, ctx, TRADES + "->withMapping(desk::Held)");
+    }
+
+    /** A query that reads a product runs where that one is deployed, whatever other product names the mapping it is asked
+     *  through: what it reads holds its rows. */
+    @Test
+    void aProductThatOnlySharesTheMappingPlacesNoQueryThatReadsAnother() {
+        ModelContext shared = Compiler.compileModel(MODEL.replace("DataProduct risk::Product", "DataProduct desk::Trial { accessPoints: ["
+                + " model Model { mapping: desk::Map; } [ ] ] }\nDataProduct risk::Product").replace("###DataProduct\n",
+                        "Deployment desk::Lab { deploys: [ desk::Trial ]; history: desk::LabDb; }\n\n###DataProduct\n")
+                + "\n###Connection\nRelationalDatabaseConnection desk::LabDb { store: any::DB; type: DuckDB; specification: DuckDB {"
+                + " path: 'lab.duckdb'; }; auth: Test; }\n");
+        for (String each : List.of("->from(desk::Space)", "->withMapping(desk::Map)")) {
+            assertEquals("desk::On", Compiler.query(shared, TRADES + each).runtime(null), each);
+            assertEquals(List.of("desk::On"), PlanMaker.placesOf(Compiler.query(shared, TRADES + each)), each);
+            assertEquals(sql(CTX, TRADES + each, null), sql(shared, TRADES + each, null), each);
+        }
     }
 
     @Test
@@ -159,6 +187,19 @@ class AskedThroughADataSpaceTest {
             String why = assertThrows(LegendCompileException.class, () -> sql(CTX, "|#SQL{ select \"ID\" from p('" + each[0]
                     + "') }#", null)).getMessage();
             assertTrue(why.endsWith(each[1]), why);
+        }
+        // a variable of the query that an access point's value reads is one the text reads: named as the translation names
+        // a row, it is refused by name where it would be hidden
+        for (String each : List.of("n", "r")) {
+            String asked = "{" + each + ": Integer[1]|#SQL{ select t.\"ID\" from p('desk::Book.trades') t where exists (select 1 from"
+                    + " p('desk::Book.above($" + each + ")') a where a.\"ID\" = t.\"ID\") }#}";
+            if (each.equals("n")) {
+                assertTrue(sql(CTX, asked, null).contains("EXISTS"), asked);
+            } else {
+                String hidden = assertThrows(com.legend.error.NotImplementedException.class, () -> sql(CTX, asked, null)).getMessage();
+                assertTrue(hidden.endsWith("the variable 'r' is named like a lambda parameter of the island's translation, which would"
+                        + " hide it there: rename it"), hidden);
+            }
         }
         String why = assertThrows(LegendCompileException.class, () -> sql(CTX, "|#SQL{ insert into p('desk::Book.trades') (\"ID\")"
                 + " values (1) }#", "desk::On")).getMessage();

@@ -129,16 +129,22 @@ export async function modelShelf(elements: readonly unknown[], compiler: {
   /** Where a context that names no runtime runs: where the data products are deployed that its classes read. */
   const deployed = async (context: (typeof contexts)[number]['context']): Promise<ReturnType<Runs>> => {
     let why = 'it names no runtime';
+    const refused = (e: unknown): void => { why = e instanceof Error ? e.message : String(e); };
     try {
       const mapping = contextMapping(context, model.dataProduct);
       for (const path of mapping === undefined ? [] : mappedClasses(mapping, model)) {
-        const on = (await compiler.places(mapping!, objectsOf(path))).map((id) => ({ id, ...runs(id) }));
-        const opens = on.filter((at) => at.why === undefined);
-        if (opens.length > 0) return opens.length === 1 && opens[0]!.on !== undefined ? { on: opens[0]!.on } : {};
-        if (on.length > 0) why = on.map((at) => `${at.id}: ${at.why}`).join('; ');
+        // a class that nothing places is refused by name when it is read: the next one may still open the context
+        try {
+          const on = (await compiler.places(mapping!, objectsOf(path))).map((id) => ({ id, ...runs(id) }));
+          const opens = on.filter((at) => at.why === undefined);
+          if (opens.length > 0) return opens.length === 1 && opens[0]!.on !== undefined ? { on: opens[0]!.on } : {};
+          if (on.length > 0) why = on.map((at) => `${at.id}: ${at.why}`).join('; ');
+        } catch (e) {
+          refused(e);
+        }
       }
     } catch (e) {
-      why = e instanceof Error ? e.message : String(e);
+      refused(e);
     }
     return { why };
   };

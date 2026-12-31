@@ -809,28 +809,47 @@ public final class DeploymentPlanner {
                         .connection()))).map(Protocol.PDeployment::qualifiedName).toList();
     }
 
-    /** Where a query given no place runs that reads {@code products}: the deployment of the first of them, on whose database
-     *  the others are too; null where it reads none, or the model deploys no data product. Refused by name where none
-     *  deploys one of them, where no one database holds them all, and where several do: which one is the caller's to say. */
-    static @com.legend.base.Nullable String placeOf(ModelContext ctx,
-            java.util.function.Supplier<java.util.SequencedSet<String>> products) {
+    /** The data products that say where a query given no place runs. Those it reads ({@code read}) hold its rows, so one
+     *  database must hold them all; where it reads none, those whose model it is asked through, and any one of them will
+     *  do. */
+    record Placing(java.util.SequencedSet<String> products, boolean read) {
+        private String said() {
+            String which = read ? ", which the query reads, " : ", whose model the query is asked through, ";
+            return products.size() == 1 ? "the data product " + products.getFirst() + which + "is" : "the data products "
+                    + products + which + "are";
+        }
+    }
+
+    /** Where a query given no place runs: the first of the deployments that {@code by} gives it ({@link #placesOf(
+     *  ModelContext, Placing)}); null where it gives none, or the model deploys no data product. Refused by name as those
+     *  are, and where they are in more than one database: which one is the caller's to say. */
+    static @com.legend.base.Nullable String placeOf(ModelContext ctx, java.util.function.Supplier<Placing> by) {
         if (queried(ctx).stream().flatMap(d -> d.deploys().stream()).noneMatch(n -> ctx.findDataProduct(n).isPresent())) {
             return null;
         }
-        java.util.SequencedSet<String> read = products.get();
-        List<Protocol.PDeployment> places = read.isEmpty() ? List.of() : placesOf(ctx, read);
+        Placing placing = by.get();
+        List<Protocol.PDeployment> places = placesOf(ctx, placing);
         if (places.isEmpty()) {
             return null;
         }
         Protocol.PDeployment first = places.get(0);
         if (!places.stream().allMatch(d -> onOneDatabase(ctx, first, d))) {
-            throw new com.legend.error.MappingResolutionException((read.size() == 1 ? "the data product " + read.getFirst()
-                    + ", which the query reads, is" : "the data products " + read + ", which the query reads, are")
-                    + " deployed in more than one database, by " + String.join(", ", places.stream()
-                            .map(Protocol.PDeployment::qualifiedName).toList()) + ": which one it runs on is the caller's to"
-                    + " say");
+            throw new com.legend.error.MappingResolutionException(placing.said() + " deployed in more than one database, by "
+                    + String.join(", ", places.stream().map(Protocol.PDeployment::qualifiedName).toList())
+                    + ": which one it runs on is the caller's to say");
         }
         return first.qualifiedName();
+    }
+
+    /** The deployments a query given no place may run on: those of the data products it reads, on one database
+     *  ({@link #placesOf(ModelContext, java.util.SequencedSet)}), else each that deploys a product whose model it is asked
+     *  through. None where neither says. */
+    static List<Protocol.PDeployment> placesOf(ModelContext ctx, Placing by) {
+        if (by.products().isEmpty()) {
+            return List.of();
+        }
+        return by.read() ? placesOf(ctx, by.products())
+                : queried(ctx).stream().filter(d -> d.deploys().stream().anyMatch(by.products()::contains)).toList();
     }
 
     /** The data products that a deployment of the model deploys and whose model is one of {@code mappings}, a model group
