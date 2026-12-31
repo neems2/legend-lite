@@ -716,7 +716,7 @@ class PlanGeneratedTest {
             on.append(" && ").append(random.nextBoolean() ? "!" : "").append(V.table()).append("->filter(v|")
                     .append(theirs).append(")->isEmpty()");
         }
-        StringBuilder q = new StringBuilder(U.table()).append("->filter(u|").append(on).append(")");
+        StringBuilder q = new StringBuilder(U.table()).append(cutOrOnce()).append("->filter(u|").append(on).append(")");
         switch (random.nextInt(8)) {
             case 0 -> q.append("->select(~[UID, LABEL])");
             case 1 -> q.append("->project(~[next: u|$u.UID + 1, label: u|$u.LABEL->toUpper()])");
@@ -725,6 +725,15 @@ class PlanGeneratedTest {
             default -> { }
         }
         return q.toString();
+    }
+
+    /** Now and then a step after which a condition is on a table of its own: each row once, or a cut. */
+    private String cutOrOnce() {
+        return switch (random.nextInt(6)) {
+            case 0 -> "->distinct()";
+            case 1 -> "->limit(" + (1 + random.nextInt(50)) + ")";
+            default -> "";
+        };
     }
 
     /** A question about the rows inside, asked of the row read as {@code x}. */
@@ -747,7 +756,12 @@ class PlanGeneratedTest {
         if (random.nextBoolean()) {
             q.append("->filter(x|").append(truth(1)).append(")");
         }
-        switch (random.nextInt(5)) {
+        int place = random.nextInt(5);
+        // an extend over rows cut, or each once, is the fold rules' still
+        if (place != 3) {
+            q.append(cutOrOnce());
+        }
+        switch (place) {
             case 0 -> q.append("->filter(x|").append(asked()).append(")");
             case 1 -> q.append("->filter(x|").append(truth(1)).append(one(List.of(" && ", " || "))).append(asked())
                     .append(")");

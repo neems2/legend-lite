@@ -629,6 +629,16 @@ class PlanTest {
         PERSON + "->filter(x|" + THEIR_FIRMS + "->isNotEmpty())->sort(~NAME->ascending())->limit(10)",
         // over a joined row
         PERSON + EMPLOYED + "->filter(x|" + CITY + "->filter(c|$c.C_NAME == $x.f_CITY)->isNotEmpty())",
+        // on rows that are a table of their own first: each once, cut, joined and cut, and so inside the value
+        PERSON + "->distinct()->filter(x|" + THEIR_FIRMS + "->isNotEmpty())",
+        PERSON + "->sort(~AGE->ascending())->limit(5)->filter(x|!" + THEIR_FIRMS + "->isEmpty())",
+        PERSON + "->limit(5)->project(~[name: x|$x.NAME, employed: x|" + THEIR_FIRMS + "->isNotEmpty()])",
+        PERSON + EMPLOYED + "->limit(5)->filter(x|" + CITY + "->filter(c|$c.C_NAME == $x.f_CITY)->isNotEmpty())",
+        PERSON + "->filter(x|" + THEIR_FIRMS + "->isNotEmpty())->limit(5)->filter(x|" + CITY
+                + "->filter(c|$c.C_NAME == $x.NAME)->isNotEmpty())",
+        PERSON + "->filter(x|" + FIRM + "->limit(3)->filter(f|$f.F_NAME == $x.FIRM)->isNotEmpty())",
+        PERSON + "->filter(x|" + FIRM + "->distinct()->filter(f|($f.F_NAME == $x.FIRM) && " + CITY
+                + "->filter(c|$c.C_NAME == $f.CITY)->isNotEmpty())->isNotEmpty())",
         // two in one value, and one inside another that reads both rows outside it
         PERSON + "->filter(x|" + THEIR_FIRMS + "->isNotEmpty() || " + CITY
                 + "->filter(c|$c.C_NAME == $x.NAME)->isNotEmpty())",
@@ -672,6 +682,27 @@ class PlanTest {
         Plan.Filter theirs = assertInstanceOf(Plan.Filter.class, firms.steps.get(1));
         assertEquals(List.of("CITY", "F_NAME"),
                 Arrays.stream(theirs.condition.reads).mapToObj(firms::nameOf).sorted().toList());
+    }
+
+    /** People cut, kept where firms cut, kept where people cut, and so on {@code deep} times, have one of theirs. */
+    private static String cutAndAsked(int level, int deep) {
+        boolean people = level % 2 == 0;
+        String row = "r" + level;
+        String tie = level == 0 ? "" : people ? "($" + row + ".FIRM == $r" + (level - 1) + ".F_NAME)"
+                : "($" + row + ".F_NAME == $r" + (level - 1) + ".FIRM)";
+        String asked = level == deep ? "" : cutAndAsked(level + 1, deep) + "->isNotEmpty()";
+        String kept = tie.isEmpty() ? asked : asked.isEmpty() ? tie : tie + " && " + asked;
+        return (people ? PERSON : FIRM) + "->limit(100)->filter(" + row + "|" + kept + ")";
+    }
+
+    @Test
+    @DisplayName("a condition on rows cut is written once, however deep it stands: a table and its cut rows a level")
+    void aConditionOnRowsCutIsWrittenOnce() {
+        for (int deep : new int[] {1, 4, 12}) {
+            Lowerer lowerer = lowerer();
+            lowerer.lower(List.of(typed(cutAndAsked(0, deep))));
+            assertEquals("t" + 2 * (deep + 1), lowerer.nextAlias(), deep + " deep");
+        }
     }
 
     @Test

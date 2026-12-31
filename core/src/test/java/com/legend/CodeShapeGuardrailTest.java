@@ -421,6 +421,12 @@ class CodeShapeGuardrailTest {
             // (Lowerer.overSides) and put back in its finally; null at every other time. A frame object would have to
             // be threaded through every scalar() call for the one reader that asks
             "Lowerer.boundSides",
+            // the plan being written, where its values hold table queries (2026-12-31, part one of the design "a query
+            // is a plan of steps", slice 7: a table query inside a value is a plan of its own). Set by the plan's
+            // writer for the one call that writes that plan (PlanWriter.withQueries) and put back in its finally; null
+            // at every other time. The scalar rules reach a query inside a value through Lowerer.relation, so a frame
+            // object would have to be threaded through every scalar() call for that one reader
+            "Lowerer.writing",
             // (ExecutionTrace.last, the execution-trace stamp's state since batch 137: DELETED with its class by C1,
             // 2026-11-12 -- no comment is written in front of a sent statement)
             // builder-flag, same lifecycle as engineExistsJoinForm: set
