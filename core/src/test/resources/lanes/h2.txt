@@ -1110,5 +1110,7 @@ WorkedAnswersTest#answers[#4102]	measured 2026-12-30 (a new test): mapped-made: 
 WorkedAnswersTest#answers[#4153]	measured 2026-12-30 (a new test): mapped-made: EachSortedConstantJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reac
 WorkedAnswersTest#answers[#4157]	measured 2026-12-30 (a new test): mapped-made: SortedSetConstantJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reach
 WorkedAnswersTest#answers[#4166]	measured 2026-12-30 (a new test): mapped-made: EachOwnersValueJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached 
-WorkedAnswersTest#answers[#4173]	measured 2026-12-30 (a new test): mapped-made: OwnersValueOfEachJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reach
-WorkedAnswersTest#answers[#4174]	measured 2026-12-30 (a new test): mapped-made: OwnersValueOfEachJ/cols answers !! DialectCapability: a list's places over a list that is no literal reache
+WorkedAnswersTest#answers[#4170]	measured 2026-12-30 (a new test): mapped-made: EachAskedJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4174]	measured 2026-12-30 (a new test): mapped-made: EachOwnersValueAskedJ/cols answers !! DialectCapability: a list's places over a list that is no literal rea
+WorkedAnswersTest#answers[#4185]	measured 2026-12-30 (a new test): mapped-made: OwnersValueOfEachJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reach
+WorkedAnswersTest#answers[#4186]	measured 2026-12-30 (a new test): mapped-made: OwnersValueOfEachJ/cols answers !! DialectCapability: a list's places over a list that is no literal reache

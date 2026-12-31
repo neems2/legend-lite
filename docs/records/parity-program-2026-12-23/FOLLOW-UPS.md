@@ -506,9 +506,22 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   (`v: 'set'`). Fetched it answers. As a column it gave the value once a row, however many objects the list held, on
   `main` too; now it is refused by name (`Substitution.appliedWhereItHoldsAValue`: a value that reads nothing of a
   class's objects, where there may be none or several). The same list unsorted answers: a row an object.
-- **A list of the row's own value, one for each of a list's objects, fetched over tables:** `v: $src.orders->map(x|
-  $src.first)` fetched as `T{k, v}`. The database refuses the statement lite writes (a column that is in no GROUP BY),
-  on `main` too; from JSON it answers, and as columns from both.
+- **A question about a list's values that read only the row the list is of:** `$t.orders->map(x|$t.id)->sum()`, and
+  so `$t.l.n->joinStrings(',')` where `l: $src.orders->map(x|^O(n = $src.first))`; `size` and `max` too, and such a
+  list fetched over tables. Refused by name, in the lowering (`OwnAggregates`). A database takes an aggregate that
+  reads only the rows around its query as the outer query's: on `main` SQLite answered one row for the whole table,
+  with no error, and DuckDB refused the statement; H2 alone answered. To answer it, the value is made a column of
+  the list's rows before it is aggregated. A value that reads the list's item too (`$x.qty + $t.id`), and a fixed
+  one, answer.
+- **A derived property that reads nothing of its object** (`kon() {'c'}: String[1]`), read through an object that
+  may not be there: `$t.firm.kon` is `c` for a row with no firm, as a column and in a filter; fetched it is right. On
+  `main` too. The step that puts a derived property's body in the call's place does not say where there is an object.
+- **A list of objects reached through a function that reads nothing of its item:** `$t.orders->map(x|$t.firm)->map(
+  f|'k')` gives one value a row, not one an order. On `main` too (`QuestionPlanner.at` follows the function to the
+  firm and drops the step through the orders).
+- **A list's filter that reads an object of the row which may not be there:** `$t.orders->exists(o|$t.firm->map(
+  f|$o.item) == 'pen')`, with `firm` `[0..1]`. Refused: that the firm is there cannot be read from inside the list's
+  filter yet. `main` answered it, keeping an order whose owner has no firm. With `firm` `[1]` it answers.
 - **A checked fetch of a made object:** its rules, with the rules' own piece.
 
 ## 5. Typed objects in place of JSON text
