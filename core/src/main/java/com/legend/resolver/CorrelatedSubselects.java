@@ -2176,7 +2176,7 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
 
     private TypedSpec subTypeNavCastCanon(TypedSpec n, StoreResolver.Context context,
             Function<String, String> mappingOf, TypedFunction isNotEmpty) {
-        if (ofANavigation(n, isNotEmpty) instanceof TypedSpec asked) {
+        if (ofANavigation(n, context, mappingOf, isNotEmpty) instanceof TypedSpec asked) {
             return asked;
         }
         // FLATTENED-EMBEDDED leaf (ledger cluster 45): union synthesis
@@ -2306,9 +2306,17 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
 
     /** A class asked of the one object a navigation leads to, by {@code instanceOf}, by a cast that a value is read
      *  through, or by {@code match}: the reads of what the object's rows say of a class under their own, by the
-     *  names a subtype's values and its witness go by ({@code ClassMapping.subTypeColumn}). Rows that say none by
-     *  those names refuse the read. Null where {@code n} asks no such thing. */
-    private @com.legend.base.Nullable TypedSpec ofANavigation(TypedSpec n, TypedFunction isNotEmpty) {
+     *  names a subtype's values and its witness go by ({@code ClassMapping.subTypeColumn}). Of an object that another's
+     *  rows hold, as a JSON record's are: one whose class a set of its own maps is left as it is. Null where
+     *  {@code n} asks no such thing. */
+    private @com.legend.base.Nullable TypedSpec ofANavigation(TypedSpec n, StoreResolver.Context context,
+            Function<String, String> mappingOf, TypedFunction isNotEmpty) {
+        Type.ClassType held = n instanceof TypedNativeCall test && !test.args().isEmpty() ? navigated(test.args().get(0))
+                : n instanceof TypedPropertyAccess read && read.source() instanceof TypedCast cast ? navigated(cast.source())
+                : n instanceof com.legend.compiler.spec.typed.TypedMatchRuntime match ? navigated(match.input()) : null;
+        if (held == null || castTarget(context, mappingOf, held) != null) {
+            return null;
+        }
         if (n instanceof TypedNativeCall test && test.args().size() == 2
                 && com.legend.builtin.NativeFn.SubtypeForm.of(test.callee().id()).orElse(null)
                         == com.legend.builtin.NativeFn.SubtypeForm.INSTANCE_OF
