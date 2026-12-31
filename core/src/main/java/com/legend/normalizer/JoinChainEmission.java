@@ -160,10 +160,21 @@ final class JoinChainEmission {
             // would clash with a different slot.
             String slotAlias = emitNavigate ? navAlias : uniqueSlotName(p, prefixPath);
 
+            boolean explodes = ExplodedJoin.explodes(join.on());
+            if (explodes && (emitNavigate && (several != null || landing != null && landing.ofItsClass() != null)
+                    || p.groupKeys != null && propName != null)) {
+                throw RelOpTranslator.gap("the join '" + hop.joinName() + "' explodes a list, and is taken to a class"
+                        + " of several routes, to one read through a view that renames its table's columns, or from a"
+                        + " set that groups; those shapes are not supported by this platform yet");
+            }
             Landing.Place place = landing == null ? Landing.byItsJoin(chain, i, prevTable, propName, md)
                     : (emitNavigate && several == null && landing.ofItsClass() != null ? landing.ofItsClass()
                             : landing.place()).found();
-            RelationalOperation joinCond = place.on();
+            RelOpTranslator.PipelineView outside = RelOpTranslator.PipelineView.outside(md != null, p.names);
+            ExplodedJoin exploded = explodes ? ExplodedJoin.of(hop.joinName(), place.on(), hopDb, p.views) : null;
+            StoreRelation other = exploded == null ? null : p.views.relation(hopDb, place.table());
+            RelationalOperation joinCond = exploded == null ? place.on()
+                    : exploded.on(prevTable, place.table(), Objects.requireNonNull(other));
             if (prevAlias == null) {
                 collectColumnsOf(p.main.table(), joinCond, p.joinKeys);
             }
@@ -178,11 +189,34 @@ final class JoinChainEmission {
             }
             String targetTable = place.table();
 
-            Joined joined = new Joined(hop.joinName(), joinCond, prevTable, prevAlias, targetTable,
-                    RelOpTranslator.PipelineView.outside(md != null, p.names));
+            Joined joined = new Joined(hop.joinName(), joinCond, prevTable, prevAlias, targetTable, outside);
+            java.util.function.Supplier<TypedSpec> landed = exploded == null ? () -> rows(p, hopDb, place)
+                    : () -> exploded.rows(targetTable, Objects.requireNonNull(other), rows(p, hopDb, place), p.b,
+                            p.views, outside);
             String slot = Objects.requireNonNull(slotAlias, "slotAlias");
             Routes.Several ways = several;
-            if (emitNavigate) {
+            if (emitNavigate && exploded != null) {
+                // by the rows the join's own hop lands on, once for each item that joins one, to the instance each is
+                Pipeline.Step taken = new Pipeline.Step(prevAlias, join);
+                String made = p.slotOfStep.get(taken);
+                String through = made != null ? made : uniqueSlotName(p, prefixPath);
+                if (made == null) {
+                    p.make(new Hop(through, null, null, joined.on(), joined.fromTable(), joined.fromAlias(),
+                            targetTable, hopDb, place.view()), () -> p.b.join(p.rows(), through, null, landed.get(),
+                                    (row, found) -> joined.on(p.b, row, found)));
+                    p.slotOfStep.put(taken, through);
+                    p.joined.put(through, joined);
+                    p.aliasToTargetTable.put(through, targetTable);
+                }
+                Joined same = new Joined(hop.joinName(), exploded.same(targetTable, Objects.requireNonNull(other)),
+                        targetTable, through, targetTable, outside);
+                String target = Objects.requireNonNull(targetClassFqn);
+                String set = pin == null || com.legend.model.SetId.isDefault(pin.setId(), target) ? null : pin.setId();
+                p.make(new Hop(slot, target, set, same.on(), same.fromTable(), same.fromAlias(), targetTable, hopDb,
+                        place.view()), () -> p.b.navigate(p.rows(), slot, target, rows(p, hopDb, place),
+                                (row, found) -> same.on(p.b, row, found), set));
+                p.classSlots.add(slot);
+            } else if (emitNavigate) {
                 String target = Objects.requireNonNull(targetClassFqn);
                 String set = pin == null || com.legend.model.SetId.isDefault(pin.setId(), target) ? null : pin.setId();
                 p.make(new Hop(slot, target, ways != null ? ways : set, joined.on(), joined.fromTable(),
@@ -194,8 +228,9 @@ final class JoinChainEmission {
                 p.classSlots.add(slot);
             } else {
                 p.make(new Hop(slot, null, null, joined.on(), joined.fromTable(), joined.fromAlias(), targetTable, hopDb,
-                        place.view()), () -> p.b.join(p.rows(), slot, place.view() == null ? null : targetTable,
-                                rows(p, hopDb, place), (row, found) -> joined.on(p.b, row, found)));
+                        place.view()), () -> p.b.join(p.rows(), slot,
+                                place.view() == null || exploded != null ? null : targetTable, landed.get(),
+                                (row, found) -> joined.on(p.b, row, found)));
                 p.slotOfStep.put(step, slot);
                 p.joined.put(slot, joined);
             }
@@ -243,7 +278,7 @@ final class JoinChainEmission {
             if (!toTable.equals(fromTable)) {
                 scope.put(toTable, target);
             }
-            return new RelOpTranslator(b, scope, target, rowBind, view).joinCondition(on);
+            return new RelOpTranslator(b, scope, target, rowBind, view).translate(on);
         }
 
         boolean readsWhatItLeaves(RelationalOperation op) {
@@ -427,7 +462,7 @@ final class JoinChainEmission {
                     Map<String, TypedSpec> scope = new LinkedHashMap<>();
                     scope.put(mainTable, s);
                     scope.put(arm.table(), p.b.read(t, arm.alias()));
-                    return new RelOpTranslator(p.b, scope, t, null, outside).joinCondition(on);
+                    return new RelOpTranslator(p.b, scope, t, null, outside).translate(on);
                 }));
             } else {
                 String rPrev = java.util.Objects.requireNonNull(prevTable);

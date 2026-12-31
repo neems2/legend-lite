@@ -230,6 +230,26 @@ public final class BodyBuilder {
         return JoinChecker.beside(rows, slot, frame, joined, over("s", "t", on));
     }
 
+    /** The pairs of a row of {@code left} and a row of {@code right} that {@code on} holds of: {@code left}'s columns,
+     *  and {@code right}'s under {@code prefix}. */
+    public TypedSpec paired(TypedSpec left, TypedSpec right, String prefix, BinaryOperator<TypedSpec> on) {
+        return JoinChecker.paired(left, right, prefix, over("s", "t", on));
+    }
+
+    /** {@code rows}, each once for each of the values that {@code values} reads of it, the value beside it under
+     *  {@code name}. */
+    public TypedSpec exploded(TypedSpec rows, String row, String name, UnaryOperator<TypedSpec> values) {
+        TypedVariable each = rowOf(rows, row);
+        TypedSpec items = FlattenChecker.ofValues(values.apply(each), name);
+        return t.applied(applied("lateral", List.of(rows),
+                new Part.Lambda(1, false, BodyBuilder::untyped, against(List.of(each), items))), env);
+    }
+
+    /** The names of {@code rows}' columns, in their order. */
+    public List<String> columns(TypedSpec rows) {
+        return InferenceKernel.rowOf(rows).columns().stream().map(Type.Column::name).toList();
+    }
+
     /**
      * The rows with the instances of {@code classFqn} each is linked to beside them, under the name {@code slot}.
      *

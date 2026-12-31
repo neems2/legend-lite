@@ -323,68 +323,6 @@ final class RelOpTranslator {
               + table + "." + column + ").");
     }
 
-    private static final String EXPLODE = "explodeSemiStructured";
-
-    /** A join's condition between the rows in reach. One that explodes a list of a document holds where an item of the
-     *  list makes it hold: each {@code explodeSemiStructured} of the list is that one item. An explode of an explode
-     *  is an item of a list that the outer item holds. */
-    TypedSpec joinCondition(RelationalOperation on) {
-        Set<RelationalOperation.FunctionCall> lists = new java.util.LinkedHashSet<>();
-        exploded(on, false, lists);
-        if (lists.size() > 1) {
-            throw gap("a join's condition explodes one list, as in legend-engine (\"only one unique explode allowed in"
-                    + " operation in join\"); this one explodes " + lists.size());
-        }
-        return itemwise(on);
-    }
-
-    /** {@code on}, each list it explodes read an item at a time, the innermost first. */
-    private TypedSpec itemwise(RelationalOperation on) {
-        RelationalOperation.FunctionCall list = explodedFirst(on);
-        if (list == null) {
-            return translate(on);
-        }
-        if (!(list.args().size() == 3 && list.args().get(1) instanceof RelationalOperation.Literal at
-                && at.value() instanceof String path && list.args().get(2) instanceof RelationalOperation.Literal of
-                && of.value() instanceof String type)) {
-            throw gap(EXPLODE + " is written here with other arguments than a value, a path and a type's name; that"
-                    + " shape is not supported by this platform yet");
-        }
-        String name = "exploded" + tables.keySet().stream().filter(t -> t.startsWith(SemiStructuredArrays.PARAMETER))
-                .count();
-        RelationalOperation inside = replaced(on, list, new RelationalOperation.LambdaParam(name));
-        TypedSpec items = b.toMany(SemiStructuredPath.read(b, translate(list.args().get(0)), path),
-                SemiStructuredArrays.pureType(type));
-        return b.call("isNotEmpty", b.filter(items, "item_" + name,
-                each -> with(SemiStructuredArrays.PARAMETER + name, each).itemwise(inside)));
-    }
-
-    /** The lists {@code op} explodes: each explode that is no part of what another explodes. */
-    private static void exploded(RelationalOperation op, boolean inside, Set<RelationalOperation.FunctionCall> out) {
-        boolean explodes = op instanceof RelationalOperation.FunctionCall call && EXPLODE.equals(call.name());
-        if (explodes && !inside) {
-            out.add((RelationalOperation.FunctionCall) op);
-        }
-        for (RelationalOperation child : op.children()) {
-            exploded(child, inside || explodes, out);
-        }
-    }
-
-    /** The first explode of {@code op} that explodes no other; null where it has none. */
-    private static RelationalOperation.@com.legend.base.Nullable FunctionCall explodedFirst(RelationalOperation op) {
-        for (RelationalOperation child : op.children()) {
-            if (explodedFirst(child) instanceof RelationalOperation.FunctionCall below) {
-                return below;
-            }
-        }
-        return op instanceof RelationalOperation.FunctionCall call && EXPLODE.equals(call.name()) ? call : null;
-    }
-
-    private static RelationalOperation replaced(RelationalOperation op, RelationalOperation what,
-            RelationalOperation with) {
-        return op.equals(what) ? with : op.mapChildren(child -> replaced(child, what, with));
-    }
-
     TypedSpec translate(RelationalOperation op) {
         return switch (op) {
             case RelationalOperation.ColumnRef ref -> {
@@ -571,9 +509,10 @@ final class RelOpTranslator {
                     yield parts.size() == 1 ? parts.get(0)
                             : b.run("plus", parts);
             }
-            case RelationalOperation.FunctionCall call when EXPLODE.equals(call.name()) ->
-                    throw gap(EXPLODE + " is read in a join's own condition, where it is an item of the list; anywhere"
-                            + " else it is not supported by this platform yet");
+            case RelationalOperation.FunctionCall call when ExplodedJoin.FUNCTION.equals(call.name()) ->
+                    throw gap(ExplodedJoin.FUNCTION + " is read in the condition of a join that a line of a class's"
+                            + " mapping, of a view or of a filter takes; anywhere else it is not supported by this"
+                            + " platform yet");
             case RelationalOperation.FunctionCall call
                     when new SemiStructuredArrays(b, this).value(call) instanceof TypedSpec read -> read;
             // extractFromSemiStructured(col, 'a.b[0]', 'SQLTYPE'): real pure's to(get(get(get(col, 'a'), 'b'), 0), @Type)

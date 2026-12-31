@@ -435,6 +435,16 @@ final class JoinChecker {
         return new TypedJoinSlot(rows, slot, joined, condition, frame, slotted(row, slot, other));
     }
 
+    /** The pairs of a row of {@code left} and a row of {@code right} that {@code on} holds of: {@code left}'s columns,
+     *  and {@code right}'s under {@code prefix}. */
+    static TypedSpec paired(TypedSpec left, TypedSpec right, String prefix, Overloads.On on) {
+        TypedLambda condition = on.over(InferenceKernel.rowOf(left), InferenceKernel.rowOf(right));
+        String kinds = "meta::pure::functions::relation::JoinKind";
+        return new TypedJoin(left, right, new TypedEnumValue(kinds, "INNER", ExprType.one(new Type.EnumType(kinds))),
+                condition, Optional.of(prefix), null,
+                ExprType.one(Type.relation(Checkers.prefixedUnion(left, right, prefix, c -> true))), false);
+    }
+
     /** The rows of {@code row} with the slot {@code slot}, which holds one {@code held}. */
     static ExprType slotted(Type.RelationType row, String slot, Type held) {
         return new ExprType(Type.relation(InferenceKernel.beside(row,

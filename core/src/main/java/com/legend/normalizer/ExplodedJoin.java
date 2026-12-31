@@ -1,0 +1,242 @@
+// Copyright 2026 Legend Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+package com.legend.normalizer;
+
+import com.legend.base.Nullable;
+import com.legend.compiler.spec.BodyBuilder;
+import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.model.ComparisonOp;
+import com.legend.model.DatabaseDefinition;
+import com.legend.model.LogicalOp;
+import com.legend.model.RelationalOperation;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * A join whose condition explodes a list that a document holds ({@code explodeSemiStructured}). It joins a row of the
+ * table that holds the document (the holder), an item of the list and a row of the other table, where the condition
+ * holds of the three. The holder's rows, each once for each item, are its rows exploded; the condition is one between
+ * those and the other table's rows, the item a column. A hop from the other table lands on the exploded rows by that
+ * condition. A hop from the holder lands, by the holder's key, on the other table's rows that the exploded rows join:
+ * an item that joins no row brings none, and a row that no item joins stays, alone, as legend-engine joins them.
+ */
+final class ExplodedJoin {
+
+    static final String FUNCTION = "explodeSemiStructured";
+
+    private final String name;
+    /** Each list exploded, one that an item holds after the list the item is of. */
+    private final List<RelationalOperation.FunctionCall> lists;
+    /** The column of the exploded rows that each list's item is under. */
+    private final List<String> items;
+    private final RelationalOperation.ColumnRef document;
+    private final StoreRelation holder;
+    private final RelationalOperation flat;
+
+    private ExplodedJoin(String name, List<RelationalOperation.FunctionCall> lists, List<String> items,
+            RelationalOperation.ColumnRef document, StoreRelation holder, RelationalOperation flat) {
+        this.name = name;
+        this.lists = lists;
+        this.items = items;
+        this.document = document;
+        this.holder = holder;
+        this.flat = flat;
+    }
+
+    /** Whether {@code on} explodes a list. */
+    static boolean explodes(RelationalOperation on) {
+        for (RelationalOperation op : on.descendants()) {
+            if (op instanceof RelationalOperation.FunctionCall call && FUNCTION.equals(call.name())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The join {@code name} of {@code db}, whose condition a hop reads as {@code on}; null where it explodes no
+     *  list. */
+    static @Nullable ExplodedJoin of(String name, RelationalOperation on, String db, LiftedViews views) {
+        Set<RelationalOperation.FunctionCall> found = new LinkedHashSet<>();
+        lists(on, found);
+        if (found.isEmpty()) {
+            return null;
+        }
+        List<RelationalOperation.FunctionCall> lists = List.copyOf(found);
+        for (int at = 0; at < lists.size(); at++) {
+            RelationalOperation.FunctionCall list = lists.get(at);
+            if (!(list.args().size() == 3 && list.args().get(1) instanceof RelationalOperation.Literal path
+                    && path.value() instanceof String && list.args().get(2) instanceof RelationalOperation.Literal type
+                    && type.value() instanceof String)) {
+                throw RelOpTranslator.gap("the join '" + name + "' writes " + FUNCTION + " with other arguments than"
+                        + " a value, a path and a type's name; that shape is not supported by this platform yet");
+            }
+            RelationalOperation of = list.args().get(0);
+            if (at == 0 ? !(of instanceof RelationalOperation.ColumnRef) : !of.equals(lists.get(at - 1))) {
+                // legend-engine's rule, in its words: one list, of a table's column, and the lists its items hold
+                throw RelOpTranslator.gap("the join '" + name + "' explodes more than the list of one column and the"
+                        + " lists its items hold, one inside another (legend-engine: \"only one unique explode allowed"
+                        + " in operation in join\"); that shape is not supported by this platform yet");
+            }
+        }
+        RelationalOperation.ColumnRef document = (RelationalOperation.ColumnRef) lists.get(0).args().get(0);
+        StoreRelation holder = views.relation(document.databaseName() == null || document.databaseName().isEmpty()
+                ? db : document.databaseName(), document.table());
+        Set<String> taken = new LinkedHashSet<>();
+        holder.columns().forEach(column -> taken.add(column.toLowerCase(java.util.Locale.ROOT)));
+        List<String> items = new ArrayList<>();
+        for (int at = 0; at < lists.size(); at++) {
+            String item = "exploded" + at;
+            while (!taken.add(item.toLowerCase(java.util.Locale.ROOT))) {
+                item += "_";
+            }
+            items.add(item);
+        }
+        RelationalOperation flat = on;
+        for (int at = lists.size() - 1; at >= 0; at--) {
+            flat = replaced(flat, lists.get(at), column(document, items.get(at)));
+        }
+        return new ExplodedJoin(name, lists, items, document, holder, flat);
+    }
+
+    /** The table whose document holds the list, by its plain name. */
+    String holder() {
+        return MappingNormalizer.canonicalTable(document.table());
+    }
+
+    /** The condition of the hop from the table {@code from} to the table {@code to}, which is {@code other}: between
+     *  a row of {@code from} and one of the rows the hop lands on ({@link #rows}). */
+    RelationalOperation on(@Nullable String from, String to, StoreRelation other) {
+        String holds = holder();
+        if (holds.equals(to) == holds.equals(from)) {
+            throw RelOpTranslator.gap("the join '" + name + "' explodes a list of '" + holds + "', and is taken"
+                    + (holds.equals(to) ? " from that table to itself" : " between two other tables")
+                    + "; that shape is not supported by this platform yet");
+        }
+        if (holds.equals(to)) {
+            return flat;
+        }
+        String prefix = prefix(other);
+        RelationalOperation on = null;
+        for (String column : key(holder)) {
+            RelationalOperation same = new RelationalOperation.Comparison(column(document, column), ComparisonOp.EQ,
+                    new RelationalOperation.TargetColumnRef(prefix + column));
+            on = on == null ? same : new RelationalOperation.BooleanOp(on, LogicalOp.AND, same);
+        }
+        if (on == null) {
+            // legend-engine's rule too: it joins the rows the list's items find back to their row by its key
+            throw RelOpTranslator.gap("the join '" + name + "' explodes a list of '" + holds + "', which declares no"
+                    + " primary key: a hop from it joins what its items find back to their row by that key");
+        }
+        return on;
+    }
+
+    /**
+     * The rows the hop to the table {@code to} lands on. To the holder: its rows exploded. From it: the rows of
+     * {@code landed}, {@code to}'s, each once for each exploded row that joins it, that row's key beside it.
+     *
+     * @param other what {@code to} is
+     * @param view what the pipeline the hop is of shows a condition
+     */
+    TypedSpec rows(String to, StoreRelation other, TypedSpec landed, BodyBuilder b, LiftedViews views,
+            RelOpTranslator.PipelineView view) {
+        String holds = holder();
+        if (holds.equals(to)) {
+            return exploded(b, views, view);
+        }
+        String prefix = prefix(other);
+        List<String> kept = new ArrayList<>(b.columns(landed));
+        key(holder).forEach(column -> kept.add(prefix + column));
+        return b.select(b.paired(landed, exploded(b, views, view), prefix, (found, item) -> {
+            Map<String, TypedSpec> reach = new LinkedHashMap<>();
+            reach.put(holds, item);
+            reach.put(to, found);
+            return new RelOpTranslator(b, reach, null, null, view).translate(flat);
+        }), kept);
+    }
+
+    /** What the holder's columns are under beside {@code other}'s: a name that starts no column of {@code other}. */
+    private static String prefix(StoreRelation other) {
+        String prefix = "of_";
+        List<String> columns = other.columns();
+        for (int at = 0; at < columns.size(); at++) {
+            if (columns.get(at).startsWith(prefix)) {
+                prefix = "of" + prefix;
+                at = -1;
+            }
+        }
+        return prefix;
+    }
+
+    /** That a row of the table {@code table}, whose rows are {@code relation}, is the row a hop of this join found
+     *  there: the two have one key. */
+    RelationalOperation same(String table, StoreRelation relation) {
+        RelationalOperation on = null;
+        for (String column : key(relation)) {
+            RelationalOperation same = new RelationalOperation.Comparison(
+                    new RelationalOperation.ColumnRef(relation.db(), table, column), ComparisonOp.EQ,
+                    new RelationalOperation.TargetColumnRef(column));
+            on = on == null ? same : new RelationalOperation.BooleanOp(on, LogicalOp.AND, same);
+        }
+        if (on == null) {
+            throw RelOpTranslator.gap("the join '" + name + "' explodes a list, and '" + table + "' declares no"
+                    + " primary key: a property that holds its instances goes by the rows the list's items find, to"
+                    + " the instance each is, by that key");
+        }
+        return on;
+    }
+
+    /** The holder's rows, each once for each item of the list, and of each list an item holds: the item of each
+     *  beside the row. */
+    private TypedSpec exploded(BodyBuilder b, LiftedViews views, RelOpTranslator.PipelineView view) {
+        TypedSpec rows = holder.rows(b, views);
+        for (int at = 0; at < lists.size(); at++) {
+            RelationalOperation.FunctionCall list = lists.get(at);
+            RelationalOperation of = at == 0 ? document : column(document, items.get(at - 1));
+            String path = (String) ((RelationalOperation.Literal) list.args().get(1)).value();
+            String type = (String) ((RelationalOperation.Literal) list.args().get(2)).value();
+            rows = b.exploded(rows, "row", items.get(at), row -> b.toMany(SemiStructuredPath.read(b,
+                    new RelOpTranslator(b, Map.of(holder(), row), null, null, view).translate(of), path),
+                    SemiStructuredArrays.pureType(type)));
+        }
+        return rows;
+    }
+
+    /** The columns of {@code relation}'s primary key, in the order declared. */
+    private static List<String> key(StoreRelation relation) {
+        if (relation.view() == null) {
+            return relation.primaryKey();
+        }
+        List<String> key = new ArrayList<>();
+        for (DatabaseDefinition.ViewDefinition.ViewColumnMapping column : relation.view().columnMappings()) {
+            if (column.primaryKey()) {
+                key.add(column.name());
+            }
+        }
+        return key;
+    }
+
+    private static RelationalOperation.ColumnRef column(RelationalOperation.ColumnRef beside, String column) {
+        return new RelationalOperation.ColumnRef(beside.databaseName(), beside.table(), column);
+    }
+
+    /** The lists {@code op} explodes, each once, one that another is of before it. */
+    private static void lists(RelationalOperation op, Set<RelationalOperation.FunctionCall> out) {
+        for (RelationalOperation child : op.children()) {
+            lists(child, out);
+        }
+        if (op instanceof RelationalOperation.FunctionCall call && FUNCTION.equals(call.name())) {
+            out.add(call);
+        }
+    }
+
+    private static RelationalOperation replaced(RelationalOperation op, RelationalOperation what,
+            RelationalOperation with) {
+        return op.equals(what) ? with : op.mapChildren(child -> replaced(child, what, with));
+    }
+}

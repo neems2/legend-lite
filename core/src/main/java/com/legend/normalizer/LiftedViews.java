@@ -113,6 +113,11 @@ final class LiftedViews {
                 "view '" + view.name() + "' is not declared by any database of this model");
     }
 
+    /** The table or view {@code table} names in {@code db}. */
+    StoreRelation relation(String db, String table) {
+        return StoreRelation.of(new com.legend.model.LegacyMappingDefinition.TableReference(db, table), model);
+    }
+
     /** The view's rows, written with {@code b}. Raises the view's own wall where it could not be lifted (the same
      *  exception at every site, another view's or a mapping's). */
     TypedSpec rows(BodyBuilder b, DatabaseDefinition.ViewDefinition view) {
