@@ -275,6 +275,31 @@ class ScaleCostsDuckDbTest {
         assertEquals(java.util.Arrays.asList(null, 4.0, -5.0, 7.0, null), qs);
     }
 
+    /** EMP's rows cut, kept where EMP's rows cut have one of theirs, and so on {@code deep} times. */
+    private static String cutAndAsked(int level, int deep) {
+        String row = "r" + level;
+        String tie = level == 0 ? "" : "($" + row + ".ID == $r" + (level - 1) + ".ID)";
+        String asked = level == deep ? "" : cutAndAsked(level + 1, deep) + "->isNotEmpty()";
+        String kept = tie.isEmpty() ? asked : asked.isEmpty() ? tie : tie + " && " + asked;
+        return "#>{store::HR.EMP}#->limit(100)->filter(" + row + "|" + kept + ")";
+    }
+
+    @Test
+    @DisplayName("a condition on rows cut is written once, however deep it stands")
+    void aConditionOnRowsCutIsWrittenOnce() {
+        // written twice, the copy thrown away took its tables' names with it, and each level wrote the levels inside
+        // it twice: the names count the work
+        for (int deep : new int[] {1, 4, 12}) {
+            String rendered = renderQuery("|" + cutAndAsked(0, deep));
+            Matcher name = Pattern.compile("\\bt(\\d+)\\b").matcher(rendered);
+            int highest = -1;
+            while (name.find()) {
+                highest = Math.max(highest, Integer.parseInt(name.group(1)));
+            }
+            assertEquals(2 * (deep + 1) - 1, highest, rendered);
+        }
+    }
+
     @Test
     @DisplayName("an unread column that moves a date is dropped")
     void anUnreadColumnThatMovesADateIsDropped() {
