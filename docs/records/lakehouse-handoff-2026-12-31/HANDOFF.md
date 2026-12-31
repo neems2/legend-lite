@@ -78,8 +78,8 @@ answer in an ordinary case (section 7).
    nothing of theirs. Only "Lakehouse Constructs in Lite" says that it holds something never pushed: scripts of its first Iceberg trials.
 4. **One reminder** lives in the old account: move lite to DuckDB 2.0.2, on 13 January 2027. Keep it there, or make it again in the new
    account from `background/reminder-duckdb-2.0.2.md`. Not both.
-5. **Two private pages** (the matrix of what lite can really do, and reading Iceberg tables across catalogs) are not in this folder,
-   because the repository is public. The owner has them as files, and gives them to the new session if they want.
+5. **Three private pages** (the matrix of what lite can really do, reading Iceberg tables across catalogs, and what was tried for that) are
+   not in this folder, because the repository is public. The owner has them as files, and gives them to the new session if they want.
 6. **The first message.** A new session may push only to its own branch unless it is told otherwise. This says it. Fill in the answers:
 
    ```
@@ -418,7 +418,8 @@ Paths on #784's branch. The authority on layers is `AGENTS.md` ("Layer ownership
   `claude/handover-teams-step-1`, is code alone.
   One thing there is no fault: a dated class made from a class with no dates gives the same rows at every date. The signed page
   `2026-12-24-model-to-model-whole` says so.
-- **#752** is on hold: it holds the past dates that the new design replaces, and this folder. **#733** is to be reviewed later. **#686** is an
+- **#752** is on hold: it holds the past dates that the new design replaces, and this folder. It conflicts with `main`, so CI runs no tests on it.
+  Do not mend that and do not merge it. **#733** is to be reviewed later. **#686** is an
   unsigned design.
 
 ## 12. What went wrong before, so that it does not again
