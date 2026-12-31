@@ -329,6 +329,17 @@ final class RelOpTranslator {
      *  list makes it hold: each {@code explodeSemiStructured} of the list is that one item. An explode of an explode
      *  is an item of a list that the outer item holds. */
     TypedSpec joinCondition(RelationalOperation on) {
+        Set<RelationalOperation.FunctionCall> lists = new java.util.LinkedHashSet<>();
+        exploded(on, false, lists);
+        if (lists.size() > 1) {
+            throw gap("a join's condition explodes one list, as in legend-engine (\"only one unique explode allowed in"
+                    + " operation in join\"); this one explodes " + lists.size());
+        }
+        return itemwise(on);
+    }
+
+    /** {@code on}, each list it explodes read an item at a time, the innermost first. */
+    private TypedSpec itemwise(RelationalOperation on) {
         RelationalOperation.FunctionCall list = explodedFirst(on);
         if (list == null) {
             return translate(on);
@@ -341,25 +352,32 @@ final class RelOpTranslator {
         }
         String name = "exploded" + tables.keySet().stream().filter(t -> t.startsWith(SemiStructuredArrays.PARAMETER))
                 .count();
-        RelationalOperation item = new RelationalOperation.LambdaParam(name);
-        RelationalOperation inside = replaced(on, list, item);
+        RelationalOperation inside = replaced(on, list, new RelationalOperation.LambdaParam(name));
         TypedSpec items = b.toMany(SemiStructuredPath.read(b, translate(list.args().get(0)), path),
                 SemiStructuredArrays.pureType(type));
         return b.call("isNotEmpty", b.filter(items, "item_" + name,
-                each -> with(SemiStructuredArrays.PARAMETER + name, each).joinCondition(inside)));
+                each -> with(SemiStructuredArrays.PARAMETER + name, each).itemwise(inside)));
+    }
+
+    /** The lists {@code op} explodes: each explode that is no part of what another explodes. */
+    private static void exploded(RelationalOperation op, boolean inside, Set<RelationalOperation.FunctionCall> out) {
+        boolean explodes = op instanceof RelationalOperation.FunctionCall call && EXPLODE.equals(call.name());
+        if (explodes && !inside) {
+            out.add((RelationalOperation.FunctionCall) op);
+        }
+        for (RelationalOperation child : op.children()) {
+            exploded(child, inside || explodes, out);
+        }
     }
 
     /** The first explode of {@code op} that explodes no other; null where it has none. */
     private static RelationalOperation.@com.legend.base.Nullable FunctionCall explodedFirst(RelationalOperation op) {
-        RelationalOperation.FunctionCall[] found = new RelationalOperation.FunctionCall[1];
-        op.mapChildren(child -> {
-            if (found[0] == null) {
-                found[0] = explodedFirst(child);
+        for (RelationalOperation child : op.children()) {
+            if (explodedFirst(child) instanceof RelationalOperation.FunctionCall below) {
+                return below;
             }
-            return child;
-        });
-        return found[0] != null || !(op instanceof RelationalOperation.FunctionCall call && EXPLODE.equals(call.name()))
-                ? found[0] : (RelationalOperation.FunctionCall) op;
+        }
+        return op instanceof RelationalOperation.FunctionCall call && EXPLODE.equals(call.name()) ? call : null;
     }
 
     private static RelationalOperation replaced(RelationalOperation op, RelationalOperation what,
@@ -553,6 +571,9 @@ final class RelOpTranslator {
                     yield parts.size() == 1 ? parts.get(0)
                             : b.run("plus", parts);
             }
+            case RelationalOperation.FunctionCall call when EXPLODE.equals(call.name()) ->
+                    throw gap(EXPLODE + " is read in a join's own condition, where it is an item of the list; anywhere"
+                            + " else it is not supported by this platform yet");
             case RelationalOperation.FunctionCall call
                     when new SemiStructuredArrays(b, this).value(call) instanceof TypedSpec read -> read;
             // extractFromSemiStructured(col, 'a.b[0]', 'SQLTYPE'): real pure's to(get(get(get(col, 'a'), 'b'), 0), @Type)
