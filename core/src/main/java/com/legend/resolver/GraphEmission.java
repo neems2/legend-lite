@@ -3378,36 +3378,22 @@ final class GraphEmission {
             throw new NotImplementedException("serialize config of shape "
                     + cfg.getClass().getSimpleName() + " is not supported yet");
         }
-        boolean includeType = false;
-        boolean includeEnumType2 = false;
-        boolean fq = false;
-        boolean removeNull = false;
-        boolean removeEmpty = false;
-        boolean reference = false;
-        String dateTimeFormat = null;
-        String key = "@type";
-        for (var e : ni.properties().entrySet()) {
-            TypedSpec v = e.getValue();
-            switch (e.getKey()) {
-                case "typeKeyName" -> {
-                    if (v instanceof com.legend.compiler.spec.typed.TypedCString cs) {
-                        key = cs.value();
-                    }
-                }
-                case "includeType" -> includeType = boolArg(v);
-                case "includeEnumType" -> includeEnumType2 = boolArg(v);
-                case "fullyQualifiedTypePath" -> fq = boolArg(v);
-                case "removePropertiesWithNullValues" -> removeNull = written(e.getKey(), v);
-                case "removePropertiesWithEmptySets" -> removeEmpty = written(e.getKey(), v);
-                case "includeObjectReference" -> reference = written(e.getKey(), v);
-                case "dateTimeFormat" -> dateTimeFormat = pattern(v);
-                default -> {
-                    if (!(v instanceof com.legend.compiler.spec.typed.TypedCBoolean b) || b.value()) {
-                        throw new NotImplementedException("serialize config"
-                                + " flag '" + e.getKey() + "' is not"
-                                + " supported yet");
-                    }
-                }
+        Map<String, TypedSpec> given = new java.util.LinkedHashMap<>(ni.properties());
+        String key = given.remove("typeKeyName") instanceof com.legend.compiler.spec.typed.TypedCString cs
+                ? cs.value() : "@type";
+        boolean includeType = isTrue("includeType", given);
+        boolean includeEnumType2 = isTrue("includeEnumType", given);
+        boolean fq = isTrue("fullyQualifiedTypePath", given);
+        boolean removeNull = written("removePropertiesWithNullValues", given);
+        boolean removeEmpty = written("removePropertiesWithEmptySets", given);
+        boolean reference = written("includeObjectReference", given);
+        TypedSpec format = given.remove("dateTimeFormat");
+        String dateTimeFormat = format == null ? null : pattern(format);
+        for (var e : given.entrySet()) {
+            if (!(e.getValue() instanceof com.legend.compiler.spec.typed.TypedCBoolean b) || b.value()) {
+                throw new NotImplementedException("serialize config"
+                        + " flag '" + e.getKey() + "' is not"
+                        + " supported yet");
             }
         }
         return includeType || includeEnumType2 || removeNull || removeEmpty || reference || dateTimeFormat != null
@@ -3425,13 +3411,24 @@ final class GraphEmission {
         return text.value();
     }
 
-    /** What {@code flag} is set to, which is written in the config as true or as false. */
-    private static boolean written(String flag, TypedSpec v) {
+    /** What {@code flag} is set to in {@code given}, which it leaves: written there as true or as false, and false
+     *  where it is not written. */
+    private static boolean written(String flag, Map<String, TypedSpec> given) {
+        TypedSpec v = given.remove(flag);
+        if (v == null) {
+            return false;
+        }
         if (!(v instanceof com.legend.compiler.spec.typed.TypedCBoolean b)) {
             throw new NotImplementedException("serialize config flag '" + flag
                     + "' set to a value that is worked out is not supported yet");
         }
         return b.value();
+    }
+
+    /** Whether {@code flag} is written as true in {@code given}, which it leaves. */
+    private static boolean isTrue(String flag, Map<String, TypedSpec> given) {
+        TypedSpec v = given.remove(flag);
+        return v != null && boolArg(v);
     }
 
     private static boolean boolArg(TypedSpec v) {
