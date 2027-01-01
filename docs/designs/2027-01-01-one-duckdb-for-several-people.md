@@ -193,7 +193,7 @@ grants.
 
 ## The proof
 
-- **The desk's week, played through lite's server on this DuckDB over Iceberg tables, by its seven accounts,** as a test in
+- **The desk's week, played through lite's server on this DuckDB over Iceberg tables, by its eight accounts,** as a test in
   the repository that every pull request runs: 48 of the 55 steps, the five that a DuckDB file cannot do among them. The
   seven that wait for later pieces fail there as they do on Postgres. Its catalog is the Apache Polaris that the Iceberg
   tests start. Its people sign in by Kerberos, with the test company that the Postgres tests use (`EmbeddedKerberos`, Apache
