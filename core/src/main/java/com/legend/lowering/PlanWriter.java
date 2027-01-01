@@ -107,15 +107,21 @@ final class PlanWriter {
     private SqlSelect finished(SqlSelect select) {
         SqlSelect out = select;
         int key = 0;
+        // rows made a table of their own for an order's keys are each different row once there, where they were
+        boolean inside = false;
+        for (Plan.Step step : plan.steps) {
+            inside |= step instanceof Plan.Order order && onto(order);
+        }
         for (Plan.Step step : plan.steps) {
             if (step instanceof Plan.Distinct) {
-                out = out.withDistinct();
+                out = inside ? out : out.withDistinct();
             } else if (step instanceof Plan.Order order) {
+                inside = false;
                 List<SqlSelect.SortKey> keys = new ArrayList<>(order.reads.length);
                 for (int i = 0; i < order.reads.length; i++) {
                     com.legend.compiler.spec.typed.TypedSort.TypedSortKey k = order.keys.get(i);
                     keys.add(new SqlSelect.SortKey(at(order.reads[i]), k.ascending(), Sorts.nullsOf(k, true),
-                            order.named ? k.column() : null));
+                            order.named && !onto(order) ? k.column() : null));
                 }
                 out = out.withOrderBy(keys);
             } else if (step instanceof Plan.OrderBy by) {
@@ -134,6 +140,7 @@ final class PlanWriter {
         List<SqlExpr> held = new ArrayList<>();
         standing.add(held);
         Plan.Step last = null;
+        boolean different = false;
         for (Plan.Step step : steps) {
             switch (step) {
                 case Plan.Document d -> {
@@ -202,8 +209,15 @@ final class PlanWriter {
                 }
                 case Plan.Window w -> select = windowed(java.util.Objects.requireNonNull(select), held, w);
                 // a select's last parts are written once its columns are listed
-                case Plan.Distinct d -> { }
+                case Plan.Distinct d -> different = true;
                 case Plan.Order o -> {
+                    if (o.under != null && !inPlace(o)) {
+                        // groups' select lists their keys and totals as it stands
+                        SqlSelect listed = where(grouped() ? java.util.Objects.requireNonNull(select)
+                                : listed(java.util.Objects.requireNonNull(select), o.under), held);
+                        select = apart(different ? listed.withDistinct() : listed, o.under);
+                        held.clear();
+                    }
                     for (int read : o.reads) {
                         settle(read);
                     }
@@ -214,6 +228,25 @@ final class PlanWriter {
             last = step;
         }
         return where(select, held);
+    }
+
+    /** Whether each key of {@code o} is written in the order as its select has it: a column, or a value of the row
+     *  alone that reads one. */
+    private boolean inPlace(Plan.Order o) {
+        for (int read : o.reads) {
+            SqlExpr e = placed[read];
+            if (e != null && !(e instanceof SqlExpr.Column)
+                    && !(Fold.scalarInlineable(e) && Fold.referencesColumn(e))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Whether the rows were made a table of their own for {@code o}'s keys: nothing after an order makes them
+     *  one again. */
+    private boolean onto(Plan.Order o) {
+        return o.under != null && apart[((Plan.Source) plan.steps.get(0)).number()] == o.under;
     }
 
     /** {@code refused} by a step's value: a row outside this plan may still answer it; else it is the statement's
