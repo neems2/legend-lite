@@ -44,7 +44,6 @@
 5	a name alone that two classes of the whole test model share (legend-engine's harness cuts the model)	alloy::simple::simpleSerializeOfOneObjectWithSubTypeNameOnlyTypeReferenceChecked
 5	a name alone that two classes of the whole test model share (legend-engine's harness cuts the model)	alloy::simple::simpleSerializeOfOneObjectWithSubTypeNameOnlyTypeReferenceHasDefectsIfMultipleClassesMatch
 5	a property of a subtype	alloy::simple::simpleSerializeOfOneObjectWithSubTypeWithNestedAssosiationChecked
-5	a property of a subtype	alloy::simple::simpleSerializeOfOneObjectWithSubTypeWithoutAssoc
 5	a union read from a subtype of its source	alloy::union::testUnionSubTypeSource
 5	a union read from a subtype of its source	alloy::union::testUnionSubTypeSourceWithType
 5	match	alloy::match::checkMatchReturnMultiplicity
@@ -59,9 +58,6 @@
 6	an enumeration's value read by name	alloy::extractEnumValue::testExtractEnumValueM2MWithEmptyInput
 6	an enumeration's value read by name	alloy::extractEnumValue::testExtractEnumValueM2MWithEmptyValue
 6	an enumeration's value read by name	alloy::extractEnumValue::testExtractEnumValueM2MWithNonEmptyInput
-6	an enumeration's value read by name	alloy::simple::canUseExternalEnumValuesInMapping
-6	an enumeration's value read by name	alloy::simple::canUseExternalEnumValuesInMappingFilter
-6	at() and first() of a list of objects in a line	alloy::simple::canUseFunctionsInAMapping
 6	dated classes over JSON	alloy::milestoning::model::testM2MMappingWithMilestonedModelsWithAllVersions
 6	dated classes over JSON	alloy::milestoning::model::testM2MMappingWithMilestonedModelsWithAllVersionsInRange
 6	dated classes over JSON	alloy::milestoning::model::testM2MMappingWithNestedManyMilestonedTargetAndNonMilestonedSource

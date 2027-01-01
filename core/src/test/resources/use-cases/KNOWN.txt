@@ -2194,6 +2194,28 @@ reviews-789: DU/rows	refused	NotImplementedException: 's::X' is mapped by a set 
 reviews-789: DU/xsP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
 reviews-789: DU/xsPl	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
 reviews-789: DU/xsS	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: Gone/ownClass	refused	NotImplementedException: class-typed property '$x.$held:inner' used as a whole value is graph output (Phase H
+reviews-789: Gone/classAbove	refused	NotImplementedException: class-typed property '$x.$held:inner' used as a whole value is graph output (Phase H
+reviews-789: Gone/ownClassInAnIf	refused	NotImplementedException: class-typed property '$x.$held:inner' used as a whole value is graph output (Phase H
+reviews-789: Gone/ownArmFirst	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-789: Gone/onlyOwnArm	refused	NotImplementedException: object-space expression node TypedMatch is not substitutable yet (H2 vocabulary)
+reviews-789: Gone/subArmThenOwn	fails inside	DataError: Cannot cast a collection of size 0 to multiplicity [1]
+reviews-789: Gone/subclass	fails inside	DataError: Cannot cast a collection of size 0 to multiplicity [1]
+reviews-789: Gone/typeName	fails inside	DataError: Cannot cast a collection of size 0 to multiplicity [1]
+reviews-789: Gone/value	fails inside	DataError: Cannot cast a collection of size 0 to multiplicity [1]
+reviews-789: Gone/ownClassFetched	refused	NotImplementedException: class-typed property '$_s1.$held:inner' used as a whole value is graph output (Phase
+reviews-789: Gone/ownClassFiltered	refused	NotImplementedException: class-typed property '$x.$held:inner' used as a whole value is graph output (Phase H
+reviews-789: GoneHeld/subclass	refused	NotImplementedException: emptiness check over a toOne()-pierced navigation through the ~filter-mapped set of '
+reviews-789: GoneHeld/ownClass	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
+reviews-789: GoneHeld/subArmThenAny	refused	NotImplementedException: emptiness check over a toOne()-pierced navigation through the ~filter-mapped set of '
+reviews-789: GoneHeld/value	wrong	not what legend-pure answers: toOne() raises where there is no object
+reviews-789: GoneHeld/notHeldToOne	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-789: GoneHeld/typeName	refused	NotImplementedException: typeName is answered of an object that a JSON record holds: of ClassType[fqn=s::Addre
+reviews-789: GoneHeld/onlyOwnArm	wrong	not what legend-pure answers: toOne() raises where there is no object
+reviews-789: Deep/heldThenOne	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
+reviews-789: Deep/heldThenValue	fails inside	DataError: Cannot cast a collection of size 0 to multiplicity [1]
+reviews-789: DeepHeld/heldThenOne	refused	NotImplementedException: milestone column 'u_held_customer_address_pin' is not on the substitution row
+reviews-789: DeepHeld/heldThenValue	wrong	not what legend-pure answers: toOne() raises where there is no object
 reviews-790: ISEMPTY/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: NOTEMPTY/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: SIZE/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
@@ -2897,16 +2919,20 @@ functions-in-a-line: DefFirstTwo/fetch	wrong	the reader is asked of each joined 
 functions-in-a-line: DefFirstTwo/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
 functions-in-a-line: DefFirstTwo/fetch on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
 functions-in-a-line: DefNamesTwo/fetch	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'employees#f0' and of a value 
-functions-in-a-line: AtZero/fetch	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
-functions-in-a-line: AtZero/cols	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
-functions-in-a-line: AtOne/fetch	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
-functions-in-a-line: AtOne/cols	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
+functions-in-a-line: AtZero/fetch	fails inside	DataError: The system is trying to get an element at offset 0 where the collection is of size <computed>
+functions-in-a-line: AtZero/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: AtZero/cols	fails inside	DataError: The system is trying to get an element at offset 0 where the collection is of size <computed>
+functions-in-a-line: AtZero/cols on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: AtOne/fetch	fails inside	DataError: The system is trying to get an element at offset 1 where the collection is of size <computed>
+functions-in-a-line: AtOne/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: AtOne/cols	fails inside	DataError: The system is trying to get an element at offset 1 where the collection is of size <computed>
+functions-in-a-line: AtOne/cols on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 functions-in-a-line: First/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
 functions-in-a-line: First/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
-functions-in-a-line: AtZeroOfTwo/fetch	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
-functions-in-a-line: AtZeroOfTwo/cols	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
-functions-in-a-line: AtOneOfTwo/fetch	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
-functions-in-a-line: AtOneOfTwo/cols	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
+functions-in-a-line: AtZeroOfTwo/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: AtZeroOfTwo/cols on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: AtOneOfTwo/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: AtOneOfTwo/cols on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 functions-in-a-line: FilteredAtOfTwo/fetch	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
 functions-in-a-line: FilteredAtOfTwo/cols	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
 functions-in-a-line: ValuesAtZero/fetch	fails inside	DataError: The system is trying to get an element at offset 0 where the collection is of size <computed>

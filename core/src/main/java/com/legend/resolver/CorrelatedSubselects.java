@@ -2333,7 +2333,7 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
                         == com.legend.builtin.NativeFn.SubtypeForm.INSTANCE_OF
                 && navigated(test.args().get(0)) instanceof Type.ClassType rows
                 && Substitution.typeTargetFqn(test.args().get(1)) instanceof String asked) {
-            return isEvery(rows, asked) ? new TypedCBoolean(true, test.info())
+            return isEvery(rows, asked) ? declaredOne(test.args().get(0)) ? new TypedCBoolean(true, test.info()) : null
                     : sources.ctx().subtree(rows.fqn()).contains(asked) ? isOf(test.args().get(0), asked, isNotEmpty)
                     : null;
         }
@@ -2359,6 +2359,10 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
                 return null;
             }
             if (isEvery(rows, arm.typeFqn())) {
+                // with no test before it nothing reads the object, and one that toOne() holds would not raise
+                if (tests.isEmpty() && !declaredOne(match.input())) {
+                    return null;
+                }
                 otherwise = Substitution.inlineParam(arm.body(), arm.param(), match.input());
                 break;
             }
@@ -2530,6 +2534,31 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
             way = Pipelines.unwrapToOne(step.source());
         }
         return way instanceof TypedVariable ? Type.asClassType(n.info().type()) : null;
+    }
+
+    /** Whether the object {@code n} leads to is there by its classes' own word: a variable's, or one that every step
+     *  to it is declared of one. One that {@code toOne()} holds to one raises where there is none, and only a read of
+     *  it does: an answer that reads nothing of it is not given. */
+    private boolean declaredOne(TypedSpec n) {
+        if (n instanceof TypedVariable) {
+            return true;
+        }
+        if (!(n instanceof TypedPropertyAccess step) || !declaredOne(step.source())
+                || !(Type.asClassType(step.source().info().type()) instanceof Type.ClassType owner)) {
+            return false;
+        }
+        List<RowReads.Step> held = RowReads.heldAt(step.property());
+        String of = owner.fqn();
+        for (RowReads.Step s : held != null ? held : List.of(new RowReads.Step(step.property(), false))) {
+            var declared = sources.ctx().findProperty(of, s.property()).orElse(null);
+            if (s.one() || s.at() != null || declared == null
+                    || !declared.multiplicity().equals(Multiplicity.Bounded.ONE)
+                    || !(Type.asClassType(declared.type()) instanceof Type.ClassType next)) {
+                return false;
+            }
+            of = next.fqn();
+        }
+        return true;
     }
 
     /** Whether every object of {@code rows} is of {@code asked}. */
