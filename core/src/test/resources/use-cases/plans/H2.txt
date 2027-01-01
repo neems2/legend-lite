@@ -1,3 +1,10 @@
+functions-in-a-line	DialectCapability: LIST_FILTER reached a dialect without a list encoding	DefEngine/fetch DefEngine/cols DefEngine/filter DefList/fetch DefListOfTwo/fetch DefSize/fetch DefSize/cols DefAtTwo/fetch EnumValuesSize/fetch EnumValuesSize/cols DefTables/size DefNested/chainOne DefListNestedLine/f DefChainedLine/f DefThrough/throughToOneMany DefThrough/toOneManyAsSource DefIfInALine/f
+functions-in-a-line	DialectCapability: LIST_GET reached a dialect without a list encoding	DefFirst/fetch DefFirst/cols DefFirstTwo/fetch First/fetch First/cols ValuesFirst/fetch ValuesFirst/cols FilteredFirst/fetch FilteredFirst/cols DefSecond/fst
+functions-in-a-line	DialectCapability: LIST_SUM reached a dialect without a list encoding	DefNested/gr
+functions-in-a-line	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding	DefHeld/fetch ValuesAtZero/fetch ValuesAtZero/cols DefSecond/mp2
+functions-in-a-line	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal	DefToOne/fetch DefToOne/cols IfOutTwo/fetch IfInTwo/fetch IfFirstTwo/fetch
+functions-in-a-line	DialectCapability: collection membership reached a dialect without a list encoding [collection: Call	DefTables/filter DefSecond/inn
+functions-in-a-line	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding	DefJoined/fetch DefJoined/cols DefTables/joined DefSecond/conc
 reviews-777	DialectCapability: LIST_FILTER reached a dialect without a list encoding	XJ_3/a4
 reviews-777	DialectCapability: LIST_MAX reached a dialect without a list encoding	XJ/l6m1
 reviews-777	DialectCapability: LIST_SUM reached a dialect without a list encoding	XJ/l6m0 XJ/l4m0 XJ/l4m1 YJ/a6b

@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * THE RIGHTS THAT EACH ACCOUNT OF A DEPLOYMENT NEEDS (docs/designs/2026-12-28-who-makes-and-who-loads.md, point 6), worked out
@@ -92,10 +93,13 @@ public record NeededRights(String says, List<Account> accounts) {
         AccountRights.Whole whole = new AccountRights.Whole(deployment, database, connection.specification().runsOn(), on,
                 List.copyOf(tables), made, landed.values().stream().flatMap(List::stream).flatMap(u -> u.uses().stream()).collect(
                         Collectors.toSet()));
+        List<DataProducts.Dataset> views = List.copyOf(DeploymentPlanner.landed(ctx, deployment).views());
+        Set<OthersRead> others = AccessPointPlanner.others(ctx, deployment).keySet();
         List<Account> accounts = new ArrayList<>();
         accounts.add(new Account(whole.giver(), AccountRights.ADMINISTRATOR, BEFORE, rights.giversNotes(whole), rights.gives(whole)));
         accounts.add(new Account(whole.deployer(), rights.givesTheDeployer() ? whole.giver() : AccountRights.ADMINISTRATOR, BEFORE,
-                rights.deployersNotes(whole, untold(made)), rights.deploys(whole)));
+                Stream.concat(rights.deployersNotes(whole, untold(made)).stream(), ofOthers(others.stream()).stream()).toList(),
+                rights.deploys(whole)));
         for (HistoryPlanner.Tables t : kept) {
             String ingest = t.kept().getFirst().ingest();
             Set<Boolean> computed = t.kept().stream().map(HistoryPlanner.Kept::computed).collect(Collectors.toSet());
@@ -104,6 +108,9 @@ public record NeededRights(String says, List<Account> accounts) {
             if (computed.contains(false)) {
                 notes.addAll(rights.loadersNotes());
             }
+            Set<String> read = views.stream().filter(v -> v.ingest().equals(ingest)).flatMap(v -> DataProducts.whole(ctx, deployment,
+                    ctx.findIngestView(ingest, v.name()).orElseThrow()).products().stream()).collect(Collectors.toSet());
+            notes.addAll(ofOthers(others.stream().filter(o -> read.contains(o.accessPoint()))));
             accounts.add(new Account(does, whole.giver(), AFTER, notes, rights.lands(whole, does, java.util.Objects.requireNonNull(
                     landed.get(ingest)))));
         }
@@ -124,6 +131,13 @@ public record NeededRights(String says, List<Account> accounts) {
     /** What the account that may read {@code made} does. */
     private static String reads(DeployedViews.Made made) {
         return "reads " + made.path().substring(0, made.path().lastIndexOf('.'));
+    }
+
+    /** What an account that reads {@code others}, of other teams' products, needs besides, which those teams' lists have. */
+    private static List<String> ofOthers(Stream<OthersRead> others) {
+        return List.copyOf(others.map(o -> "It reads the data product " + o.accessPoint().substring(0, o.accessPoint().lastIndexOf('.'))
+                + ", which another deployment makes, " + o.deployment() + ": it needs the list of whoever reads that product too,"
+                + " among the rights of " + o.deployment() + ", from whoever gives those").collect(Collectors.toCollection(LinkedHashSet::new)));
     }
 
     /** What a load of {@code ingest}, or a refresh of it, goes on to as the same account. */

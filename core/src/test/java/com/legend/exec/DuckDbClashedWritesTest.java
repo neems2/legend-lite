@@ -152,6 +152,28 @@ class DuckDbClashedWritesTest {
         assertEquals(unhindered, answer);
     }
 
+    /** What a refresh read of another team moved as it ran, which its own statement raises: taken back whole, it runs again. */
+    @Test
+    void whatReadsAnotherTeamsRowsRunsAgainWhereTheyMoved() throws Exception {
+        DataError moved = new DataError(com.legend.error.ErrorRecord.of(com.legend.error.ErrorKind.PRODUCT_MOVED, List.of(
+                "desk::Book.positions", "risk::Kept")));
+        run(ADD_ONE, tried -> {
+            if (tried < 2) {
+                sent.add("refused");
+                throw moved;
+            }
+        });
+        assertEquals("[[1, 1], [2, 0]]", table("T"));
+        assertEquals(3, sent.size(), "refused twice");
+        sent.clear();
+        assertThrows(RuntimeException.class, () -> run(ADD_ONE, tried -> {
+            sent.add("refused");
+            throw moved;
+        }));
+        assertEquals(7, sent.size(), "tried once, and six times again");
+        assertEquals("[[1, 1], [2, 0]]", table("T"));
+    }
+
     @Test
     void aWriteWhoseRowIsHeldThroughoutFailsInDuckDbsWords() {
         othersChange("UPDATE T SET N = N + 10 WHERE ID = 1");

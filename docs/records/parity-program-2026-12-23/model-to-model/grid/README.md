@@ -57,6 +57,7 @@ an answer, on any of the three, is seen in CI, in minutes, before a reviewer fin
 | `sheet-model-to-model-mixed` | the model-to-model sheet, the people from records and their orders from tables through an association | each database's answer against legend-pure's, the people being the same (`compare.py <build> <db> mixed`); of a checked fetch its value and defects, its source being another model's |
 | `sheet-model-to-model-dirty`, `sheet-lists-dirty` | the same questions over rows a careless source holds: a value that must be there missing, an object named that is not there, a row twice | **no oracle**: what lite answers, vouched for by no one |
 | `reviews-<pull request>` | every query a review asked, each model and query once | **no oracle**. An `@@wrong <why>` line is put by hand under an answer a review shows wrong, and stays while the answer does |
+| `functions-in-a-line` | functions in a mapping's line: `defaultIfEmpty` over records and over tables, an enumeration's values and its value by name, `at` and `first` of a list of objects, `isNoShorterThan` | **no oracle**: what lite answers today |
 
 - **A file holds each database's answer.** `@@a` is DuckDB's; `@@on h2` or `@@on sqlite` after it is that database's
   own, where it is not the same, and the test compares all of it (no lane's floor line: a floor holds 60 characters).

@@ -44,8 +44,13 @@ public abstract class DeployedViews {
         this.dialect = dialect;
     }
 
-    /** One the model makes: its access point's path, and its text, whose names are bare ones. */
-    public record Made(String path, SqlDdl.Kept text) {
+    /** One the model makes: its access point's path, and its text, whose names are bare ones; {@code told}: whether the answer
+     *  has a row for it. */
+    public record Made(String path, SqlDdl.Kept text, boolean told) {
+        public Made(String path, SqlDdl.Kept text) {
+            this(path, text, true);
+        }
+
         String schema() {
             return text.schema();
         }
@@ -333,7 +338,9 @@ public abstract class DeployedViews {
             java.util.function.UnaryOperator<String> column) {
         List<String> rows = new ArrayList<>();
         for (Made m : made) {
-            rows.add(row(rows.size(), literal(m.path()), literal(heldName(m)), literal(m.kind()), column));
+            if (m.told()) {
+                rows.add(row(rows.size(), literal(m.path()), literal(heldName(m)), literal(m.kind()), column));
+            }
         }
         for (Unmade u : unmade) {
             rows.add(row(rows.size(), orNull(u.path()), orNull(u.name()), literal(u.kind()), column));

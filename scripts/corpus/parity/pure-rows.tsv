@@ -766,8 +766,8 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canMapBet
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canMapToAnEnumerationName	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canNavigateSourceAssociationToClassNotSeparatelyMapped	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canUseExternalEnumInMapping	same	same	
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canUseExternalEnumValuesInMapping	same	refused	unnamed: NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canUseExternalEnumValuesInMappingFilter	same	refused	unnamed: NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canUseExternalEnumValuesInMapping	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canUseExternalEnumValuesInMappingFilter	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canUseFunctionsInAMapping	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::ignoresUnwantedValues	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::mapFunction::simpleM2MUsingMap	same	refused	a function lite does not have

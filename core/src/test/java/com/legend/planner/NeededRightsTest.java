@@ -109,6 +109,10 @@ class NeededRightsTest {
                   GRANT USAGE ON SCHEMA desk__book TO <reads desk::Book>
                   GRANT SELECT ON desk__book.held TO <reads desk::Book>
                   GRANT EXECUTE ON FUNCTION desk__book.of(VARCHAR) TO <reads desk::Book>
+                  GRANT SELECT ON desk__book.held_refreshed TO <reads desk::Book>
+                  GRANT SELECT ON desk__book.of_refreshed TO <reads desk::Book>
+                  GRANT SELECT ON desk__book.refreshed TO <reads desk::Book>
+                  GRANT SELECT ON desk__book.refreshed_from TO <reads desk::Book>
                 """, listed(rights));
         assertTrue(rights.says().startsWith("The rights that the accounts of desk::On need on the Postgres database lake."
                 + " legend-lite gives nobody a right: it runs none of these statements"), rights.says());
@@ -153,6 +157,11 @@ class NeededRightsTest {
                   GRANT SELECT ON VIEW "LAKE"."DESK__BOOK"."HELD" TO ROLE <reads desk::Book>
                   GRANT USAGE ON FUNCTION "LAKE"."DESK__BOOK"."OF"(VARCHAR) TO ROLE <reads desk::Book>
                   GRANT SELECT ON VIEW "LAKE"."DESK__BOOK"."MINE" TO ROLE <reads desk::Book>
+                  GRANT SELECT ON VIEW "LAKE"."DESK__BOOK"."HELD_REFRESHED" TO ROLE <reads desk::Book>
+                  GRANT SELECT ON VIEW "LAKE"."DESK__BOOK"."OF_REFRESHED" TO ROLE <reads desk::Book>
+                  GRANT SELECT ON VIEW "LAKE"."DESK__BOOK"."MINE_REFRESHED" TO ROLE <reads desk::Book>
+                  GRANT SELECT ON VIEW "LAKE"."DESK__BOOK"."REFRESHED" TO ROLE <reads desk::Book>
+                  GRANT SELECT ON VIEW "LAKE"."DESK__BOOK"."REFRESHED_FROM" TO ROLE <reads desk::Book>
                 """;
         assertEquals(expected, listed(rights));
         // what a table is there is said of each, and what its loads take their turns at is an ordinary one

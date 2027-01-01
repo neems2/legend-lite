@@ -281,7 +281,8 @@ public final class ClassSources {
         CompiledFunction cf = specs.compile(fn);
         return new CompiledFunction(cf.signature(), cf.body().stream()
                 .map(n -> served == null ? n : accessPointsInlined(n, dated))
-                .map(com.legend.compiler.spec.UserCallInliner::tablesPicked).toList());
+                .map(com.legend.compiler.spec.UserCallInliner::tablesPicked)
+                .map(n -> com.legend.compiler.spec.UserCallInliner.literalFormsUnrolled(n, ctx)).toList());
     }
 
     private static CompiledFunction rowsAsTheirTables(CompiledFunction cf) {

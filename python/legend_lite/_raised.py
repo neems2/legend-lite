@@ -327,4 +327,6 @@ def worded(failure: BaseException, statement: str, given: list[dict[str, Any]] |
     site = raised_site(str(failure))
     if site is not None:
         out.raise_site = site  # ty: ignore[unresolved-attribute] -- an attribute of the copy's own, read by getattr
+        declared = _DECLARED[statement] if given is None else given
+        out.raise_kind = declared[site - 1]["kind"]  # ty: ignore[unresolved-attribute] -- as the site
     return out
