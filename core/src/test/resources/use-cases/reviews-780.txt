@@ -161,11 +161,11 @@ t::R.all()->graphFetchChecked(#{t::R{zip}}#)->serialize(#{t::R{zip}}#)
 @@q D WChecked t::RT
 t::W.all()->graphFetchChecked(#{t::W{k,inn{v}}}#)->serialize(#{t::W{k,inn{v}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 't::W', reads the object that the line of 'inn' builds, which is not supported yet
+!! NotImplementedException: instanceOf(s::Lane) over a row of s::Loc: the row carries no columns of 's::Lane' (not a mapped subtype on this row) — the run-time type is undecidable here [row columns [data, u_frame_ord__]; subtype tables []]
 @@q D W t::RT
 t::W.all()->graphFetch(#{t::W{k,inn{v}}}#)->serialize(#{t::W{k,inn{v}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 't::W', reads the object that the line of 'inn' builds, which is not supported yet
+!! NotImplementedException: instanceOf(s::Lane) over a row of s::Loc: the row carries no columns of 's::Lane' (not a mapped subtype on this row) — the run-time type is undecidable here [row columns [data, u_frame_ord__]; subtype tables []]
 @@q D A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a

@@ -867,7 +867,9 @@ t::V.all()->graphFetch(#{t::V{id,any,alone}}#)->serialize(#{t::V{id,any,alone}}#
 @@q S an_object_its_line_builds t::RT
 t::V.all()->graphFetch(#{t::V{id,made{name}}}#)->serialize(#{t::V{id,made{name}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 't::V', reads the object that the line of 'made' builds, which is not supported yet
+[{"id":1,"made":{"name":"1"}}]
+[{"id":2,"made":{"name":"2"}}]
+[{"id":3,"made":{"name":"3"}}]
 @@q S own_object_kept t::RT
 t::Low.all()->graphFetch(#{t::Low{id,low{name}}}#)->serialize(#{t::Low{id,low{name}}}#)
 @@a

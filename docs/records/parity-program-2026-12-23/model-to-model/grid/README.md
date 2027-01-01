@@ -9,10 +9,11 @@ is right, or refused by name; none is wrong, and none fails inside. A refused ce
   object made in the line with `^Class`, one for each item of a list, `property*`, a set's filter, a union, a mapping
   over a mapping) read every usual way (fetched, checked, the first two, as columns, in a filter, grouped, counted),
   over JSON records and over tables: 342 questions.
-- **The lists sheet** (`lists.py`): no mapping under test. 28 ways to write a list of a person (a step, a filter, a
-  map, two steps, a list inside a list, sorted, cut, read again, under a condition, written out) read 8 ways (a
-  column, its size, joined, summed, whether it is empty, whether it holds a value, twice in a row, grouped by), and 11
-  ways to take a list as the query's own rows: 522 questions, over tables and over records through a one-to-one mapping.
+- **The lists sheet** (`lists.py`): no mapping under test. 33 ways to write a list of a person (a step, a filter, a
+  map, two steps, a list inside a list, sorted, cut, read again six ways, under a condition, written out) read 8 ways
+  (a column, its size, joined, summed, whether it is empty, whether it holds a value, twice in a row, grouped by), and
+  11 ways to take a list as the query's own rows: 602 questions, over tables and over records through a one-to-one
+  mapping.
 
 ## Running it
 
@@ -96,24 +97,28 @@ A pull request that changes what lite answers records the suite again, and `suit
 each database: how many refusals became answers, and each answer of `main` that moved, with what it was, what it is,
 and whether it was known wrong, judged, or not judged.
 
-Recorded 2026-12-31 on `main`, 4,009 queries:
+Recorded 2027-01-01 with the made objects (#777), 4,169 queries; before them, on `main`, 4,009:
 
 | | answers | of them known wrong | refused by name | breaks | fails inside | not DuckDB's answer, unjudged |
 |---|---|---|---|---|---|---|
-| DuckDB | 1,995 | 72 | 1,868 | 39 | 107 | |
-| H2, where it is not DuckDB's | 41 | 7 | 706 | 2 | 10 | 9 |
-| SQLite, where it is not DuckDB's | 55 | 5 | 0 | 4 | 37 | 6 |
+| DuckDB | 2,326 | 73 | 1,737 | 37 | 69 | |
+| H2, where it is not DuckDB's | 6 | 1 | 831 | 2 | 11 | 5 |
+| SQLite, where it is not DuckDB's | 23 | 1 | 0 | 4 | 13 | 2 |
+| DuckDB, before | 1,995 | 72 | 1,868 | 39 | 107 | |
+| H2, before | 41 | 7 | 706 | 2 | 10 | 9 |
+| SQLite, before | 55 | 5 | 0 | 4 | 37 | 6 |
 
 Most of the refusals are the reviews' queries of pieces not on `main` yet: each becomes an answer in the pull request
-that lands its piece. H2's are lite's dialect not writing the list shape yet. The lanes' own faults, each `main`'s:
+that lands its piece. H2's are lite's dialect not writing the list shape yet. The lanes' own faults:
 
 | Database | What | Where | Answers |
 |---|---|---|---|
-| H2 | JSON's quotes inside a made object's text: `"Cy"` for `Cy` | `MadeMaybe…/cols`, `cols2` | 6 judged wrong, 4 more on the careless rows |
 | H2 | a value of nothing dropped from a fetched list: `["pen","pen"]` for `["pen",null,"pen"]` | `ValuesT/fetch`, `checked`, `first2`, careless rows | 3, no oracle: DuckDB and SQLite agree |
 | H2 | other rows than DuckDB's through a `~distinct` set | `reviews-789: TD_2/odr`, `osl` | 2, no oracle |
-| SQLite | one row for all the people where a list is read again inside its own function: `[1, 4]` | `…/Againsize`, `Againtwice` | 4 judged wrong, 4 more on the careless rows |
 | H2, SQLite | the joined text of a list inside a list in another order than DuckDB's (DuckDB's answer to these is wrong already: nothing for a list of nothing) | `T/InnerWithOuterjoined` (H2; SQLite on the careless rows), `T/ListInListjoined` (SQLite), `reviews-791: SrcJ/rawj` (SQLite) | 2 judged wrong, 2 with no oracle |
+
+Two more were `main`'s and went with the made objects: H2 left JSON's quotes in a made object's text (`"Cy"` for
+`Cy`), and SQLite answered one row for all the people where a list is read again inside its own function.
 
 Left out (`LEFT-OUT.txt`): one
 query whose answer on H2 changes from run to run (`T/RowsStepCutrowsList`), and the 22 queries of two of the reviews'
@@ -135,27 +140,30 @@ mapped `sum` puts no value in a property that must have one), four are what a ch
 legend-engine shows what the first read). The one that fails inside came with the JSON pieces (#789) and is fixed on
 that line. No oracle: a checked fetch of a made object, which neither Pure nor legend-engine runs.
 
-The lists sheet on `main`, 522 questions:
+The lists sheet, 602 questions (one over tables is left out, its answer on H2 changing from run to run):
 
 | | right | wrong | fails inside | refused by name | the join's rule |
 |---|---|---|---|---|---|
-| over tables | 193 | 51 | 2 | 10 | 5 |
-| over records | 197 | 4 | 8 | 47 | 5 |
+| `main`, over tables | 208 | 54 | 23 | 10 | 5 |
+| `main`, over records | 214 | 9 | 26 | 47 | 5 |
+| the made objects (#777), over tables | 210 | 51 | 2 | 32 | 5 |
+| the made objects (#777), over records | 215 | 4 | 8 | 69 | 5 |
 
-Not Pure's answer, by cause:
+Not Pure's answer on `main`, by cause:
 
 | Cells | What | An example | lite | Pure |
 |---|---|---|---|---|
 | 23 | After a step, a row of nothing for each owner that has none (tables) | `S.all().orders->project([o\|$o.item], ['v'])` | `pen, ink, cup, box, null` | `pen, ink, cup, box` |
-| 19 | `joinStrings` of a list of nothing is nothing (tables) | `$s.orders.item->joinStrings(',')` for Bob | null | `''` |
+| 20 | `joinStrings` of a list of nothing is nothing (tables) | `$s.orders.item->joinStrings(',')` for Bob | null | `''` |
 | 4 | `sum` of a list of nothing is nothing (tables) | `$s.orders.qty->sum()` for Bob | null | `0` |
 | 7 | Grouping by a question about a list fails inside | `groupBy([s\|$s.orders->filter(o\|$o.qty > $s.id).item->size()], …)` | the database refuses the statement | an answer |
 | 4 | A list under a condition: a filter repeats rows, `exists` fails inside | `filter(s\|if($s.id > 2, \|$s.orders.item, \|[])->isEmpty())` | `1, 1, 2` | `1, 2` |
 | 4 | A list written in the query, or made distinct, is one cell holding a list | `project([s\|$s.id, s\|[$s.first, $s.last]], …)` | `[1, [Ann, Lee]]` | `[1, Ann] [1, Lee]` |
 | 2 | A list with a value of the owner's: the owner's value once an item | `$s.orders.item->concatenate($s.first)` | Ann twice | Ann once |
 | 2 | A cut after a step counts the join's rows; the first of a sorted list in `exists` fails inside | `S.all().orders->sortBy(o\|$o.qty)->take(2)->project([o\|$o.item, o\|$o.parts.name], …)` | two rows | three |
+| 47 | A list of the person read inside a question about a list of theirs, that one again or another (its size, a sum, its values joined), or as a column | `$s.orders->map(o\|$s.orders.item)->size()` | the database refuses the statement (37), the person once for each item (8), a stop in the resolver (2) | an answer |
 
-**The first three, 46 of the 65, are not faults of the code: `main` answers so on purpose.** Over tables it gives
+**The first three, 47 of the 112, are not faults of the code: `main` answers so on purpose.** Over tables it gives
 legend-engine's answer, and says so where it does: a step's rows keep legend-engine's left join ("the engine's null
 rows are asserted by the corpus", `StoreResolver`), and a question about a list of nothing has "over tables no value, as
 legend-engine has it" (`QuestionPlanner`; `CorrelatedSubselects.emptyGroupValue` gives 0 to a count alone, the
@@ -169,12 +177,14 @@ plan's open question 5. The user answered it on 2026-12-31: "Yes make all the en
 So legend-engine's edition keeps both, and lite's and Pure's answer as Pure does, wherever the data lives; the design
 page for that is the next piece after this line.
 
-The other 19 are faults: five small ones, each of its own cause.
+The other 65 are faults. 47 are the list read again: the made objects (#777) answer four of them (the list through a
+filter as a column, and the orders kept by a question about all of them) and refuse the other 43 by name where the
+question is planned, with one more that `main` answers rightly only by its rows (the careless rows show the person
+twice); `FOLLOW-UPS.md` says how they are answered. 18 are five small faults, each of its own cause (the cell left
+out is one of the last row's two).
 
 Refused by name, and so the roadmap: a list sorted or cut inside a column; over records, a list as the query's own rows;
 `exists`, `isEmpty` and `size` over the objects made for each item of a list; an object made under a condition, fetched
 over tables. On H2, where lite's dialect does not write lists yet, 282 of the lists sheet's cells and 101 of the grid's.
 
-The made objects' line answers every cell of the lists sheet as `main` does: its refusal of a question whose values
-read only the row around them looks at what the question's own argument reads, not at what a query inside it does, so
-`size` and the like over `$s.orders->map(o|$s.orders->size())` answer again. A group's own aggregate is let through.
+The made objects' line answers every other cell of the lists sheet as `main` does.

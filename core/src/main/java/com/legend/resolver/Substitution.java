@@ -1424,9 +1424,16 @@ final class Substitution {
     private TypedSpec appliedWhereItHoldsAValue(TypedMap m, TypedSpec applied) {
         TypedFunction holdsAValue = target.regs().isNotEmptyCallee();
         if (Type.asClassType(m.source().info().type()) instanceof Type.ClassType
+                && !com.legend.compiler.element.type.Multiplicity.Bounded.ONE.equals(m.source().info().multiplicity())
+                && !readsVariable(m.mapper().body().get(0), m.mapper().parameters().get(0))) {
+            // applied, it would be a value for every row, however many objects there are
+            throw new NotImplementedException("a value that reads nothing of the objects it is worked out for, where"
+                    + " there may be none or several of them, is not supported yet");
+        }
+        if (Type.asClassType(m.source().info().type()) instanceof Type.ClassType
                 || !(m.source().info().multiplicity()
                         instanceof com.legend.compiler.element.type.Multiplicity.Bounded held)
-                || held.lower() != 0 || pathOf(applied, target.userVar()) != null) {
+                || held.lower() != 0 || readOf(m.mapper())) {
             return applied;
         }
         // (a navigation to many is read a row an element, so the element there is asked, not the navigation)
@@ -1450,6 +1457,14 @@ final class Substitution {
                 com.legend.compiler.element.type.ExprType.one(Type.Primitive.BOOLEAN)), applied,
                 java.util.Optional.empty(), new com.legend.compiler.element.type.ExprType(applied.info().type(),
                         answered));
+    }
+
+    /** Whether {@code each}, a function of one value or object, is that itself or a plain read of it: nothing where
+     *  there is none. Any other function is a value whether or not there is one, so what applies it says where. */
+    static boolean readOf(TypedLambda each) {
+        String of = each.parameters().get(0);
+        TypedSpec value = each.body().get(0);
+        return value instanceof TypedVariable v && v.name().equals(of) || pathOf(value, of) != null;
     }
 
     private static boolean objectSpaceFanOut(TypedMap m) {
@@ -1982,10 +1997,13 @@ final class Substitution {
                 // ->map(b|1)->sum() collapsed to the constant) — reducer
                 // aggregation registers via the demand scan; reaching here
                 // means the scan missed it, which stays a loud wall.
+                // (a list value's map is never inlined: it is worked out
+                // in place, and the reducer is a function of that list)
                 if (CorrelatedSubselects.isAggregate(c)
                         && !c.args().isEmpty()
                         && c.args().get(0) instanceof TypedMap rm
                         && !Type.isRelation(rm.source().info().type())
+                        && !listValueMap(rm)
                         && pathOf(rm.mapper().body().get(0),
                                 rm.mapper().parameters().get(0)) == null) {
                     throw new NotImplementedException(
@@ -2710,6 +2728,21 @@ final class Substitution {
     /** Replace reads of {@code param} with {@code source} — the auto-map
      * inliner ({@code ->map(l|$l.prop)} flattens to the property path). */
     static TypedSpec inlineParam(TypedSpec n, String param, TypedSpec source) {
+        if (source.info().multiplicity().isMany() && !(source instanceof TypedVariable) && readsAgain(n, source)) {
+            // put on the list's rows, the read would be the item's own: one row, where it is every row of the list
+            throw new NotImplementedException("a list read again inside a function of each of its items, other than in"
+                    + " a question about it (its size, a sum, whether one is there), is not supported yet");
+        }
+        return inlined(n, param, source);
+    }
+
+    /** Whether {@code n} reads {@code list} outside the questions it asks. */
+    private static boolean readsAgain(TypedSpec n, TypedSpec list) {
+        return !(n instanceof com.legend.compiler.spec.typed.TypedSubQuery)
+                && (n.equals(list) || n.children().stream().anyMatch(c -> readsAgain(c, list)));
+    }
+
+    private static TypedSpec inlined(TypedSpec n, String param, TypedSpec source) {
         if (n instanceof TypedVariable v && v.name().equals(param)) {
             return source;
         }
@@ -2717,36 +2750,36 @@ final class Substitution {
             case TypedVariable v -> v;
             // structural family: children inline, withChildren reassembles
             case TypedPropertyAccess pa ->
-                    pa.mapChildren(k -> inlineParam(k, param, source));
+                    pa.mapChildren(k -> inlined(k, param, source));
             case TypedMilestonedAccess ma ->
-                    ma.mapChildren(k -> inlineParam(k, param, source));
+                    ma.mapChildren(k -> inlined(k, param, source));
             case TypedNativeCall c ->
-                    c.mapChildren(k -> inlineParam(k, param, source));
+                    c.mapChildren(k -> inlined(k, param, source));
             case TypedIf i ->
-                    i.mapChildren(k -> inlineParam(k, param, source));
+                    i.mapChildren(k -> inlined(k, param, source));
             case TypedCollection c ->
-                    c.mapChildren(k -> inlineParam(k, param, source));
+                    c.mapChildren(k -> inlined(k, param, source));
             // structural relation ops in the mapper body (a filtered/
             // mapped/sorted collection expression): children inline; the
             // TypedLambda arm's shadow + capture guards apply to their
             // inner lambdas exactly as anywhere else
             case TypedFilter f ->
-                    f.mapChildren(k -> inlineParam(k, param, source));
+                    f.mapChildren(k -> inlined(k, param, source));
             case TypedMap m ->
-                    m.mapChildren(k -> inlineParam(k, param, source));
+                    m.mapChildren(k -> inlined(k, param, source));
             case com.legend.compiler.spec.typed.TypedSubQuery q -> {
                 if (!Questions.readsVar(q.query(), param)) {
-                    yield q.mapChildren(k -> inlineParam(k, param, source));
+                    yield q.mapChildren(k -> inlined(k, param, source));
                 }
                 if (!(source instanceof TypedVariable row)) {
                     throw new IllegalStateException("resolver bug: a question asked of '" + param
                             + "' was put where another value is before it was planned");
                 }
-                yield new com.legend.compiler.spec.typed.TypedSubQuery(row.name(), inlineParam(q.query(), param, row),
-                        q.holes(), q.reads().stream().map(k -> inlineParam(k, param, row)).toList(), q.info());
+                yield new com.legend.compiler.spec.typed.TypedSubQuery(row.name(), inlined(q.query(), param, row),
+                        q.holes(), q.reads().stream().map(k -> inlined(k, param, row)).toList(), q.info());
             }
             case com.legend.compiler.spec.typed.TypedSortBy sb ->
-                    sb.mapChildren(k -> inlineParam(k, param, source));
+                    sb.mapChildren(k -> inlined(k, param, source));
             case TypedCString ignored -> n;
             case TypedCInteger ignored -> n;
             case TypedCFloat ignored -> n;
@@ -2773,7 +2806,7 @@ final class Substitution {
                     }
                 }
                 yield new TypedLambda(l.parameters(), l.body().stream().map(b ->
-                        inlineParam(b, param, source)).toList(), l.info());
+                        inlined(b, param, source)).toList(), l.info());
             }
             default -> throw new NotImplementedException(
                     "auto-map mapper body node " + n.getClass().getSimpleName()

@@ -34,6 +34,8 @@ and the tags x and y, Bob the pet rex and the tag x.
 | h | `$x.boss.nxt->filter(z\|$z.nxt.name == 'b').name`, a column | refused; before #665 the filter was dropped | an answer |
 | i | `S.all().nxts->filter(y\|$y.boss.k > 1).nxts->project(~[k: x\|$x.k])`, and `$x.nxts.nxts->filter(y\|$y.boss.k > 1).nxts->size()`, a column; `boss` is an association's end | asks the boss of the object the step was made from | the boss of the object it leads to |
 | j | `$x.nxts->drop(1).boss.reports.name->joinStrings(',')`, a column | drops one of the reports | drops one of `nxts` |
+| k | `S.all()->project([s\|$s.id, s\|$s.orders->map(o\|$s.orders.item)],['k','a'])`; `$s.orders->map(o\|$s.orders->map(z\|$o.item + $z.item))` too | refused by name since the made objects' pull request; `main` answered one value an item, `[1, pen] [1, ink]` | every item's whole list: four rows for an owner of two |
+| l | `S.all().orders->project([o\|$o.item, o\|$o.qty],['i','q'])` | a row of nothing for an owner with no orders | Pure: no row for it. Not a fault of the code: `main` keeps legend-engine's left join on purpose (`StoreResolver`, "the engine's null rows are asserted by the corpus"); over records it has no such row. Kept by the signed design of 2026-12-25 (`a-question-is-a-query-of-its-own`) and the register's `function-of-a-missing-object`; the user, 2026-12-31: "Yes make all the engine quirks on engine door/edition", so legend-engine's edition keeps the row and lite's and Pure's have none (its design page is next) |
 
 - a to c: a cut after a step counts the rows of the joins above it. `StoreResolver.cutFirst` puts a cut beneath them, but
   not after a step.
@@ -42,6 +44,14 @@ and the tags x and y, Bob the pet rex and the tag x.
 - i: `StoreResolver.scopeMaterials` joins what an operation before the next step reads. The association's condition reads
   the first object's columns there: it is not put over the step's (`overRowOf`), as the two other places that join an
   association do. Of 3,000 random chains in a column over plain tables, 73 are wrong on `main`: 72 have this form, one is j.
+- k: a list read again inside a function of each of its items is flattened onto the list's own rows
+  (`Substitution.inlineParam`), so each item sees its own value where it should see every item's. Answering it needs
+  the list joined a second time. A question about the list (its size, a sum, `joinStrings`) is asked apart and is
+  right. An object made for each item that holds a list of the same items reached it through a mapping's line, so the
+  refusal went in with the made objects; `read-again.txt` records it. The planner's refusal is of the list itself
+  read again; by another path (`$t.orders.maker->map(m|$t.orders.item)`) a query with no mapping still answers one
+  value an item. A made object's value is refused for any list that is not its item's, by whatever path
+  (`SourceQueries.ofItsItem`).
 - A filter that reads two objects, before a step to one of them (`S.all()->filter(x|$x.nxt.k == $x.boss.k).nxt`), answers
   since #665, where `main` fails inside. With a sort or a cut beside it, it has the faults of a to d, as a filter of one
   object has.
@@ -485,6 +495,69 @@ Steps 2, 4 and 5 take what legend-engine has of these. What only Pure has comes 
 property with no line, which Pure's own `T.all()` takes from its source as it does a plain value (legend-engine writes
 `null`, or refuses), and whatever else legend-pure's own reference and executor (`core/store/m2m/inMemory.pure`) allow, still
 to be read through for it.
+
+### What is left of an object made in a line (step 8)
+
+Each is refused by name, and recorded so (`worked-answers/mapped-made`). Each is tried before it is built; one that
+needs something new goes back to the user (the design, `docs/designs/2026-12-30-an-object-made-in-a-line.md`).
+
+- **An object made only for some rows of a table, fetched:** `o: if($src.age->isEmpty(), |[], |^O(n = $src.first))`. From
+  JSON it answers, and as columns from both. Over tables the fetch's node is the row's own object kept where a
+  condition holds, which a fetch does not write yet (`GraphValues.inPlace`).
+- **A list of made objects written out, fetched:** `l: [^O(n = $src.first), ^O(n = $src.last)]`. Read as columns it
+  answers one row with the list in a cell (`[1, [Ann, Lee]]`), on `main` too, where a list of a class's objects gives a
+  row for each: to be looked at with it.
+- **One for each of a list, from values of the list's owner too, fetched:** `l: $src.orders->map(x|^O(n = $src.first +
+  ':' + $x.item))`. As columns it answers. A list's node reads the list's objects alone.
+- **One for each of a list of values that are no objects, fetched:** `l: $src.orders.item->map(i|^O(n = $i))`. As
+  columns it answers a row for each. A fetch writes a list of such values as they are, so a graph of objects made of
+  them has no rows to be read off yet.
+- **A made object handed to a set that has a `~filter`:** refused, fetched and as columns (as columns with a message
+  that does not name it: "auto-map mapper body node TypedNewInstance is not inlinable yet").
+- **A fixed value of each object of a sorted list, as a column:** `l: $src.orders->sortBy(z|$z.item)->map(x|^O(n =
+  'fixed', q = $x.qty))` read as `$t.l.n`; so too a source's own sorted list handed to a set whose line is fixed
+  (`v: 'set'`). Fetched it answers. As a column it gave the value once a row, however many objects the list held, on
+  `main` too; now it is refused by name (`Substitution.appliedWhereItHoldsAValue`: a value that reads nothing of a
+  class's objects, where there may be none or several). The same list unsorted answers: a row an object.
+- **A list's aggregate as a key a query groups by, from JSON on DuckDB:**
+  `S.all()->groupBy([t|$t.orders->map(x|$t.id)->sum()], …)` over a JSON source. The key reads the source again, and
+  each read of a JSON source is a parameter of its own, so DuckDB does not take the key written among the columns for
+  the key it groups by ("column must appear in the GROUP BY clause"). SQLite answers it; over tables every database
+  does. To answer, the key is a column of a select beneath the grouping one. (The question this stood under, about a
+  list's values that read only the row the list is of, answers on every database since the lowering makes the value a
+  column of the list's rows first: `OwnAggregates`.)
+- **A list as a value of an object made for each item of a list:** a list of the list's owner (`l:
+  $src.orders->map(x|^O(all = $src.orders.item))`), read as it is or through a filter, a function or the owner, or
+  one written in place (`all = [$src.first, $x.item]`). Refused by name where the value is read
+  (`SourceQueries.ofItsItem`), with every other list that is not the item's own; a question about the list inside
+  the value (`$src.orders.qty->sum()`, `[$x.qty, $src.id]->sum()`) answers. On the item's rows the owner's list was
+  read a row an item (row k above), and a written one came as one list in a cell, counted once an item. To answer,
+  the value's list is joined to the item's rows as a list of its own. Objects made for each value of a list written
+  in place (`[1, 2]->map(i|^O(m = $i))`) are worked out on the list where it is, as on `main`: a question about them
+  is right, and read as a column they come as one list in a cell, as a list written in a column does on `main`.
+- **A derived property that reads nothing of its object** (`kon() {'c'}: String[1]`), read through an object that
+  may not be there: `$t.firm.kon` is `c` for a row with no firm, as a column and in a filter; fetched it is right. On
+  `main` too. The step that puts a derived property's body in the call's place does not say where there is an object.
+- **A list of objects reached through a function that reads nothing of its item:** `$t.orders->map(x|$t.firm)->map(
+  f|'k')` gives one value a row, not one an order. On `main` too (`QuestionPlanner.at` follows the function to the
+  firm and drops the step through the orders).
+- **A list's filter that reads an object of the row which may not be there:** `$t.orders->exists(o|$t.firm->map(
+  f|$o.item) == 'pen')`, with `firm` `[0..1]`. Refused: that the firm is there cannot be read from inside the list's
+  filter yet. `main` answered it, keeping an order whose owner has no firm. With `firm` `[1]` it answers.
+- **A list of the row read inside a question about another:** `$t.orders->map(o|$t.orders.item)->size()`, and the
+  same with a sum, a joined text, a first; the list read may be the one asked about or another of the row's. A
+  value a question reads of its row gets a place the row fills, and a list with rows of its own is filled a row
+  each, so the question is answered once for each (`[1, 2] [1, 2]` for `[1, 4]`). Refused by name where the
+  question is planned (`QuestionPlanner.answered`); on `main` the database refuses most and a few from JSON answer
+  wrongly. A list the row holds itself (a JSON record's values, what a made object's value holds of its owner) is
+  one value and answers; whether one is there (`->isEmpty()`, `->exists(…)`) answers, here and on `main`. The lists
+  sheet judges every spelling against
+  Pure (`AgainItems`, `AgainNums`, `AgainFiltered`, `AgainAfterFilter`). To answer a sum, a count, a greatest or a
+  least, the question is asked of each item's values first (`l->map(o|v)->sum()` is `l->map(o|v->sum())->sum()`), as
+  whether one is there already is (`Questions.asClassQuery`): a question inside a question's function answers today.
+  For the rest (a joined text in its order, an average, a first) the read is planned inside the question's own
+  query, a second list joined to the first there, and not as a value of the row.
+- **A checked fetch of a made object:** its rules, with the rules' own piece.
 
 ## 5. Typed objects in place of JSON text
 

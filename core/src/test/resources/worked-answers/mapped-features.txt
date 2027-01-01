@@ -589,7 +589,10 @@ new::P.all()->project([x|$x.k, x|$x.o.nm],['k','v'])->sort(['k','v'])
 @@q T new_fetch t::RT
 new::P.all()->graphFetch(#{new::P{k,o{nm}}}#)->serialize(#{new::P{k,o{nm}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'new::P', reads the object that the line of 'o' builds, which is not supported yet
+[{"k":1,"o":{"nm":"Ann"}}]
+[{"k":2,"o":{"nm":"Bob"}}]
+[{"k":3,"o":{"nm":"Cy"}}]
+[{"k":4,"o":{"nm":"Di"}}]
 @@q T same_columns t::RT
 same::P.all()->project([x|$x.k, x|$x.o.n],['k','v'])->sort(['k','v'])
 @@a in order
@@ -1433,7 +1436,10 @@ new::P.all()->project([x|$x.k, x|$x.o.nm],['k','v'])->sort(['k','v'])
 @@q J new_fetch t::RT
 new::P.all()->graphFetch(#{new::P{k,o{nm}}}#)->serialize(#{new::P{k,o{nm}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'new::P', reads the object that the line of 'o' builds, which is not supported yet
+[{"k":1,"o":{"nm":"Ann"}}]
+[{"k":2,"o":{"nm":"Bob"}}]
+[{"k":3,"o":{"nm":"Cy"}}]
+[{"k":4,"o":{"nm":"Di"}}]
 @@q J same_columns t::RT
 same::P.all()->project([x|$x.k, x|$x.o.n],['k','v'])->sort(['k','v'])
 @@a in order
