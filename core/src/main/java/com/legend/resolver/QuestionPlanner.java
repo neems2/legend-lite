@@ -383,10 +383,10 @@ final class QuestionPlanner {
         }
         Place from = of instanceof TypedVariable v ? row.containsKey(v.name()) ? row.get(v.name())
                 : enclosing.get(v.name()) : null;
-        if (from == null) {
+        if (!(of instanceof TypedVariable read) || from == null) {
             return n.children().stream().anyMatch(c -> isOnceForEach(c, row, context));
         }
-        for (TypedSpec step : Questions.stepsOf(n, ((TypedVariable) of).name())) {
+        for (TypedSpec step : Questions.stepsOf(n, read.name())) {
             if (step instanceof TypedNativeCall c && StoreResolver.isClassToOne(c)) {
                 continue;
             }
