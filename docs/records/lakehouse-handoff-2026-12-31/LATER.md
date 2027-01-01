@@ -14,6 +14,12 @@ their totals are wrong. `work/plain-class.md` has what was approved, `work/plain
 
 Newest first. One line each: the day, what you saw, and how to see it again.
 
+- 1 January (step 5's review, a should-fix; refused, in the wrong words; nothing leaks). A `#SQL{}#` text in a class's derived property that reads
+  the team's own store is refused when the file is published as "the public file does not compile by itself ... Can't find database", where a
+  function with the same text is told the way through ("... is not published: it reaches ... the store ..., which is this team's own"). By the
+  code, a text in a constraint or a mapping's expression has the same gap. The place: `PublicFile.read`, which asks `inTexts` of functions alone.
+  Two notes of the same review: `ConnectionSpecification.madeForItsConnection()` is added and nothing calls it; `create-data-space` on a product
+  with a `Relation<Any>` access point is refused without naming the access point. The whole report is on #776.
 - 1 January (step 4's review, a should-fix; refused at planning, nothing lands). Where two deployments on one database each land different views
   of one ingest, the refresh of one is refused in false words, "the views of a::Views read each other in a loop", and `rights` with it. On `main`
   before step 4 the same refresh was refused too. The model: ingest `a::Views` with `W` (over a feed) and `K` (reads `#P{a::P2.w}#`); `a::D2` deploys
