@@ -318,7 +318,7 @@ public final class CrossStoreGuard {
     /** The runtime's bindings, each also covering every store its database INCLUDES, at any depth: an included
      *  database's tables are part of the including one, reached through its connection (a store bound directly
      *  keeps its own binding too, so a conflicting one is still the multi-connection shape refused above). */
-    private static java.util.Map<String, java.util.List<String>> withIncludes(
+    static java.util.Map<String, java.util.List<String>> withIncludes(
             java.util.Map<String, java.util.List<String>> bindings, ModelContext ctx) {
         var out = new TreeMap<String, java.util.List<String>>(bindings);
         for (var e : bindings.entrySet()) {

@@ -67,6 +67,7 @@ _ARITY = {
     "lite_deployment_plan": 1,
     "lite_deployment_rights": 1,
     "lite_rule_query": 1,
+    "lite_model_publish": 1,
     "lite_model_create_class": 1,
     "lite_model_create_association": 1,
     "lite_model_create_data_space": 1,

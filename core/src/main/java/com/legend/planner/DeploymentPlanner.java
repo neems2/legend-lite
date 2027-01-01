@@ -798,10 +798,15 @@ public final class DeploymentPlanner {
 
     /** The deployment that deploys {@code product} where {@code deployment} keeps its history; null where none does. */
     static @com.legend.base.Nullable String deployerOf(ModelContext ctx, String product, String deployment) {
-        String on = java.util.Objects.requireNonNull(find(ctx, deployment).deployment().history()).connection();
+        return deployersOf(ctx, product, List.of(java.util.Objects.requireNonNull(find(ctx, deployment).deployment()
+                .history()).connection())).stream().findFirst().orElse(null);
+    }
+
+    /** The deployments that deploy {@code product} in a database that one of {@code connections} opens. */
+    static List<String> deployersOf(ModelContext ctx, String product, List<String> connections) {
         return ctx.deployments().map(DeploymentDefinition::deployment).filter(d -> d.deploys().contains(product)
-                && d.history() != null && sameDatabase(ctx, on, d.history().connection()))
-                .map(Protocol.PDeployment::qualifiedName).findFirst().orElse(null);
+                && d.history() != null && connections.stream().anyMatch(on -> sameDatabase(ctx, on, d.history()
+                        .connection()))).map(Protocol.PDeployment::qualifiedName).toList();
     }
 
     /** Where a query given no place runs that reads {@code products}: the deployment of the first of them, on whose database

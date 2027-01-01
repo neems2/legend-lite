@@ -36,6 +36,7 @@ KINDS: dict[str, tuple[str, Callable[[dict[str, Any]], tuple[str, ...]]]] = {
     "deploymentPlan": ("lite_deployment_plan", lambda m: (m["request"],)),
     "deploymentRights": ("lite_deployment_rights", lambda m: (m["request"],)),
     "ruleQuery": ("lite_rule_query", lambda m: (m["request"],)),
+    "modelPublish": ("lite_model_publish", lambda m: (m["request"],)),
     "modelCreateClass": ("lite_model_create_class", lambda m: (m["request"],)),
     "modelCreateAssociation": ("lite_model_create_association", lambda m: (m["request"],)),
     "modelCreateDataSpace": ("lite_model_create_data_space", lambda m: (m["request"],)),

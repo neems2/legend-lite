@@ -3,7 +3,6 @@
 
 package com.legend.server;
 
-import com.legend.Compiler;
 import com.legend.base.Nullable;
 import com.legend.error.DataError;
 import com.legend.error.LegendCompileException;
@@ -15,7 +14,6 @@ import com.legend.planner.DeploymentCommand;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.UncheckedIOException;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -37,10 +35,11 @@ final class RefreshCommand {
     static final String IGNORE_BARRIER = "--ignore-barrier";
 
     static final String USAGE = """
-            legend-lite refresh --model PATH... --deployment NAME --ingest NAME
+            legend-lite refresh --model PATH... [--dependency PATH]... --deployment NAME --ingest NAME
                                 [--may-be-empty VIEW]... [--attributes JSON] [--ignore-barrier]
                                 [--duckdb-library FILE] [--help]
               --model PATH         the model: a .pure file, or a folder with every .pure file under it; repeatable
+            """ + ModelFiles.DEPENDENCY_USAGE + """
               --deployment NAME    the deployment whose history target the views are kept on: DuckDB, Postgres or
                                    Snowflake
               --ingest NAME        the ingest whose materialized views are landed, one the deployment deploys
@@ -96,7 +95,7 @@ final class RefreshCommand {
                 return LANDED;
             }
             code = REFUSED;
-            return CommandRun.run(Compiler.compileModel(LoadCommand.sources(asked.models())), asked.deployment(),
+            return CommandRun.run(asked.model().compiled(), asked.deployment(),
                     new DeploymentCommand.Refresh(asked.ingest(), asked.mayBeEmpty(), asked.attributes(),
                             asked.barrier()),
                     DataStores.none(), environment, out, err) ? LANDED : REFUSED;
@@ -111,7 +110,7 @@ final class RefreshCommand {
 
     /** {@code args} read, or null where they ask for help. */
     private static @Nullable Asked read(String[] args) {
-        List<String> models = new ArrayList<>();
+        ModelFiles model = new ModelFiles();
         Set<String> mayBeEmpty = new LinkedHashSet<>();
         Map<String, String> once = new LinkedHashMap<>();
         DeploymentCommand.AtItsBarrier barrier = DeploymentCommand.AtItsBarrier.REFUSED;
@@ -128,16 +127,17 @@ final class RefreshCommand {
             if (option.equals("--help") || option.equals("-h")) {
                 return null;
             }
-            if (!List.of("--model", "--deployment", "--ingest", "--may-be-empty", "--attributes",
-                    "--duckdb-library").contains(option)) {
+            if (!List.of("--deployment", "--ingest", "--may-be-empty", "--attributes",
+                    "--duckdb-library").contains(option) && !ModelFiles.names(option)) {
                 throw new IllegalArgumentException("refresh takes no " + option);
             }
             if (++i == args.length) {
                 throw new IllegalArgumentException(option + " names nothing");
             }
-            if (option.equals("--model")) {
-                models.add(args[i]);
-            } else if (option.equals("--may-be-empty")) {
+            if (model.take(option, args[i])) {
+                continue;
+            }
+            if (option.equals("--may-be-empty")) {
                 mayBeEmpty.add(args[i]);
             } else if (once.put(option, args[i]) != null) {
                 throw new IllegalArgumentException("refresh takes one " + option);
@@ -147,10 +147,8 @@ final class RefreshCommand {
         if (library != null) {
             LegendHttpServer.useLibrary(library);
         }
-        if (models.isEmpty()) {
-            throw new IllegalArgumentException("refresh needs a --model");
-        }
-        return new Asked(models, needed(once, "--deployment"), needed(once, "--ingest"), mayBeEmpty,
+        model.neededBy("refresh");
+        return new Asked(model, needed(once, "--deployment"), needed(once, "--ingest"), mayBeEmpty,
                 LoadCommand.attributes(once.get("--attributes")), barrier);
     }
 
@@ -163,7 +161,7 @@ final class RefreshCommand {
     }
 
     /** A command line, read. */
-    private record Asked(List<String> models, String deployment, String ingest, Set<String> mayBeEmpty,
+    private record Asked(ModelFiles model, String deployment, String ingest, Set<String> mayBeEmpty,
             Json.@Nullable Obj attributes, DeploymentCommand.AtItsBarrier barrier) {
     }
 }

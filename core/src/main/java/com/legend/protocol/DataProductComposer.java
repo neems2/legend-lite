@@ -76,6 +76,9 @@ final class DataProductComposer {
             throw Composing.refused("the access point " + ap.id() + " is reproducible: lite knows no written form for it");
         }
         StringBuilder b = new StringBuilder(ap.id());
+        if (!ap.stereotypes().isEmpty()) {
+            b.append(' ').append(DomainComposer.annotations(ap.stereotypes(), List.of()).stripTrailing());
+        }
         if (ap.description() != null) {
             b.append(" (").append(quoted(ap.description())).append(')');
         }

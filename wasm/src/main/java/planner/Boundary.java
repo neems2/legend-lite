@@ -154,6 +154,12 @@ public final class Boundary {
         return operate("rule/query", request);
     }
 
+    /** {@code model/publish {model, dataSpaces?, dependencies?}}: {@code {text}}, the file that gives a project's data spaces to
+     *  other teams. */
+    public static String modelPublish(String request) {
+        return operate("model/publish", request);
+    }
+
     /** {@code model/createClass}: the action's request, its answer the model's writer's ({@code {changes}}). */
     public static String modelCreateClass(String request) {
         return operate("model/createClass", request);

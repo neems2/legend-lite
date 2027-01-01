@@ -103,6 +103,15 @@ class OwnCorpusConformanceTest {
             // dataProduct (data-product-shape), which the pinned engine has none for
             return "LITE-DESIGN-lakehouse";
         }
+        if (msg.contains("embedded Pure parser for the type 'P'")) {
+            // a data product's access point read by name, #P{product.accessPoint}#,
+            // outside a ###DataProduct text (2026-12-29, step 3 of
+            // docs/designs/2026-12-29-teams-use-each-others-models.md, signed
+            // by the user that day) -- Legend's accessor, which the pinned
+            // engine has no parser for (data-product-shape), declared with
+            // the products it reads (OWN_CORPUS_DECISIONS §16)
+            return "LITE-DESIGN-lakehouse";
+        }
         if (msg.contains("Unknown database type 'Kafka'")) {
             // lite's own Kafka connection, outside a ###Lakehouse text
             // (2026-12-10 on claude/deephaven-3-browser; on main
@@ -437,7 +446,21 @@ class OwnCorpusConformanceTest {
                 // signed by the user on 2026-12-29; the same standing word):
                 // AskedThroughADataSpaceTest's model, a product and the data
                 // space that names it (OWN_CORPUS_DECISIONS §16)
-                Map.entry("LITE-DESIGN-lakehouse", 27),
+                // 27 -> 32 (2026-12-29, step 3 of
+                // docs/designs/2026-12-29-teams-use-each-others-models.md,
+                // signed by the user that day, a team publishes its data
+                // space; the same standing word): OtherTeamsTest's second deployment,
+                // PublicFileTest's public file, which holds a data product and
+                // a deployment, and the classes over a product's access
+                // points read by name of PublicFileTest (1) and
+                // PublishCommandTest (2)
+                // (OWN_CORPUS_DECISIONS §16)
+                // 32 -> 34 (2027-01-01, the same step and word, its later
+                // tests): two more models of PublicFileTest, each a team's
+                // ingest, Deployment and data product: one whose values may
+                // be missing, and one beside a query text
+                // (OWN_CORPUS_DECISIONS §16)
+                Map.entry("LITE-DESIGN-lakehouse", 34),
                 // 0 -> 1 (2026-12-18, phase 2 of
                 // docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its first unit;
                 // REVIEWED on claude/deephaven-3-browser 2026-10-29):

@@ -113,7 +113,7 @@ two views that read each other, which every database refuses: tests/graphs.py fo
 | Refused | The way it names |
 |---|---|
 | Including or naming another team's mapping | its data space |
-| Reading another team's ingest, view or table | its product |
+| Reading another team's ingest, view or table, in a `#SQL{}#` text too | its product |
 | Building on another team's runtime, connection or deployment | your own deployment |
 | Another team's product in your `deploys` | leave it out |
 | A view or a product built on another team's product that no data space publishes | ask its owner for a data space |

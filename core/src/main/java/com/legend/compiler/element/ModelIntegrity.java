@@ -209,6 +209,9 @@ final class ModelIntegrity {
         // has no data element, so every edition holds them); a model store's instances are typed by the type-checker
         model.dataElements().filter(fresh).forEach(dd -> withElement(dd.qualifiedName(),
                 () -> checkData(dd, model), wallSink));
+        model.dataProducts().filter(fresh).forEach(p -> withElement(p.qualifiedName(), () -> p.dataProduct()
+                .accessPointGroups().forEach(g -> g.accessPoints().forEach(ap -> requireWrittenAnnotations(ap.stereotypes(),
+                        List.of(), model))), wallSink));
         model.dataSpaces().filter(fresh).forEach(ds -> withElement(ds.qualifiedName(), () -> {
             for (com.legend.model.DataSpaceDefinition.ExecutionContext ec : ds.executionContexts()) {
                 requireMapping(ec.mapping(), model);

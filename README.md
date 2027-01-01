@@ -427,6 +427,30 @@ what it stands on. `refreshed` and `refreshed_from` say the same of a whole prod
 
 `java -jar server_deploy.jar deploy --help` says the rest: what is refused, and who may read.
 
+**Give your data to another team.** A data space over your product's classes is what another team uses, and one file is all
+that it is handed:
+
+```bash
+java -jar server_deploy.jar publish --model my-model > trades-public.pure
+```
+
+It holds the data space, the classes it reaches, the mapping that fills them from the product, the product's columns, and the
+database that the product is deployed in, without a password: none of your ingests, your views or the product's own logic. Where the
+data space reaches an ingest or a view on the way, it is refused by name: put that in the product.
+
+The other team keeps the file beside its own text, and says so in each command, `--dependency trades-public.pure`: `check`, `deploy`,
+`load` and `refresh` alike. It includes your data space in a mapping of its own, `include dataspace trades::Positions`, joins its classes
+to yours, asks on its own deployment, or reads `#P{trades::Desk.positions}#`. A question that names no place to run is asked
+through the data space, `->from(trades::Positions)`. Your mapping, your ingests and your deployment it cannot name.
+
+A product that has no classes yet is given its first from its columns, in a new file of your model to edit; the product itself is
+given the few words that name them, and nothing else of its file changes:
+
+```bash
+java -jar server_deploy.jar create-data-space --model my-model --product trades::Desk --data-space trades::Positions \
+  --to my-model/positions.pure
+```
+
 **Check a data quality rule** over what has landed, or over any table the rule's query reads:
 
 ```bash

@@ -158,6 +158,12 @@ class FixtureAdjudicationTest {
                     // island (1), a declared lite extension upstream has no
                     // parser for (OWN_CORPUS_DECISIONS §14)
                     "Can'X'IQ' available ones: [GQL,SQL,>,TDS]",
+                    // a data product's access point read by name, 2026-12-29
+                    // (step 3 of docs/designs/2026-12-29-teams-use-each-others-models.md,
+                    // signed by the user that day): Legend's #P{...}#, which
+                    // the pinned engine has no parser for (data-product-shape;
+                    // OWN_CORPUS_DECISIONS §16)
+                    "Can'X'P' available ones: [GQL,SQL,>,TDS]",
                     // the desk's data products, 2026-10-29 (REVIEWED): Legend's
                     // ###Lakehouse, its grammar closed, read by lite's own
                     // (OWN_CORPUS_DECISIONS §16) -- the engine's public parser

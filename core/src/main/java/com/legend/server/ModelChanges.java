@@ -7,7 +7,9 @@ import com.legend.compiler.element.ModelContext;
 import com.legend.error.LegendCompileException;
 import com.legend.error.ModelException;
 import com.legend.json.Json;
+import com.legend.model.DeploymentDefinition;
 import com.legend.protocol.ModelComposer;
+import com.legend.protocol.Protocol;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -34,14 +36,16 @@ import java.util.Set;
 public final class ModelChanges {
 
     /** The project as it was read, by path, and as the actions change it. */
-    private final String project;
+    private final StringBuilder project;
     private final Map<String, Json.Obj> original;
     private final Map<String, Json.Obj> elements;
+    /** The data products that something was put in where they stand in the project's text, which is changed nowhere else. */
+    private final Set<String> changedInPlace = new HashSet<>();
     /** What the actions say beside their files (a sample's rows left out). */
     final List<String> notes = new ArrayList<>();
 
     private ModelChanges(String project) {
-        this.project = project;
+        this.project = new StringBuilder(project);
         this.original = elementsOf(project);
         this.elements = new LinkedHashMap<>(original);
     }
@@ -69,9 +73,12 @@ public final class ModelChanges {
         return made(request, items(request, "classes"), association == null ? List.of() : List.of(association), null);
     }
 
-    /** {@code createDataSpace}: {@code {"project", "package", "classes"?, "associations"?, "dataSpace"}}. */
+    /** {@code createDataSpace}: {@code {"project", "package", "classes"?, "associations"?, "dataSpace", "dependencies"?}}. One
+     *  that names a data product ({@code dataSpace.product}) is written with its classes, from that product's columns;
+     *  {@code dependencies} are the models that the project depends on, each its text. */
     public static Map<String, Object> createDataSpace(Json.Obj request) {
-        only(request, "a createDataSpace request", "project", "package", "classes", "associations", "dataSpace");
+        only(request, "a createDataSpace request", "project", "package", "classes", "associations", "dataSpace",
+                "dependencies");
         needs(request, "a createDataSpace request", "project", "package", "dataSpace");
         return made(request, items(request, "classes"), items(request, "associations"), request.getObj("dataSpace"));
     }
@@ -96,16 +103,37 @@ public final class ModelChanges {
         for (Json.Obj a : associations) {
             madeAssociations.add(CreateAssociation.apply(m, pkg, a));
         }
-        String space = dataSpace == null ? null : CreateDataSpace.apply(m, pkg, dataSpace);
+        List<String> dependencies = request.has("dependencies") ? request.getStringArray("dependencies") : List.of();
+        String product = dataSpace == null ? null : dataSpace.getStringOr("product", null);
+        ModelContext before = product == null ? null : com.legend.Compiler.compileModel(m.text(), dependencies);
+        if (product != null && before != null && m.get(product) == null) {
+            throw refused(before.findDataProduct(product).isEmpty() ? "the model has no data product " + product : "the data product "
+                    + product + " is another team's: ask its owner for a data space");
+        }
+        if (product != null && before != null && CreateDataSpace.modelGroupOf(product, before) == null) {
+            madeClasses.addAll(CreateDataSpace.classesOf(m, pkg, product, before));
+        }
+        String space = dataSpace == null ? null : CreateDataSpace.apply(m, pkg, dataSpace, before);
 
         // THE WHOLE, CHECKED ONCE: the project's files with the changes, alone; each class read back, each association
         // walked both ways, through the model's mapping
         List<Map<String, Object>> changes = m.changes();
         String after = m.afterText();
         try {
-            ModelContext ctx = com.legend.Compiler.compileModel(after);
+            ModelContext ctx = com.legend.Compiler.compileModel(after, dependencies);
+            // a class over a data product is read back wherever that is deployed first, and only typed where nowhere
+            String deployed = product == null ? null : ctx.deployments().map(DeploymentDefinition::deployment).filter(d ->
+                    d.queried() != null && d.deploys().contains(product)).map(Protocol.PDeployment::qualifiedName).findFirst()
+                    .orElse(null);
             for (CreateClass.Made c : madeClasses) {
-                com.legend.Compiler.query(ctx, "|" + c.query()).plan(c.runtime());
+                if (c.runtime() != null) {
+                    com.legend.Compiler.query(ctx, "|" + c.query()).plan(c.runtime());
+                } else {
+                    com.legend.TypedQuery read = com.legend.Compiler.query(ctx, "|" + c.query() + "->withMapping(" + c.mapping() + ")");
+                    if (deployed != null) {
+                        read.plan(deployed);
+                    }
+                }
             }
             for (CreateAssociation.Made a : madeAssociations) {
                 for (String walk : a.walks()) {
@@ -126,6 +154,9 @@ public final class ModelChanges {
         out.put("suggestions", m.suggestions(pkg));
         out.put("joinable", m.joinable(pkg));
         out.put("notes", m.notes);
+        if (!m.changedInPlace.isEmpty()) {
+            out.put("project", m.text());
+        }
         return out;
     }
 
@@ -198,10 +229,50 @@ public final class ModelChanges {
             Map<String, Object> change = new LinkedHashMap<>();
             change.put("type", was == null ? "CREATE" : "MODIFY");
             change.put("path", e.getKey());
-            change.put("pureCode", file(e.getValue()));
+            change.put("pureCode", changedInPlace.contains(e.getKey()) ? asItStands(e.getKey()) : file(e.getValue()));
             out.add(change);
         }
         return out;
+    }
+
+    private String text() {
+        return project.toString();
+    }
+
+    /** The model group {@code id} over {@code mapping} written into the data product {@code product}, where that stands in the
+     *  project's text, and nothing else of the text changed. */
+    void addModelGroup(String product, String id, String description, String mapping) {
+        Json.Obj at = objOf(standing(product), "sourceInformation");
+        int from = lineStarts(text())[at.getInt("startLine") - 1] + at.getInt("startColumn") - 1;
+        project.replace(from, project.length(),
+                com.legend.door.Parse.withModelGroup(project.substring(from), id, description, mapping));
+        elements.put(product, java.util.Objects.requireNonNull(elementsOf(text()).get(product)));
+        changedInPlace.add(product);
+    }
+
+    /** {@code path} as a file of its own: its text as it stands in the project, under the imports of its section. */
+    private String asItStands(String path) {
+        Json.Obj at = objOf(standing(path), "sourceInformation");
+        int[] lineStarts = lineStarts(text());
+        StringBuilder file = new StringBuilder();
+        for (Json.Node n : arrOf(java.util.Objects.requireNonNull(documentOf(text(), false).getArr("elements").items().stream()
+                .map(Json.Obj.class::cast).filter(e -> "sectionIndex".equals(e.getStringOr("_type", ""))).findFirst()
+                .orElse(null)), "sections").items()) {
+            Json.Obj section = (Json.Obj) n;
+            if (arrOf(section, "elements").items().contains(Json.str(path))) {
+                file.append("###").append(section.getString("parserName")).append("\n");
+                arrOf(section, "imports").items().forEach(i -> file.append("import ").append(((Json.Str) i).value())
+                        .append("::*;\n"));
+            }
+        }
+        return file.append(project, lineStarts[at.getInt("startLine") - 1] + at.getInt("startColumn") - 1,
+                lineStarts[at.getInt("endLine") - 1] + at.getInt("endColumn")).append("\n").toString();
+    }
+
+    /** The project's own element {@code path}, with where it stands. */
+    private Json.Obj standing(String path) {
+        return documentOf(text(), true).getArr("elements").items().stream().map(Json.Obj.class::cast).filter(e ->
+                !"sectionIndex".equals(e.getStringOr("_type", "")) && pathOf(e).equals(path)).findFirst().orElseThrow();
     }
 
     /**
@@ -213,14 +284,17 @@ public final class ModelChanges {
         Set<String> replaced = new HashSet<>();
         List<String> files = new ArrayList<>();
         for (Map<String, Object> c : changes()) {
+            if (changedInPlace.contains((String) c.get("path"))) {
+                continue;
+            }
             if ("MODIFY".equals(c.get("type"))) {
                 replaced.add((String) c.get("path"));
             }
             files.add((String) c.get("pureCode"));
         }
         List<int[]> cuts = new ArrayList<>();
-        int[] lineStarts = lineStarts(project);
-        for (Json.Node n : documentOf(project, true).getArr("elements").items()) {
+        int[] lineStarts = lineStarts(text());
+        for (Json.Node n : documentOf(text(), true).getArr("elements").items()) {
             Json.Obj e = (Json.Obj) n;
             if (!"sectionIndex".equals(e.getStringOr("_type", "")) && replaced.contains(pathOf(e))) {
                 Json.Obj at = e.getObj("sourceInformation");

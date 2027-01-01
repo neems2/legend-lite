@@ -11,6 +11,7 @@ import com.legend.protocol.PureComposer;
 import com.legend.protocol.spec.LambdaFunction;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -266,7 +267,9 @@ public final class LiteV1Api {
     public static String operate(String path, String request, Models models, Plans plans) {
         return switch (asked(path, request, plans)) {
             case Asked.Answered a -> a.json();
-            case Asked.OnModel m -> models.with(m.text(), m.use());
+            // a model that depends on others is compiled for the use: no host holds one
+            case Asked.OnModel m -> m.dependencies().isEmpty() ? models.with(m.text(), m.use())
+                    : m.use().apply(com.legend.Compiler.compileModel(m.text(), m.dependencies()));
         };
     }
 
@@ -276,14 +279,19 @@ public final class LiteV1Api {
         record Answered(String json) implements Asked {
         }
 
-        record OnModel(String text, java.util.function.Function<com.legend.compiler.element.ModelContext, String> use)
-                implements Asked {
+        record OnModel(String text, List<String> dependencies,
+                java.util.function.Function<com.legend.compiler.element.ModelContext, String> use) implements Asked {
         }
     }
 
     private static Asked onModel(Request in,
             java.util.function.Function<com.legend.compiler.element.ModelContext, String> use) {
-        return new Asked.OnModel(text(in, "model"), use);
+        return new Asked.OnModel(text(in, "model"), dependencies(in), use);
+    }
+
+    /** The other teams' models that {@code request}'s depends on, each one's text; none where it names none. */
+    static List<String> dependencies(Request request) {
+        return request.has("dependencies") ? lines(request, "dependencies") : List.of();
     }
 
     /** The operation at {@code path}, its request read. */
@@ -291,8 +299,8 @@ public final class LiteV1Api {
         String body = request;
         return switch (path) {
             case "/api/lite/v1/model/check" -> {
-                Request in = read(body, "a model/check request", java.util.Set.of(), "model");
-                yield new Asked.Answered(LiteV1Planning.modelCheck(text(in, "model")));
+                Request in = read(body, "a model/check request", java.util.Set.of("dependencies"), "model");
+                yield new Asked.Answered(LiteV1Planning.modelCheck(text(in, "model"), dependencies(in)));
             }
             case "/api/lite/v1/model/elements" -> {
                 Request in = read(body, "a model/elements request", java.util.Set.of("kinds"), "model");
@@ -312,33 +320,38 @@ public final class LiteV1Api {
                 yield new Asked.Answered(LiteV1Planning.queryPrint(ProtocolReader.lambda(in.body, query, REQUEST), style));
             }
             case "/api/lite/v1/query/type" -> {
-                Request in = read(body, "a query/type request", java.util.Set.of(), "model", "query");
+                Request in = read(body, "a query/type request", java.util.Set.of("dependencies"), "model", "query");
                 LambdaFunction query = lambda(in, "query");
                 yield onModel(in, ctx -> LiteV1Planning.queryType(ctx, query));
             }
             case "/api/lite/v1/query/plan" -> {
-                Request in = read(body, "a query/plan request", java.util.Set.of("runtime"), "model", "query");
+                Request in = read(body, "a query/plan request", java.util.Set.of("runtime", "dependencies"), "model", "query");
                 LambdaFunction query = lambda(in, "query");
                 String runtime = in.has("runtime") ? text(in, "runtime") : null;
                 yield onModel(in, ctx -> LiteV1Planning.queryPlan(ctx, query, runtime, plans));
             }
             case "/api/lite/v1/deployment/plan" -> {
-                Request in = read(body, "a deployment/plan request", java.util.Set.of(), "model", "deployment", "command");
+                Request in = read(body, "a deployment/plan request", java.util.Set.of("dependencies"), "model", "deployment", "command");
                 String deployment = text(in, "deployment");
                 com.legend.planner.DeploymentCommand command = CommandRequest.read(object(in, "command"));
                 yield onModel(in, ctx -> LiteV1Planning.deploymentPlan(ctx, deployment, command));
             }
             case "/api/lite/v1/deployment/rights" -> {
-                Request in = read(body, "a deployment/rights request", java.util.Set.of(), "model", "deployment");
+                Request in = read(body, "a deployment/rights request", java.util.Set.of("dependencies"), "model", "deployment");
                 String deployment = text(in, "deployment");
                 yield onModel(in, ctx -> LiteV1Planning.deploymentRights(ctx, deployment));
             }
             case "/api/lite/v1/rule/query" -> {
-                Request in = read(body, "a rule/query request", java.util.Set.of("rows", "deployment"), "model", "rule");
+                Request in = read(body, "a rule/query request", java.util.Set.of("dependencies", "rows", "deployment"), "model", "rule");
                 String rule = text(in, "rule");
                 long rows = in.has("rows") ? whole(in, "rows") : 0;
                 String deployment = in.has("deployment") ? text(in, "deployment") : null;
                 yield onModel(in, ctx -> LiteV1Planning.ruleQuery(ctx, rule, rows, deployment));
+            }
+            case "/api/lite/v1/model/publish" -> {
+                Request in = read(body, "a model/publish request", java.util.Set.of("dependencies", "dataSpaces"), "model");
+                yield new Asked.Answered(LiteV1Planning.modelPublish(text(in, "model"), dependencies(in),
+                        in.has("dataSpaces") ? lines(in, "dataSpaces") : List.of()));
             }
             case "/api/lite/v1/model/createClass" -> new Asked.Answered(
                     Json.toCompact(ModelChanges.createClass(requestObject(body, "a model action's request"))));
@@ -351,7 +364,7 @@ public final class LiteV1Api {
                 yield new Asked.Answered(tsItemOf(text(in, "text")));
             }
             case "/api/lite/v1/ts/statement" -> {
-                Request in = read(body, "a ts/statement request", java.util.Set.of(), "model", "query");
+                Request in = read(body, "a ts/statement request", java.util.Set.of("dependencies"), "model", "query");
                 LambdaFunction query = lambda(in, "query");
                 yield onModel(in, ctx -> tsStatement(ctx, query));
             }
@@ -776,12 +789,17 @@ public final class LiteV1Api {
         throw new MalformedRequest("the request's " + key + " is not a whole number");
     }
 
-    /** {@code request}'s {@code key}, an array of strings, else refused by name. */
+    /** {@code request}'s {@code key}, an array of strings, each once; else refused by name. */
     public static java.util.Set<String> texts(Request request, String key) {
+        return java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(lines(request, key)));
+    }
+
+    /** {@code request}'s {@code key}, an array of strings in the order written, else refused by name. */
+    private static List<String> lines(Request request, String key) {
         JsonCursor c = request.at(key);
         if (c != null && c.kind() == JsonCursor.ARRAY && c.tree() instanceof Json.Arr a
                 && a.items().stream().allMatch(Json.Str.class::isInstance)) {
-            return a.items().stream().map(s -> ((Json.Str) s).value()).collect(java.util.stream.Collectors.toSet());
+            return a.items().stream().map(s -> ((Json.Str) s).value()).toList();
         }
         throw new MalformedRequest("the request's " + key + " is not a list of strings");
     }

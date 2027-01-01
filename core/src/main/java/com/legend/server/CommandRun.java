@@ -145,10 +145,10 @@ public final class CommandRun {
      *  What landed stays landed, so an answer whose {@code next} says {@code failed} is an answer all the same; a
      *  failure of the command's own is thrown, and nothing follows it. */
     static String answer(String body, Caller who, SentFiles sent, RunControl control) {
-        LiteV1Api.Request in = LiteV1Api.read(body, "a deployment/run request", Set.of(), "model", "deployment", "command");
+        LiteV1Api.Request in = LiteV1Api.read(body, "a deployment/run request", Set.of("dependencies"), "model", "deployment", "command");
         String deployment = LiteV1Api.text(in, "deployment");
         DeploymentCommand command = CommandRequest.read(LiteV1Api.object(in, "command"));
-        ModelContext ctx = Compiler.compileModel(LiteV1Api.text(in, "model"));
+        ModelContext ctx = Compiler.compileModel(LiteV1Api.text(in, "model"), LiteV1Api.dependencies(in));
         try (SentFiles.Taken files = sent.take(who, command)) {
             DeploymentCommand.Next next = DeploymentCommand.next(ctx, deployment, command);
             String rows = rows(ctx, deployment, command, files.stores(), who, control);

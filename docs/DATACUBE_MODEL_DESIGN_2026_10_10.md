@@ -607,7 +607,11 @@ Agreed after Create a Class landed (0cee56761): **the routes are named after Leg
   checkboxes.
 - **A data space**: `{"name", "title"?, "description"?, "classes"?}` -- `<pkg>::<Name>`, its one execution context the
   place's (`Browser`: the model's mapping, the runtime that names it), its classes the ones named (all the model's
-  classes when none are).
+  classes when none are). With a `product` (2026-12-29, `docs/designs/2026-12-29-teams-use-each-others-models.md`), a
+  data product's name, it is that product's first: a class for each of its access points that takes no parameters, by
+  the same writer, and a context that names the product (`mappingProvider`) and no place to run, which the product's
+  deployment is. The product is given an access point group over the model's mapping where it has none, in the project's
+  own text and nothing else of it changed: the answer has that text (`project`) beside the changes.
 - **Not written over** (the audit of the second landing, 2026-10-11): the writer replaces only what it made. A class
   or class mapping with no grid's function behind it, an association the model's mapping does not join, and a data
   space over another mapping (each written in Studio, say) are refused by name; so is an element of another kind at

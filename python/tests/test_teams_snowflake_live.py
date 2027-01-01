@@ -48,7 +48,10 @@ class OnAnAccount(teams.Teams):
             for schema in (
                 self.schemas["r"],
                 self.schemas["f"],
-                *(f"{self.own}{its}" for its in ("risk__Product", "risk__Over", "fin__Seen", "risk__Out", "fin__Out")),
+                *(
+                    f"{self.own}{its}"
+                    for its in ("risk__Product", "risk__Over", "risk__Bare", "fin__Seen", "risk__Out", "fin__Out")
+                ),
             ):
                 asked(c, f"CREATE SCHEMA {schema}")
                 asked(c, f'GRANT ALL ON SCHEMA {schema} TO ROLE "{self.theirs[0]}"')

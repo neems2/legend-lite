@@ -8,6 +8,7 @@ import com.legend.model.ParsedModel;
 import com.legend.parser.GrammarLevel;
 import com.legend.parser.PmcdParser;
 import com.legend.parser.SpecParser;
+import com.legend.parser.section.DataProductSectionGrammar;
 import com.legend.protocol.Protocol;
 import com.legend.protocol.cypher.CypherAst;
 import com.legend.protocol.cypher.CypherParser;
@@ -57,6 +58,19 @@ public final class Parse {
         return sourceInformation ? json : com.legend.protocol.SourceInformation.stripAll(json);
     }
 
+    /** {@code text}, which starts with a data product, with a model access group written into it, nothing that is there changed
+     *  ({@link DataProductSectionGrammar#withModelGroup}). */
+    public static String withModelGroup(String text, String id, String description, String mapping) {
+        com.legend.base.RunScope.planning("read a data product's text (phase A)");
+        return DataProductSectionGrammar.withModelGroup(text, id, description, mapping);
+    }
+
+    /** The elements of a model's text as they are written, their source information kept. */
+    public static java.util.List<Protocol.Element> elements(String source) {
+        com.legend.base.RunScope.planning("parse a model (phases A and B)");
+        return PmcdParser.parse(source, GrammarLevel.LEGEND_LITE).model().elements();
+    }
+
     /** The elements of a model's text as a protocol JSON array, no span in it: those of the kinds in {@code kinds} (each an
      *  element's {@code _type}), or every one where it is null. */
     public static String elementsJson(String source, @com.legend.base.Nullable java.util.Set<String> kinds) {
@@ -78,6 +92,12 @@ public final class Parse {
     public static ValueSpecification query(String source, GrammarLevel dialect) {
         com.legend.base.RunScope.planning("parse a query (phase C)");
         return SpecParser.parse(source, dialect);
+    }
+
+    /** A lambda's text as its value specification (phase C). */
+    public static com.legend.protocol.spec.LambdaFunction lambda(String source) {
+        com.legend.base.RunScope.planning("parse a lambda (phase C)");
+        return SpecParser.parseLambda(source, GrammarLevel.LEGEND_LITE);
     }
 
     /** A lambda's text as its protocol JSON (phase C): the grammar route and the boundary's programs. */
