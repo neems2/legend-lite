@@ -2405,8 +2405,7 @@ public final class StoreResolver {
             ord = 0;
             for (AggDemand d : entry.getValue()) {
                 aggReads.put(d.node(), new Substitution.AggRead(prefix + "agg_" + ord++,
-                        JsonSourceFrame.ofADocument(aj.target().pipeline()) ? Questions.ofNoValues(d.node(), ctx)
-                                : CorrelatedSubselects.emptyGroupValue(d.node())));
+                        Questions.ofNoValues(d.node(), ctx)));
             }
         }
         m = new Pipelines.Materialized(withJoins, m.slotPrefixes(), m.stripped());
@@ -2998,8 +2997,7 @@ public final class StoreResolver {
         Map<String, Substitution.AssocSub> flattenAssocs = new LinkedHashMap<>();
         // legend-engine keeps a row for an object that leads to none; a list of values drops it by its empty value, so
         // that a value that raises is met only by the rows the chain keeps
-        boolean aRowForNone = extent == null && !objects
-                && (top instanceof TypedProject || top instanceof TypedGroupBy);
+        boolean aRowForNone = false;
         Stepped stepped = applyFlattenHops(cs, flattenHops, hopReads, flattenHopMany, flatSegs, ops, top,
                 fctx, flattenAssocs, aRowForNone);
         cs = castGate == null ? stepped.rows() : stepped.rows().withCastGate(castGate);

@@ -629,7 +629,7 @@ final class SourceTrees {
             return now;
         }
         TypedSpec none = Questions.ofNoValues(c, sources.ctx());
-        return none == null || none.info().type() instanceof Type.Primitive p && p.isNumeric() ? now
+        return none == null ? now
                 : Questions.orOfNone(now, none, new Callees(sources.ctx()));
     }
 
