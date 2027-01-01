@@ -175,6 +175,29 @@ sheet-lists: T/Distinctnone on h2	refused	DialectCapability: LIST_FILTER reached
 sheet-lists: T/Distinctholds on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 sheet-lists: T/Distincttwice on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 sheet-lists: T/Againsum	wrong	not what legend-pure answers
+sheet-lists: T/AgainItemscol	refused	NotImplementedException: a list read again inside a function of each of its items, other than in a question ab
+sheet-lists: T/AgainItemssize	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: T/AgainItemsjoined	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: T/AgainItemsseveral	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: T/AgainItemstwice	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: T/AgainItemsgrouped	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: T/AgainNumscol	refused	NotImplementedException: a list read again inside a function of each of its items, other than in a question ab
+sheet-lists: T/AgainNumssize	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: T/AgainNumssum	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: T/AgainNumsseveral	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: T/AgainNumstwice	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: T/AgainNumsgrouped	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: T/AgainFilteredsize	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: T/AgainFilteredjoined	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: T/AgainFilteredseveral	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: T/AgainFilteredtwice	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: T/AgainFilteredgrouped	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: T/AgainKeptjoined	wrong	not what legend-pure answers
+sheet-lists: T/AgainAfterFiltersize	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: T/AgainAfterFilterjoined	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: T/AgainAfterFilterseveral	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: T/AgainAfterFiltertwice	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: T/AgainAfterFiltergrouped	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 sheet-lists: T/Undersize	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists: T/Underjoined	refused	NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing 
 sheet-lists: T/Undernone	wrong	not what legend-pure answers
@@ -405,6 +428,46 @@ sheet-lists: J/Againholds on h2	refused	DialectCapability: a list's places over 
 sheet-lists: J/Againseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists: J/Againtwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists: J/Againgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/AgainItemscol	refused	NotImplementedException: a list read again inside a function of each of its items, other than in a question ab
+sheet-lists: J/AgainItemssize	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: J/AgainItemsjoined	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: J/AgainItemsnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/AgainItemsholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/AgainItemsseveral	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: J/AgainItemstwice	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: J/AgainItemsgrouped	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: J/AgainNumscol	refused	NotImplementedException: a list read again inside a function of each of its items, other than in a question ab
+sheet-lists: J/AgainNumssize	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: J/AgainNumssum	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: J/AgainNumsnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/AgainNumsholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/AgainNumsseveral	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: J/AgainNumstwice	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: J/AgainNumsgrouped	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: J/AgainFilteredcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/AgainFilteredsize	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: J/AgainFilteredjoined	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: J/AgainFilterednone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/AgainFilteredholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/AgainFilteredseveral	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: J/AgainFilteredtwice	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: J/AgainFilteredgrouped	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: J/AgainKeptcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/AgainKeptsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/AgainKeptjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/AgainKeptnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/AgainKeptholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/AgainKeptseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/AgainKepttwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/AgainKeptgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/AgainAfterFiltercol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/AgainAfterFiltersize	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: J/AgainAfterFilterjoined	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: J/AgainAfterFilternone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/AgainAfterFilterholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists: J/AgainAfterFilterseveral	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: J/AgainAfterFiltertwice	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists: J/AgainAfterFiltergrouped	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 sheet-lists: J/Undercol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists: J/Undersize	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists: J/Underjoined	refused	NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing 
@@ -658,6 +721,28 @@ sheet-lists-dirty: T/Distinctcol on sqlite	breaks	IllegalArgumentException: colu
 sheet-lists-dirty: T/Distinctnone on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 sheet-lists-dirty: T/Distinctholds on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 sheet-lists-dirty: T/Distincttwice on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+sheet-lists-dirty: T/AgainItemscol	refused	NotImplementedException: a list read again inside a function of each of its items, other than in a question ab
+sheet-lists-dirty: T/AgainItemssize	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: T/AgainItemsjoined	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: T/AgainItemsseveral	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: T/AgainItemstwice	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: T/AgainItemsgrouped	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: T/AgainNumscol	refused	NotImplementedException: a list read again inside a function of each of its items, other than in a question ab
+sheet-lists-dirty: T/AgainNumssize	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: T/AgainNumssum	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: T/AgainNumsseveral	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: T/AgainNumstwice	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: T/AgainNumsgrouped	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: T/AgainFilteredsize	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: T/AgainFilteredjoined	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: T/AgainFilteredseveral	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: T/AgainFilteredtwice	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: T/AgainFilteredgrouped	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: T/AgainAfterFiltersize	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: T/AgainAfterFilterjoined	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: T/AgainAfterFilterseveral	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: T/AgainAfterFiltertwice	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: T/AgainAfterFiltergrouped	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 sheet-lists-dirty: T/Undersize	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists-dirty: T/Underjoined	refused	NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing 
 sheet-lists-dirty: T/Undernone on h2	fails inside	DataError: Invalid value "'cup'" for parameter "array" [90008-252]
@@ -860,6 +945,46 @@ sheet-lists-dirty: J/Againholds on h2	refused	DialectCapability: a list's places
 sheet-lists-dirty: J/Againseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists-dirty: J/Againtwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists-dirty: J/Againgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/AgainItemscol	refused	NotImplementedException: a list read again inside a function of each of its items, other than in a question ab
+sheet-lists-dirty: J/AgainItemssize	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: J/AgainItemsjoined	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: J/AgainItemsnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/AgainItemsholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/AgainItemsseveral	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: J/AgainItemstwice	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: J/AgainItemsgrouped	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: J/AgainNumscol	refused	NotImplementedException: a list read again inside a function of each of its items, other than in a question ab
+sheet-lists-dirty: J/AgainNumssize	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: J/AgainNumssum	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: J/AgainNumsnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/AgainNumsholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/AgainNumsseveral	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: J/AgainNumstwice	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: J/AgainNumsgrouped	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: J/AgainFilteredcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/AgainFilteredsize	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: J/AgainFilteredjoined	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: J/AgainFilterednone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/AgainFilteredholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/AgainFilteredseveral	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: J/AgainFilteredtwice	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: J/AgainFilteredgrouped	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: J/AgainKeptcol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/AgainKeptsize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/AgainKeptjoined on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/AgainKeptnone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/AgainKeptholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/AgainKeptseveral on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/AgainKepttwice on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/AgainKeptgrouped on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/AgainAfterFiltercol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/AgainAfterFiltersize	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: J/AgainAfterFilterjoined	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: J/AgainAfterFilternone on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/AgainAfterFilterholds on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-lists-dirty: J/AgainAfterFilterseveral	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: J/AgainAfterFiltertwice	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+sheet-lists-dirty: J/AgainAfterFiltergrouped	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 sheet-lists-dirty: J/Undercol on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-lists-dirty: J/Undersize	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
 sheet-lists-dirty: J/Underjoined	refused	NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing 
@@ -978,7 +1103,7 @@ reviews-777: XJ/r5 on h2	refused	DialectCapability: a list's places over a list 
 reviews-777: XJ/r5b on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ/r6 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ/r6b on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-777: XJ/r7	breaks	IllegalStateException: resolver bug: row-read rewrite hit TypedSubQuery, outside the normalizer's emission voc
+reviews-777: XJ/r7 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ/r8 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ/r9 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ/r9b on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
@@ -989,8 +1114,8 @@ reviews-777: XJ/r11 on h2	refused	DialectCapability: a list's places over a list
 reviews-777: XJ/r12 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ/r13 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ/r14 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-777: XJ/r15 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-777: XJ/r16 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/r15	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: XJ/r16	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 reviews-777: XJ/r17 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ/loa on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ/lob on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
@@ -1048,11 +1173,11 @@ reviews-777: XJ/l4m1 on h2	refused	DialectCapability: LIST_SUM reached a dialect
 reviews-777: XJ/l4all0 on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 reviews-777: XJ/l4all1 on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 reviews-777: XJ/l4all2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-777: XJ/y1 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-777: XJ/y2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-777: XJ/y3 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/y1	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: XJ/y2	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: XJ/y3	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 reviews-777: XJ/y4 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-777: XJ/y5 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ/y5	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 reviews-777: XJ/ex on h2	refused	DialectCapability: collection exists reached a dialect without a list-predicate encoding
 reviews-777: XJ/fl on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 reviews-777: XJ_2/h1a	refused	NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value 
@@ -1084,7 +1209,7 @@ reviews-777: XJ_2/h7b	refused	NotImplementedException: property 'more' of 'ask::
 reviews-777: XJ_2/h7s	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
 reviews-777: XJ_2/h7f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h7
 reviews-777: XJ_2/x1 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-777: XJ_2/x2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-777: XJ_2/x2	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 reviews-777: XJ_2/x3	refused	NotImplementedException: a list read again inside a function of each of its items, other than in a question ab
 reviews-777: XJ_2/p6 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ_3/a0 on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
@@ -1099,9 +1224,10 @@ reviews-777: XJ_3/s1 on h2	refused	DialectCapability: LIST_TRANSFORM reached a d
 reviews-777: XJ_3/c1 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 reviews-777: XJ_3/fe	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
 reviews-777: XT/r3	refused	NotImplementedException: a list read again inside a function of each of its items, other than in a question ab
-reviews-777: XT/r7	breaks	IllegalStateException: resolver bug: row-read rewrite hit TypedSubQuery, outside the normalizer's emission voc
 reviews-777: XT/r10	refused	NotImplementedException: a list read again inside a function of each of its items, other than in a question ab
 reviews-777: XT/r10b	refused	NotImplementedException: a list read again inside a function of each of its items, other than in a question ab
+reviews-777: XT/r15	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: XT/r16	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 reviews-777: XT/lof	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'lo
 reviews-777: XT/l1a	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
 reviews-777: XT/l1b	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
@@ -1128,6 +1254,10 @@ reviews-777: XT/l2all2	refused	NotImplementedException: a query over a class map
 reviews-777: XT/l6all0	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
 reviews-777: XT/l6all1	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
 reviews-777: XT/l6all2	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
+reviews-777: XT/y1	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: XT/y2	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: XT/y3	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: XT/y5	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 reviews-777: XT/ex	refused	NotImplementedException: class query under TypedNewInstance is not resolvable yet (H2 vocabulary)
 reviews-777: XT/fl	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
 reviews-777: XT_2/h1a	refused	NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value 
@@ -1158,6 +1288,7 @@ reviews-777: XT_2/h7a	refused	NotImplementedException: property 'more' of 'ask::
 reviews-777: XT_2/h7b	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
 reviews-777: XT_2/h7s	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
 reviews-777: XT_2/h7f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h7
+reviews-777: XT_2/x2	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 reviews-777: XT_2/x3	refused	NotImplementedException: a list read again inside a function of each of its items, other than in a question ab
 reviews-777: YJ/q00 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: YJ/q01 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
@@ -1268,8 +1399,8 @@ reviews-777: YJ_3/b6b on h2	refused	DialectCapability: a list's places over a li
 reviews-777: YJ_3/b6m on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: YJ_3/b6t on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: YJ_3/b6g on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-777: YJ_3/b7b	breaks	IllegalStateException: resolver bug: row-read rewrite hit TypedSubQuery, outside the normalizer's emission voc
-reviews-777: YJ_3/b7m	breaks	IllegalStateException: resolver bug: row-read rewrite hit TypedSubQuery, outside the normalizer's emission voc
+reviews-777: YJ_3/b7b	refused	NotImplementedException: correlated filtered navigation 'orders' is not supported on the navigate-step chain r
+reviews-777: YJ_3/b7m on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: YJ_3/b7t on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: YJ_3/b7g on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: YJ_3/b8b on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
@@ -1282,12 +1413,31 @@ reviews-777: YJ_3/b9t	fails inside	DataError: Cannot cast a collection of size 0
 reviews-777: YJ_3/b9t on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: YJ_3/b9g	fails inside	DataError: Cannot cast a collection of size 0 to multiplicity [1]
 reviews-777: YJ_3/b9g on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-777: YJ_3/pp on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-777: YJ_3/pq on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-777: YT_3/b7b	refused	NotImplementedException: navigation through class-typed slot property 'orders' is not supported yet [assocs=[o
-reviews-777: YT_3/b7m	refused	NotImplementedException: navigation through class-typed slot property 'orders' is not supported yet [assocs=[o
+reviews-777: YJ_3/pp	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: YJ_3/pq	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: YT_3/b1b	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: YT_3/b1m	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: YT_3/b1t	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: YT_3/b1g	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: YT_3/b2b	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: YT_3/b2m	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: YT_3/b2t	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: YT_3/b2g	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: YT_3/b3b	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: YT_3/b3m	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: YT_3/b3t	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: YT_3/b3g	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: YT_3/b7b	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: YT_3/b7m	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: YT_3/b7t	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: YT_3/b7g	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 reviews-777: YT_3/b9b	refused	NotImplementedException: aggregate 'meta::pure::functions::math::sum' over an expression containing a to-many 
 reviews-777: YT_3/b9m	refused	NotImplementedException: aggregate 'meta::pure::functions::math::sum' over an expression containing a to-many 
+reviews-777: YT_3/pp	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: YT_3/pq	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: YT_3/pf	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: YT_3/pf3	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-777: YT_3/pj	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 reviews-777: YT_3/b1f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'b1
 reviews-780: X/AChecked	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
 reviews-780: X/A	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no

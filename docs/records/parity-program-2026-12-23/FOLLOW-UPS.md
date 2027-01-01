@@ -544,6 +544,19 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
 - **A list's filter that reads an object of the row which may not be there:** `$t.orders->exists(o|$t.firm->map(
   f|$o.item) == 'pen')`, with `firm` `[0..1]`. Refused: that the firm is there cannot be read from inside the list's
   filter yet. `main` answered it, keeping an order whose owner has no firm. With `firm` `[1]` it answers.
+- **A list of the row read inside a question about another:** `$t.orders->map(o|$t.orders.item)->size()`, and the
+  same with a sum, a joined text, a first; the list read may be the one asked about or another of the row's. A
+  value a question reads of its row gets a place the row fills, and a list with rows of its own is filled a row
+  each, so the question is answered once for each (`[1, 2] [1, 2]` for `[1, 4]`). Refused by name where the
+  question is planned (`QuestionPlanner.answered`); on `main` the database refuses most and a few from JSON answer
+  wrongly. A list the row holds itself (a JSON record's values, what a made object's value holds of its owner) is
+  one value and answers; whether one is there (`->isEmpty()`, `->exists(…)`) answers, here and on `main`. The lists
+  sheet judges every spelling against
+  Pure (`AgainItems`, `AgainNums`, `AgainFiltered`, `AgainAfterFilter`). To answer a sum, a count, a greatest or a
+  least, the question is asked of each item's values first (`l->map(o|v)->sum()` is `l->map(o|v->sum())->sum()`), as
+  whether one is there already is (`Questions.asClassQuery`): a question inside a question's function answers today.
+  For the rest (a joined text in its order, an average, a first) the read is planned inside the question's own
+  query, a second list joined to the first there, and not as a value of the row.
 - **A checked fetch of a made object:** its rules, with the rules' own piece.
 
 ## 5. Typed objects in place of JSON text

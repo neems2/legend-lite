@@ -175,15 +175,26 @@ before. Refused, each by name but the last:
   an aggregate that reads only the group's rows may be the group's own, read where a lookup needs it, and is left as
   it is; but in the grouped query's filter, in a key it groups by or inside another aggregate it is no group's own,
   and is made the list's own like any other. An aggregate that reads the rows around only through a query inside it is
-  the outer query's too, on SQLite and PostgreSQL, and is made the list's own the same way. How many values there are
-  where each is exactly one value (`$s.orders->map(o|$s.orders->size())->size()`, and `$t.l.m->size()` where `m` is
-  `$src.orders.qty->sum()`) is written as a count of the list's rows (`Questions.reduced`): a count that reads nothing
-  of the rows around it is the list's own on every database. On `main` SQLite took that count for the outer query's
-  and answered one row for the whole table;
+  the outer query's too, on SQLite and PostgreSQL, and is made the list's own the same way: how many values there
+  are where each is a question about the row's list (`$s.orders->map(o|$s.orders->size())->size()`), which SQLite on
+  `main` took for the outer query's, answering one row for the whole table;
+- a question about a list, other than whether one is there (its size, a sum, its values joined, its first), whose
+  function reads a list of the row the question is asked of, that list again or another, where the list read has
+  rows of its own (`$t.orders->map(o|$t.orders.item)->size()`): the resolver gives a value the question reads of its
+  row a place the row fills, and a row joined to a list's rows is there once for each, so the question would be
+  answered of each (`[1, 2] [1, 2]` where it is `[1, 4]`). On `main` the database refuses most of these statements
+  and a few from JSON answer so; here they are refused by name where the question is planned
+  (`QuestionPlanner.answered`, by the planner's own test of a step that leads to rows of its own). A list the row
+  holds itself is one value of the row and answers: a JSON record's list of values, and the list a made object's
+  value holds of its owner (`m = $src.orders->map(z|$src.orders.qty)->sum()` from JSON). Whether one is there
+  (`->isEmpty()`, `->exists(…)`) answers too, as on `main`: the lists sheet judges every spelling against Pure
+  (`FOLLOW-UPS.md`, "A list of the row read inside a question about another");
 - in a query with no mapping, a list read again inside a function of each of its items
   (`$t.orders.item->map(i|$t.orders.item)`), which `main` answers wrongly (one value an item, where it is every
   item's): refused in the planner where the read is the list itself (`Substitution.inlineParam`; `read-again.txt`).
-  Read by another path it is as on `main`;
+  Read by another path it is as on `main`. A list kept by a question about the whole of it
+  (`$t.orders->filter(o|$o.qty == $t.orders.qty->max()).item`) answers as a column: on `main` the join's condition
+  held the question and the resolver stopped on it (`Pipelines.rewriteRowReads`);
 - a made object of a class that no set of the property's class maps from: the mapping does not compile, as in Pure.
 
 The first three are part 2's, each still to be tried before it is built.

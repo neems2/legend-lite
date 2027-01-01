@@ -100,6 +100,11 @@ final class Questions {
             return names;
         }
 
+        /** What the row is read for, a read for each place. */
+        List<TypedSpec> reads() {
+            return List.copyOf(reads);
+        }
+
         /** The place of {@code read}. */
         TypedSpec of(TypedSpec read) {
             int same = reads.indexOf(read);
@@ -380,6 +385,13 @@ final class Questions {
                 : any == from ? list : replaced(list, from, any);
     }
 
+    /** Whether {@code question} is answered the same of a row however many times the row is there. */
+    static boolean isWhether(TypedSpec question) {
+        return question instanceof TypedNativeCall c && (isExistence(c.callee().id())
+                || Pure.AT_COLLECTION_FOR_ALL.contains(c.callee().id())
+                || Pure.AT_COLLECTION_IS_EMPTY.contains(c.callee().id()));
+    }
+
     /** Whether {@code question} is whether a list has one, any or of a kind. */
     private static boolean isExistence(FunctionId question) {
         return Comparisons.CONTAINS.contains(question) || Comparisons.IN.contains(question)
@@ -475,6 +487,16 @@ final class Questions {
 
     private static String rowOf(TypedSpec hop) {
         return ((TypedVariable) readOf(hop)).name();
+    }
+
+    /** Whether {@code n}, or a step it is made by, is a list. */
+    static boolean isThroughAList(TypedSpec n) {
+        for (TypedSpec at = n; at != null && !(at instanceof TypedVariable); at = stepFrom(at)) {
+            if (at.info().multiplicity().isMany()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Whether {@code n} reads a property of an object. */

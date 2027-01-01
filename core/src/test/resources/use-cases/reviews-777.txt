@@ -211,7 +211,11 @@ ask::S.all()->filter(s|$s.orders->exists(o|$s.orders->exists(p|$p.qty>$o.qty)))-
 @@q XJ r7 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->filter(o|$o.qty == $t.orders.qty->max()).item],['k','v'])
 @@a
-!!! IllegalStateException: resolver bug: row-read rewrite hit TypedSubQuery, outside the normalizer's emission vocabulary
+[1, pen]
+[2, null]
+[3, cup]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ r8 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|if($t.orders->size()>1,|$o.item,|'x'))],['k','v'])
 @@a
@@ -291,21 +295,11 @@ ask::S.all()->filter(s|$s.orders->map(o|$s.orders.item)->contains('pen'))->proje
 @@q XJ r15 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.item)->joinStrings(',')],['k','v'])
 @@a
-[1, ink,ink]
-[1, pen,pen]
-[2, ]
-[3, cup]
-@@on h2
-!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q XJ r16 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.item)->size()],['k','v'])
 @@a
-[1, 2]
-[1, 2]
-[2, 0]
-[3, 1]
-@@on h2
-!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q XJ r17 ask::RT
 ask::S.all()->filter(s|$s.orders.item->exists(i|$i == 'pen' && $s.orders.item->exists(j|$j=='ink')))->project([t|$t.id],['k'])
 @@a
@@ -689,29 +683,15 @@ ask::T.all()->project([t|$t.k,t|$t.l4.all->contains('11')],['k','v'])
 @@q XJ y1 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$t.orders.qty)->size()],['k','v'])
 @@a
-[1, 2]
-[1, 2]
-[2, 0]
-[3, 1]
-@@on h2
-!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q XJ y2 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.qty>0).item->map(i|$t.orders.qty)->size()],['k','v'])
 @@a
-[1, 2]
-[1, 2]
-[2, 0]
-[3, 1]
-@@on h2
-!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q XJ y3 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$t.orders->filter(z|$z.qty>1).qty)->sum()],['k','v'])
 @@a
-[1, 4]
-[2, 0]
-[3, 30]
-@@on h2
-!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q XJ y4 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$i+'x')->size()],['k','v'])
 @@a
@@ -723,12 +703,7 @@ ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$i+'x')->size()],['k','v
 @@q XJ y5 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.qty>0)->map(o|$t.orders.qty)->sum()],['k','v'])
 @@a
-[1, 2]
-[1, 4]
-[2, 0]
-[3, 30]
-@@on h2
-!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q XJ ex ask::RT
 ask::T.all()->filter(t|$t.l6->exists(e|$e.item=='pen' && $e.all->contains('12')))->project([t|$t.k],['k'])
 @@a
@@ -905,12 +880,7 @@ ask::S.all()->project([t|$t.id,t|$t.orders.maker->map(m|$t.orders.item)],['k','v
 @@q XJ_2 x2 ask::RT
 ask::S.all()->project([t|$t.id,t|$t.orders.maker->map(m|$t.orders.item)->size()],['k','v'])
 @@a
-[1, 2]
-[1, 2]
-[2, 0]
-[3, 1]
-@@on h2
-!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q XJ_2 x3 ask::RT
 ask::S.all()->project([t|$t.id,t|$t.orders->map(o|$t.orders.maker.name)],['k','v'])
 @@a
@@ -1190,7 +1160,9 @@ ask::S.all()->filter(s|$s.orders->exists(o|$s.orders->exists(p|$p.qty>$o.qty)))-
 @@q XT r7 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->filter(o|$o.qty == $t.orders.qty->max()).item],['k','v'])
 @@a
-!!! IllegalStateException: resolver bug: row-read rewrite hit TypedSubQuery, outside the normalizer's emission vocabulary
+[1, pen]
+[2, null]
+[3, cup]
 @@q XT r8 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|if($t.orders->size()>1,|$o.item,|'x'))],['k','v'])
 @@a
@@ -1254,17 +1226,11 @@ ask::S.all()->filter(s|$s.orders->map(o|$s.orders.item)->contains('pen'))->proje
 @@q XT r15 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.item)->joinStrings(',')],['k','v'])
 @@a
-[1, ink,ink]
-[1, pen,pen]
-[2, null]
-[3, cup]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q XT r16 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders.item)->size()],['k','v'])
 @@a
-[1, 2]
-[1, 2]
-[2, 0]
-[3, 1]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q XT r17 ask::RT
 ask::S.all()->filter(s|$s.orders.item->exists(i|$i == 'pen' && $s.orders.item->exists(j|$j=='ink')))->project([t|$t.id],['k'])
 @@a
@@ -1560,23 +1526,15 @@ ask::T.all()->project([t|$t.k,t|$t.l4.all->contains('11')],['k','v'])
 @@q XT y1 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$t.orders.qty)->size()],['k','v'])
 @@a
-[1, 2]
-[1, 2]
-[2, 0]
-[3, 1]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q XT y2 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.qty>0).item->map(i|$t.orders.qty)->size()],['k','v'])
 @@a
-[1, 2]
-[1, 2]
-[2, 0]
-[3, 1]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q XT y3 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$t.orders->filter(z|$z.qty>1).qty)->sum()],['k','v'])
 @@a
-[1, 4]
-[2, null]
-[3, 30]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q XT y4 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$i+'x')->size()],['k','v'])
 @@a
@@ -1586,10 +1544,7 @@ ask::S.all()->project([t|$t.id, t|$t.orders.item->map(i|$i+'x')->size()],['k','v
 @@q XT y5 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.qty>0)->map(o|$t.orders.qty)->sum()],['k','v'])
 @@a
-[1, 2]
-[1, 4]
-[2, null]
-[3, 30]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q XT ex ask::RT
 ask::T.all()->filter(t|$t.l6->exists(e|$e.item=='pen' && $e.all->contains('12')))->project([t|$t.k],['k'])
 @@a
@@ -1754,10 +1709,7 @@ ask::S.all()->project([t|$t.id,t|$t.orders.maker->map(m|$t.orders.item)],['k','v
 @@q XT_2 x2 ask::RT
 ask::S.all()->project([t|$t.id,t|$t.orders.maker->map(m|$t.orders.item)->size()],['k','v'])
 @@a
-[1, 2]
-[1, 2]
-[2, 0]
-[3, 1]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q XT_2 x3 ask::RT
 ask::S.all()->project([t|$t.id,t|$t.orders->map(o|$t.orders.maker.name)],['k','v'])
 @@a
@@ -3151,11 +3103,18 @@ ask::T.all()->filter(t|$t.b6.m->sum()>3)->groupBy([t|$t.b6.m->max()],[agg(t|$t.b
 @@q YJ_3 b7b ask::RT
 ask::T.all()->project([t|$t.k,t|$t.b7.item,t|$t.b7.m],['k','i','m'])
 @@a
-!!! IllegalStateException: resolver bug: row-read rewrite hit TypedSubQuery, outside the normalizer's emission vocabulary
+!! NotImplementedException: correlated filtered navigation 'orders' is not supported on the navigate-step chain route yet (the predicate reads the outer row)
 @@q YJ_3 b7m ask::RT
 ask::T.all()->project([t|$t.k,t|$t.b7.m],['k','m'])
 @@a
-!!! IllegalStateException: resolver bug: row-read rewrite hit TypedSubQuery, outside the normalizer's emission vocabulary
+[1, 1]
+[1, 2]
+[1, 5]
+[2, null]
+[3, 30]
+[4, 8]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q YJ_3 b7t ask::RT
 ask::T.all()->project([t|$t.k,t|$t.b7.m->sum()],['k','s'])
 @@a
@@ -3235,25 +3194,11 @@ ask::T.all()->filter(t|$t.b9.m->sum()>3)->groupBy([t|$t.b9.m->max()],[agg(t|$t.b
 @@q YJ_3 pp ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(z|$t.orders.qty)->sum()],['k','v'])
 @@a
-[1, 15]
-[1, 3]
-[1, 6]
-[2, 0]
-[3, 30]
-[4, 8]
-@@on h2
-!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YJ_3 pq ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(z|$t.orders.qty)->size()],['k','v'])
 @@a
-[1, 3]
-[1, 3]
-[1, 3]
-[2, 0]
-[3, 1]
-[4, 1]
-@@on h2
-!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@seed YT_3
 PE|1|Ann|Lee|30|Acme
 PE|2|Bob|Ray|null|null
@@ -3294,115 +3239,51 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q YT_3 b1b ask::RT
 ask::T.all()->project([t|$t.k,t|$t.b1.item,t|$t.b1.m],['k','i','m'])
 @@a
-[1, cap, 15]
-[1, ink, 3]
-[1, pen, 6]
-[2, null, null]
-[3, cup, 30]
-[4, mug, 16]
-[4, null, 14]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YT_3 b1m ask::RT
 ask::T.all()->project([t|$t.k,t|$t.b1.m],['k','m'])
 @@a
-[1, 15]
-[1, 3]
-[1, 6]
-[2, null]
-[3, 30]
-[4, 14]
-[4, 16]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YT_3 b1t ask::RT
 ask::T.all()->project([t|$t.k,t|$t.b1.m->sum()],['k','s'])
 @@a
-[1, 18]
-[1, 45]
-[1, 9]
-[2, null]
-[3, 30]
-[4, 28]
-[4, 32]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YT_3 b1g ask::RT
 ask::T.all()->filter(t|$t.b1.m->sum()>3)->groupBy([t|$t.b1.m->max()],[agg(t|$t.b1.m->sum(),y|$y->sum())],['a','b'])
 @@a
-[14, 28]
-[15, 45]
-[16, 32]
-[3, 9]
-[30, 30]
-[6, 18]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YT_3 b2b ask::RT
 ask::T.all()->project([t|$t.k,t|$t.b2.item,t|$t.b2.m],['k','i','m'])
 @@a
-[1, cap, 26]
-[1, ink, 24]
-[1, pen, 22]
-[2, null, null]
-[3, cup, 31]
-[4, mug, 84]
-[4, null, 82]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YT_3 b2m ask::RT
 ask::T.all()->project([t|$t.k,t|$t.b2.m],['k','m'])
 @@a
-[1, 22]
-[1, 24]
-[1, 26]
-[2, null]
-[3, 31]
-[4, 82]
-[4, 84]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YT_3 b2t ask::RT
 ask::T.all()->project([t|$t.k,t|$t.b2.m->sum()],['k','s'])
 @@a
-[1, 66]
-[1, 72]
-[1, 78]
-[2, null]
-[3, 31]
-[4, 164]
-[4, 168]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YT_3 b2g ask::RT
 ask::T.all()->filter(t|$t.b2.m->sum()>3)->groupBy([t|$t.b2.m->max()],[agg(t|$t.b2.m->sum(),y|$y->sum())],['a','b'])
 @@a
-[22, 66]
-[24, 72]
-[26, 78]
-[31, 31]
-[82, 164]
-[84, 168]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YT_3 b3b ask::RT
 ask::T.all()->project([t|$t.k,t|$t.b3.item,t|$t.b3.m],['k','i','m'])
 @@a
-[1, cap, 2]
-[1, ink, 2]
-[1, pen, 2]
-[2, null, null]
-[3, cup, 1]
-[4, mug, 1]
-[4, null, 1]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YT_3 b3m ask::RT
 ask::T.all()->project([t|$t.k,t|$t.b3.m],['k','m'])
 @@a
-[1, 2]
-[1, 2]
-[1, 2]
-[2, null]
-[3, 1]
-[4, 1]
-[4, 1]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YT_3 b3t ask::RT
 ask::T.all()->project([t|$t.k,t|$t.b3.m->sum()],['k','s'])
 @@a
-[1, 6]
-[1, 6]
-[1, 6]
-[2, null]
-[3, 1]
-[4, 2]
-[4, 2]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YT_3 b3g ask::RT
 ask::T.all()->filter(t|$t.b3.m->sum()>3)->groupBy([t|$t.b3.m->max()],[agg(t|$t.b3.m->sum(),y|$y->sum())],['a','b'])
 @@a
-[2, 18]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YT_3 b4b ask::RT
 ask::T.all()->project([t|$t.k,t|$t.b4.item,t|$t.b4.m],['k','i','m'])
 @@a
@@ -3503,27 +3384,19 @@ ask::T.all()->filter(t|$t.b6.m->sum()>3)->groupBy([t|$t.b6.m->max()],[agg(t|$t.b
 @@q YT_3 b7b ask::RT
 ask::T.all()->project([t|$t.k,t|$t.b7.item,t|$t.b7.m],['k','i','m'])
 @@a
-!! NotImplementedException: navigation through class-typed slot property 'orders' is not supported yet [assocs=[orders#f0]; inner=TypedPropertyAccess; leaf=qty]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YT_3 b7m ask::RT
 ask::T.all()->project([t|$t.k,t|$t.b7.m],['k','m'])
 @@a
-!! NotImplementedException: navigation through class-typed slot property 'orders' is not supported yet [assocs=[orders#f0]; inner=TypedPropertyAccess; leaf=qty]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YT_3 b7t ask::RT
 ask::T.all()->project([t|$t.k,t|$t.b7.m->sum()],['k','s'])
 @@a
-[1, 8]
-[1, 8]
-[1, null]
-[2, null]
-[3, 30]
-[4, 15]
-[4, 15]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YT_3 b7g ask::RT
 ask::T.all()->filter(t|$t.b7.m->sum()>3)->groupBy([t|$t.b7.m->max()],[agg(t|$t.b7.m->sum(),y|$y->sum())],['a','b'])
 @@a
-[30, 30]
-[5, 16]
-[8, 30]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YT_3 b8b ask::RT
 ask::T.all()->project([t|$t.k,t|$t.b8.item,t|$t.b8.m],['k','i','m'])
 @@a
@@ -3581,40 +3454,23 @@ ask::T.all()->filter(t|$t.b9.m->sum()>3)->groupBy([t|$t.b9.m->max()],[agg(t|$t.b
 @@q YT_3 pp ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(z|$t.orders.qty)->sum()],['k','v'])
 @@a
-[1, 15]
-[1, 3]
-[1, 6]
-[2, null]
-[3, 30]
-[4, 14]
-[4, 16]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YT_3 pq ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(z|$t.orders.qty)->size()],['k','v'])
 @@a
-[1, 3]
-[1, 3]
-[1, 3]
-[2, 0]
-[3, 1]
-[4, 2]
-[4, 2]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YT_3 pf ask::RT
 ask::S.all()->filter(t|$t.orders->map(z|$t.orders.qty)->sum()==24)->project([t|$t.id],['k'])
 @@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YT_3 pf3 ask::RT
 ask::S.all()->filter(t|$t.orders->map(z|$t.orders.qty)->sum()==15)->project([t|$t.id],['k'])
 @@a
-[1]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YT_3 pj ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(z|$t.orders.item)->joinStrings(',')],['k','v'])
 @@a
-[1, cap,cap,cap]
-[1, ink,ink,ink]
-[1, pen,pen,pen]
-[2, null]
-[3, cup]
-[4, mug,mug]
-[4, null]
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q YT_3 b1f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,b1{item,m}}}#)->serialize(#{ask::T{k,b1{item,m}}}#)
 @@a
