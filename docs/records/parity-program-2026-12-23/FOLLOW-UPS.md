@@ -587,6 +587,16 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
     ("MULTIPLICITY-STAMP INVARIANT VIOLATED"), as `[$z.p, 'x']` does on `main`, at the root and in a made object;
   - DuckDB's order of a list read once for each value of another shows in a joined text too
     (`$o.parts->map(z|$src.tags)->joinStrings(',')`: `y0,x0,y0,x0`, where SQLite's is `x0,y0,x0,y0`).
+  - a class asked of the owner's own single object that a JSON record holds, inside a made object: an error that
+    names a mapping fault that is not there, with an internal name
+    (`n = $src.customer.address->match([b:Bill[1]|$b.x, a:Address[1]|$a.name])` where `customer` is a JSON column:
+    "property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping"). The same for `typeName()`,
+    `instanceOf`, a cast, a list that is the record's own, a made object that holds the owner's object, and an owner
+    from a JSON source; `->subType(@Bill).x` answers, and so does the class asked of the item, at the root, or as
+    columns. `main` before #802 refused the fetch by name. It is to answer, or until then be refused by name: the
+    resolver turns a class asked of a held object into reads of its record (`CorrelatedSubselects`), and a fetched
+    node's value that reads a variable around it does not get that (the look at #802's merge, S1; the 18 such
+    questions of `use-cases/reviews-802-2`).
 - **One for each of a list of values that are no objects, fetched:** `l: $src.orders.item->map(i|^O(n = $i))`. As
   columns it answers a row for each. A fetch writes a list of such values as they are, so a graph of objects made of
   them has no rows to be read off yet.

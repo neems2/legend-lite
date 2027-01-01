@@ -1,0 +1,1977 @@
+The look at the merge of main in the made objects that read their list's owner: made objects over a join through a JSON column's list and over what a JSON column holds, a class asked of the owner's own object inside a made object, dated owners, a JSON source.
+@@seed A0
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+@@model A0
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Block { id: String[1]; acc: String[1]; one: s::Order[*]; ids: String[*]; }
+Class s::R { a: String[1]; b: String[1]; c: String[*]; n: Integer[0..1]; o: s::Order[0..1]; }
+Class s::V { id: String[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: Integer[0..1]; }
+###Relational
+Database t::DB ( Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, acc: [t::DB]Blocks.ACC, one: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+*s::V: Pure { ~src s::Block id: $src.id, l: $src.one->map(o|^s::L(a=$o.id+$src.acc)) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q A0 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":"1","l":[{"a":"o1a1","c":[],"n":null},{"a":"o2a1","c":[],"n":null},{"a":"o2a1","c":[],"n":null}]}]
+[{"id":"2","l":[]}]
+[{"id":"3","l":[{"a":"o3a3","c":[],"n":null}]}]
+@@on h2
+!! DialectCapability: UNNEST reached a dialect without an unnest placement
+@@seed A1
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+@@model A1
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Block { id: String[1]; acc: String[1]; one: s::Order[*]; ids: String[*]; }
+Class s::R { a: String[1]; b: String[1]; c: String[*]; n: Integer[0..1]; o: s::Order[0..1]; }
+Class s::V { id: String[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: Integer[0..1]; }
+###Relational
+Database t::DB ( Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, acc: [t::DB]Blocks.ACC, one: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+*s::V: Pure { ~src s::Block id: $src.id, l: $src.one->map(o|^s::L(a=$o.id+$src.acc, n=$src.one.q->sum())) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q A1 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":"1","l":[{"a":"o1a1","c":[],"n":120},{"a":"o2a1","c":[],"n":120},{"a":"o2a1","c":[],"n":120}]}]
+[{"id":"2","l":[]}]
+[{"id":"3","l":[{"a":"o3a3","c":[],"n":30}]}]
+@@on h2
+!! DialectCapability: UNNEST reached a dialect without an unnest placement
+@@seed A2
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+@@model A2
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Block { id: String[1]; acc: String[1]; one: s::Order[*]; ids: String[*]; }
+Class s::R { a: String[1]; b: String[1]; c: String[*]; n: Integer[0..1]; o: s::Order[0..1]; }
+Class s::V { id: String[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: Integer[0..1]; }
+###Relational
+Database t::DB ( Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, acc: [t::DB]Blocks.ACC, one: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+*s::V: Pure { ~src s::Block id: $src.id, l: $src.one->map(o|^s::L(a=$o.id+$src.acc, c=$src.ids)) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q A2 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":"1","l":[{"a":"o1a1","n":null,"c":["o2","o1","o2"]},{"a":"o2a1","n":null,"c":["o2","o1","o2"]},{"a":"o2a1","n":null,"c":["o2","o1","o2"]}]}]
+[{"id":"2","l":[]}]
+[{"id":"3","l":[{"a":"o3a3","n":null,"c":["o3"]}]}]
+@@on h2
+!! DialectCapability: UNNEST reached a dialect without an unnest placement
+@@on sqlite
+[{"id":"1","l":[{"a":"o1a1","n":null,"c":["o1","o2","o2"]},{"a":"o2a1","n":null,"c":["o1","o2","o2"]},{"a":"o2a1","n":null,"c":["o1","o2","o2"]}]}]
+[{"id":"2","l":[]}]
+[{"id":"3","l":[{"a":"o3a3","n":null,"c":["o3"]}]}]
+@@seed A3
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+@@model A3
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Block { id: String[1]; acc: String[1]; one: s::Order[*]; ids: String[*]; }
+Class s::R { a: String[1]; b: String[1]; c: String[*]; n: Integer[0..1]; o: s::Order[0..1]; }
+Class s::V { id: String[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: Integer[0..1]; }
+###Relational
+Database t::DB ( Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, acc: [t::DB]Blocks.ACC, one: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+*s::V: Pure { ~src s::Block id: $src.id, l: $src.one->map(o|^s::L(a=$o.id, c=$src.one->filter(z|$z.q>$o.q).id)) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q A3 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":"1","l":[{"a":"o1","n":null,"c":[]},{"a":"o2","n":null,"c":["o1"]},{"a":"o2","n":null,"c":["o1"]}]}]
+[{"id":"2","l":[]}]
+[{"id":"3","l":[{"a":"o3","n":null,"c":[]}]}]
+@@on h2
+!! DialectCapability: UNNEST reached a dialect without an unnest placement
+@@seed A4
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+@@model A4
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Block { id: String[1]; acc: String[1]; one: s::Order[*]; ids: String[*]; }
+Class s::R { a: String[1]; b: String[1]; c: String[*]; n: Integer[0..1]; o: s::Order[0..1]; }
+Class s::V { id: String[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: Integer[0..1]; }
+###Relational
+Database t::DB ( Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, acc: [t::DB]Blocks.ACC, one: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+*s::V: Pure { ~src s::Block id: $src.id, l: $src.one->filter(o|$o.q<100)->map(o|^s::L(a=$o.id+$src.acc, c=$o.id+$src.ids->joinStrings(','))) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q A4 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":"1","l":[{"a":"o2a1","c":["o2o2,o1,o2"],"n":null},{"a":"o2a1","c":["o2o2,o1,o2"],"n":null}]}]
+[{"id":"2","l":[]}]
+[{"id":"3","l":[{"a":"o3a3","c":["o3o3"],"n":null}]}]
+@@on h2
+!! DialectCapability: UNNEST reached a dialect without an unnest placement
+@@on sqlite
+[{"id":"1","l":[{"a":"o2a1","c":["o2o1,o2,o2"],"n":null},{"a":"o2a1","c":["o2o1,o2,o2"],"n":null}]}]
+[{"id":"2","l":[]}]
+[{"id":"3","l":[{"a":"o3a3","c":["o3o3"],"n":null}]}]
+@@seed A5
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+@@model A5
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Block { id: String[1]; acc: String[1]; one: s::Order[*]; ids: String[*]; }
+Class s::R { a: String[1]; b: String[1]; c: String[*]; n: Integer[0..1]; o: s::Order[0..1]; }
+Class s::V { id: String[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: Integer[0..1]; }
+###Relational
+Database t::DB ( Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, acc: [t::DB]Blocks.ACC, one: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+*s::V: Pure { ~src s::Block id: $src.id, l: $src.one->map(o|^s::L(a=$o.id+$src.acc, c=$src.one->map(z|$z.id+$src.acc))) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q A5 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":"1","l":[{"a":"o1a1","n":null,"c":["o1a1","o2a1","o2a1"]},{"a":"o2a1","n":null,"c":["o1a1","o2a1","o2a1"]},{"a":"o2a1","n":null,"c":["o1a1","o2a1","o2a1"]}]}]
+[{"id":"2","l":[]}]
+[{"id":"3","l":[{"a":"o3a3","n":null,"c":["o3a3"]}]}]
+@@on h2
+!! DialectCapability: UNNEST reached a dialect without an unnest placement
+@@seed A7
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+@@model A7
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Block { id: String[1]; acc: String[1]; one: s::Order[*]; ids: String[*]; }
+Class s::R { a: String[1]; b: String[1]; c: String[*]; n: Integer[0..1]; o: s::Order[0..1]; }
+Class s::V { id: String[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: Integer[0..1]; }
+###Relational
+Database t::DB ( Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, acc: [t::DB]Blocks.ACC, one: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+*s::V: Pure { ~src s::Block id: $src.id, l: $src.one->map(o|^s::R(a=$o.id, b=$src.acc, c=$src.ids, o=$o)) }
+*s::L: Pure { ~src s::R a: $src.a+$src.b, c: $src.c, n: $src.o.q }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q A7 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":"1","l":[{"a":"o1a1","n":100,"c":["o2","o1","o2"]},{"a":"o2a1","n":10,"c":["o2","o1","o2"]},{"a":"o2a1","n":10,"c":["o2","o1","o2"]}]}]
+[{"id":"2","l":[]}]
+[{"id":"3","l":[{"a":"o3a3","n":30,"c":["o3"]}]}]
+@@on h2
+!! DialectCapability: UNNEST reached a dialect without an unnest placement
+@@on sqlite
+[{"id":"1","l":[{"a":"o1a1","n":100,"c":["o1","o2","o2"]},{"a":"o2a1","n":10,"c":["o1","o2","o2"]},{"a":"o2a1","n":10,"c":["o1","o2","o2"]}]}]
+[{"id":"2","l":[]}]
+[{"id":"3","l":[{"a":"o3a3","n":30,"c":["o3"]}]}]
+@@seed H0
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model H0
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.customer.addresses->map(a|^s::L(a=$a.name+$src.ow)) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q H0 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":1,"l":[{"a":"n1ow1","c":[],"n":null},{"a":"n2ow1","c":[],"n":null}]}]
+[{"id":2,"l":[{"a":"m1ow2","c":[],"n":null}]}]
+[{"id":3,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@seed H1
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model H1
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.customer.addresses->map(a|^s::L(a=$a.name+$src.customer.id, n=$a->typeName(), c=$src.customer.addresses.name)) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q H1 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":1,"l":[{"a":"n1c1","c":["n1","n2"],"n":"Address"},{"a":"n2c1","c":["n1","n2"],"n":"Both"}]}]
+[{"id":2,"l":[{"a":"m1c2","c":["m1"],"n":"Address"}]}]
+[{"id":3,"l":[]}]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@seed H2
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model H2
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.gs->map(g|^s::L(a=$g.g+$src.ow, n=$src.customer.address.name, c=$src.customer.addresses.name)) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q H2 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":1,"l":[{"a":"g1ow1","c":["n1","n2"],"n":"A1"},{"a":"g2ow1","c":["n1","n2"],"n":"A1"}]}]
+[{"id":2,"l":[]}]
+[{"id":3,"l":[]}]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@seed H3
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model H3
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.gs->map(g|^s::L(a=$g.g, n=$src.customer.address->match([b:s::Bill[1]|$b.x, a:s::Address[1]|$a.name]), c=$src.customer.addresses->map(z|$z.name+$g.g))) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q H3 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+!! MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping 't::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+@@seed H4
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model H4
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.customer.addresses->map(a|^s::L(a=$a->match([b:s::Bill[1]|$b.x+$src.ow, k:s::Address[1]|$k.name+$src.ow]), c=$src.gs.g)) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q H4 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":1,"l":[{"a":"n1ow1","n":null,"c":["g1","g2"]},{"a":"X2ow1","n":null,"c":["g1","g2"]}]}]
+[{"id":2,"l":[{"a":"m1ow2","n":null,"c":[]}]}]
+[{"id":3,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@seed H5
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model H5
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.gs->map(g|^s::L(a=$g.g+$src.customer.addresses->at(0).name, n=$src.customer.address->typeName(), c=$src.customer.address->subType(@s::Bill).x)) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q H5 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+!! MappingResolutionException: property 'stc_s__Both___$member' of class 's::Address' has no binding in mapping 't::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+@@seed H6
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model H6
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.customer.addresses->map(a|^s::L2(a=$a.name, e=$src.ow+$a.name)) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q H6 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,->subType(@s::L2){e}}}}#)->serialize(#{s::V{id,l{a,->subType(@s::L2){e}}}}#)
+@@a
+!! ParseException: ->subType() is supported only at root level
+@@seed H7
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model H7
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.gs->map(g|^s::L(a=$g.g, n=$src.customer.addresses->filter(z|$z.name==$g.g)->first().name->defaultIfEmpty($src.ow)->toOne())) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q H7 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":1,"l":[{"a":"g1","c":[],"n":"ow1"},{"a":"g2","c":[],"n":"ow1"}]}]
+[{"id":2,"l":[]}]
+[{"id":3,"l":[]}]
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@seed HR
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model HR
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.customer.addresses->map(a|^s::R(a=$a.name, ad=$a, own=$src.customer.address, w=$src.ow, all=$src.customer.addresses)) }
+*s::L: Pure { ~src s::R a: $src.a+$src.w, c: $src.all.name, n: $src.own->match([b:s::Bill[1]|$b.x, z:s::Address[1]|$z.name])+$src.ad->match([b:s::Bill[1]|$b.x, z:s::Address[1]|$z.name]) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q HR q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+!! MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping 't::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+@@q HR q1 t::RT
+s::V.all()->graphFetchChecked(#{s::V{id,l{a}}}#)->serialize(#{s::V{id,l{a}}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"ow":"ow1","customer":{"addresses":[{"name":"n1"},{"name":"n2"}]}}},"value":{"id":1,"l":[{"a":"n1ow1"},{"a":"n2ow1"}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"ow":"ow2","customer":{"addresses":[{"name":"m1"}]}}},"value":{"id":2,"l":[{"a":"m1ow2"}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"ow":"ow3","customer":{"addresses":[]}}},"value":{"id":3,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@seed K0
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model K0
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; n: String[0..1]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, n: $src.customer.address->match([b:s::Bill[1]|$b.x, a:s::Address[1]|$a.name]) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q K0 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,n}}#)->serialize(#{s::V{id,n}}#)
+@@a
+[{"id":1,"n":"X1"}]
+[{"id":2,"n":"X2"}]
+[{"id":3,"n":"A3"}]
+@@seed K1
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model K1
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; n: String[0..1]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, n: $src.customer.address->typeName() }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q K1 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,n}}#)->serialize(#{s::V{id,n}}#)
+@@a
+[{"id":1,"n":"Both"}]
+[{"id":2,"n":"Bill"}]
+[{"id":3,"n":"Address"}]
+@@seed L0
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model L0
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: ^s::L(a=$src.ow, n=$src.customer.address->match([b:s::Bill[1]|$b.x, a:s::Address[1]|$a.name])) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q L0 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":1,"l":[{"a":"ow1","c":[],"n":"X1"}]}]
+[{"id":2,"l":[{"a":"ow2","c":[],"n":"X2"}]}]
+[{"id":3,"l":[{"a":"ow3","c":[],"n":"A3"}]}]
+@@q L0 q1 t::RT
+s::V.all()->project([x|$x.id,x|$x.l.a,x|$x.l.n],['k','a','n'])
+@@a
+[1, ow1, X1]
+[2, ow2, X2]
+[3, ow3, A3]
+@@seed L1
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model L1
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.customer.addresses->map(a|^s::L(a=$a.name, n=$a->match([b:s::Bill[1]|$b.x, a:s::Address[1]|$a.name]))) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q L1 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":1,"l":[{"a":"n1","c":[],"n":"n1"},{"a":"n2","c":[],"n":"X2"}]}]
+[{"id":2,"l":[{"a":"m1","c":[],"n":"m1"}]}]
+[{"id":3,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q L1 q1 t::RT
+s::V.all()->project([x|$x.id,x|$x.l.a,x|$x.l.n],['k','a','n'])
+@@a
+!! NotImplementedException: auto-map mapper body node TypedMatchRuntime is not inlinable yet
+@@seed L2
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model L2
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.customer.addresses->map(a|^s::L(a=$a.name, n=$src.customer.address->match([b:s::Bill[1]|$b.x, a:s::Address[1]|$a.name]))) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q L2 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+!! MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping 't::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+@@q L2 q1 t::RT
+s::V.all()->project([x|$x.id,x|$x.l.a,x|$x.l.n],['k','a','n'])
+@@a
+[1, n1, X1]
+[1, n2, X1]
+[2, m1, X2]
+[3, null, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@seed L3
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model L3
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.gs->map(g|^s::L(a=$g.g, n=$src.customer.address->match([b:s::Bill[1]|$b.x, a:s::Address[1]|$a.name]))) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q L3 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+!! MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping 't::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+@@q L3 q1 t::RT
+s::V.all()->project([x|$x.id,x|$x.l.a,x|$x.l.n],['k','a','n'])
+@@a
+[1, g1, X1]
+[1, g2, X1]
+[2, null, null]
+[3, null, null]
+@@seed L4
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model L4
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.gs->map(g|^s::L(a=$g.g, n=$src.customer.address->typeName())) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q L4 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+!! MappingResolutionException: property 'stc_s__Both___$member' of class 's::Address' has no binding in mapping 't::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+@@q L4 q1 t::RT
+s::V.all()->project([x|$x.id,x|$x.l.a,x|$x.l.n],['k','a','n'])
+@@a
+[1, g1, Both]
+[1, g2, Both]
+[2, null, null]
+[3, null, null]
+@@seed L5
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model L5
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.gs->map(g|^s::L(a=$g.g, n=if($src.customer.address->instanceOf(s::Bill),|'bill',|'no'))) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q L5 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+!! MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping 't::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+@@q L5 q1 t::RT
+s::V.all()->project([x|$x.id,x|$x.l.a,x|$x.l.n],['k','a','n'])
+@@a
+[1, g1, bill]
+[1, g2, bill]
+[2, null, null]
+[3, null, null]
+@@seed L6
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model L6
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.gs->map(g|^s::L(a=$g.g, c=$src.customer.addresses->map(z|$z.name+$g.g))) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q L6 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":1,"l":[{"a":"g1","n":null,"c":["n1g1","n2g1"]},{"a":"g2","n":null,"c":["n1g2","n2g2"]}]}]
+[{"id":2,"l":[]}]
+[{"id":3,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q L6 q1 t::RT
+s::V.all()->project([x|$x.id,x|$x.l.a,x|$x.l.n],['k','a','n'])
+@@a
+[1, g1, null]
+[1, g2, null]
+[2, null, null]
+[3, null, null]
+@@seed L7
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model L7
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.gs->map(g|^s::L(a=$g.g, c=$src.customer.addresses->map(z|$z->match([b:s::Bill[1]|$b.x, a:s::Address[1]|$a.name])))) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q L7 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":1,"l":[{"a":"g1","n":null,"c":["n1","X2"]},{"a":"g2","n":null,"c":["n1","X2"]}]}]
+[{"id":2,"l":[]}]
+[{"id":3,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q L7 q1 t::RT
+s::V.all()->project([x|$x.id,x|$x.l.a,x|$x.l.n],['k','a','n'])
+@@a
+[1, g1, null]
+[1, g2, null]
+[2, null, null]
+[3, null, null]
+@@seed L8
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model L8
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.customer.addresses->map(a|^s::L(a=$a.name, c=$src.customer.addresses->filter(z|$z.name!=$a.name)->map(z|$z.name+$a.name))) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q L8 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":1,"l":[{"a":"n1","n":null,"c":["n2n1"]},{"a":"n2","n":null,"c":["n1n2"]}]}]
+[{"id":2,"l":[{"a":"m1","n":null,"c":[]}]}]
+[{"id":3,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q L8 q1 t::RT
+s::V.all()->project([x|$x.id,x|$x.l.a,x|$x.l.n],['k','a','n'])
+@@a
+[1, n1, null]
+[1, n2, null]
+[2, m1, null]
+[3, null, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@seed L9
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model L9
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.gs->map(g|^s::L(a=$g.g+$src.customer.addresses->at(0).name)) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q L9 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":1,"l":[{"a":"g1n1","c":[],"n":null},{"a":"g2n1","c":[],"n":null}]}]
+[{"id":2,"l":[]}]
+[{"id":3,"l":[]}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@q L9 q1 t::RT
+s::V.all()->project([x|$x.id,x|$x.l.a,x|$x.l.n],['k','a','n'])
+@@a
+!! NotImplementedException: a query over a class mapped in Pure, 's::V', reads a value of an object made for each item of a list that holds or reads a list other than the item's own, outside a question about it (its size, a sum, whether one is there), which is not supported yet
+@@seed R0
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model R0
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; c: String[*]; n: String[0..1]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, c: $src.gs->map(g|$src.customer.address->typeName()) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q R0 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,c,n}}#)->serialize(#{s::V{id,c,n}}#)
+@@a
+[{"id":1,"n":null,"c":["Both","Both"]}]
+[{"id":2,"n":null,"c":[]}]
+[{"id":3,"n":null,"c":[]}]
+@@seed R1
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model R1
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; c: String[*]; n: String[0..1]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, c: $src.gs->map(g|$src.customer.address->match([b:s::Bill[1]|$b.x, a:s::Address[1]|$a.name])->toOne()) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q R1 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,c,n}}#)->serialize(#{s::V{id,c,n}}#)
+@@a
+[{"id":1,"n":null,"c":["X1","X1"]}]
+[{"id":2,"n":null,"c":[]}]
+[{"id":3,"n":null,"c":[]}]
+@@seed R2
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model R2
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; c: String[*]; n: String[0..1]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, c: $src.gs->map(g|$src.customer.address.name) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q R2 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,c,n}}#)->serialize(#{s::V{id,c,n}}#)
+@@a
+[{"id":1,"n":null,"c":["A1","A1"]}]
+[{"id":2,"n":null,"c":[]}]
+[{"id":3,"n":null,"c":[]}]
+@@seed R3
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model R3
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; c: String[*]; n: String[0..1]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, c: $src.gs->filter(g|$src.customer.address->instanceOf(s::Bill)).g }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q R3 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,c,n}}#)->serialize(#{s::V{id,c,n}}#)
+@@a
+[{"id":1,"n":null,"c":["g1","g2"]}]
+[{"id":2,"n":null,"c":[]}]
+[{"id":3,"n":null,"c":[]}]
+@@seed R4
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model R4
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; c: String[*]; n: String[0..1]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, c: $src.customer.addresses->filter(g|$src.customer.address->instanceOf(s::Bill)).name }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q R4 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,c,n}}#)->serialize(#{s::V{id,c,n}}#)
+@@a
+[{"id":1,"n":null,"c":["n1","n2"]}]
+[{"id":2,"n":null,"c":["m1"]}]
+[{"id":3,"n":null,"c":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@seed R5
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model R5
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; c: String[*]; n: String[0..1]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, n: $src.customer.addresses->map(g|$src.customer.address->typeName())->joinStrings(',') }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q R5 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,c,n}}#)->serialize(#{s::V{id,c,n}}#)
+@@a
+[{"id":1,"c":[],"n":"Both,Both"}]
+[{"id":2,"c":[],"n":"Bill"}]
+[{"id":3,"c":[],"n":""}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@seed S0
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model S0
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.gs->map(g|^s::L(a=$g.g, n=$src.customer.address->subType(@s::Bill).x)) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q S0 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":1,"l":[{"a":"g1","c":[],"n":"X1"},{"a":"g2","c":[],"n":"X1"}]}]
+[{"id":2,"l":[]}]
+[{"id":3,"l":[]}]
+@@seed S1
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model S1
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.gs->map(g|^s::L(a=$g.g, n=$src.customer.address->cast(@s::Bill).x)) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q S1 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+!! MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping 't::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+@@seed S2
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model S2
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.gs->map(g|^s::L(a=$g.g, n=$src.customer.addresses->at(1)->match([b:s::Bill[1]|$b.x, a:s::Address[1]|$a.name]))) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q S2 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+!! NotImplementedException: the item at place 1 of a list of 's::Address' that a record holds is read for a plain value, its own or one of what it holds: any other use of it is not supported yet
+@@seed S3
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model S3
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.gs->map(g|^s::L(a=$g.g, n=$src.customer.addresses->map(z|$z->typeName())->joinStrings(','))) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q S3 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":1,"l":[{"a":"g1","c":[],"n":"Address,Both"},{"a":"g2","c":[],"n":"Address,Both"}]}]
+[{"id":2,"l":[]}]
+[{"id":3,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@seed S4
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model S4
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.gs->map(g|^s::L(a=$g.g, n=$src.customer.address->typeName()->toUpper())) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q S4 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+!! MappingResolutionException: property 'stc_s__Both___$member' of class 's::Address' has no binding in mapping 't::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+@@seed S5
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model S5
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.customer->map(g|^s::L(a=$g.id, n=$src.customer.address->typeName())) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q S5 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+!! MappingResolutionException: property 'stc_s__Both___$member' of class 's::Address' has no binding in mapping 't::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+@@seed S6
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model S6
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, ow: [t::DB]O.OW, customer: Binding s::Json : [t::DB]O.CUSTOMER, gs: [t::DB]@OG }
+*s::G: Relational { ~mainTable [t::DB]G g: [t::DB]G.V }
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.gs->filter(g|$src.customer.address->instanceOf(s::Bill))->map(g|^s::L(a=$g.g+$src.ow)) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q S6 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":1,"l":[{"a":"g1ow1","c":[],"n":null},{"a":"g2ow1","c":[],"n":null}]}]
+[{"id":2,"l":[]}]
+[{"id":3,"l":[]}]
+@@seed D0
+O|1|a|2020-01-01|2021-01-01
+O|1|b|2021-01-01|9999-12-31
+I|11|1|pen|2020-01-01|2021-01-01
+I|12|1|ink|2020-01-01|9999-12-31
+T|1|x
+T|1|y
+@@model D0
+###Pure
+Class <<temporal.businesstemporal>> s::O { id: Integer[1]; nm: String[1]; items: s::I[*]; tags: String[*]; }
+Class <<temporal.businesstemporal>> s::I { item: String[1]; }
+Class <<temporal.businesstemporal>> s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+###Relational
+Database t::DB ( Table O ( milestoning( business(BUS_FROM=F, BUS_THRU=T) ) ID INTEGER PRIMARY KEY, NM VARCHAR(10), F DATE PRIMARY KEY, T DATE)
+Table I ( milestoning( business(BUS_FROM=F, BUS_THRU=T) ) ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10), F DATE PRIMARY KEY, T DATE) Table T (OID INTEGER, V VARCHAR(10)) Join OI(O.ID = I.OID) Join OT(O.ID = T.OID) )
+###Mapping
+Mapping t::M
+(
+*s::O: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, nm: [t::DB]O.NM, items: [t::DB]@OI, tags: [t::DB]@OT | T.V }
+*s::I: Relational { ~mainTable [t::DB]I item: [t::DB]I.V }
+*s::V: Pure { ~src s::O id: $src.id, l: $src.items->map(o|^s::L(a=$o.item+$src.nm)) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q D0 q0 t::RT
+s::V.all(%2020-06-01)->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":1,"l":[{"a":"pena","c":[],"n":null},{"a":"inka","c":[],"n":null}]}]
+@@q D0 q1 t::RT
+s::V.all(%2022-06-01)->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":1,"l":[{"a":"inkb","c":[],"n":null}]}]
+@@seed D1
+O|1|a|2020-01-01|2021-01-01
+O|1|b|2021-01-01|9999-12-31
+I|11|1|pen|2020-01-01|2021-01-01
+I|12|1|ink|2020-01-01|9999-12-31
+T|1|x
+T|1|y
+@@model D1
+###Pure
+Class <<temporal.businesstemporal>> s::O { id: Integer[1]; nm: String[1]; items: s::I[*]; tags: String[*]; }
+Class <<temporal.businesstemporal>> s::I { item: String[1]; }
+Class <<temporal.businesstemporal>> s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+###Relational
+Database t::DB ( Table O ( milestoning( business(BUS_FROM=F, BUS_THRU=T) ) ID INTEGER PRIMARY KEY, NM VARCHAR(10), F DATE PRIMARY KEY, T DATE)
+Table I ( milestoning( business(BUS_FROM=F, BUS_THRU=T) ) ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10), F DATE PRIMARY KEY, T DATE) Table T (OID INTEGER, V VARCHAR(10)) Join OI(O.ID = I.OID) Join OT(O.ID = T.OID) )
+###Mapping
+Mapping t::M
+(
+*s::O: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, nm: [t::DB]O.NM, items: [t::DB]@OI, tags: [t::DB]@OT | T.V }
+*s::I: Relational { ~mainTable [t::DB]I item: [t::DB]I.V }
+*s::V: Pure { ~src s::O id: $src.id, l: $src.items->map(o|^s::L(a=$o.item+$src.nm, c=$src.items.item, n=$src.tags->joinStrings(','))) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q D1 q0 t::RT
+s::V.all(%2020-06-01)->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":1,"l":[{"a":"pena","n":"x,y","c":["pen","ink"]},{"a":"inka","n":"x,y","c":["pen","ink"]}]}]
+@@q D1 q1 t::RT
+s::V.all(%2022-06-01)->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":1,"l":[{"a":"inkb","n":"x,y","c":["ink"]}]}]
+@@seed D2
+O|1|a|2020-01-01|2021-01-01
+O|1|b|2021-01-01|9999-12-31
+I|11|1|pen|2020-01-01|2021-01-01
+I|12|1|ink|2020-01-01|9999-12-31
+T|1|x
+T|1|y
+@@model D2
+###Pure
+Class <<temporal.businesstemporal>> s::O { id: Integer[1]; nm: String[1]; items: s::I[*]; tags: String[*]; }
+Class <<temporal.businesstemporal>> s::I { item: String[1]; }
+Class <<temporal.businesstemporal>> s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+###Relational
+Database t::DB ( Table O ( milestoning( business(BUS_FROM=F, BUS_THRU=T) ) ID INTEGER PRIMARY KEY, NM VARCHAR(10), F DATE PRIMARY KEY, T DATE)
+Table I ( milestoning( business(BUS_FROM=F, BUS_THRU=T) ) ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10), F DATE PRIMARY KEY, T DATE) Table T (OID INTEGER, V VARCHAR(10)) Join OI(O.ID = I.OID) Join OT(O.ID = T.OID) )
+###Mapping
+Mapping t::M
+(
+*s::O: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, nm: [t::DB]O.NM, items: [t::DB]@OI, tags: [t::DB]@OT | T.V }
+*s::I: Relational { ~mainTable [t::DB]I item: [t::DB]I.V }
+*s::V: Pure { ~src s::O id: $src.id, l: $src.items(%2022-01-01)->map(o|^s::L(a=$o.item+$src.nm, c=$src.tags)) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q D2 q0 t::RT
+s::V.all(%2020-06-01)->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":1,"l":[{"a":"inka","n":null,"c":["x","y"]}]}]
+@@q D2 q1 t::RT
+s::V.all(%2022-06-01)->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+[{"id":1,"l":[{"a":"inkb","n":null,"c":["x","y"]}]}]
+@@seed N0
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model N0
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.gs->map(g|^s::L(a=$g.g, n=$src.customer.address->match([b:s::Bill[1]|$b.x, a:s::Address[1]|$a.name]))) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ ModelStore: [ json: #{ JsonModelConnection { class: s::Order; url: 'data:application/json,[{"id":1,"ow":"ow1","gs":[{"g":"g1"},{"g":"g2"}],"customer":{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}},{"id":2,"ow":"ow2","gs":[{"g":"h"}],"customer":{"id":"c2","address":{"name":"A2"},"addresses":[]}}]'; } }# ] ]; }
+@@q N0 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+!! MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping 't::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+@@q N0 q1 t::RT
+s::V.all()->graphFetchChecked(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+!! MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping 't::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+@@seed N1
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model N1
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.gs->map(g|^s::L(a=$g.g, n=$src.customer.address->typeName(), c=$src.customer.addresses->map(z|$z.name+$g.g))) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ ModelStore: [ json: #{ JsonModelConnection { class: s::Order; url: 'data:application/json,[{"id":1,"ow":"ow1","gs":[{"g":"g1"},{"g":"g2"}],"customer":{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}},{"id":2,"ow":"ow2","gs":[{"g":"h"}],"customer":{"id":"c2","address":{"name":"A2"},"addresses":[]}}]'; } }# ] ]; }
+@@q N1 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+!! MappingResolutionException: property 'stc_s__Both___$member' of class 's::Address' has no binding in mapping 't::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+@@q N1 q1 t::RT
+s::V.all()->graphFetchChecked(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+!! MappingResolutionException: property 'stc_s__Both___$member' of class 's::Address' has no binding in mapping 't::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+@@seed N2
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model N2
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.customer.addresses->map(a|^s::L(a=$a->match([b:s::Bill[1]|$b.x, a:s::Address[1]|$a.name])+$src.ow, c=$src.gs.g, n=$src.customer.address->match([b:s::Bill[1]|$b.x, a:s::Address[1]|$a.name]))) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ ModelStore: [ json: #{ JsonModelConnection { class: s::Order; url: 'data:application/json,[{"id":1,"ow":"ow1","gs":[{"g":"g1"},{"g":"g2"}],"customer":{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}},{"id":2,"ow":"ow2","gs":[{"g":"h"}],"customer":{"id":"c2","address":{"name":"A2"},"addresses":[]}}]'; } }# ] ]; }
+@@q N2 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+!! MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping 't::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+@@q N2 q1 t::RT
+s::V.all()->graphFetchChecked(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+!! MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping 't::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+@@seed N3
+O|1|ow1|{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}
+O|2|ow2|{"id":"c2","address":{"@type":"s::Bill","name":"A2","x":"X2"},"addresses":[{"name":"m1"}]}
+O|3|ow3|{"id":"c3","address":{"name":"A3"},"addresses":[]}
+G|10|1|g1
+G|11|1|g2
+@@model N3
+###Pure
+Class s::Order { id: Integer[1]; ow: String[1]; customer: s::Customer[1]; gs: s::G[*]; }
+Class s::G { g: String[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::Bill extends s::Address { x: String[1]; }
+Class s::Other { z: String[1]; }
+Class s::Both extends s::Bill, s::Other { }
+Class s::V { id: Integer[1]; l: s::L[*]; }
+Class s::L { a: String[1]; c: String[*]; n: String[0..1]; }
+Class s::L2 extends s::L { e: String[1]; }
+Class s::R { a: String[1]; ad: s::Address[0..1]; own: s::Address[0..1]; w: String[1]; all: s::Address[*]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, OW VARCHAR(10), CUSTOMER SEMISTRUCTURED) Table G (ID INTEGER PRIMARY KEY, OID INTEGER, V VARCHAR(10)) Join OG(O.ID = G.OID) )
+###Mapping
+Mapping t::M
+(
+*s::V: Pure { ~src s::Order id: $src.id, l: $src.gs->map(g|^s::R(a=$g.g, w=$src.ow, own=$src.customer.address, all=$src.customer.addresses->filter(z|$z.name!=$g.g))) }
+*s::L: Pure { ~src s::R a: $src.a+$src.w, n: $src.own->match([b:s::Bill[1]|$b.x, a:s::Address[1]|$a.name]), c: $src.all->map(z|$z->match([b:s::Bill[1]|$b.x, a:s::Address[1]|$a.name])+$src.w) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ ModelStore: [ json: #{ JsonModelConnection { class: s::Order; url: 'data:application/json,[{"id":1,"ow":"ow1","gs":[{"g":"g1"},{"g":"g2"}],"customer":{"id":"c1","address":{"@type":"s::Both","name":"A1","x":"X1","z":"Z1"},"addresses":[{"name":"n1"},{"@type":"s::Both","name":"n2","x":"X2","z":"Z2"}]}},{"id":2,"ow":"ow2","gs":[{"g":"h"}],"customer":{"id":"c2","address":{"name":"A2"},"addresses":[]}}]'; } }# ] ]; }
+@@q N3 q0 t::RT
+s::V.all()->graphFetch(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+!! MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping 't::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+@@q N3 q1 t::RT
+s::V.all()->graphFetchChecked(#{s::V{id,l{a,c,n}}}#)->serialize(#{s::V{id,l{a,c,n}}}#)
+@@a
+!! MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping 't::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)

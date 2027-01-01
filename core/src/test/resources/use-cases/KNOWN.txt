@@ -3174,3 +3174,87 @@ serializer-options: SD/callZone on h2	refused	DialectCapability: a JSON merge re
 serializer-options: SD/instKeepZone on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 serializer-options: SDT/instMs on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
 serializer-options: SDT/instNs on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+reviews-802-2: A0/q0 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-802-2: A1/q0 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-802-2: A2/q0 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-802-2: A2/q0 on sqlite	differs	[{"id":"1","l":[{"a":"o1a1","n":null,"c":["o1","o2","o2"]},{"a":"o2a1","n":null,"c":["o1","o2","o2"]},{"a":"o2
+reviews-802-2: A3/q0 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-802-2: A4/q0 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-802-2: A4/q0 on sqlite	differs	[{"id":"1","l":[{"a":"o2a1","c":["o2o1,o2,o2"],"n":null},{"a":"o2a1","c":["o2o1,o2,o2"],"n":null}]}] [{"id":"2
+reviews-802-2: A5/q0 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-802-2: A7/q0 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-802-2: A7/q0 on sqlite	differs	[{"id":"1","l":[{"a":"o1a1","n":100,"c":["o1","o2","o2"]},{"a":"o2a1","n":10,"c":["o1","o2","o2"]},{"a":"o2a1"
+reviews-802-2: H0/q0 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-802-2: H1/q0 on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+reviews-802-2: H2/q0 on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+reviews-802-2: H3/q0	refused	MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping '
+reviews-802-2: H4/q0 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-802-2: H5/q0	refused	MappingResolutionException: property 'stc_s__Both___$member' of class 's::Address' has no binding in mapping '
+reviews-802-2: H6/q0	refused	ParseException: ->subType() is supported only at root level
+reviews-802-2: H7/q0 on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+reviews-802-2: HR/q0	refused	MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping '
+reviews-802-2: HR/q1 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-802-2: L1/q0 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-802-2: L1/q1	refused	NotImplementedException: auto-map mapper body node TypedMatchRuntime is not inlinable yet
+reviews-802-2: L2/q0	refused	MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping '
+reviews-802-2: L2/q1 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-802-2: L3/q0	refused	MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping '
+reviews-802-2: L4/q0	refused	MappingResolutionException: property 'stc_s__Both___$member' of class 's::Address' has no binding in mapping '
+reviews-802-2: L5/q0	refused	MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping '
+reviews-802-2: L6/q0 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-802-2: L7/q0 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-802-2: L8/q0 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-802-2: L8/q1 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-802-2: L9/q0 on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-802-2: L9/q1	refused	NotImplementedException: a query over a class mapped in Pure, 's::V', reads a value of an object made for each
+reviews-802-2: R4/q0 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-802-2: R5/q0 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-802-2: S1/q0	refused	MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping '
+reviews-802-2: S2/q0	refused	NotImplementedException: the item at place 1 of a list of 's::Address' that a record holds is read for a plain
+reviews-802-2: S3/q0 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-802-2: S4/q0	refused	MappingResolutionException: property 'stc_s__Both___$member' of class 's::Address' has no binding in mapping '
+reviews-802-2: S5/q0	refused	MappingResolutionException: property 'stc_s__Both___$member' of class 's::Address' has no binding in mapping '
+reviews-802-2: N0/q0	refused	MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping '
+reviews-802-2: N0/q1	refused	MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping '
+reviews-802-2: N1/q0	refused	MappingResolutionException: property 'stc_s__Both___$member' of class 's::Address' has no binding in mapping '
+reviews-802-2: N1/q1	refused	MappingResolutionException: property 'stc_s__Both___$member' of class 's::Address' has no binding in mapping '
+reviews-802-2: N2/q0	refused	MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping '
+reviews-802-2: N2/q1	refused	MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping '
+reviews-802-2: N3/q0	refused	MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping '
+reviews-802-2: N3/q1	refused	MappingResolutionException: property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping '
+sorted-first-in-a-line: FirstJ/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: FirstJ/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastJ/fetch	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+sorted-first-in-a-line: LastJ/cols	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+sorted-first-in-a-line: FirstDownJ/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: FirstDownJ/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: ReversedJ/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: ReversedJ/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: TakeOneJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sorted-first-in-a-line: TakeOneJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sorted-first-in-a-line: SortedJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sorted-first-in-a-line: SortedJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sorted-first-in-a-line: FirstNoteJ/fetch	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'note' of 
+sorted-first-in-a-line: FirstNoteJ/cols	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'note' of 
+sorted-first-in-a-line: FirstMakerJ/fetch	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'maker' of
+sorted-first-in-a-line: FirstMakerJ/cols	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'maker' of
+sorted-first-in-a-line: FirstPartsJ/fetch	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'parts' of
+sorted-first-in-a-line: FirstPartsJ/cols	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'parts' of
+sorted-first-in-a-line: LargestJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sorted-first-in-a-line: LargestJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sorted-first-in-a-line: FirstT/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: FirstT/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: LastT/fetch	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+sorted-first-in-a-line: LastT/cols	refused	NotImplementedException: object-space expression node TypedSortBy is not substitutable yet (H2 vocabulary)
+sorted-first-in-a-line: FirstDownT/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: FirstDownT/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: ReversedT/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: ReversedT/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+sorted-first-in-a-line: TakeOneT/fetch on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sorted-first-in-a-line: TakeOneT/cols on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+sorted-first-in-a-line: FirstNoteT/fetch	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'note' of 
+sorted-first-in-a-line: FirstNoteT/cols	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'note' of 
+sorted-first-in-a-line: FirstMakerT/fetch	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'maker' of
+sorted-first-in-a-line: FirstMakerT/cols	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'maker' of
+sorted-first-in-a-line: FirstPartsT/fetch	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'parts' of
+sorted-first-in-a-line: FirstPartsT/cols	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'parts' of

@@ -52,37 +52,37 @@ into the same query over its source, and the ordinary planner answers it.
   the class of an object a column holds and what a subclass adds, one item of a held list by its place, `typeName()`,
   and a join through a list (`explodeSemiStructured`; `docs/designs/2026-12-31-a-join-through-a-list.md`, signed
   2027-01-01). Legend-engine's JSON column tests: 67 to 107 of 156. Its model to model tests: 91 of 231.
-- **Step 6 is begun:** functions in a mapping's line are on `main` (pull request #801, landed 2027-01-01); a fetch's
-  serializer options (keys of no value, empty lists, a DateTime's format) are built on the branch
-  `claude/serializer-options`, with no pull request yet: 4 of legend-engine's 7 tests of them pass.
+- **Step 6 is begun:** functions in a mapping's line are on `main` (pull request #801, landed 2027-01-01), and so are
+  a fetch's serializer options (keys of no value, empty lists, a DateTime's format; pull request #811, landed
+  2027-01-01): 4 of legend-engine's 7 tests of them pass, and the other 3 stop at a DateTime that the reader of a JSON
+  source does not take (`FOLLOW-UPS.md`). Legend-engine's model to model tests: 95 of 231.
 - **The use-case suite is on `main`** (pull request #796, landed 2026-12-31): item 4 of "Start here".
-- **Then, as "The order" below has them:** the other ways to fill an object (step 4: one object for each item of a
-  list is built and parked, #791); a rule over a property the mapping leaves out (built and parked, #790) and the
-  source's rules; lists over tables (a design, drafted); the rest of subtypes and of step 6; the edge cases and typed
+- **Then what is left, in the order users need it** ("The order", its second table; the user, 2027-01-01: "We need to
+  write this down so we don't stray, then do it"): a total and a joined text of a list of nothing; a list's items as a
+  query's rows; the latest of a sorted list; one property filled from several places; the rules of a checked fetch;
+  dated classes over JSON; the rest of subtypes. After them `toOne()`, the small gaps and the edge cases, and typed
   values last.
 
 ## Start here
 
 1. Read this page, then `MODEL-TO-MODEL-WORKING.md` (the tools, the measures, the code, what went wrong before). Rare things that are still
    wrong or refused are in `FOLLOW-UPS.md`.
-2. **What is in flight (2027-01-01), to finish in this order before anything new is begun:**
-   - **A fetch's serializer options** (`claude/serializer-options`, no pull request yet): it builds under Bazel. To
-     land it: merge `main`; record the suite again; take `scripts/corpus/parity/pure-rows.tsv`'s rows and
-     `model-to-model/legend-engine-tests.tsv` from a run of `//spec:model_to_model_verdicts` (95 of 231 are expected
-     to pass); open the pull request, saying that one expectation of a test is corrected (`ListOfOneValueTest`: a
-     single object that is not there is written `null` when only empty lists are left out, legend-engine's own
-     answer, which the user accepted on 2027-01-01); CI; one review; merge.
-   - **Then the big pieces, before `toOne()` is looked at again** (the user, 2027-01-01: "let's do the other big
-     chunky pieces of work before we revist toOne"). The big pieces that are left, as the user was told that day: the
-     other ways to fill an object (step 4); the rules of a checked fetch (row 7 of "The order"); lists over tables;
-     dated classes over JSON (step 6's eight tests); the rest of subtypes (step 5); mapped objects as a query's rows
-     (step 7's last).
-   - **Three of them wait for the user's word on a design** and are not to be grown before it: a rule over a property
-     the mapping leaves out (pull request #790, with its register row `checked-rule-over-an-unfetched-property`), one
-     object for each item of a list (pull request #791), and lists over tables (the page "a list of nothing", on the
-     branch `claude/lists-over-tables-design` with its trial). #790 and #791 are stacked on the branch that landed as
-     #789 and are built again on `main`; #802 took the place of #791's made objects' half.
-   - **After the big pieces: `toOne()` of an object a record holds, looked at closely** (the user, 2027-01-01). It
+2. **What is next (2027-01-01): the second table of "The order", "What is left, in the order users need it", from
+   its top, one piece at a time.** The user, 2027-01-01: "We need to write this down so we don't stray, then do it".
+   - **Nothing outside that table is begun before it is done.** What a piece turns up that is not its own goes to
+     `FOLLOW-UPS.md` and to the suite, and the piece goes on. A change of the table's order is told to the user
+     first, with its reason.
+   - **The first piece is a total and a joined text of a list of nothing:** its page is amended as the table says,
+     built again on `main` and measured; the page and the answers that move go to the user before it merges.
+   - **The two pieces built and parked are not merged as they are.** #790 (a rule over a property the mapping leaves
+     out) and #791 (one object for each item of a list) are stacked on the branch that landed as #789 and were
+     measured on an old `main`, and an independent read of their pages (2027-01-01) asked for changes to both, which
+     the table names. Each is built again on `main` when its row comes. #802 took the place of #791's made objects'
+     half.
+   - **A piece that needs a design page has it signed by the user before its build is grown** (`AGENTS.md`, "Design
+     first"). A trial that measures the page is not the build.
+   - **After the table: `toOne()` of an object a record holds, looked at closely** (the user, 2027-01-01: "let's
+     do the other big chunky pieces of work before we revist toOne"). It
      has no raise of its own in lite, which is why the JSON column pieces needed a guard and failed three looks:
      `FOLLOW-UPS.md`, "`toOne()` of an object a record holds has no raise of its own", says what is known (Pure
      raises in Java; legend-engine's SQL writes nothing for it; lite raises only where the object is read), what is
@@ -90,7 +90,7 @@ into the same query over its source, and the ordinary planner answers it.
      sign-off, then the build, which deletes the guard (`CorrelatedSubselects`: `asksItsRowsFirst`, `declaredOne`).
    - A pull request of this program that is green, reviewed and holds no decision of the user's is merged without
      asking (the user, 2027-01-01).
-3. **Then the pieces of "The order", one at a time,** each from the latest `main` and each a small pull request (the user,
+3. **Each piece is built the same way:** from the latest `main`, a small pull request (the user,
    2026-12-30: the big pieces first, no edge cases before them). Before any code, ask `main` around the piece; where a
    step's numbers come from an old trial (steps 4 and 5: 560 commits behind `main`), make a fresh trial first. Before its
    review, ask `main`'s build and the branch's the same questions: none may be answered worse. After two failed reviews,
@@ -149,6 +149,29 @@ steps keep their numbers, which other pages cite; this is the order they are don
 | last | Typed values in place of JSON text, DuckDB first | "Yes goal 3 can be last starting with duck" |
 | not planned | `internalize` and `externalize`; old-style mapping tests | "I'm honestly not sure about internal/external and old style mappings" |
 
+### What is left, in the order users need it (2027-01-01)
+
+The user, 2027-01-01, asked "So what are the things that matter to users more? Can we/should we start with those?", was
+given this list, and said: "We need to write this down so we don't stray, then do it". It is the order of what is left
+of rows 6 to 9 above, and it is held as they are: nothing outside it is begun before it is done, and a change of it is
+told to the user first. The order is a judgment of how mappings are written, checked by an independent read of the
+three parked design pages (2027-01-01). It is not counted on a project's own mappings: when the user names one, what
+its mappings use is counted and the order is checked against it.
+
+| | What a user gets | Why here | Where it stands | What is done, in order |
+|---|---|---|---|---|
+| 1 | **A total and a joined text of a list of nothing.** A firm with no employees has `$f.employees.salary->sum()` of `0` and a joined text of `''`, over tables as over JSON, and `sum() + 1` is `1`: Pure's answers, in lite's and Pure's editions. Legend-engine's edition keeps what it answers | every query that totals or joins a list to many. Today one query answers by where its data lives, and the same line of a mapping answers `''` fetched and no value as a column (`use-cases/sorted-first-in-a-line`: `TakeOneT`) | the page `docs/designs/2026-12-31-a-list-of-nothing.md` and its trial, on the branch `claude/lists-over-tables-design`, measured on an old `main`: 189 of lite's recorded answers move to Pure's, none of legend-engine's tests. Not signed: question 5 of "What the user decides" | The page is amended for what the independent read found: `average` of nothing is no value in lite where Pure raises (register S19), which the page calls Pure's answer; it does not say whether a group's total (`groupBy` with `sum`) follows the rule; it does not say what a model to model fetch over tables answers in legend-engine's edition, whose lines run outside a store query. Then it is built on `main` and measured, and the page and the answers that move go to the user |
+| 2 | **A list's items as the rows of a query.** One object for each item of a list, asked at a query's root: a starred line (`name*: $src.emps.name`) and `Firm.all().people->…` through a mapping, with a filter, a sort, `take` and a count over them | flattening a parent and its children into rows is the commonest reason to write a mapping | #791 built the starred line read as a property: 4 of legend-engine's tests. Its made objects' half is #802's. The set asked at the root is not built (3 of legend-engine's model to model tests and the 18 "row explosion" tests of its mapping features wait for it), and `Firm.all().people->…` is refused (step 7's last) | One design page in the place of #791's: the set's function is the one meaning, and a query's root and a property are two readers of it. It takes in what #791's page refuses and a user writes: a list of plain values; a list written in the line (`side*: [$src.a, $src.b]`, one trade as two legs), paired by place; a set with a `~filter`. A fresh trial on `main`, the user's sign-off, the build |
+| 3 | **The latest of a sorted list.** `$src.orders->sortBy(o\|$o.date)->last().amount`, and what is read of the first of a sorted list beyond its own required values | "the latest order", "the main address": lines most mappings have | measured 2027-01-01 (`use-cases/sorted-first-in-a-line`, 40 questions from JSON and tables): the first of a sorted list answers for a value the item must have, and so do `take(1)` and a joined text of the sorted list; `last()` is refused, and so is a value the first may lack, an object it holds and a list it holds. As a query's column (`use-cases/sheet-lists`, 55 questions): 31 answer, 15 are refused, 6 are wrong, 3 fail | a small piece: `last()` first; then the reads of the first of a list, with row 2 where they share its cause |
+| 4 | **One property filled from several places** (step 4). Two sources merged into one object (`merge`); one list filled by several lines (`kids[a]: $src.x, kids[b]: $src.y`); a list of subtypes, each mapped by its own set | how projects put feeds together and map a list of several classes. It deletes the old code that still answers a merged class (about 400 lines: "The old code goes with the steps") | prototypes on an old `main` pass legend-engine's 4 tests of a merge and its 4 of several lines; tests are written on `claude/parity-corpus-growth`; no design page | a fresh trial on `main`; step 4's design page (one page: a property whose objects come from several lists); the user's sign-off; the build |
+| 5 | **A checked fetch reports the source's own broken rules, and a rule it cannot work out as a defect** (row 7 above) | it is what `graphFetchChecked` is for. Today the source's defects are always empty | #790 built a rule over a property the mapping leaves out (4 of legend-engine's tests; register row `checked-rule-over-an-unfetched-property`, not ruled). The source's rules are not read: two faults of `main`'s stand under them (step 3) | #790's piece is built again on `main`, changed as the independent read asked: the functions it covers are said by what they do (each works out every argument first, and nothing before it can fail), not by a list; the mark of a value that is not there is a typed node, not a prefix of a name. Then a trial: inside a rule, `toOne()` of a value that is not there stays empty, which a checked fetch writes as "Unable to evaluate constraint" already. The source's rules are switched on only when no fetch that answers today fails by it |
+| 6 | **Dated classes over JSON.** Every version of an object; a dated class filled from one that keeps no dates | dated models are usual in finance | not started: 8 of legend-engine's tests. The answer was ruled 2026-12-29 | built as ruled (step 6's first row) |
+| 7 | **The rest of subtypes** (step 5). `typePath`, a `match` that gives a list, and what step 5 lists as left | the most tests left of any row: 15 model to model tests and about 40 JSON column tests | two pieces are on `main` (#780), and a JSON column's object says its class (#789) | a fresh count of the tests by cause, then piece by piece |
+
+After the table: `toOne()` of an object a record holds ("Start here"); the rest of step 6's small gaps and step 7's
+edge cases; a mapping written in the query, later; typed values, last. The independent read would put row 7 before
+row 5, for its count of tests; the order here is the one the user was given.
+
 ## What works, and what does not
 
 | | From tables | From JSON | From a JSON column |
@@ -184,6 +207,7 @@ nearly all.
 | **Step 5's first piece, a JSON record's class: built on `claude/optimistic-clarke-4jpkaz`, measured 2026-12-30** | not measured again | not measured again | not measured again | not measured again | **85** |
 | **Step 5's second piece, its checked fetch: built on the same branch, measured 2026-12-30** | not measured again | not measured again | not measured again | not measured again | **87** |
 | **`main` on 2027-01-01, with #777, #780, #801 and #789** | not measured again | not measured again | not measured again | not measured again | **91** |
+| **With #802 and a fetch's serializer options (#811), measured 2027-01-01** | not measured again | not measured again | not measured again | not measured again | **95** |
 
 What each later step adds, in the order they are done:
 
@@ -448,7 +472,7 @@ marked.
 | Tests | What lacks | State |
 |---|---|---|
 | 8 | dated classes over JSON: every version of an object, a dated class from one that keeps no dates | not started |
-| 7 | the option `removePropertiesWithNullValues` of a fetch | not started. The seven tests set the serializer's other options too (a date-time's format and its time zone): last of this step |
+| 7 | the option `removePropertiesWithNullValues` of a fetch | **built (2027-01-01, #811): 4 pass.** The options are read (keys of no value, empty lists, a DateTime's format). The other 3 stop at a DateTime that the reader of a JSON source does not take (`FOLLOW-UPS.md`, "What is left of a fetch's serializer options") |
 | 5 | an enumeration's value read by name in a line | 2 pass (`E->enumValues()`). 3 are left: `extractEnumValue(E, $src.s)`, the name a row's value (`FOLLOW-UPS.md`, section 2) |
 | 2 | `isNoShorterThan` | not started: a function the platform does not declare |
 | 2 | primitive types with a rule of their own | not started |
@@ -566,6 +590,8 @@ What the rewrite cannot say yet falls to the old composition: `SourceQueries.Not
 | Jan 1 | A pull request of this program that is green, reviewed and holds no decision is merged without asking | "Yes merge if green, reviewed, and no decisions going forward" |
 | Jan 1 | The JSON column pieces (#789) land after a third failed look, with five new answers recorded as wrong (the class's name through a `map` of an object that `toOne()` holds and that is not there) and their guard kept as temporary; `toOne()`'s own raise is the next piece, looked at closely (`FOLLOW-UPS.md`) | "Let's land this and add for the next session to look closely and carefully" |
 | Jan 1 | The objects made of a list read the list's owner (#802): the section "Built, 2027-01-01" added to the signed design page; five answers of `main` that silently multiplied the owner's rows become refusals by name; ten new answers are recorded as wrong in a list's order on DuckDB | "Okay I'll take all your recommendations" |
+| Jan 1 | What is left is built in the order users need it, written down and kept to ("The order", its second table) | "We need to write this down so we don't stray, then do it" |
+| Jan 1 | A fetch's serializer options: a single object that is not there is written `null` when only empty lists are left out, legend-engine's own answer (`ListOfOneValueTest.withoutEmptySetsAnEmptyListIsLeftOut`, its expectation corrected) | accepted 2027-01-01, as "Start here" recorded that day; landed on "Yes go ahead with 802 and serializer" |
 | Jan 1 | The big pieces of model to model before `toOne()` is looked at again | "let's do the other big chunky pieces of work before we revist toOne", "Would like to get the big pieces of m2m done then revist" |
 | Jan 1 | A join through a list that a JSON column holds: the design (`docs/designs/2026-12-31-a-join-through-a-list.md`); `typeName()` of an object a JSON column holds names the class it is read as, in every edition (register `json-column-type-name`); the two answers of `main` where an arm of `match` that needs two values took one move to Pure's | "Okay I'll take all your recommendations" |
 
@@ -635,3 +661,4 @@ is planned; and a mapping's old-style tests (`MappingTests [...]`), which lite r
 | Step 6's first batch | functions in a mapping's line | #801 |
 | Step 2d's third and fourth pieces | the class of an object a JSON column holds, one item of a held list by its place, `typeName()`, a join through a list | #789 |
 | Step 8's second part | `^Class`: the objects made of a list read the list's owner | #802 |
+| Step 6's second batch | a fetch's serializer options: keys of no value and empty lists left out, a DateTime's format | #811 |
