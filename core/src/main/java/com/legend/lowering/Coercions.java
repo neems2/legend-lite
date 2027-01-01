@@ -83,6 +83,7 @@ final class Coercions {
                 // its one element. The guard counts the COMPACTED carrier
                 if (m.isMany() && (CollectionLanes.valueLane(n.args().get(0))
                                 && !CollectionLanes.scalarCarriedIf(n.args().get(0))
+                                && !CollectionLanes.oneOrItsDefault(n.args().get(0))
                         || args.get(0) instanceof SqlExpr.Call lc && lc.fn().producesList()
                         || Equalities.aList(args.get(0)))) {
                     return new SqlExpr.CheckedOne(args.get(0) instanceof SqlExpr.CompactList ? args.get(0)
@@ -177,6 +178,7 @@ final class Coercions {
                 // TYPED-operand lane, as toOne above; and a group's values
                 if (m.isMany() && (CollectionLanes.valueLane(n.args().get(0))
                                 && !CollectionLanes.scalarCarriedIf(n.args().get(0))
+                                && !CollectionLanes.oneOrItsDefault(n.args().get(0))
                         || compacted(args.get(0)))) {
                     return new SqlExpr.CheckedOne(args.get(0) instanceof SqlExpr.CompactList ? args.get(0)
                             : new SqlExpr.CompactList(args.get(0)), false,

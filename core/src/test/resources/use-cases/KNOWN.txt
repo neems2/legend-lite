@@ -2784,3 +2784,82 @@ reviews-791: TU5/f_2	refused	NotImplementedException: a query over a class mappe
 reviews-791: TU7/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
 reviews-791: TU8/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
 reviews-791: TStar/f	refused	MappingResolutionException: class 'ask::L' set 'ask_L' is not mapped in mapping 'ask::M' (M2M explosion 'i*' i
+functions-in-a-line: DefEngine/fetch	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: Invalid LIST argument during lam
+functions-in-a-line: DefEngine/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefEngine/fetch on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefEngine/cols	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: Invalid LIST argument during lam
+functions-in-a-line: DefEngine/cols on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefEngine/cols on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefEngine/filter	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: Invalid LIST argument during lam
+functions-in-a-line: DefEngine/filter on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefEngine/filter on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefFirst/fetch	wrong	the reader is asked of each joined row, and of one value as if it were a list: legend-pure answers Johnson, Un
+functions-in-a-line: DefFirst/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+functions-in-a-line: DefFirst/fetch on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefFirst/cols	wrong	the reader is asked of each joined row, and of one value as if it were a list: legend-pure answers Johnson, Un
+functions-in-a-line: DefFirst/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+functions-in-a-line: DefFirst/cols on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefToOne/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+functions-in-a-line: DefToOne/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+functions-in-a-line: DefList/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefListOfTwo/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefSize/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefSize/cols on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefJoined/fetch on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+functions-in-a-line: DefJoined/cols on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+functions-in-a-line: DefHeld/fetch on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+functions-in-a-line: IfOutTwo/fetch	wrong	the reader is asked of each joined row, and of one value as if it were a list: legend-pure answers Johnson, Un
+functions-in-a-line: IfOutTwo/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+functions-in-a-line: IfOutTwo/fetch on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: IfInTwo/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+functions-in-a-line: IfFirstTwo/fetch	wrong	the reader is asked of each joined row, and of one value as if it were a list: legend-pure answers Johnson, Un
+functions-in-a-line: IfFirstTwo/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+functions-in-a-line: IfFirstTwo/fetch on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: IfSizeTwo/fetch	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
+functions-in-a-line: IfJoinTwo/fetch	refused	NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing 
+functions-in-a-line: IfNamesTwo/fetch	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'employees#f0' and of a value 
+functions-in-a-line: DefAtTwo/fetch	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: Invalid LIST argument during lam
+functions-in-a-line: DefAtTwo/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefAtTwo/fetch on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefFirstTwo/fetch	wrong	the reader is asked of each joined row, and of one value as if it were a list: legend-pure answers Johnson, Un
+functions-in-a-line: DefFirstTwo/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+functions-in-a-line: DefFirstTwo/fetch on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefNamesTwo/fetch	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'employees#f0' and of a value 
+functions-in-a-line: AtZero/fetch	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
+functions-in-a-line: AtZero/cols	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
+functions-in-a-line: AtOne/fetch	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
+functions-in-a-line: AtOne/cols	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
+functions-in-a-line: First/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+functions-in-a-line: First/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+functions-in-a-line: AtZeroOfTwo/fetch	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
+functions-in-a-line: AtZeroOfTwo/cols	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
+functions-in-a-line: AtOneOfTwo/fetch	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
+functions-in-a-line: AtOneOfTwo/cols	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
+functions-in-a-line: FilteredAtOfTwo/fetch	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+functions-in-a-line: FilteredAtOfTwo/cols	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+functions-in-a-line: ValuesAtZero/fetch	fails inside	DataError: The system is trying to get an element at offset 0 where the collection is of size <computed>
+functions-in-a-line: ValuesAtZero/fetch on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+functions-in-a-line: ValuesAtZero/cols	fails inside	DataError: The system is trying to get an element at offset 0 where the collection is of size <computed>
+functions-in-a-line: ValuesAtZero/cols on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+functions-in-a-line: ValuesFirst/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+functions-in-a-line: ValuesFirst/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+functions-in-a-line: FilteredAt/fetch	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+functions-in-a-line: FilteredAt/cols	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+functions-in-a-line: FilteredFirst/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+functions-in-a-line: FilteredFirst/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+functions-in-a-line: EnumValuesSize/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: EnumValuesSize/cols on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: EnumByRowName/fetch	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
+functions-in-a-line: EnumByRowName/cols	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
+functions-in-a-line: EnumByNoName/fetch	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
+functions-in-a-line: EnumByNoName/cols	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
+functions-in-a-line: NoShorter/fetch	refused	NotImplementedException: property 'name' of 's::First' is not supported: 'isNoShorterThan' with 2 argument(s) 
+functions-in-a-line: DefTables/joined	fails inside	DataError: Binder Error: No function matches the given name and argument types 'list_aggregate(VARCHAR, STRING
+functions-in-a-line: DefTables/joined on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+functions-in-a-line: DefTables/joined on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefTables/size	fails inside	DataError: Binder Error: Invalid LIST argument during lambda function binding!
+functions-in-a-line: DefTables/size on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefTables/size on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefTables/filter	fails inside	DataError: Binder Error: No function matches the given name and argument types 'list_contains(VARCHAR, STRING_
+functions-in-a-line: DefTables/filter on h2	refused	DialectCapability: collection membership reached a dialect without a list encoding [collection: Call COALESCE]
+functions-in-a-line: DefTables/filter on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)

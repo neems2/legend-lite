@@ -330,18 +330,24 @@ a rule of its class changes nothing in the SQL (`SourceIsNotCheckedTest`).
 
 ### Step 6. The small gaps
 
-30 of legend-engine's tests, and two stress tests. The causes are known; no fix has been tried.
+30 of legend-engine's tests, and two stress tests. A first batch is built (2027-01-01), functions in a mapping's line:
+two of the tests pass (an enumeration's values), and `defaultIfEmpty` answers where its list is a record's own or it is
+of one value (`$src.tags->defaultIfEmpty('none')`, `$src.name->defaultIfEmpty('Unknown')->toOne()`: a database's own
+error on `main`). Its questions are recorded in `use-cases/functions-in-a-line`, the wrong ones marked.
 
-| Tests | What lacks |
-|---|---|
-| 8 | dated classes over JSON: every version of an object, a dated class from one that keeps no dates |
-| 7 | the option `removePropertiesWithNullValues` of a fetch |
-| 5 | an enumeration's value read by name (`extractEnumValue`, or an enumeration of another file) in a line |
-| 2 | `isNoShorterThan` |
-| 2 | primitive types with a rule of their own |
-| 2 | a DateTime in a fetch, written with nine digits after the second where legend-engine has three |
-| 1 each | a date from microseconds; a payload that is one object, not a list; `at()` and `first()` of a list of objects in a line; `defaultIfEmpty` |
-| 2 stress | two JSON connections in one runtime, which the test runner refuses |
+| Tests | What lacks | State |
+|---|---|---|
+| 8 | dated classes over JSON: every version of an object, a dated class from one that keeps no dates | not started |
+| 7 | the option `removePropertiesWithNullValues` of a fetch | not started. The seven tests set the serializer's other options too (a date-time's format and its time zone): last of this step |
+| 5 | an enumeration's value read by name in a line | 2 pass (`E->enumValues()`). 3 are left: `extractEnumValue(E, $src.s)`, the name a row's value (`FOLLOW-UPS.md`, section 2) |
+| 2 | `isNoShorterThan` | not started: a function the platform does not declare |
+| 2 | primitive types with a rule of their own | not started |
+| 2 | a DateTime in a fetch, written with nine digits after the second where legend-engine has three | not started |
+| 1 | a date from microseconds | not started |
+| 1 | a payload that is one object, not a list | not started |
+| 1 | `at()` and `first()` of a list of objects in a line | passes with the JSON column pieces (#789), which read the object at a place |
+| 1 | `defaultIfEmpty` | not yet. The test reads it of what a filter keeps (`$src.employees->filter(...).lastName->defaultIfEmpty('Unknown')->at(0)`), which the planner asks of each joined row (`FOLLOW-UPS.md`, section 2) |
+| 2 stress | two JSON connections in one runtime, which the test runner refuses | not started |
 
 ### Step 7. The edge cases, and mapped objects as rows
 

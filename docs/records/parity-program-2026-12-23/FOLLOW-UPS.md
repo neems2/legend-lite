@@ -457,6 +457,39 @@ it says otherwise. `x` is an order with lists of objects (`firms`, each with a `
   for a `+` of texts that may be absent; `ORDER BY 1` for `sortBy(x|1)`.
 - At a root, what a step after a sort or a cut leads to comes in no stated order.
 
+- **Functions in a mapping's line, what the first batch of step 6 left** (found 2027-01-01; each is recorded in
+  `use-cases/functions-in-a-line`):
+  - **A reader of an `if`, or of a `defaultIfEmpty`, of a list that a filter keeps is asked of each joined row: wrong
+    answers, on `main` too.** `$src.employees->filter(e|$e.firstName == 'John').lastName->defaultIfEmpty('Unknown')->first()`
+    answers `J`, `U`, `U` where Pure answers Johnson, Unknown, Unknown, and an object for each John where a firm has two;
+    with `at(0)` it is a database's own error (legend-engine's `testDefaultIfEmptyFunctionUsageInMapping`); and the same
+    line written `if(L->isEmpty(), |'Unknown', |L)->first()` answers the same wrong way. The planner knows a reader over
+    the steps of a list (`L->first()` is one question of the list, and right); an `if` or a `defaultIfEmpty` between the
+    list and its reader is no step, so the list becomes joined rows and the reader a function of each. Written with the
+    reader inside (`if(L->isEmpty(), |'Unknown', |L->first())`) it is right, which is the plan to give: a reader handed
+    into the sides of an `if`, and `defaultIfEmpty(L, d)` read as the `if` it means. The planner's piece, in the part
+    that writes a query over a mapping's source. Making `defaultIfEmpty` a list of one for each joined row turns the
+    test green and is wrong for two Johns: tried and dropped.
+  - `extractEnumValue(E, $src.s)`, the name a row's value: refused ("no scalar lowering registered"). A name written in the
+    line answers, for the type-checker reads it. For a row's name the SQL has to hold the enumeration's names, which the
+    typed tree does not hand to the lowering (an enumeration's type holds its name alone, and the lowering reads no model),
+    and a name that is none of them has to raise as Pure does. Both are a contract to decide before it is built. Three of
+    legend-engine's tests.
+  - `isNoShorterThan`: refused by name, a function the platform does not declare. Two of legend-engine's tests.
+  - `defaultIfEmpty` of a record's list on H2: refused by the dialect, as every list of a record is there.
+  - `defaultIfEmpty` of one value with one default is one value, and `toOne()` reads it so
+    (`$src.name->defaultIfEmpty('Unknown')->toOne()`). Read by another function of a list (`size()`, `first()`,
+    `at(0)`, `joinStrings()`) it is still a database's own error, as it was: those read a list, and the stamp of one or
+    more does not say that it is one value.
+  - Over tables, `$x.tags->defaultIfEmpty('none')` read by a function (`size()`, `joinStrings()`, `contains()`) where
+    `tags` is a list that a join brings is still a database's own error, as it was: the resolver hands the function a
+    row's cell, not the list (`toOneMany()` there answers a row for each tag). The lists' own piece.
+  - `at(k)` of a list that is NULL in the database answers no value where Pure raises: a list that a subquery collects
+    is NULL where it has no row (`$src.employees->filter(e|$e.firstName == 'X').lastName->at(0)` of a firm with no such
+    employee). `size()` counts such a list as a list of nothing and `at()` does not. Counting it so in `at()` grows two
+    families of the SQL size pins (`at`, and a sort over a Variant's list: 13 characters a call), measured 2027-01-01:
+    the user's word. The root is the collected list being NULL and not a list of nothing, which is the lists' own piece.
+
 **The tests.** The 5,713 copied stress services (a Pure mapping put in front of each) and the 5,100 random questions are not
 in the repository. They found most of this page, and are worth keeping as tests.
 `MODEL-TO-MODEL-WORKING.md` says how to make the first again and where the second are kept.

@@ -427,9 +427,11 @@ final class Scalars {
         // NULL-ness (isEmpty([]) = true; IS NULL said false). Scalar
         // ([0..1]) stays the null test.
         Pure.AT_BOOLEAN_IS_TRUE.forEach(f -> RULES.put(f, (n, args) -> SqlExpr.Call.of(SqlFn.COALESCE, args.get(0), new SqlExpr.BoolLit(false))));   // empty is false
-        Pure.AT_COLLECTION_DEFAULT_IF_EMPTY.forEach(f -> RULES.put(f, (n, args) -> listValued(n.args().get(0))   // col unless empty
-                ? new SqlExpr.Case(List.of(new SqlExpr.Case.When(new SqlExpr.Call(SqlFn.EQUAL, List.of(SqlExpr.Call.of(SqlFn.COALESCE,
-                        SqlExpr.Call.of(SqlFn.LIST_LENGTH, args.get(0)), new SqlExpr.IntLit(0)), new SqlExpr.IntLit(0))), args.get(1))), args.get(0), SqlExpr.Reason.OPERATOR) : SqlExpr.Call.of(SqlFn.COALESCE, args.get(0), args.get(1))));
+        // one value or its one default is one value; with a list on a side it is a list, the other side a list of one
+        Pure.AT_COLLECTION_DEFAULT_IF_EMPTY.forEach(f -> RULES.put(f, (n, args) -> CollectionLanes.oneOrItsDefault(n)
+                ? SqlExpr.Call.of(SqlFn.COALESCE, args.get(0), args.get(1))
+                : new SqlExpr.Case(List.of(new SqlExpr.Case.When(emptiness(n.args().get(0), args.get(0)),
+                        asList(n.args().get(1), args.get(1)))), asList(n.args().get(0), args.get(0)), SqlExpr.Reason.OPERATOR)));
         // read(row, ~[a, b]) (2026-11-02): the row's values in several columns. It is no SQL list: isEmpty and
         // isNotEmpty over it read the cells themselves (the Lowerer hands them over, Lowerer.overCells), no column
         // with a value / some column with one, which every database spells; any other use is refused by name
@@ -2558,6 +2560,11 @@ final class Scalars {
 
     private static boolean listValued(TypedSpec arg) {
         return arg.info().multiplicity().isMany();
+    }
+
+    /** {@code lowered}, the values of {@code arg}, as a list: one value is a list of it. */
+    private static SqlExpr asList(TypedSpec arg, SqlExpr lowered) {
+        return listValued(arg) ? lowered : new SqlExpr.ArrayLit(List.of(lowered));
     }
 
     /** Is {@code call} an {@code isEmpty} or {@code isNotEmpty} over a {@code read(row, ~[a, b])}? Its lowered
