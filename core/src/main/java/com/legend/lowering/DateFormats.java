@@ -21,6 +21,17 @@ final class DateFormats {
      * +0000 offset, X the ISO 'Z'.
      */
     static List<DateFmt> javaDateToParts(String pattern) {
+        return parts(pattern, false);
+    }
+
+    /** {@code pattern} as legend-engine's writer of a fetched object reads it ({@code PureDate.format}, the only reader
+     *  of a fetch's {@code dateTimeFormat}): as {@link #javaDateToParts} does, and a run of six S or of nine is that
+     *  many digits of the fraction. */
+    static List<DateFmt> fetchedDateToParts(String pattern) {
+        return parts(pattern, true);
+    }
+
+    private static List<DateFmt> parts(String pattern, boolean digitsOfTheRun) {
         List<DateFmt> out = new ArrayList<>();
         StringBuilder text = new StringBuilder();
         int i = 0;
@@ -55,14 +66,15 @@ final class DateFormats {
                 continue;
             }
             String rest = pattern.substring(i);
-            // a fraction is its whole run of S: three, or refused below (legend-pure writes the value's own digits for
-            // a longer run, legend-engine pads to six or nine, and until one is ruled neither is guessed)
+            // a fraction is its whole run of S. Past three, legend-pure's format writes the value's own digits and
+            // legend-engine's as many as the run: only a fetch's pattern, which legend-engine alone reads, takes one
             int fraction = 0;
             while (fraction < rest.length() && rest.charAt(fraction) == 'S') {
                 fraction++;
             }
-            boolean readable = fraction == 0 || fraction == 3;
+            boolean readable = fraction == 0 || fraction == 3 || digitsOfTheRun && (fraction == 6 || fraction == 9);
             Object[][] tokens = {
+                    {"SSSSSSSSS", DateFmt.Part.SUBSEC_NANO}, {"SSSSSS", DateFmt.Part.SUBSEC_MICRO},
                     {"yyyy", DateFmt.Part.YEAR4}, {"SSS", DateFmt.Part.SUBSEC_MIN},
                     {"MM", DateFmt.Part.MONTH2}, {"dd", DateFmt.Part.DAY2},
                     {"HH", DateFmt.Part.HOUR2}, {"hh", DateFmt.Part.HOUR12},

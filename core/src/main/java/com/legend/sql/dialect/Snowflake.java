@@ -2089,6 +2089,9 @@ public class Snowflake extends AnsiSqlRenderer {
     /** RFC 7386 with a literal object patch of non-null values: each key replaced (OBJECT_INSERT). */
     private SqlWriter jsonMergePatch(SqlWriter writer, SqlExpr.Call c) {
         List<SqlExpr> a = c.args();
+        if (a.size() != 2) {
+            throw wall(c.fn(), "a merge of more than one patch");
+        }
         if (!(a.get(1) instanceof SqlExpr.JsonObject patch) || patch.kv().size() % 2 != 0) {
             throw wall(c.fn(), "a merge patch that is not a literal object");
         }

@@ -299,7 +299,7 @@ final class GraphEmission {
                 false, false, null, one, true), TypedGraphTree.Place.SOURCE));
         return new TypedSerializeGraph(in.source(), in.rowVar(), in.leaves(), nested, in.arrayWrap(), in.bareValue(),
                 in.classFqn(), in.info(), in.inlineChild(), in.subTypePatches(), in.typeKeyName(), in.fqTypePath(),
-                in.checkedConstraints(), in.removeNullKeys(), in.removeEmptySets(), in.objectReference(),
+                in.checkedConstraints(), in.removeNullKeys(), in.removeEmptySets(), in.dateTimeFormat(), in.objectReference(),
                 in.readThroughExecuteValues());
     }
 
@@ -319,7 +319,7 @@ final class GraphEmission {
         }
         return new TypedSerializeGraph.Child(node.property(), new TypedSerializeGraph(in.source(), in.rowVar(),
                 in.leaves(), in.nested(), many, false, in.classFqn(), in.info(), true, in.subTypePatches(),
-                null, false, in.checkedConstraints(), false, false, null, false), node.place());
+                null, false, in.checkedConstraints(), false, false, null, null, false), node.place());
     }
 
     private static TypedSerializeGraph.Child answered(TypedGraphTree node, TypedSerializeGraph.Child child) {
@@ -581,7 +581,7 @@ final class GraphEmission {
         return new TypedSerializeGraph(node.source(), node.rowVar(), node.leaves(), node.nested(),
                 node.arrayWrap(), node.bareValue(), node.classFqn(), node.info(), node.inlineChild(),
                 node.subTypePatches(), node.typeKeyName(), node.fqTypePath(), by, node.removeNullKeys(),
-                node.removeEmptySets(), node.objectReference(), node.readThroughExecuteValues());
+                node.removeEmptySets(), node.dateTimeFormat(), node.objectReference(), node.readThroughExecuteValues());
     }
 
     private TypedSerializeGraph withChecked(TypedSerializeGraph node,
@@ -607,7 +607,7 @@ final class GraphEmission {
                 node.typeKeyName(), node.fqTypePath(),
                 checkedConstraints(own, cs, slotPrefixes, stripped, rowVar,
                         rowType, context, toRow),
-                node.removeNullKeys(), node.removeEmptySets(),
+                node.removeNullKeys(), node.removeEmptySets(), node.dateTimeFormat(),
                 node.objectReference(), node.readThroughExecuteValues());
     }
 
@@ -3287,7 +3287,7 @@ final class GraphEmission {
      * changing flag walls loudly — never a silently-ignored config. */
     record SerializeTypeConfig(@com.legend.base.Nullable String typeKey,
             boolean fq, boolean includeEnumType, boolean removeNull,
-            boolean removeEmpty, boolean includeObjectReference) {
+            boolean removeEmpty, boolean includeObjectReference, @com.legend.base.Nullable String dateTimeFormat) {
     }
 
     static @com.legend.base.Nullable SerializeTypeConfig serializeTypeConfig(TypedSpec cfg) {
@@ -3307,11 +3307,12 @@ final class GraphEmission {
                     : n >= 7 ? boolArg(a.get(n - 1)) : false;
             boolean removeNull = boolArg(a.get(rn));
             boolean removeEmpty = boolArg(a.get(rn + 1));
+            String dateTimeFormat = n == 8 ? pattern(a.get(2)) : null;
             return includeType || includeEnumType || removeNull
-                    || removeEmpty || ior
+                    || removeEmpty || ior || dateTimeFormat != null
                     ? new SerializeTypeConfig(includeType ? key : null,
                             includeType && fq, includeEnumType,
-                            removeNull, removeEmpty, ior)
+                            removeNull, removeEmpty, ior, dateTimeFormat)
                     : null;
         }
         if (!(cfg instanceof com.legend.compiler.spec.typed.TypedNewInstance ni)
@@ -3323,6 +3324,10 @@ final class GraphEmission {
         boolean includeType = false;
         boolean includeEnumType2 = false;
         boolean fq = false;
+        boolean removeNull = false;
+        boolean removeEmpty = false;
+        boolean reference = false;
+        String dateTimeFormat = null;
         String key = "@type";
         for (var e : ni.properties().entrySet()) {
             TypedSpec v = e.getValue();
@@ -3332,19 +3337,15 @@ final class GraphEmission {
                         key = cs.value();
                     }
                 }
-                case "includeType" -> includeType =
-                        v instanceof com.legend.compiler.spec.typed
-                                .TypedCBoolean b && b.value();
-                case "includeEnumType" -> includeEnumType2 =
-                        v instanceof com.legend.compiler.spec.typed
-                                .TypedCBoolean b && b.value();
-                case "fullyQualifiedTypePath" -> fq =
-                        v instanceof com.legend.compiler.spec.typed
-                                .TypedCBoolean b && b.value();
+                case "includeType" -> includeType = boolArg(v);
+                case "includeEnumType" -> includeEnumType2 = boolArg(v);
+                case "fullyQualifiedTypePath" -> fq = boolArg(v);
+                case "removePropertiesWithNullValues" -> removeNull = written(e.getKey(), v);
+                case "removePropertiesWithEmptySets" -> removeEmpty = written(e.getKey(), v);
+                case "includeObjectReference" -> reference = written(e.getKey(), v);
+                case "dateTimeFormat" -> dateTimeFormat = pattern(v);
                 default -> {
-                    boolean nop = v instanceof com.legend.compiler.spec.typed
-                            .TypedCBoolean b && !b.value();
-                    if (!nop) {
+                    if (!(v instanceof com.legend.compiler.spec.typed.TypedCBoolean b) || b.value()) {
                         throw new NotImplementedException("serialize config"
                                 + " flag '" + e.getKey() + "' is not"
                                 + " supported yet");
@@ -3352,11 +3353,28 @@ final class GraphEmission {
                 }
             }
         }
-        return includeType || includeEnumType2
+        return includeType || includeEnumType2 || removeNull || removeEmpty || reference || dateTimeFormat != null
                 ? new SerializeTypeConfig(includeType ? key : null,
-                        includeType && fq, includeEnumType2, false, false,
-                        false)
+                        includeType && fq, includeEnumType2, removeNull, removeEmpty, reference, dateTimeFormat)
                 : null;
+    }
+
+    /** The pattern a config writes each DateTime by, which is written in it as a text. */
+    private static String pattern(TypedSpec v) {
+        if (!(v instanceof com.legend.compiler.spec.typed.TypedCString text)) {
+            throw new NotImplementedException("serialize config flag 'dateTimeFormat' set to a value that is"
+                    + " worked out is not supported yet");
+        }
+        return text.value();
+    }
+
+    /** What {@code flag} is set to, which is written in the config as true or as false. */
+    private static boolean written(String flag, TypedSpec v) {
+        if (!(v instanceof com.legend.compiler.spec.typed.TypedCBoolean b)) {
+            throw new NotImplementedException("serialize config flag '" + flag
+                    + "' set to a value that is worked out is not supported yet");
+        }
+        return b.value();
     }
 
     private static boolean boolArg(TypedSpec v) {
@@ -3412,7 +3430,7 @@ final class GraphEmission {
                                         .toList()))
                         .toList(),
                 c.typeKey(), c.fq(),
-                g.checkedConstraints(), c.removeNull(), c.removeEmpty(),
+                g.checkedConstraints(), c.removeNull(), c.removeEmpty(), c.dateTimeFormat(),
                 reference, g.readThroughExecuteValues());
     }
 

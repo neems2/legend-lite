@@ -1,0 +1,573 @@
+The serializer's options: a key of no value left out, a list's key of no item left out, a DateTime's format; written as a call of alloyConfig and as an AlloySerializationConfig made in a line; over records and over tables. Judged by what legend-engine's writer does (ExecutionNodeSerializerHelper).
+@@model SO
+###Pure
+Class s::_D { i: Integer[1]; n: String[0..1]; tags: String[*]; kid: s::_K[0..1]; kids: s::_K[*]; }
+Class s::_K { k: String[0..1]; g: s::_G[0..1]; gs: s::_G[*]; }
+Class s::_G { v: String[0..1]; }
+Class s::D { i: Integer[1]; n: String[0..1]; tags: String[*]; kid: s::K[0..1]; kids: s::K[*]; }
+Class s::K { k: String[0..1]; g: s::G[0..1]; gs: s::G[*]; }
+Class s::G { v: String[0..1]; }
+###Mapping
+Mapping t::M
+(
+  *s::D: Pure { ~src s::_D i: $src.i, n: $src.n, tags: $src.tags, kid: $src.kid, kids: $src.kids }
+  *s::K: Pure { ~src s::_K k: $src.k, g: $src.g, gs: $src.gs }
+  *s::G: Pure { ~src s::_G v: $src.v }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::_D; url: 'data:application/json,[{"i":1,"n":"a","tags":["x"],"kid":{"k":"k1","g":{"v":"g1"},"gs":[{"v":"g2"},{}]},"kids":[{"k":"k2","gs":[]},{}]},{"i":2,"tags":[],"kids":[]},{"i":3,"n":null,"tags":["y","z"],"kid":{},"kids":[{"g":{}}]}]'; } }# ] ]; }
+@@q SO all_plain t::RT
+s::D.all()->graphFetch(#{s::D{i,n,tags,kid{k,g{v},gs{v}},kids{k,g{v},gs{v}}}}#)->serialize(#{s::D{i,n,tags,kid{k,g{v},gs{v}},kids{k,g{v},gs{v}}}}#)
+@@a
+[{"i":1,"n":"a","tags":["x"],"kid":{"k":"k1","g":{"v":"g1"},"gs":[{"v":"g2"},{"v":null}]},"kids":[{"k":"k2","g":null,"gs":[]},{"k":null,"g":null,"gs":[]}]}]
+[{"i":2,"n":null,"tags":[],"kid":null,"kids":[]}]
+[{"i":3,"n":null,"tags":["y","z"],"kid":{"k":null,"g":null,"gs":[]},"kids":[{"k":null,"g":{"v":null},"gs":[]}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q SO all_callN t::RT
+s::D.all()->graphFetch(#{s::D{i,n,tags,kid{k,g{v},gs{v}},kids{k,g{v},gs{v}}}}#)->serialize(#{s::D{i,n,tags,kid{k,g{v},gs{v}},kids{k,g{v},gs{v}}}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, false))
+@@a
+[{"i":1,"n":"a","tags":["x"],"kid":{"k":"k1","g":{"v":"g1"},"gs":[{"v":"g2"},{}]},"kids":[{"k":"k2","gs":[]},{"gs":[]}]}]
+[{"i":2,"tags":[],"kids":[]}]
+[{"i":3,"tags":["y","z"],"kid":{"gs":[]},"kids":[{"g":{},"gs":[]}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q SO all_callE t::RT
+s::D.all()->graphFetch(#{s::D{i,n,tags,kid{k,g{v},gs{v}},kids{k,g{v},gs{v}}}}#)->serialize(#{s::D{i,n,tags,kid{k,g{v},gs{v}},kids{k,g{v},gs{v}}}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, false, true))
+@@a
+[{"i":1,"n":"a","tags":["x"],"kid":{"k":"k1","g":{"v":"g1"},"gs":[{"v":"g2"},{"v":null}]},"kids":[{"k":"k2","g":null},{"k":null,"g":null}]}]
+[{"i":2,"n":null,"kid":null}]
+[{"i":3,"n":null,"tags":["y","z"],"kid":{"k":null,"g":null},"kids":[{"k":null,"g":{"v":null}}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q SO all_callB t::RT
+s::D.all()->graphFetch(#{s::D{i,n,tags,kid{k,g{v},gs{v}},kids{k,g{v},gs{v}}}}#)->serialize(#{s::D{i,n,tags,kid{k,g{v},gs{v}},kids{k,g{v},gs{v}}}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, true))
+@@a
+[{"i":1,"n":"a","tags":["x"],"kid":{"k":"k1","g":{"v":"g1"},"gs":[{"v":"g2"},{}]},"kids":[{"k":"k2"},{}]}]
+[{"i":2}]
+[{"i":3,"tags":["y","z"],"kid":{},"kids":[{"g":{}}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q SO all_callTB t::RT
+s::D.all()->graphFetch(#{s::D{i,n,tags,kid{k,g{v},gs{v}},kids{k,g{v},gs{v}}}}#)->serialize(#{s::D{i,n,tags,kid{k,g{v},gs{v}},kids{k,g{v},gs{v}}}}#, meta::pure::graphFetch::execution::alloyConfig(true, false, true, true))
+@@a
+[{"@type":"s::D","i":1,"n":"a","tags":["x"],"kid":{"@type":"s::K","k":"k1","g":{"@type":"s::G","v":"g1"},"gs":[{"@type":"s::G","v":"g2"},{"@type":"s::G"}]},"kids":[{"@type":"s::K","k":"k2"},{"@type":"s::K"}]}]
+[{"@type":"s::D","i":2}]
+[{"@type":"s::D","i":3,"tags":["y","z"],"kid":{"@type":"s::K"},"kids":[{"@type":"s::K","g":{"@type":"s::G"}}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q SO all_instN t::RT
+s::D.all()->graphFetch(#{s::D{i,n,tags,kid{k,g{v},gs{v}},kids{k,g{v},gs{v}}}}#)->serialize(#{s::D{i,n,tags,kid{k,g{v},gs{v}},kids{k,g{v},gs{v}}}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', includeType=false, includeEnumType=false, removePropertiesWithNullValues=true, removePropertiesWithEmptySets=false, fullyQualifiedTypePath=false))
+@@a
+[{"i":1,"n":"a","tags":["x"],"kid":{"k":"k1","g":{"v":"g1"},"gs":[{"v":"g2"},{}]},"kids":[{"k":"k2","gs":[]},{"gs":[]}]}]
+[{"i":2,"tags":[],"kids":[]}]
+[{"i":3,"tags":["y","z"],"kid":{"gs":[]},"kids":[{"g":{},"gs":[]}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q SO all_instE t::RT
+s::D.all()->graphFetch(#{s::D{i,n,tags,kid{k,g{v},gs{v}},kids{k,g{v},gs{v}}}}#)->serialize(#{s::D{i,n,tags,kid{k,g{v},gs{v}},kids{k,g{v},gs{v}}}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', includeType=false, includeEnumType=false, removePropertiesWithNullValues=false, removePropertiesWithEmptySets=true, fullyQualifiedTypePath=false))
+@@a
+[{"i":1,"n":"a","tags":["x"],"kid":{"k":"k1","g":{"v":"g1"},"gs":[{"v":"g2"},{"v":null}]},"kids":[{"k":"k2","g":null},{"k":null,"g":null}]}]
+[{"i":2,"n":null,"kid":null}]
+[{"i":3,"n":null,"tags":["y","z"],"kid":{"k":null,"g":null},"kids":[{"k":null,"g":{"v":null}}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q SO all_instB t::RT
+s::D.all()->graphFetch(#{s::D{i,n,tags,kid{k,g{v},gs{v}},kids{k,g{v},gs{v}}}}#)->serialize(#{s::D{i,n,tags,kid{k,g{v},gs{v}},kids{k,g{v},gs{v}}}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', removePropertiesWithNullValues=true, removePropertiesWithEmptySets=true))
+@@a
+[{"i":1,"n":"a","tags":["x"],"kid":{"k":"k1","g":{"v":"g1"},"gs":[{"v":"g2"},{}]},"kids":[{"k":"k2"},{}]}]
+[{"i":2}]
+[{"i":3,"tags":["y","z"],"kid":{},"kids":[{"g":{}}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q SO all_instTB t::RT
+s::D.all()->graphFetch(#{s::D{i,n,tags,kid{k,g{v},gs{v}},kids{k,g{v},gs{v}}}}#)->serialize(#{s::D{i,n,tags,kid{k,g{v},gs{v}},kids{k,g{v},gs{v}}}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', includeType=true, removePropertiesWithNullValues=true, removePropertiesWithEmptySets=true, fullyQualifiedTypePath=true))
+@@a
+[{"@type":"s::D","i":1,"n":"a","tags":["x"],"kid":{"@type":"s::K","k":"k1","g":{"@type":"s::G","v":"g1"},"gs":[{"@type":"s::G","v":"g2"},{"@type":"s::G"}]},"kids":[{"@type":"s::K","k":"k2"},{"@type":"s::K"}]}]
+[{"@type":"s::D","i":2}]
+[{"@type":"s::D","i":3,"tags":["y","z"],"kid":{"@type":"s::K"},"kids":[{"@type":"s::K","g":{"@type":"s::G"}}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q SO first_callN t::RT
+s::D.all()->graphFetch(#{s::D{n,i}}#)->serialize(#{s::D{n,i}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, false))
+@@a
+[{"i":2}]
+[{"i":3}]
+[{"n":"a","i":1}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q SO first_callE t::RT
+s::D.all()->graphFetch(#{s::D{n,i}}#)->serialize(#{s::D{n,i}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, false, true))
+@@a
+[{"n":"a","i":1}]
+[{"n":null,"i":2}]
+[{"n":null,"i":3}]
+@@q SO first_callB t::RT
+s::D.all()->graphFetch(#{s::D{n,i}}#)->serialize(#{s::D{n,i}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, true))
+@@a
+[{"i":2}]
+[{"i":3}]
+[{"n":"a","i":1}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q SO only_callN t::RT
+s::D.all()->graphFetch(#{s::D{n}}#)->serialize(#{s::D{n}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, false))
+@@a
+[{"n":"a"}]
+[{}]
+[{}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q SO only_callE t::RT
+s::D.all()->graphFetch(#{s::D{n}}#)->serialize(#{s::D{n}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, false, true))
+@@a
+[{"n":"a"}]
+[{"n":null}]
+[{"n":null}]
+@@q SO only_callB t::RT
+s::D.all()->graphFetch(#{s::D{n}}#)->serialize(#{s::D{n}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, true))
+@@a
+[{"n":"a"}]
+[{}]
+[{}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q SO list_callN t::RT
+s::D.all()->graphFetch(#{s::D{kids{k}}}#)->serialize(#{s::D{kids{k}}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, false))
+@@a
+[{"kids":[]}]
+[{"kids":[{"k":"k2"},{}]}]
+[{"kids":[{}]}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q SO list_callE t::RT
+s::D.all()->graphFetch(#{s::D{kids{k}}}#)->serialize(#{s::D{kids{k}}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, false, true))
+@@a
+[{"kids":[{"k":"k2"},{"k":null}]}]
+[{"kids":[{"k":null}]}]
+[{}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q SO list_callB t::RT
+s::D.all()->graphFetch(#{s::D{kids{k}}}#)->serialize(#{s::D{kids{k}}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, true))
+@@a
+[{"kids":[{"k":"k2"},{}]}]
+[{"kids":[{}]}]
+[{}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q SO tags_callN t::RT
+s::D.all()->graphFetch(#{s::D{tags}}#)->serialize(#{s::D{tags}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, false))
+@@a
+[{"tags":["x"]}]
+[{"tags":["y","z"]}]
+[{"tags":[]}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q SO tags_callE t::RT
+s::D.all()->graphFetch(#{s::D{tags}}#)->serialize(#{s::D{tags}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, false, true))
+@@a
+[{"tags":["x"]}]
+[{"tags":["y","z"]}]
+[{}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q SO tags_callB t::RT
+s::D.all()->graphFetch(#{s::D{tags}}#)->serialize(#{s::D{tags}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, true))
+@@a
+[{"tags":["x"]}]
+[{"tags":["y","z"]}]
+[{}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q SO deep_callN t::RT
+s::D.all()->graphFetch(#{s::D{kid{g{v}}}}#)->serialize(#{s::D{kid{g{v}}}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, false))
+@@a
+[{"kid":{"g":{"v":"g1"}}}]
+[{"kid":{}}]
+[{}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q SO deep_callE t::RT
+s::D.all()->graphFetch(#{s::D{kid{g{v}}}}#)->serialize(#{s::D{kid{g{v}}}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, false, true))
+@@a
+[{"kid":null}]
+[{"kid":{"g":null}}]
+[{"kid":{"g":{"v":"g1"}}}]
+@@q SO deep_callB t::RT
+s::D.all()->graphFetch(#{s::D{kid{g{v}}}}#)->serialize(#{s::D{kid{g{v}}}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, true))
+@@a
+[{"kid":{"g":{"v":"g1"}}}]
+[{"kid":{}}]
+[{}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@seed ST
+D|1|a|10
+D|2|null|null
+D|3|c|11
+K|100|1|k1|10
+K|101|1|null|null
+K|102|3|k3|11
+G|10|g
+G|11|null
+H|1|100|h1
+H|2|100|null
+@@model ST
+###Pure
+Class s::D { i: Integer[1]; n: String[0..1]; g: s::G[0..1]; kids: s::K[*]; }
+Class s::K { k: String[0..1]; g: s::G[0..1]; hs: s::H[*]; }
+Class s::G { v: String[0..1]; }
+Class s::H { w: String[0..1]; }
+###Relational
+Database t::DB ( Table D ( I INTEGER PRIMARY KEY, N VARCHAR(20), GID INTEGER ) Table K ( ID INTEGER PRIMARY KEY, D INTEGER, K VARCHAR(20), GID INTEGER ) Table G ( KID INTEGER PRIMARY KEY, V VARCHAR(20) ) Table H ( ID INTEGER PRIMARY KEY, K INTEGER, W VARCHAR(20) )
+  Join DK ( D.I = K.D ) Join DG ( D.GID = G.KID ) Join KG ( K.GID = G.KID ) Join KH ( K.ID = H.K ) )
+###Mapping
+Mapping t::M
+(
+  *s::D: Relational { ~mainTable [t::DB] D i: [t::DB] D.I, n: [t::DB] D.N, g: [t::DB] @DG, kids: [t::DB] @DK }
+  *s::K: Relational { ~mainTable [t::DB] K k: [t::DB] K.K, g: [t::DB] @KG, hs: [t::DB] @KH }
+  *s::G: Relational { ~mainTable [t::DB] G v: [t::DB] G.V }
+  *s::H: Relational { ~mainTable [t::DB] H w: [t::DB] H.W }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q ST all_plain t::RT
+s::D.all()->graphFetch(#{s::D{i,n,g{v},kids{k,g{v},hs{w}}}}#)->serialize(#{s::D{i,n,g{v},kids{k,g{v},hs{w}}}}#)
+@@a
+[{"i":1,"n":"a","g":{"v":"g"},"kids":[{"k":"k1","g":{"v":"g"},"hs":[{"w":"h1"},{"w":null}]},{"k":null,"g":null,"hs":[]}]}]
+[{"i":2,"n":null,"g":null,"kids":[]}]
+[{"i":3,"n":"c","g":{"v":null},"kids":[{"k":"k3","g":{"v":null},"hs":[]}]}]
+@@q ST all_callN t::RT
+s::D.all()->graphFetch(#{s::D{i,n,g{v},kids{k,g{v},hs{w}}}}#)->serialize(#{s::D{i,n,g{v},kids{k,g{v},hs{w}}}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, false))
+@@a
+[{"i":1,"n":"a","g":{"v":"g"},"kids":[{"k":"k1","g":{"v":"g"},"hs":[{"w":"h1"},{}]},{"hs":[]}]}]
+[{"i":2,"kids":[]}]
+[{"i":3,"n":"c","g":{},"kids":[{"k":"k3","g":{},"hs":[]}]}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q ST all_callE t::RT
+s::D.all()->graphFetch(#{s::D{i,n,g{v},kids{k,g{v},hs{w}}}}#)->serialize(#{s::D{i,n,g{v},kids{k,g{v},hs{w}}}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, false, true))
+@@a
+[{"i":1,"n":"a","g":{"v":"g"},"kids":[{"k":"k1","g":{"v":"g"},"hs":[{"w":"h1"},{"w":null}]},{"k":null,"g":null}]}]
+[{"i":2,"n":null,"g":null}]
+[{"i":3,"n":"c","g":{"v":null},"kids":[{"k":"k3","g":{"v":null}}]}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q ST all_callB t::RT
+s::D.all()->graphFetch(#{s::D{i,n,g{v},kids{k,g{v},hs{w}}}}#)->serialize(#{s::D{i,n,g{v},kids{k,g{v},hs{w}}}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, true))
+@@a
+[{"i":1,"n":"a","g":{"v":"g"},"kids":[{"k":"k1","g":{"v":"g"},"hs":[{"w":"h1"},{}]},{}]}]
+[{"i":2}]
+[{"i":3,"n":"c","g":{},"kids":[{"k":"k3","g":{}}]}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q ST all_callTB t::RT
+s::D.all()->graphFetch(#{s::D{i,n,g{v},kids{k,g{v},hs{w}}}}#)->serialize(#{s::D{i,n,g{v},kids{k,g{v},hs{w}}}}#, meta::pure::graphFetch::execution::alloyConfig(true, false, true, true))
+@@a
+[{"@type":"s::D","i":1,"n":"a","g":{"@type":"s::G","v":"g"},"kids":[{"@type":"s::K","k":"k1","g":{"@type":"s::G","v":"g"},"hs":[{"@type":"s::H","w":"h1"},{"@type":"s::H"}]},{"@type":"s::K"}]}]
+[{"@type":"s::D","i":2}]
+[{"@type":"s::D","i":3,"n":"c","g":{"@type":"s::G"},"kids":[{"@type":"s::K","k":"k3","g":{"@type":"s::G"}}]}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q ST all_instN t::RT
+s::D.all()->graphFetch(#{s::D{i,n,g{v},kids{k,g{v},hs{w}}}}#)->serialize(#{s::D{i,n,g{v},kids{k,g{v},hs{w}}}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', includeType=false, includeEnumType=false, removePropertiesWithNullValues=true, removePropertiesWithEmptySets=false, fullyQualifiedTypePath=false))
+@@a
+[{"i":1,"n":"a","g":{"v":"g"},"kids":[{"k":"k1","g":{"v":"g"},"hs":[{"w":"h1"},{}]},{"hs":[]}]}]
+[{"i":2,"kids":[]}]
+[{"i":3,"n":"c","g":{},"kids":[{"k":"k3","g":{},"hs":[]}]}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q ST all_instE t::RT
+s::D.all()->graphFetch(#{s::D{i,n,g{v},kids{k,g{v},hs{w}}}}#)->serialize(#{s::D{i,n,g{v},kids{k,g{v},hs{w}}}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', includeType=false, includeEnumType=false, removePropertiesWithNullValues=false, removePropertiesWithEmptySets=true, fullyQualifiedTypePath=false))
+@@a
+[{"i":1,"n":"a","g":{"v":"g"},"kids":[{"k":"k1","g":{"v":"g"},"hs":[{"w":"h1"},{"w":null}]},{"k":null,"g":null}]}]
+[{"i":2,"n":null,"g":null}]
+[{"i":3,"n":"c","g":{"v":null},"kids":[{"k":"k3","g":{"v":null}}]}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q ST all_instB t::RT
+s::D.all()->graphFetch(#{s::D{i,n,g{v},kids{k,g{v},hs{w}}}}#)->serialize(#{s::D{i,n,g{v},kids{k,g{v},hs{w}}}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', removePropertiesWithNullValues=true, removePropertiesWithEmptySets=true))
+@@a
+[{"i":1,"n":"a","g":{"v":"g"},"kids":[{"k":"k1","g":{"v":"g"},"hs":[{"w":"h1"},{}]},{}]}]
+[{"i":2}]
+[{"i":3,"n":"c","g":{},"kids":[{"k":"k3","g":{}}]}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q ST all_instTB t::RT
+s::D.all()->graphFetch(#{s::D{i,n,g{v},kids{k,g{v},hs{w}}}}#)->serialize(#{s::D{i,n,g{v},kids{k,g{v},hs{w}}}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', includeType=true, removePropertiesWithNullValues=true, removePropertiesWithEmptySets=true, fullyQualifiedTypePath=true))
+@@a
+[{"@type":"s::D","i":1,"n":"a","g":{"@type":"s::G","v":"g"},"kids":[{"@type":"s::K","k":"k1","g":{"@type":"s::G","v":"g"},"hs":[{"@type":"s::H","w":"h1"},{"@type":"s::H"}]},{"@type":"s::K"}]}]
+[{"@type":"s::D","i":2}]
+[{"@type":"s::D","i":3,"n":"c","g":{"@type":"s::G"},"kids":[{"@type":"s::K","k":"k3","g":{"@type":"s::G"}}]}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q ST first_callN t::RT
+s::D.all()->graphFetch(#{s::D{n,i}}#)->serialize(#{s::D{n,i}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, false))
+@@a
+[{"i":2}]
+[{"n":"a","i":1}]
+[{"n":"c","i":3}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q ST first_callE t::RT
+s::D.all()->graphFetch(#{s::D{n,i}}#)->serialize(#{s::D{n,i}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, false, true))
+@@a
+[{"n":"a","i":1}]
+[{"n":"c","i":3}]
+[{"n":null,"i":2}]
+@@q ST first_callB t::RT
+s::D.all()->graphFetch(#{s::D{n,i}}#)->serialize(#{s::D{n,i}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, true))
+@@a
+[{"i":2}]
+[{"n":"a","i":1}]
+[{"n":"c","i":3}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q ST only_callN t::RT
+s::D.all()->graphFetch(#{s::D{n}}#)->serialize(#{s::D{n}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, false))
+@@a
+[{"n":"a"}]
+[{"n":"c"}]
+[{}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q ST only_callE t::RT
+s::D.all()->graphFetch(#{s::D{n}}#)->serialize(#{s::D{n}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, false, true))
+@@a
+[{"n":"a"}]
+[{"n":"c"}]
+[{"n":null}]
+@@q ST only_callB t::RT
+s::D.all()->graphFetch(#{s::D{n}}#)->serialize(#{s::D{n}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, true))
+@@a
+[{"n":"a"}]
+[{"n":"c"}]
+[{}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q ST list_callN t::RT
+s::D.all()->graphFetch(#{s::D{kids{k}}}#)->serialize(#{s::D{kids{k}}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, false))
+@@a
+[{"kids":[]}]
+[{"kids":[{"k":"k1"},{}]}]
+[{"kids":[{"k":"k3"}]}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q ST list_callE t::RT
+s::D.all()->graphFetch(#{s::D{kids{k}}}#)->serialize(#{s::D{kids{k}}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, false, true))
+@@a
+[{"kids":[{"k":"k1"},{"k":null}]}]
+[{"kids":[{"k":"k3"}]}]
+[{}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q ST list_callB t::RT
+s::D.all()->graphFetch(#{s::D{kids{k}}}#)->serialize(#{s::D{kids{k}}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, true))
+@@a
+[{"kids":[{"k":"k1"},{}]}]
+[{"kids":[{"k":"k3"}]}]
+[{}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q ST deep_callN t::RT
+s::D.all()->graphFetch(#{s::D{g{v}}}#)->serialize(#{s::D{g{v}}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, false))
+@@a
+[{"g":{"v":"g"}}]
+[{"g":{}}]
+[{}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q ST deep_callE t::RT
+s::D.all()->graphFetch(#{s::D{g{v}}}#)->serialize(#{s::D{g{v}}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, false, true))
+@@a
+[{"g":null}]
+[{"g":{"v":"g"}}]
+[{"g":{"v":null}}]
+@@q ST deep_callB t::RT
+s::D.all()->graphFetch(#{s::D{g{v}}}#)->serialize(#{s::D{g{v}}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, true, true))
+@@a
+[{"g":{"v":"g"}}]
+[{"g":{}}]
+[{}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@model SD
+###Pure
+Class s::_E { i: Integer[1]; ats: DateTime[*]; at: DateTime[0..1]; day: StrictDate[0..1]; }
+Class s::E { i: Integer[1]; ats: DateTime[*]; at: DateTime[0..1]; day: StrictDate[0..1]; }
+###Mapping
+Mapping t::M
+(
+  *s::E: Pure { ~src s::_E i: $src.i, ats: $src.ats->map(t| $t->adjust(2, DurationUnit.HOURS))->cast(@DateTime), at: $src.at, day: $src.day }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::Zone { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::_E; url: 'data:application/json,{"i":2,"ats":["2018-03-12T13:20:21.000Z","2019-05-30T04:29:01.234"],"day":"2018-03-12"}'; } }# ] ]; }
+Runtime t::Nanos { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::_E; url: 'data:application/json,{"i":2,"ats":["2018-03-12T13:20:21.123456789Z","2019-05-30T04:29:01.234"],"day":"2018-03-12"}'; } }# ] ]; }
+Runtime t::Offset { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::_E; url: 'data:application/json,{"i":2,"ats":["2018-03-12T09:20:21.000%2B1200","2019-05-31T23:29:01.234%2D0500"],"day":"2018-03-12"}'; } }# ] ]; }
+Runtime t::NoSub { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::_E; url: 'data:application/json,{"i":2,"ats":["2018-03-12T13:20:21Z","2019-05-30T04:29:01"],"day":"2018-03-12"}'; } }# ] ]; }
+Runtime t::Part { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::_E; url: 'data:application/json,{"i":2,"ats":["2018-03-12T13:20:21.1Z","2019-05-30T04:29:01.12"],"day":"2018-03-12"}'; } }# ] ]; }
+Runtime t::NoSec { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::_E; url: 'data:application/json,{"i":2,"ats":["2018-03-12T13:20","2019-05-30T04:29"],"day":"2018-03-12"}'; } }# ] ]; }
+Runtime t::NoMin { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::_E; url: 'data:application/json,{"i":2,"ats":["2018-03-12T13","2019-05-30T04"],"day":"2018-03-12"}'; } }# ] ]; }
+@@q SD plainZone t::Zone
+s::E.all()->graphFetch(#{s::E{i,ats,at,day}}#)->serialize(#{s::E{i,ats,at,day}}#)
+@@a
+[{"i":2,"ats":["2018-03-12T15:20:21.000000000","2019-05-30T06:29:01.234000000"],"at":null,"day":"2018-03-12"}]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@q SD instZone t::Zone
+s::E.all()->graphFetch(#{s::E{i,ats,at,day}}#)->serialize(#{s::E{i,ats,at,day}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', includeType=false, includeEnumType=false, removePropertiesWithNullValues=true, removePropertiesWithEmptySets=false, fullyQualifiedTypePath=false, dateTimeFormat='yyyy-MM-dd"T"HH:mm:ss.SSSZ'))
+@@a
+[{"i":2,"ats":["2018-03-12T15:20:21.000+0000","2019-05-30T06:29:01.234+0000"],"day":"2018-03-12"}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q SD plainNanos t::Nanos
+s::E.all()->graphFetch(#{s::E{i,ats,at,day}}#)->serialize(#{s::E{i,ats,at,day}}#)
+@@a
+!! DataError: the date '<computed>' has more fraction digits than DuckDB keeps (6): refused, never cut (S181)
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@on sqlite
+!! DataError: the date '<computed>' has more fraction digits than SQLite keeps (6): refused, never cut (S181)
+@@q SD instNanos t::Nanos
+s::E.all()->graphFetch(#{s::E{i,ats,at,day}}#)->serialize(#{s::E{i,ats,at,day}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', includeType=false, includeEnumType=false, removePropertiesWithNullValues=true, removePropertiesWithEmptySets=false, fullyQualifiedTypePath=false, dateTimeFormat='yyyy-MM-dd"T"HH:mm:ss.SSSSSSSSSZ'))
+@@a
+!! DataError: the date '<computed>' has more fraction digits than DuckDB keeps (6): refused, never cut (S181)
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@on sqlite
+!! DataError: the date '<computed>' has more fraction digits than SQLite keeps (6): refused, never cut (S181)
+@@q SD plainOffset t::Offset
+s::E.all()->graphFetch(#{s::E{i,ats,at,day}}#)->serialize(#{s::E{i,ats,at,day}}#)
+@@a
+!! DataError: the statement reading the data: payload was refused: Conversion Error: invalid timestamp field format: "2018-03-12T09:20:21.000%2B1200", expected format is (YYYY-MM-DD HH:MM[:SS[.US]][±HH[:MM[:SS]]| ZONE])
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@on sqlite
+[{"i":2,"ats":["2018-03-12T11:20:21.000000000","2019-06-01T01:29:01.000234000"],"at":null,"day":"2018-03-12"}]
+@@wrong the reader drops the value's offset, and reads three digits after the second as millionths
+@@q SD instOffset t::Offset
+s::E.all()->graphFetch(#{s::E{i,ats,at,day}}#)->serialize(#{s::E{i,ats,at,day}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', includeType=false, includeEnumType=false, removePropertiesWithNullValues=true, removePropertiesWithEmptySets=false, fullyQualifiedTypePath=false, dateTimeFormat='yyyy-MM-dd"T"HH:mm:ss.SSSZ'))
+@@a
+!! DataError: the statement reading the data: payload was refused: Conversion Error: invalid timestamp field format: "2018-03-12T09:20:21.000%2B1200", expected format is (YYYY-MM-DD HH:MM[:SS[.US]][±HH[:MM[:SS]]| ZONE])
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@on sqlite
+[{"i":2,"ats":["2018-03-12T11:20:21.000+0000","2019-06-01T01:29:01.000+0000"],"day":"2018-03-12"}]
+@@wrong the reader drops the value's offset, and reads three digits after the second as millionths
+@@q SD plainNoSub t::NoSub
+s::E.all()->graphFetch(#{s::E{i,ats,at,day}}#)->serialize(#{s::E{i,ats,at,day}}#)
+@@a
+[{"i":2,"ats":["2018-03-12T15:20:21.000000000","2019-05-30T06:29:01.000000000"],"at":null,"day":"2018-03-12"}]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@q SD instNoSub t::NoSub
+s::E.all()->graphFetch(#{s::E{i,ats,at,day}}#)->serialize(#{s::E{i,ats,at,day}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', includeType=false, includeEnumType=false, removePropertiesWithNullValues=true, removePropertiesWithEmptySets=false, fullyQualifiedTypePath=false, dateTimeFormat='yyyy-MM-dd"T"HH:mm:ss.SSSSSSSSSZ'))
+@@a
+[{"i":2,"ats":["2018-03-12T15:20:21.000000000+0000","2019-05-30T06:29:01.000000000+0000"],"day":"2018-03-12"}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q SD plainPart t::Part
+s::E.all()->graphFetch(#{s::E{i,ats,at,day}}#)->serialize(#{s::E{i,ats,at,day}}#)
+@@a
+[{"i":2,"ats":["2018-03-12T15:20:21.100000000","2019-05-30T06:29:01.120000000"],"at":null,"day":"2018-03-12"}]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@on sqlite
+[{"i":2,"ats":["2018-03-12T15:20:21.000001000","2019-05-30T06:29:01.120000000"],"at":null,"day":"2018-03-12"}]
+@@wrong the reader takes one digit after the second for a millionth
+@@q SD instPart t::Part
+s::E.all()->graphFetch(#{s::E{i,ats,at,day}}#)->serialize(#{s::E{i,ats,at,day}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', includeType=false, includeEnumType=false, removePropertiesWithNullValues=true, removePropertiesWithEmptySets=false, fullyQualifiedTypePath=false, dateTimeFormat='yyyy-MM-dd"T"HH:mm:ss.SSSSSSSSSZ'))
+@@a
+[{"i":2,"ats":["2018-03-12T15:20:21.100000000+0000","2019-05-30T06:29:01.120000000+0000"],"day":"2018-03-12"}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@on sqlite
+[{"i":2,"ats":["2018-03-12T15:20:21.000001000+0000","2019-05-30T06:29:01.120000000+0000"],"day":"2018-03-12"}]
+@@wrong the reader takes one digit after the second for a millionth
+@@q SD plainNoSec t::NoSec
+s::E.all()->graphFetch(#{s::E{i,ats,at,day}}#)->serialize(#{s::E{i,ats,at,day}}#)
+@@a
+[{"i":2,"ats":["2018-03-12T15:20:00.000000000","2019-05-30T06:29:00.000000000"],"at":null,"day":"2018-03-12"}]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@q SD instNoSec t::NoSec
+s::E.all()->graphFetch(#{s::E{i,ats,at,day}}#)->serialize(#{s::E{i,ats,at,day}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', includeType=false, includeEnumType=false, removePropertiesWithNullValues=true, removePropertiesWithEmptySets=false, fullyQualifiedTypePath=false, dateTimeFormat='yyyy-MM-dd"T"HH:mm:ss.SSSSSSSSSZ'))
+@@a
+[{"i":2,"ats":["2018-03-12T15:20:00.000000000+0000","2019-05-30T06:29:00.000000000+0000"],"day":"2018-03-12"}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q SD plainNoMin t::NoMin
+s::E.all()->graphFetch(#{s::E{i,ats,at,day}}#)->serialize(#{s::E{i,ats,at,day}}#)
+@@a
+!! DataError: the statement reading the data: payload was refused: Conversion Error: invalid timestamp field format: "2018-03-12T13", expected format is (YYYY-MM-DD HH:MM[:SS[.US]][±HH[:MM[:SS]]| ZONE])
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@on sqlite
+!! DataError: a date past the years 0000-9999 has no SQLite value
+@@q SD instNoMin t::NoMin
+s::E.all()->graphFetch(#{s::E{i,ats,at,day}}#)->serialize(#{s::E{i,ats,at,day}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', includeType=false, includeEnumType=false, removePropertiesWithNullValues=true, removePropertiesWithEmptySets=false, fullyQualifiedTypePath=false, dateTimeFormat='yyyy-MM-dd"T"HH:mm:ss.SSSSSSSSSZ'))
+@@a
+!! DataError: the statement reading the data: payload was refused: Conversion Error: invalid timestamp field format: "2018-03-12T13", expected format is (YYYY-MM-DD HH:MM[:SS[.US]][±HH[:MM[:SS]]| ZONE])
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@on sqlite
+!! DataError: a date past the years 0000-9999 has no SQLite value
+@@q SD callZone t::Zone
+s::E.all()->graphFetch(#{s::E{i,ats,at,day}}#)->serialize(#{s::E{i,ats,at,day}}#, meta::pure::graphFetch::execution::alloyConfig(false, false, 'yyyy-MM-dd"T"HH:mm:ss.SSSZ', true, false, '@type', false, false))
+@@a
+[{"i":2,"ats":["2018-03-12T15:20:21.000+0000","2019-05-30T06:29:01.234+0000"],"day":"2018-03-12"}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q SD instKeepZone t::Zone
+s::E.all()->graphFetch(#{s::E{i,ats,at,day}}#)->serialize(#{s::E{i,ats,at,day}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', dateTimeFormat='yyyy-MM-dd"T"HH:mm:ss.SSSZ'))
+@@a
+[{"i":2,"ats":["2018-03-12T15:20:21.000+0000","2019-05-30T06:29:01.234+0000"],"at":null,"day":"2018-03-12"}]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@seed SDT
+E|1|2018-03-12 13:20:21.5
+E|2|null
+@@model SDT
+###Pure
+Class s::E { i: Integer[1]; at: DateTime[0..1]; }
+###Relational
+Database t::DB ( Table E ( I INTEGER PRIMARY KEY, AT TIMESTAMP ) )
+###Mapping
+Mapping t::M
+(
+  *s::E: Relational { ~mainTable [t::DB] E i: [t::DB] E.I, at: [t::DB] E.AT }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
+@@q SDT plain t::RT
+s::E.all()->graphFetch(#{s::E{i,at}}#)->serialize(#{s::E{i,at}}#)
+@@a
+[{"i":1,"at":"2018-03-12T13:20:21.500000000"}]
+[{"i":2,"at":null}]
+@@q SDT instMs t::RT
+s::E.all()->graphFetch(#{s::E{i,at}}#)->serialize(#{s::E{i,at}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', includeType=false, includeEnumType=false, removePropertiesWithNullValues=true, removePropertiesWithEmptySets=false, fullyQualifiedTypePath=false, dateTimeFormat='yyyy-MM-dd"T"HH:mm:ss.SSSZ'))
+@@a
+[{"i":1,"at":"2018-03-12T13:20:21.500+0000"}]
+[{"i":2}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q SDT instNs t::RT
+s::E.all()->graphFetch(#{s::E{i,at}}#)->serialize(#{s::E{i,at}}#, ^meta::pure::graphFetch::execution::AlloySerializationConfig(typeKeyName='@type', includeType=false, includeEnumType=false, removePropertiesWithNullValues=true, removePropertiesWithEmptySets=false, fullyQualifiedTypePath=false, dateTimeFormat='yyyy-MM-dd"T"HH:mm:ss.SSSSSSSSSZ'))
+@@a
+[{"i":1,"at":"2018-03-12T13:20:21.500000000+0000"}]
+[{"i":2}]
+@@on h2
+!! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()

@@ -50,12 +50,8 @@ final class SnapshotEnvelope {
     // JsonBuilder cardinality rule is the edge's; printed in Java there since census C12c, 2026-12-03,
     // compat.PrintedSides.oneBare)
 
-    /** An object of {@code g}'s from its {@code pairs}, a key and its value each. Under a remove option it is
-     * one json_object per pair, json_merge_patch-folded — RFC 7386
-     * merge REMOVES null-valued keys (removePropertiesWithNullValues);
-     * removeEmptySets maps an empty list to NULL first so the merge
-     * drops it too: a child's '[]' aggregate, or a leaf the class
-     * declares a list. */
+    /** An object of {@code g}'s from its {@code pairs}, a key and its value each. Under a remove option it is a JSON
+     * merge patch (RFC 7386), which adds each key of a value in the order given and takes a key of none out. */
     static SqlExpr object(com.legend.compiler.spec.typed.TypedSerializeGraph g, java.util.List<SqlExpr> pairs) {
         if (!g.removeNullKeys() && !g.removeEmptySets()) {
             return new SqlExpr.JsonObject(pairs);
@@ -66,25 +62,31 @@ final class SnapshotEnvelope {
                     .forEach(l -> lists.add(l.name()));
             g.nested().stream().filter(c -> c.node().arrayWrap()).forEach(c -> lists.add(c.property()));
         }
-        java.util.List<SqlExpr> pieces =
-                new java.util.ArrayList<>(pairs.size() / 2);
+        java.util.List<SqlExpr> pieces = new java.util.ArrayList<>(pairs.size() / 2 + 1);
+        // a patch cannot add a key of no value: where those stay, the object is whole and only its lists are patched
+        pieces.add(new SqlExpr.JsonObject(g.removeNullKeys() ? java.util.List.of() : pairs));
         for (int i = 0; i < pairs.size(); i += 2) {
             SqlExpr k = pairs.get(i);
             SqlExpr v = pairs.get(i + 1);
-            if (k instanceof SqlExpr.StringLit sl && lists.contains(sl.value())) {
-                v = new SqlExpr.Case(java.util.List.of(
-                        new SqlExpr.Case.When(
-                                SqlExpr.Call.of(com.legend.sql.SqlFn.EQUAL,
-                                        new SqlExpr.Cast(v, com.legend.sql
-                                                .SqlType.Scalar.VARCHAR, SqlExpr.Reason.CARRIER),
-                                        new SqlExpr.StringLit("[]")),
-                                new SqlExpr.NullLit())), v, SqlExpr.Reason.CARRIER);
+            boolean list = k instanceof SqlExpr.StringLit sl && lists.contains(sl.value());
+            if (g.removeNullKeys()) {
+                pieces.add(new SqlExpr.JsonObject(
+                        java.util.List.of(k, list ? whereOfNothing(v, new SqlExpr.NullLit(), v) : v)));
+            } else if (list) {
+                pieces.add(whereOfNothing(v, new SqlExpr.JsonObject(java.util.List.of(k, new SqlExpr.NullLit())),
+                        new SqlExpr.JsonObject(java.util.List.of())));
             }
-            pieces.add(new SqlExpr.JsonObject(java.util.List.of(k, v)));
         }
-        return pieces.size() == 1 ? pieces.get(0)
-                : new SqlExpr.Call(com.legend.sql.SqlFn.JSON_MERGE_PATCH,
-                        pieces);
+        return pieces.size() == 1 ? pieces.get(0) : new SqlExpr.Call(com.legend.sql.SqlFn.JSON_MERGE_PATCH, pieces);
+    }
+
+    /** {@code then} where {@code list} holds no item, {@code otherwise} where it holds one. */
+    private static SqlExpr whereOfNothing(SqlExpr list, SqlExpr then, SqlExpr otherwise) {
+        return new SqlExpr.Case(java.util.List.of(new SqlExpr.Case.When(
+                SqlExpr.Call.of(com.legend.sql.SqlFn.EQUAL,
+                        new SqlExpr.Cast(list, com.legend.sql.SqlType.Scalar.VARCHAR, SqlExpr.Reason.CARRIER),
+                        new SqlExpr.StringLit("[]")),
+                then)), otherwise, SqlExpr.Reason.CARRIER);
     }
 
     /** The ASOR objectReference wrap (Lowerer.serializeGraph): the

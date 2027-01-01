@@ -2784,3 +2784,73 @@ reviews-791: TU5/f_2	refused	NotImplementedException: a query over a class mappe
 reviews-791: TU7/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
 reviews-791: TU8/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
 reviews-791: TStar/f	refused	MappingResolutionException: class 'ask::L' set 'ask_L' is not mapped in mapping 'ask::M' (M2M explosion 'i*' i
+serializer-options: SO/all_plain on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+serializer-options: SO/all_callN on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+serializer-options: SO/all_callE on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+serializer-options: SO/all_callB on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+serializer-options: SO/all_callTB on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+serializer-options: SO/all_instN on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+serializer-options: SO/all_instE on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+serializer-options: SO/all_instB on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+serializer-options: SO/all_instTB on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+serializer-options: SO/first_callN on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SO/first_callB on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SO/only_callN on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SO/only_callB on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SO/list_callN on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SO/list_callE on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SO/list_callB on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SO/tags_callN on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SO/tags_callE on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SO/tags_callB on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SO/deep_callN on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SO/deep_callB on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: ST/all_callN on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: ST/all_callE on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: ST/all_callB on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: ST/all_callTB on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: ST/all_instN on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: ST/all_instE on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: ST/all_instB on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: ST/all_instTB on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: ST/first_callN on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: ST/first_callB on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: ST/only_callN on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: ST/only_callB on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: ST/list_callN on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: ST/list_callE on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: ST/list_callB on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: ST/deep_callN on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: ST/deep_callB on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SD/plainZone on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+serializer-options: SD/instZone on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SD/plainNanos	fails inside	DataError: the date '<computed>' has more fraction digits than DuckDB keeps (6): refused, never cut (S181)
+serializer-options: SD/plainNanos on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+serializer-options: SD/plainNanos on sqlite	fails inside	DataError: the date '<computed>' has more fraction digits than SQLite keeps (6): refused, never cut (S181)
+serializer-options: SD/instNanos	fails inside	DataError: the date '<computed>' has more fraction digits than DuckDB keeps (6): refused, never cut (S181)
+serializer-options: SD/instNanos on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SD/instNanos on sqlite	fails inside	DataError: the date '<computed>' has more fraction digits than SQLite keeps (6): refused, never cut (S181)
+serializer-options: SD/plainOffset	fails inside	DataError: the statement reading the data: payload was refused: Conversion Error: invalid timestamp field form
+serializer-options: SD/plainOffset on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+serializer-options: SD/plainOffset on sqlite	wrong	the reader drops the value's offset, and reads three digits after the second as millionths
+serializer-options: SD/instOffset	fails inside	DataError: the statement reading the data: payload was refused: Conversion Error: invalid timestamp field form
+serializer-options: SD/instOffset on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SD/instOffset on sqlite	wrong	the reader drops the value's offset, and reads three digits after the second as millionths
+serializer-options: SD/plainNoSub on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+serializer-options: SD/instNoSub on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SD/plainPart on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+serializer-options: SD/plainPart on sqlite	wrong	the reader takes one digit after the second for a millionth
+serializer-options: SD/instPart on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SD/instPart on sqlite	wrong	the reader takes one digit after the second for a millionth
+serializer-options: SD/plainNoSec on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+serializer-options: SD/instNoSec on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SD/plainNoMin	fails inside	DataError: the statement reading the data: payload was refused: Conversion Error: invalid timestamp field form
+serializer-options: SD/plainNoMin on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+serializer-options: SD/plainNoMin on sqlite	fails inside	DataError: a date past the years 0000-9999 has no SQLite value
+serializer-options: SD/instNoMin	fails inside	DataError: the statement reading the data: payload was refused: Conversion Error: invalid timestamp field form
+serializer-options: SD/instNoMin on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SD/instNoMin on sqlite	fails inside	DataError: a date past the years 0000-9999 has no SQLite value
+serializer-options: SD/callZone on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SD/instKeepZone on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+serializer-options: SDT/instMs on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SDT/instNs on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()

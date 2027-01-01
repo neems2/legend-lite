@@ -2179,6 +2179,9 @@ public class MongoDb extends AnsiSqlRenderer {
 
     /** A merge patch: the patch's fields over the object's, a null-valued field dropped. */
     private static SqlWriter mergePatch(SqlWriter writer, List<SqlExpr> a) {
+        if (a.size() != 2) {
+            throw new DialectCapability("a JSON merge of more than one patch reached MongoDb, which merges one");
+        }
         return writer.append("{\"$arrayToObject\": {\"$filter\": {\"input\": {\"$objectToArray\": {\"$mergeObjects\":"
                 + " [").expr(a.get(0), 0).append(", ").expr(a.get(1), 0).append("]}}, \"cond\": {\"$ne\":"
                 + " [\"$$this.v\", null]}}}}");
