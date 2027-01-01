@@ -29,6 +29,11 @@ final class PlanWriter {
     private final SqlSource[] rows;
     /** Whether a read's columns may be absent, a join having kept the rows of its other side that matched none. */
     private final boolean[] padded;
+    /** Whether a read is a side joined under no prefix: its select gives it by its star, and a column of it is read
+     *  with the conditions that stand on the rows then ({@link #matched}). */
+    private final boolean[] starred;
+    /** The conditions on the rows of each select being written, not yet its where: the last is the innermost's. */
+    private final List<List<SqlExpr>> standing = new ArrayList<>(1);
     /** Each column the statement has under a name of its own by now: one a step made, or one of a side of several
      *  tables once that side is a table of its own. A table's column not in here is read of {@link #rows}. */
     private final SqlExpr[] placed;
@@ -37,6 +42,9 @@ final class PlanWriter {
     private final SqlExpr[] own;
     private final SqlSource[] ownOf;
     private final boolean[] ownAbsent;
+    /** Whether what a column carries is settled: a list or an order read it of the rows as they were then, and a
+     *  condition after that leaves it so. */
+    private final boolean[] settled;
     /** The rows outside this plan's own that its values may read, where it stands inside a value: nearest first. */
     private final List<ColumnResolver> outside;
     /** The key of each step that puts rows in the order of a value, written where its step stands among the others:
@@ -52,11 +60,13 @@ final class PlanWriter {
         this.outside = lowerer.outside();
         this.rows = new SqlSource[plan.reads()];
         this.padded = new boolean[plan.reads()];
+        this.starred = new boolean[plan.reads()];
         this.apart = new Plan.Listing[plan.reads()];
         this.placed = new SqlExpr[plan.columns()];
         this.own = new SqlExpr[plan.columns()];
         this.ownOf = new SqlSource[plan.columns()];
         this.ownAbsent = new boolean[plan.columns()];
+        this.settled = new boolean[plan.columns()];
     }
 
     /** {@code plan} as a select giving the columns of {@code asked}, the query's own type. */
@@ -120,6 +130,7 @@ final class PlanWriter {
     private SqlSelect rowsOf(List<Plan.Step> steps) {
         SqlSelect select = null;
         List<SqlExpr> held = new ArrayList<>();
+        standing.add(held);
         Plan.Step last = null;
         for (Plan.Step step : steps) {
             switch (step) {
@@ -141,6 +152,9 @@ final class PlanWriter {
                     rows[r.number] = select.from();
                 }
                 case Plan.Filter f -> {
+                    for (int id : f.listed) {
+                        settle(id);
+                    }
                     if (f.under != null) {
                         select = kept(java.util.Objects.requireNonNull(select), held, f.condition, f.under);
                     } else if (f.mapping) {
@@ -178,7 +192,11 @@ final class PlanWriter {
                 }
                 // a select's last parts are written once its columns are listed
                 case Plan.Distinct d -> { }
-                case Plan.Order o -> { }
+                case Plan.Order o -> {
+                    for (int read : o.reads) {
+                        settle(read);
+                    }
+                }
                 case Plan.OrderBy by -> keys.add(lowerer.scalar(by.key.body, reader(by.key)));
                 case Plan.Cut c -> { }
             }
@@ -369,7 +387,14 @@ final class PlanWriter {
             rows[first] = leftRows;
         }
         int side = ((Plan.Source) j.side.get(0)).number();
-        SqlSelect sideRows = rowsOf(j.side);
+        // a side that is the rows of a plan of its own is that plan's select, a table of its own as it stands
+        SqlSelect sideRows;
+        if (j.side.size() == 1 && j.side.get(0) instanceof Plan.Rows made) {
+            sideRows = write(lowerer, made.plan);
+        } else {
+            sideRows = rowsOf(j.side);
+            standing.remove(standing.size() - 1);
+        }
         Plan.Whole whole = j.whole;
         if (whole != null) {
             sideRows = sideRows.withProjections(wholeRow(rows[side].alias(), whole));
@@ -387,6 +412,7 @@ final class PlanWriter {
                 place(whole, rightRows, true);
             } else {
                 padded[side] = true;
+                starred[side] = j.prefix.isEmpty();
             }
         }
         return SqlSelect.starOf(new SqlSource.Join(leftRows, rightRows, kind, on));
@@ -450,7 +476,9 @@ final class PlanWriter {
         List<OutputCol> asked = carried(listing.type);
         List<SqlSelect.Projection> columns = new ArrayList<>(answer.length - whole + 1);
         if (whole > 0 && select.projections().isEmpty()) {
-            columns.add(new SqlSelect.Projection(new SqlExpr.Star(rows[0].alias()), null, null));
+            // every table's whole row, where they are joined under no prefix, is the star of no one table
+            columns.add(new SqlSelect.Projection(new SqlExpr.Star(listing.every ? null : rows[0].alias()), null,
+                    null));
         } else if (whole > 0) {
             // rows whose select lists their columns keep that list
             if (select.projections().size() != whole) {
@@ -562,13 +590,37 @@ final class PlanWriter {
             throw new IllegalStateException("a plan's column " + plan.nameOf(id) + " read before its table is");
         }
         SqlExpr had = own[id];
-        if (had != null && ownOf[id] == from && ownAbsent[id] == padded[read]) {
+        boolean absent = settled[id] && had != null && ownOf[id] == from ? ownAbsent[id]
+                : padded[read] && !(starred[read] && matched(from));
+        if (had != null && ownOf[id] == from && ownAbsent[id] == absent) {
             return had;
         }
         SqlExpr.Column column = SqlExpr.Column.of(from.alias(), named(from.outputs(), plan.slotOf(id), plan.nameOf(id)));
-        own[id] = padded[read] ? column.asNullable() : column;
+        own[id] = absent ? column.asNullable() : column;
         ownOf[id] = from;
-        ownAbsent[id] = padded[read];
+        ownAbsent[id] = absent;
         return own[id];
+    }
+
+    /** The column numbered {@code id}, of a side joined under no prefix, carries from here on what it does now. */
+    private void settle(int id) {
+        if (placed[id] == null && plan.ofATable(id) && starred[plan.readOf(id)]) {
+            at(id);
+            settled[id] = true;
+        }
+    }
+
+    /** Whether a condition standing on the rows is never true of a row that no row of {@code side} matched: no such
+     *  row is left, and a column of the side is read as the side has it. */
+    private boolean matched(SqlSource side) {
+        for (SqlExpr condition : standing.get(standing.size() - 1)) {
+            java.util.Set<String> rejected = com.legend.sql.SqlTyping.whereNullRejections(condition);
+            for (OutputCol c : side.outputs()) {
+                if (rejected.contains(c.name())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }
