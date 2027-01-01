@@ -1557,7 +1557,12 @@ public final class Lowerer {
                         ? resolveOrThrow(SqlSelect.starOf(leftSide), name)
                         : null;
         enclosing.push((v, name) -> {
-            SqlExpr r = leftCols.resolve(v, name);
+            SqlExpr r;
+            try {
+                r = leftCols.resolve(v, name);
+            } catch (UnfoldableRef none) {
+                throw v != null && v.equals(param) ? UnfoldableRef.ofItsRow(name) : none;
+            }
             if (r == null) {
                 // NOT this scope's variable: the UnfoldableRef SIGNAL
                 // lets scopedResolver continue outward (a hard throw
@@ -1625,12 +1630,35 @@ public final class Lowerer {
      * its rows a table of their own: an empty answer would be taken for the read.
      */
     SqlExpr readOutside(List<ColumnResolver> outside, String var, @com.legend.base.Nullable String name) {
-        for (ColumnResolver outer : outside) {
-            if (attempt(() -> correlated(() -> outer.resolve(var, name))) instanceof Resolution.Resolved found) {
-                return found.expr();
-            }
+        SqlExpr read = askOutside(outside, var, name);
+        if (read != null) {
+            return read;
         }
         throw new UnfoldableRef(name == null ? "<whole variable>" : name, !outside.isEmpty());
+    }
+
+    /**
+     * {@code $var.name} as the nearest of {@code outside} that has it gives it; null where none does. The asking ends
+     * at the row the variable is: what that row refuses, no row further out is asked for in its place, whose column
+     * of the same name is another column.
+     */
+    @com.legend.base.Nullable SqlExpr askOutside(List<ColumnResolver> outside, @com.legend.base.Nullable String var,
+            @com.legend.base.Nullable String name) {
+        for (ColumnResolver outer : outside) {
+            Resolution asked = attempt(() -> correlated(() -> outer.resolve(var, name)));
+            if (asked instanceof Resolution.Resolved found) {
+                return found.expr();
+            }
+            if (asked instanceof Resolution.Unfoldable refused && refused.ofItsRow()) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    /** Whether the read being answered is made on an enclosing row's behalf ({@link #correlatedReads}). */
+    boolean forAnother() {
+        return correlatedReads > 0;
     }
 
     /** A mapping's own condition over rows read of {@code rows}: its equality as the mapping wrote it. */
@@ -2895,7 +2923,12 @@ public final class Lowerer {
                 // caller isolates and resolves it as the enclosing row's
                 throw new UnfoldableRef(name == null ? "<whole variable>" : name);
             }
-            SqlExpr resolved = projectionExprOrThrow(select, name);
+            SqlExpr resolved;
+            try {
+                resolved = projectionExprOrThrow(select, name);
+            } catch (UnfoldableRef none) {
+                throw v != null && v.equals(own) ? UnfoldableRef.ofItsRow(name) : none;
+            }
             if (resolved instanceof SqlExpr.WindowCall) {
                 saw.set(true);
             }
@@ -3009,13 +3042,11 @@ public final class Lowerer {
                 // root scope's refusal (2026-10-12, PR #28's review: a
                 // map->toOne's pushed scope answered $r.rn with the outer
                 // row's rn, and at the root threw "no row scope")
-                throw new UnfoldableRef(name == null ? "<whole variable>" : name);
+                throw UnfoldableRef.ofItsRow(name);
             }
-            for (var outer : outers) {
-                if (attempt(() -> correlated(() -> outer.resolve(var, name)))
-                        instanceof Resolution.Resolved found) {
-                    return found.expr();
-                }
+            SqlExpr outer = askOutside(outers, var, name);
+            if (outer != null) {
+                return outer;
             }
             // audit 23 C-c: NO own-select last resort for non-own vars —
             // the silent self-correlation resolved an outer row's read
@@ -3804,11 +3835,9 @@ public final class Lowerer {
             if (var != null && !var.equals(leftVar) && !var.equals(rightVar)) {
                 // neither side's row: an ENCLOSING row (a correlated
                 // subquery's join) — never a same-named column of a side
-                for (var outer : outers) {
-                    if (attempt(() -> correlated(() -> outer.resolve(var, prop)))
-                            instanceof Resolution.Resolved found) {
-                        return found.expr();
-                    }
+                SqlExpr outer = askOutside(outers, var, prop);
+                if (outer != null) {
+                    return outer;
                 }
                 throw new IsolationWall("join condition reads '$" + var
                         + "', neither of its sides nor an enclosing row");

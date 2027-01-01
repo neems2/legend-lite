@@ -258,12 +258,16 @@ final class PlanWriter {
     private void again(SqlSelect base, Plan.Value condition) {
         try {
             lowerer.predicate(condition.body, true, (var, name) -> {
-                if (name != null && (var == null || condition.through.contains(var))) {
+                boolean its = var != null && condition.through.contains(var);
+                if (name != null && (var == null || its)) {
                     for (SqlSelect.Projection p : base.projections()) {
                         if (name.equals(p.outputName())) {
                             return p.expr();
                         }
                     }
+                }
+                if (its) {
+                    throw Resolvers.UnfoldableRef.ofItsRow(name);
                 }
                 throw new Resolvers.UnfoldableRef(name == null ? "<whole variable>" : name);
             });
@@ -293,7 +297,7 @@ final class PlanWriter {
         return (var, name) -> {
             SqlExpr read = reads.resolve(var, name);
             if (read != null && name != null && value.through.contains(var)) {
-                lowerer.spend(budget, name, again(name, read));
+                lowerer.spend(budget, name, again(name, read, true));
             }
             return read;
         };
@@ -499,25 +503,31 @@ final class PlanWriter {
                     }
                 }
             }
+            if (through >= 0 && lowerer.forAnother()) {
+                // asked by a query inside the value for a row of this variable's name that is not this one
+                throw Resolvers.UnfoldableRef.ofItsRow(name);
+            }
             throw new IllegalStateException("a plan's value read " + (var == null ? "" : "$" + var)
                     + (name == null ? "" : "." + name) + ", which its step does not say it reads");
         };
     }
 
     /** {@code read}, what a read of the column {@code name} writes in its place: a value that is not a row's own to
-     *  write twice (a total, a query of its own, a draw) is refused. */
-    private static SqlExpr again(String name, SqlExpr read) {
+     *  write twice (a total, a query of its own, a draw) is refused. {@code ofItsRow} is whether the refusal says
+     *  that the row is the one the read's variable is, as a reader that knows its variables says it. */
+    private static SqlExpr again(String name, SqlExpr read, boolean ofItsRow) {
         if (!(read instanceof SqlExpr.Column) && !Fold.scalarInlineable(read)) {
-            throw new Resolvers.UnfoldableRef(name);
+            throw ofItsRow ? Resolvers.UnfoldableRef.ofItsRow(name) : new Resolvers.UnfoldableRef(name);
         }
         return read;
     }
 
     /** A group's reads of the rows it is made of: each a column its step said it reads, found by its name alone, as
      *  the rules that write totals read their rows. The whole of a variable, and a column of one a let holds, are a
-     *  scope's outside this plan to answer. A read through a variable that is not the group's, of a column the group
-     *  does not read, is another row's: a query inside a total asks every row around it, and this one has none to
-     *  give. {@code inPlace} is whether a read of a column worked out in the rows' select writes its value again. */
+     *  scope's outside this plan to answer. A read through a variable that is not the group's, or one a query inside a
+     *  total asks of the rows around it, of a column the group does not read, is another row's: this one has none
+     *  to give. {@code inPlace} is whether a read of a column worked out in the rows' select writes its value
+     *  again. */
     private ColumnResolver reader(Plan.Group group, boolean inPlace) {
         return (var, name) -> {
             boolean own = var == null || group.through.contains(var);
@@ -527,10 +537,10 @@ final class PlanWriter {
             int id = name == null ? -1 : group.row.find(name);
             for (int read : group.reads) {
                 if (read == id) {
-                    return inPlace && name != null ? again(name, at(id)) : at(id);
+                    return inPlace && name != null ? again(name, at(id), false) : at(id);
                 }
             }
-            if (!own) {
+            if (!own || lowerer.forAnother()) {
                 throw new Resolvers.UnfoldableRef(name == null ? "<whole variable>" : name);
             }
             throw new IllegalStateException("a plan's group read " + (var == null ? "" : "$" + var)

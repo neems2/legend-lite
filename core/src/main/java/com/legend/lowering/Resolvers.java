@@ -37,8 +37,9 @@ final class Resolvers {
     sealed interface Resolution {
         record Resolved(SqlExpr expr) implements Resolution { }
 
-        /** {@code enclosing}: the miss is an enclosing row's read, the enclosing boundary's to cure. */
-        record Unfoldable(String column, boolean enclosing) implements Resolution { }
+        /** {@code enclosing}: the miss is an enclosing row's read, the enclosing boundary's to cure.
+         *  {@code ofItsRow}: the row that refused is the one the read's variable is. */
+        record Unfoldable(String column, boolean enclosing, boolean ofItsRow) implements Resolution { }
 
         /** The EXPRESSION-LEVEL {@link UnfoldableRef} catch site: run
          * the attempt, name the outcome. */
@@ -47,7 +48,7 @@ final class Resolvers {
                 return new Resolved(attemptFn.get());
             } catch (UnfoldableRef e) {
                 return new Unfoldable(Objects.requireNonNull(
-                        e.getMessage(), "UnfoldableRef column"), e.enclosing());
+                        e.getMessage(), "UnfoldableRef column"), e.enclosing(), e.ofItsRow());
             }
         }
     }
@@ -62,18 +63,35 @@ final class Resolvers {
         /** An enclosing row's read missed (2026-10-16, the landing's review: told apart by the signal itself, where
          *  a count of misses also counted the ones a nested attempt had cured). */
         private final boolean enclosing;
+        /** The row that refuses is the one the read's variable is: no row further out has this read to give, and
+         *  one that has a column of the same name has another column. */
+        private final boolean ofItsRow;
 
         UnfoldableRef(String column) {
             this(column, false);
         }
 
         UnfoldableRef(String column, boolean enclosing) {
+            this(column, enclosing, false);
+        }
+
+        private UnfoldableRef(String column, boolean enclosing, boolean ofItsRow) {
             super(column);
             this.enclosing = enclosing;
+            this.ofItsRow = ofItsRow;
+        }
+
+        /** The refusal of {@code column}, or of a whole variable, by the row the read's variable is. */
+        static UnfoldableRef ofItsRow(@com.legend.base.Nullable String column) {
+            return new UnfoldableRef(column == null ? "<whole variable>" : column, false, true);
         }
 
         boolean enclosing() {
             return enclosing;
+        }
+
+        boolean ofItsRow() {
+            return ofItsRow;
         }
 
         @Override

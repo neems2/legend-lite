@@ -1201,6 +1201,35 @@ class PlanTest {
         assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
     }
 
+    @ParameterizedTest
+    @DisplayName("what the row a variable is refuses, no row further out is asked for: not one whose variable has "
+            + "the same name, nor one that has a column of the same name")
+    @ValueSource(strings = {
+        // two functions, one inside the other, call their row x
+        PERSON + "->extend(~n: x|" + FIRM + "->extend(~k: x|" + CITY + "->size())->filter(x|" + CITY
+                + "->filter(c|($c.C_NAME == $x.CITY) && ($x.k > 1))->isNotEmpty())->size())",
+        PERSON + "->groupBy(~AGE, ~n: x|" + FIRM + "->extend(~k: x|" + CITY + "->size())->filter(x|" + CITY
+                + "->filter(c|($c.C_NAME == $x.CITY) && ($x.k > 1))->isNotEmpty())->size(): y|$y->sum())",
+        // the rows outside have a column of the name the row between makes
+        PERSON + "->groupBy(~NAME, ~z: x|" + FIRM + "->extend(~AGE: f|generateGuid()->length())->filter(f|" + CITY
+                + "->filter(d|$f.AGE > 3)->isNotEmpty())->size(): y|$y->sum())",
+        PERSON + "->extend(~z: x|" + FIRM + "->extend(~AGE: f|generateGuid()->length())->filter(f|" + CITY
+                + "->filter(d|$f.AGE > 3)->isNotEmpty())->size())",
+        // the rows outside are joined, and have the column under another name
+        PERSON + EMPLOYED + "->groupBy(~AGE, ~u: x|" + FIRM + "->extend(~q: f|generateGuid()->length())"
+                + "->filter(f|($f.q > 1) && " + FIRM + "->filter(d|$f.F_NAME == $x.NAME)->isNotEmpty())->size()"
+                + ": y|$y->sum())",
+    })
+    void whatItsRowRefusesNoRowFurtherOutAnswers(String query) {
+        assertNotNull(planOf(query), query);
+        SqlSelect written = assertDoesNotThrow(() -> assertInstanceOf(SqlSelect.class,
+                lowerer().lower(List.of(typed(query)))), query);
+        // a column the rows between make is never read of the person's table, whose alias is the first taken
+        String person = written.from() instanceof SqlSource.Join join ? join.left().alias() : written.from().alias();
+        assertFalse(written.toString().contains("Column[table=" + person + ", name=AGE, ")
+                && query.contains("~AGE: f|"), query);
+    }
+
     @Test
     @DisplayName("a condition that reads a column worked out in its select says what rows it is on")
     void aConditionThatCopiesSaysItsRows() {
