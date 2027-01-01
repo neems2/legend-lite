@@ -14,6 +14,10 @@ their totals are wrong. `work/plain-class.md` has what was approved, `work/plain
 
 Newest first. One line each: the day, what you saw, and how to see it again.
 
+- 1 January (the review of #817, the amendment). A question over two or more Iceberg tables first reads each ingest's `batch_lock` table, so a
+  reader given the tables but not the lock would be refused. It goes into piece 4's first pull request, not later: the reader's list that `rights`
+  prints names each ingest's lock, and a test has a reader over two tables. Its note 1 is wording only: the page says "every read sends" both
+  forms, and the variable form is sent only for a question over two or more Iceberg tables.
 - 1 January (writing the first test of people on the one DuckDB). A product's access point over an ingest with no `datasetGroup`, deployed
   `as Iceberg(..., namespace='desk')`: the deploy fails, "Table with name "main.trades" does not exist because schema "main" does not
   exist". The load puts the table in the namespace and the view looks for it under the ingest's own group. It fails loudly, and the week's
