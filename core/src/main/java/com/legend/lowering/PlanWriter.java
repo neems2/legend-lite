@@ -192,6 +192,9 @@ final class PlanWriter {
                     select = joined(where(select, held), ((Plan.Source) steps.get(0)).number(), j);
                     held.clear();
                 }
+                case Plan.Spread s -> {
+                    select = spread(java.util.Objects.requireNonNull(select), ((Plan.Source) steps.get(0)).number(), s);
+                }
                 case Plan.Group g -> {
                     try {
                         select = g.under != null
@@ -518,6 +521,18 @@ final class PlanWriter {
             }
         }
         return SqlSelect.starOf(new SqlSource.Join(leftRows, rightRows, kind, on));
+    }
+
+    /** {@code left}'s rows, each beside each value of the list {@code s} reads of it. */
+    private SqlSelect spread(SqlSelect left, int first, Plan.Spread s) {
+        SqlSource leftRows = lowerer.asLeftJoinSide(left);
+        if (leftRows != left.from()) {
+            rows[first] = leftRows;
+        }
+        SqlSelect values = CollectionRelations.flattened(lowerer, s.rows, lowerer.scalar(s.list.body, reader(s.list)));
+        SqlSource beside = new SqlSource.Subselect(values, lowerer.nextAlias(), null);
+        rows[s.number] = beside;
+        return SqlSelect.starOf(new SqlSource.Join(leftRows, beside, SqlSource.Join.Kind.CROSS_LATERAL, null));
     }
 
     /** A joined row in full: its first table's star, then each joined column under the name the row knows it by. */

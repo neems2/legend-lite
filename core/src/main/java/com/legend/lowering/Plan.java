@@ -31,6 +31,7 @@ import com.legend.compiler.spec.typed.TypedGraphTree;
 import com.legend.compiler.spec.typed.TypedGroupBy;
 import com.legend.compiler.spec.typed.TypedIf;
 import com.legend.compiler.spec.typed.TypedJoin;
+import com.legend.compiler.spec.typed.TypedCollectionRelation;
 import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedLimit;
 import com.legend.compiler.spec.typed.TypedMap;
@@ -68,7 +69,7 @@ import java.util.Map;
 final class Plan {
 
     /** One step of a plan. */
-    sealed interface Step permits Source, Filter, Compute, Window, Join, Group, Distinct, Order, OrderBy, Cut {
+    sealed interface Step permits Source, Filter, Compute, Window, Join, Spread, Group, Distinct, Order, OrderBy, Cut {
     }
 
     /** A step that rows begin at; {@code number} says which of the plan's reads it is, the first being 0. */
@@ -162,6 +163,23 @@ final class Plan {
         @Override
         public int number() {
             return number;
+        }
+    }
+
+    /**
+     * The rows so far, each beside each value of a list it holds: {@code list} is the list, read of the row, and
+     * {@code rows} says what the value and its place in the list are called. {@code number} is which of the plan's
+     * reads the values are.
+     */
+    static final class Spread implements Step {
+        final Value list;
+        final TypedCollectionRelation rows;
+        final int number;
+
+        Spread(Value list, TypedCollectionRelation rows, int number) {
+            this.list = list;
+            this.rows = rows;
+            this.number = number;
         }
     }
 
@@ -821,6 +839,7 @@ final class Plan {
                 case TypedRename r -> r.source();
                 case TypedFilter f when f.stamp() != TypedFilter.Stamp.CORRELATION || outer != null -> f.source();
                 case TypedJoin j -> j.left();
+                case TypedNativeCall nc when spread(nc) != null -> nc.args().get(0);
                 case TypedGroupBy g -> g.source();
                 case TypedAggregate a -> a.source();
                 default -> null;
@@ -864,7 +883,7 @@ final class Plan {
             if (windowed && !cut && !(node instanceof TypedSort || node instanceof TypedSelect
                     || node instanceof TypedFilter || node instanceof TypedExtend || node instanceof TypedProject
                     || node instanceof TypedExtendWindow || node instanceof TypedExtendAgg
-                    || node instanceof TypedJoin || node instanceof TypedRename)) {
+                    || node instanceof TypedJoin || node instanceof TypedRename || node instanceof TypedNativeCall)) {
                 return null;
             }
             boolean ofKeyed = cut || node instanceof TypedProject || node instanceof TypedFilter
@@ -884,7 +903,7 @@ final class Plan {
             if ((keyed && !ofKeyed)
                     || (held.grouped && !cut && !(node instanceof TypedSort || node instanceof TypedJoin
                             || node instanceof TypedExtendWindow || node instanceof TypedExtendAgg
-                            || node instanceof TypedRename))
+                            || node instanceof TypedRename || node instanceof TypedNativeCall))
                     || (node instanceof TypedAggregate && !held.order.isEmpty() && !held.kept && !held.skipped)) {
                 return null;
             }
@@ -894,7 +913,8 @@ final class Plan {
                     && draft.totalsAlone()) {
                 return null;
             }
-            boolean holds = node instanceof TypedRename ? renamed > 0 : once > 0 && held.holds(node);
+            boolean holds = node instanceof TypedRename ? renamed > 0
+                    : node instanceof TypedNativeCall ? !held.listed && draft.spreads() : once > 0 && held.holds(node);
             if (holds && node instanceof TypedJoin j) {
                 if (j.prefix().isEmpty()) {
                     // a join under no prefix is of rows as their tables have them: listed, or joined under a prefix,
@@ -957,6 +977,14 @@ final class Plan {
     }
 
 
+    /** The list whose values {@code call} puts beside each row, where it is a lateral of one; null where not. */
+    static @com.legend.base.Nullable TypedCollectionRelation spread(TypedNativeCall call) {
+        return com.legend.builtin.NativeFn.LowererForm.of(call.callee().id()).orElse(null)
+                == com.legend.builtin.NativeFn.LowererForm.LATERAL && call.args().size() == 2
+                && call.args().get(1) instanceof TypedLambda each && each.parameters().size() == 1
+                && LambdaBinding.last(each) instanceof TypedCollectionRelation values ? values : null;
+    }
+
     /** Whether {@code node} is a step that lists its rows' columns. */
     private static boolean lists(TypedSpec node) {
         return switch (node) {
@@ -967,6 +995,7 @@ final class Plan {
             case TypedSelect sel -> true;
             case TypedRename r -> true;
             case TypedJoin j -> true;
+            case TypedNativeCall nc -> true;
             case TypedGroupBy g -> true;
             case TypedAggregate a -> true;
             case TypedDistinct d -> !d.columns().isEmpty();
@@ -1023,6 +1052,8 @@ final class Plan {
                 case TypedFilter f -> !cut && !distinct;
                 // a join's left side is a table, or tables joined: nothing else is said of its rows before it
                 case TypedJoin j -> !cut && !distinct && !grouped && order.isEmpty() && !heldSince;
+                // a list's values stand beside rows as their source gives them
+                case TypedNativeCall nc -> false;
                 // rows in an order, or cut, are sorted anew from outside
                 case TypedSort sort -> !cut && order.isEmpty();
                 // by a value worked out, of rows as their table has them: a column a list made may not be read in place
@@ -1049,6 +1080,7 @@ final class Plan {
             return switch (node) {
                 case TypedFilter f -> new Held(joined, joined, listed, distinct, kept, skipped, grouped, order);
                 case TypedJoin j -> new Held(true, heldSince, listed, distinct, kept, skipped, grouped, order);
+                case TypedNativeCall nc -> new Held(true, heldSince, listed, distinct, kept, skipped, grouped, order);
                 case TypedSort sort -> new Held(joined, heldSince, listed, distinct, kept, skipped, grouped,
                         ((Order) last).keys);
                 case TypedSortBy by -> this;
@@ -1328,6 +1360,18 @@ final class Plan {
                     // a join over listed columns carries the list on, which is not the plan's yet
                     return held.listed ? null : join(j, row, steps);
                 }
+                case TypedNativeCall nc -> {
+                    TypedCollectionRelation values = java.util.Objects.requireNonNull(spread(nc));
+                    TypedLambda each = (TypedLambda) nc.args().get(1);
+                    Type.RelationType declared = Type.schemaView(values.info().type());
+                    Value list = value(each, values.value(), List.of(row));
+                    if (list == null || declared == null || nests(declared)) {
+                        return null;
+                    }
+                    Spread spread = new Spread(list, values, reads++);
+                    steps.add(spread);
+                    return new Joined(row, new TableRow(this, spread.number, declared.columns()), "");
+                }
                 case TypedSort sort -> {
                     Order sorted = order(sort.keys(), row, sort.source().info());
                     if (sorted == null) {
@@ -1556,10 +1600,11 @@ final class Plan {
             return row instanceof TableRow t && t.leads(asked) ? t.declared.size() : 0;
         }
 
-        /** Whether a table is joined in {@code steps} under a prefix, or ({@code plain}) under none. */
+        /** Whether a table is joined in {@code steps} under a prefix, or ({@code plain}) under none: a list's
+         *  values beside their row are joined to it under none. */
         static boolean joined(List<Step> steps, boolean plain) {
             for (Step step : steps) {
-                if (step instanceof Join j && j.prefix.isEmpty() == plain) {
+                if (step instanceof Join j ? j.prefix.isEmpty() == plain : plain && step instanceof Spread) {
                     return true;
                 }
             }
@@ -1575,7 +1620,7 @@ final class Plan {
                 Step step = steps.get(i);
                 if (step instanceof Filter) {
                     kept = true;
-                } else if (step instanceof Join) {
+                } else if (step instanceof Join || step instanceof Spread) {
                     kept = false;
                     joined = true;
                 } else if (!(step instanceof Compute || step instanceof Window)
@@ -1841,6 +1886,23 @@ final class Plan {
                 }
             }
             return every ? 1 : 0;
+        }
+
+        /** Whether the select so far is every column of its rows and no more: a source's rows, the rows joined to
+         *  them under no prefix and the values of the lists they hold, with no condition since the last join. */
+        boolean spreads() {
+            boolean kept = false;
+            for (int i = 1; i < steps.size(); i++) {
+                Step step = steps.get(i);
+                if (step instanceof Filter) {
+                    kept = true;
+                } else if (step instanceof Join j && j.prefix.isEmpty()) {
+                    kept = false;
+                } else if (!(step instanceof Spread)) {
+                    return false;
+                }
+            }
+            return !kept;
         }
 
         /** Whether a step reads a column worked out in the rows' select: its writer writes the value again there, or

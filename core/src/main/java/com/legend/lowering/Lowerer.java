@@ -3767,7 +3767,7 @@ public final class Lowerer {
      * A join's LEFT side: a bare select unwraps to its source — including a
      * bare join TREE (SQL joins are left-associative, so chains stay flat).
      */
-    private SqlSource asLeftJoinSide(SqlSelect side) {
+    SqlSource asLeftJoinSide(SqlSelect side) {
         return isBareSelect(side) ? side.from() : new SqlSource.Subselect(side, nextAlias(), null);
     }
 
