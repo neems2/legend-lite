@@ -100,7 +100,7 @@ import { conditionWords, datesKept } from './page-filters.ts';
 import { shortcutsTable } from './ui/shortcuts.ts';
 import { shownColumns } from './shown-columns.ts';
 import { handedOn } from './box-columns.ts';
-import { freshConfiguration, gridCapped, newGridTree, writeCube, type CubeDocument, type CubeSource } from './cube-document.ts';
+import { freshConfiguration, gridCapped, newGridTree, writeCube, type CubeDocument, type CubeSource, type OpenedCube } from './cube-document.ts';
 import { pureFrom, pureInput, pureShown } from './pure-box.ts';
 import { selectionStats, selectionTable, type CellRange } from './selection.ts';
 import { treeHeaderText } from './treeview.ts';
@@ -382,14 +382,11 @@ export interface CubeAppBaseOptions {
   /**
    * WHAT IT CHECKS BEFORE ITS FIRST VIEW (a saved query typed when its grid first reads its rows -- a saved page's grid
    * on a sheet not shown, typed when the sheet is: app/sources.ts; the user, 2026-10-26): run once that view is due
-   * (after `opensWhen`). Where it answers a start, the grid starts there instead -- its saved query reads otherwise now,
-   * as `notes` say on its status bar -- as no step of its history; nothing, as it was made. A refusal is said as its
-   * first query's would be.
+   * (after `opensWhen`). Where its saved query reads otherwise now, it answers how the grid is opened over that: the grid
+   * as it is by then, what was set on it meanwhile included, as `notes` say on its status bar -- as no step of its
+   * history; nothing, as it was made. A refusal is said as its first query's would be.
    */
-  readonly prepares?: () => Promise<{
-    readonly start: { readonly snapshot: CubeSnapshot; readonly configuration: CubeConfiguration; readonly tree?: TreeState };
-    readonly notes: readonly string[];
-  } | undefined>;
+  readonly prepares?: () => Promise<((held: CubeState) => OpenedCube) | undefined>;
   /** A grid on a page of its own: the page around it for its export (its charts, this grid as the table). */
   readonly exportPage?: () => ExportPage | undefined;
   /** A grid made on a page whose bar is folded: its title bar setting starts hidden, as the page's other grids say. */
@@ -1148,7 +1145,7 @@ export class CubeApp {
   get view(): CubeView | null {
     return this.#view;
   }
-  /** Its first view was refused, and none has landed since: `refresh` asks for it again. */
+  /** Its first view was refused, its check or its rows, and none has landed since: `refresh` asks for it again. */
   get unread(): boolean {
     return this.#view === null && this.#refused !== null;
   }
@@ -1200,29 +1197,33 @@ export class CubeApp {
     await this.#first();
   }
 
-  /** Its first view: what it checks first (`prepares`), then its rows read -- where the check says, from its start. */
+  /** Its first view: what it checks first (`prepares`), then its rows read -- the grid opened as the check says. */
   async #first(): Promise<void> {
     const prepares = this.#options.prepares;
     if (prepares === undefined) {
       await this.#owner.refresh();
       return;
     }
-    let ready: Awaited<ReturnType<typeof prepares>>;
+    this.#refused = null;
+    let opened: OpenedCube | undefined;
     try {
-      ready = await prepares();
+      opened = (await prepares())?.(this.#owner.current);
     } catch (e) {
-      if (!this.#disposed) this.#reportFailure(e);
+      if (this.#disposed) return;
+      this.#refused = { commands: [], moved: false };
+      this.#reportFailure(e);
       return;
     }
     if (this.#disposed) return;
-    if (ready === undefined) {
+    if (opened === undefined) {
       await this.#owner.refresh();
       return;
     }
-    if (ready.notes.length > 0) this.note(ready.notes.join(' '));
-    const { snapshot, configuration, tree } = ready.start;
-    await this.#owner.change(() => openedState(snapshot, configuration, tree ?? newGridTree(configuration)),
-      { record: false, label: 'Open', force: true });
+    const { snapshot, configuration, tree, notes } = opened;
+    if (notes.length > 0) this.note(notes.join(' '));
+    // no step of its history, which starts again from it: an undo past it would take it back unseen
+    this.#owner.clearHistory();
+    await this.#owner.change(() => openedState(snapshot, configuration, tree), { record: false, label: 'Open', force: true });
   }
 
   /** Where its rows come from, as it is saved (a class: a dashboard's tile, which the page's filters reach). */

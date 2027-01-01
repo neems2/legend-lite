@@ -675,7 +675,7 @@ function startup(bundle = join(DEMO, 'bundle.js'), outputs: ReadonlyMap<string, 
  *  the rest is room for Linux arm64's 13 more.
  *  457,900 -> 458,100 (2027-01-01, a sheet come back to after its live rows were refused, on the same standing word): the
  *  status line says why for as long as a grid shown is refused and no longer, and a grid whose first view was refused is
- *  read again. Measured 458,010 on Linux x86-64, 457,804 before it; the rest is room for Linux arm64's 13 more. */
+ *  read again. Measured 458,008 on Linux x86-64, 457,804 before it; the rest is room for Linux arm64's 13 more. */
 const BUDGET = 458_100;
 
 /** THE TRADING DESK's offer (demo/market-sim/local-host.ts, with deephaven/market/desk.ts and model.ts), a chunk of its
@@ -957,7 +957,7 @@ const DESK_OFFER_BUDGET = 3_000;
  *  436,600 -> 436,700 (2027-01-01, a page left and come back to: the grid-only page's note of the same date). Measured
  *  436,599 on Linux x86-64, main 5ed916abc5 436,586; the rest is room for Linux arm64's 13 more.
  *  436,700 -> 436,900 (2027-01-01, a sheet come back to after its live rows were refused: the grid-only page's note of the
- *  same date). Measured 436,830 on Linux x86-64, 436,599 before it. */
+ *  same date). Measured 436,812 on Linux x86-64, 436,599 before it. */
 const ENGINE_BUDGET = 436_900;
 
 /** What a page's first chart fetches beyond its startup, gzipped: ECharts (its chunk) and the drawing (chart-option.ts).
@@ -1520,7 +1520,7 @@ const EXAMPLE_BUDGET = 4_000;
  *  465,500 -> 465,700 (2026-12-27, what a column of any type holds: the grid-only page's note of the same date). Measured
  *  465,616 on Linux x86-64, main aedbfdc33d 465,500, its whole budget.
  *  465,700 -> 466,000 (2027-01-01, a sheet come back to after its live rows were refused: the grid-only page's note of the
- *  same date). Measured 465,898 on Linux x86-64, 465,678 before it. */
+ *  same date). Measured 465,893 on Linux x86-64, 465,678 before it. */
 const WIDGET_BUDGET = 466_000;
 const LOADER_BUDGET = 10_000;
 
