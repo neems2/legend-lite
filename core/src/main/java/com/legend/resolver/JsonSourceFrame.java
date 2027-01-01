@@ -263,6 +263,11 @@ final class JsonSourceFrame {
         return out;
     }
 
+    /** Whether a record of {@code classFqn}, read in {@code mappingFqn}, holds the values of {@code property}. */
+    static boolean holds(ModelContext ctx, String mappingFqn, String classFqn, String property) {
+        return properties(ctx, mappingFqn, classFqn).stream().anyMatch(p -> p.name().equals(property));
+    }
+
     /** The class of the objects {@code p} leads to; null where its values are plain. */
     private static Type.@Nullable ClassType objects(Property p) {
         return Type.asClassType(p.type()) instanceof Type.ClassType of && !PlatformTypes.isVariant(of) ? of : null;
@@ -506,6 +511,74 @@ final class JsonSourceFrame {
                         : path.size() == 1 && ones.get(path.get(0).property()) instanceof String one
                         ? cells.apply(one) : behind(ctx, classFqn, record(ctx, setId, cells.apply(DATA)), path,
                                 setOf(setId) != null)), row, false, context);
+    }
+
+    /** What a record says its class by. */
+    private static final String CLASS = "@type";
+
+    /** What a row of {@code of}, an object of a document, holds as one of {@code below}, a class under its own: each
+     *  plain value the class stores, and as {@code witness} a value where the record says it is of the class or of
+     *  one under it. A record says a class under its own by its path, or by its name where no other class under its
+     *  own has that name; with a name that several have, it is refused in legend-engine's words. Null where the rows
+     *  are no document's, or the class is not under theirs. */
+    static @Nullable Map<String, TypedSpec> as(ModelContext ctx, ClassSource of, String below, String witness) {
+        String setId = of.setId();
+        if (setId == null || mappingOf(setId) == null || !ctx.subtree(of.classFqn()).contains(below)) {
+            return null;
+        }
+        TypedVariable row = new TypedVariable(of.rowVar(), ExprType.one(of.rowType()));
+        TypedSpec json = record(ctx, setId, data(row));
+        boolean records = Holder.of(setId) == null && setOf(setId) == null;
+        Map<String, TypedSpec> out = new LinkedHashMap<>();
+        for (Property p : properties(ctx, of.mappingFqn(), below)) {
+            if (objects(p) == null && (records || !p.multiplicity().isMany())) {
+                out.put(p.name(), inPlace(ctx, json, p, setOf(setId) != null));
+            }
+        }
+        Map<String, List<String>> named = new java.util.TreeMap<>();
+        for (String c : ctx.subtree(of.classFqn())) {
+            named.computeIfAbsent(ChainDispatch.nameOf(c), n -> new ArrayList<>()).add(c);
+        }
+        java.util.Set<String> names = new java.util.TreeSet<>();
+        for (String c : java.util.stream.Stream.concat(java.util.stream.Stream.of(below), ctx.subtree(below).stream())
+                .toList()) {
+            names.add(c);
+            if (named.getOrDefault(ChainDispatch.nameOf(c), List.of()).size() == 1) {
+                names.add(ChainDispatch.nameOf(c));
+            }
+        }
+        ExprType text = ExprType.one(Type.Primitive.STRING);
+        ExprType flag = ExprType.one(Type.Primitive.BOOLEAN);
+        ExprType maybe = new ExprType(Type.Primitive.BOOLEAN, Multiplicity.Bounded.ZERO_ONE);
+        TypedSpec said = new TypedCast(get(ctx, json, CLASS), Type.Primitive.STRING,
+                new ExprType(Type.Primitive.STRING, Multiplicity.Bounded.ZERO_ONE), TypedCast.PURE_CAST);
+        TypedSpec is = new com.legend.compiler.spec.typed.TypedIf(oneOf(ctx, said, names),
+                new com.legend.compiler.spec.typed.TypedCBoolean(true, flag), Optional.empty(), maybe);
+        for (Map.Entry<String, List<String>> several : named.entrySet()) {
+            if (several.getValue().size() > 1) {
+                TypedSpec raise = new TypedNativeCall(new Callees(ctx).fail(), List.of(new TypedCString(
+                        "multiple class matches [" + several.getValue().stream().sorted()
+                                .collect(java.util.stream.Collectors.joining(", ")) + "] for " + several.getKey(), text)),
+                        flag);
+                is = new com.legend.compiler.spec.typed.TypedIf(oneOf(ctx, said, List.of(several.getKey())), raise,
+                        Optional.of(is), maybe);
+            }
+        }
+        out.put(witness, is);
+        return out;
+    }
+
+    /** Whether {@code text} is one of {@code names}. */
+    private static TypedSpec oneOf(ModelContext ctx, TypedSpec text, java.util.Collection<String> names) {
+        ExprType one = ExprType.one(Type.Primitive.STRING);
+        TypedFunction in = ctx.findFunction("meta::pure::functions::collection::in").stream()
+                .filter(f -> f.parameters().size() == 2
+                        && f.parameters().get(0).multiplicity().equals(Multiplicity.Bounded.ZERO_ONE))
+                .findFirst().orElseThrow();
+        return new TypedNativeCall(in, List.of(text, new TypedCollection(
+                names.stream().<TypedSpec>map(n -> new TypedCString(n, one)).toList(),
+                new ExprType(Type.Primitive.STRING, new Multiplicity.Bounded(names.size(), names.size())))),
+                ExprType.one(Type.Primitive.BOOLEAN));
     }
 
     private static String free(String name, List<Type.Column> columns) {
