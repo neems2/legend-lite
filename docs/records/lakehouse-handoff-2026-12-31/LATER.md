@@ -14,6 +14,15 @@ their totals are wrong. `work/plain-class.md` has what was approved, `work/plain
 
 Newest first. One line each: the day, what you saw, and how to see it again.
 
+- 1 January (the week's first play over Iceberg tables, from Python, 41 of 55). `publish` leaves out that a product's tables are Iceberg
+  tables, and the catalog's connection: it writes `history: desk::Con;`. So whoever holds the published file and nothing else cannot read the
+  product from Python (9.14 and 9.15 over Iceberg tables: "schema ... does not exist", the catalog not being signed in to). Through lite's
+  server the server signs in to the catalog itself, so look again when piece 4's first pull request reads a product there, and mend
+  `publish` only if a step still needs it. To see it: `ON=iceberg` in `story/play.sh`, steps 9.14 and 9.15.
+- 1 January (the review of #809, its notes). The Iceberg page (`2026-12-27-iceberg-tables.md`, lines 127 and 166) still names
+  `2026-12-26-one-duckdb-many-people.md`, which is not in the tree; #809's accounts table dropped the word "lasting" of the signed page (a
+  load does make temporary tables); `2026-12-28-who-makes-and-who-loads.md`, point 4, gets a dated line when `GRANT` in `#SQL` is built;
+  the week's scripts come into the repository with the week's test. The first two go with the amendment of point 5.
 - 1 January (the page of one DuckDB for several people, #809, as changed to the owner's answers of that day). Left out, since they turn none
   of the 55: a server started with a Kerberos key and no `--duckdb`, which still answers a model that names a DuckDB in memory, a way into a
   shared server (closing it moves `BusyTest`'s answer; the owner: "Yes that's fine to refuse only with duckdb server flag"); a dialect of

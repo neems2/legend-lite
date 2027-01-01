@@ -5,7 +5,7 @@ DESK, RISK, READS = p + 'desk::Live', p + 'risk::Live', p + 'risk::Reads'; CSV_,
 def mine(text):
     """A schema and a package of this story's own, on a database that others use too."""
     for w in ('desk', 'risk'): text = re.sub(rf'(?<![\w:]){w}(?=::|__)', p + w, text).replace(f'datasetGroup={w} ', f'datasetGroup={p}{w} ')
-    return text
+    return L.history(text)
 def S(n, theme, rows_, what, do, want=None, needs=None, **k):
     """A step, with the theme it proves and the rows of the matrix it stands for. `needs`: what the database must have for it. Where it has not, the step counts, and does not pass."""
     if needs and needs in L.why: print(f"{'NOT HERE':17} {n:6}         [{theme}: {rows_}] {what}\n{'':31}{L.why[needs]}", flush=True); STEPS.append([n, what, 'NOT HERE', L.why[needs], 0]); THEMES[n] = theme; return None

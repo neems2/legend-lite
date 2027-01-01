@@ -19,6 +19,7 @@ class Lake:
     def tables(self, who, schema): return sorted({r[0].lower() for r in self.sql(who, f"SELECT table_name FROM information_schema.tables WHERE lower(table_schema) = '{schema}'")})
     def columns(self, who, schema): return [(a.lower(), b.lower()) for a, b in self.sql(who, f"SELECT table_name, column_name FROM information_schema.columns WHERE lower(table_schema) = '{schema}' ORDER BY table_name, ordinal_position")]
     def call(self, f, *args): return f"{f}({', '.join(args)})"
+    def history(self, text): return text  # where a deployment's tables stand: as its database keeps them
 class Postgres(Lake):
     name, parquet, db = 'Postgres', False, 'lake_week'
     why = {'parquet': 'Postgres reads no Parquet file, and lite says so: the prices come as CSV here'}
@@ -51,6 +52,37 @@ class DuckDB(Lake):
     def loads(self, *a): pass
     def reads(self, *a): pass
     def drop(self): [f.unlink() for f in FILES.glob('week.duckdb*')]
+class Iceberg(DuckDB):
+    """DuckDB with its tables as Iceberg tables in a catalog: an Apache Polaris of this play's own, and a new, empty catalog in it. STORY_POLARIS names the program that starts one as lite's tests do (bazel-bin/testing/polaris: its first line is its address, and it stops where its input ends). Views and functions stand in the DuckDB file."""
+    name, file, lake = 'DuckDB over Iceberg tables', FILES / 'week-iceberg.duckdb', FILES / 'week-iceberg-lake'
+    ID, SECRET = 'root', 'localonly'
+    def history(self, text): return re.sub(r'history: ((\w+)::\w+) keep', lambda m: f"history: {m[1]} as Iceberg(catalog={m[1]}Catalog, namespace='{m[2]}') keep", text)
+    def fresh(self):
+        import atexit, subprocess, urllib.parse, urllib.request
+        self.drop(); self.lake.mkdir(parents=True); run = os.environ['STORY_POLARIS']; files = run + '.runfiles'; os.environ.update(LAKE_ID=self.ID, LAKE_SECRET=self.SECRET)
+        server = subprocess.Popen([run], env={**os.environ, 'RUNFILES_DIR': files, 'JAVA_RUNFILES': files}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True); atexit.register(server.stdin.close)
+        self.address = server.stdout.readline().strip(); assert self.address, 'Polaris did not start'
+        direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # never through a machine's own proxy
+        def sent(method, path, body, token=None):
+            asked = urllib.request.Request(self.address + path, data=body.encode(), method=method, headers={'Content-Type': 'application/json' if token else 'application/x-www-form-urlencoded', **({'Authorization': f'Bearer {token}'} if token else {})})
+            with direct.open(asked) as got: return json.loads(got.read() or '{}')
+        token = sent('POST', '/catalog/v1/oauth/tokens', urllib.parse.urlencode({'grant_type': 'client_credentials', 'client_id': self.ID, 'client_secret': self.SECRET, 'scope': 'PRINCIPAL_ROLE:ALL'}))['access_token']
+        self.warehouse = f'w{uuid.uuid4().hex[:8]}'; root = self.lake.resolve().as_uri()
+        sent('POST', '/management/v1/catalogs', json.dumps({'catalog': {'name': self.warehouse, 'type': 'INTERNAL', 'properties': {'default-base-location': root}, 'storageConfigInfo': {'storageType': 'FILE', 'allowedLocations': [root]}}}), token)
+        sent('PUT', f'/management/v1/catalogs/{self.warehouse}/catalog-roles/catalog_admin/grants', json.dumps({'grant': {'type': 'catalog', 'privilege': 'CATALOG_MANAGE_CONTENT'}}), token)
+    def connection(self, name, store):
+        return super().connection(name, store) + f"RelationalDatabaseConnection {name}Catalog\n{{ store: {store}; type: Iceberg; specification: Iceberg {{ uri: '{self.address}/catalog'; warehouse: '{self.warehouse}'; }}; auth: UserNamePassword {{ userNameVaultReference: 'LAKE_ID'; passwordVaultReference: 'LAKE_SECRET'; }}; }}\n"
+    def deploys(self, who, text, at): self.live[at] = text; return super().deploys(who, text, at)
+    def sql(self, who, text):
+        """By a connection of the caller's own, signed in to the catalog as a plan of lite's signs in."""
+        import duckdb; from legend_lite import _runs, compiler
+        if not getattr(self, 'signs', None):
+            at, model = next(iter(self.live.items())); plan, _ = compiler.command_plan(model, at, {'deploy': {}}); (catalog,) = _runs.command_connection(plan)['catalogs']; self.signs = (catalog['signsIn'][0]['statement'], catalog['attach'])
+        with contextlib.closing(duckdb.connect(str(self.file), config={'extension_directory': str(pathlib.Path(ll.__file__).parent / '_duckdb')})) as c:
+            c.execute(self.signs[0], [self.ID, self.SECRET]); c.execute(self.signs[1]); got = c.execute(text); return [tuple(r) for r in got.fetchall()] if got.description else []
+    def drop(self):
+        import shutil
+        [f.unlink() for f in FILES.glob('week-iceberg.duckdb*')]; shutil.rmtree(self.lake, ignore_errors=True)
 class Snowflake(Lake):
     """One user, by the properties file that tools/cloud-lane-credentials.sh writes. Each account of the story is a role made inside the database. Nobody signs in as such a role, so the user's second role wears one at a time and has nothing else of the story's.
     The role that the file names is whoever gives rights: it makes the schemas and gives each account what lite's `rights` prints for it. What the second role makes as a deploying account is that account's from the end of the deploy."""
@@ -110,4 +142,4 @@ class Snowflake(Lake):
             if product: self.printed(self.live[at], at, w, f'reads {team}::{product.capitalize()}')
             else: self.give(f'GRANT USAGE ON SCHEMA {schema} TO {self.its(w)}', f'GRANT SELECT ON ALL TABLES IN SCHEMA {schema} TO {self.its(w)}')
     def call(self, f, *args): return f"TABLE({f}({', '.join(args)}))"
-LAKES = {'postgres': Postgres, 'duckdb': DuckDB, 'snowflake': Snowflake}
+LAKES = {'postgres': Postgres, 'duckdb': DuckDB, 'iceberg': Iceberg, 'snowflake': Snowflake}

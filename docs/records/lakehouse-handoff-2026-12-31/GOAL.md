@@ -44,6 +44,8 @@ nothing. A check may only come to ask for more.
 | `main` with step 7 on it (37fbabe70e, 1 January 16:34 UTC), played with its own package on all three. It turns no step from Python | 43 | 47 | 48 |
 | **`main` now: all seven steps and step 7's proofs are on it (4db0f8a33d, 1 January 16:48 UTC), played with its own package on all three. Piece 1 is done** | **43** | **47** | **48** |
 
+**On DuckDB over Iceberg tables, from Python: 41 of 55,** played on 1 January with the package of 4db0f8a33d and a catalog of the play's own (`story/play.sh <package> iceberg`, with `STORY_POLARIS` naming `bazel-bin/testing/polaris`). It is the first play of the week over Iceberg tables from anywhere. Two fewer than on DuckDB's own file, both of one cause: 9.14 and 9.15, where RISK holds the desk's published file and nothing else. `publish` writes `history: desk::Con;` and leaves out that the tables are Iceberg tables and the catalog's connection, so the reader's session is never signed in to the catalog. Every other step answers as on the file.
+
 **Through lite's server: none played yet. From the browser: none played yet.** Parts of it are tested there (`HANDOFF.md`, section 13).
 
 Each line but `main`'s is what `main` should pass once that step is on it. On DuckDB and Postgres every line was played, with the package that CI built of
@@ -145,9 +147,15 @@ app, which no person and no team holds, as signed on 28 December; where this pag
 deploys the desk's app. And: "So lite is going to feel like database server as much as possible right?", then, of the two things that would
 make it so, "Put those two as follow ups of our plan for this": after piece 4's four pull requests come a query that names what is deployed as
 the database does (`trades__desk.positions`), and a door on lite's server that speaks Postgres's protocol (JDBC, ODBC), which gets a page of
-its own. Neither turns a step of the 55. The page (#809) is changed to them and waits for
-the owner's signature. The week has never been played over Iceberg tables from anywhere: that play, from Python, is the first thing after the
-signature, and its count is told before anything is built on it.
+its own. Neither turns a step of the 55. Then the owner's own idea for what writes, "a SELECT that turns into a insert as select": a statement that
+writes is a short head and one read, and the read is checked by DuckDB's own parse (tried on DuckDB 2.0.1). **The page is signed and on
+`main`** (#809, merged 1 January as 3d850fecb3): "Let's do it", asked "Shall I move naming-as-tables ahead of the week's test, and do you
+then sign the page?" So piece 4 is five pull requests, in this order: people and reading over Iceberg tables; deploy, load and refresh as
+the person; a query names what is deployed as the database does; the week as a test through the server, over Iceberg tables, with Kerberos;
+the same week over the server's own file. The Postgres-protocol door follows, with a page of its own. The page's one review passed with no
+must-fix and one should-fix, which changes signed text and so goes to the owner as an amendment before the first pull request is built: the
+closed list of statement forms leaves out three that lite sends over Iceberg tables today (a variable set from a read, a text run by
+`query(getvariable(...))`, and the joining of an Iceberg table's small files).
 
 The counts are what `main` should pass from Python once that piece is on it. What there is for each piece is in `HANDOFF.md`, sections 6 and 7.
 
@@ -156,7 +164,7 @@ The counts are what `main` should pass from Python once that piece is on it. Wha
 | **1** | **Land the seven steps,** in order | All that wait for a step | 43 | 47 | 48 | The yes to `DECISIONS.md` |
 | **2** | **The week through lite's server:** Postgres, then Snowflake | All 55, by the server's road, less those that wait for a later piece | 43 | 47 | 48 | For Snowflake, the token |
 | **3** | **The week from the browser:** Postgres, then Snowflake | The same, by the browser's road | 43 | 47 | 48 | Which steps a person does in a page |
-| **4** | **DuckDB for several people,** through lite's server and from the browser | On DuckDB: 9.3 9.12 9.16 9.17 9.26, and both those roads | 48 | 47 | 48 | A page to sign: #809, which replaces #686's. Over Iceberg tables first, then DuckDB's own file, on the owner's word of 1 January |
+| **4** | **DuckDB for several people,** through lite's server and from the browser | On DuckDB: 9.3 9.12 9.16 9.17 9.26, and both those roads | 48 | 47 | 48 | The page is signed and on `main` (#809, 1 January), and replaces #686's. Over Iceberg tables first, then DuckDB's own file. Five pull requests, none built yet |
 | **5** | **A late file is told** | 9.30 | 49 | 48 | 49 | Point 5 of step 6's page, which is in `DECISIONS.md` |
 | **6** | **Taking a delivery back** | 9.43 | 50 | 49 | 50 | Five decisions, on a page that is written |
 | **7** | **What a column means, and who still reads it** | 9.13 9.52 | 52 | 51 | 52 | A page, not written yet |
