@@ -2404,7 +2404,7 @@ junit_test(
 [junit_test(
     name = name,
     memory_mb = 768,
-    # five parts, each a program of its own: in three, the slowest comes near a medium test's 300 s on a slow machine
+    # parts, each a program of its own: with fewer, the slowest reaches a medium test's 300 s on a slow machine
     shard_count = shards,
     size = "medium",
     srcs = [
@@ -2440,7 +2440,7 @@ junit_test(
     ],
     visibility = ["//gates:__pkg__"],
 ) for name, its, shards in [
-    ("history_loads_test", "--exclude-tag=made-up", 5),
+    ("history_loads_test", "--exclude-tag=made-up", 7),
     # each load opens and closes a database file: a part for each kind
     ("history_made_up_test", "--include-tag=made-up", 8),
 ]]

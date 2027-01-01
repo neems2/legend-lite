@@ -70,9 +70,10 @@ function worded(cause: unknown, sql: string, sites?: readonly Site[]): QueryErro
 }
 
 /** Whether `error`, or anything in its cause chain, is a statement refused only because another transaction changed the
- *  same thing first: run again, it may pass. */
+ *  same thing first, or what it read of another team meanwhile: run again, it may pass. */
 export function clashed(error: unknown): boolean {
-  for (let e = error, depth = 0; e && depth < 10; e = (e as { cause?: unknown }).cause, depth++) {
+  for (let e = error as { cause?: unknown; kind?: unknown } | undefined, depth = 0; e && depth < 10; e = e.cause as typeof e, depth++) {
+    if (e.kind === 'PRODUCT_MOVED') return true;
     if (e instanceof StatementFailed) return e.error.code === 'CONFLICT';
   }
   return false;

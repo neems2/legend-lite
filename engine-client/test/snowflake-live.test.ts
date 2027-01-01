@@ -57,6 +57,9 @@ const but = (its: Partial<Pick<WasmGrammar, 'queryPlan' | 'deploymentPlan'>>): P
   queryPlan: (...of) => planner.queryPlan(...of), deploymentPlan: (...of) => planner.deploymentPlan(...of), fileLines: (...of) => planner.fileLines(...of), ...its });
 
 const asked = (statement: string): Promise<(string | null)[][]> => askedAs(on, statement);
+/** What a deploy answers for the two views that say when a product's access points were refreshed, and from what. */
+const records = (product: string): string[][] => ['refreshed', 'refreshed_from'].map((id) =>
+  [`${OWN}::${product}.${id}`, `${OWN.toUpperCase()}__${product.toUpperCase()}.${id.toUpperCase()}`, 'view']);
 
 const file = (path: string, rows: string): Promise<unknown> => asked(`COPY INTO '@${OWN}.LANDING/${path}' FROM (SELECT column1 AS ID, column2 AS SYMBOL, column3 AS QTY FROM VALUES ${rows})`
   + ` FILE_FORMAT = (TYPE = CSV COMPRESSION = NONE FIELD_OPTIONALLY_ENCLOSED_BY = '"') SINGLE = TRUE HEADER = TRUE`);
@@ -201,7 +204,8 @@ describe("a page's commands on a Snowflake account", () => {
     await assert.rejects(deploy(), (e: Error) => e.message.startsWith(`the access point ${OWN}::Risk.trades is deployed as ${OWN.toUpperCase()}__RISK.TRADES, and something of that name is there`));
     await asked(`DROP VIEW ${OWN}__RISK.TRADES`);
     assert.deepEqual((await deploy()).rows, [[`${OWN}::Desk.symbols`, `${OWN.toUpperCase()}__DESK.SYMBOLS`, 'view'],
-      [`${OWN}::Desk.held`, `${OWN.toUpperCase()}__DESK.HELD`, 'function'], [`${OWN}::Risk.trades`, `${OWN.toUpperCase()}__RISK.TRADES`, 'view']]);
+      [`${OWN}::Desk.held`, `${OWN.toUpperCase()}__DESK.HELD`, 'function'], ...records('Desk'),
+      [`${OWN}::Risk.trades`, `${OWN.toUpperCase()}__RISK.TRADES`, 'view'], ...records('Risk')]);
     assert.deepEqual(await asked(`SELECT SYMBOL, QTY FROM ${OWN}__DESK.SYMBOLS ORDER BY 1`), [['AAPL', '11'], ['MSFT', '5']]);
     assert.deepEqual(await asked(`SELECT QTY FROM TABLE(${OWN}__DESK.HELD('AAPL'))`), [['11']]);
   });

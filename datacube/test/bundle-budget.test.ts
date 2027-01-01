@@ -666,8 +666,11 @@ function startup(bundle = join(DEMO, 'bundle.js'), outputs: ReadonlyMap<string, 
  *  456,800 -> 457,700 (2026-12-30, docs/designs/2026-12-29-getting-data-in.md, steps 2 to 4, on the same standing word): the
  *  raise table says why a delivery of several files is refused, and which line of which file a refusal is of (nine kinds
  *  more, and three forms more of each of seven). Measured 457,616 on Linux x86-64; the rest is room for Linux arm64's 13
- *  more. */
-const BUDGET = 457_700;
+ *  more.
+ *  457,700 -> 457,800 (2026-12-30, docs/designs/2026-12-29-teams-use-each-others-models.md, step 2, on the same standing
+ *  word): the raise table says why a refresh by an older text of another team's product does not land (one kind more).
+ *  Measured 457,733 on Linux x86-64; the rest is room for Linux arm64's 13 more. */
+const BUDGET = 457_800;
 
 /** THE TRADING DESK's offer (demo/market-sim/local-host.ts, with deephaven/market/desk.ts and model.ts), a chunk of its
  *  own that the grid page fetches beside DuckDB's start (demo/boot.ts), outside BUDGET, which walks the page's static

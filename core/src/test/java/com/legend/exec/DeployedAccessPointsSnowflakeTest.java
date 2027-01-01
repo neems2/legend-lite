@@ -440,7 +440,9 @@ class DeployedAccessPointsSnowflakeTest extends DeployedAccessPoints {
         p.load(TRADES);
         p.deploy();
         String schema = p.database.own().toUpperCase(Locale.ROOT) + "__DESK";
-        assertEquals(List.of(List.of("EVERY", "NO"), List.of("MINE", "YES"), List.of("WHO", "YES")), account().texts(
+        assertEquals(List.of(List.of("EVERY", "NO"), List.of("EVERY_REFRESHED", "NO"), List.of("MINE", "YES"), List.of("MINE_REFRESHED", "NO"),
+                List.of("MINE_UP_TO_REFRESHED", "NO"), List.of("REFRESHED", "NO"), List.of("REFRESHED_FROM", "NO"), List.of("WHO", "YES"),
+                List.of("WHO_REFRESHED", "NO"), List.of("WHO_UP_TO_REFRESHED", "NO")), account().texts(
                 "SELECT TABLE_NAME, IS_SECURE FROM INFORMATION_SCHEMA.VIEWS WHERE TABLE_SCHEMA = '" + schema + "' ORDER BY 1"));
         assertEquals(List.of(List.of("MINE_UP_TO", "YES"), List.of("WHO_UP_TO", "YES")), account().texts(
                 "SELECT FUNCTION_NAME, IS_SECURE FROM INFORMATION_SCHEMA.FUNCTIONS WHERE FUNCTION_SCHEMA = '" + schema

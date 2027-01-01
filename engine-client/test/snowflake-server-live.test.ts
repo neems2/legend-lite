@@ -84,7 +84,8 @@ it('a page asks and commands Snowflake through the server, by a token of its own
       const { rows } = await server.withSnowflake({ token, kind: 'PROGRAMMATIC_ACCESS_TOKEN' }).deploymentRun(MODEL, `${OWN}::OnSnowflake`, { load: { ingest: `${OWN}::Trades`, request: 'more', files: [{ dataset: 'TRADE', address: '@LANDING/more.csv' }] } });
       assert.deepEqual(rows.map((r) => Object.values(r)), [['TRADE', 2, false, 1, 1, 0, 0]]);
       assert.deepEqual((await command({ refresh: { ingest: `${OWN}::Views` } })).rows.map((r) => r.slice(0, 5)), [['BY_SYMBOL', 1, false, 2, 2]]);
-      assert.deepEqual((await command({ deploy: {} })).rows, [[`${OWN}::Desk.symbols`, `${UPPER}__DESK.SYMBOLS`, 'view']]);
+      assert.deepEqual((await command({ deploy: {} })).rows, [[`${OWN}::Desk.symbols`, `${UPPER}__DESK.SYMBOLS`, 'view'],
+        [`${OWN}::Desk.refreshed`, `${UPPER}__DESK.REFRESHED`, 'view'], [`${OWN}::Desk.refreshed_from`, `${UPPER}__DESK.REFRESHED_FROM`, 'view']]);
       assert.deepEqual(await asked(on, `SELECT SYMBOL, QTY FROM ${OWN}__DESK.SYMBOLS ORDER BY 1`), [['AAPL', '11'], ['MSFT', '12']]);
       const least = await planner.queryParse(`{least: Integer[1]|#I{${OWN}::Trades.TRADE}#->filter(t|$t.QTY >= $least)->select(~[ID, QTY])->sort(ascending(~ID))}`);
       assert.deepEqual((await runs.queryRun(MODEL, least, `${OWN}::OnSnowflake`, { least: 6 })).rows, [['a', 10], ['d', 7]]);

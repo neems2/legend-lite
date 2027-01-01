@@ -249,7 +249,9 @@ _CLASHES = (
 def _clashed(failure: BaseException) -> bool:
     """Whether DuckDB refused a transaction only because another changed the same thing first: its kind does not say it
     alone (a commit whose log could not be written has it too), so its words are read, as Java's runner reads them
-    (DuckException.clash)."""
+    (DuckException.clash). Or whether Postgres took one back that waited for another which waited for it."""
+    if getattr(failure, "sqlstate", None) == "40P01":
+        return True
     words = str(failure)
     # a catalog's answer that another has made the table first, as it is made or as that is committed
     made = "(Conflict_409)" in words and "AlreadyExistsException" in words
@@ -408,7 +410,9 @@ def run_command(
                         answer = [dict(zip(names, row, strict=True)) for row in rows]
             break
         except Exception as refused:
-            if left == 0 or not _clashed(refused):
+            # another team landed what this read twice, so that nothing did
+            moved = getattr(refused, "raise_kind", None) == "PRODUCT_MOVED"
+            if left == 0 or not (moved or _clashed(refused)):
                 raise
         # part of the pause is this run's own, so that two that clashed do not meet again
         time.sleep(0.005 * 2 ** (_RERUNS - left) * (1 + 3 * random.random()))
