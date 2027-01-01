@@ -1439,6 +1439,41 @@
 "day": "2018-03-12"
 }
 ],
+"SD/instZZ": [
+{
+"i": 2,
+"ats": [
+"2018-03-12T15:20:21+0000",
+"2019-05-30T06:29:01+0000"
+],
+"at": null,
+"day": "2018-03-12"
+}
+],
+"SD/instZZZ": null,
+"SD/instXX": [
+{
+"i": 2,
+"ats": [
+"2018-03-12T15:20:21Z",
+"2019-05-30T06:29:01Z"
+],
+"at": null,
+"day": "2018-03-12"
+}
+],
+"SD/instX": [
+{
+"i": 2,
+"ats": [
+"2018-03-12T15:20:21Z",
+"2019-05-30T06:29:01Z"
+],
+"at": null,
+"day": "2018-03-12"
+}
+],
+"SD/instZmid": null,
 "SDT/plain": [
 {
 "i": 1,
@@ -1466,5 +1501,713 @@
 {
 "i": 2
 }
+],
+"SC/chk_plain": [
+{
+"defects": [
+{
+"id": "c1",
+"externalId": null,
+"message": "Constraint :[c1] violated in the Class T",
+"enforcementLevel": "Error",
+"ruleType": "ClassConstraint",
+"ruleDefinerPath": "s::T",
+"path": []
+}
+],
+"source": {
+"defects": [],
+"source": {
+"number": 1,
+"record": "{\"i\":1}"
+},
+"value": {
+"i": 1,
+"kid": null,
+"l": [],
+"s": null
+}
+},
+"value": {
+"i": 1,
+"s": null,
+"l": [],
+"kid": null
+}
+},
+{
+"defects": [],
+"source": {
+"defects": [],
+"source": {
+"number": 2,
+"record": "{\"i\":2,\"s\":\"a\",\"l\":[\"z\"],\"kid\":{\"k\":\"k1\",\"ks\":[\"q\"]}}"
+},
+"value": {
+"i": 2,
+"kid": {
+"k": "k1",
+"ks": [
+"q"
 ]
+},
+"l": [
+"z"
+],
+"s": "a"
+}
+},
+"value": {
+"i": 2,
+"s": "a",
+"l": [
+"z"
+],
+"kid": {
+"k": "k1",
+"ks": [
+"q"
+]
+}
+}
+},
+{
+"defects": [
+{
+"id": "k1",
+"externalId": null,
+"message": "Constraint :[k1] violated in the Class K",
+"enforcementLevel": "Error",
+"ruleType": "ClassConstraint",
+"ruleDefinerPath": "s::K",
+"path": [
+{
+"propertyName": "kid",
+"index": null
+}
+]
+}
+],
+"source": {
+"defects": [],
+"source": {
+"number": 3,
+"record": "{\"i\":3,\"kid\":{}}"
+},
+"value": {
+"i": 3,
+"kid": {
+"k": null,
+"ks": []
+},
+"l": [],
+"s": null
+}
+},
+"value": {
+"i": 3,
+"s": null,
+"l": [],
+"kid": {
+"k": null,
+"ks": []
+}
+}
+}
+],
+"SC/chk_callN": [
+{
+"defects": [
+{
+"id": "c1",
+"message": "Constraint :[c1] violated in the Class T",
+"enforcementLevel": "Error",
+"ruleType": "ClassConstraint",
+"ruleDefinerPath": "s::T",
+"path": []
+}
+],
+"source": {
+"defects": [],
+"source": {
+"number": 1,
+"record": "{\"i\":1}"
+},
+"value": {
+"i": 1,
+"l": []
+}
+},
+"value": {
+"i": 1,
+"l": []
+}
+},
+{
+"defects": [],
+"source": {
+"defects": [],
+"source": {
+"number": 2,
+"record": "{\"i\":2,\"s\":\"a\",\"l\":[\"z\"],\"kid\":{\"k\":\"k1\",\"ks\":[\"q\"]}}"
+},
+"value": {
+"i": 2,
+"kid": {
+"k": "k1",
+"ks": [
+"q"
+]
+},
+"l": [
+"z"
+],
+"s": "a"
+}
+},
+"value": {
+"i": 2,
+"s": "a",
+"l": [
+"z"
+],
+"kid": {
+"k": "k1",
+"ks": [
+"q"
+]
+}
+}
+},
+{
+"defects": [
+{
+"id": "k1",
+"message": "Constraint :[k1] violated in the Class K",
+"enforcementLevel": "Error",
+"ruleType": "ClassConstraint",
+"ruleDefinerPath": "s::K",
+"path": [
+{
+"propertyName": "kid"
+}
+]
+}
+],
+"source": {
+"defects": [],
+"source": {
+"number": 3,
+"record": "{\"i\":3,\"kid\":{}}"
+},
+"value": {
+"i": 3,
+"kid": {
+"ks": []
+},
+"l": []
+}
+},
+"value": {
+"i": 3,
+"l": [],
+"kid": {
+"ks": []
+}
+}
+}
+],
+"SC/chk_instN": [
+{
+"defects": [
+{
+"id": "c1",
+"message": "Constraint :[c1] violated in the Class T",
+"enforcementLevel": "Error",
+"ruleType": "ClassConstraint",
+"ruleDefinerPath": "s::T",
+"path": []
+}
+],
+"source": {
+"defects": [],
+"source": {
+"number": 1,
+"record": "{\"i\":1}"
+},
+"value": {
+"i": 1,
+"l": []
+}
+},
+"value": {
+"i": 1,
+"l": []
+}
+},
+{
+"defects": [],
+"source": {
+"defects": [],
+"source": {
+"number": 2,
+"record": "{\"i\":2,\"s\":\"a\",\"l\":[\"z\"],\"kid\":{\"k\":\"k1\",\"ks\":[\"q\"]}}"
+},
+"value": {
+"i": 2,
+"kid": {
+"k": "k1",
+"ks": [
+"q"
+]
+},
+"l": [
+"z"
+],
+"s": "a"
+}
+},
+"value": {
+"i": 2,
+"s": "a",
+"l": [
+"z"
+],
+"kid": {
+"k": "k1",
+"ks": [
+"q"
+]
+}
+}
+},
+{
+"defects": [
+{
+"id": "k1",
+"message": "Constraint :[k1] violated in the Class K",
+"enforcementLevel": "Error",
+"ruleType": "ClassConstraint",
+"ruleDefinerPath": "s::K",
+"path": [
+{
+"propertyName": "kid"
+}
+]
+}
+],
+"source": {
+"defects": [],
+"source": {
+"number": 3,
+"record": "{\"i\":3,\"kid\":{}}"
+},
+"value": {
+"i": 3,
+"kid": {
+"ks": []
+},
+"l": []
+}
+},
+"value": {
+"i": 3,
+"l": [],
+"kid": {
+"ks": []
+}
+}
+}
+],
+"SC/chk_callE": [
+{
+"defects": [
+{
+"id": "c1",
+"externalId": null,
+"message": "Constraint :[c1] violated in the Class T",
+"enforcementLevel": "Error",
+"ruleType": "ClassConstraint",
+"ruleDefinerPath": "s::T"
+}
+],
+"source": {
+"source": {
+"number": 1,
+"record": "{\"i\":1}"
+},
+"value": {
+"i": 1,
+"kid": null,
+"s": null
+}
+},
+"value": {
+"i": 1,
+"s": null,
+"kid": null
+}
+},
+{
+"source": {
+"source": {
+"number": 2,
+"record": "{\"i\":2,\"s\":\"a\",\"l\":[\"z\"],\"kid\":{\"k\":\"k1\",\"ks\":[\"q\"]}}"
+},
+"value": {
+"i": 2,
+"kid": {
+"k": "k1",
+"ks": [
+"q"
+]
+},
+"l": [
+"z"
+],
+"s": "a"
+}
+},
+"value": {
+"i": 2,
+"s": "a",
+"l": [
+"z"
+],
+"kid": {
+"k": "k1",
+"ks": [
+"q"
+]
+}
+}
+},
+{
+"defects": [
+{
+"id": "k1",
+"externalId": null,
+"message": "Constraint :[k1] violated in the Class K",
+"enforcementLevel": "Error",
+"ruleType": "ClassConstraint",
+"ruleDefinerPath": "s::K",
+"path": [
+{
+"propertyName": "kid",
+"index": null
+}
+]
+}
+],
+"source": {
+"source": {
+"number": 3,
+"record": "{\"i\":3,\"kid\":{}}"
+},
+"value": {
+"i": 3,
+"kid": {
+"k": null
+},
+"s": null
+}
+},
+"value": {
+"i": 3,
+"s": null,
+"kid": {
+"k": null
+}
+}
+}
+],
+"SC/chk_instE": [
+{
+"defects": [
+{
+"id": "c1",
+"externalId": null,
+"message": "Constraint :[c1] violated in the Class T",
+"enforcementLevel": "Error",
+"ruleType": "ClassConstraint",
+"ruleDefinerPath": "s::T"
+}
+],
+"source": {
+"source": {
+"number": 1,
+"record": "{\"i\":1}"
+},
+"value": {
+"i": 1,
+"kid": null,
+"s": null
+}
+},
+"value": {
+"i": 1,
+"s": null,
+"kid": null
+}
+},
+{
+"source": {
+"source": {
+"number": 2,
+"record": "{\"i\":2,\"s\":\"a\",\"l\":[\"z\"],\"kid\":{\"k\":\"k1\",\"ks\":[\"q\"]}}"
+},
+"value": {
+"i": 2,
+"kid": {
+"k": "k1",
+"ks": [
+"q"
+]
+},
+"l": [
+"z"
+],
+"s": "a"
+}
+},
+"value": {
+"i": 2,
+"s": "a",
+"l": [
+"z"
+],
+"kid": {
+"k": "k1",
+"ks": [
+"q"
+]
+}
+}
+},
+{
+"defects": [
+{
+"id": "k1",
+"externalId": null,
+"message": "Constraint :[k1] violated in the Class K",
+"enforcementLevel": "Error",
+"ruleType": "ClassConstraint",
+"ruleDefinerPath": "s::K",
+"path": [
+{
+"propertyName": "kid",
+"index": null
+}
+]
+}
+],
+"source": {
+"source": {
+"number": 3,
+"record": "{\"i\":3,\"kid\":{}}"
+},
+"value": {
+"i": 3,
+"kid": {
+"k": null
+},
+"s": null
+}
+},
+"value": {
+"i": 3,
+"s": null,
+"kid": {
+"k": null
+}
+}
+}
+],
+"SC/chk_callB": [
+{
+"defects": [
+{
+"id": "c1",
+"message": "Constraint :[c1] violated in the Class T",
+"enforcementLevel": "Error",
+"ruleType": "ClassConstraint",
+"ruleDefinerPath": "s::T"
+}
+],
+"source": {
+"source": {
+"number": 1,
+"record": "{\"i\":1}"
+},
+"value": {
+"i": 1
+}
+},
+"value": {
+"i": 1
+}
+},
+{
+"source": {
+"source": {
+"number": 2,
+"record": "{\"i\":2,\"s\":\"a\",\"l\":[\"z\"],\"kid\":{\"k\":\"k1\",\"ks\":[\"q\"]}}"
+},
+"value": {
+"i": 2,
+"kid": {
+"k": "k1",
+"ks": [
+"q"
+]
+},
+"l": [
+"z"
+],
+"s": "a"
+}
+},
+"value": {
+"i": 2,
+"s": "a",
+"l": [
+"z"
+],
+"kid": {
+"k": "k1",
+"ks": [
+"q"
+]
+}
+}
+},
+{
+"defects": [
+{
+"id": "k1",
+"message": "Constraint :[k1] violated in the Class K",
+"enforcementLevel": "Error",
+"ruleType": "ClassConstraint",
+"ruleDefinerPath": "s::K",
+"path": [
+{
+"propertyName": "kid"
+}
+]
+}
+],
+"source": {
+"source": {
+"number": 3,
+"record": "{\"i\":3,\"kid\":{}}"
+},
+"value": {
+"i": 3,
+"kid": {}
+}
+},
+"value": {
+"i": 3,
+"kid": {}
+}
+}
+],
+"SC/chk_instB": [
+{
+"defects": [
+{
+"id": "c1",
+"message": "Constraint :[c1] violated in the Class T",
+"enforcementLevel": "Error",
+"ruleType": "ClassConstraint",
+"ruleDefinerPath": "s::T"
+}
+],
+"source": {
+"source": {
+"number": 1,
+"record": "{\"i\":1}"
+},
+"value": {
+"i": 1
+}
+},
+"value": {
+"i": 1
+}
+},
+{
+"source": {
+"source": {
+"number": 2,
+"record": "{\"i\":2,\"s\":\"a\",\"l\":[\"z\"],\"kid\":{\"k\":\"k1\",\"ks\":[\"q\"]}}"
+},
+"value": {
+"i": 2,
+"kid": {
+"k": "k1",
+"ks": [
+"q"
+]
+},
+"l": [
+"z"
+],
+"s": "a"
+}
+},
+"value": {
+"i": 2,
+"s": "a",
+"l": [
+"z"
+],
+"kid": {
+"k": "k1",
+"ks": [
+"q"
+]
+}
+}
+},
+{
+"defects": [
+{
+"id": "k1",
+"message": "Constraint :[k1] violated in the Class K",
+"enforcementLevel": "Error",
+"ruleType": "ClassConstraint",
+"ruleDefinerPath": "s::K",
+"path": [
+{
+"propertyName": "kid"
+}
+]
+}
+],
+"source": {
+"source": {
+"number": 3,
+"record": "{\"i\":3,\"kid\":{}}"
+},
+"value": {
+"i": 3,
+"kid": {}
+}
+},
+"value": {
+"i": 3,
+"kid": {}
+}
+}
+],
+"SU/sub_plain": null,
+"SU/sub_callN": null,
+"SU/sub_instN": null,
+"SU/sub_callE": null,
+"SU/sub_instE": null,
+"SU/sub_callB": null,
+"SU/sub_instB": null,
+"SU/sub_instFmt": null,
+"SU/sub_instType": null
 }

@@ -2063,8 +2063,7 @@ public final class Lowerer {
             }
             SqlExpr member = envelopeScalar(p.member(), fr[0],
                     "subType membership witness");
-            whens.add(new SqlExpr.Case.When(member,
-                    new SqlExpr.JsonObject(pkv)));
+            whens.add(new SqlExpr.Case.When(member, SnapshotEnvelope.object(g, pkv, p)));
         }
         return new SqlExpr.Case(whens, obj, SqlExpr.Reason.CARRIER);
     }

@@ -99,7 +99,11 @@ final class DateFormats {
                 for (String[] t : literals) {
                     if (rest.startsWith(t[0])) {
                         text.append(t[1]);
-                        i += t[0].length();
+                        // a run of one zone letter is one zone, as legend-pure's pattern reads it
+                        // (DateFormatPattern.runLength)
+                        do {
+                            i++;
+                        } while (i < pattern.length() && pattern.charAt(i) == t[0].charAt(0));
                         matched = true;
                         break;
                     }

@@ -53,14 +53,22 @@ final class SnapshotEnvelope {
     /** An object of {@code g}'s from its {@code pairs}, a key and its value each. Under a remove option it is a JSON
      * merge patch (RFC 7386), which adds each key of a value in the order given and takes a key of none out. */
     static SqlExpr object(com.legend.compiler.spec.typed.TypedSerializeGraph g, java.util.List<SqlExpr> pairs) {
+        return object(g, pairs, null);
+    }
+
+    /** {@link #object(com.legend.compiler.spec.typed.TypedSerializeGraph, java.util.List)} of an object of the
+     *  subtype {@code of}, whose own keys {@code pairs} holds after its class's. */
+    static SqlExpr object(com.legend.compiler.spec.typed.TypedSerializeGraph g, java.util.List<SqlExpr> pairs,
+            com.legend.compiler.spec.typed.TypedSerializeGraph.@com.legend.base.Nullable SubTypePatch of) {
         if (!g.removeNullKeys() && !g.removeEmptySets()) {
             return new SqlExpr.JsonObject(pairs);
         }
         java.util.Set<String> lists = new java.util.HashSet<>();
         if (g.removeEmptySets()) {
-            g.leaves().stream().filter(l -> l.fn().functionType().result().multiplicity().isMany())
-                    .forEach(l -> lists.add(l.name()));
-            g.nested().stream().filter(c -> c.node().arrayWrap()).forEach(c -> lists.add(c.property()));
+            lists(g.leaves(), g.nested(), lists);
+            if (of != null) {
+                lists(of.leaves(), of.children(), lists);
+            }
         }
         java.util.List<SqlExpr> pieces = new java.util.ArrayList<>(pairs.size() / 2 + 1);
         // a patch cannot add a key of no value: where those stay, the object is whole and only its lists are patched
@@ -78,6 +86,15 @@ final class SnapshotEnvelope {
             }
         }
         return pieces.size() == 1 ? pieces.get(0) : new SqlExpr.Call(com.legend.sql.SqlFn.JSON_MERGE_PATCH, pieces);
+    }
+
+    /** The names of the {@code leaves} and of the {@code children} that are lists, into {@code names}. */
+    private static void lists(java.util.List<com.legend.compiler.spec.typed.TypedFuncCol> leaves,
+            java.util.List<com.legend.compiler.spec.typed.TypedSerializeGraph.Child> children,
+            java.util.Set<String> names) {
+        leaves.stream().filter(l -> l.fn().functionType().result().multiplicity().isMany())
+                .forEach(l -> names.add(l.name()));
+        children.stream().filter(c -> c.node().arrayWrap()).forEach(c -> names.add(c.property()));
     }
 
     /** {@code then} where {@code list} holds no item, {@code otherwise} where it holds one. */
