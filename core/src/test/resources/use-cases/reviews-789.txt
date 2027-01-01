@@ -8937,3 +8937,252 @@ s::Order.all()->project([x|$x.id, x|$x.customer.home->match([b: s::Pin[1]|'pin',
 @@a
 [1, own]
 [2, own]
+@@seed Bare
+O|1
+@@model Bare
+###Pure
+import s::*;
+Class s::Loc { zip: String[1]; inner: s::Mid[0..1]; must: s::Mid[1]; }
+Class s::Mid { zip: String[1]; pin: s::Pin[1]; leaf: s::Leaf[1]; opt: s::Leaf[0..1]; }
+Class s::Pin { code: String[1]; }
+Class s::SubPin extends s::Pin { more: String[0..1]; }
+Class s::Leaf { code: String[1]; }
+Class t::T0 { zip: String[1]; own: String[1]; }
+Class t::T1 { zip: String[1]; own: String[1]; }
+Class t::T2 { zip: String[1]; own: String[1]; }
+Class t::T3 { zip: String[1]; own: Boolean[1]; }
+Class t::T4 { zip: String[1]; own: String[1]; }
+Class t::T5 { zip: String[1]; own: Boolean[0..1]; }
+Class t::T6 { zip: String[1]; own: String[1]; }
+Class t::T7 { zip: String[1]; own: Boolean[1]; }
+Class t::T8 { zip: String[1]; own: String[1]; }
+Class t::T9 { zip: String[1]; own: String[1]; }
+Class t::T10 { zip: String[1]; own: String[1]; }
+Class t::T11 { zip: String[1]; own: String[0..1]; }
+Class t::R { id: Integer[1]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY) )
+###Mapping
+Mapping t::M
+(
+  *t::T0: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne()->typeName() }
+  *t::T1: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne().leaf->typeName() }
+  *t::T2: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne().pin->typeName() }
+  *t::T3: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne().pin->instanceOf(s::SubPin) }
+  *t::T4: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne().pin->match([a: s::SubPin[1]|'sub', b: s::Pin[1]|'pin']) }
+  *t::T5: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne()->map(i|$i->instanceOf(s::Mid)) }
+  *t::T6: Pure { ~src s::Loc zip: $src.zip, own: $src.must.opt->toOne()->typeName() }
+  *t::T7: Pure { ~src s::Loc zip: $src.zip, own: $src.must.opt->toOne()->instanceOf(s::Leaf) }
+  *t::T8: Pure { ~src s::Loc zip: $src.zip, own: $src.must.leaf->typeName() }
+  *t::T9: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne()->match([a: s::Mid[1]|$a.zip]) }
+  *t::T10: Pure { ~src s::Loc zip: $src.zip, own: $src.must->match([a: s::Mid[1]|$a.zip]) }
+  *t::T11: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne().pin->subType(@s::SubPin).more }
+  *t::R: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Loc; url: 'data:application/json,[{"zip":"1","must":{"zip":"m1","pin":{"code":"c1"},"leaf":{"code":"l1"}}},{"zip":"2","inner":{"zip":"20","pin":{"code":"p2"},"leaf":{"code":"l2"}},"must":{"zip":"m2","pin":{"code":"c2"},"leaf":{"code":"l3"},"opt":{"code":"l4"}}}]'; }}# ] ]; }
+@@q Bare heldName t::RT
+t::T0.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!! NotImplementedException: class-typed property '$x.$held:inner' used as a whole value is graph output (Phase H4)
+@@q Bare pastHeldName t::RT
+t::T1.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!! NotImplementedException: typeName is answered of an object that a JSON record holds: of ClassType[fqn=s::Leaf] it is not supported yet
+@@q Bare pastHeldNameWithSub t::RT
+t::T2.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+@@q Bare pastHeldSubclass t::RT
+t::T3.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+@@q Bare pastHeldSubArmThenOwn t::RT
+t::T4.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+@@q Bare heldMapped t::RT
+t::T5.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!! NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
+@@q Bare heldAtTheEndName t::RT
+t::T6.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!! NotImplementedException: typeName is answered of an object that a JSON record holds: of ClassType[fqn=s::Leaf] it is not supported yet
+@@q Bare heldAtTheEndOwnClass t::RT
+t::T7.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!! NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabulary)
+@@q Bare everyStepOneName t::RT
+t::T8.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+[1, Leaf]
+[2, Leaf]
+@@q Bare ownArmReadsIt t::RT
+t::T9.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!! NotImplementedException: object-space expression node TypedMatch is not substitutable yet (H2 vocabulary)
+@@q Bare ownArmReadsItOfOne t::RT
+t::T10.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!! NotImplementedException: object-space expression node TypedMatch is not substitutable yet (H2 vocabulary)
+@@q Bare pastHeldCastValue t::RT
+t::T11.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+@@q Bare heldNameFetched t::RT
+t::T0.all()->graphFetch(#{t::T0{zip,own}}#)->serialize(#{t::T0{zip,own}}#)
+@@a
+!! NotImplementedException: class-typed property '$_s1.$held:inner' used as a whole value is graph output (Phase H4)
+@@q Bare heldNameFiltered t::RT
+t::T0.all()->filter(x|$x.own == 'Mid')->project([x|$x.zip],['zip'])
+@@a
+!! NotImplementedException: class-typed property '$x.$held:inner' used as a whole value is graph output (Phase H4)
+@@seed BareHeld
+O|1|{"id":"c1","home":{"name":"H1","pin":{"code":"h1"},"leaf":{"code":"z1"}},"address":{"name":"A1","pin":{"code":"a1"},"leaf":{"code":"z"}}}
+O|2|{"id":"c2","home":{"name":"H2","pin":{"code":"h2"},"leaf":{"code":"z2"}}}
+@@model BareHeld
+###Pure
+Class s::Order { id: Integer[1]; customer: s::Customer[1]; }
+Class s::Customer { id: String[1]; address: s::Address[0..1]; home: s::Address[1]; }
+Class s::Address { name: String[1]; pin: s::Pin[1]; leaf: s::Leaf[1]; }
+Class s::Pin { code: String[1]; }
+Class s::SubPin extends s::Pin { more: String[0..1]; }
+Class s::Leaf { code: String[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, CUSTOMER SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, customer: Binding s::Json : [t::DB]O.CUSTOMER }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q BareHeld heldName t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->toOne()->typeName()],['k','a'])
+@@a
+!! NotImplementedException: typeName is answered of an object that a JSON record holds: of ClassType[fqn=s::Address] it is not supported yet
+@@q BareHeld pastHeldName t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->toOne().leaf->typeName()],['k','a'])
+@@a
+!! NotImplementedException: milestone column 'u_held_customer_address_leaf' is not on the substitution row
+@@q BareHeld pastHeldNameWithSub t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->toOne().pin->typeName()],['k','a'])
+@@a
+!! NotImplementedException: emptiness check over a toOne()-pierced navigation through the ~filter-mapped set of '$held:customer' needs the strict-read filter hoist — not supported yet (only the isEmpty flavor is golden-witnessed)
+@@q BareHeld pastHeldSubclass t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->toOne().pin->instanceOf(s::SubPin)],['k','a'])
+@@a
+!! NotImplementedException: emptiness check over a toOne()-pierced navigation through the ~filter-mapped set of '$held:customer' needs the strict-read filter hoist — not supported yet (only the isEmpty flavor is golden-witnessed)
+@@q BareHeld pastHeldSubArmThenOwn t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->toOne().pin->match([a: s::SubPin[1]|'sub', b: s::Pin[1]|'pin'])],['k','a'])
+@@a
+!! NotImplementedException: emptiness check over a toOne()-pierced navigation through the ~filter-mapped set of '$held:customer' needs the strict-read filter hoist — not supported yet (only the isEmpty flavor is golden-witnessed)
+@@q BareHeld heldMapped t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->toOne()->map(i|$i->instanceOf(s::Address))],['k','a'])
+@@a
+!! NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
+@@q BareHeld pastHeldSubArmThenAny t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->toOne().pin->match([a: s::SubPin[1]|'sub', b: Any[1]|'any'])],['k','a'])
+@@a
+!! NotImplementedException: emptiness check over a toOne()-pierced navigation through the ~filter-mapped set of '$held:customer' needs the strict-read filter hoist — not supported yet (only the isEmpty flavor is golden-witnessed)
+@@q BareHeld everyStepOneName t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.home.leaf->typeName()],['k','a'])
+@@a
+[1, Leaf]
+[2, Leaf]
+@@q BareHeld ownArmReadsIt t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->toOne()->match([a: s::Address[1]|$a.name])],['k','a'])
+@@a
+[1, A1]
+[2, null]
+@@wrong not what legend-pure answers: toOne() raises where there is no object
+@@q BareHeld ownArmReadsItOfOne t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.home->match([a: s::Address[1]|$a.name])],['k','a'])
+@@a
+[1, H1]
+[2, H2]
+@@seed Cond
+O|1
+@@model Cond
+###Pure
+import s::*;
+Class s::Loc { zip: String[1]; inner: s::Mid[0..1]; must: s::Mid[1]; }
+Class s::Mid { zip: String[1]; pin: s::Pin[1]; leaf: s::Leaf[1]; opt: s::Leaf[0..1]; }
+Class s::Pin { code: String[1]; }
+Class s::SubPin extends s::Pin { more: String[0..1]; }
+Class s::Leaf { code: String[1]; }
+Class s::SubMid extends s::Mid { extra: String[0..1]; }
+Class t::T0 { zip: String[1]; own: String[1]; }
+Class t::T1 { zip: String[1]; own: String[1]; }
+Class t::T2 { zip: String[1]; own: String[1]; }
+Class t::T3 { zip: String[1]; own: String[1]; }
+Class t::T4 { zip: String[1]; own: String[1]; }
+Class t::T5 { zip: String[1]; own: String[1]; }
+Class t::T6 { zip: String[1]; own: Boolean[1]; }
+Class t::T7 { zip: String[1]; own: String[1]; }
+Class t::T8 { zip: String[1]; own: Boolean[1]; }
+Class t::R { id: Integer[1]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY) )
+###Mapping
+Mapping t::M
+(
+  *t::T0: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne()->match([a: s::Mid[1]|if($src.zip == '1', |'one', |$a.zip), b: s::SubMid[1]|'x']) }
+  *t::T1: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne()->match([a: s::Mid[1]|$a.zip, b: s::SubMid[1]|'x']) }
+  *t::T2: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne().pin->match([a: s::Pin[1]|if($src.zip == '1', |'one', |$a.code), b: s::SubPin[1]|'x']) }
+  *t::T3: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne()->match([a: s::Mid[1]|'mid', b: s::SubMid[1]|'x']) }
+  *t::T4: Pure { ~src s::Loc zip: $src.zip, own: $src.must->match([a: s::Mid[1]|if($src.zip == '1', |'one', |$a.zip), b: s::SubMid[1]|'x']) }
+  *t::T5: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne()->match([a: s::Mid[1]|if($src.zip == '2', |'two', |$a.zip), b: s::SubMid[1]|'x']) }
+  *t::T6: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne()->match([a: s::Mid[1]|$src.zip == '1' || $a.zip == '20', b: s::SubMid[1]|false]) }
+  *t::T7: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne()->match([a: s::Mid[1]|$a.zip->toUpper(), b: s::SubMid[1]|'x']) }
+  *t::T8: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne()->match([a: s::Mid[1]|$a.opt->isEmpty(), b: s::SubMid[1]|false]) }
+  *t::R: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Loc; url: 'data:application/json,[{"zip":"1","must":{"zip":"m1","pin":{"code":"c1"},"leaf":{"code":"l1"}}},{"zip":"2","inner":{"zip":"20","pin":{"code":"p2"},"leaf":{"code":"l2"}},"must":{"zip":"m2","pin":{"code":"c2"},"leaf":{"code":"l3"},"opt":{"code":"l4"}}}]'; }}# ] ]; }
+@@q Cond condRead t::RT
+t::T0.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+@@q Cond plainRead t::RT
+t::T1.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+@@q Cond condReadPast t::RT
+t::T2.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+@@q Cond constOwnFirst t::RT
+t::T3.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+@@q Cond condReadOfOne t::RT
+t::T4.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+[1, one]
+[2, m2]
+@@q Cond condElseRead t::RT
+t::T5.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+@@q Cond orRead t::RT
+t::T6.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+@@q Cond functionOfItsValue t::RT
+t::T7.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+@@q Cond emptyOfItsValue t::RT
+t::T8.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)

@@ -2312,8 +2312,34 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
      *  through, or by {@code match}: the reads of what the object's rows say of a class under their own, by the
      *  names a subtype's values and its witness go by ({@code ClassMapping.subTypeColumn}). Of an object that another's
      *  rows hold, as a JSON record's are: one whose class a set of its own maps is left as it is. Null where
-     *  {@code n} asks no such thing. */
+     *  {@code n} asks no such thing, and where the answer would not begin by a read of an object that
+     *  {@code toOne()} holds to one: that raises where there is no object, and only a read of the object does. */
     private @com.legend.base.Nullable TypedSpec ofANavigation(TypedSpec n, StoreResolver.Context context,
+            Function<String, String> mappingOf, TypedFunction isNotEmpty) {
+        TypedSpec answer = classAsked(n, context, mappingOf, isNotEmpty);
+        if (answer == null) {
+            return null;
+        }
+        TypedSpec object = n instanceof TypedNativeCall asked ? asked.args().get(0)
+                : n instanceof com.legend.compiler.spec.typed.TypedMatchRuntime match ? match.input()
+                : n instanceof TypedPropertyAccess read && read.source() instanceof TypedCast cast ? cast.source() : null;
+        if (object == null) {
+            throw new IllegalStateException("a class asked of no object: " + n);
+        }
+        return declaredOne(object) || asksItsRowsFirst(answer, object) ? answer : null;
+    }
+
+    /** Whether {@code answer} begins by asking {@code object}'s rows of a class ({@code isOf}): a read of the object
+     *  on every row, whatever the answer then is. A read further in may be one that a row never reaches. */
+    private static boolean asksItsRowsFirst(TypedSpec answer, TypedSpec object) {
+        return answer instanceof TypedIf choice ? asksItsRowsFirst(choice.condition(), object)
+                : answer instanceof TypedNativeCall test && test.args().size() == 1
+                        && test.args().get(0) instanceof TypedPropertyAccess said && said.source().equals(object)
+                        && com.legend.model.ClassMapping.witnessPrefixOf(said.property()) != null;
+    }
+
+    /** {@code ofANavigation}'s answer, before it is asked whether it begins by a read of the object. */
+    private @com.legend.base.Nullable TypedSpec classAsked(TypedSpec n, StoreResolver.Context context,
             Function<String, String> mappingOf, TypedFunction isNotEmpty) {
         if (n instanceof TypedNativeCall name && name.args().size() == 1
                 && com.legend.builtin.NativeFn.SubtypeForm.of(name.callee().id()).orElse(null)
@@ -2333,7 +2359,7 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
                         == com.legend.builtin.NativeFn.SubtypeForm.INSTANCE_OF
                 && navigated(test.args().get(0)) instanceof Type.ClassType rows
                 && Substitution.typeTargetFqn(test.args().get(1)) instanceof String asked) {
-            return isEvery(rows, asked) ? declaredOne(test.args().get(0)) ? new TypedCBoolean(true, test.info()) : null
+            return isEvery(rows, asked) ? new TypedCBoolean(true, test.info())
                     : sources.ctx().subtree(rows.fqn()).contains(asked) ? isOf(test.args().get(0), asked, isNotEmpty)
                     : null;
         }
@@ -2359,10 +2385,6 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
                 return null;
             }
             if (isEvery(rows, arm.typeFqn())) {
-                // with no test before it nothing reads the object, and one that toOne() holds would not raise
-                if (tests.isEmpty() && !declaredOne(match.input())) {
-                    return null;
-                }
                 otherwise = Substitution.inlineParam(arm.body(), arm.param(), match.input());
                 break;
             }
@@ -2537,8 +2559,7 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
     }
 
     /** Whether the object {@code n} leads to is there by its classes' own word: a variable's, or one that every step
-     *  to it is declared of one. One that {@code toOne()} holds to one raises where there is none, and only a read of
-     *  it does: an answer that reads nothing of it is not given. */
+     *  to it is declared of one, none held to one by {@code toOne()}. */
     private boolean declaredOne(TypedSpec n) {
         if (n instanceof TypedVariable) {
             return true;

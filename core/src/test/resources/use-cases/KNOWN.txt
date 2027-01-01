@@ -2215,6 +2215,35 @@ reviews-789: Deep/heldThenOne	refused	NotImplementedException: object-space expr
 reviews-789: Deep/heldThenValue	fails inside	DataError: Cannot cast a collection of size 0 to multiplicity [1]
 reviews-789: DeepHeld/heldThenOne	refused	NotImplementedException: milestone column 'u_held_customer_address_pin' is not on the substitution row
 reviews-789: DeepHeld/heldThenValue	wrong	not what legend-pure answers: toOne() raises where there is no object
+reviews-789: Bare/heldName	refused	NotImplementedException: class-typed property '$x.$held:inner' used as a whole value is graph output (Phase H
+reviews-789: Bare/pastHeldName	refused	NotImplementedException: typeName is answered of an object that a JSON record holds: of ClassType[fqn=s::Leaf]
+reviews-789: Bare/pastHeldNameWithSub	fails inside	DataError: Cannot cast a collection of size 0 to multiplicity [1]
+reviews-789: Bare/pastHeldSubclass	fails inside	DataError: Cannot cast a collection of size 0 to multiplicity [1]
+reviews-789: Bare/pastHeldSubArmThenOwn	fails inside	DataError: Cannot cast a collection of size 0 to multiplicity [1]
+reviews-789: Bare/heldMapped	refused	NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
+reviews-789: Bare/heldAtTheEndName	refused	NotImplementedException: typeName is answered of an object that a JSON record holds: of ClassType[fqn=s::Leaf]
+reviews-789: Bare/heldAtTheEndOwnClass	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
+reviews-789: Bare/ownArmReadsIt	refused	NotImplementedException: object-space expression node TypedMatch is not substitutable yet (H2 vocabulary)
+reviews-789: Bare/ownArmReadsItOfOne	refused	NotImplementedException: object-space expression node TypedMatch is not substitutable yet (H2 vocabulary)
+reviews-789: Bare/pastHeldCastValue	fails inside	DataError: Cannot cast a collection of size 0 to multiplicity [1]
+reviews-789: Bare/heldNameFetched	refused	NotImplementedException: class-typed property '$_s1.$held:inner' used as a whole value is graph output (Phase
+reviews-789: Bare/heldNameFiltered	refused	NotImplementedException: class-typed property '$x.$held:inner' used as a whole value is graph output (Phase H
+reviews-789: BareHeld/heldName	refused	NotImplementedException: typeName is answered of an object that a JSON record holds: of ClassType[fqn=s::Addre
+reviews-789: BareHeld/pastHeldName	refused	NotImplementedException: milestone column 'u_held_customer_address_leaf' is not on the substitution row
+reviews-789: BareHeld/pastHeldNameWithSub	refused	NotImplementedException: emptiness check over a toOne()-pierced navigation through the ~filter-mapped set of '
+reviews-789: BareHeld/pastHeldSubclass	refused	NotImplementedException: emptiness check over a toOne()-pierced navigation through the ~filter-mapped set of '
+reviews-789: BareHeld/pastHeldSubArmThenOwn	refused	NotImplementedException: emptiness check over a toOne()-pierced navigation through the ~filter-mapped set of '
+reviews-789: BareHeld/heldMapped	refused	NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
+reviews-789: BareHeld/pastHeldSubArmThenAny	refused	NotImplementedException: emptiness check over a toOne()-pierced navigation through the ~filter-mapped set of '
+reviews-789: BareHeld/ownArmReadsIt	wrong	not what legend-pure answers: toOne() raises where there is no object
+reviews-789: Cond/condRead	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-789: Cond/plainRead	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-789: Cond/condReadPast	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-789: Cond/constOwnFirst	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-789: Cond/condElseRead	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-789: Cond/orRead	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-789: Cond/functionOfItsValue	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-789: Cond/emptyOfItsValue	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-790: ISEMPTY/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: NOTEMPTY/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: SIZE/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 

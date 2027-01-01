@@ -632,18 +632,22 @@ plain value of it and of what it holds, an item of a list that the item holds in
   (`$src.staff->at(0).first`, `$src.staff->at(1).pets->at(0).name`), and raises past the end as Pure's `at` does.
   What legend-engine's reader answers past the end is not asked of it yet.
 - **H2** writes no list of a JSON column yet: every question of this piece is its known limit (`lanes/h2.txt`).
-- **The object's own class asked of one that `toOne()` holds** (`$src.inner->toOne()->instanceOf(s::Loc)`, a
-  `match` whose first arm is the object's own class or one above it, and the same at the end of a longer way that
-  `toOne()` holds a step of): refused by name, as on `main`. The answer is `true` (or the arm) where the object is
-  there, and Pure's raise where it is not; it reads nothing of the object, so to raise it needs a read of its own.
-  Where the classes declare every step to the object of one (`customer: Customer[1]`) it answers. A class under the
-  object's own, `typeName()` and a value answer over a JSON source, and raise where there is no object. Recorded in
-  `use-cases/reviews-789` (models `Gone`, `GoneHeld`, `Deep`, `DeepHeld`). Found by the review of the whole change.
+- **A class asked of an object that `toOne()` holds, where the answer would not begin by a read of the object:**
+  refused by name, as on `main`. `toOne()` raises where there is no object, and only a read of the object does, so
+  such an answer would be given for an object that is not there. Three questions have one: the object's own class or
+  one above it (`$src.inner->toOne()->instanceOf(s::Loc)`), a `match` whose first arm is that class (whatever the arm
+  reads: a row may never reach it), and `typeName()` of a class with none under it; the same at the end of a longer
+  way that `toOne()` holds a step of. Where the classes declare every step to the object of one (`customer:
+  Customer[1]`) they answer. A question that begins by asking the object's rows of a class (a class under its own,
+  `typeName()` of a class with one under it, a value read through a cast) answers over a JSON source, and raises where
+  there is no object. To answer the refused ones, `toOne()` needs a raise of its own. Recorded in
+  `use-cases/reviews-789` (models `Gone`, `GoneHeld`, `Deep`, `DeepHeld`, `Bare`, `BareHeld`, `Cond`). Found by the
+  review of the whole change, in two looks.
 - **`toOne()` of an object a JSON column holds does not raise where there is none,** on `main` too: a value read
   through it is null (`customer.address->toOne().name`), and a `match` of only the object's own class gives its arm
   (the type-checker folds a `match` that one arm always takes, and the `toOne()` goes with it). Pure raises. Both
   are recorded as wrong in `use-cases/reviews-789` (`GoneHeld/value`, `GoneHeld/onlyOwnArm`,
-  `DeepHeld/heldThenValue`); what legend-engine's SQL answers there is not asked of it yet.
+  `DeepHeld/heldThenValue`, `BareHeld/ownArmReadsIt`); what legend-engine's SQL answers there is not asked of it yet.
 
 ### What is left of a join through a list (`explodeSemiStructured`, step 2d's fourth piece)
 
