@@ -3038,15 +3038,30 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q MadeEachOwnerJ fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"p":[{"owner":"Ann","item":"pen"},{"owner":"Ann","item":null},{"owner":"Ann","item":"pen"}]}]
+[{"k":2,"p":[]}]
+[{"k":3,"p":[{"owner":"Cy","item":"cup"}]}]
+[{"k":4,"p":[{"owner":"Di","item":"box"}]}]
+[{"k":5,"p":[{"owner":null,"item":"ink"}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q MadeEachOwnerJ checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"last\":\"Lee\",\"firm\":{\"name\":\"Acme\",\"city\":\"Rome\"},\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"note\":\"red\",\"maker\":{\"name\":\"Bic\"},\"parts\":[{\"name\":\"nib\"},{\"name\":null},{\"name\":\"nib\"}]},{\"id\":12,\"item\":null,\"qty\":null},{\"id\":13,\"item\":\"pen\",\"qty\":2,\"note\":\"red\",\"maker\":{\"name\":\"Bic\"}}]}"},"value":{"first":"Ann","id":1,"orders":[{"item":"pen"},{"item":null},{"item":"pen"}]}},"value":{"k":1,"p":[{"owner":"Ann","item":"pen"},{"owner":"Ann","item":null},{"owner":"Ann","item":"pen"}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"last\":\"Ray\",\"orders\":[]}"},"value":{"first":"Bob","id":2,"orders":[]}},"value":{"k":2,"p":[]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"id\":3,\"first\":\"Cy\",\"last\":\"Fox\",\"firm\":{\"name\":\"Bolt\",\"city\":null},\"orders\":[{\"id\":31,\"item\":\"cup\",\"qty\":0,\"maker\":{\"name\":\"Ikea\"},\"parts\":[{\"name\":\"lid\"}]}]}"},"value":{"first":"Cy","id":3,"orders":[{"item":"cup"}]}},"value":{"k":3,"p":[{"owner":"Cy","item":"cup"}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"id\":4,\"first\":\"Di\",\"last\":\"Orr\",\"orders\":[{\"id\":41,\"item\":\"box\",\"qty\":5,\"note\":\"big\",\"maker\":null}]}"},"value":{"first":"Di","id":4,"orders":[{"item":"box"}]}},"value":{"k":4,"p":[{"owner":"Di","item":"box"}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":5,"record":"{\"id\":5,\"last\":\"Poe\",\"firm\":null,\"orders\":[{\"id\":51,\"item\":\"ink\",\"qty\":1}]}"},"value":{"first":null,"id":5,"orders":[{"item":"ink"}]}},"value":{"k":5,"p":[{"owner":null,"item":"ink"}]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q MadeEachOwnerJ first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"p":[{"owner":"Ann","item":"pen"},{"owner":"Ann","item":null},{"owner":"Ann","item":"pen"}]}]
+[{"k":2,"p":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q MadeEachOwnerJ cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.owner], ['k', 'v'])
 @@a
@@ -3130,15 +3145,24 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q MadeEachOwnerT fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"p":[{"owner":"Ann","item":"pen"},{"owner":"Ann","item":null},{"owner":"Ann","item":"pen"}]}]
+[{"k":2,"p":[]}]
+[{"k":3,"p":[{"owner":"Cy","item":"cup"}]}]
+[{"k":4,"p":[{"owner":"Di","item":"box"}]}]
+[{"k":5,"p":[{"owner":null,"item":"ink"}]}]
 @@q MadeEachOwnerT checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"value":{"first":"Ann","id":1,"orders":[{"item":"pen"},{"item":null},{"item":"pen"}]}},"value":{"k":1,"p":[{"owner":"Ann","item":"pen"},{"owner":"Ann","item":null},{"owner":"Ann","item":"pen"}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Bob","id":2,"orders":[]}},"value":{"k":2,"p":[]}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Cy","id":3,"orders":[{"item":"cup"}]}},"value":{"k":3,"p":[{"owner":"Cy","item":"cup"}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":"Di","id":4,"orders":[{"item":"box"}]}},"value":{"k":4,"p":[{"owner":"Di","item":"box"}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"first":null,"id":5,"orders":[{"item":"ink"}]}},"value":{"k":5,"p":[{"owner":null,"item":"ink"}]}}]
 @@q MadeEachOwnerT first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"p":[{"owner":"Ann","item":"pen"},{"owner":"Ann","item":null},{"owner":"Ann","item":"pen"}]}]
+[{"k":2,"p":[]}]
 @@q MadeEachOwnerT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.owner], ['k', 'v'])
 @@a

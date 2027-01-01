@@ -327,7 +327,11 @@ ask::T.all()->project([t|$t.k,t|$t.lo.item,t|$t.lo.all,t|$t.lo.m],['k','i','a','
 @@q XJ lof ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,lo{item,all,m}}}#)->serialize(#{ask::T{k,lo{item,all,m}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'lo' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"lo":[{"item":"pen","all":["Ann"],"m":1},{"item":"ink","all":["Ann"],"m":1}]}]
+[{"k":2,"lo":[]}]
+[{"k":3,"lo":[{"item":"cup","all":["Cy"],"m":3}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ l1a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l1.all],['k','v'])
 @@a
@@ -339,7 +343,11 @@ ask::T.all()->project([t|$t.k,t|$t.l1.item,t|$t.l1.all,t|$t.l1.m],['k','i','a','
 @@q XJ l1f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l1{item,all,m}}}#)->serialize(#{ask::T{k,l1{item,all,m}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l1' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l1":[{"item":"pen","all":["pen","ink"],"m":2},{"item":"ink","all":["pen","ink"],"m":1}]}]
+[{"k":2,"l1":[]}]
+[{"k":3,"l1":[{"item":"cup","all":["cup"],"m":30}]}]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@q XJ l2a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l2.all],['k','v'])
 @@a
@@ -351,7 +359,11 @@ ask::T.all()->project([t|$t.k,t|$t.l2.item,t|$t.l2.all,t|$t.l2.m],['k','i','a','
 @@q XJ l2f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l2{item,all,m}}}#)->serialize(#{ask::T{k,l2{item,all,m}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l2' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l2":[{"item":"pen","m":2,"all":["pen"]},{"item":"ink","m":1,"all":["pen"]}]}]
+[{"k":2,"l2":[]}]
+[{"k":3,"l2":[{"item":"cup","m":30,"all":["cup"]}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ l3a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l3.all],['k','v'])
 @@a
@@ -370,7 +382,7 @@ ask::T.all()->project([t|$t.k,t|$t.l3.item,t|$t.l3.all,t|$t.l3.m],['k','i','a','
 @@q XJ l3f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l3{item,all,m}}}#)->serialize(#{ask::T{k,l3{item,all,m}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l3' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l3' makes of a list of values that are no objects, which is not supported yet
 @@q XJ l4a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l4.all],['k','v'])
 @@a
@@ -392,7 +404,11 @@ ask::T.all()->project([t|$t.k,t|$t.l4.item,t|$t.l4.all,t|$t.l4.m],['k','i','a','
 @@q XJ l4f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l4{item,all,m}}}#)->serialize(#{ask::T{k,l4{item,all,m}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l4' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l4":[{"item":"pen","all":["pen,ink"],"m":3},{"item":"ink","all":["pen,ink"],"m":3}]}]
+[{"k":2,"l4":[]}]
+[{"k":3,"l4":[{"item":"cup","all":["cup"],"m":30}]}]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 @@q XJ l5a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l5.all],['k','v'])
 @@a
@@ -404,7 +420,11 @@ ask::T.all()->project([t|$t.k,t|$t.l5.item,t|$t.l5.all,t|$t.l5.m],['k','i','a','
 @@q XJ l5f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l5{item,all,m}}}#)->serialize(#{ask::T{k,l5{item,all,m}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l5' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l5":[{"item":"ink","all":["pen","ink"],"m":1},{"item":"pen","all":["pen","ink"],"m":2}]}]
+[{"k":2,"l5":[]}]
+[{"k":3,"l5":[{"item":"cup","all":["cup"],"m":30}]}]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@q XJ l6a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l6.all],['k','v'])
 @@a
@@ -423,7 +443,7 @@ ask::T.all()->project([t|$t.k,t|$t.l6.item,t|$t.l6.all,t|$t.l6.m],['k','i','a','
 @@q XJ l6f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l6{item,all,m}}}#)->serialize(#{ask::T{k,l6{item,all,m}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l6' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l6' makes of a list of values that are no objects, which is not supported yet
 @@q XJ loitem0 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.lo.item->size()],['k','v'])
 @@a
@@ -749,7 +769,11 @@ ask::T.all()->project([t|$t.k,t|$t.h1.all->size()],['k','v'])
 @@q XJ_2 h1f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,h1{item,all}}}#)->serialize(#{ask::T{k,h1{item,all}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h1' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"h1":[{"item":"pen","all":["pen","ink"]},{"item":"ink","all":["pen","ink"]}]}]
+[{"k":2,"h1":[]}]
+[{"k":3,"h1":[{"item":"cup","all":["cup"]}]}]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@q XJ_2 h2a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.h2.all],['k','v'])
 @@a
@@ -776,7 +800,7 @@ ask::T.all()->project([t|$t.k,t|$t.h2.all->size()],['k','v'])
 @@q XJ_2 h2f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,h2{item,all}}}#)->serialize(#{ask::T{k,h2{item,all}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h2' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h2' makes of a list of values that are no objects, which is not supported yet
 @@q XJ_2 h3a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.h3.more],['k','v'])
 @@a
@@ -792,7 +816,11 @@ ask::T.all()->project([t|$t.k,t|$t.h3.more->size()],['k','v'])
 @@q XJ_2 h3f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,h3{item,more}}}#)->serialize(#{ask::T{k,h3{item,more}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h3' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"h3":[{"item":"pen","more":["pen","ink"]},{"item":"ink","more":["pen","ink"]}]}]
+[{"k":2,"h3":[]}]
+[{"k":3,"h3":[{"item":"cup","more":["cup"]}]}]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@q XJ_2 h4a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.h4.more],['k','v'])
 @@a
@@ -819,7 +847,7 @@ ask::T.all()->project([t|$t.k,t|$t.h4.more->size()],['k','v'])
 @@q XJ_2 h4f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,h4{item,more}}}#)->serialize(#{ask::T{k,h4{item,more}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h4' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h4' makes of a list of values that are no objects, which is not supported yet
 @@q XJ_2 h5a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.h5.more],['k','v'])
 @@a
@@ -835,7 +863,7 @@ ask::T.all()->project([t|$t.k,t|$t.h5.more->size()],['k','v'])
 @@q XJ_2 h5f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,h5{item,more}}}#)->serialize(#{ask::T{k,h5{item,more}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h5' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h5' makes of a list of values that are no objects, which is not supported yet
 @@q XJ_2 h6a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.h6.more],['k','v'])
 @@a
@@ -851,7 +879,11 @@ ask::T.all()->project([t|$t.k,t|$t.h6.more->size()],['k','v'])
 @@q XJ_2 h6f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,h6{item,more}}}#)->serialize(#{ask::T{k,h6{item,more}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h6' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"h6":[{"item":"Bic","more":["pen","ink"]},{"item":"Pel","more":["pen","ink"]}]}]
+[{"k":2,"h6":[]}]
+[{"k":3,"h6":[{"item":"Ikea","more":["cup"]}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ_2 h7a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.h7.more],['k','v'])
 @@a
@@ -867,7 +899,11 @@ ask::T.all()->project([t|$t.k,t|$t.h7.more->size()],['k','v'])
 @@q XJ_2 h7f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,h7{item,more}}}#)->serialize(#{ask::T{k,h7{item,more}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h7' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"h7":[{"item":"Bic","more":["pen"]},{"item":"Pel","more":["pen"]}]}]
+[{"k":2,"h7":[]}]
+[{"k":3,"h7":[{"item":"Ikea","more":["cup"]}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XJ_2 x1 ask::RT
 ask::S.all()->project([t|$t.id,t|$t.orders.maker->map(m|$t.orders.item)],['k','v'])
 @@a
@@ -1252,7 +1288,9 @@ ask::T.all()->project([t|$t.k,t|$t.lo.item,t|$t.lo.all,t|$t.lo.m],['k','i','a','
 @@q XT lof ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,lo{item,all,m}}}#)->serialize(#{ask::T{k,lo{item,all,m}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'lo' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"lo":[{"item":"pen","all":["Ann"],"m":1},{"item":"ink","all":["Ann"],"m":1}]}]
+[{"k":2,"lo":[]}]
+[{"k":3,"lo":[{"item":"cup","all":["Cy"],"m":3}]}]
 @@q XT l1a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l1.all],['k','v'])
 @@a
@@ -1264,7 +1302,9 @@ ask::T.all()->project([t|$t.k,t|$t.l1.item,t|$t.l1.all,t|$t.l1.m],['k','i','a','
 @@q XT l1f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l1{item,all,m}}}#)->serialize(#{ask::T{k,l1{item,all,m}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l1' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l1":[{"item":"pen","m":2,"all":["pen","ink"]},{"item":"ink","m":1,"all":["pen","ink"]}]}]
+[{"k":2,"l1":[]}]
+[{"k":3,"l1":[{"item":"cup","m":30,"all":["cup"]}]}]
 @@q XT l2a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l2.all],['k','v'])
 @@a
@@ -1276,7 +1316,9 @@ ask::T.all()->project([t|$t.k,t|$t.l2.item,t|$t.l2.all,t|$t.l2.m],['k','i','a','
 @@q XT l2f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l2{item,all,m}}}#)->serialize(#{ask::T{k,l2{item,all,m}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l2' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l2":[{"item":"pen","m":2,"all":["pen"]},{"item":"ink","m":1,"all":["pen"]}]}]
+[{"k":2,"l2":[]}]
+[{"k":3,"l2":[{"item":"cup","m":30,"all":["cup"]}]}]
 @@q XT l3a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l3.all],['k','v'])
 @@a
@@ -1288,7 +1330,7 @@ ask::T.all()->project([t|$t.k,t|$t.l3.item,t|$t.l3.all,t|$t.l3.m],['k','i','a','
 @@q XT l3f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l3{item,all,m}}}#)->serialize(#{ask::T{k,l3{item,all,m}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l3' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l3' makes of a list of values that are no objects, which is not supported yet
 @@q XT l4a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l4.all],['k','v'])
 @@a
@@ -1306,7 +1348,9 @@ ask::T.all()->project([t|$t.k,t|$t.l4.item,t|$t.l4.all,t|$t.l4.m],['k','i','a','
 @@q XT l4f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l4{item,all,m}}}#)->serialize(#{ask::T{k,l4{item,all,m}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l4' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l4":[{"item":"pen","all":["pen,ink"],"m":3},{"item":"ink","all":["pen,ink"],"m":3}]}]
+[{"k":2,"l4":[]}]
+[{"k":3,"l4":[{"item":"cup","all":["cup"],"m":30}]}]
 @@q XT l5a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l5.all],['k','v'])
 @@a
@@ -1318,7 +1362,9 @@ ask::T.all()->project([t|$t.k,t|$t.l5.item,t|$t.l5.all,t|$t.l5.m],['k','i','a','
 @@q XT l5f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l5{item,all,m}}}#)->serialize(#{ask::T{k,l5{item,all,m}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l5' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l5":[{"item":"ink","m":1,"all":["pen","ink"]},{"item":"pen","m":2,"all":["pen","ink"]}]}]
+[{"k":2,"l5":[]}]
+[{"k":3,"l5":[{"item":"cup","m":30,"all":["cup"]}]}]
 @@q XT l6a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l6.all],['k','v'])
 @@a
@@ -1330,7 +1376,7 @@ ask::T.all()->project([t|$t.k,t|$t.l6.item,t|$t.l6.all,t|$t.l6.m],['k','i','a','
 @@q XT l6f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l6{item,all,m}}}#)->serialize(#{ask::T{k,l6{item,all,m}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l6' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l6' makes of a list of values that are no objects, which is not supported yet
 @@q XT loitem0 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.lo.item->size()],['k','v'])
 @@a
@@ -1602,7 +1648,9 @@ ask::T.all()->project([t|$t.k,t|$t.h1.all->size()],['k','v'])
 @@q XT_2 h1f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,h1{item,all}}}#)->serialize(#{ask::T{k,h1{item,all}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h1' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"h1":[{"item":"pen","all":["pen","ink"]},{"item":"ink","all":["pen","ink"]}]}]
+[{"k":2,"h1":[]}]
+[{"k":3,"h1":[{"item":"cup","all":["cup"]}]}]
 @@q XT_2 h2a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.h2.all],['k','v'])
 @@a
@@ -1618,7 +1666,7 @@ ask::T.all()->project([t|$t.k,t|$t.h2.all->size()],['k','v'])
 @@q XT_2 h2f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,h2{item,all}}}#)->serialize(#{ask::T{k,h2{item,all}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h2' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h2' makes of a list of values that are no objects, which is not supported yet
 @@q XT_2 h3a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.h3.more],['k','v'])
 @@a
@@ -1634,7 +1682,9 @@ ask::T.all()->project([t|$t.k,t|$t.h3.more->size()],['k','v'])
 @@q XT_2 h3f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,h3{item,more}}}#)->serialize(#{ask::T{k,h3{item,more}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h3' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"h3":[{"item":"pen","more":["pen","ink"]},{"item":"ink","more":["pen","ink"]}]}]
+[{"k":2,"h3":[]}]
+[{"k":3,"h3":[{"item":"cup","more":["cup"]}]}]
 @@q XT_2 h4a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.h4.more],['k','v'])
 @@a
@@ -1650,7 +1700,7 @@ ask::T.all()->project([t|$t.k,t|$t.h4.more->size()],['k','v'])
 @@q XT_2 h4f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,h4{item,more}}}#)->serialize(#{ask::T{k,h4{item,more}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h4' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h4' makes of a list of values that are no objects, which is not supported yet
 @@q XT_2 h5a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.h5.more],['k','v'])
 @@a
@@ -1666,7 +1716,7 @@ ask::T.all()->project([t|$t.k,t|$t.h5.more->size()],['k','v'])
 @@q XT_2 h5f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,h5{item,more}}}#)->serialize(#{ask::T{k,h5{item,more}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h5' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h5' makes of a list of values that are no objects, which is not supported yet
 @@q XT_2 h6a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.h6.more],['k','v'])
 @@a
@@ -1682,7 +1732,9 @@ ask::T.all()->project([t|$t.k,t|$t.h6.more->size()],['k','v'])
 @@q XT_2 h6f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,h6{item,more}}}#)->serialize(#{ask::T{k,h6{item,more}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h6' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"h6":[{"item":"Bic","more":["pen","ink"]},{"item":"Pel","more":["pen","ink"]}]}]
+[{"k":2,"h6":[]}]
+[{"k":3,"h6":[{"item":"Ikea","more":["cup"]}]}]
 @@q XT_2 h7a ask::RT
 ask::T.all()->project([t|$t.k,t|$t.h7.more],['k','v'])
 @@a
@@ -1698,7 +1750,9 @@ ask::T.all()->project([t|$t.k,t|$t.h7.more->size()],['k','v'])
 @@q XT_2 h7f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,h7{item,more}}}#)->serialize(#{ask::T{k,h7{item,more}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h7' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"h7":[{"item":"Bic","more":["pen"]},{"item":"Pel","more":["pen"]}]}]
+[{"k":2,"h7":[]}]
+[{"k":3,"h7":[{"item":"Ikea","more":["cup"]}]}]
 @@q XT_2 x1 ask::RT
 ask::S.all()->project([t|$t.id,t|$t.orders.maker->map(m|$t.orders.item)],['k','v'])
 @@a
@@ -3474,4 +3528,4 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(z|$t.orders.item)->joinStrings(
 @@q YT_3 b1f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,b1{item,m}}}#)->serialize(#{ask::T{k,b1{item,m}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'b1' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'b1' makes of a list, where a function inside one gives a list read of the list's owner, which is not supported yet

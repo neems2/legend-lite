@@ -508,7 +508,25 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   answers one row with the list in a cell (`[1, [Ann, Lee]]`), on `main` too, where a list of a class's objects gives a
   row for each: to be looked at with it.
 - **One for each of a list, from values of the list's owner too, fetched:** `l: $src.orders->map(x|^O(n = $src.first +
-  ':' + $x.item))`. As columns it answers. A list's node reads the list's objects alone.
+  ':' + $x.item))`. **Answers since 2027-01-01** (the design's last section): a value of a fetched object reads the
+  rows around its own by the variable. What is left of it, each recorded (`use-cases/reviews-791`):
+  - refused by name: a function inside the value that gives a list read of the owner for each item of some list
+    (`a = $src.orders->map(z|$src.tags)`, `m = $src.orders->map(z|$src.orders.qty)->sum()`). Over tables the owner's
+    rows came out multiplied, which is row k above met in a fetch: **`main` gives the same wrong rows with no object
+    made** (`a: $src.orders->map(z|$src.tags)`, fetched over tables: an object for each joined row, where Pure gives one
+    with the whole list; as columns it is refused by name). Over records it was right, and is refused with it;
+  - a database's own error on DuckDB (6 of the reviews' questions, all over records): an object made inside the made
+    object from the owner's one object, that reads a list of a row around it or two rows around it at once (`m =
+    $src.firm->map(f|^X(a = $o.tags, b = $f.name + $o.item))`): DuckDB does not nest the aggregates. The parked pull
+    request #791 wrote the select's values first for it (`ArrowsInAggregates`);
+  - a database's own error over tables: `a = $src.tags->sort()->reverse()`, a list of the owner's that a join brings
+    read by a function of a list (at the root `main` refuses it by name, in the planner);
+  - refused by name: a read of the owner where the owner's rows are records and the list's are a table's;
+  - the order inside a list that a join brings is the database's (`a = $o.tags->map(t|$t + $src.tags->joinStrings('-'))`
+    is in another order on SQLite): the lists' own piece. One question whose list's order changed between two runs is
+    left out of the suite (`TConcOwn`, `$src.tags->concatenate($src.alt)`);
+  - a checked fetch shows, in an object's source, what its made objects read of the owner (no oracle: legend-engine
+    does not make the objects).
 - **One for each of a list of values that are no objects, fetched:** `l: $src.orders.item->map(i|^O(n = $i))`. As
   columns it answers a row for each. A fetch writes a list of such values as they are, so a graph of objects made of
   them has no rows to be read off yet.

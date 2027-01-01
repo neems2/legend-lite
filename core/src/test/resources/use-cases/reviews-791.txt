@@ -1544,7 +1544,12 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q InnerJ f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{o,i,m{a,b,c}}}}#)->serialize(#{ask::T{k, l{o,i,m{a,b,c}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"o":"Ann","i":"pen","m":[{"a":"Annpen","b":"pen","c":"red"},{"a":"Annpen","b":"ink","c":"red"}]},{"o":"Ann","i":"ink","m":[{"a":"Annink","b":"pen","c":null},{"a":"Annink","b":"ink","c":null}]}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"o":"Cy","i":"cup","m":[{"a":"Cycup","b":"cup","c":null}]}]}]
+[{"k":4,"l":[{"o":"Di","i":"box","m":[{"a":"Dibox","b":"box","c":"big"}]}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q InnerJ c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l.i,t|$t.l.m.a,t|$t.l.m.b],['0','1','2','3'])
 @@a
@@ -1587,7 +1592,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q InnerT f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{o,i,m{a,b,c}}}}#)->serialize(#{ask::T{k, l{o,i,m{a,b,c}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"o":"Ann","i":"pen","m":[{"a":"Annpen","b":"pen","c":"red"},{"a":"Annpen","b":"ink","c":"red"}]},{"o":"Ann","i":"ink","m":[{"a":"Annink","b":"pen","c":null},{"a":"Annink","b":"ink","c":null}]}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"o":"Cy","i":"cup","m":[{"a":"Cycup","b":"cup","c":null}]}]}]
+[{"k":4,"l":[{"o":"Di","i":"box","m":[{"a":"Dibox","b":"box","c":"big"}]}]}]
 @@q InnerT c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l.i,t|$t.l.m.a,t|$t.l.m.b],['0','1','2','3'])
 @@a
@@ -1613,7 +1621,12 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q FiltOwnJ f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{o,i}}}#)->serialize(#{ask::T{k, l{o,i}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"o":"Acme","i":"penLee"}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"o":"Bolt","i":"cupFox"}]}]
+[{"k":4,"l":[{"o":null,"i":"boxOrr"}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q FiltOwnJ c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l.o,t|$t.l.i],['0','1','2'])
 @@a
@@ -1656,7 +1669,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q FiltOwnT f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{o,i}}}#)->serialize(#{ask::T{k, l{o,i}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"o":"Acme","i":"penLee"}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"o":"Bolt","i":"cupFox"}]}]
+[{"k":4,"l":[{"o":null,"i":"boxOrr"}]}]
 @@q FiltOwnT c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l.o,t|$t.l.i],['0','1','2'])
 @@a
@@ -1682,7 +1698,12 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q TakeJ f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{o,i}}}#)->serialize(#{ask::T{k, l{o,i}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"o":"Ann","i":"ink"}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"o":"Cy","i":"cup"}]}]
+[{"k":4,"l":[{"o":"Di","i":"box"}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q TakeJ c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l.o,t|$t.l.i],['0','1','2'])
 @@a
@@ -1725,7 +1746,12 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TakeT f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{o,i}}}#)->serialize(#{ask::T{k, l{o,i}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"o":"Ann","i":"ink"}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"o":"Cy","i":"cup"}]}]
+[{"k":4,"l":[{"o":"Di","i":"box"}]}]
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
 @@q TakeT c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l.o,t|$t.l.i],['0','1','2'])
 @@a
@@ -1751,7 +1777,12 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q CntJ f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{o,i}}}#)->serialize(#{ask::T{k, l{o,i}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"o":2,"i":"pen"},{"o":2,"i":"ink"}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"o":1,"i":"cup"}]}]
+[{"k":4,"l":[{"o":1,"i":"box"}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q CntJ c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l.o,t|$t.l.i],['0','1','2'])
 @@a
@@ -1800,7 +1831,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q CntT f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{o,i}}}#)->serialize(#{ask::T{k, l{o,i}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"o":2,"i":"pen"},{"o":2,"i":"ink"}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"o":1,"i":"cup"}]}]
+[{"k":4,"l":[{"o":1,"i":"box"}]}]
 @@q CntT c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l.o,t|$t.l.i],['0','1','2'])
 @@a
@@ -1830,7 +1864,12 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q CondJ f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{o,i}}}#)->serialize(#{ask::T{k, l{o,i}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"o":"Ann","i":false},{"o":"ink","i":false}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"o":"Cy","i":false}]}]
+[{"k":4,"l":[{"o":"Di","i":true}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q CondJ c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l.o,t|$t.l.i],['0','1','2'])
 @@a
@@ -1879,7 +1918,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q CondT f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{o,i}}}#)->serialize(#{ask::T{k, l{o,i}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"o":"Ann","i":false},{"o":"ink","i":false}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"o":"Cy","i":false}]}]
+[{"k":4,"l":[{"o":"Di","i":true}]}]
 @@q CondT c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l.o,t|$t.l.i],['0','1','2'])
 @@a
@@ -1909,7 +1951,12 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q ObjJ f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{o{w,v},i}}}#)->serialize(#{ask::T{k, l{o{w,v},i}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","o":{"w":"Ann","v":"pen"}},{"i":"ink","o":{"w":"Ann","v":"ink"}}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"i":"cup","o":{"w":"Cy","v":"cup"}}]}]
+[{"k":4,"l":[{"i":"box","o":{"w":"Di","v":"box"}}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q ObjJ c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l.o.w,t|$t.l.o.v],['0','1','2'])
 @@a
@@ -1958,7 +2005,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q ObjT f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{o{w,v},i}}}#)->serialize(#{ask::T{k, l{o{w,v},i}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","o":{"w":"Ann","v":"pen"}},{"i":"ink","o":{"w":"Ann","v":"ink"}}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"i":"cup","o":{"w":"Cy","v":"cup"}}]}]
+[{"k":4,"l":[{"i":"box","o":{"w":"Di","v":"box"}}]}]
 @@q ObjT c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l.o.w,t|$t.l.o.v],['0','1','2'])
 @@a
@@ -2994,7 +3044,12 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q HandJ f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'es' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"es":[{"all":["x0","y0"],"item":"pen"},{"all":["x0","y0"],"item":"ink"}]}]
+[{"k":2,"es":[]}]
+[{"k":3,"es":[{"all":["x2","y2"],"item":"cup"}]}]
+[{"k":4,"es":[{"all":["x3","y3"],"item":"box"}]}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@q HandJ g ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, g}}#)->serialize(#{ask::T{k, g}}#)
 @@a
@@ -3055,7 +3110,12 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q HandMapJ f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'es' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"es":[{"all":["x0!","y0!"],"item":"pen"},{"all":["x0!","y0!"],"item":"ink"}]}]
+[{"k":2,"es":[]}]
+[{"k":3,"es":[{"all":["x2!","y2!"],"item":"cup"}]}]
+[{"k":4,"es":[{"all":["x3!","y3!"],"item":"box"}]}]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@model HandFiltJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
@@ -3077,7 +3137,7 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q HandFiltJ f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'es' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
 @@model HandBothJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
@@ -3099,7 +3159,12 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q HandBothJ f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'es' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"es":[{"all":["x0pen","y0pen"],"item":"pen"},{"all":["x0ink","y0ink"],"item":"ink"}]}]
+[{"k":2,"es":[]}]
+[{"k":3,"es":[{"all":["x2cup","y2cup"],"item":"cup"}]}]
+[{"k":4,"es":[{"all":["x3box","y3box"],"item":"box"}]}]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@model HandNumsJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
@@ -3121,7 +3186,12 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q HandNumsJ f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'es' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"es":[{"all":[0,10],"item":"pen"},{"all":[0,10],"item":"ink"}]}]
+[{"k":2,"es":[]}]
+[{"k":3,"es":[{"all":[2,12],"item":"cup"}]}]
+[{"k":4,"es":[{"all":[3,13],"item":"box"}]}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@model PlainSetJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
@@ -3192,7 +3262,12 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q SameHandJ f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, es{all, item}}}#)->serialize(#{ask::T{k, es{all, item}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'es' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"es":[{"all":["x0","y0"],"item":"pen"},{"all":["x0","y0"],"item":"ink"}]}]
+[{"k":2,"es":[]}]
+[{"k":3,"es":[{"all":["x2","y2"],"item":"cup"}]}]
+[{"k":4,"es":[{"all":["x3","y3"],"item":"box"}]}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@model FirmJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
@@ -3324,7 +3399,12 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q DeepTagsJ f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{i,m{a,b}}}}#)->serialize(#{ask::T{k, l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"pen","a":["item-pen"]},{"b":"ink","a":["item-pen"]}]},{"i":"ink","m":[{"b":"pen","a":["item-ink"]},{"b":"ink","a":["item-ink"]}]}]}]
+[{"k":2,"l":[]}]
+[{"k":3,"l":[{"i":"cup","m":[{"b":"cup","a":["item-cup"]}]}]}]
+[{"k":4,"l":[{"i":"box","m":[{"b":"box","a":["item-box"]}]}]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model ObjTo1J
 ###Pure
 Class ask::S { day: StrictDate[0..1]; id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; nums: Integer[*]; }
@@ -3346,7 +3426,12 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q ObjTo1J f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, l{i,a}}}#)->serialize(#{ask::T{k, l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":{"i":"Acme","a":["x0","y0"]}}]
+[{"k":2,"l":null}]
+[{"k":3,"l":{"i":"Bolt","a":["x2","y2"]}}]
+[{"k":4,"l":null}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@q ObjTo1J c ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l.i,t|$t.l.a],['0','1','2'])
 @@a
@@ -3486,11 +3571,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q Conc f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its own, is not supported yet
 @@q Conc k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its own, is not supported yet
 @@model ConcT
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -3515,11 +3600,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q ConcT f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its own, is not supported yet
 @@q ConcT k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its own, is not supported yet
 @@model ConcOwn
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -3544,11 +3629,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q ConcOwn f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["x0","y0","z0"]},{"i":"ink","a":["x0","y0","z0"]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: LIST_CONCAT reached a dialect without a list encoding
 @@q ConcOwn k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"alt":["z0"],"id":1,"tags":["x0","y0"],"orders":[{"item":"pen"},{"item":"ink"}]}},"value":{"k":1,"l":[{"i":"pen","a":["x0","y0","z0"]},{"i":"ink","a":["x0","y0","z0"]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"alt":["z1"],"id":2,"tags":["x1","y1"],"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model ConcFirm
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -3573,11 +3664,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q ConcFirm f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its own, is not supported yet
 @@q ConcFirm k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its own, is not supported yet
 @@model If
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -3602,11 +3693,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q If f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its own, is not supported yet
 @@q If k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its own, is not supported yet
 @@model If2
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -3631,11 +3722,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q If2 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its own, is not supported yet
 @@q If2 k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its own, is not supported yet
 @@model FiltI
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -3660,11 +3751,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q FiltI f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["ipen"]},{"i":"ink","a":["iink","iink2"]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q FiltI k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"first":"Ann","id":1,"orders":[{"item":"pen","tags":["ipen"]},{"item":"ink","tags":["iink","iink2"]}]}},"value":{"k":1,"l":[{"i":"pen","a":["ipen"]},{"i":"ink","a":["iink","iink2"]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"first":"Bob","id":2,"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model FiltO
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -3689,11 +3786,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q FiltO f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
 @@q FiltO k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
 @@model FiltIn
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -3718,11 +3815,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q FiltIn f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":[]},{"i":"ink","a":[]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q FiltIn k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"id":1,"tags":["x0","y0"],"orders":[{"item":"pen","tags":["ipen"]},{"item":"ink","tags":["iink","iink2"]}]}},"value":{"k":1,"l":[{"i":"pen","a":[]},{"i":"ink","a":[]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"id":2,"tags":["x1","y1"],"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model OrdTags
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -3747,11 +3850,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q OrdTags f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["ipen","iink","iink2"]},{"i":"ink","a":["ipen","iink","iink2"]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@q OrdTags k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"id":1,"orders":[{"item":"pen","tags":["ipen"]},{"item":"ink","tags":["iink","iink2"]}]}},"value":{"k":1,"l":[{"i":"pen","a":["ipen","iink","iink2"]},{"i":"ink","a":["ipen","iink","iink2"]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"id":2,"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model OrdItems
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -3776,15 +3885,24 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q OrdItems f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["pen","ink"]},{"i":"ink","a":["pen","ink"]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@q OrdItems k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"id":1,"orders":[{"item":"pen"},{"item":"ink"}]}},"value":{"k":1,"l":[{"i":"pen","a":["pen","ink"]},{"i":"ink","a":["pen","ink"]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"id":2,"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q OrdItems f_2 ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{a}}}#)->serialize(#{ask::T{k,l{a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"a":["pen","ink"]},{"a":["pen","ink"]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@model OrdFil
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -3809,11 +3927,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q OrdFil f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["ink"]},{"i":"ink","a":["pen"]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q OrdFil k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"id":1,"orders":[{"id":11,"item":"pen"},{"id":12,"item":"ink"}]}},"value":{"k":1,"l":[{"i":"pen","a":["ink"]},{"i":"ink","a":["pen"]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"id":2,"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model OrdMap
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -3838,11 +3962,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q OrdMap f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["penAnn","inkAnn"]},{"i":"ink","a":["penAnn","inkAnn"]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q OrdMap k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"first":"Ann","id":1,"orders":[{"item":"pen"},{"item":"ink"}]}},"value":{"k":1,"l":[{"i":"pen","a":["penAnn","inkAnn"]},{"i":"ink","a":["penAnn","inkAnn"]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"first":"Bob","id":2,"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model OrdMapT
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -3867,11 +3997,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q OrdMapT f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["ipen","iink","iink2"]},{"i":"ink","a":["ipen","iink","iink2"]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q OrdMapT k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"id":1,"orders":[{"item":"pen","tags":["ipen"]},{"item":"ink","tags":["iink","iink2"]}]}},"value":{"k":1,"l":[{"i":"pen","a":["ipen","iink","iink2"]},{"i":"ink","a":["ipen","iink","iink2"]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"id":2,"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model OrdMapS
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -3896,11 +4032,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q OrdMapS f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list, where a function inside one gives a list read of the list's owner, which is not supported yet
 @@q OrdMapS k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list, where a function inside one gives a list read of the list's owner, which is not supported yet
 @@model NsOwn
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -3925,11 +4061,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q NsOwn f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,ns{v}}}}#)->serialize(#{ask::T{k,l{i,ns{v}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'ns' makes of a list of values that are no objects, which is not supported yet
 @@q NsOwn k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,ns{v}}}}#)->serialize(#{ask::T{k,l{i,ns{v}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'ns' makes of a list of values that are no objects, which is not supported yet
 @@model NsIt
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -3954,11 +4090,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q NsIt f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,ns{v}}}}#)->serialize(#{ask::T{k,l{i,ns{v}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'ns' makes of a list of values that are no objects, which is not supported yet
 @@q NsIt k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,ns{v}}}}#)->serialize(#{ask::T{k,l{i,ns{v}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'ns' makes of a list of values that are no objects, which is not supported yet
 @@model NsFirm
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -3983,11 +4119,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q NsFirm f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,ns{v}}}}#)->serialize(#{ask::T{k,l{i,ns{v}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'ns' makes of a list of values that are no objects, which is not supported yet
 @@q NsFirm k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,ns{v}}}}#)->serialize(#{ask::T{k,l{i,ns{v}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'ns' makes of a list of values that are no objects, which is not supported yet
 @@model XIn
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4012,15 +4148,24 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q XIn f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,x{a,b}}}}#)->serialize(#{ask::T{k,l{i,x{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","x":{"a":["x0","y0"],"b":"pen"}},{"i":"ink","x":{"a":["x0","y0"],"b":"ink"}}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@q XIn k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,x{a,b}}}}#)->serialize(#{ask::T{k,l{i,x{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"id":1,"tags":["x0","y0"],"orders":[{"item":"pen"},{"item":"ink"}]}},"value":{"k":1,"l":[{"i":"pen","x":{"a":["x0","y0"],"b":"pen"}},{"i":"ink","x":{"a":["x0","y0"],"b":"ink"}}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"id":2,"tags":["x1","y1"],"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XIn f_2 ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{x{a}}}}#)->serialize(#{ask::T{k,l{x{a}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"x":{"a":["x0","y0"]}},{"x":{"a":["x0","y0"]}}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@model XInI
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4045,11 +4190,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q XInI f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,x{a,b}}}}#)->serialize(#{ask::T{k,l{i,x{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","x":{"b":"Ann","a":["ipen"]}},{"i":"ink","x":{"b":"Ann","a":["iink","iink2"]}}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q XInI k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,x{a,b}}}}#)->serialize(#{ask::T{k,l{i,x{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"first":"Ann","id":1,"orders":[{"item":"pen","tags":["ipen"]},{"item":"ink","tags":["iink","iink2"]}]}},"value":{"k":1,"l":[{"i":"pen","x":{"b":"Ann","a":["ipen"]}},{"i":"ink","x":{"b":"Ann","a":["iink","iink2"]}}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"first":"Bob","id":2,"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model Parts
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4074,11 +4225,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q Parts f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"Annnib","a":["ipen"]},{"b":"Anncap","a":["ipen"]}]},{"i":"ink","m":[{"b":"Annjar","a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q Parts k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"first":"Ann","id":1,"orders":[{"item":"pen","parts":[{"p":"nib"},{"p":"cap"}],"tags":["ipen"]},{"item":"ink","parts":[{"p":"jar"}],"tags":["iink","iink2"]}]}},"value":{"k":1,"l":[{"i":"pen","m":[{"b":"Annnib","a":["ipen"]},{"b":"Anncap","a":["ipen"]}]},{"i":"ink","m":[{"b":"Annjar","a":["iink","iink2"]}]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"first":"Bob","id":2,"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model PartsS
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4103,11 +4260,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q PartsS f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"a":["x0","y0"],"b":"nib"},{"a":["x0","y0"],"b":"cap"}]},{"i":"ink","m":[{"a":["x0","y0"],"b":"jar"}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q PartsS k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"id":1,"tags":["x0","y0"],"orders":[{"item":"pen","parts":[{"p":"nib"},{"p":"cap"}]},{"item":"ink","parts":[{"p":"jar"}]}]}},"value":{"k":1,"l":[{"i":"pen","m":[{"a":["x0","y0"],"b":"nib"},{"a":["x0","y0"],"b":"cap"}]},{"i":"ink","m":[{"a":["x0","y0"],"b":"jar"}]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"id":2,"tags":["x1","y1"],"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model PartsF
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4132,11 +4295,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q PartsF f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"a":["f1","f2"],"b":"nib"},{"a":["f1","f2"],"b":"cap"}]},{"i":"ink","m":[{"a":["f1","f2"],"b":"jar"}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q PartsF k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"id":1,"firm":{"tags":["f1","f2"]},"orders":[{"item":"pen","parts":[{"p":"nib"},{"p":"cap"}]},{"item":"ink","parts":[{"p":"jar"}]}]}},"value":{"k":1,"l":[{"i":"pen","m":[{"a":["f1","f2"],"b":"nib"},{"a":["f1","f2"],"b":"cap"}]},{"i":"ink","m":[{"a":["f1","f2"],"b":"jar"}]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"id":2,"firm":null,"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model PartsP
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4161,11 +4330,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q PartsP f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"nibpenAnn","a":["pnib"]},{"b":"cappenAnn","a":[]}]},{"i":"ink","m":[{"b":"jarinkAnn","a":["pjar"]}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q PartsP k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"first":"Ann","id":1,"orders":[{"item":"pen","parts":[{"p":"nib","tags":["pnib"]},{"p":"cap","tags":[]}]},{"item":"ink","parts":[{"p":"jar","tags":["pjar"]}]}]}},"value":{"k":1,"l":[{"i":"pen","m":[{"b":"nibpenAnn","a":["pnib"]},{"b":"cappenAnn","a":[]}]},{"i":"ink","m":[{"b":"jarinkAnn","a":["pjar"]}]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"first":"Bob","id":2,"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model Shad
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4190,11 +4365,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q Shad f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"nibAnn","a":["pnib"]},{"b":"capAnn","a":[]}]},{"i":"ink","m":[{"b":"jarAnn","a":["pjar"]}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q Shad k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"first":"Ann","id":1,"orders":[{"item":"pen","parts":[{"p":"nib","tags":["pnib"]},{"p":"cap","tags":[]}]},{"item":"ink","parts":[{"p":"jar","tags":["pjar"]}]}]}},"value":{"k":1,"l":[{"i":"pen","m":[{"b":"nibAnn","a":["pnib"]},{"b":"capAnn","a":[]}]},{"i":"ink","m":[{"b":"jarAnn","a":["pjar"]}]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"first":"Bob","id":2,"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model FirmO
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4219,11 +4400,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q FirmO f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"Acmepen","a":["f1","f2"]}]},{"i":"ink","m":[{"b":"Acmeink","a":["f1","f2"]}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q FirmO k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"id":1,"firm":{"name":"Acme","tags":["f1","f2"]},"orders":[{"item":"pen"},{"item":"ink"}]}},"value":{"k":1,"l":[{"i":"pen","m":[{"b":"Acmepen","a":["f1","f2"]}]},{"i":"ink","m":[{"b":"Acmeink","a":["f1","f2"]}]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"id":2,"firm":null,"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model FirmO2
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4248,15 +4435,28 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q FirmO2 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! DataError: the statement reading the data: payload was refused: Binder Error: aggregate function calls cannot be nested
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[{"k":1,"l":[{"i":"pen","m":[{"b":"Acmepen","a":["ipen"]}]},{"i":"ink","m":[{"b":"Acmeink","a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
 @@q FirmO2 k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"id":1,"firm":{"name":"Acme"},"orders":[{"item":"pen","tags":["ipen"]},{"item":"ink","tags":["iink","iink2"]}]}},"value":{"k":1,"l":[{"i":"pen","m":[{"b":"Acmepen","a":["ipen"]}]},{"i":"ink","m":[{"b":"Acmeink","a":["iink","iink2"]}]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"id":2,"firm":null,"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q FirmO2 f_2 ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{a,b}}}}#)->serialize(#{ask::T{k,l{m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! DataError: the statement reading the data: payload was refused: Binder Error: aggregate function calls cannot be nested
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[{"k":1,"l":[{"m":[{"b":"Acmepen","a":["ipen"]}]},{"m":[{"b":"Acmeink","a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
 @@model FirmO3
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4281,11 +4481,19 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q FirmO3 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! DataError: the statement reading the data: payload was refused: Binder Error: failed to bind function, either: This scalar function does not support lambdas! or: Referenced table "t4" not found! Candidate tables: "t0"
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+[{"k":1,"l":[{"i":"pen","m":[{"a":["x0","y0"],"b":"Acme"}]},{"i":"ink","m":[{"a":["x0","y0"],"b":"Acme"}]}]}]
+[{"k":2,"l":[]}]
 @@q FirmO3 k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"id":1,"tags":["x0","y0"],"firm":{"name":"Acme"},"orders":[{"item":"pen"},{"item":"ink"}]}},"value":{"k":1,"l":[{"i":"pen","m":[{"a":["x0","y0"],"b":"Acme"}]},{"i":"ink","m":[{"a":["x0","y0"],"b":"Acme"}]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"id":2,"tags":["x1","y1"],"firm":null,"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model One
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4310,11 +4518,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q One f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,one}}}#)->serialize(#{ask::T{k,l{i,one}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","one":"Acmepen"},{"i":"ink","one":"Acmeink"}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q One k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,one}}}#)->serialize(#{ask::T{k,l{i,one}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"id":1,"firm":{"name":"Acme"},"orders":[{"item":"pen"},{"item":"ink"}]}},"value":{"k":1,"l":[{"i":"pen","one":"Acmepen"},{"i":"ink","one":"Acmeink"}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"id":2,"firm":null,"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model Srt
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4339,11 +4553,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q Srt f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["y0","x0"]},{"i":"ink","a":["y0","x0"]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: LIST_REVERSE reached a dialect without a list encoding
 @@q Srt k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"id":1,"tags":["x0","y0"],"orders":[{"item":"pen"},{"item":"ink"}]}},"value":{"k":1,"l":[{"i":"pen","a":["y0","x0"]},{"i":"ink","a":["y0","x0"]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"id":2,"tags":["x1","y1"],"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model Tk
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4368,11 +4588,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q Tk f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["x0"]},{"i":"ink","a":["x0"]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: LIST_SLICE reached a dialect without a list encoding
 @@q Tk k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"id":1,"tags":["x0","y0"],"orders":[{"item":"pen"},{"item":"ink"}]}},"value":{"k":1,"l":[{"i":"pen","a":["x0"]},{"i":"ink","a":["x0"]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"id":2,"tags":["x1","y1"],"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model TkF
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4397,11 +4623,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q TkF f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a value of a fetched object that reads 'qty' of an object around it which its statement does not hold is not supported yet
 @@q TkF k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a value of a fetched object that reads 'qty' of an object around it which its statement does not hold is not supported yet
 @@model SrcM
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4426,11 +4652,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q SrcM f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["x0","y0"]},{"i":"ink","a":["x0","y0"]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@q SrcM k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"id":1,"tags":["x0","y0"],"orders":[{"item":"pen"},{"item":"ink"}]}},"value":{"k":1,"l":[{"i":"pen","a":["x0","y0"]},{"i":"ink","a":["x0","y0"]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"id":2,"tags":["x1","y1"],"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model SrcMx
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4455,11 +4687,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q SrcMx f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
 @@q SrcMx k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
 @@model Lit
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4484,11 +4716,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q Lit f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["Ann","pen"]},{"i":"ink","a":["Ann","ink"]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q Lit k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"first":"Ann","id":1,"orders":[{"item":"pen"},{"item":"ink"}]}},"value":{"k":1,"l":[{"i":"pen","a":["Ann","pen"]},{"i":"ink","a":["Ann","ink"]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"first":"Bob","id":2,"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model LitL
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4513,11 +4751,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q LitL f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["ipenx0-y0"]},{"i":"ink","a":["iinkx0-y0","iink2x0-y0"]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q LitL k ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"id\":1,\"first\":\"Ann\",\"tags\":[\"x0\",\"y0\"],\"alt\":[\"z0\"],\"orders\":[{\"id\":11,\"item\":\"pen\",\"qty\":2,\"tags\":[\"ipen\"],\"parts\":[{\"p\":\"nib\",\"tags\":[\"pnib\"]},{\"p\":\"cap\",\"tags\":[]}]},{\"id\":12,\"item\":\"ink\",\"qty\":1,\"tags\":[\"iink\",\"iink2\"],\"parts\":[{\"p\":\"jar\",\"tags\":[\"pjar\"]}]}],\"firm\":{\"name\":\"Acme\",\"tags\":[\"f1\",\"f2\"]}}"},"value":{"id":1,"tags":["x0","y0"],"orders":[{"item":"pen","tags":["ipen"]},{"item":"ink","tags":["iink","iink2"]}]}},"value":{"k":1,"l":[{"i":"pen","a":["ipenx0-y0"]},{"i":"ink","a":["iinkx0-y0","iink2x0-y0"]}]}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"id\":2,\"first\":\"Bob\",\"tags\":[\"x1\",\"y1\"],\"alt\":[\"z1\"],\"orders\":[]}"},"value":{"id":2,"tags":["x1","y1"],"orders":[]}},"value":{"k":2,"l":[]}}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model A
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4542,15 +4786,24 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q A f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"Acme","a":["ipen"]}]},{"i":"ink","m":[{"b":"Acme","a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q A f_2 ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{b}}}}#)->serialize(#{ask::T{k,l{i,m{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"Acme"}]},{"i":"ink","m":[{"b":"Acme"}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q A f_3 ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a}}}}#)->serialize(#{ask::T{k,l{i,m{a}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"a":["ipen"]}]},{"i":"ink","m":[{"a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model Ax
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4575,7 +4828,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q Ax f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,x{a,b}}}}#)->serialize(#{ask::T{k,l{i,x{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","x":{"b":"Acme","a":["ipen"]}},{"i":"ink","x":{"b":"Acme","a":["iink","iink2"]}}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model C
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4600,7 +4856,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q C f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a}}}}#)->serialize(#{ask::T{k,l{i,m{a}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"a":["ipen"]}]},{"i":"ink","m":[{"a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model D
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4625,7 +4884,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q D f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"pen","a":["ipen"]}]},{"i":"ink","m":[{"b":"pen","a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model G
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4650,7 +4912,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q G f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"Acme","a":["nib","cap"]}]},{"i":"ink","m":[{"b":"Acme","a":["jar"]}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model H
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4675,7 +4940,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q H f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{b,ns{v}}}}}#)->serialize(#{ask::T{k,l{i,m{b,ns{v}}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"Acme","ns":[{"v":"nib"},{"v":"cap"}]}]},{"i":"ink","m":[{"b":"Acme","ns":[{"v":"jar"}]}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model I
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4700,7 +4968,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q I f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{b,ns{v}}}}}#)->serialize(#{ask::T{k,l{i,m{b,ns{v}}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"Acme","ns":[{"v":"nibAcme"},{"v":"capAcme"}]}]},{"i":"ink","m":[{"b":"Acme","ns":[{"v":"jarAcme"}]}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model J
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4725,7 +4996,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q J f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{b,ns{v}}}}}#)->serialize(#{ask::T{k,l{i,m{b,ns{v}}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"pen","ns":[{"v":"nibpenpenAnn"},{"v":"cappenpenAnn"}]},{"b":"ink","ns":[{"v":"nibinkpenAnn"},{"v":"capinkpenAnn"}]}]},{"i":"ink","m":[{"b":"pen","ns":[{"v":"jarpeninkAnn"}]},{"b":"ink","ns":[{"v":"jarinkinkAnn"}]}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model K
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4750,7 +5024,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q K f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a, m{a,b}}}}#)->serialize(#{ask::T{k,l{i,a, m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'm' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["pnib"],"m":[{"b":"nib","a":["nib","cap"]},{"b":"cap","a":["nib","cap"]}]},{"i":"ink","a":["pjar"],"m":[{"b":"jar","a":["jar"]}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model P
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4775,7 +5052,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q P f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{one}}}#)->serialize(#{ask::T{k,l{one}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"one":"Ann"},{"one":"Ann"}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model Q1
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4800,7 +5080,12 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q Q1 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{a,b}}}}#)->serialize(#{ask::T{k,l{m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! DataError: the statement reading the data: payload was refused: Binder Error: aggregate function calls cannot be nested
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[{"k":1,"l":[{"m":[{"b":"penAcme","a":["ipen"]}]},{"m":[{"b":"inkAcme","a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
 @@model Q2
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4825,11 +5110,19 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q Q2 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{a,b}}}}#)->serialize(#{ask::T{k,l{m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"m":[{"b":"penAcme","a":["f1","f2"]}]},{"m":[{"b":"inkAcme","a":["f1","f2"]}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q Q2 f_2 ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{b}}}}#)->serialize(#{ask::T{k,l{m{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! DataError: the statement reading the data: payload was refused: Binder Error: aggregate function calls cannot be nested
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[{"k":1,"l":[{"m":[{"b":"penAcme"}]},{"m":[{"b":"inkAcme"}]}]}]
+[{"k":2,"l":[]}]
 @@model Q4
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4854,7 +5147,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q Q4 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{a,b}}}}#)->serialize(#{ask::T{k,l{m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"m":[{"b":"penpen","a":["ipen"]},{"b":"inkpen","a":["ipen"]}]},{"m":[{"b":"penink","a":["iink","iink2"]},{"b":"inkink","a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model Q5
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4879,7 +5175,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q Q5 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{b}}}}#)->serialize(#{ask::T{k,l{m{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"m":[{"b":"pen"}]},{"m":[{"b":"ink"}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model Q6
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4904,7 +5203,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q Q6 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{b}}}}#)->serialize(#{ask::T{k,l{m{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"m":[{"b":"pen"},{"b":"pen"}]},{"m":[{"b":"ink"},{"b":"ink"}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model Q7
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4929,7 +5231,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q Q7 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{b}}}}#)->serialize(#{ask::T{k,l{m{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'm' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"m":[{"b":"pen"},{"b":"pen"}]},{"m":[{"b":"ink"}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model Q8
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4954,7 +5259,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q Q8 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{b}}}}#)->serialize(#{ask::T{k,l{m{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"m":[{"b":"Ann"},{"b":"Ann"}]},{"m":[{"b":"Ann"}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model R1
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -4979,11 +5287,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q R1 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,x{b}}}}#)->serialize(#{ask::T{k,l{i,x{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","x":{"b":"penAcme"}},{"i":"ink","x":{"b":"inkAcme"}}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q R1 f_2 ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,x{a,b}}}}#)->serialize(#{ask::T{k,l{i,x{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","x":{"b":"penAcme","a":["f1","f2"]}},{"i":"ink","x":{"b":"inkAcme","a":["f1","f2"]}}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model R3
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -5008,7 +5322,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q R3 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{b}}}}#)->serialize(#{ask::T{k,l{i,m{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"penpen"},{"b":"penink"}]},{"i":"ink","m":[{"b":"inkpen"},{"b":"inkink"}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model R4
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -5033,7 +5350,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q R4 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{b}}}}#)->serialize(#{ask::T{k,l{i,m{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'm' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"pennib"},{"b":"pencap"}]},{"i":"ink","m":[{"b":"inkjar"}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model R5
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -5058,7 +5378,12 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q R5 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{b}}}}#)->serialize(#{ask::T{k,l{i,m{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! DataError: the statement reading the data: payload was refused: Binder Error: failed to bind function, either: This scalar function does not support lambdas! or: Referenced table "t4" not found! Candidate tables: "t0"
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@on sqlite
+[{"k":1,"l":[{"i":"pen","m":[{"b":"AnnAcme"}]},{"i":"ink","m":[{"b":"AnnAcme"}]}]}]
+[{"k":2,"l":[]}]
 @@model R7
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -5083,7 +5408,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q R7 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a}}}}#)->serialize(#{ask::T{k,l{i,m{a}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"a":["ipen"]},{"a":["ipen"]}]},{"i":"ink","m":[{"a":["iink","iink2"]},{"a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model R8
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -5108,7 +5436,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q R8 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["Acmepen"]},{"i":"ink","a":["Acmeink"]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model U1
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -5133,7 +5464,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q U1 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{a}}}#)->serialize(#{ask::T{k,l{a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"a":["x0","y0"]},{"a":["x0","y0"]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@model U2
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -5158,7 +5492,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q U2 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{a}}}#)->serialize(#{ask::T{k,l{a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"a":["f1","f2"]},{"a":["f1","f2"]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@model U5
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -5183,11 +5520,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q U5 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{a,b}}}}#)->serialize(#{ask::T{k,l{m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"m":[{"b":"pen","a":["ipen"]},{"b":"ink","a":["iink","iink2"]}]},{"m":[{"b":"pen","a":["ipen"]},{"b":"ink","a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q U5 f_2 ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{b}}}}#)->serialize(#{ask::T{k,l{m{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"m":[{"b":"pen"},{"b":"ink"}]},{"m":[{"b":"pen"},{"b":"ink"}]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@model U7
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -5212,7 +5555,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q U7 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{a,one}}}#)->serialize(#{ask::T{k,l{a,one}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"a":["x0","y0"],"one":"Ann"},{"a":["x0","y0"],"one":"Ann"}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@model U8
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -5237,7 +5583,10 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q U8 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{a}}}#)->serialize(#{ask::T{k,l{a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"a":["x0pen","y0pen"]},{"a":["x0ink","y0ink"]}]}]
+[{"k":2,"l":[]}]
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 @@model U9
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; tags: String[*]; alt: String[*]; }
@@ -5315,7 +5664,7 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TConc f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its own, is not supported yet
 @@seed TConcT
 PE|1|Ann|1
 PE|2|Bob|null
@@ -5365,7 +5714,7 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TConcT f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its own, is not supported yet
 @@seed TConcOwn
 PE|1|Ann|1
 PE|2|Bob|null
@@ -5412,10 +5761,6 @@ Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), FID INTEGER
 RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
 ###Runtime
 Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
-@@q TConcOwn f ask::RT
-ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
-@@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
 @@seed TConcFirm
 PE|1|Ann|1
 PE|2|Bob|null
@@ -5465,7 +5810,7 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TConcFirm f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its own, is not supported yet
 @@seed TIf
 PE|1|Ann|1
 PE|2|Bob|null
@@ -5515,7 +5860,7 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TIf f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its own, is not supported yet
 @@seed TIf2
 PE|1|Ann|1
 PE|2|Bob|null
@@ -5565,7 +5910,7 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TIf2 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its own, is not supported yet
 @@seed TFiltI
 PE|1|Ann|1
 PE|2|Bob|null
@@ -5615,7 +5960,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TFiltI f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["ipen"]},{"i":"ink","a":["iink","iink2"]}]}]
+[{"k":2,"l":[]}]
 @@seed TFiltO
 PE|1|Ann|1
 PE|2|Bob|null
@@ -5665,7 +6011,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TFiltO f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["f1","f2"]},{"i":"ink","a":["f1","f2"]}]}]
+[{"k":2,"l":[]}]
 @@seed TFiltIn
 PE|1|Ann|1
 PE|2|Bob|null
@@ -5715,7 +6062,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TFiltIn f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":[]},{"i":"ink","a":[]}]}]
+[{"k":2,"l":[]}]
 @@seed TOrdTags
 PE|1|Ann|1
 PE|2|Bob|null
@@ -5765,7 +6113,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TOrdTags f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["ipen","iink","iink2"]},{"i":"ink","a":["ipen","iink","iink2"]}]}]
+[{"k":2,"l":[]}]
 @@seed TOrdItems
 PE|1|Ann|1
 PE|2|Bob|null
@@ -5815,11 +6164,13 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TOrdItems f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["pen","ink"]},{"i":"ink","a":["pen","ink"]}]}]
+[{"k":2,"l":[]}]
 @@q TOrdItems f_2 ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{a}}}#)->serialize(#{ask::T{k,l{a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"a":["pen","ink"]},{"a":["pen","ink"]}]}]
+[{"k":2,"l":[]}]
 @@seed TOrdFil
 PE|1|Ann|1
 PE|2|Bob|null
@@ -5869,7 +6220,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TOrdFil f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["ink"]},{"i":"ink","a":["pen"]}]}]
+[{"k":2,"l":[]}]
 @@seed TOrdMap
 PE|1|Ann|1
 PE|2|Bob|null
@@ -5919,7 +6271,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TOrdMap f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["penAnn","inkAnn"]},{"i":"ink","a":["penAnn","inkAnn"]}]}]
+[{"k":2,"l":[]}]
 @@seed TOrdMapT
 PE|1|Ann|1
 PE|2|Bob|null
@@ -5969,7 +6322,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TOrdMapT f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["ipen","iink","iink2"]},{"i":"ink","a":["ipen","iink","iink2"]}]}]
+[{"k":2,"l":[]}]
 @@seed TOrdMapS
 PE|1|Ann|1
 PE|2|Bob|null
@@ -6019,7 +6373,7 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TOrdMapS f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list, where a function inside one gives a list read of the list's owner, which is not supported yet
 @@seed TNsOwn
 PE|1|Ann|1
 PE|2|Bob|null
@@ -6069,7 +6423,7 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TNsOwn f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,ns{v}}}}#)->serialize(#{ask::T{k,l{i,ns{v}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'ns' makes of a list of values that are no objects, which is not supported yet
 @@seed TNsIt
 PE|1|Ann|1
 PE|2|Bob|null
@@ -6119,7 +6473,7 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TNsIt f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,ns{v}}}}#)->serialize(#{ask::T{k,l{i,ns{v}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'ns' makes of a list of values that are no objects, which is not supported yet
 @@seed TNsFirm
 PE|1|Ann|1
 PE|2|Bob|null
@@ -6169,7 +6523,7 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TNsFirm f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,ns{v}}}}#)->serialize(#{ask::T{k,l{i,ns{v}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'ns' makes of a list of values that are no objects, which is not supported yet
 @@seed TXIn
 PE|1|Ann|1
 PE|2|Bob|null
@@ -6219,11 +6573,13 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TXIn f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,x{a,b}}}}#)->serialize(#{ask::T{k,l{i,x{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","x":{"b":"pen","a":["x0","y0"]}},{"i":"ink","x":{"b":"ink","a":["x0","y0"]}}]}]
+[{"k":2,"l":[]}]
 @@q TXIn f_2 ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{x{a}}}}#)->serialize(#{ask::T{k,l{x{a}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"x":{"a":["x0","y0"]}},{"x":{"a":["x0","y0"]}}]}]
+[{"k":2,"l":[]}]
 @@seed TXInI
 PE|1|Ann|1
 PE|2|Bob|null
@@ -6273,7 +6629,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TXInI f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,x{a,b}}}}#)->serialize(#{ask::T{k,l{i,x{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","x":{"b":"Ann","a":["ipen"]}},{"i":"ink","x":{"b":"Ann","a":["iink","iink2"]}}]}]
+[{"k":2,"l":[]}]
 @@seed TParts
 PE|1|Ann|1
 PE|2|Bob|null
@@ -6323,7 +6680,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TParts f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"Annnib","a":["ipen"]},{"b":"Anncap","a":["ipen"]}]},{"i":"ink","m":[{"b":"Annjar","a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
 @@seed TPartsS
 PE|1|Ann|1
 PE|2|Bob|null
@@ -6373,7 +6731,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TPartsS f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"nib","a":["x0","y0"]},{"b":"cap","a":["x0","y0"]}]},{"i":"ink","m":[{"b":"jar","a":["x0","y0"]}]}]}]
+[{"k":2,"l":[]}]
 @@seed TPartsF
 PE|1|Ann|1
 PE|2|Bob|null
@@ -6423,7 +6782,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TPartsF f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"nib","a":["f1","f2"]},{"b":"cap","a":["f1","f2"]}]},{"i":"ink","m":[{"b":"jar","a":["f1","f2"]}]}]}]
+[{"k":2,"l":[]}]
 @@seed TPartsP
 PE|1|Ann|1
 PE|2|Bob|null
@@ -6473,7 +6833,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TPartsP f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"nibpenAnn","a":["pnib"]},{"b":"cappenAnn","a":[]}]},{"i":"ink","m":[{"b":"jarinkAnn","a":["pjar"]}]}]}]
+[{"k":2,"l":[]}]
 @@seed TShad
 PE|1|Ann|1
 PE|2|Bob|null
@@ -6523,7 +6884,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TShad f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"nibAnn","a":["pnib"]},{"b":"capAnn","a":[]}]},{"i":"ink","m":[{"b":"jarAnn","a":["pjar"]}]}]}]
+[{"k":2,"l":[]}]
 @@seed TFirmO
 PE|1|Ann|1
 PE|2|Bob|null
@@ -6573,7 +6935,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TFirmO f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"Acmepen","a":["f1","f2"]}]},{"i":"ink","m":[{"b":"Acmeink","a":["f1","f2"]}]}]}]
+[{"k":2,"l":[]}]
 @@seed TFirmO2
 PE|1|Ann|1
 PE|2|Bob|null
@@ -6623,11 +6986,13 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TFirmO2 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"Acmepen","a":["ipen"]}]},{"i":"ink","m":[{"b":"Acmeink","a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
 @@q TFirmO2 f_2 ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{a,b}}}}#)->serialize(#{ask::T{k,l{m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"m":[{"b":"Acmepen","a":["ipen"]}]},{"m":[{"b":"Acmeink","a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
 @@seed TFirmO3
 PE|1|Ann|1
 PE|2|Bob|null
@@ -6677,7 +7042,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TFirmO3 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"Acme","a":["x0","y0"]}]},{"i":"ink","m":[{"b":"Acme","a":["x0","y0"]}]}]}]
+[{"k":2,"l":[]}]
 @@seed TOne
 PE|1|Ann|1
 PE|2|Bob|null
@@ -6727,7 +7093,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TOne f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,one}}}#)->serialize(#{ask::T{k,l{i,one}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","one":"Acmepen"},{"i":"ink","one":"Acmeink"}]}]
+[{"k":2,"l":[]}]
 @@seed TSrt
 PE|1|Ann|1
 PE|2|Bob|null
@@ -6777,7 +7144,11 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TSrt f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! DataError: Not implemented Error: Slice with steps has not been implemented for string types, you can consider rewriting your query as follows: SELECT array_to_string((str_split(string, '')[begin:end:step], '');
+@@on h2
+!! DialectCapability: LIST_REVERSE reached a dialect without a list encoding
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
 @@seed TTk
 PE|1|Ann|1
 PE|2|Bob|null
@@ -6827,7 +7198,7 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TTk f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a graph's list of values that no rows hold, made by TypedLimit, is not supported yet
 @@seed TTkF
 PE|1|Ann|1
 PE|2|Bob|null
@@ -6877,7 +7248,7 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TTkF f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a graph's list of values that no rows hold, made by TypedLimit, is not supported yet
 @@seed TSrcM
 PE|1|Ann|1
 PE|2|Bob|null
@@ -6927,7 +7298,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TSrcM f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["x0","y0"]},{"i":"ink","a":["x0","y0"]}]}]
+[{"k":2,"l":[]}]
 @@seed TSrcMx
 PE|1|Ann|1
 PE|2|Bob|null
@@ -6977,7 +7349,7 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TSrcMx f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
 @@seed TLit
 PE|1|Ann|1
 PE|2|Bob|null
@@ -7027,7 +7399,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TLit f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["Ann","pen"]},{"i":"ink","a":["Ann","ink"]}]}]
+[{"k":2,"l":[]}]
 @@seed TLitL
 PE|1|Ann|1
 PE|2|Bob|null
@@ -7077,7 +7450,14 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TLitL f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["ipenx0-y0"]},{"i":"ink","a":["iink2x0-y0","iinkx0-y0"]}]}]
+[{"k":2,"l":[]}]
+@@wrong not what legend-pure answers: the order inside a list that a join brings alone, which sqlite gets right
+@@on h2
+!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
+@@on sqlite
+[{"k":1,"l":[{"i":"pen","a":["ipenx0-y0"]},{"i":"ink","a":["iinkx0-y0","iink2x0-y0"]}]}]
+[{"k":2,"l":[]}]
 @@seed TA
 PE|1|Ann|1
 PE|2|Bob|null
@@ -7127,15 +7507,18 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TA f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"Acme","a":["ipen"]}]},{"i":"ink","m":[{"b":"Acme","a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
 @@q TA f_2 ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{b}}}}#)->serialize(#{ask::T{k,l{i,m{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"Acme"}]},{"i":"ink","m":[{"b":"Acme"}]}]}]
+[{"k":2,"l":[]}]
 @@q TA f_3 ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a}}}}#)->serialize(#{ask::T{k,l{i,m{a}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"a":["ipen"]}]},{"i":"ink","m":[{"a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
 @@seed TAx
 PE|1|Ann|1
 PE|2|Bob|null
@@ -7185,7 +7568,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TAx f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,x{a,b}}}}#)->serialize(#{ask::T{k,l{i,x{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","x":{"b":"Acme","a":["ipen"]}},{"i":"ink","x":{"b":"Acme","a":["iink","iink2"]}}]}]
+[{"k":2,"l":[]}]
 @@seed TC
 PE|1|Ann|1
 PE|2|Bob|null
@@ -7235,7 +7619,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TC f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a}}}}#)->serialize(#{ask::T{k,l{i,m{a}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"a":["ipen"]}]},{"i":"ink","m":[{"a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
 @@seed TD
 PE|1|Ann|1
 PE|2|Bob|null
@@ -7285,7 +7670,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TD f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"pen","a":["ipen"]}]},{"i":"ink","m":[{"b":"pen","a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
 @@seed TG
 PE|1|Ann|1
 PE|2|Bob|null
@@ -7335,7 +7721,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TG f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a,b}}}}#)->serialize(#{ask::T{k,l{i,m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"Acme","a":["nib","cap"]}]},{"i":"ink","m":[{"b":"Acme","a":["jar"]}]}]}]
+[{"k":2,"l":[]}]
 @@seed TH
 PE|1|Ann|1
 PE|2|Bob|null
@@ -7385,7 +7772,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TH f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{b,ns{v}}}}}#)->serialize(#{ask::T{k,l{i,m{b,ns{v}}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"Acme","ns":[{"v":"nib"},{"v":"cap"}]}]},{"i":"ink","m":[{"b":"Acme","ns":[{"v":"jar"}]}]}]}]
+[{"k":2,"l":[]}]
 @@seed TI
 PE|1|Ann|1
 PE|2|Bob|null
@@ -7435,7 +7823,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TI f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{b,ns{v}}}}}#)->serialize(#{ask::T{k,l{i,m{b,ns{v}}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"Acme","ns":[{"v":"nibAcme"},{"v":"capAcme"}]}]},{"i":"ink","m":[{"b":"Acme","ns":[{"v":"jarAcme"}]}]}]}]
+[{"k":2,"l":[]}]
 @@seed TJ
 PE|1|Ann|1
 PE|2|Bob|null
@@ -7485,7 +7874,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TJ f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{b,ns{v}}}}}#)->serialize(#{ask::T{k,l{i,m{b,ns{v}}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"pen","ns":[{"v":"nibpenpenAnn"},{"v":"cappenpenAnn"}]},{"b":"ink","ns":[{"v":"nibinkpenAnn"},{"v":"capinkpenAnn"}]}]},{"i":"ink","m":[{"b":"pen","ns":[{"v":"jarpeninkAnn"}]},{"b":"ink","ns":[{"v":"jarinkinkAnn"}]}]}]}]
+[{"k":2,"l":[]}]
 @@seed TK
 PE|1|Ann|1
 PE|2|Bob|null
@@ -7535,7 +7925,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TK f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a, m{a,b}}}}#)->serialize(#{ask::T{k,l{i,a, m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'm' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["pnib"],"m":[{"b":"nib","a":["nib","cap"]},{"b":"cap","a":["nib","cap"]}]},{"i":"ink","a":["pjar"],"m":[{"b":"jar","a":["jar"]}]}]}]
+[{"k":2,"l":[]}]
 @@seed TP
 PE|1|Ann|1
 PE|2|Bob|null
@@ -7585,7 +7976,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TP f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{one}}}#)->serialize(#{ask::T{k,l{one}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"one":"Ann"},{"one":"Ann"}]}]
+[{"k":2,"l":[]}]
 @@seed TQ1
 PE|1|Ann|1
 PE|2|Bob|null
@@ -7635,7 +8027,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TQ1 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{a,b}}}}#)->serialize(#{ask::T{k,l{m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"m":[{"b":"penAcme","a":["ipen"]}]},{"m":[{"b":"inkAcme","a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
 @@seed TQ2
 PE|1|Ann|1
 PE|2|Bob|null
@@ -7685,11 +8078,13 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TQ2 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{a,b}}}}#)->serialize(#{ask::T{k,l{m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"m":[{"b":"penAcme","a":["f1","f2"]}]},{"m":[{"b":"inkAcme","a":["f1","f2"]}]}]}]
+[{"k":2,"l":[]}]
 @@q TQ2 f_2 ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{b}}}}#)->serialize(#{ask::T{k,l{m{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"m":[{"b":"penAcme"}]},{"m":[{"b":"inkAcme"}]}]}]
+[{"k":2,"l":[]}]
 @@seed TQ4
 PE|1|Ann|1
 PE|2|Bob|null
@@ -7739,7 +8134,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TQ4 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{a,b}}}}#)->serialize(#{ask::T{k,l{m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"m":[{"b":"penpen","a":["ipen"]},{"b":"inkpen","a":["ipen"]}]},{"m":[{"b":"penink","a":["iink","iink2"]},{"b":"inkink","a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
 @@seed TQ5
 PE|1|Ann|1
 PE|2|Bob|null
@@ -7789,7 +8185,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TQ5 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{b}}}}#)->serialize(#{ask::T{k,l{m{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"m":[{"b":"pen"}]},{"m":[{"b":"ink"}]}]}]
+[{"k":2,"l":[]}]
 @@seed TQ6
 PE|1|Ann|1
 PE|2|Bob|null
@@ -7839,7 +8236,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TQ6 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{b}}}}#)->serialize(#{ask::T{k,l{m{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"m":[{"b":"pen"},{"b":"pen"}]},{"m":[{"b":"ink"},{"b":"ink"}]}]}]
+[{"k":2,"l":[]}]
 @@seed TQ7
 PE|1|Ann|1
 PE|2|Bob|null
@@ -7889,7 +8287,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TQ7 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{b}}}}#)->serialize(#{ask::T{k,l{m{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'm' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"m":[{"b":"pen"},{"b":"pen"}]},{"m":[{"b":"ink"}]}]}]
+[{"k":2,"l":[]}]
 @@seed TQ8
 PE|1|Ann|1
 PE|2|Bob|null
@@ -7939,7 +8338,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TQ8 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{b}}}}#)->serialize(#{ask::T{k,l{m{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"m":[{"b":"Ann"},{"b":"Ann"}]},{"m":[{"b":"Ann"}]}]}]
+[{"k":2,"l":[]}]
 @@seed TR1
 PE|1|Ann|1
 PE|2|Bob|null
@@ -7989,11 +8389,13 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TR1 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,x{b}}}}#)->serialize(#{ask::T{k,l{i,x{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","x":{"b":"penAcme"}},{"i":"ink","x":{"b":"inkAcme"}}]}]
+[{"k":2,"l":[]}]
 @@q TR1 f_2 ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,x{a,b}}}}#)->serialize(#{ask::T{k,l{i,x{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","x":{"b":"penAcme","a":["f1","f2"]}},{"i":"ink","x":{"b":"inkAcme","a":["f1","f2"]}}]}]
+[{"k":2,"l":[]}]
 @@seed TR3
 PE|1|Ann|1
 PE|2|Bob|null
@@ -8043,7 +8445,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TR3 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{b}}}}#)->serialize(#{ask::T{k,l{i,m{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"penpen"},{"b":"penink"}]},{"i":"ink","m":[{"b":"inkpen"},{"b":"inkink"}]}]}]
+[{"k":2,"l":[]}]
 @@seed TR4
 PE|1|Ann|1
 PE|2|Bob|null
@@ -8093,7 +8496,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TR4 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{b}}}}#)->serialize(#{ask::T{k,l{i,m{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'm' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"pennib"},{"b":"pencap"}]},{"i":"ink","m":[{"b":"inkjar"}]}]}]
+[{"k":2,"l":[]}]
 @@seed TR5
 PE|1|Ann|1
 PE|2|Bob|null
@@ -8143,7 +8547,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TR5 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{b}}}}#)->serialize(#{ask::T{k,l{i,m{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"b":"AnnAcme"}]},{"i":"ink","m":[{"b":"AnnAcme"}]}]}]
+[{"k":2,"l":[]}]
 @@seed TR7
 PE|1|Ann|1
 PE|2|Bob|null
@@ -8193,7 +8598,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TR7 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,m{a}}}}#)->serialize(#{ask::T{k,l{i,m{a}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","m":[{"a":["ipen"]},{"a":["ipen"]}]},{"i":"ink","m":[{"a":["iink","iink2"]},{"a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
 @@seed TR8
 PE|1|Ann|1
 PE|2|Bob|null
@@ -8243,7 +8649,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TR8 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"i":"pen","a":["Acmepen"]},{"i":"ink","a":["Acmeink"]}]}]
+[{"k":2,"l":[]}]
 @@seed TU1
 PE|1|Ann|1
 PE|2|Bob|null
@@ -8293,7 +8700,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TU1 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{a}}}#)->serialize(#{ask::T{k,l{a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"a":["x0","y0"]},{"a":["x0","y0"]}]}]
+[{"k":2,"l":[]}]
 @@seed TU2
 PE|1|Ann|1
 PE|2|Bob|null
@@ -8343,7 +8751,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TU2 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{a}}}#)->serialize(#{ask::T{k,l{a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"a":["f1","f2"]},{"a":["f1","f2"]}]}]
+[{"k":2,"l":[]}]
 @@seed TU5
 PE|1|Ann|1
 PE|2|Bob|null
@@ -8393,11 +8802,13 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TU5 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{a,b}}}}#)->serialize(#{ask::T{k,l{m{a,b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"m":[{"b":"pen","a":["ipen"]},{"b":"ink","a":["iink","iink2"]}]},{"m":[{"b":"pen","a":["ipen"]},{"b":"ink","a":["iink","iink2"]}]}]}]
+[{"k":2,"l":[]}]
 @@q TU5 f_2 ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{m{b}}}}#)->serialize(#{ask::T{k,l{m{b}}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"m":[{"b":"pen"},{"b":"ink"}]},{"m":[{"b":"pen"},{"b":"ink"}]}]}]
+[{"k":2,"l":[]}]
 @@seed TU7
 PE|1|Ann|1
 PE|2|Bob|null
@@ -8447,7 +8858,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TU7 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{a,one}}}#)->serialize(#{ask::T{k,l{a,one}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"one":"Ann","a":["x0","y0"]},{"one":"Ann","a":["x0","y0"]}]}]
+[{"k":2,"l":[]}]
 @@seed TU8
 PE|1|Ann|1
 PE|2|Bob|null
@@ -8497,7 +8909,8 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TU8 f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,l{a}}}#)->serialize(#{ask::T{k,l{a}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l' makes of a list and of the list's owner together, which is not supported yet
+[{"k":1,"l":[{"a":["x0pen","y0pen"]},{"a":["x0ink","y0ink"]}]}]
+[{"k":2,"l":[]}]
 @@seed TU9
 PE|1|Ann|1
 PE|2|Bob|null

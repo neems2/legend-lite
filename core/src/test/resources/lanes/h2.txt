@@ -1099,6 +1099,7 @@ WorkedAnswersTest#answers[#4038]	measured 2026-12-30 (a new test): mapped-made: 
 WorkedAnswersTest#answers[#4042]	measured 2026-12-30 (a new test): mapped-made: EachOfValuesJ/cols answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to as
 WorkedAnswersTest#answers[#4045]	measured 2026-12-30 (a new test): mapped-made: EachNoSetJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
 WorkedAnswersTest#answers[#4046]	measured 2026-12-30 (a new test): mapped-made: EachNoSetJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4049]	measured 2027-01-01 (DuckDB answers it since the objects made of a list read the list's owner): mapped-made: EachOfBothJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
 WorkedAnswersTest#answers[#4050]	measured 2026-12-30 (a new test): mapped-made: EachOfBothJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
 WorkedAnswersTest#answers[#4053]	measured 2026-12-30 (a new test): mapped-made: EachForSomeJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2,
 WorkedAnswersTest#answers[#4054]	measured 2026-12-30 (a new test): mapped-made: EachForSomeJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
@@ -1110,8 +1111,11 @@ WorkedAnswersTest#answers[#4105]	measured 2026-12-30 (a new test): mapped-made: 
 WorkedAnswersTest#answers[#4106]	measured 2026-12-30 (a new test): mapped-made: ListInsideJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
 WorkedAnswersTest#answers[#4157]	measured 2026-12-30 (a new test): mapped-made: EachSortedConstantJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reac
 WorkedAnswersTest#answers[#4161]	measured 2026-12-30 (a new test): mapped-made: SortedSetConstantJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reach
+WorkedAnswersTest#answers[#4169]	measured 2027-01-01 (DuckDB answers it since the objects made of a list read the list's owner): mapped-made: EachOwnersValueJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached
 WorkedAnswersTest#answers[#4170]	measured 2026-12-30 (a new test): mapped-made: EachOwnersValueJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached 
+WorkedAnswersTest#answers[#4173]	measured 2027-01-01 (DuckDB answers it since the objects made of a list read the list's owner): mapped-made: EachAskedJ/fetch answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
 WorkedAnswersTest#answers[#4174]	measured 2026-12-30 (a new test): mapped-made: EachAskedJ/cols answers !! DialectCapability: a list's places over a list that is no literal reached H2, wh
+WorkedAnswersTest#answers[#4177]	measured 2027-01-01 (DuckDB answers it since the objects made of a list read the list's owner): mapped-made: EachOwnersValueAskedJ/fetch answers !! DialectCapability: a list's places over a list that is no literal re
 WorkedAnswersTest#answers[#4178]	measured 2026-12-30 (a new test): mapped-made: EachOwnersValueAskedJ/cols answers !! DialectCapability: a list's places over a list that is no literal rea
 WorkedAnswersTest#answers[#4181]	measured 2026-12-31 (a new test): mapped-made: OwnersValueOfEachAskedJ/fetch answers !! DialectCapability: a list's places over a list that is no literal 
 WorkedAnswersTest#answers[#4182]	measured 2026-12-31 (a new test): mapped-made: OwnersValueOfEachAskedJ/cols answers !! DialectCapability: a list's places over a list that is no literal r

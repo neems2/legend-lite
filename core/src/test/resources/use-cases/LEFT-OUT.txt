@@ -21,3 +21,4 @@ reviews-789: E_2/fetchF	its rows cannot be loaded	NullPointerException: Blocks
 reviews-789: E_2/take	its rows cannot be loaded	NullPointerException: Blocks
 reviews-789: E_2/join	its rows cannot be loaded	NullPointerException: Blocks
 reviews-789: E_2/bothProps	its rows cannot be loaded	NullPointerException: Blocks
+reviews-791: TConcOwn/f	not the same from one run to the next	ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)

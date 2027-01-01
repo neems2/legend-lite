@@ -2116,8 +2116,10 @@ final class GraphEmission {
                 }
             }
         }
-        return derivedLeaf(read(cs, ownerClassFqn), cs.classFqn(), node,
+        TypedSpec inlined = derivedLeaf(read(cs, ownerClassFqn), cs.classFqn(), node,
                 frame(cs, ownerClassFqn, context, rowVar, rowType));
+        // the class's bindings name a row as the class's source does: the leaf's function names its own
+        return inlined == null ? null : renamed(inlined, cs.rowVar(), rowVar);
     }
 
     /** A derived body that AGGREGATES a depth-1 navigation chain —

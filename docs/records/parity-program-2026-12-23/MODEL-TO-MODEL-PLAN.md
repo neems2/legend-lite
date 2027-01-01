@@ -104,7 +104,7 @@ steps keep their numbers, which other pages cite; this is the order they are don
 | 5 | **8.** What only Pure's mappings do, `^Class` first | `^Class` built 2026-12-30 (#777): its first part; what is left of it is in `FOLLOW-UPS.md`. "the big chunky important use cases are still in Pure and cannot move to engine bc it doesn't support ^Class and possibly other things but I know new ^Class was a big part of not being able to migrate" |
 | 6 | **5.** Subtypes | 31 of legend-engine's model to model tests, and about 40 of its JSON column tests. A fresh trial first, then its design page |
 | 7 | A rule that raises is written as a defect, not a failed fetch; then the source's own rules are worked out | legend-engine's way; six of its tests wait |
-| 8 | **4.** The other ways to fill an object: a merge, several lines, one object for each item of a list | a fresh trial first |
+| 8 | **4.** The other ways to fill an object: a merge, several lines, one object for each item of a list | a fresh trial first. Its made objects' half is built (2027-01-01): the objects made of a list read the list's owner, by the lowering's own stack of rows, which takes the place of that half of the parked #791 |
 | 9 | **6.** The small gaps, then **7.** the edge cases | "then when we have the big pieces that users actually care about we can go for crazy edge cases" |
 | later | A mapping written in the query | "Map written in query is very cool but it can come later once we have engine and pure functionality actually working for big pieces" |
 | last | Typed values in place of JSON text, DuckDB first | "Yes goal 3 can be last starting with duck" |
@@ -369,8 +369,8 @@ it is read as columns.
   are Pure's now; 2 it gave once a row, wrongly, are refused. Four recorded refusals elsewhere turned into right
   answers. Legend-engine's own tests: 75 to 76, none lost.
 - **Left of it, each tried before it is built:** fetched, an object made only for some rows of a table (from JSON it
-  answers); a list of made objects written out; one for each of a list whose values also read the list's owner; one
-  for each of a list of values that are no objects. A checked fetch of a made object waits for the rules (row 7 of
+  answers); a list of made objects written out; one for each of a list of values that are no objects. (One for each
+  of a list whose values also read the list's owner is built, 2027-01-01: the design's last section.) A checked fetch of a made object waits for the rules (row 7 of
   the order).
 - **The right answer was known,** and legend-engine does not have it. 19 ways to make an object in a line were asked of
   legend-pure, legend-engine and lite (`model-to-model/step-8/ANSWERS.md`, 2026-12-29, with 23 other shapes): Pure answers 17 and

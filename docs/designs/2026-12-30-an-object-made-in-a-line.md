@@ -207,3 +207,24 @@ is there (`Substitution.readOf`), and refused by name where it cannot be yet (th
 "What is left of an object made in a line", has three shapes still wrong on `main` and here). Since the fourth
 review the made objects say what a value of one made for each item may read, and refuse every other value, where
 before they refused the shapes found wrong.
+
+## Built, 2027-01-01: the objects made of a list read the list's owner
+
+One of the three shapes left to part 2, tried and then built: `l: $src.orders->map(o|^L(owner = $src.first, item =
+$o.item))`, fetched. Nothing new was needed. The refusal stood because a value of a fetched object was lowered against
+its own row alone, whichever variable it read: the lowering has a stack of the rows around a query and resolves a
+variable by its name in it (`scopedResolver`), and a fetched object's values did not use it. They do now
+(`Lowerer.ownRowThenAround`): a read of the value's own object is its row's, strictly as before, and a read of another
+variable is the row around that holds it. The made objects' statement reads the owner's row beside the item's as any
+correlated query does; no join, no second statement, nothing in Java. One kind of value read its own row by another
+name than its function's, which only a lowering that did not look at the name allowed: a derived property's, fetched
+over a table. The resolver gives it the function's name now (`GraphEmission.derivedLeaf`).
+
+Measured on every question the reviews asked of this shape (`use-cases/reviews-791`, `reviews-777` and the sheets: 243
+recorded refusals), each answer judged against legend-pure's own for the same mapping over records: of 102 over
+records, 78 are right, none is wrong, 18 are refused by name and 6 are a database's own error; of 98 over tables, 74
+are right, none is wrong, 17 are refused by name and 1 is a database's own error. None of `main`'s other recorded
+answers moves. Still refused by name: a function inside a made object's value that gives a list read of the list's
+owner for each item of some list (`a = $src.orders->map(z|$src.tags)`: over tables the owner's rows were multiplied, a
+fault `main` has with no object made, `FOLLOW-UPS.md` row k); a read of the owner where the owner's rows and the
+list's come from two sources. What is left is in `FOLLOW-UPS.md`, "What is left of an object made in a line".
