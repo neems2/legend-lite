@@ -9128,6 +9128,7 @@ Class t::T5 { zip: String[1]; own: String[1]; }
 Class t::T6 { zip: String[1]; own: Boolean[1]; }
 Class t::T7 { zip: String[1]; own: String[1]; }
 Class t::T8 { zip: String[1]; own: Boolean[1]; }
+Class t::T9 { zip: String[1]; own: String[1]; }
 Class t::R { id: Integer[1]; }
 ###Relational
 Database t::DB ( Table O (ID INTEGER PRIMARY KEY) )
@@ -9143,6 +9144,7 @@ Mapping t::M
   *t::T6: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne()->match([a: s::Mid[1]|$src.zip == '1' || $a.zip == '20', b: s::SubMid[1]|false]) }
   *t::T7: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne()->match([a: s::Mid[1]|$a.zip->toUpper(), b: s::SubMid[1]|'x']) }
   *t::T8: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne()->match([a: s::Mid[1]|$a.opt->isEmpty(), b: s::SubMid[1]|false]) }
+  *t::T9: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne()->cast(@s::SubMid).leaf.code }
   *t::R: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID }
 )
 ###Connection
@@ -9186,3 +9188,140 @@ t::T7.all()->project([x|$x.zip, x|$x.own],['zip','o'])
 t::T8.all()->project([x|$x.zip, x|$x.own],['zip','o'])
 @@a
 !! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+@@q Cond castThenPast t::RT
+t::T9.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!!! IsolationWall: extend/project columns [zip, o] reference names unresolvable even after isolation [col='o' ref='inner__leaf'] over [null, inner__data, inner__u_frame_of_0, inner__leaf_data, inner__leaf_u_frame_of_0]
+@@seed Mapped
+O|1
+@@model Mapped
+###Pure
+import s::*;
+Class s::Loc { zip: String[1]; inner: s::Mid[0..1]; must: s::Mid[1]; kids: s::Mid[*]; }
+Class s::Mid { zip: String[1]; leaf: s::Leaf[1]; opt: s::Leaf[0..1]; }
+Class s::Leaf { code: String[1]; }
+function s::nm(m: s::Mid[1]): String[1] { $m.leaf->typeName() }
+Class t::A1 { zip: String[1]; own: String[0..1]; }
+Class t::A2 { zip: String[1]; own: String[0..1]; }
+Class t::A3 { zip: String[1]; own: String[0..1]; }
+Class t::A4 { zip: String[1]; own: Boolean[0..1]; }
+Class t::A5 { zip: String[1]; own: String[0..1]; }
+Class t::A6 { zip: String[1]; own: String[0..1]; }
+Class t::A7 { zip: String[1]; own: String[1]; }
+Class t::A8 { zip: String[1]; own: String[0..1]; }
+Class t::R { id: Integer[1]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY) )
+###Mapping
+Mapping t::M
+(
+  *t::A1: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne()->map(i|$i->typeName()) }
+  *t::A2: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne().leaf->map(k|$k->typeName()) }
+  *t::A3: Pure { ~src s::Loc zip: $src.zip, own: $src.must.opt->toOne()->map(k|$k->typeName()) }
+  *t::A4: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne().leaf->map(k|$k->instanceOf(s::Leaf)) }
+  *t::A5: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne()->map(k|'x') }
+  *t::A6: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne().leaf->map(k|'x') }
+  *t::A7: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->map(i|$i.zip)->toOne() }
+  *t::A8: Pure { ~src s::Loc zip: $src.zip, own: $src.inner->toOne().leaf->map(k|$k.code) }
+  *t::R: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Loc; url: 'data:application/json,[{"zip":"1","must":{"zip":"m1","leaf":{"code":"l"}}},{"zip":"2","inner":{"zip":"20","leaf":{"code":"l"},"opt":{"code":"o"}},"must":{"zip":"m2","leaf":{"code":"l"},"opt":{"code":"o"}},"kids":[{"zip":"k","leaf":{"code":"l"}}]}]'; }}# ] ]; }
+@@q Mapped heldName t::RT
+t::A1.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+[1, Mid]
+[2, Mid]
+@@wrong not what legend-pure answers: toOne() raises where there is no object
+@@q Mapped pastHeldName t::RT
+t::A2.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+[1, Leaf]
+[2, Leaf]
+@@wrong not what legend-pure answers: toOne() raises where there is no object
+@@q Mapped heldAtTheEndName t::RT
+t::A3.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+[1, Leaf]
+[2, Leaf]
+@@wrong not what legend-pure answers: toOne() raises where there is no object
+@@q Mapped pastHeldOwnClass t::RT
+t::A4.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!! NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
+@@q Mapped heldConstant t::RT
+t::A5.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+[1, x]
+[2, x]
+@@wrong not what legend-pure answers: toOne() raises where there is no object
+@@q Mapped pastHeldConstant t::RT
+t::A6.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+[1, x]
+[2, x]
+@@wrong not what legend-pure answers: toOne() raises where there is no object
+@@q Mapped mappedThenHeld t::RT
+t::A7.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+[1, null]
+[2, 20]
+@@wrong not what legend-pure answers: toOne() raises where there is no object
+@@q Mapped pastHeldValue t::RT
+t::A8.all()->project([x|$x.zip, x|$x.own],['zip','o'])
+@@a
+!! DataError: Cannot cast a collection of size 0 to multiplicity [1]
+@@seed MappedHeld
+O|1|{"id":"c1","home":{"name":"H1","pin":{"code":"h1"},"leaf":{"code":"z1"}},"address":{"name":"A1","pin":{"code":"a1"},"leaf":{"code":"z"}}}
+O|2|{"id":"c2","home":{"name":"H2","pin":{"code":"h2"},"leaf":{"code":"z2"}}}
+@@model MappedHeld
+###Pure
+Class s::Order { id: Integer[1]; customer: s::Customer[1]; }
+Class s::Customer { id: String[1]; address: s::Address[0..1]; home: s::Address[1]; }
+Class s::Address { name: String[1]; pin: s::Pin[1]; leaf: s::Leaf[1]; }
+Class s::Pin { code: String[1]; }
+Class s::SubPin extends s::Pin { more: String[0..1]; }
+Class s::Leaf { code: String[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, CUSTOMER SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, customer: Binding s::Json : [t::DB]O.CUSTOMER }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q MappedHeld heldName t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->toOne()->map(i|$i->typeName())],['k','a'])
+@@a
+[1, Address]
+[2, Address]
+@@wrong not what legend-pure answers: toOne() raises where there is no object
+@@q MappedHeld pastHeldName t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->toOne().leaf->map(i|$i->typeName())],['k','a'])
+@@a
+[1, Leaf]
+[2, Leaf]
+@@wrong not what legend-pure answers: toOne() raises where there is no object
+@@q MappedHeld pastHeldConstant t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->toOne().leaf->map(i|'x')],['k','a'])
+@@a
+[1, x]
+[2, x]
+@@wrong not what legend-pure answers: toOne() raises where there is no object
+@@q MappedHeld optionalName t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->map(i|$i->typeName())],['k','a'])
+@@a
+[1, Address]
+[2, null]
+@@q MappedHeld everyStepOneName t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.home.leaf->map(i|$i->typeName())],['k','a'])
+@@a
+[1, Leaf]
+[2, Leaf]

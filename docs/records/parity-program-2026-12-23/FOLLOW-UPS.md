@@ -636,13 +636,33 @@ plain value of it and of what it holds, an item of a list that the item holds in
   refused by name, as on `main`. `toOne()` raises where there is no object, and only a read of the object does, so
   such an answer would be given for an object that is not there. Three questions have one: the object's own class or
   one above it (`$src.inner->toOne()->instanceOf(s::Loc)`), a `match` whose first arm is that class (whatever the arm
-  reads: a row may never reach it), and `typeName()` of a class with none under it; the same at the end of a longer
+  reads: a row may never reach it), and `typeName()` of a class with none under it (asked of the object itself:
+  through a `map` it still answers, the next entry); the same at the end of a longer
   way that `toOne()` holds a step of. Where the classes declare every step to the object of one (`customer:
   Customer[1]`) they answer. A question that begins by asking the object's rows of a class (a class under its own,
   `typeName()` of a class with one under it, a value read through a cast) answers over a JSON source, and raises where
   there is no object. To answer the refused ones, `toOne()` needs a raise of its own. Recorded in
   `use-cases/reviews-789` (models `Gone`, `GoneHeld`, `Deep`, `DeepHeld`, `Bare`, `BareHeld`, `Cond`). Found by the
   review of the whole change, in two looks.
+- **`toOne()` of an object a record holds has no raise of its own: the next piece, to be looked at closely** (the
+  user, 2027-01-01: "Let's land this and add for the next session to look closely and carefully"). Pure's `toOne()`
+  raises where there is no object, in its own Java runtime. Legend-engine's SQL generator writes nothing for it
+  (`pureToSQLQuery.pure`: `toOne_T_MANY__T_1_` is `processNoOp`). Lite raises in SQL, and only where the object is
+  read over a JSON source (over a JSON column never: the next entry), so an answer that reads nothing of the object is
+  given for an object that is not there. Known wrong, recorded in `use-cases/reviews-789` (models `Mapped` and
+  `MappedHeld`). On `main` too: a constant through a `map` of such an object (`$src.inner->toOne()->map(k|'x')` gives
+  `x`), and a `map` before the `toOne()` (`$src.inner->map(i|$i.zip)->toOne()` gives null). New with the JSON column
+  pieces (#789), five questions that the user accepted as recorded wrong: the class's name through a `map`
+  (`$src.inner->toOne()->map(i|$i->typeName())` gives `Mid`, over a JSON source and over a JSON column), found by the
+  third look. **The guard in `CorrelatedSubselects` (the last line of `ofANavigation`, `asksItsRowsFirst`,
+  `declaredOne`) is temporary:** it refuses the class questions that would answer without a read of the object, it
+  takes a `map`'s variable as an object that is there, and it goes when `toOne()` raises by itself. To look at: what
+  Pure, legend-engine's in-memory run and its SQL each answer (ask the runner, on a JSON source and on a JSON column);
+  which edition keeps which answer (the user's to rule); where the raise belongs, so that it is there whether or not
+  the object is read (a new mechanism: a design page first); then the guard and these marks go.
+- **A value read through a cast after `toOne()` breaks inside** (`$src.inner->toOne()->cast(@s::SubMid).leaf.code`:
+  `IsolationWall`), where `main` refuses by name. Recorded (`use-cases/reviews-789`, `Cond/castThenPast`). Found by
+  the third look.
 - **`toOne()` of an object a JSON column holds does not raise where there is none,** on `main` too: a value read
   through it is null (`customer.address->toOne().name`), and a `match` of only the object's own class gives its arm
   (the type-checker folds a `match` that one arm always takes, and the `toOne()` goes with it). Pure raises. Both

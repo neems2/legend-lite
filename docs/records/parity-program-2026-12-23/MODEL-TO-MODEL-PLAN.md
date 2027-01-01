@@ -79,6 +79,12 @@ into the same query over its source, and the ordinary planner answers it.
      to pass); open the pull request, saying that one expectation of a test is corrected (`ListOfOneValueTest`: a
      single object that is not there is written `null` when only empty lists are left out, legend-engine's own
      answer, which the user accepted on 2027-01-01); CI; one review; merge.
+   - **Then the first new piece: `toOne()` of an object a record holds, looked at closely** (the user, 2027-01-01).
+     It has no raise of its own in lite, which is why the JSON column pieces needed a guard and failed three looks:
+     `FOLLOW-UPS.md`, "`toOne()` of an object a record holds has no raise of its own", says what is known (Pure
+     raises in Java; legend-engine's SQL writes nothing for it; lite raises only where the object is read), what is
+     recorded as wrong, and what to look at. It is a new mechanism: homework and a design page first, the user's
+     sign-off, then the build, which deletes the guard (`CorrelatedSubselects`: `asksItsRowsFirst`, `declaredOne`).
    - **Three pieces wait for the user's word on a design** and are not to be grown before it: a rule over a property
      the mapping leaves out (pull request #790, with its register row `checked-rule-over-an-unfetched-property`), one
      object for each item of a list (pull request #791), and lists over tables (the page "a list of nothing", on the
@@ -559,6 +565,7 @@ What the rewrite cannot say yet falls to the old composition: `SourceQueries.Not
 | Dec 30 | The big pieces on `main` before any edge case, and no edge-case questions meanwhile | "can you please focus like I asked on the big ticket items so we can get the basics working?" |
 | Jan 1 | The subtypes piece lands, and its two register rows keep lite's answer: a JSON record's `"@type"` is read only where its class is asked (`json-record-class-read-where-asked`), and a checked fetch's source shows every value read of a record (`checked-source-of-nested-classes`) | "Yes merge 780 and 801" |
 | Jan 1 | A pull request of this program that is green, reviewed and holds no decision is merged without asking | "Yes merge if green, reviewed, and no decisions going forward" |
+| Jan 1 | The JSON column pieces (#789) land after a third failed look, with five new answers recorded as wrong (the class's name through a `map` of an object that `toOne()` holds and that is not there) and their guard kept as temporary; `toOne()`'s own raise is the next piece, looked at closely (`FOLLOW-UPS.md`) | "Let's land this and add for the next session to look closely and carefully" |
 | Jan 1 | A join through a list that a JSON column holds: the design (`docs/designs/2026-12-31-a-join-through-a-list.md`); `typeName()` of an object a JSON column holds names the class it is read as, in every edition (register `json-column-type-name`); the two answers of `main` where an arm of `match` that needs two values took one move to Pure's | "Okay I'll take all your recommendations" |
 
 **Asked and not ruled:** #727's list of one, cut or keep (2026-12-29). It landed kept ("A list of one, and a document that

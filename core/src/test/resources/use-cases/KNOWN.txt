@@ -2244,6 +2244,18 @@ reviews-789: Cond/condElseRead	refused	NotImplementedException: object-space exp
 reviews-789: Cond/orRead	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-789: Cond/functionOfItsValue	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-789: Cond/emptyOfItsValue	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-789: Cond/castThenPast	breaks	IsolationWall: extend/project columns [zip, o] reference names unresolvable even after isolation [col='o' ref=
+reviews-789: Mapped/heldName	wrong	not what legend-pure answers: toOne() raises where there is no object
+reviews-789: Mapped/pastHeldName	wrong	not what legend-pure answers: toOne() raises where there is no object
+reviews-789: Mapped/heldAtTheEndName	wrong	not what legend-pure answers: toOne() raises where there is no object
+reviews-789: Mapped/pastHeldOwnClass	refused	NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
+reviews-789: Mapped/heldConstant	wrong	not what legend-pure answers: toOne() raises where there is no object
+reviews-789: Mapped/pastHeldConstant	wrong	not what legend-pure answers: toOne() raises where there is no object
+reviews-789: Mapped/mappedThenHeld	wrong	not what legend-pure answers: toOne() raises where there is no object
+reviews-789: Mapped/pastHeldValue	fails inside	DataError: Cannot cast a collection of size 0 to multiplicity [1]
+reviews-789: MappedHeld/heldName	wrong	not what legend-pure answers: toOne() raises where there is no object
+reviews-789: MappedHeld/pastHeldName	wrong	not what legend-pure answers: toOne() raises where there is no object
+reviews-789: MappedHeld/pastHeldConstant	wrong	not what legend-pure answers: toOne() raises where there is no object
 reviews-790: ISEMPTY/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: NOTEMPTY/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: SIZE/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
