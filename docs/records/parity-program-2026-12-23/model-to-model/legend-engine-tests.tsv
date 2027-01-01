@@ -48,9 +48,12 @@
 5	a union read from a subtype of its source	alloy::union::testUnionSubTypeSourceWithType
 5	match	alloy::match::checkMatchReturnMultiplicity
 5	match	alloy::simple::testMatchInMapping
-5	typeName	alloy::simple::testMappingWithTypeNameAndTypePath
-5	typeName	alloy::simple::testMappingWithTypeNameAndTypePathAtPropertyLevel
-5	typeName	alloy::simple::testMappingWithTypeNameAndTypePathOnEnum
+5	typePath	alloy::simple::testMappingWithTypeNameAndTypePath
+5	typePath	alloy::simple::testMappingWithTypeNameAndTypePathAtPropertyLevel
+5	typePath	alloy::simple::testMappingWithTypeNameAndTypePathOnEnum
+6	a DateTime that the reader of a JSON source does not take	alloy::simple::supportForDateTimePartialNoMinutesSerializedWithNanoseconds
+6	a DateTime that the reader of a JSON source does not take	alloy::simple::supportForDateTimeTimezoneWithNanoseconds
+6	a DateTime that the reader of a JSON source does not take	alloy::simple::supportForDateTimeWithDifferentTimezone
 6	a DateTime written with nine digits, where three are wanted	alloy::simple::supportForPrimitivesAndEnumerations
 6	a DateTime written with nine digits, where three are wanted	alloy::simple::supportForPrimitivesAndEnumerationsChecked
 6	a date from microseconds	alloy::simple::simpleM2MMappingEpochDateInMicrosecondsToDate
@@ -71,13 +74,6 @@
 6	isNoShorterThan	alloy::simple::simpleM2MMappingUsingImplicitAssert
 6	primitive types with a rule of their own	alloy::simple::testPrimitiveTypeMapping
 6	primitive types with a rule of their own	alloy::simple::testPrimitiveTypeMapping2
-6	removePropertiesWithNullValues	alloy::simple::supportForDateTimeNoSubsecondsSerializedWithNanoseconds
-6	removePropertiesWithNullValues	alloy::simple::supportForDateTimePartialNoMinutesSerializedWithNanoseconds
-6	removePropertiesWithNullValues	alloy::simple::supportForDateTimePartialNoSecondsSerializedWithNanoseconds
-6	removePropertiesWithNullValues	alloy::simple::supportForDateTimePartialSubsecondsSerializedWithNanoseconds
-6	removePropertiesWithNullValues	alloy::simple::supportForDateTimeTimezone
-6	removePropertiesWithNullValues	alloy::simple::supportForDateTimeTimezoneWithNanoseconds
-6	removePropertiesWithNullValues	alloy::simple::supportForDateTimeWithDifferentTimezone
 out	XML	xmlStore::simple::xmlDeserializeComplexObject
 out	XML	xmlStore::simple::xmlDeserializeComplexObjectChecked
 out	XML	xmlStore::simple::xmlDeserializeValueWithoutTagObject

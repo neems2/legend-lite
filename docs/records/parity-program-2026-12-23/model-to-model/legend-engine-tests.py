@@ -50,6 +50,7 @@ def step(t, why):
     if '::alloy::milestoning::' in t: return '6','dated classes over JSON'
     if 'TypedPackageableRef' in why: return '6',"an enumeration's value read by name"
     if "'typeName'" in why: return '5','typeName'
+    if "'typePath'" in why: return '5','typePath'
     if 'isNoShorterThan' in why: return '6','isNoShorterThan'
     if n.startswith('testCartesianOnAssociation'): return '4','one object for each item of a list'
     if 'kept where a condition holds' in why: return '4','an object of its owner that may be left out, fetched'
