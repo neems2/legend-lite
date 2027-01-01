@@ -2406,8 +2406,7 @@ public final class StoreResolver {
             ord = 0;
             for (AggDemand d : entry.getValue()) {
                 aggReads.put(d.node(), new Substitution.AggRead(prefix + "agg_" + ord++,
-                        JsonSourceFrame.ofADocument(aj.target().pipeline()) ? Questions.ofNoValues(d.node(), ctx)
-                                : CorrelatedSubselects.emptyGroupValue(d.node())));
+                        Questions.ofNoValues(d.node(), ctx)));
             }
         }
         m = new Pipelines.Materialized(withJoins, m.slotPrefixes(), m.stripped());

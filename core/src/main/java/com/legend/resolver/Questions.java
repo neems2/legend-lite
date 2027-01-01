@@ -801,7 +801,7 @@ final class Questions {
         boolean sorted = sorted(c.args().get(0));
         boolean anyOne = Pure.AT_COLLECTION_FIRST.contains(c.callee().id()) && !sorted && !holds(values, Questions::orders);
         if (!anyOne && !com.legend.compiler.element.Reducers.isDemandReducer(c.callee())
-                || Pure.AT_STRING_JOIN_STRINGS.contains(c.callee().id()) && !sorted
+                || joinsTexts(c) && !sorted
                         && holds(values, r -> losesOrder(r) && holds(r, Questions::sorts))) {
             return answered;
         }
@@ -966,7 +966,17 @@ final class Questions {
         return new com.legend.compiler.spec.typed.TypedCBoolean(value, ExprType.one(Type.Primitive.BOOLEAN));
     }
 
-    /** What Pure answers {@code question} of no values; null where that is no value. */
+    /** Whether {@code c} joins texts, in the order of its list: {@code joinStrings} or a text's {@code plus}, Pure's
+     *  or the edition's that answers a list of nothing as the database does. */
+    static boolean joinsTexts(TypedNativeCall c) {
+        FunctionId id = c.callee().id();
+        return Pure.AT_STRING_JOIN_STRINGS.contains(id) || Pure.AT_STRING_PLUS.contains(id)
+                || Pure.AT_LEGEND_LITE_JOIN_STRINGS_AS_THE_DATABASE.contains(id)
+                || Pure.AT_LEGEND_LITE_TEXT_PLUS_AS_THE_DATABASE.contains(id);
+    }
+
+    /** What {@code question} answers of no values; null where that is no value, as it is for a function that answers
+     *  as the database does. */
     static @Nullable TypedSpec ofNoValues(TypedNativeCall question, ModelContext ctx) {
         FunctionId id = question.callee().id();
         ExprType one = ExprType.one(question.info().type());

@@ -229,7 +229,8 @@ final class Scalars {
         // collection SUM / PRODUCT / left-fold. UNARY plus/minus (the parser's
         // -x => minus(x)): a 1-arg minus NEGATES — the operator renderer would
         // silently DROP the sign of a lone operand (audit: [-5, -3] ran as [5, 3]).
-        for (com.legend.model.FunctionId f : com.legend.model.FunctionId.all(Pure.AT_MATH_PLUS, Pure.AT_STRING_PLUS)) {
+        for (com.legend.model.FunctionId f : com.legend.model.FunctionId.all(Pure.AT_MATH_PLUS, Pure.AT_STRING_PLUS,
+                Pure.AT_LEGEND_LITE_PLUS_AS_THE_DATABASE, Pure.AT_LEGEND_LITE_TEXT_PLUS_AS_THE_DATABASE)) {
             RULES.put(f, (n, rawArgs) -> {
                 var args = decimalJoin(rawArgs);
                 if (isToOne(n.args().get(0))) {
@@ -987,7 +988,8 @@ final class Scalars {
         }
         // joinStrings over a LIST value: (list), (list, sep), or
         // (list, prefix, sep, suffix).
-        for (com.legend.model.FunctionId f : com.legend.model.FunctionId.all(Pure.AT_STRING_JOIN_STRINGS, Pure.AT_RELATION_JOIN_STRINGS)) {
+        for (com.legend.model.FunctionId f : com.legend.model.FunctionId.all(Pure.AT_STRING_JOIN_STRINGS, Pure.AT_RELATION_JOIN_STRINGS,
+                Pure.AT_LEGEND_LITE_JOIN_STRINGS_AS_THE_DATABASE)) {
             RULES.put(f, (n, args) -> {
                 if (rowCellTexts(n, args) instanceof List<SqlExpr> cells) {
                     return rowCellsJoined(cells, args);
@@ -1236,7 +1238,7 @@ final class Scalars {
         // lists under to-one stamps impossible, and for the designed
         // List-OBJECT carrier the identity arm IS pure semantics
         // (first(aList) is the List, not its inner first).
-        for (com.legend.model.FunctionId f : Pure.AT_MATH_SUM) {
+        for (com.legend.model.FunctionId f : com.legend.model.FunctionId.all(Pure.AT_MATH_SUM, Pure.AT_LEGEND_LITE_SUM_AS_THE_DATABASE)) {
             RULES.put(f, (n, args) -> isToOne(n.args().get(0))
                     ? args.get(0)
                     : emptyAs(sum(args.get(0)), n, 0));
@@ -2306,7 +2308,7 @@ final class Scalars {
         var joinStrings = java.util.Objects.requireNonNull(
                 RULES.get(com.legend.model.FunctionId.all(Pure.AT_STRING_JOIN_STRINGS, Pure.AT_RELATION_JOIN_STRINGS).iterator().next()),
                 "joinStrings rule registered above");
-        RULES.put(com.legend.model.FunctionId.of(Pure.STRING_PLUS__STRING_MANY), (n, args) -> {
+        Rule textPlus = (n, args) -> {
             if (n.args().get(0) instanceof TypedCollection run
                     && args.get(0) instanceof SqlExpr.ArrayLit lit
                     && lit.elements().size() == run.elements().size()
@@ -2317,7 +2319,9 @@ final class Scalars {
                 return args.get(0);
             }
             return joinStrings.apply(n, args);
-        });
+        };
+        RULES.put(com.legend.model.FunctionId.of(Pure.STRING_PLUS__STRING_MANY), textPlus);
+        RULES.put(Pure.AT_LEGEND_LITE_TEXT_PLUS_AS_THE_DATABASE.get(0), textPlus);
         // real pure declares BOTH EqMember.in(Any[1], ...) and EqMember.in(Any[0..1], ...):
         // the optional-needle overload is FALSE for the empty needle
         // (COALESCE — a NULL needle must never say NULL).

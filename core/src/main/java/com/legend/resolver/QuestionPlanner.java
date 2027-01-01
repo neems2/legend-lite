@@ -373,7 +373,7 @@ final class QuestionPlanner {
         }
         TypedSpec question = places.question(q.of(), Questions.reduced(closed), q.info());
         // over tables no value, as legend-engine has it
-        return ofADocument && q.query() instanceof TypedNativeCall c && !CorrelatedSubselects.isCountFamily(c)
+        return q.query() instanceof TypedNativeCall c && !CorrelatedSubselects.isCountFamily(c)
                 ? Questions.orOfNone(question, Questions.ofNoValues(c, ctx), callees) : question;
     }
 

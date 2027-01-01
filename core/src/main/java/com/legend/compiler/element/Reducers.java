@@ -32,9 +32,10 @@ public final class Reducers {
     }
 
     static {
-        members(Pure.AT_MATH_SUM);
+        members(com.legend.model.FunctionId.all(Pure.AT_MATH_SUM, Pure.AT_LEGEND_LITE_SUM_AS_THE_DATABASE));
         // Pure spells numeric reduction via plus: y|$y->plus() == sum.
-        members(com.legend.model.FunctionId.all(Pure.AT_MATH_PLUS, Pure.AT_STRING_PLUS));
+        members(com.legend.model.FunctionId.all(Pure.AT_MATH_PLUS, Pure.AT_STRING_PLUS,
+                Pure.AT_LEGEND_LITE_PLUS_AS_THE_DATABASE, Pure.AT_LEGEND_LITE_TEXT_PLUS_AS_THE_DATABASE));
         members(Pure.AT_COLLECTION_COUNT);
         members(Pure.AT_MATH_AVERAGE);
         members(com.legend.model.FunctionId.all(Pure.AT_DATE_MIN, Pure.AT_MATH_MIN, Pure.AT_COLLECTION_MIN));
@@ -58,7 +59,8 @@ public final class Reducers {
         members(com.legend.model.FunctionId.all(Pure.AT_RELATION_SIZE, Pure.AT_COLLECTION_SIZE));
         // joinStrings carries its separator as an EXTRA reduce-call argument
         // (handled in the lowering's aggExpr).
-        members(com.legend.model.FunctionId.all(Pure.AT_STRING_JOIN_STRINGS, Pure.AT_RELATION_JOIN_STRINGS));
+        members(com.legend.model.FunctionId.all(Pure.AT_STRING_JOIN_STRINGS, Pure.AT_RELATION_JOIN_STRINGS,
+                Pure.AT_LEGEND_LITE_JOIN_STRINGS_AS_THE_DATABASE));
         members(Pure.AT_MATH_STD_DEV_POPULATION);
         members(Pure.AT_MATH_VARIANCE_SAMPLE);
         members(Pure.AT_MATH_VARIANCE_POPULATION);

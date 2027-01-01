@@ -808,6 +808,10 @@ public final class Pure {
         public static final String MIN_OF_TWO_AS_THE_DATABASE = PKG + "minOfTwoAsTheDatabase";
         /** L4: legend-engine's {@code rem}: no zero check inside a store query, Pure's raise outside one. */
         public static final String REM_AS_THE_DATABASE = PKG + "remAsTheDatabase";
+        public static final String SUM_AS_THE_DATABASE = PKG + "sumAsTheDatabase";
+        public static final String PLUS_AS_THE_DATABASE = PKG + "plusAsTheDatabase";
+        public static final String TEXT_PLUS_AS_THE_DATABASE = PKG + "textPlusAsTheDatabase";
+        public static final String JOIN_STRINGS_AS_THE_DATABASE = PKG + "joinStringsAsTheDatabase";
         /** L4: lite's {@code quotient} at legend-engine's meaning: no zero check inside a store query. */
         public static final String QUOTIENT_AS_THE_DATABASE = PKG + "quotientAsTheDatabase";
         /** L4: legend-engine's {@code sqrt}: the database's own answer for a negative number inside a store query, Pure's raise outside one. */
@@ -909,6 +913,10 @@ public final class Pure {
             Lite.MIN_OF_TWO_AS_THE_DATABASE,
             Lite.EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS,
             Lite.REM_AS_THE_DATABASE,
+            Lite.SUM_AS_THE_DATABASE,
+            Lite.PLUS_AS_THE_DATABASE,
+            Lite.TEXT_PLUS_AS_THE_DATABASE,
+            Lite.JOIN_STRINGS_AS_THE_DATABASE,
             Lite.QUOTIENT_AS_THE_DATABASE,
             Lite.SQRT_AS_THE_DATABASE,
             Lite.LOG_AS_THE_DATABASE,
@@ -992,6 +1000,10 @@ public final class Pure {
         own.add(Lite.EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS);
         own.add(Lite.MIN_OF_TWO_AS_THE_DATABASE);
         own.add(Lite.REM_AS_THE_DATABASE);
+        own.add(Lite.SUM_AS_THE_DATABASE);
+        own.add(Lite.PLUS_AS_THE_DATABASE);
+        own.add(Lite.TEXT_PLUS_AS_THE_DATABASE);
+        own.add(Lite.JOIN_STRINGS_AS_THE_DATABASE);
         own.add(Lite.QUOTIENT_AS_THE_DATABASE);
         own.add(Lite.SQRT_AS_THE_DATABASE);
         own.add(Lite.LOG_AS_THE_DATABASE);
@@ -1460,6 +1472,16 @@ public final class Pure {
     public static final NativeFunctionDefinition MAX_OF_TWO_AS_THE_DATABASE__NUMBER_1__NUMBER_1 = signature("native function meta::legend::lite::maxOfTwoAsTheDatabase(left:meta::pure::metamodel::type::Number[1], right:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Number[1];");
     public static final NativeFunctionDefinition MIN_OF_TWO_AS_THE_DATABASE__NUMBER_1__NUMBER_1 = signature("native function meta::legend::lite::minOfTwoAsTheDatabase(left:meta::pure::metamodel::type::Number[1], right:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Number[1];");
     public static final NativeFunctionDefinition REM_AS_THE_DATABASE__NUMBER_1__NUMBER_1 = signature("native function meta::legend::lite::remAsTheDatabase(dividend:meta::pure::metamodel::type::Number[1], divisor:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Number[1];");
+    public static final NativeFunctionDefinition SUM_AS_THE_DATABASE__FLOAT_MANY = signature("native function meta::legend::lite::sumAsTheDatabase(numbers:meta::pure::metamodel::type::Float[*]):meta::pure::metamodel::type::Float[1];");
+    public static final NativeFunctionDefinition SUM_AS_THE_DATABASE__INTEGER_MANY = signature("native function meta::legend::lite::sumAsTheDatabase(numbers:meta::pure::metamodel::type::Integer[*]):meta::pure::metamodel::type::Integer[1];");
+    public static final NativeFunctionDefinition SUM_AS_THE_DATABASE__NUMBER_MANY = signature("native function meta::legend::lite::sumAsTheDatabase(numbers:meta::pure::metamodel::type::Number[*]):meta::pure::metamodel::type::Number[1];");
+    public static final NativeFunctionDefinition PLUS_AS_THE_DATABASE__DECIMAL_MANY = signature("native function meta::legend::lite::plusAsTheDatabase(decimal:meta::pure::metamodel::type::Decimal[*]):meta::pure::metamodel::type::Decimal[1];");
+    public static final NativeFunctionDefinition PLUS_AS_THE_DATABASE__FLOAT_MANY = signature("native function meta::legend::lite::plusAsTheDatabase(float:meta::pure::metamodel::type::Float[*]):meta::pure::metamodel::type::Float[1];");
+    public static final NativeFunctionDefinition PLUS_AS_THE_DATABASE__NUMBER_MANY = signature("native function meta::legend::lite::plusAsTheDatabase(numbers:meta::pure::metamodel::type::Number[*]):meta::pure::metamodel::type::Number[1];");
+    public static final NativeFunctionDefinition PLUS_AS_THE_DATABASE__INTEGER_MANY = signature("native function meta::legend::lite::plusAsTheDatabase(ints:meta::pure::metamodel::type::Integer[*]):meta::pure::metamodel::type::Integer[1];");
+    public static final NativeFunctionDefinition TEXT_PLUS_AS_THE_DATABASE__STRING_MANY = signature("native function meta::legend::lite::textPlusAsTheDatabase(strings:meta::pure::metamodel::type::String[*]):meta::pure::metamodel::type::String[1];");
+    public static final NativeFunctionDefinition JOIN_STRINGS_AS_THE_DATABASE__STRING_MANY = signature("native function meta::legend::lite::joinStringsAsTheDatabase(strings:meta::pure::metamodel::type::String[*]):meta::pure::metamodel::type::String[1];");
+    public static final NativeFunctionDefinition JOIN_STRINGS_AS_THE_DATABASE__STRING_MANY__STRING_1 = signature("native function meta::legend::lite::joinStringsAsTheDatabase(strings:meta::pure::metamodel::type::String[*], separator:meta::pure::metamodel::type::String[1]):meta::pure::metamodel::type::String[1];");
     public static final NativeFunctionDefinition QUOTIENT_AS_THE_DATABASE__INTEGER_1__INTEGER_1 = signature("native function meta::legend::lite::quotientAsTheDatabase(dividend:meta::pure::metamodel::type::Integer[1], divisor:meta::pure::metamodel::type::Integer[1]):meta::pure::metamodel::type::Integer[1];");
     public static final NativeFunctionDefinition SQRT_AS_THE_DATABASE__NUMBER_1 = signature("native function meta::legend::lite::sqrtAsTheDatabase(number:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Float[1];");
     public static final NativeFunctionDefinition LOG_AS_THE_DATABASE__NUMBER_1 = signature("native function meta::legend::lite::logAsTheDatabase(value:meta::pure::metamodel::type::Number[1]):meta::pure::metamodel::type::Float[1];");
@@ -1545,6 +1567,16 @@ public final class Pure {
                 EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONN_1,
                 EXECUTE_IN_DB_AS_THE_DATABASE_HOLDS__STRING_1__CONNECTION_STORE_1,
                 REM_AS_THE_DATABASE__NUMBER_1__NUMBER_1,
+                SUM_AS_THE_DATABASE__FLOAT_MANY,
+                SUM_AS_THE_DATABASE__INTEGER_MANY,
+                SUM_AS_THE_DATABASE__NUMBER_MANY,
+                PLUS_AS_THE_DATABASE__DECIMAL_MANY,
+                PLUS_AS_THE_DATABASE__FLOAT_MANY,
+                PLUS_AS_THE_DATABASE__NUMBER_MANY,
+                PLUS_AS_THE_DATABASE__INTEGER_MANY,
+                TEXT_PLUS_AS_THE_DATABASE__STRING_MANY,
+                JOIN_STRINGS_AS_THE_DATABASE__STRING_MANY,
+                JOIN_STRINGS_AS_THE_DATABASE__STRING_MANY__STRING_1,
                 QUOTIENT_AS_THE_DATABASE__INTEGER_1__INTEGER_1,
                 SQRT_AS_THE_DATABASE__NUMBER_1,
                 LOG_AS_THE_DATABASE__NUMBER_1,
@@ -3331,6 +3363,7 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_IS_NUMERIC = com.legend.model.FunctionId.ofAll(IS_NUMERIC__STRING_0_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_IS_NUMERIC_AS_THE_DATABASE = com.legend.model.FunctionId.ofAll(IS_NUMERIC_AS_THE_DATABASE__STRING_0_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_JOIN_SLOT = com.legend.model.FunctionId.ofAll(JOIN_SLOT__RELATION_1__FUNC_COL_SPEC_1__FUNCTION_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_JOIN_STRINGS_AS_THE_DATABASE = com.legend.model.FunctionId.ofAll(JOIN_STRINGS_AS_THE_DATABASE__STRING_MANY, JOIN_STRINGS_AS_THE_DATABASE__STRING_MANY__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_JOIN_WITH_PREFIX = com.legend.model.FunctionId.ofAll(JOIN_WITH_PREFIX__RELATION_1__RELATION_1__JOIN_KIND_1__FUNCTION_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_LEAST_KEEPING_TIES = com.legend.model.FunctionId.ofAll(LEAST_KEEPING_TIES__T_MANY, LEAST_KEEPING_TIES__T_1_MANY);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_LEGACY_ASSOC_PREDICATE = com.legend.model.FunctionId.ofAll(LEGACY_ASSOC_PREDICATE__A_1__B_1__RELATION_1__RELATION_1__FUNCTION_1);
@@ -3359,6 +3392,7 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_PARSE_FLOAT_AS_THE_DATABASE = com.legend.model.FunctionId.ofAll(PARSE_FLOAT_AS_THE_DATABASE__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_PARSE_INTEGER_AS_THE_DATABASE = com.legend.model.FunctionId.ofAll(PARSE_INTEGER_AS_THE_DATABASE__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_PARSE_JSON_LENIENTLY = com.legend.model.FunctionId.ofAll(PARSE_JSON_LENIENTLY__STRING_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_PLUS_AS_THE_DATABASE = com.legend.model.FunctionId.ofAll(PLUS_AS_THE_DATABASE__DECIMAL_MANY, PLUS_AS_THE_DATABASE__FLOAT_MANY, PLUS_AS_THE_DATABASE__NUMBER_MANY, PLUS_AS_THE_DATABASE__INTEGER_MANY);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_POSITION_OF_THE_DATABASE = com.legend.model.FunctionId.ofAll(POSITION_OF_THE_DATABASE__STRING_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_QUOTIENT = com.legend.model.FunctionId.ofAll(QUOTIENT__INTEGER_1__INTEGER_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_QUOTIENT_AS_THE_DATABASE = com.legend.model.FunctionId.ofAll(QUOTIENT_AS_THE_DATABASE__INTEGER_1__INTEGER_1);
@@ -3384,11 +3418,13 @@ public final class Pure {
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_SUBSTR_OF_THE_DATABASE = com.legend.model.FunctionId.ofAll(SUBSTR_OF_THE_DATABASE__STRING_1__INTEGER_1, SUBSTR_OF_THE_DATABASE__STRING_1__INTEGER_1__INTEGER_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_SUBSTRING_AS_THE_DATABASE = com.legend.model.FunctionId.ofAll(SUBSTRING_AS_THE_DATABASE__STRING_1__INTEGER_1, SUBSTRING_AS_THE_DATABASE__STRING_1__INTEGER_1__INTEGER_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_SUBSTRING_OF_THE_DATABASE = com.legend.model.FunctionId.ofAll(SUBSTRING_OF_THE_DATABASE__STRING_1__INTEGER_1, SUBSTRING_OF_THE_DATABASE__STRING_1__INTEGER_1__INTEGER_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_SUM_AS_THE_DATABASE = com.legend.model.FunctionId.ofAll(SUM_AS_THE_DATABASE__FLOAT_MANY, SUM_AS_THE_DATABASE__INTEGER_MANY, SUM_AS_THE_DATABASE__NUMBER_MANY);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_TDS = com.legend.model.FunctionId.ofAll(TDS__STRING_1__STRING_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_TDS_CONTAINS_AS_WRITTEN = com.legend.model.FunctionId.ofAll(TDS_CONTAINS_AS_WRITTEN__T_1__FUNCTION_MANY__TDS_1, TDS_CONTAINS_AS_WRITTEN__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_TDS_CONTAINS_AS_WRITTEN_IN_PLACE = com.legend.model.FunctionId.ofAll(TDS_CONTAINS_AS_WRITTEN_IN_PLACE__T_1__FUNCTION_MANY__TDS_1, TDS_CONTAINS_AS_WRITTEN_IN_PLACE__T_1__FUNCTION_MANY__STRING_MANY__TDS_1__FUNCTION_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_TEXT_HAS_NO_CASED_LETTER = com.legend.model.FunctionId.ofAll(TEXT_HAS_NO_CASED_LETTER__STRING_0_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_TEXT_IS_PLAIN_DECIMAL = com.legend.model.FunctionId.ofAll(TEXT_IS_PLAIN_DECIMAL__STRING_0_1);
+    public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_TEXT_PLUS_AS_THE_DATABASE = com.legend.model.FunctionId.ofAll(TEXT_PLUS_AS_THE_DATABASE__STRING_MANY);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_TIME_OF = com.legend.model.FunctionId.ofAll(TIME_OF__DATE_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_TIME_OF_TEXT = com.legend.model.FunctionId.ofAll(TIME_OF_TEXT__STRING_0_1);
     public static final List<com.legend.model.FunctionId> AT_LEGEND_LITE_TO_DECIMAL_AS_THE_DATABASE = com.legend.model.FunctionId.ofAll(TO_DECIMAL_AS_THE_DATABASE__NUMBER_1);

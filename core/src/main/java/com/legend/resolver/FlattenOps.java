@@ -530,7 +530,7 @@ final class FlattenOps {
         return !(top instanceof com.legend.compiler.spec.typed.TypedGroupBy groups) || groups.aggs().stream()
                 .anyMatch(a -> a.reduce().anyNode(n -> n instanceof com.legend.compiler.spec.typed.TypedNativeCall c
                         && (!com.legend.compiler.element.Reducers.isReducer(c.callee())
-                        || com.legend.builtin.Pure.AT_STRING_JOIN_STRINGS.contains(c.callee().id()))));
+                        || Questions.joinsTexts(c))));
     }
 
     /** Whether {@code ops}, or a table's columns {@code top}, join more to the row of the object each is given: a list,

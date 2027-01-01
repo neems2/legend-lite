@@ -1230,7 +1230,7 @@ private static boolean referencesVar(TypedSpec n, String var) {
         if (orderLambda != null) {
             order.add(new TypedAggCol.AggOrder(orderLambda, d.orderAsc(), null));
         }
-        if (com.legend.builtin.Pure.AT_STRING_JOIN_STRINGS.contains(d.node().callee().id())) {
+        if (Questions.joinsTexts(d.node())) {
             order.addAll(listed(map));
         }
         return new TypedAggCol(alias, map, reduce, order);
@@ -3208,6 +3208,7 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
             com.legend.compiler.spec.typed.TypedNativeCall nc) {
         String n = nc.callee().qualifiedName();
         return n.equals("meta::pure::functions::math::sum")
+                || n.equals(com.legend.builtin.Pure.Lite.SUM_AS_THE_DATABASE)
                 || n.equals("meta::pure::functions::math::average")
                 || n.equals("meta::pure::functions::math::mean");
     }
