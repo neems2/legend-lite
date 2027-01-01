@@ -14,6 +14,11 @@ their totals are wrong. `work/plain-class.md` has what was approved, `work/plain
 
 Newest first. One line each: the day, what you saw, and how to see it again.
 
+- 1 January (step 3's review, its second look; stopped before it landed, the right way left). A filter or a sort that gives a window's column to a
+  deployed function in one step is refused: on DuckDB by name (`ValuesBesideMacros`), on Postgres as "a QUALIFY or sort holding a subquery cannot be
+  re-addressed". In two steps it answers: the function's answer as a column first, then the filter. The right way is for the filter to isolate its
+  select, as an extend does (the reads of an enclosing row in `Lowerer.scopedResolver`). See it:
+  `DeployedAccessPointsDuckDbTest.aWindowsValueThatAFilterGivesAFunctionIsRefused`.
 - 1 January (step 3's review, a should-fix, from the reviewer's search; there before step 3). A flatten's value that reads a column of the row around
   it turns every miss into "collection-relation value must be self-contained", also where the row has the column and its select cannot write it in
   place (a group's, a window's): the same catch that step 3's review had mended for a deployed function. See it: `CollectionRelations.flatten`.
