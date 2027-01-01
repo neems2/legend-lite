@@ -892,7 +892,7 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **You write** a line that builds an object, `made: ^Part(name = $src.id->toString())`, and project a property of it:
   `Call.all()->project([c|$c.made.name], ['made'])`.
 - **legend-engine** fails while it plans the query, and a graph fetch of `made` fails while it runs.
-- **Lite** answers the projection with the value the line gives, in every edition. The graph fetch is refused by name.
+- **Lite** answers the projection with the value the line gives, in every edition, and the graph fetch too (entry 79).
 - **Measured:** legend-engine 4.145.0, 2026-12-25.
 
 ### 76. A data quality rule checks what it says it checks (the user's answer to the data quality page, 2026-12-26; registers `data-quality-answer`, `data-quality-constraint-names`, `data-quality-missing-value`, `data-quality-comparison-equality`, `data-quality-rows-counted`, `rows-with-negative-value`)
@@ -943,6 +943,22 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   `->filter(p|$p.firm.addresses->exists(a|$a.name->startsWith('A')))`.
 - **Measured:** three of legend-engine's own tests, named in the row. Its test of the first of such a list
   (`->filter(…)->first()`) keeps every person.
+
+### 79. An object made in a line of a Pure mapping is fetched as Pure makes it (signed by the user, 2026-12-30; registers `made-object-handed-on`, `made-object-of-a-class-with-no-set`)
+- **You write** a line that makes an object, and a set that maps from its class:
+  `*Person: Pure { ~src Row   firm: ^RawFirm(name = $src.first + ' ' + $src.last) }` and
+  `*Firm: Pure { ~src RawFirm   name: $src.name }`, and fetch `Person{firm{name}}`.
+- **legend-engine** answers the plainest forms. A value worked out with an operator keeps its first operand, with no
+  error (`Ann` for `Ann Lee`). A made object that holds one of the source's objects, a copy (`^$x(city = 'moved')`)
+  and a set whose line reads a made object fail inside it.
+- **Lite** answers as Pure does, in every edition: `Ann Lee`. The made object is handed to the set that maps from its
+  class; the database works its values out, and nothing is built in Java.
+- **A made object of a class with no set at all** is handed on as it was made (legend-engine fails inside; Pure does
+  not compile the mapping).
+- **Refused by name, for now:** fetched, an object made only for some rows of a table, a list of made objects written
+  out, and one made for each of a list from values of the list's owner too; a checked fetch of a made object.
+- **Measured:** legend-pure 5.99.0 and legend-engine 4.145.0, 2026-12-29
+  (`docs/records/parity-program-2026-12-23/model-to-model/step-8/ANSWERS.md`).
 
 ## Gaps lite has today (not differences by design)
 

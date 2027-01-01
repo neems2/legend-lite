@@ -757,7 +757,7 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::multiStep::testMu
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::multiStep::testMultiLevelModelToModelTransformationChecked	same	refused	a function lite does not have
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::TargetClassInstantiation	same	refused	a function lite does not have
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canHandleComplexPropertyMappedToNil	same	refused	unnamed: NotImplementedException: a graph child that is its owner's own object, kept where a condition holds,
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canHandleNilInNewInComplexProperty	same	refused	unnamed: NotImplementedException: a graph child that is its owner's own object, kept where a condition holds,
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canHandleNilInNewInComplexProperty	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canHandleNilWhileMapping	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canHandleNonNilWhileMapping	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::canHandleSimplePropertyMappedToNil	same	same	

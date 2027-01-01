@@ -272,8 +272,17 @@ final class QuestionJoins extends SqlRewriter {
                 || e instanceof SqlExpr.Quantified || e.children().stream().anyMatch(QuestionJoins::asks);
     }
 
-    /** Whether {@code e} is worked out from aggregates of the rows of {@code inside}, and from nothing else of theirs. */
+    /** Whether {@code e} is worked out from aggregates of the rows of {@code inside}, one at least, and from nothing else
+     *  of theirs. With no aggregate a question has no answer where it finds no row, and a join's columns cannot say so. */
     private static boolean ofAggregates(SqlExpr e, Set<String> inside) {
+        return onlyAggregates(e, inside) && anAggregate(e);
+    }
+
+    private static boolean anAggregate(SqlExpr e) {
+        return e instanceof SqlAgg.Reducer || e.children().stream().anyMatch(QuestionJoins::anAggregate);
+    }
+
+    private static boolean onlyAggregates(SqlExpr e, Set<String> inside) {
         return switch (e) {
             case SqlAgg.Reducer r -> r.type() instanceof TypeFact.Typed && inside.containsAll(OuterReads.of(r));
             case SqlExpr.Column c -> false;
@@ -287,7 +296,7 @@ final class QuestionJoins extends SqlRewriter {
             case SqlExpr.InSubquery q -> false;
             case SqlExpr.Quantified q -> false;
             case SqlExpr.Lambda l -> false;
-            default -> e.children().stream().allMatch(c -> ofAggregates(c, inside));
+            default -> e.children().stream().allMatch(c -> onlyAggregates(c, inside));
         };
     }
 

@@ -37,19 +37,20 @@ into the same query over its source, and the ordinary planner answers it.
   from, from tables, from JSON and from a JSON column. Legend-engine's model to model tests: 44 to 75 of 231, none lost. The
   source's own rules are not read or worked out yet (the user, 2026-12-30: "Yes"): two faults of `main`'s stand under them,
   each a piece of its own.
-- **`&&` and `||` read as a value are built (pull request #769):** a bug in today's product, and the first of those two
-  faults. Each side is worked out only where Pure reads it (`docs/designs/2026-12-30-and-or-in-order.md`).
-- **Then, as "The order" below has them:** `^Class` (step 8: what
-  keeps projects from moving off Pure; the list of those things is asked of both engines, `model-to-model/step-8/ANSWERS.md`,
-  and the one-page design is drafted for the user to sign, `model-to-model/step-8/DESIGN-DRAFT.md`, a page of `docs/designs/`
-  when it is signed); subtypes (step 5); a rule that raises written as a defect, and the source's rules; the other ways to
-  fill an object (step 4); the small gaps (step 6); the edge cases and typed values last.
+- **`&&` and `||` read as a value are on `main` (pull request #769, landed 2026-12-30):** a bug in today's product, and
+  the first of those two faults. Each side is worked out only where Pure reads it
+  (`docs/designs/2026-12-30-and-or-in-order.md`).
+- **`^Class` is built (step 8's first part, pull request #777):** an object made in a line of a mapping written in Pure
+  is fetched as Pure makes it (`docs/designs/2026-12-30-an-object-made-in-a-line.md`, signed 2026-12-30). What keeps
+  projects from moving off Pure is listed, asked of both engines, in `model-to-model/step-8/ANSWERS.md`.
+- **Then, as "The order" below has them:** subtypes (step 5); a rule that raises written as a defect, and the source's
+  rules; the other ways to fill an object (step 4); the small gaps (step 6); the edge cases and typed values last.
 
 ## Start here
 
 1. Read this page, then `MODEL-TO-MODEL-WORKING.md` (the tools, the measures, the code, what went wrong before). Rare things that are still
    wrong or refused are in `FOLLOW-UPS.md`.
-2. **Land the `&&` and `||` fix if it has not merged** (pull request #769, of `claude/optimistic-clarke-4jpkaz`).
+2. **Land `^Class` if it has not merged** (pull request #777, of `claude/sleepy-cray-7wgmr2`).
 3. **Then the pieces of "The order", one at a time,** each from the latest `main` and each a small pull request (the user,
    2026-12-30: the big pieces first, no edge cases before them). Before any code, ask `main` around the piece; where a
    step's numbers come from an old trial (steps 4 and 5: 560 commits behind `main`), make a fresh trial first. Before its
@@ -99,8 +100,8 @@ steps keep their numbers, which other pages cite; this is the order they are don
 | 1 | **2b.** Nested JSON | landed 2026-12-30 (#727) |
 | 2 | **2c, 2d.** JSON columns: under a mapping in Pure, and in a table's own mapping | landed 2026-12-30 (#760, #765). "people really want to be able to read json columns , this was just not very well supported in legend until recently but it is a big big feature ask" |
 | 3 | **3.** A checked fetch says where each object came from | landed 2026-12-30 (#766); the source's own rules wait for rows 4 and 7 |
-| 4 | `&&` and `||` read as a value work out only what Pure reads | built 2026-12-30 (#769). A bug in today's product, in any query: the usual guarded rule raised |
-| 5 | **8.** What only Pure's mappings do, `^Class` first | "the big chunky important use cases are still in Pure and cannot move to engine bc it doesn't support ^Class and possibly other things but I know new ^Class was a big part of not being able to migrate" |
+| 4 | `&&` and `||` read as a value work out only what Pure reads | landed 2026-12-30 (#769). A bug in today's product, in any query: the usual guarded rule raised |
+| 5 | **8.** What only Pure's mappings do, `^Class` first | `^Class` built 2026-12-30 (#777): its first part; what is left of it is in `FOLLOW-UPS.md`. "the big chunky important use cases are still in Pure and cannot move to engine bc it doesn't support ^Class and possibly other things but I know new ^Class was a big part of not being able to migrate" |
 | 6 | **5.** Subtypes | 31 of legend-engine's model to model tests, and about 40 of its JSON column tests. A fresh trial first, then its design page |
 | 7 | A rule that raises is written as a defect, not a failed fetch; then the source's own rules are worked out | legend-engine's way; six of its tests wait |
 | 8 | **4.** The other ways to fill an object: a merge, several lines, one object for each item of a list | a fresh trial first |
@@ -123,7 +124,7 @@ steps keep their numbers, which other pages cite; this is the order they are don
 | Dated classes | yes | in part: step 6 | not asked |
 | A checked fetch: broken rules | yes | yes | yes (a child's rules with step 2c) |
 | A checked fetch: the source record | yes (with step 3) | yes (with step 3) | yes (with step 3) |
-| An object made in a line, `^Firm(…)`, when it is fetched | no: step 8 | no: step 8 | no: step 8 |
+| An object made in a line, `^Firm(…)`, when it is fetched | yes (with step 8's first part), but one made only for some rows | yes (with step 8's first part) | yes (with step 8's first part) |
 | One list filled by several lines; one object for each item of a list (`name*:`); two sources merged into one object | no: step 4 | no: step 4 | no: step 4 |
 | Subtypes: `instanceOf`, `match`, a cast | no: step 5 | no: step 5 | no: step 5 |
 | `Firm.all().people->…`, where `people` are mapped objects, as the query's rows | no: step 7 | no: step 7 | no: step 7 |
@@ -140,13 +141,14 @@ nearly all.
 | **Step 2b: #727, measured again on its merge with `main` of 2026-12-29** | **86** | **86** | **44** | **232** | **44** |
 | **Step 2c: built on `claude/sleepy-cray-7wgmr2`, measured 2026-12-29** | **86** | **86** | **80** | 232 | 44 |
 | **Step 3: built on `claude/sleepy-cray-7wgmr2`, measured 2026-12-30** | 86 | 86 | 80 | 232 | **75** |
+| **Step 8, `^Class`: built on `claude/sleepy-cray-7wgmr2`, measured 2026-12-30** | **88** (87 on `main` that day) | **88** (87) | 81: the one recorded answer that turned | not measured again | **76** |
 
 What each later step adds, in the order they are done:
 
 | Step | Legend-engine's own model to model tests (of 231) | And |
 |---|---|---|
 | 2d | | its JSON column tests: 33 of 156 before it, 58 with its first piece built and the tests' data read (2026-12-29, on `main`), **67 with its second** (rows of a relation function, 2026-12-30), 85 if all of the step's own answer (`model-to-model/step-2d/PLAN.md`) |
-| 8 | 2 | the features' questions about an object made in a line |
+| 8 | **1, measured 2026-12-30** (2 were planned): its own test of an `if` that makes an object on both sides | the features' questions about an object made in a line: 2, both right now |
 | 3 | **31, measured 2026-12-30** (36 were planned); 5 more when the source's own rules are worked out | |
 | 5 | about 12 | 40 of its JSON column tests wait for it (counted 2026-12-30: `match` 14, `typeName` 12, a subclass's property 14) |
 | 4 | about 9 | with step 8, 3 features from tables and 5 from JSON |
@@ -356,17 +358,25 @@ project on Pure.
 **Gives, first:** a line that makes an object, `firm: ^Firm(name = $src.firmName)`, answered when the object is fetched as it is when
 it is read as columns.
 
-- **Today:** read as columns it works; fetched, it is refused by name (`SourceTrees`: "the object that the line of 'firm' builds").
-- **The right answer is known,** and legend-engine does not have it. 19 ways to make an object in a line were asked of
+- **Built, 2026-12-30** (`claude/sleepy-cray-7wgmr2`; the design, signed by the user that day:
+  `docs/designs/2026-12-30-an-object-made-in-a-line.md`). A made object is handed to the set that maps from its class,
+  and that set reads what the object was given; nothing is built, the database works out its values. One function reads
+  a line as "for each of some objects, an object made of it" (`SourceQueries.madeIn`), and one branch of the fetch's
+  tree builder writes it (`SourceTrees.made`).
+- **Measured:** 188 recorded questions (`worked-answers/mapped-made`: 48 ways, from JSON and from tables, fetched and
+  as columns): `main` refused or failed 146, and 37 are refused now, each by name but the 4 whose mapping does not
+  compile, as in Pure. 14 answers that `main` got wrong with no object made (a value for an object that is not there)
+  are Pure's now; 2 it gave once a row, wrongly, are refused. Four recorded refusals elsewhere turned into right
+  answers. Legend-engine's own tests: 75 to 76, none lost.
+- **Left of it, each tried before it is built:** fetched, an object made only for some rows of a table (from JSON it
+  answers); a list of made objects written out; one for each of a list whose values also read the list's owner; one
+  for each of a list of values that are no objects. A checked fetch of a made object waits for the rules (row 7 of
+  the order).
+- **The right answer was known,** and legend-engine does not have it. 19 ways to make an object in a line were asked of
   legend-pure, legend-engine and lite (`model-to-model/step-8/ANSWERS.md`, 2026-12-29, with 23 other shapes): Pure answers 17 and
   refuses 2 when the mapping is compiled; legend-engine has 10 right, gives a wrong value with no error for 4 (a value inside the
   object worked out with an operator keeps its first operand: `Ann` for `Ann Lee`), fails inside on 4 (a made object holding a
-  source's object, a copy, a set whose line reads a made object, a class no set maps) and answers 1 that Pure refuses; lite
-  answers 2 and refuses 17 by name.
-- **The design is drafted, not signed:** `model-to-model/step-8/DESIGN-DRAFT.md`. A made object is a set written
-  in place: it is given to its set as any object a line gives is, and written in a fetch's tree as the row's own object is. A trial
-  of 80 lines (`model-to-model/step-8/spike.patch`, on #727's code) answers 18 of the 19 fetched from JSON, 5 of 6 over tables, and
-  moves no other answer of the features' 188. Two questions for the user are at its end.
+  source's object, a copy, a set whose line reads a made object, a class no set maps) and answers 1 that Pure refuses.
 - **It should fit what is there:** a set written in Pure is held as a `^Target(…)` already (`ClassSources.PureSet.ctor`), so an object
   made in a line is the kind of thing a set's own object is. The design page says whether that holds for an object of a class with no
   set, an object inside an object, and a list of them (`$src.items->map(i | ^Item(…))`).
@@ -406,10 +416,9 @@ What the rewrite cannot say yet falls to the old composition: `SourceQueries.Not
 
 **Open:**
 
-1. Step 8's design page for `^Class` (`model-to-model/step-8/DESIGN-DRAFT.md`): its signature, and its second question (legend-engine's wrong values). Its first, an object made of
-   a class that no set maps, they answered by asking for the rule that is there to be used again ("don't we have a shortcut
-   /function /sugar in normalizer that we can reuse for copying whole objects when its just 1-1?"): the object as it was made, by
-   the rule for a source's object handed on to a class no set maps.
+1. *(Answered 2026-12-30: step 8's design page for `^Class` is signed, "Okay your recommendations for both", with a made
+   object of a class that no set maps handed on as it was made; and legend-engine's wrong values are fixed, "Yes we should
+   fix wrong answers like #2". The page: `docs/designs/2026-12-30-an-object-made-in-a-line.md`.)*
 2. Step 4's design page. 3. Step 5's design page, and its question about `@type`.
 4. Step 7: the one old answer that changes with `!=` (`ResolveTemporalContextTest.liftedFilterUnderNotEqualExcludesUnmatchedParents`).
 5. After the plan: should a sum and a joined text of nothing be `0` and `''` over tables too, as Pure has them?
@@ -494,3 +503,4 @@ is planned; and a mapping's old-style tests (`MappingTests [...]`), which lite r
 | Step 2c, and step 2d's first piece | a JSON column of a table: under a class mapped in Pure, and read by a query over the table's class | #760 |
 | Step 2d's second piece | a JSON column of rows that a relation function makes, and of a table with no key | #765 |
 | Step 3 | a checked fetch says where each object came from; the source's own rules are not worked out yet | #766 |
+| `&&` and `||` | read as a value, each side is worked out only where Pure reads it | #769 |
