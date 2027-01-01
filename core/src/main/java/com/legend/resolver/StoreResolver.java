@@ -2816,9 +2816,9 @@ public final class StoreResolver {
         Context chainContext = context;     // an in-chain from() re-scopes
         TypedSpec cur;
         if (top instanceof TypedSerialize sz) {
-            serializeTypeCfg = sz.config()
-                    .map(GraphEmission::serializeTypeConfig).orElse(null);
             checkedEnvelope = sz.source() instanceof TypedGraphFetch g2 && g2.checked();
+            serializeTypeCfg = sz.config()
+                    .map(c -> GraphEmission.serializeTypeConfig(c, checkedEnvelope)).orElse(null);
             tree = sz.tree();
             cur = sz.source() instanceof TypedGraphFetch gf ? gf.source() : sz.source();
         } else if (top instanceof TypedProject t) {
@@ -3346,8 +3346,9 @@ public final class StoreResolver {
             values = java.util.Objects.requireNonNull(values).of(planned).inPlace();
             top = values.over(objects);
             tree = values.tree();
-            serializeTypeCfg = graph.config().map(GraphEmission::serializeTypeConfig).orElse(null);
             checkedEnvelope = fetch != null && fetch.checked();
+            serializeTypeCfg = graph.config().map(c -> GraphEmission.serializeTypeConfig(c, checkedEnvelope))
+                    .orElse(null);
         }
         List<TypedSpec> ops = phase1.ops();
         top = DateSplit.splitDatedHeads(ops, top, temporal, synthetics);

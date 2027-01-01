@@ -1944,8 +1944,8 @@ public final class Lowerer {
                 return null;
             }
             kv.add(new SqlExpr.StringLit(leaf.name()));
-            kv.add(GraphAggDecorrelate.apply(fr, Fold.jsonLeaf(inPlace(read, leaf, "serialize leaf"), leaf),
-                    this::nextAlias));
+            kv.add(GraphAggDecorrelate.apply(fr, Fold.jsonLeaf(inPlace(read, leaf, "serialize leaf"), leaf,
+                    g.dateTimeFormat()), this::nextAlias));
         }
         List<SqlExpr.CheckedDefects.Hoist> hoists = new ArrayList<>();
         nested(fr, g, own, hoists, List.of(), kv);
@@ -2018,7 +2018,7 @@ public final class Lowerer {
         for (TypedFuncCol leaf : g.leaves()) {
             kv.add(new SqlExpr.StringLit(leaf.name()));
             switch (attempt(() -> scalar(LambdaBinding.last(leaf.fn()), ownRowThenAround(leaf.fn(), base)))) {
-                case Resolution.Resolved r -> kv.add(Fold.jsonLeaf(r.expr(), leaf));
+                case Resolution.Resolved r -> kv.add(Fold.jsonLeaf(r.expr(), leaf, g.dateTimeFormat()));
                 case Resolution.Unfoldable u -> throw new IllegalStateException(
                         "embedded serialize leaf '" + leaf.name()
                                 + "' references column '" + u.column()
@@ -2049,7 +2049,7 @@ public final class Lowerer {
             pkv.addAll(kv);
             for (TypedFuncCol leaf : p.leaves()) {
                 pkv.add(new SqlExpr.StringLit(leaf.name()));
-                pkv.add(Fold.jsonLeaf(envelopeScalar(leaf, fr[0], "subType patch leaf"), leaf));
+                pkv.add(Fold.jsonLeaf(envelopeScalar(leaf, fr[0], "subType patch leaf"), leaf, g.dateTimeFormat()));
             }
             for (var child : p.children()) {
                 pkv.add(new SqlExpr.StringLit(child.property()));
@@ -2063,8 +2063,7 @@ public final class Lowerer {
             }
             SqlExpr member = envelopeScalar(p.member(), fr[0],
                     "subType membership witness");
-            whens.add(new SqlExpr.Case.When(member,
-                    new SqlExpr.JsonObject(pkv)));
+            whens.add(new SqlExpr.Case.When(member, SnapshotEnvelope.object(g, pkv, p)));
         }
         return new SqlExpr.Case(whens, obj, SqlExpr.Reason.CARRIER);
     }

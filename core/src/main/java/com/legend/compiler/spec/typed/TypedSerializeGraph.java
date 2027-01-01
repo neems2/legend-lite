@@ -40,6 +40,7 @@ import java.util.List;
  *                  scalars), never json_object envelopes — the engine's
  *                  {@code otherNames: ["abc","def"]} shape
  * @param info      the fetched class collection's type (GRAPH shape)
+ * @param dateTimeFormat the pattern each DateTime is written by, where the fetch asks for one
  * @param readThroughExecuteValues what the program wrote, carried from
  *                  {@link TypedSerialize#readThroughExecuteValues} by the
  *                  resolver: this graph is the values of an {@code execute(...)}
@@ -59,6 +60,7 @@ public record TypedSerializeGraph(TypedSpec source, String rowVar,
                                   @com.legend.base.Nullable List<CheckedConstraint> checkedConstraints,
                                   boolean removeNullKeys,
                                   boolean removeEmptySets,
+                                  @com.legend.base.Nullable String dateTimeFormat,
                                   @com.legend.base.Nullable ObjectReference objectReference,
                                   boolean readThroughExecuteValues)
         implements TypedSpec {
@@ -88,7 +90,7 @@ public record TypedSerializeGraph(TypedSpec source, String rowVar,
         return readThroughExecuteValues ? this : new TypedSerializeGraph(source,
                 rowVar, leaves, nested, arrayWrap, bareValue, classFqn, info,
                 inlineChild, subTypePatches, typeKeyName, fqTypePath,
-                checkedConstraints, removeNullKeys, removeEmptySets,
+                checkedConstraints, removeNullKeys, removeEmptySets, dateTimeFormat,
                 objectReference, true);
     }
 
@@ -100,7 +102,7 @@ public record TypedSerializeGraph(TypedSpec source, String rowVar,
                 leaves, nested, true, bareValue, classFqn, info,
                 inlineChild, subTypePatches, typeKeyName,
                 fqTypePath, checkedConstraints, removeNullKeys,
-                removeEmptySets, objectReference, readThroughExecuteValues);
+                removeEmptySets, dateTimeFormat, objectReference, readThroughExecuteValues);
     }
 
     /** This graph where its objects are one at most: the object as it is, and no array of it. */
@@ -108,21 +110,21 @@ public record TypedSerializeGraph(TypedSpec source, String rowVar,
         return new TypedSerializeGraph(source, rowVar, leaves, nested, false, bareValue, classFqn,
                 new ExprType(info.type(), com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE),
                 inlineChild, subTypePatches, typeKeyName, fqTypePath, checkedConstraints, removeNullKeys,
-                removeEmptySets, objectReference, readThroughExecuteValues);
+                removeEmptySets, dateTimeFormat, objectReference, readThroughExecuteValues);
     }
 
     /** This graph, {@code written} its leaves. */
     public TypedSerializeGraph withLeaves(List<TypedFuncCol> written) {
         return new TypedSerializeGraph(source, rowVar, written, nested, arrayWrap, bareValue, classFqn, info,
                 inlineChild, subTypePatches, typeKeyName, fqTypePath, checkedConstraints, removeNullKeys,
-                removeEmptySets, objectReference, readThroughExecuteValues);
+                removeEmptySets, dateTimeFormat, objectReference, readThroughExecuteValues);
     }
 
     /** The one object this graph writes of {@code row}, {@code written} its leaves. */
     public TypedSerializeGraph ofItsRow(TypedSpec row, List<TypedFuncCol> written) {
         return new TypedSerializeGraph(row, rowVar, written, nested, false, bareValue, classFqn,
                 ExprType.one(info.type()), inlineChild, subTypePatches, typeKeyName, fqTypePath, checkedConstraints,
-                removeNullKeys, removeEmptySets, objectReference, readThroughExecuteValues);
+                removeNullKeys, removeEmptySets, dateTimeFormat, objectReference, readThroughExecuteValues);
     }
 
     /** The reference each root object is answered with, when the fetch asks for one: the text every one of them starts
@@ -157,7 +159,7 @@ public record TypedSerializeGraph(TypedSpec source, String rowVar,
             boolean inlineChild, List<SubTypePatch> subTypePatches) {
         this(source, rowVar, leaves, nested, arrayWrap, bareValue, classFqn,
                 info, inlineChild, subTypePatches, null, false, null, false,
-                false, null, false);
+                false, null, null, false);
     }
 
     /** A ->subType(@X){...} view: leaves reading the subtype member's
@@ -285,11 +287,11 @@ public record TypedSerializeGraph(TypedSpec source, String rowVar,
         TypedSpec.expectChildren(kids, i, "TypedSerializeGraph");
         return new TypedSerializeGraph(kids.get(0), rowVar, ls, ns, arrayWrap,
                 bareValue, classFqn, info, inlineChild, sps, typeKeyName,
-                fqTypePath, ccs, removeNullKeys, removeEmptySets,
+                fqTypePath, ccs, removeNullKeys, removeEmptySets, dateTimeFormat,
                 reference, readThroughExecuteValues);
     }
     @Override
     public TypedSpec withInfo(ExprType info) {
-        return new TypedSerializeGraph(source, rowVar, leaves, nested, arrayWrap, bareValue, classFqn, info, inlineChild, subTypePatches, typeKeyName, fqTypePath, checkedConstraints, removeNullKeys, removeEmptySets, objectReference, readThroughExecuteValues);
+        return new TypedSerializeGraph(source, rowVar, leaves, nested, arrayWrap, bareValue, classFqn, info, inlineChild, subTypePatches, typeKeyName, fqTypePath, checkedConstraints, removeNullKeys, removeEmptySets, dateTimeFormat, objectReference, readThroughExecuteValues);
     }
 }

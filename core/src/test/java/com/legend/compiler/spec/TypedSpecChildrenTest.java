@@ -146,7 +146,7 @@ class TypedSpecChildrenTest {
                         new com.legend.compiler.spec.typed.TypedSerializeGraph.CheckedConstraint("c2", null, col.apply("p2"),
                                 null, "Error", "t::C"),
                         new com.legend.compiler.spec.typed.TypedSerializeGraph.CheckedConstraint("c3", null, col.apply("p3"),
-                                col.apply("m3"), "Warn", "t::C")), false, false, null, false);
+                                col.apply("m3"), "Warn", "t::C")), false, false, null, null, false);
         List<TypedSpec> kids = graph.children();
         // the source, then c1's predicate and message, c2's predicate, c3's predicate and message
         org.junit.jupiter.api.Assertions.assertEquals(6, kids.size());

@@ -136,11 +136,13 @@ class ListOfOneValueTest {
     void withoutEmptySetsAnEmptyListIsLeftOut() {
         for (String nulls : List.of("false", "true")) {
             String config = ", meta::pure::graphFetch::execution::alloyConfig(false, false, " + nulls + ", true)";
+            // an object that is not there is no empty list: its key goes with the keys of no value
+            String noPerson = nulls.equals("true") ? "{\"id\":3}" : "{\"id\":3,\"person\":null}";
             for (String runtime : RUNTIMES) {
                 assertEquals("[{\"id\":1,\"names\":[\"Ann\"]},{\"id\":2}]",
                         fetched("m::Person", "id, names", config, runtime), runtime);
                 assertEquals("[{\"id\":1,\"person\":{\"id\":1,\"names\":[\"Ann\"]}},{\"id\":2,\"person\":{\"id\":2}},"
-                        + "{\"id\":3}]", fetched("m::Desk", "id, person{id, names}", config, runtime), runtime);
+                        + noPerson + "]", fetched("m::Desk", "id, person{id, names}", config, runtime), runtime);
             }
             assertEquals("[{\"id\":1,\"card\":{\"names\":[\"Ann\"]}},{\"id\":2,\"card\":{}}]",
                     fetched("m::Person", "id, card{names}", config, "m::OfRelational"));

@@ -1984,8 +1984,18 @@ public class SQLite extends AnsiSqlRenderer {
                     .append(" WHEN 'false' THEN 'BOOLEAN' WHEN 'integer' THEN 'BIGINT' WHEN 'real' THEN 'DOUBLE'")
                     .append(" WHEN 'array' THEN 'ARRAY' WHEN 'object' THEN 'OBJECT' END)");
             case JSON_PRETTY -> writer.append("json_pretty(").expr(a.get(0), 0).append(")");
-            case JSON_MERGE_PATCH -> writer.append("json_patch(").list(a).append(")");
+            case JSON_MERGE_PATCH -> jsonPatch(writer, a);
         };
+    }
+
+    /** {@code json_patch} takes a target and one patch: more patches are applied in turn. */
+    private static SqlWriter jsonPatch(SqlWriter writer, List<SqlExpr> a) {
+        SqlWriter.Piece patched = w -> w.expr(a.get(0), 0);
+        for (SqlExpr patch : a.subList(1, a.size())) {
+            SqlWriter.Piece target = patched;
+            patched = w -> w.append("json_patch(").piece(target).append(", ").expr(patch, 0).append(")");
+        }
+        return writer.piece(patched);
     }
 
     /** The {@code ACOS} and {@code ASIN} arms of {@link #calls}: undefined outside [-1, 1], raised. */

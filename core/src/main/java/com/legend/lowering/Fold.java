@@ -1509,26 +1509,28 @@ final class Fold {
     }
 
     /** A fetched {@code leaf} as its object writes {@code e}; the one value a mapping gives a property declared a list
-     *  is the list of it, and no value the empty list. */
-    static SqlExpr jsonLeaf(SqlExpr e, com.legend.compiler.spec.typed.TypedFuncCol leaf) {
+     *  is the list of it, and no value the empty list. A DateTime is written by {@code dateTimeFormat} where the fetch
+     *  asks for one. */
+    static SqlExpr jsonLeaf(SqlExpr e, com.legend.compiler.spec.typed.TypedFuncCol leaf,
+            @com.legend.base.Nullable String dateTimeFormat) {
         com.legend.compiler.element.type.Type.Param declared = leaf.fn().functionType().result();
         if (e instanceof SqlExpr.NullLit && declared.multiplicity().isMany()) {
             return new SqlExpr.JsonArray(List.of());
         }
-        SqlExpr written = jsonDateWrap(e, declared.type());
+        SqlExpr written = jsonDateWrap(e, declared.type(), dateTimeFormat);
         com.legend.sql.SqlType held = e.type() instanceof com.legend.sql.TypeFact.Typed known ? known.type() : null;
         boolean oneValue = held != null && !(held instanceof com.legend.sql.SqlType.Array)
                 && held != com.legend.sql.SqlType.Scalar.JSON;
         return oneValue && declared.multiplicity().isMany() ? ListEncodings.concatSide(true, written) : written;
     }
 
-    private static SqlExpr jsonDateWrap(SqlExpr e,
-            com.legend.compiler.element.type.Type t) {
+    private static SqlExpr jsonDateWrap(SqlExpr e, com.legend.compiler.element.type.Type t,
+            @com.legend.base.Nullable String dateTimeFormat) {
         if (e.type() instanceof com.legend.sql.TypeFact.Typed held
                 && held.type() instanceof com.legend.sql.SqlType.Array) {
             // a list: each element written as one value is, and an absent list an empty one
             SqlExpr element = SqlExpr.Column.param("_leaf", e);
-            SqlExpr each = jsonDateWrap(element, t);
+            SqlExpr each = jsonDateWrap(element, t, dateTimeFormat);
             SqlExpr list = each == element ? e
                     : ListEncodings.map(e, new SqlExpr.Lambda(List.of("_leaf"), each), false, false, true, false);
             return SqlExpr.Call.of(SqlFn.COALESCE, list, CanonicalRenderSql.emptyLike(list));
@@ -1551,8 +1553,9 @@ final class Fold {
         // a DateTime with '+0000' (stress GG_* trees) — a per-channel
         // spelling the runner owns, never this envelope (2026-09-16: adding
         // it here lost 35 corpus rows).
-        SqlExpr iso = SqlExpr.Call.of(SqlFn.STRFTIME, e,
-                new SqlExpr.FormatLit(com.legend.sql.DateFmt.ISO_NANO));
+        SqlExpr iso = SqlExpr.Call.of(SqlFn.STRFTIME, e, new SqlExpr.FormatLit(
+                dateTimeFormat != null && t == com.legend.compiler.element.type.Type.Primitive.DATE_TIME
+                        ? DateFormats.fetchedDateToParts(dateTimeFormat) : com.legend.sql.DateFmt.ISO_NANO));
         List<SqlExpr.Case.When> arms = new java.util.ArrayList<>();
         arms.add(new SqlExpr.Case.When(
                 SqlExpr.Call.of(SqlFn.IS_NULL, e), new SqlExpr.NullLit()));

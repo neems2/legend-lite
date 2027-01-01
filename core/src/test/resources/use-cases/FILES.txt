@@ -11,3 +11,6 @@ reviews-791
 reviews-780-chains
 functions-in-a-line
 reviews-802
+serializer-options
+reviews-802-2
+sorted-first-in-a-line
