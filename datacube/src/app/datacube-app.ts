@@ -196,6 +196,16 @@ export async function openDataCube(o: OpenDataCube): Promise<DataCubeApp> {
     status.removeAttribute('tabindex');
     status.removeAttribute('title');
   };
+  /** Whether the error said is why a grid cannot read its live rows: over once no grid shown says so. */
+  let rowsRefused = false;
+  /** The error said is over: the line says why a grid shown cannot read its live rows, else what it does at rest. */
+  const errorOver = (): void => {
+    const still = [...madeCubes].find(([id, cube]) => cube.refusal !== null && page.showsGrid(id))?.[1].refusal;
+    rowsRefused = Boolean(still);
+    status.classList.remove('bad');
+    if (still) sayError(still);
+    else sayResting();
+  };
   /**
    * AN ERROR, AS A CHIP IN THE STATUS BAR (the user, 2026-10-25; docs/DATACUBE_UI_REVIEW_2026_10_24.md §5): a mark and
    * its first words, the whole of it on hover and in a window a click opens -- it ran into the bar as red text cut short.
@@ -273,7 +283,8 @@ export async function openDataCube(o: OpenDataCube): Promise<DataCubeApp> {
   const harnessSignal = { changes: 0, printing: 0 };
   /** Each grid the app made, by its tile's id: what following a frame re-runs (`page.cubes` says which are on it). */
   const madeCubes = new Map<string, CubeApp>();
-  /** Each live grid's tick held while no sheet shown showed it, by its tile's id: run when another sheet is shown. */
+  /** Each live grid's tick held while no sheet shown showed it, or its first view that was refused, by its tile's id: run
+   *  when another sheet is shown. */
   const waitingTicks = new Map<string, () => void>();
   /** Each live grid not read yet, its sheet never shown, by its tile's id: read when a sheet showing it is. */
   const waitingOpens = new Map<string, () => void>();
@@ -402,7 +413,9 @@ export async function openDataCube(o: OpenDataCube): Promise<DataCubeApp> {
           if (kind !== 'error') return;
           harnessSignal.changes += 1;
           sayError(text);
+          rowsRefused = [...madeCubes.values()].some((cube) => cube.refusal === text);
         },
+        onTicked: () => { if (rowsRefused) errorOver(); },
         onView: (view) => {
           // rows that change under it (a live server's): what this view read is followed from now (services.ts LiveRows)
           ticking?.rows.viewed(view.snapshot.epoch);
@@ -411,10 +424,7 @@ export async function openDataCube(o: OpenDataCube): Promise<DataCubeApp> {
           w.__dataCubeViews = (w.__dataCubeViews ?? 0) + 1;
           harnessSignal.changes += 1;
           // A VIEW LANDED, SO THE LAST ERROR IS OVER: a status line says what is true NOW.
-          if (status.classList.contains('bad')) {
-            status.classList.remove('bad');
-            sayResting();
-          }
+          if (status.classList.contains('bad')) errorOver();
           // The query this product built, as the compiler prints it, and
           // the SQL the planner made of it. Both, because they answer
           // different questions -- the last view of any grid on the page.
@@ -455,7 +465,12 @@ export async function openDataCube(o: OpenDataCube): Promise<DataCubeApp> {
         };
         ticking.rows.onChange({ tick, refresh: () => { void created.refresh(); } });
         if (id !== undefined) {
-          waitingTicks.set(id, () => { if (waited) void tick(); });
+          waitingTicks.set(id, () => {
+            if (!page.showsGrid(id)) return;
+            // its first view refused: it follows nothing that would tell it, so it is read again as its sheet is come back to
+            if (created.unread) void created.refresh();
+            else if (waited) void tick();
+          });
           // its first view, once a sheet showing it is shown: asked once the page has laid it out, and at each sheet shown
           const shown = (): void => {
             if (opens === undefined || !page.showsGrid(id)) return;
@@ -607,6 +622,8 @@ export async function openDataCube(o: OpenDataCube): Promise<DataCubeApp> {
     host,
     // another sheet shown: the live grids it shows that waited run now
     onSheets: () => {
+      // what the status line says of live rows is of the grids shown
+      if (rowsRefused || !status.classList.contains('bad')) errorOver();
       for (const open of waitingOpens.values()) open();
       for (const resume of waitingTicks.values()) resume();
     },

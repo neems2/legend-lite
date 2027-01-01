@@ -122,6 +122,21 @@ describe('a grid that checks before its first view (prepares)', () => {
     assert.equal(root.querySelector('.dc-status-note-text')?.textContent, 'its column trader is gone');
   });
 
+  it('a start answered and its rows refused: run again, it is checked again and starts there', async () => {
+    let checked = 0;
+    engine.gate.fail = 'out of memory';
+    await remount({ prepares: async () => {
+      checked += 1;
+      return { start: { snapshot: { ...SNAPSHOT, rows: ['desk'] }, configuration: DEFAULT_CONFIGURATION }, notes: [] };
+    } });
+    assert.deepEqual([checked, app.unread], [1, true]);
+    engine.gate.fail = null;
+    await app.refresh();
+    assert.deepEqual([checked, app.unread, app.snapshot.rows, app.canUndo], [2, false, ['desk'], false]);
+    await app.refresh();
+    assert.equal(checked, 2, 'its first view landed: run again as it is');
+  });
+
   it('a refusal: said as a first query\'s would be, and nothing read', async () => {
     const before = engine.queries;
     statuses.length = 0;

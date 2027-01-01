@@ -18,8 +18,8 @@
 //
 //   THE EMIT (Proton's EMIT PERIODIC). Every `emitEveryMs`, each reader's followed results whose tables changed -- or
 //   that read the clock (`now()`: a live time window) -- run again, together, in one transaction (one snapshot); each
-//   new result is kept, and the reader is told only when one differs from what it was. The grid's run at that tick is
-//   answered from the kept results: nothing runs twice.
+//   new result is kept, and the reader is told only when one differs from what it was, or was refused. The grid's run at
+//   that tick is answered from the kept results: nothing runs twice, but what was refused.
 //
 // It spells no SQL and loads no data outside a plan (D5, docs/ONE_PLATFORM_PROGRAM_2026_10_12.md; main's total wall,
 // docs/TOTAL_WALL_START_HERE_2026_11_11.md): a batch's rows are a value it holds, which the land plan's attach step
@@ -74,7 +74,7 @@ export interface LiveCounts {
   /** Followed results run again, and how many of them came back the same. */
   reruns: number;
   unchanged: number;
-  /** Times a reader was told its results changed. */
+  /** Times a reader was told its results changed, or were refused. */
   told: number;
   /** Writes (batches landed), the rows they wrote, and the keeps that trimmed a table. */
   writes: number;
@@ -422,6 +422,9 @@ export class DuckDbLiveReader implements LiveReader {
   #floor: number | null = null;
   /** The view's epoch it followed when it rested (`rest`): followed again once its grid runs again (`execute`). */
   #rested: number | null = null;
+  /** A read was refused since its grid was last told: told of that as of a change, for a grid's run shows all it reads or
+   *  nothing, and what was read beside the refused one is not on the screen. */
+  #refused = false;
   readonly #listeners = new Set<(e: LiveEvent) => void>();
   #closed = false;
 
@@ -450,7 +453,10 @@ export class DuckDbLiveReader implements LiveReader {
     const { tables, clock } = this.#live.reads(plan.sql);
     // the versions read BEFORE it runs: a write landing meanwhile runs it again at the next emit, never goes unseen
     const versions = this.#live.versions(tables);
-    const result = await this.#conn.execute(plan, epoch, signal);
+    const result = await this.#conn.execute(plan, epoch, signal).catch((e: unknown) => {
+      this.#refused = true;
+      throw e;
+    });
     this.#kept.set(plan.sql, { plan, result, digest: digest(result), tables, versions, clock, epoch: Math.max(epoch, kept?.epoch ?? 0) });
     return result;
   }
@@ -503,45 +509,52 @@ export class DuckDbLiveReader implements LiveReader {
 
   /**
    * THE EMIT, for this reader: its followed results that are stale run again in one transaction (one snapshot), each
-   * kept; the reader told, with `since`, when any came back different. One that cannot be read ends it, and is thrown:
-   * the database refuses the rest of that snapshot, so what is left stays stale, and runs again at the next emit.
+   * kept; the reader told, with `since`, when any came back different. One that is refused ends it, and is thrown: the
+   * database refuses the rest of that snapshot, so what is left stays stale, and runs again at the next emit. The reader
+   * is told of it too: its grid says why, or rests if it is not shown.
    */
   async refresh(since: number, counts: LiveCounts): Promise<void> {
     const floor = this.#floor;
     if (this.#closed || floor === null) return;
     const stale = [...this.#kept.values()].filter((k) => k.epoch >= floor && !this.#fresh(k));
-    if (stale.length === 0) return;
+    if (stale.length === 0 && !this.#refused) return;
     // each one's versions read before the snapshot is: a write after them is seen again at the next emit
     const versions = stale.map((k) => this.#live.versions(k.tables));
     let changed = false;
-    // an emit's reruns are a run of their own (C5-T: on Node every statement is a run's), in one snapshot
-    await inRun('a live emit', async () => {
-      for (const sql of this.#snapshot.begin) await this.#conn.run(sql, 0);
-      try {
-        for (const [i, kept] of stale.entries()) {
-          // its grid gone meanwhile (`close`): no one is left to tell
-          if (this.#closed) return;
-          const result = await this.#conn.execute(kept.plan, kept.epoch);
-          const next = digest(result);
-          counts.reruns++;
-          if (next === kept.digest) counts.unchanged++;
-          else changed = true;
-          kept.result = result;
-          kept.digest = next;
-          kept.versions = versions[i] ?? [];
+    try {
+      // an emit's reruns are a run of their own (C5-T: on Node every statement is a run's), in one snapshot
+      if (stale.length > 0) await inRun('a live emit', async () => {
+        for (const sql of this.#snapshot.begin) await this.#conn.run(sql, 0);
+        try {
+          for (const [i, kept] of stale.entries()) {
+            // its grid gone meanwhile (`close`): no one is left to tell
+            if (this.#closed) return;
+            const result = await this.#conn.execute(kept.plan, kept.epoch);
+            const next = digest(result);
+            counts.reruns++;
+            if (next === kept.digest) counts.unchanged++;
+            else changed = true;
+            kept.result = result;
+            kept.digest = next;
+            kept.versions = versions[i] ?? [];
+          }
+        } finally {
+          // a connection that closes ends its snapshot with it
+          if (!this.#closed) for (const sql of this.#snapshot.commit) await this.#conn.run(sql, 0);
         }
-      } finally {
-        // a connection that closes ends its snapshot with it
-        if (!this.#closed) for (const sql of this.#snapshot.commit) await this.#conn.run(sql, 0);
-      }
-    }).finally(() => {
-      if (!changed || this.#closed) return;
-      counts.told++;
-      for (const listener of [...this.#listeners]) listener({ since, ended: null });
-    }).catch((e: unknown) => {
+      });
+    } catch (e) {
       // its grid gone meanwhile: nothing failed
-      if (!this.#closed) throw e;
-    });
+      if (this.#closed) return;
+      this.#refused = true;
+      throw e;
+    } finally {
+      if ((changed || this.#refused) && !this.#closed) {
+        this.#refused = false;
+        counts.told++;
+        for (const listener of [...this.#listeners]) listener({ since, ended: null });
+      }
+    }
   }
 
   async close(): Promise<void> {

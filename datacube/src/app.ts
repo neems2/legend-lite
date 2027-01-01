@@ -1019,11 +1019,12 @@ export class CubeApp {
     return { get busy() { return owner.busy; }, get historyDepth() { return owner.historyDepth; } };
   }
 
-  /** The cube run again as it is (its rows read again: a frame served anew), no change and no step. */
+  /** The cube run again as it is (its rows read again: a frame served anew), no change and no step; its first view asked
+   *  again, where none has landed. */
   async refresh(): Promise<void> {
     this.#known = this.#alerted;
     try {
-      await this.#owner.refresh();
+      await (this.#view === null ? this.#first() : this.#owner.refresh());
     } finally {
       this.#known = undefined;
     }
@@ -1064,18 +1065,22 @@ export class CubeApp {
   /** The tick running now, and the one asked for while it runs. */
   #ticking: Promise<Outcome> | null = null;
   #tickAgain: Promise<Outcome> | null = null;
-  /** Why the last tick was refused, until one lands again: said once (docs/DEEPHAVEN_PLAN_2026_10_22.md A1). */
+  /** What a refused tick said, until a tick or a view lands: said once (docs/DEEPHAVEN_PLAN_2026_10_22.md A1). */
   #tickRefused: string | null = null;
+
+  /** Why its live rows could not be read, as its status said it; null once they are. */
+  get refusal(): string | null {
+    return this.#tickRefused;
+  }
 
   /** A refused tick said -- in the status, never an alert over the grid: a tick is no gesture of the person's -- once
    *  for as long as ticks are refused for the same reason; a tick that lands clears it. */
   #sayTick(outcome: Outcome): void {
-    if (outcome.kind === 'applied') this.#tickRefused = null;
     if (outcome.kind !== 'refused') return;
-    const why = outcome.error instanceof Error ? outcome.error.message : String(outcome.error);
-    if (why === this.#tickRefused) return;
-    this.#tickRefused = why;
-    this.#status(`The live rows could not be read: ${why}`, 'error');
+    const said = `The live rows could not be read: ${outcome.error instanceof Error ? outcome.error.message : String(outcome.error)}`;
+    if (said === this.#tickRefused) return;
+    this.#tickRefused = said;
+    this.#status(said, 'error');
   }
 
   /** The window of a flat cube's result its view reads (V1): set when the rows on screen move past those held. */
@@ -1142,6 +1147,10 @@ export class CubeApp {
   /** The view on screen. */
   get view(): CubeView | null {
     return this.#view;
+  }
+  /** Its first view was refused, and none has landed since: `refresh` asks for it again. */
+  get unread(): boolean {
+    return this.#view === null && this.#refused !== null;
   }
   /**
    * A change is in flight: the work it waits on before its query runs (#check: the Filter and Properties windows'
@@ -1459,6 +1468,8 @@ export class CubeApp {
    * (P2-102, P2-108).
    */
   #onState(event: OwnerEvent): void {
+    // its rows read: what a refused tick said is over, before its host is told
+    if (event.kind === 'ticked' || event.kind === 'committed') this.#tickRefused = null;
     // a tick changes no state: nothing to follow, show busy or repaint but the view
     if (event.kind === 'ticked') {
       this.#onTicked(event.view);
