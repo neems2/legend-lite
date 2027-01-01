@@ -3,7 +3,8 @@
 // rates market simulated and its swaps priced in the tab's own DuckDB (swaps/live-swaps.ts): its eight tabs, on each every
 // grid's rows and every chart drawn, and the tab moving with the market (desk-tabs.mjs). Then the trading desk opened in
 // the same tab, and the swaps desk again: two desks with tables of the same names, each reading its own, and each moving
-// once the page is left and come back to. A small book, 100 swaps, keeps it short. A screenshot of each tab is the test's output.
+// once the page is left and come back to; and each said to have stopped once its database answers no more. A small book,
+// 100 swaps, keeps it short. A screenshot of each tab is the test's output.
 //
 //   bazel run //datacube:verify_swaps_desk
 
@@ -45,6 +46,40 @@ try {
   };
   await priced();
 
+  // STOPPED, AND SAID SO (desk-stopped.ts): the tab's workers sent nothing more -- each message kept, or `refused` -- the page
+  // says that `what` has stopped, above the app and whole on a phone's screen, and no longer once the kept ones are answered
+  const warning = page.locator('body > .warn:first-child');
+  const stops = async (what, refused = false) => {
+    if (await warning.count() > 0) fail(`${what}, going on, is said to have stopped`);
+    await page.evaluate((why) => {
+      const send = Worker.prototype.postMessage;
+      const kept = [];
+      Worker.prototype.postMessage = function (...message) {
+        if (why !== undefined) throw new Error(why);
+        kept.push([this, message]);
+      };
+      window.__answer = () => {
+        Worker.prototype.postMessage = send;
+        for (const [worker, message] of kept) send.apply(worker, message);
+      };
+    }, refused ? 'refused by the harness' : undefined);
+    const screen = page.viewportSize();
+    const phone = { width: 390, height: 664 };
+    await page.setViewportSize(phone);
+    await warning.waitFor({ timeout: 60_000 });
+    await page.screenshot({ path: outPath(`desk/stopped-${what.replace(/[^A-Za-z]+/g, '-')}.png`) });
+    const said = await warning.textContent();
+    const [box, app] = await page.evaluate(() => ['.warn', '#app'].map((at) => document.querySelector(`body > ${at}`).getBoundingClientRect().toJSON()));
+    const whole = box.top >= 0 && box.right <= phone.width && box.bottom <= app.top && Math.round(app.bottom) === phone.height;
+    if (said.startsWith(`${what} has stopped.`) && said.includes('refused by the harness') === refused && whole) ok(`stopped, and said so: ${said}`);
+    else fail(`stopped, and the page says ${JSON.stringify({ said, box, app })}`);
+    await page.setViewportSize(screen);
+    if (refused) return;
+    await page.evaluate(() => window.__answer());
+    await warning.waitFor({ state: 'detached', timeout: 60_000 });
+    ok(`${what}, answered again, goes on, and the page says no more`);
+  };
+
   // THE OTHER DESK IN THE SAME TAB, and this one again, each from Open…'s Examples
   const open = async (example) => {
     await page.click('.dc-titlebar-menu');
@@ -72,8 +107,11 @@ try {
     }
     if (changed.length > 0) ok(`${example}, opened after the other: ${tiles.length} tiles filled, and moving, the page left and come back to`);
     else fail(`${example}, opened after the other, does not move once the page is left and come back to`);
+    if (example === 'trading-desk') await stops('The market');
   }
   await priced();
+  // last: a run refused halfway leaves its database in it
+  await stops('Pricing', true);
 
   if (away.length === 0) ok('nothing asked of the network: the site and the tab answered everything');
   else fail(`the page reached past the site: ${away.slice(0, 5).join(', ')}`);

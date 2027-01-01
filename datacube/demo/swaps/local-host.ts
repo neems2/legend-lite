@@ -2,6 +2,7 @@
 // of its data space's one context and of its deployment. Fetched and begun when a grid first reads them (live-desk.ts).
 
 import { plannersOf, type LiveStarted } from '../../src/live-in-tab.ts';
+import { sayWhenStopped } from '../desk-stopped.ts';
 import type { InTab } from '../live-desk.ts';
 import { openLiveSwaps } from './live-swaps.ts';
 import { SWAPS_DEPLOYMENT, SWAPS_IN_TAB } from './model.ts';
@@ -19,6 +20,7 @@ export async function startSwaps({ model, planner: page, duck }: InTab): Promise
   });
   // a page the browser keeps (`persisted`: Safari's, left and come back to) runs on where it stopped, so its desk stays open
   addEventListener('pagehide', (e) => { if (!e.persisted) desk.close().catch(() => { /* the page is gone */ }); });
+  sayWhenStopped('Pricing', desk);
   // for the browser harness only (demo/verify-swaps-desk.mjs): how the desk started and what its moves took
   Object.assign(window, { __swaps: () => ({ started: desk.started, counts: desk.counts, live: desk.live.counts }) });
   return { planner: plannersOf(page, model, (on) => (on === SWAPS_DEPLOYMENT ? onDeployment : planner)), reader: () => desk.live.reader() };
