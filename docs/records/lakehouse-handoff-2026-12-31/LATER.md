@@ -14,11 +14,16 @@ their totals are wrong. `work/plain-class.md` has what was approved, `work/plain
 
 Newest first. One line each: the day, what you saw, and how to see it again.
 
+- 1 January (step 2's review, its must-fix; left for later on the owner's word, "Okay let's try it and see"). On a feed whose rows carry dates (a
+  Snapshot of days, a Delta cleaned by version, a TemporalSnapshot), an unchanged file sent again with no id beside a corrected one is refused, in words
+  that say its rows changed. Nothing wrong lands, and the delivery lands with an id of its own. See it: the tests in the reverted commit 4559aaa297
+  (`HistoryBusinessDates`, "one file of several, again"; `HistoryMadeUp.beside`). That commit's fix is not to be used as it is: where the sender gives
+  both dates, it lets an earlier file undo a corrected end without a word (the second report on #770).
 - 31 December (step 2's review, a note). A delivery whose model reads its files another way than when they landed is refused in words that say the
   model "reads more of its files' columns now", also where it reads fewer: the refusal is right and the words are not. See it: `REQUEST_READ_OTHERWISE`.
 - 31 December (step 2's review, a note, from the reviewer's reading). Where every line of a CSV file's first 64 KiB leaves a quote open (a header such as
   `O'NEIL` with no other apostrophe), what is sent to the planner as its first line holds data lines too: the names are still read right. See it: `firstLine`.
-- 31 December (step 2's review, mended before it landed). A file that landed as one of several and now comes alone is still asked what it says against the
+- 31 December (step 2's review). A file that landed as one of several and now comes alone is still asked what it says against the
   whole table, so its fellows' rows count as changed and it is refused: right to stop, since landing it alone would end their rows, but the words say its
   rows changed. See it: `HistoryPlanner.changedSince`, the branch for a file that is all its delivery is.
 - 31 December. Where a query runs when it is given no runtime is found, not said: it works where the product is deployed in one database alone. With test
