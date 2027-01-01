@@ -692,8 +692,8 @@ class PlanTest {
     }
 
     @ParameterizedTest
-    @DisplayName("a window column reads the rows its select has: over rows cut, made different or grouped it is "
-            + "over those rows as a table of their own")
+    @DisplayName("a window column reads the rows its select has: over rows cut, made different or grouped under a "
+            + "key it is over those rows as a table of their own")
     @ValueSource(strings = {
         PERSON + "->limit(3)" + NUMBERED,
         PERSON + "->distinct()" + NUMBERED,
@@ -754,6 +754,12 @@ class PlanTest {
         PERSON + NUMBERED + "->groupBy(~FIRM, ~n: x|$x.rn: y|$y->max())",
         PERSON + NUMBERED + EMPLOYED,
         PERSON + "->sort(~NAME->ascending())" + NUMBERED,
+        // one row of totals takes a total over every row in its own select where that reads none of its columns
+        PERSON + "->aggregate(~n: x|$x.AGE: y|$y->sum())->extend(~t: x|1: y|$y->sum())",
+        PERSON + "->aggregate(~n: x|$x.AGE: y|$y->sum())->extend(~t: x|$x.n: y|$y->sum())",
+        PERSON + "->groupBy(~[], ~n: x|$x.AGE: y|$y->sum())->extend(~t: x|1: y|$y->sum())",
+        PERSON + "->aggregate(~n: x|$x.AGE: y|$y->sum())->sort(~n->ascending())->extend(~t: x|1: y|$y->sum())",
+        PERSON + "->aggregate(~n: x|$x.AGE: y|$y->sum())->extend(over(~n), ~rn: {p, w, r|$p->rowNumber($r)})",
     })
     void moreAfterAWindowColumnIsLeftToTheFolds(String query) {
         assertNull(planOf(query), query);

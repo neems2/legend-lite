@@ -869,6 +869,12 @@ final class Plan {
                     || (node instanceof TypedAggregate && !held.order.isEmpty() && !held.kept && !held.skipped)) {
                 return null;
             }
+            // one row of totals takes a window column in its own select where the column reads none of the totals:
+            // which it reads is known once they are written
+            if (held.grouped && !cut && (node instanceof TypedExtendWindow || node instanceof TypedExtendAgg)
+                    && draft.totalsAlone()) {
+                return null;
+            }
             boolean holds = held.holds(node);
             if (holds && node instanceof TypedJoin j) {
                 if (j.prefix().isEmpty()) {
@@ -1683,6 +1689,16 @@ final class Plan {
                 }
             }
             return row;
+        }
+
+        /** Whether the rows are one row of totals: groups under no key. */
+        boolean totalsAlone() {
+            for (Step step : steps) {
+                if (step instanceof Group group && group.keys.isEmpty()) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /** Whether {@code sort} puts the groups of the step before it in the order of one of their totals. */
