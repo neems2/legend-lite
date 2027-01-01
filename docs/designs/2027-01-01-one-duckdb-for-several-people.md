@@ -1,6 +1,7 @@
 # Lite's server with one DuckDB inside it, for several people, each with their own rights, over Iceberg tables (2027-01-01)
 
-Not yet signed off.
+**Signed off:** the user, 2027-01-01: "Let's do it", asked "Shall I move naming-as-tables ahead of the week's test, and do you
+then sign the page?"
 
 Asked for by the user, 2027-01-01: "Ideally we would do through lite server starting with embedded duckdb so we get a real
 deployable duckdb server with lite that can enforce permissions". And the same day, on the decisions put to them:
@@ -184,10 +185,10 @@ grants.
 - **No SQL tool of a person's own connects yet.** The SQL is ready for one: it is Postgres's, and `p( )` is written as a
   table function. What is missing is the protocol. Lite's server speaks HTTP, and a tool's driver (JDBC, ODBC) speaks a
   database's own. A door on lite's server that speaks Postgres's protocol would let any Postgres driver in; the study of
-  lite's SQL decided on one (`docs/LEGEND_SQL_STUDY_2026_10_11.md`, 3.5) and nobody built it. It is the second follow-up
-  below. Until then SQL goes to the query call, from Python, a page or a program that speaks HTTP.
-- **Two ways of naming, until the first follow-up.** A query names things as the model does (`p('desk::Book.positions')`),
-  and a `GRANT` as the database does (`trades__desk.positions`).
+  lite's SQL decided on one (`docs/LEGEND_SQL_STUDY_2026_10_11.md`, 3.5) and nobody built it. It is the follow-up below.
+  Until then SQL goes to the query call, from Python, a page or a program that speaks HTTP.
+- **Two ways of naming, until the third step below.** A query names things as the model does
+  (`p('desk::Book.positions')`), and a `GRANT` as the database does (`trades__desk.positions`).
 - **Kerberos alone.** Whoever wants to try the server needs a login server. The tests start one of their own (Apache
   Kerby), which is test code. So the week through this server is played by the repository's test, and not by
   `story/play.sh` from a laptop.
@@ -237,7 +238,7 @@ grants.
 
 ## Tier and landing
 
-Tier 2. Four pull requests, each useful alone; none needs `run-cloud`.
+Tier 2. Five pull requests, each useful alone; none needs `run-cloud`.
 
 1. **People and reading, over Iceberg tables.** `--duckdb` and `--iceberg`, the ticket's name on a connection of one's own,
    the check as a library, `GRANT` and `REVOKE` in `#SQL{ }#` by the entitlements account, `rights` for this database,
@@ -245,24 +246,25 @@ Tier 2. Four pull requests, each useful alone; none needs `run-cloud`.
    server, over tables that the command line loaded.
 2. **Deploy, load and refresh as the person,** each statement checked. Turns 9.3 and 9.12, and lets the rest of the week be
    played there.
-3. **The week as a test** on every pull request, through the server, over Iceberg tables, with Kerberos.
-4. **The same week over the server's own file.**
-
-**Two follow-ups, so that lite's server feels like a database's as far as it can.** Neither turns a step of the 55; they
-come after the four above, on the user's word.
-
-5. **A query names what is deployed as the database does:** `SELECT ... FROM trades__desk.positions`, `FROM desk.trade`,
+3. **A query names what is deployed as the database does:** `SELECT ... FROM trades__desk.positions`, `FROM desk.trade`,
    `FROM trades__desk.trades_at('XLON')`, beside `p( )` and `tb( )`, on every database. So a query and a `GRANT` name a thing
-   alike, and the week's SQL is sent as it is written for Postgres. The place is there: lite's SQL reader asks its dialect
-   what a plain table name is, which the IQ dialect answers from the model's tables today and Postgres's refuses. New is the
-   list of each product's deployed names, which one place makes from the product's own. A name that two things of the model
-   share is refused by name. Read in the code, not tried. One pull request, and a register row.
+   alike, and the week's SQL is sent as it is written for Postgres: that is why it comes before the week's test, on the
+   user's word, though it turns no step by itself. The place is there: lite's SQL reader asks its dialect what a plain
+   table name is, which the IQ dialect answers from the model's tables today and Postgres's refuses. New is the list of each
+   product's deployed names, which one place makes from the product's own. A name that two things of the model share is
+   refused by name. Read in the code, not tried. A register row.
+4. **The week as a test** on every pull request, through the server, over Iceberg tables, with Kerberos.
+5. **The same week over the server's own file.**
+
+**One follow-up, so that lite's server feels like a database's as far as it can,** on the user's word. It turns no step of
+the 55:
+
 6. **A door on lite's server that speaks Postgres's protocol,** so that a driver of Postgres's (JDBC, ODBC, `psql`, a BI
    tool) connects, signs in by Kerberos and sends the same SQL. A page of its own first. The study sized it at 6 to 9
    thousand lines: the protocol, a catalog made from the model that tools list tables and columns from, and a test for each
    tool.
 
-Two new register rows (on this database the server checks every statement, and `#P{ }` takes values alone; `GRANT` and
-`REVOKE` in `#SQL{ }#`, which are lite's own), and three amended:
+Three new register rows (on this database the server checks every statement, and `#P{ }` takes values alone; `GRANT` and
+`REVOKE` in `#SQL{ }#`, which are lite's own; a deployed thing named in SQL as the database names it), and three amended:
 `deployment-element`, `access-points-as-views`, and the page on Iceberg tables' line for lite's server. No test's answer
 moves. Any that would goes to the user first.
