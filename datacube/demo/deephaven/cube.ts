@@ -22,7 +22,7 @@ import { CubeApp } from '../../src/app.ts';
 import type { CubeView } from '../../src/cube.ts';
 import type { GridCommand } from '../../src/grid-commands.ts';
 import { PlanThenRun } from '../../src/runner.ts';
-import { endWithPage, type openDeephaven } from '../../../engine-client/src/doors/deephaven.ts';
+import type { openDeephaven } from '../../../engine-client/src/doors/deephaven.ts';
 import { openPositions, positionsConfig } from './positions.ts';
 import { openServerLog, type ServerOp } from './server-log.ts';
 
@@ -100,7 +100,8 @@ const median = (xs: readonly number[]): number => [...xs].sort((a, b) => a - b)[
 async function main(): Promise<void> {
   const config = await positionsConfig();
   const { planner, engine, cube } = await openPositions(config);
-  endWithPage(engine);
+  // the tab going (closed, reloaded, navigated away): its session ended as it goes, never left ticking on the server
+  addEventListener('pagehide', () => { engine.close().catch(() => { /* the page is gone */ }); });
   const snapshot = cube(['desk', 'sector']);
   // the server's own account of each gesture, for the test: opened when first asked
   let serverLog: ReturnType<typeof openServerLog> | null = null;

@@ -317,18 +317,6 @@ try {
   };
   const before = await until(() => shows({ TRADES: 0, BUSY: 0 }), 30_000);
   if (before === null) fail(`the grids of a page left open: ${JSON.stringify(await opened())}`);
-  // LEFT AND COME BACK TO, as Safari keeps a page: its session ends as it is left, and its grids show their rows again by
-  // themselves, and tick
-  const went = Object.fromEntries(Object.entries(await opened()).map(([name, answers]) => [name, answers.length]));
-  await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
-  await new Promise((done) => { setTimeout(done, 2000); });
-  await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
-  const returned = await until(() => shows(went), 30_000);
-  trade('g', 'z', 0);
-  holds.TRADES.push(['g', 'z']);
-  const ticking = returned === null ? null : await until(() => shows({ TRADES: 0, BUSY: 0 }), 30_000);
-  if (returned !== null && ticking !== null) ok('a page left and come back to shows its grids again by itself, and they tick');
-  else fail(`a page left and come back to, its grids' runs before it ${JSON.stringify(went)}: ${JSON.stringify(await opened())}`);
   deephaven.restart();
   await deephaven.next('restarting');
   const runs = Object.fromEntries(Object.entries(before ?? await opened()).map(([name, answers]) => [name, answers.length]));

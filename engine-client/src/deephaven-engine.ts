@@ -363,12 +363,6 @@ export class DeephavenEngine implements QueryEngine {
     for (const r of this.#readers) r.ended(why);
   }
 
-  /** The page come back to after its leaving closed this engine: said as a server gone is, so that each reader's host
-   *  signs in again. */
-  returned(): void {
-    this.#ended('its session ended as the page was left');
-  }
-
   /**
    * Signs in again: a new session, keeping nothing alive (the old one's tables went with it), and a new live reader;
    * nothing is followed until each reader's next `follow`. Throws while the server does not answer.
