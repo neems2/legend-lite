@@ -874,7 +874,11 @@ final class Plan {
             // new names are given in the rows' select or over it: where the fold rules decide which by the select
             // they wrote, the rename is theirs
             int renamed = node instanceof TypedRename r ? draft.renames(held, row, r) : 0;
-            if (renamed < 0) {
+            // each different row by named columns, of rows in an order, is of their select where the order's keys are
+            // among the columns and of those rows as a table of their own where one is not
+            int once = node instanceof TypedDistinct d && !d.columns().isEmpty() && !held.order.isEmpty()
+                    ? draft.once(row, d) : 1;
+            if (renamed < 0 || once < 0) {
                 return null;
             }
             if ((keyed && !ofKeyed)
@@ -890,7 +894,7 @@ final class Plan {
                     && draft.totalsAlone()) {
                 return null;
             }
-            boolean holds = node instanceof TypedRename ? renamed > 0 : held.holds(node);
+            boolean holds = node instanceof TypedRename ? renamed > 0 : once > 0 && held.holds(node);
             if (holds && node instanceof TypedJoin j) {
                 if (j.prefix().isEmpty()) {
                     // a join under no prefix is of rows as their tables have them: listed, or joined under a prefix,
@@ -1374,10 +1378,6 @@ final class Plan {
                 case TypedDistinct d -> {
                     Row once = row;
                     if (!d.columns().isEmpty()) {
-                        // named columns of rows in an order: whether the order stands is not the plan's rule yet
-                        if (!held.order.isEmpty()) {
-                            return null;
-                        }
                         // a distinct that names its columns lists them, each one the rows under it have
                         once = narrowed(d.columns(), row);
                     }
@@ -1804,6 +1804,43 @@ final class Plan {
                 return ordersByAWorkedOut() || copies() ? -1 : 0;
             }
             return plain ? 1 : -1;
+        }
+
+        /**
+         * Which select gives each different row by {@code d}'s columns of {@code row}, rows in an order: 1 the rows'
+         * own, where every key of the order is one of the columns; 0 one over it, where a key is none of them and
+         * each is a table's own column; -1 where the fold rules decide by how a key or a column was written. A
+         * select may not order each different row by a column it does not give.
+         */
+        int once(Row row, TypedDistinct d) {
+            if (ordersByAWorkedOut()) {
+                return -1;
+            }
+            BitSet kept = new BitSet();
+            boolean made = false;
+            for (String name : d.columns()) {
+                int id = row.find(name);
+                if (id < 0) {
+                    return -1;
+                }
+                kept.set(id);
+                made |= from[id] < 0;
+            }
+            boolean every = true;
+            for (Step step : steps) {
+                if (step instanceof Order order) {
+                    for (int read : order.reads) {
+                        if (!kept.get(read)) {
+                            // a column the rows' select made may be written as another is: a key, or a column kept
+                            if (made || from[read] < 0) {
+                                return -1;
+                            }
+                            every = false;
+                        }
+                    }
+                }
+            }
+            return every ? 1 : 0;
         }
 
         /** Whether a step reads a column worked out in the rows' select: its writer writes the value again there, or

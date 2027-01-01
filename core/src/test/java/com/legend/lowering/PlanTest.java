@@ -557,11 +557,45 @@ class PlanTest {
     }
 
     @ParameterizedTest
+    @DisplayName("each different row by columns that hold the order's keys is of the ordered rows' own select")
+    @ValueSource(strings = {
+        PERSON + "->sort(~AGE->ascending())->distinct()",
+        PERSON + "->sort(~AGE->ascending())->distinct(~[AGE, NAME])",
+        PERSON + "->sort([~AGE->ascending(), ~NAME->descending()])->distinct(~[NAME, AGE])",
+        PERSON + "->filter(x|$x.AGE > 30)->sort(~NAME->ascending())->select(~[NAME, FIRM])->distinct(~[NAME])",
+    })
+    void eachDifferentRowKeepsTheOrderItsColumnsHold(String query) {
+        assertNotNull(planOf(query), query);
+        SqlSelect made = written(query);
+        assertTrue(made.distinct() && !made.orderBy().isEmpty(), query);
+        assertFalse(made.from() instanceof SqlSource.Subselect, query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("each different row by columns that drop a key of the order is of the ordered rows as a table of "
+            + "their own")
+    @ValueSource(strings = {
+        PERSON + "->sort(~AGE->ascending())->distinct(~[NAME])",
+        PERSON + "->sort(~AGE->ascending())->select(~[NAME])->distinct(~[NAME])",
+        PERSON + "->sort([~AGE->ascending(), ~NAME->ascending()])->distinct(~[NAME])",
+        PERSON + "->sort(~AGE->ascending())->sort(~NAME->ascending())->distinct(~[NAME])",
+    })
+    void eachDifferentRowIsOverAnOrderItsColumnsDrop(String query) {
+        assertNotNull(planOf(query), query);
+        SqlSelect made = written(query);
+        assertTrue(made.distinct() && made.orderBy().isEmpty(), query);
+        assertTrue(made.from() instanceof SqlSource.Subselect rows && rows.inner() instanceof SqlSelect under
+                && !under.orderBy().isEmpty(), query);
+    }
+
+    @ParameterizedTest
     @DisplayName("a last part the plan does not have yet is left to the fold rules")
     @ValueSource(strings = {
-        // each different row, by its columns' names, of rows in an order
-        PERSON + "->sort(~AGE->ascending())->distinct()",
-        PERSON + "->sort(~AGE->ascending())->distinct(~[NAME])",
+        // each different row by named columns, of rows in the order of a key worked out or kept under another name,
+        // or by a column worked out where a key is dropped
+        PERSON + "->extend(~older: x|$x.AGE + 1)->sort(~older->ascending())->distinct(~[older])",
+        PERSON + "->project(~[a: x|$x.NAME, b: x|$x.NAME])->sort(~a->ascending())->distinct(~[b])",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->sort(~NAME->ascending())->distinct(~[older])",
         // rows in the order of a key that is worked out, made a table of their own
         PERSON + "->extend(~older: x|$x.AGE + 1)->sort(~older->ascending())->sort(~NAME->ascending())",
         PERSON + "->extend(~older: x|$x.AGE + 1)->sort(~older->ascending())->limit(3)->filter(x|$x.AGE > 30)",
