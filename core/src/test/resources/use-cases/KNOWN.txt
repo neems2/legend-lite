@@ -3172,8 +3172,36 @@ serializer-options: SD/instNoMin on h2	refused	DialectCapability: a JSON merge r
 serializer-options: SD/instNoMin on sqlite	fails inside	DataError: a date past the years 0000-9999 has no SQLite value
 serializer-options: SD/callZone on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
 serializer-options: SD/instKeepZone on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+serializer-options: SD/instZZ on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+serializer-options: SD/instZZZ	refused	ModelException: yyyy-MM-dd"T"HH:mm:ssZZZ is not a valid dateTime format in SerializationConfig
+serializer-options: SD/instXX on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+serializer-options: SD/instX on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+serializer-options: SD/instZmid	refused	ModelException: yyyy-MM-dd ZZ HH:mm is not a valid dateTime format in SerializationConfig
 serializer-options: SDT/instMs on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
 serializer-options: SDT/instNs on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SC/chk_plain on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+serializer-options: SC/chk_plain on sqlite	refused	DialectCapability: nested checked defects reached a dialect without list lambdas
+serializer-options: SC/chk_callN	wrong	a checked fetch's own objects keep every key, where legend-engine leaves them out of the defects, of a defect 
+serializer-options: SC/chk_callN on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+serializer-options: SC/chk_callN on sqlite	refused	DialectCapability: nested checked defects reached a dialect without list lambdas
+serializer-options: SC/chk_instN	refused	NotImplementedException: serialize config flag 'removePropertiesWithNullValues' of a checked fetch is not supp
+serializer-options: SC/chk_callE	wrong	a checked fetch's own objects keep every key, where legend-engine leaves them out of the defects, of a defect 
+serializer-options: SC/chk_callE on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+serializer-options: SC/chk_callE on sqlite	refused	DialectCapability: nested checked defects reached a dialect without list lambdas
+serializer-options: SC/chk_instE	refused	NotImplementedException: serialize config flag 'removePropertiesWithEmptySets' of a checked fetch is not suppo
+serializer-options: SC/chk_callB	wrong	a checked fetch's own objects keep every key, where legend-engine leaves them out of the defects, of a defect 
+serializer-options: SC/chk_callB on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+serializer-options: SC/chk_callB on sqlite	refused	DialectCapability: nested checked defects reached a dialect without list lambdas
+serializer-options: SC/chk_instB	refused	NotImplementedException: serialize config flag 'removePropertiesWithNullValues' of a checked fetch is not supp
+serializer-options: SU/sub_plain on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+serializer-options: SU/sub_callN on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SU/sub_instN on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SU/sub_callE on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SU/sub_instE on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SU/sub_callB on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SU/sub_instB on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SU/sub_instFmt on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+serializer-options: SU/sub_instType on h2	refused	DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
 reviews-802-2: A0/q0 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 reviews-802-2: A1/q0 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 reviews-802-2: A2/q0 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement

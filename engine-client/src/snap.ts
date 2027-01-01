@@ -463,7 +463,7 @@ export interface HostFrozen {
 /**
  * The states SnapManager keeps, for a copy its host keeps (HostSnapTarget). Whose copy it is is the host's to say, never
  * the grid's (docs/DATACUBE_ONE_API_PLAN_2026_10_21.md Z17): the grid lets go of the copy it reads -- going live, snapped
- * again, closed, its page left -- and the host drops it unless a page its keeper keeps reads it (or did, or a page open
+ * again, closed, its page gone -- and the host drops it unless a page its keeper keeps reads it (or did, or a page open
  * on it still shows one that does): the keeper's from then on, it goes when nothing reads it any more.
  */
 export class HostSnaps implements Snaps {

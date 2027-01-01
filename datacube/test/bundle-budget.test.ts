@@ -669,8 +669,11 @@ function startup(bundle = join(DEMO, 'bundle.js'), outputs: ReadonlyMap<string, 
  *  more.
  *  457,700 -> 457,800 (2026-12-30, docs/designs/2026-12-29-teams-use-each-others-models.md, step 2, on the same standing
  *  word): the raise table says why a refresh by an older text of another team's product does not land (one kind more).
- *  Measured 457,733 on Linux x86-64; the rest is room for Linux arm64's 13 more. */
-const BUDGET = 457_800;
+ *  Measured 457,733 on Linux x86-64; the rest is room for Linux arm64's 13 more.
+ *  457,800 -> 457,900 (2027-01-01, a page left and come back to, on the same standing word): a page the browser keeps
+ *  (Safari's) keeps the copies its grids read on their host. Measured 457,805 on Linux x86-64, main 5ed916abc5 457,793;
+ *  the rest is room for Linux arm64's 13 more. */
+const BUDGET = 457_900;
 
 /** THE TRADING DESK's offer (demo/market-sim/local-host.ts, with deephaven/market/desk.ts and model.ts), a chunk of its
  *  own that the grid page fetches beside DuckDB's start (demo/boot.ts), outside BUDGET, which walks the page's static
@@ -947,8 +950,10 @@ const DESK_OFFER_BUDGET = 3_000;
  *  436,200 -> 436,500 (2026-12-26, a sign-in offered where nobody is signed in: the grid-only page's note of the same
  *  date). Measured 436,322 on Linux x86-64.
  *  436,500 -> 436,600 (2026-12-27, what a column of any type holds: the grid-only page's note of the same date). Measured
- *  436,547 on Linux x86-64, main aedbfdc33d 436,372. */
-const ENGINE_BUDGET = 436_600;
+ *  436,547 on Linux x86-64, main aedbfdc33d 436,372.
+ *  436,600 -> 436,700 (2027-01-01, a page left and come back to: the grid-only page's note of the same date). Measured
+ *  436,599 on Linux x86-64, main 5ed916abc5 436,586; the rest is room for Linux arm64's 13 more. */
+const ENGINE_BUDGET = 436_700;
 
 /** What a page's first chart fetches beyond its startup, gzipped: ECharts (its chunk) and the drawing (chart-option.ts).
  *  Set 2026-10-14 at its first measure (DataCube charts batch 2, docs/DATACUBE_CHARTS_DESIGN_2026_10_09.md §5: "the

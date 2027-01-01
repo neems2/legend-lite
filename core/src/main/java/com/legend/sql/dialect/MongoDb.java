@@ -2182,6 +2182,11 @@ public class MongoDb extends AnsiSqlRenderer {
         if (a.size() != 2) {
             throw new DialectCapability("a JSON merge of more than one patch reached MongoDb, which merges one");
         }
+        if (!(a.get(0) instanceof SqlExpr.JsonObject into && into.kv().isEmpty())) {
+            // the filter below drops every field of no value, the patched object's own too, which a merge patch keeps
+            throw new DialectCapability("a JSON merge patch over an object that has keys of its own reached MongoDb,"
+                    + " which writes a patch over an empty object alone");
+        }
         return writer.append("{\"$arrayToObject\": {\"$filter\": {\"input\": {\"$objectToArray\": {\"$mergeObjects\":"
                 + " [").expr(a.get(0), 0).append(", ").expr(a.get(1), 0).append("]}}, \"cond\": {\"$ne\":"
                 + " [\"$$this.v\", null]}}}}");

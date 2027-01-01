@@ -1,1 +1,2 @@
 list-of-nothing	DialectCapability: LIST_REDUCE reached MariaDB: a reduction that reads a row needs a recursive CTE o	TimesT/fetch TimesT/cols TimesJ/fetch TimesJ/cols Own/times
+serializer-options	DialectCapability: nested checked defects reached a dialect without list lambdas	SC/chk_plain SC/chk_callN SC/chk_callE SC/chk_callB

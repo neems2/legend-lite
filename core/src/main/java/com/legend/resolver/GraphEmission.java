@@ -3347,7 +3347,8 @@ final class GraphEmission {
             boolean removeEmpty, boolean includeObjectReference, @com.legend.base.Nullable String dateTimeFormat) {
     }
 
-    static @com.legend.base.Nullable SerializeTypeConfig serializeTypeConfig(TypedSpec cfg) {
+    /** What {@code cfg} asks of a fetch, {@code checked} or not. */
+    static @com.legend.base.Nullable SerializeTypeConfig serializeTypeConfig(TypedSpec cfg, boolean checked) {
         // the alloyConfig ctor family (graphFetch.pure:126-171): decode
         // the CALL positionally by arity into the same flag surface
         if (cfg instanceof TypedNativeCall cc
@@ -3386,6 +3387,13 @@ final class GraphEmission {
         boolean fq = isTrue("fullyQualifiedTypePath", given);
         boolean removeNull = written("removePropertiesWithNullValues", given);
         boolean removeEmpty = written("removePropertiesWithEmptySets", given);
+        if (checked && (removeNull || removeEmpty)) {
+            // legend-engine leaves them out of the objects a checked fetch writes around a value too (its defects, a
+            // defect's externalId and path, a path's index), which the checked object's writer does not do
+            throw new NotImplementedException("serialize config flag '" + (removeNull
+                    ? "removePropertiesWithNullValues" : "removePropertiesWithEmptySets")
+                    + "' of a checked fetch is not supported yet");
+        }
         boolean reference = written("includeObjectReference", given);
         TypedSpec format = given.remove("dateTimeFormat");
         String dateTimeFormat = format == null ? null : pattern(format);
@@ -3408,8 +3416,19 @@ final class GraphEmission {
             throw new NotImplementedException("serialize config flag 'dateTimeFormat' set to a value that is"
                     + " worked out is not supported yet");
         }
+        if (!VALID_DATE_TIME_FORMAT.matcher(text.value()).matches()) {
+            throw new com.legend.error.ModelException(com.legend.error.LegendCompileException.Phase.MAPPING,
+                    text.value() + " is not a valid dateTime format in SerializationConfig");
+        }
         return text.value();
     }
+
+    /** The formats legend-engine takes for a config's DateTime ({@code validateDateTimeFormat}, dateExtension.pure),
+     *  its pattern as it is written there. */
+    private static final java.util.regex.Pattern VALID_DATE_TIME_FORMAT = java.util.regex.Pattern.compile(
+            "(\\[[A-Z][A-Z]([ACDKLMNORSTUVW])?([DSWT])?([T])?\\])?(MM/dd/|dd/MM/|MM-dd-|dd-MM-)?(?:y{4}|y{2})"
+                    + "(([-/])?[mM]{1,2}(([-/])?(d{1,2}) *((\"T\"|T)?(H{2}|h{1}):m{2}:s{2}.?"
+                    + "((?:S{3,9} *[zZX]?|\"000000\"))?)?)?)? *(\"at\")? *(h{2}:m{2}a)? *[zZxX]?");
 
     /** What {@code flag} is set to in {@code given}, which it leaves: written there as true or as false, and false
      *  where it is not written. */

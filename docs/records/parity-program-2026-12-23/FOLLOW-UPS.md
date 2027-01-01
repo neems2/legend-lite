@@ -918,11 +918,36 @@ The step's own list is in the plan ("Step 5"). Found with its first piece:
 
 `removePropertiesWithNullValues`, `removePropertiesWithEmptySets` and `dateTimeFormat` are read, of `alloyConfig`'s
 call and of the object a query writes, and answer as legend-engine does on DuckDB and SQLite (a run of legend-engine
-on each of the 64 questions of `use-cases/serializer-options`: `grid/serializer.py`). Left:
+on each question of a fetch in `use-cases/serializer-options` that it can be asked, 74 of the 85:
+`grid/serializer.py`). Left:
 
+- **A checked fetch's own objects keep every key.** Legend-engine leaves keys out of the objects a checked fetch
+  writes around a value too (a run of it, 2027-01-01: the suite's `SC`, its answers in
+  `grid/serializer-options.engine.json`): with `removePropertiesWithEmptySets` a `defects` of none, the object's and
+  its source's, and a defect's `path` of none; with `removePropertiesWithNullValues` a defect's `externalId` and a
+  path's `index`. Lite leaves them out of the value and of the source's value alone. The object a query writes is
+  refused by name for a checked fetch, as it was on `main`; `alloyConfig`'s call answers as it did on `main`, and its
+  three questions are marked wrong in the suite's file. Two recorded answers hold a `"defects":[]` the same way
+  (`worked-answers/checked-subtype-sources`: `UnionNested/ATyped`, `UnderBothBindsNone/ATyped`), so the fix moves
+  them and is the user's to see: it belongs with the checked fetch's piece (row 5 of the plan's order). What it needs:
+  `CheckedEnvelope.wrap` and `defect` write through the one object writer, and the lifted path of a child's defect
+  (`SqlExpr.CheckedDefects`) says whether an index of none is written.
+- **An object of a class under the fetched one (`->subType`)** is written through the same writer as any other (the
+  first review of #811). No run of legend-engine judges it: asked a tree with `->subType` of a class read straight
+  from a JSON connection it raises "Only one return type should be selected during Serialization Class generation".
+  Its writer's code is what was read (`serialize.pure`: one `Writer` writes a subtype's properties). The piece that
+  makes a subtype's own set (row 7 of the order) can ask it.
+- **Formats.** A run of `Z` or of `X` is one zone, as legend-pure's pattern reads it (`DateFormatPattern.runLength`):
+  in a fetch's format and in Pure's `format('%t{...}')` alike (`SDT/fmtZZ`, `fmtXX` and `fmtZ` of the suite's
+  file), which wrote one zone a letter until #811. A format that legend-engine's check does not take
+  (`validateDateTimeFormat`, `dateExtension.pure`) is refused with its sentence.
+  Legend-engine takes and lite refuses by name: a zone in brackets (`[EST]yyyy-...`), `z`, a month or a day of one
+  letter (`yyyy-M-d`), and a run of `S` that is not of 3, 6 or 9.
 - **The other databases refuse a key left out,** by name, as they did on `main` ("a JSON merge reached H2, which has
-  no json_merge_patch()"; BigQuery, ClickHouse, Databricks, Postgres and Trino alike; Snowflake and MongoDb take one
-  patch and refuse more). The object is written as a JSON merge patch, which only DuckDB and SQLite have. Each of the
+  no json_merge_patch()"; BigQuery, ClickHouse, Databricks, Postgres and Trino alike; Snowflake takes one patch and
+  refuses more; MongoDb writes one patch over an empty object and refuses any other, since its merge drops every key
+  of no value, the patched object's own too). The object is written as a JSON merge patch, which DuckDB and SQLite
+  have and are run with; MariaDB writes one too, and no run of it has been made. Each of the
   others has its own way to leave a key of no value out (Postgres `jsonb_strip_nulls`, BigQuery `JSON_STRIP_NULLS`,
   Snowflake `OBJECT_CONSTRUCT`, which leaves them out unasked): the node should say "this object, its keys of no
   value left out" and each dialect write it its way. `use-cases/plans/` lists what each refuses today.
@@ -936,10 +961,11 @@ on each of the 64 questions of `use-cases/serializer-options`: `grid/serializer.
   These are `main`'s readers, not the options.
 - **With no format asked,** a DateTime read from a JSON source is written with nine digits after the second (the
   ruled row S312), where legend-engine writes the value's own digits (`…21.000`, `…T15:20:21`, `…T15:20`): 4 of the
-  64 questions, and the two tests of the plan's row "a DateTime written with nine digits".
+  85 questions, and the two tests of the plan's row "a DateTime written with nine digits".
 - **A fetched object's own values are written before its objects,** whatever the tree's order
-  (`{id, firm{name}, name}` writes `id, name, firm`), on `main` too. Legend-engine writes the tree's order. The
-  same object; a comparison of JSON does not see it.
+  (`{id, firm{name}, name}` writes `id, name, firm`), on `main` too. Legend-engine writes the tree's order, and a
+  checked object's source by its properties' names (`SC/chk_plain` of the suite's file). The same object; a
+  comparison of JSON does not see it.
 - **Pure's `format('%t{…}')` refuses a run of `S` other than three.** Only a fetch's `dateTimeFormat` takes a run of
   six or nine, as legend-engine's writer reads it (as many digits as the run); legend-pure's `format` writes, from
   four on, the value's own digits. Not ruled, and no test asks for it.

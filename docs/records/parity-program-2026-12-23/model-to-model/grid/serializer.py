@@ -4,9 +4,12 @@
 #                            bazel run //tools/engine-runner:testable -- eng/serializer.pure $(cat eng/serializer.args)
 #                                --dump=eng/serializer
 #   serializer.py compare    each dumped answer against the one recorded for DuckDB; legend-engine's are kept in
-#                            serializer-options.engine.json
+#                            serializer-options.engine.json, null where it gives none (a format it does not take; a
+#                            class under the fetched one in the tree of a class no set makes, which it cannot be asked)
 #
-# legend-engine's grammar has no alloyConfig: a call of it is asked as the object Pure's function makes (graphFetch.pure).
+# A question of the file that serializes nothing (Pure's own format, which reads a pattern as a fetch's does) is not
+# asked. legend-engine's grammar has no alloyConfig: a call of it is asked as the object Pure's function makes
+# (graphFetch.pure).
 import io, json, os, re, sys
 import suite
 HERE = suite.HERE
@@ -34,7 +37,7 @@ def questions():
             seeds[head[0]] = body
         elif kind == 'model':
             models[head[0]] = body
-        elif kind == 'q':
+        elif kind == 'q' and '->serialize(' in body[0]:
             asks.append((head[0], head[1], head[2], body[0]))
     return models, seeds, asks
 
@@ -90,13 +93,18 @@ def canon(rows, ordered):
 def compare():
     _, seeds, asks = questions()
     rec = suite.recorded(io.open(FILE, encoding='utf-8').read())
-    engine, same, differs, refused = {}, 0, [], []
+    engine, same, differs, refused, raises = {}, 0, [], [], []
     for m, name, _, _ in asks:
         k = '%s/%s' % (m, name)
-        t = io.open(HERE + 'eng/serializer/s_%s_%s___t.actual.json' % (m, name), encoding='utf-8').read()
+        lite = rec[k]['answer']
+        dump = HERE + 'eng/serializer/s_%s_%s___t.actual.json' % (m, name)
+        if not os.path.exists(dump):
+            # legend-engine gives no answer: what it says is in the run's report
+            engine[k] = None
+            raises.append((k, lite)); continue
+        t = io.open(dump, encoding='utf-8').read()
         v = json.loads(re.sub(r'"%s_s::' % m.lower(), '"s::', t))
         engine[k] = v = v if isinstance(v, list) else [v]
-        lite = rec[k]['answer']
         if lite.startswith('!'):
             refused.append((k, lite)); continue
         rows = [json.loads(r)[0] for r in lite.split('\n')]
@@ -105,8 +113,11 @@ def compare():
         else:
             differs.append((k, canon(rows, True), canon(v, True)))
     json.dump(engine, io.open(HERE + 'serializer-options.engine.json', 'w', encoding='utf-8'), indent=0, sort_keys=False)
-    print('%d questions: lite on DuckDB answers %d as legend-engine does, %d otherwise, and refuses %d'
-          % (len(asks), same, len(differs), len(refused)))
+    print('%d questions: lite on DuckDB answers %d as legend-engine does, %d otherwise, and refuses %d; '
+          'legend-engine answers %d not at all'
+          % (len(asks), same, len(differs), len(refused), len(raises)))
+    for k, lite in raises:
+        print('  legend-engine raises  %s\n     lite          %s' % (k, lite.replace('\n', ' ')[:150]))
     for k, a, b in differs:
         print('  differs  %s\n     lite          %s\n     legend-engine %s' % (k, a, b))
     for k, why in refused:
