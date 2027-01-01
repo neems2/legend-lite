@@ -4859,6 +4859,8 @@ public final class Lowerer {
             case TypedNativeCall n
                     when isFamily(n, Pure.AT_META_INSTANCE_OF) && n.args().size() == 2 ->
                     Scalars.instanceOfFold(n);
+            case TypedNativeCall n when isFamily(n, Pure.AT_META_TYPE_NAME) ->
+                    throw Scalars.typeNameUnasked(n);
             // removeDuplicates/sort over a single-column RELATION read
             // rewrite to RELATION space (ValueCollectionOps — list-space
             // rules would re-embed the list subquery in a SQL lambda)

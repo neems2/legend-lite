@@ -46,6 +46,7 @@ import java.util.stream.Collectors;
  */
 final class SemiStructuredTests {
 
+    private static final Pattern NO_VALUE = Pattern.compile("(^|,)null(?=,|$)");
     private static final String RUN = "executeLegendFunction";
     private static final Path TESTS = Corpus.RELATIONAL.resolve("tests/semistructured");
 
@@ -229,6 +230,10 @@ final class SemiStructuredTests {
         // upstream sorts the rows and trims the header's names, on both sides
         String[] lines = SECONDS.matcher(c.expected()).replaceAll("$1").split("\n");
         lines[0] = Arrays.stream(lines[0].split(",")).map(String::trim).collect(Collectors.joining(","));
+        // upstream reads both sides back as tables and writes a cell with no value as the text null
+        for (int i = 1; i < lines.length; i++) {
+            lines[i] = NO_VALUE.matcher(lines[i]).replaceAll("$1");
+        }
         String expected = Arrays.stream(lines).sorted().map(SemiStructuredTests::literal).collect(Collectors.joining(", "));
         // the data is on the runtime the query itself names, where a test body's data is read
         return "function <<meta::pure::profiles::test.Test>> " + name + "(): Boolean[1]\n{\n"

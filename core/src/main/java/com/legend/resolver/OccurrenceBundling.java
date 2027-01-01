@@ -3,6 +3,7 @@
 
 package com.legend.resolver;
 
+import com.legend.compiler.spec.typed.TypedJoinSlot;
 import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedNavigate;
 import com.legend.compiler.spec.typed.TypedSpec;
@@ -38,14 +39,7 @@ final class OccurrenceBundling {
             String alias, Map<String, String> navHeadByAlias,
             Map<String, String> extraNavHeads,
             java.util.function.Function<String, Map<String, TemporalContext>> dates) {
-        String base = navHeadByAlias.getOrDefault(alias, alias);
-        List<String> heads = new ArrayList<>();
-        heads.add(base);
-        for (var e : extraNavHeads.entrySet()) {
-            if (e.getValue().equals(alias)) {
-                heads.add(e.getKey());
-            }
-        }
+        List<String> heads = heads(alias, navHeadByAlias, extraNavHeads);
         if (heads.size() < 2) {
             return false;
         }
@@ -60,6 +54,19 @@ final class OccurrenceBundling {
             }
         }
         return true;
+    }
+
+    /** The identities the step {@code alias} is read under: its own, then each filtered or dated read of it. */
+    private static List<String> heads(String alias, Map<String, String> navHeadByAlias,
+            Map<String, String> extraNavHeads) {
+        List<String> heads = new ArrayList<>();
+        heads.add(navHeadByAlias.getOrDefault(alias, alias));
+        for (var e : extraNavHeads.entrySet()) {
+            if (e.getValue().equals(alias)) {
+                heads.add(e.getKey());
+            }
+        }
+        return heads;
     }
 
     /** Does {@code nav}'s condition read any sibling joinslot? */
@@ -90,6 +97,29 @@ final class OccurrenceBundling {
                 }
             }
         }
+    }
+
+    /** Whether the reads of the step {@code alias} each take their own rows of the hop before it: the step goes from
+     *  the rows that hop found to the instance each is ({@link TypedNavigate#sameRowAs}), so the two are one join,
+     *  and one of the reads is filtered. A filter is of the rows the join finds, so it goes inside them with the
+     *  hop, as legend-engine joins a filtered property by a node of its own; reads that share the hop would keep a
+     *  row of it for a row the filter drops. Reads with no filter share the hop. */
+    static boolean filteredThroughItsHop(SyntheticHeads synthetics, String alias, TypedNavigate nav,
+            Map<String, String> navHeadByAlias, Map<String, String> extraNavHeads) {
+        if (nav.sameRowAs() == null) {
+            return false;
+        }
+        boolean filtered = false;
+        for (String h : heads(alias, navHeadByAlias, extraNavHeads)) {
+            String k = h.substring(h.lastIndexOf('.') + 1);
+            if (synthetics.correlatedPred(k) != null) {
+                throw new com.legend.error.NotImplementedException("the property '" + alias + "' is read through a"
+                        + " join that explodes a list, with a filter that reads the row it is read from; that shape"
+                        + " is not supported by this platform yet");
+            }
+            filtered |= synthetics.hasPred(k);
+        }
+        return filtered;
     }
 
     /** Composite this identity's frame (mid ⋈ filtered-target with

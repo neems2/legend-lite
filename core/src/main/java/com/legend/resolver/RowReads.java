@@ -41,13 +41,26 @@ final class RowReads extends AbstractMap<String, TypedSpec> {
     static final String ONE = "\u0003";
 
     /** A property that a line reads on its way through the record its object is: {@code one} where the line says that
-     *  it is one value, by {@code toOne()}. */
-    record Step(String property, boolean one) {}
+     *  it is one value, by {@code toOne()}; {@code at} the place, from 0, of the one item of its list that is read,
+     *  where one is. */
+    record Step(String property, boolean one, @com.legend.base.Nullable Integer at) {
+
+        Step(String property, boolean one) {
+            this(property, one, null);
+        }
+    }
 
     /** What a row whose object is a record has at the end of a path of it, given the row's columns by their names. Of no
      *  path it is a step to the object itself; null where the row has none. */
     interface Record {
         @com.legend.base.Nullable TypedSpec at(Function<String, TypedSpec> columns, List<Step> path);
+
+        /** What the row has by {@code name}, one that a class under its object's own is read by
+         *  ({@code ClassMapping.subTypeColumn}): a value that class stores, or what says the object is of it. Null
+         *  where the record tells none by that name. */
+        default @com.legend.base.Nullable TypedSpec below(String name) {
+            return null;
+        }
     }
 
     private final Map<String, TypedSpec> lines;
@@ -134,6 +147,10 @@ final class RowReads extends AbstractMap<String, TypedSpec> {
         }
         if (whole != null && key instanceof String h && heldAt(h) instanceof List<Step> path) {
             return whole.at(c -> java.util.Objects.requireNonNull(column(name(List.of(c)))), path);
+        }
+        if (whole != null && key instanceof String s && com.legend.model.ClassMapping.isSubTypeColumn(s)
+                && !lines.containsKey(s) && whole.below(s) instanceof TypedSpec below) {
+            return joined.apply(below);
         }
         if (!(key instanceof String k) || !k.startsWith(COLUMN)) {
             return null;

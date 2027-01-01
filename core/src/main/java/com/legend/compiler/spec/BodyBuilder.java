@@ -24,6 +24,7 @@ import com.legend.compiler.spec.typed.TypedFilter;
 import com.legend.compiler.spec.typed.TypedGroupBy;
 import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedNativeCall;
+import com.legend.compiler.spec.typed.TypedNavigate;
 import com.legend.compiler.spec.typed.TypedNewInstance;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
 import com.legend.compiler.spec.typed.TypedRefusal;
@@ -230,6 +231,26 @@ public final class BodyBuilder {
         return JoinChecker.beside(rows, slot, frame, joined, over("s", "t", on));
     }
 
+    /** The pairs of a row of {@code left} and a row of {@code right} that {@code on} holds of: {@code left}'s columns,
+     *  and {@code right}'s under {@code prefix}. */
+    public TypedSpec paired(TypedSpec left, TypedSpec right, String prefix, BinaryOperator<TypedSpec> on) {
+        return JoinChecker.paired(left, right, prefix, over("s", "t", on));
+    }
+
+    /** {@code rows}, each once for each of the values that {@code values} reads of it, the value beside it under
+     *  {@code name}. */
+    public TypedSpec exploded(TypedSpec rows, String row, String name, UnaryOperator<TypedSpec> values) {
+        TypedVariable each = rowOf(rows, row);
+        TypedSpec items = FlattenChecker.ofValues(values.apply(each), name);
+        return t.applied(applied("lateral", List.of(rows),
+                new Part.Lambda(1, false, BodyBuilder::untyped, against(List.of(each), items))), env);
+    }
+
+    /** The names of {@code rows}' columns, in their order. */
+    public List<String> columns(TypedSpec rows) {
+        return InferenceKernel.rowOf(rows).columns().stream().map(Type.Column::name).toList();
+    }
+
     /**
      * The rows with the instances of {@code classFqn} each is linked to beside them, under the name {@code slot}.
      *
@@ -239,6 +260,13 @@ public final class BodyBuilder {
     public TypedSpec navigate(TypedSpec rows, String slot, String classFqn, TypedSpec through,
             BinaryOperator<TypedSpec> on, @Nullable String setId) {
         return NavigateChecker.linked(rows, slot, null, setId, extent(classFqn), through, over("s", "t", on));
+    }
+
+    /** {@link #navigate}, from the rows under {@code found}, which a join found, to the instance each of them is: of
+     *  a set that takes those rows as they are. */
+    public TypedSpec instances(TypedSpec rows, String slot, String classFqn, TypedSpec through, String found,
+            BinaryOperator<TypedSpec> on, @Nullable String setId) {
+        return ((TypedNavigate) navigate(rows, slot, classFqn, through, on, setId)).ofTheRowsUnder(found);
     }
 
     /** {@link #navigate} to the instances of several sets, each by a route of its own. */

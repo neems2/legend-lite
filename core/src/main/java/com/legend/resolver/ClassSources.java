@@ -214,13 +214,17 @@ public final class ClassSources {
      *  resolver's, too. */
     public ClassSources(ModelContext ctx, SpecCompiler specs, StampedCode outside,
             com.legend.compiler.spec.AccessPointReads.@com.legend.base.Nullable Served served) {
-        this(new SourceLinks(Objects.requireNonNull(ctx, "ctx")), new LinkedHashSet<>(), specs, outside, served);
+        this(new SourceLinks(Objects.requireNonNull(ctx, "ctx")), new LinkedHashSet<>(), specs, outside, served,
+                head -> null);
     }
 
-    /** The sources of a resolution that shares {@code links} with the one it is nested in. */
+    /** The sources of a resolution that shares {@code links} with the one it is nested in. {@code picks}: the place,
+     *  from 0, of the one item that a head of a list reads of it; null for any other head. */
     ClassSources(SourceLinks links, LinkedHashSet<Asked> resolving, SpecCompiler specs, StampedCode outside,
-            com.legend.compiler.spec.AccessPointReads.@com.legend.base.Nullable Served served) {
+            com.legend.compiler.spec.AccessPointReads.@com.legend.base.Nullable Served served,
+            java.util.function.Function<String, @com.legend.base.Nullable Integer> picks) {
         this.links = links;
+        this.picks = picks;
         this.resolving = resolving;
         this.ctx = links.model();
         this.specs = Objects.requireNonNull(specs, "specs");
@@ -754,6 +758,8 @@ public final class ClassSources {
                 : get(rows.mappingFqn(), rows.classFqn(), rows.setId(), rows.context());
     }
 
+    private final java.util.function.Function<String, @com.legend.base.Nullable Integer> picks;
+
     /**
      * THE TARGET OF A NAVIGATION — the one lookup: what {@code property} of {@code source}, whose binding reads
      * {@code step}, is read through. That is the rows the step goes to ({@link #stepTarget}) and, over them, the set a
@@ -762,7 +768,10 @@ public final class ClassSources {
      */
     ClassSource navTarget(ClassSource source, String classFqn,
             com.legend.compiler.spec.typed.@com.legend.base.Nullable TypedNavigate step, String property) {
-        ClassSource to = stepTarget(source, classFqn, step);
+        Integer place = picks.apply(property);
+        String item = place == null ? null : JsonSourceFrame.placed(lineSet(step), place);
+        ClassSource to = item != null && step != null ? get(source.mappingOf(step), classFqn, item, source.context())
+                : stepTarget(source, classFqn, step);
         TypedNewInstanceCast cast = castOver(source, step, property);
         if (cast == null) {
             return to;
@@ -1952,7 +1961,8 @@ public final class ClassSources {
                 || !set.classFqn().equals(all.classFqn())
                 || !(route.rows().children().isEmpty() || viewProjection(route.rows())) ? step
                 : new TypedNavigate(step.source(), step.alias(), all.ofSet(setIdOf(set)), route.cond(),
-                        step.pairedPredicate(), step.frameName(), step.form(), step.info());
+                        step.pairedPredicate(), step.frameName(), step.form(), step.info(), List.of(),
+                        step.sameRowAs());
     }
 
     /** {@code n}, a set's own rows, each table read on the connection of the store the mapping substitutes for its

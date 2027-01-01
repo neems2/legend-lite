@@ -1,0 +1,69 @@
+What legend-engine (its runner, 2027-01-01) and lite (main, 3234dd8026, DuckDB) answer for a ~distinct set with a
+value's line through a join that finds several rows and a class's line: distinct-set-engine.pure beside this file.
+X is x1 (key k1) and x2 (k2); B holds x1: (a, 10), (a, 10), (b, 100) and x2: (c, 5); C holds two rows for k1 and one
+(blue) for k2. "one colour": both rows of k1 are red. "two colours": red and green. Rows are sorted. The plain set
+is the same mapping without ~distinct, as legend-engine answers it.
+
+## X.all()->project([x|$x.id],['id'])
+  one colour   plain set, legend-engine:      [x1] [x2]
+  one colour   ~distinct set, legend-engine:  [x1] [x2]
+  one colour   ~distinct set, lite:           [x1] [x1] [x2]
+  two colours  plain set, legend-engine:      [x1] [x2]
+  two colours  ~distinct set, legend-engine:  [x1] [x1] [x2]
+  two colours  ~distinct set, lite:           [x1] [x1] [x2]
+
+## X.all()->project([x|$x.id, x|$x.blocks.name],['id','n'])
+  one colour   plain set, legend-engine:      [x1, a] [x1, a] [x1, b] [x2, c]
+  one colour   ~distinct set, legend-engine:  [x1, a] [x1, a] [x1, b] [x2, c]
+  one colour   ~distinct set, lite:           [x1, a] [x1, a] [x1, a] [x1, a] [x1, b] [x1, b] [x2, c]
+  two colours  plain set, legend-engine:      [x1, a] [x1, a] [x1, b] [x2, c]
+  two colours  ~distinct set, legend-engine:  [x1, a] [x1, a] [x1, a] [x1, a] [x1, b] [x1, b] [x2, c]
+  two colours  ~distinct set, lite:           [x1, a] [x1, a] [x1, a] [x1, a] [x1, b] [x1, b] [x2, c]
+
+## X.all()->groupBy([x|$x.id],[agg(x|$x.blocks.q, y|$y->sum())],['id','s'])
+  one colour   plain set, legend-engine:      [x1, 120] [x2, 5]
+  one colour   ~distinct set, legend-engine:  [x1, 240] [x2, 5]
+  one colour   ~distinct set, lite:           [x1, 240] [x2, 5]
+  two colours  plain set, legend-engine:      [x1, 120] [x2, 5]
+  two colours  ~distinct set, legend-engine:  [x1, 480] [x2, 5]
+  two colours  ~distinct set, lite:           [x1, 240] [x2, 5]
+
+## X.all()->groupBy([x|$x.id],[agg(x|$x.blocks.name, y|$y->count())],['id','c'])
+  one colour   plain set, legend-engine:      [x1, 3] [x2, 1]
+  one colour   ~distinct set, legend-engine:  [x1, 6] [x2, 1]
+  one colour   ~distinct set, lite:           [x1, 6] [x2, 1]
+  two colours  plain set, legend-engine:      [x1, 3] [x2, 1]
+  two colours  ~distinct set, legend-engine:  [x1, 12] [x2, 1]
+  two colours  ~distinct set, lite:           [x1, 6] [x2, 1]
+
+## X.all()->project([x|$x.id, x|$x.tag],['id','t'])
+  one colour   plain set, legend-engine:      [x1, red] [x1, red] [x2, blue]
+  one colour   ~distinct set, legend-engine:  [x1, red] [x1, red] [x2, blue]
+  one colour   ~distinct set, lite:           [x1, red] [x1, red] [x2, blue]
+  two colours  plain set, legend-engine:      [x1, green] [x1, red] [x2, blue]
+  two colours  ~distinct set, legend-engine:  [x1, green] [x1, green] [x1, red] [x1, red] [x2, blue]
+  two colours  ~distinct set, lite:           [x1, green] [x1, red] [x2, blue]
+
+## X.all()->project([x|$x.id, x|$x.tag, x|$x.blocks.name],['id','t','n'])
+  one colour   plain set, legend-engine:      [x1, red, a] [x1, red, a] [x1, red, a] [x1, red, a] [x1, red, b] [x1, red, b] [x2, blue, c]
+  one colour   ~distinct set, legend-engine:  [x1, red, a] [x1, red, a] [x1, red, a] [x1, red, a] [x1, red, b] [x1, red, b] [x2, blue, c]
+  one colour   ~distinct set, lite:           [x1, red, a] [x1, red, a] [x1, red, a] [x1, red, a] [x1, red, b] [x1, red, b] [x2, blue, c]
+  two colours  plain set, legend-engine:      [x1, green, a] [x1, green, a] [x1, green, b] [x1, red, a] [x1, red, a] [x1, red, b] [x2, blue, c]
+  two colours  ~distinct set, legend-engine:  [x1, green, a] [x1, green, a] [x1, green, a] [x1, green, a] [x1, green, b] [x1, green, b] [x1, red, a] [x1, red, a] [x1, red, a] [x1, red, a] [x1, red, b] [x1, red, b] [x2, blue, c]
+  two colours  ~distinct set, lite:           [x1, green, a] [x1, green, a] [x1, green, b] [x1, red, a] [x1, red, a] [x1, red, b] [x2, blue, c]
+
+## X.all()->filter(x|$x.blocks.q->exists(q|$q > 50))->project([x|$x.id],['id'])
+  one colour   plain set, legend-engine:      [x1]
+  one colour   ~distinct set, legend-engine:  [x1]
+  one colour   ~distinct set, lite:           [x1] [x1]
+  two colours  plain set, legend-engine:      [x1]
+  two colours  ~distinct set, legend-engine:  [x1] [x1]
+  two colours  ~distinct set, lite:           [x1] [x1]
+
+## X.all()->sortBy(x|$x.id)->take(1)->project([x|$x.id, x|$x.blocks.name],['id','n'])
+  one colour   plain set, legend-engine:      fails in its generator (pureToSQLQuery.pure line 3658: Cannot cast a collection of size 0 to multiplicity [1])
+  one colour   ~distinct set, legend-engine:  fails in its generator (pureToSQLQuery.pure line 3658: Cannot cast a collection of size 0 to multiplicity [1])
+  one colour   ~distinct set, lite:           [x1, a]
+  two colours  plain set, legend-engine:      fails in its generator (pureToSQLQuery.pure line 3658: Cannot cast a collection of size 0 to multiplicity [1])
+  two colours  ~distinct set, legend-engine:  fails in its generator (pureToSQLQuery.pure line 3658: Cannot cast a collection of size 0 to multiplicity [1])
+  two colours  ~distinct set, lite:           [x1, a]

@@ -42,12 +42,15 @@ import java.util.Optional;
  *                  suffixed reads reference frame columns both unions
  *                  always project.
  * @param form      which of the three positions this navigate occupies
+ * @param sameRowAs the slot, of the source's rows, that holds the row each instance is made of: a step from the rows
+ *                  a join found to the instance each of them is, by a set that takes those rows as they are. Null
+ *                  for any other step
  * @param info      the result per the form's rule above
  */
 public record TypedNavigate(TypedSpec source, Optional<String> alias, TypedSpec target,
                             TypedLambda predicate, Optional<TypedLambda> pairedPredicate,
                             @com.legend.base.Nullable String frameName, Form form, ExprType info,
-                            List<Route> routes) implements TypedSpec {
+                            List<Route> routes, @com.legend.base.Nullable String sameRowAs) implements TypedSpec {
 
     /** ONE ROUTE of a several-route legacy navigate (legacy routes as
      * composition): the target set as its own function ({@code target}: a
@@ -73,7 +76,7 @@ public record TypedNavigate(TypedSpec source, Optional<String> alias, TypedSpec 
     public TypedNavigate(TypedSpec source, Optional<String> alias, TypedSpec target,
                          TypedLambda predicate, Optional<TypedLambda> pairedPredicate,
                          @com.legend.base.Nullable String frameName, Form form, ExprType info) {
-        this(source, alias, target, predicate, pairedPredicate, frameName, form, info, List.of());
+        this(source, alias, target, predicate, pairedPredicate, frameName, form, info, List.of(), null);
     }
 
     /** frameName: the target's derived-table identity (a VIEW-backed
@@ -131,26 +134,36 @@ public record TypedNavigate(TypedSpec source, Optional<String> alias, TypedSpec 
                     r.targetReads(), r.keyNames()));
         }
         return new TypedNavigate(kids.get(0), alias, tgt, pred, pairedPred,
-                frameName, form, info, rs);
+                frameName, form, info, rs, sameRowAs);
     }
     /** The same step over another source (its routes, alias, target,
      * predicates and frame kept) — the ONE way a walker rebuilds a step. */
     public TypedNavigate withSource(TypedSpec src, ExprType newInfo) {
-        return new TypedNavigate(src, alias, target, predicate, pairedPredicate, frameName, form, newInfo, routes);
+        return new TypedNavigate(src, alias, target, predicate, pairedPredicate, frameName, form, newInfo, routes,
+                sameRowAs);
     }
 
     /** The same step with another predicate. */
     public TypedNavigate withPredicate(TypedLambda pred) {
-        return new TypedNavigate(source, alias, target, pred, pairedPredicate, frameName, form, info, routes);
+        return new TypedNavigate(source, alias, target, pred, pairedPredicate, frameName, form, info, routes,
+                sameRowAs);
+    }
+
+    /** The same step, from the rows under {@code slot} to the instance each of them is ({@link #sameRowAs}). */
+    public TypedNavigate ofTheRowsUnder(String slot) {
+        return new TypedNavigate(source, alias, target, predicate, pairedPredicate, frameName, form, info, routes,
+                slot);
     }
 
     /** The same step over another source and with another predicate. */
     public TypedNavigate withSourceAndPredicate(TypedSpec src, TypedLambda pred, ExprType newInfo) {
-        return new TypedNavigate(src, alias, target, pred, pairedPredicate, frameName, form, newInfo, routes);
+        return new TypedNavigate(src, alias, target, pred, pairedPredicate, frameName, form, newInfo, routes,
+                sameRowAs);
     }
 
     @Override
     public TypedSpec withInfo(ExprType info) {
-        return new TypedNavigate(source, alias, target, predicate, pairedPredicate, frameName, form, info, routes);
+        return new TypedNavigate(source, alias, target, predicate, pairedPredicate, frameName, form, info, routes,
+                sameRowAs);
     }
 }

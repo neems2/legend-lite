@@ -509,6 +509,10 @@ final class RelOpTranslator {
                     yield parts.size() == 1 ? parts.get(0)
                             : b.run("plus", parts);
             }
+            case RelationalOperation.FunctionCall call when ExplodedJoin.FUNCTION.equals(call.name()) ->
+                    throw gap(ExplodedJoin.FUNCTION + " is read in the condition of a join that a line of a class's"
+                            + " mapping, of a view or of a filter takes; anywhere else it is not supported by this"
+                            + " platform yet");
             case RelationalOperation.FunctionCall call
                     when new SemiStructuredArrays(b, this).value(call) instanceof TypedSpec read -> read;
             // extractFromSemiStructured(col, 'a.b[0]', 'SQLTYPE'): real pure's to(get(get(get(col, 'a'), 'b'), 0), @Type)

@@ -40,26 +40,57 @@ into the same query over its source, and the ordinary planner answers it.
 - **`&&` and `||` read as a value are on `main` (pull request #769, landed 2026-12-30):** a bug in today's product, and
   the first of those two faults. Each side is worked out only where Pure reads it
   (`docs/designs/2026-12-30-and-or-in-order.md`).
-- **`^Class` is built (step 8's first part, pull request #777):** an object made in a line of a mapping written in Pure
-  is fetched as Pure makes it (`docs/designs/2026-12-30-an-object-made-in-a-line.md`, signed 2026-12-30). What keeps
-  projects from moving off Pure is listed, asked of both engines, in `model-to-model/step-8/ANSWERS.md`.
-- **Subtypes' first two pieces are built (step 5; pull request #780, of `claude/optimistic-clarke-4jpkaz`, stacked on
-  #777):** a JSON record says its class by its `"@type"`, read as legend-engine's reader reads it, for `instanceOf`, a
-  cast and `match` in a mapping's line; and a checked fetch of such a record shows, as its source, what the record
-  holds as the class it was read as. Legend-engine's model to model tests: 76 to 87 of 231, none lost. Next: the rest
-  under "Step 5".
-- **Then, as "The order" below has them:** the rest of subtypes; a rule that raises written as a defect, and the
-  source's rules; the other ways to fill an object (step 4); the small gaps (step 6); the edge cases and typed values
-  last.
+- **`^Class` is on `main` (step 8's first part, pull request #777, landed 2027-01-01):** an object made in a line of a
+  mapping written in Pure is fetched as Pure makes it (`docs/designs/2026-12-30-an-object-made-in-a-line.md`, signed
+  2026-12-30). What keeps projects from moving off Pure is listed, asked of both engines, in
+  `model-to-model/step-8/ANSWERS.md`. Its second part, an object made for each item of a list that reads the list's
+  owner too, is built and reviewed (pull request #802) and waits only to land.
+- **Subtypes' first two pieces are on `main` (step 5; pull request #780, landed 2027-01-01):** a JSON record says its
+  class by its `"@type"`, read as legend-engine's reader reads it, for `instanceOf`, a cast and `match` in a mapping's
+  line; and a checked fetch of such a record shows, as its source, what the record holds as the class it was read as.
+- **The rest of JSON columns is on `main` (step 2d's third and fourth pieces; pull request #789, landed 2027-01-01):**
+  the class of an object a column holds and what a subclass adds, one item of a held list by its place, `typeName()`,
+  and a join through a list (`explodeSemiStructured`; `docs/designs/2026-12-31-a-join-through-a-list.md`, signed
+  2027-01-01). Legend-engine's JSON column tests: 67 to 107 of 156. Its model to model tests: 91 of 231.
+- **Step 6 is begun:** functions in a mapping's line are on `main` (pull request #801, landed 2027-01-01); a fetch's
+  serializer options (keys of no value, empty lists, a DateTime's format) are built on the branch
+  `claude/serializer-options`, with no pull request yet: 4 of legend-engine's 7 tests of them pass.
+- **The use-case suite is on `main`** (pull request #796, landed 2026-12-31): item 4 of "Start here".
+- **Then, as "The order" below has them:** the other ways to fill an object (step 4: one object for each item of a
+  list is built and parked, #791); a rule over a property the mapping leaves out (built and parked, #790) and the
+  source's rules; lists over tables (a design, drafted); the rest of subtypes and of step 6; the edge cases and typed
+  values last.
 
 ## Start here
 
 1. Read this page, then `MODEL-TO-MODEL-WORKING.md` (the tools, the measures, the code, what went wrong before). Rare things that are still
    wrong or refused are in `FOLLOW-UPS.md`.
-2. **Land `^Class` if it has not merged** (pull request #777, of `claude/sleepy-cray-7wgmr2`), then subtypes' first
-   piece (the pull request of `claude/optimistic-clarke-4jpkaz`, stacked on it: it lands after #777 has, with a merge of
-   `main` and a review of its whole diff; its register rows `json-record-class-read-where-asked` and
-   `checked-source-of-nested-classes` wait for the user's word).
+2. **What is in flight (2027-01-01), to finish in this order before anything new is begun:**
+   - **`^Class` reading the list's owner, pull request #802** (`claude/made-objects-read-the-owner`): green and
+     reviewed at `c4e2326e24`, and the user accepted its decisions (2027-01-01). To land it: merge `main` (it conflicts
+     in `use-cases/KNOWN.txt` and `use-cases/plans/`: keep both sides, then record the suite again); add the sign-off
+     line under the design page's section "Built, 2027-01-01" and its row in "What the user decides" here (the user,
+     2027-01-01: "Okay I'll take all your recommendations", asked of the dated section, of five answers of `main`
+     that silently multiplied becoming refusals by name, and of ten new answers recorded as wrong in a list's order
+     on DuckDB); push; once CI is green, a look at the merge by a new reviewer; merge.
+   - **A fetch's serializer options** (`claude/serializer-options`, no pull request yet): it builds under Bazel. To
+     land it: merge `main`; record the suite again; take `scripts/corpus/parity/pure-rows.tsv`'s rows and
+     `model-to-model/legend-engine-tests.tsv` from a run of `//spec:model_to_model_verdicts` (95 of 231 are expected
+     to pass); open the pull request, saying that one expectation of a test is corrected (`ListOfOneValueTest`: a
+     single object that is not there is written `null` when only empty lists are left out, legend-engine's own
+     answer, which the user accepted on 2027-01-01); CI; one review; merge.
+   - **Then the first new piece: `toOne()` of an object a record holds, looked at closely** (the user, 2027-01-01).
+     It has no raise of its own in lite, which is why the JSON column pieces needed a guard and failed three looks:
+     `FOLLOW-UPS.md`, "`toOne()` of an object a record holds has no raise of its own", says what is known (Pure
+     raises in Java; legend-engine's SQL writes nothing for it; lite raises only where the object is read), what is
+     recorded as wrong, and what to look at. It is a new mechanism: homework and a design page first, the user's
+     sign-off, then the build, which deletes the guard (`CorrelatedSubselects`: `asksItsRowsFirst`, `declaredOne`).
+   - **Three pieces wait for the user's word on a design** and are not to be grown before it: a rule over a property
+     the mapping leaves out (pull request #790, with its register row `checked-rule-over-an-unfetched-property`), one
+     object for each item of a list (pull request #791), and lists over tables (the page "a list of nothing", on the
+     branch `claude/lists-over-tables-design` with its trial).
+   - A pull request of this program that is green, reviewed and holds no decision of the user's is merged without
+     asking (the user, 2027-01-01).
 3. **Then the pieces of "The order", one at a time,** each from the latest `main` and each a small pull request (the user,
    2026-12-30: the big pieces first, no edge cases before them). Before any code, ask `main` around the piece; where a
    step's numbers come from an old trial (steps 4 and 5: 560 commits behind `main`), make a fresh trial first. Before its
@@ -107,14 +138,14 @@ steps keep their numbers, which other pages cite; this is the order they are don
 | | Step | Why here |
 |---|---|---|
 | 1 | **2b.** Nested JSON | landed 2026-12-30 (#727) |
-| 2 | **2c, 2d.** JSON columns: under a mapping in Pure, and in a table's own mapping | landed 2026-12-30 (#760, #765). "people really want to be able to read json columns , this was just not very well supported in legend until recently but it is a big big feature ask" |
+| 2 | **2c, 2d.** JSON columns: under a mapping in Pure, and in a table's own mapping | landed 2026-12-30 (#760, #765) and 2027-01-01 (#789: 107 of legend-engine's 156 JSON column tests). "people really want to be able to read json columns , this was just not very well supported in legend until recently but it is a big big feature ask" |
 | 3 | **3.** A checked fetch says where each object came from | landed 2026-12-30 (#766); the source's own rules wait for rows 4 and 7 |
 | 4 | `&&` and `||` read as a value work out only what Pure reads | landed 2026-12-30 (#769). A bug in today's product, in any query: the usual guarded rule raised |
-| 5 | **8.** What only Pure's mappings do, `^Class` first | `^Class` built 2026-12-30 (#777): its first part; what is left of it is in `FOLLOW-UPS.md`. "the big chunky important use cases are still in Pure and cannot move to engine bc it doesn't support ^Class and possibly other things but I know new ^Class was a big part of not being able to migrate" |
-| 6 | **5.** Subtypes | Two pieces built 2026-12-30: a JSON record says its class, and its checked fetch (11 of legend-engine's model to model tests). Left: 15 of those tests, and about 40 of its JSON column tests |
+| 5 | **8.** What only Pure's mappings do, `^Class` first | `^Class` landed 2027-01-01 (#777): its first part; its second (#802) waits only to land; what is left of it is in `FOLLOW-UPS.md`. "the big chunky important use cases are still in Pure and cannot move to engine bc it doesn't support ^Class and possibly other things but I know new ^Class was a big part of not being able to migrate" |
+| 6 | **5.** Subtypes | Two pieces landed 2027-01-01 (#780): a JSON record says its class, and its checked fetch (11 of legend-engine's model to model tests); an object a JSON column holds says its class too (#789). Left: 15 of those tests, and about 40 of its JSON column tests |
 | 7 | A rule that raises is written as a defect, not a failed fetch; then the source's own rules are worked out | legend-engine's way; six of its tests wait |
 | 8 | **4.** The other ways to fill an object: a merge, several lines, one object for each item of a list | a fresh trial first |
-| 9 | **6.** The small gaps, then **7.** the edge cases | "then when we have the big pieces that users actually care about we can go for crazy edge cases" |
+| 9 | **6.** The small gaps (begun 2027-01-01: #801, and the serializer's options), then **7.** the edge cases | "then when we have the big pieces that users actually care about we can go for crazy edge cases" |
 | later | A mapping written in the query | "Map written in query is very cool but it can come later once we have engine and pure functionality actually working for big pieces" |
 | last | Typed values in place of JSON text, DuckDB first | "Yes goal 3 can be last starting with duck" |
 | not planned | `internalize` and `externalize`; old-style mapping tests | "I'm honestly not sure about internal/external and old style mappings" |
@@ -153,12 +184,13 @@ nearly all.
 | **Step 8, `^Class`: built on `claude/sleepy-cray-7wgmr2`, measured 2026-12-30** | **88** (87 on `main` that day) | **88** (87) | 81: the one recorded answer that turned | not measured again | **76** |
 | **Step 5's first piece, a JSON record's class: built on `claude/optimistic-clarke-4jpkaz`, measured 2026-12-30** | not measured again | not measured again | not measured again | not measured again | **85** |
 | **Step 5's second piece, its checked fetch: built on the same branch, measured 2026-12-30** | not measured again | not measured again | not measured again | not measured again | **87** |
+| **`main` on 2027-01-01, with #777, #780, #801 and #789** | not measured again | not measured again | not measured again | not measured again | **91** |
 
 What each later step adds, in the order they are done:
 
 | Step | Legend-engine's own model to model tests (of 231) | And |
 |---|---|---|
-| 2d | | its JSON column tests: 33 of 156 before it, 58 with its first piece built and the tests' data read (2026-12-29, on `main`), **67 with its second** (rows of a relation function, 2026-12-30), 85 if all of the step's own answer (`model-to-model/step-2d/PLAN.md`) |
+| 2d | | its JSON column tests: 33 of 156 before it, 58 with its first piece built and the tests' data read (2026-12-29, on `main`), **67 with its second** (rows of a relation function, 2026-12-30), **107 with its third and fourth** (an object's class, an item by its place, `typeName()`, a join through a list: #789, 2027-01-01), 85 if all of the step's own answer (`model-to-model/step-2d/PLAN.md`) |
 | 8 | **1, measured 2026-12-30** (2 were planned): its own test of an `if` that makes an object on both sides | the features' questions about an object made in a line: 2, both right now |
 | 3 | **31, measured 2026-12-30** (36 were planned); 5 more when the source's own rules are worked out | |
 | 5 | **9 with its first piece and 2 with its second, measured 2026-12-30** (about 12 were planned for the whole step); 4 more answer as legend-engine's runner does and cannot be judged, their expected answer being no JSON | 40 of its JSON column tests wait for it (counted 2026-12-30: `match` 14, `typeName` 12, a subclass's property 14); none moved with the first piece (67 of 156) |
@@ -531,6 +563,10 @@ What the rewrite cannot say yet falls to the old composition: `SourceQueries.Not
 | Dec 29 | The answers of step 2d and of the first-of-a-list fix that moved from a refusal to an answer | "moving to correctly answered always good" |
 | Dec 30 | What lite writes as CSV doubles a backslash in a quoted cell (register S191); two shapes of the first of a list are refused by name | "sure backslash rule and first fine" |
 | Dec 30 | The big pieces on `main` before any edge case, and no edge-case questions meanwhile | "can you please focus like I asked on the big ticket items so we can get the basics working?" |
+| Jan 1 | The subtypes piece lands, and its two register rows keep lite's answer: a JSON record's `"@type"` is read only where its class is asked (`json-record-class-read-where-asked`), and a checked fetch's source shows every value read of a record (`checked-source-of-nested-classes`) | "Yes merge 780 and 801" |
+| Jan 1 | A pull request of this program that is green, reviewed and holds no decision is merged without asking | "Yes merge if green, reviewed, and no decisions going forward" |
+| Jan 1 | The JSON column pieces (#789) land after a third failed look, with five new answers recorded as wrong (the class's name through a `map` of an object that `toOne()` holds and that is not there) and their guard kept as temporary; `toOne()`'s own raise is the next piece, looked at closely (`FOLLOW-UPS.md`) | "Let's land this and add for the next session to look closely and carefully" |
+| Jan 1 | A join through a list that a JSON column holds: the design (`docs/designs/2026-12-31-a-join-through-a-list.md`); `typeName()` of an object a JSON column holds names the class it is read as, in every edition (register `json-column-type-name`); the two answers of `main` where an arm of `match` that needs two values took one move to Pure's | "Okay I'll take all your recommendations" |
 
 **Asked and not ruled:** #727's list of one, cut or keep (2026-12-29). It landed kept ("A list of one, and a document that
 does not fit").
@@ -592,3 +628,8 @@ is planned; and a mapping's old-style tests (`MappingTests [...]`), which lite r
 | Step 2d's second piece | a JSON column of rows that a relation function makes, and of a table with no key | #765 |
 | Step 3 | a checked fetch says where each object came from; the source's own rules are not worked out yet | #766 |
 | `&&` and `||` | read as a value, each side is worked out only where Pure reads it | #769 |
+| The use-case suite | the queries a user would write and every query a review has asked, with lite's answer to each, run on every pull request | #796 |
+| Step 8's first part | `^Class`: an object made in a line of a mapping written in Pure | #777 |
+| Step 5's first two pieces | a JSON record says its class; a checked fetch of such a record | #780 |
+| Step 6's first batch | functions in a mapping's line | #801 |
+| Step 2d's third and fourth pieces | the class of an object a JSON column holds, one item of a held list by its place, `typeName()`, a join through a list | #789 |
