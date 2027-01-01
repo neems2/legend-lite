@@ -4,7 +4,7 @@
 // context ("In this tab": environments.pure) and of the desk's deployment in the tab. DataCube's grids on either follow
 // it, each its own reader. Fetched and begun when a grid first reads its rows (live-desk.ts).
 
-import type { LiveStarted } from '../../src/live-in-tab.ts';
+import { plannersOf, type LiveStarted } from '../../src/live-in-tab.ts';
 import type { InTab } from '../live-desk.ts';
 import { DESK_IN_TAB, IN_TAB } from '../deephaven/market/model.ts';
 import { openLiveMarket } from './live-market.ts';
@@ -25,9 +25,10 @@ export async function startMarket({ model, planner: page, duck }: InTab): Promis
     connect: () => duck.connect({ whole: true }), planner, model,
     settings: { morningPrints: Number(tape), ...(names === null ? {} : { names: Number(names) }), ...(address.get('market-feed') === 'off' ? { feed: 'off' } : {}) },
   });
-  addEventListener('pagehide', () => { market.close().catch(() => { /* the page is gone */ }); });
+  // a page the browser keeps (`persisted`: Safari's, left and come back to) runs on where it stopped, so its market stays open
+  addEventListener('pagehide', (e) => { if (!e.persisted) market.close().catch(() => { /* the page is gone */ }); });
   // For the browser harness ONLY (demo/verify-live-desk.mjs): the market's counts -- the world's rows written and
   // the engine's emits -- which no page shows. Not product code.
   Object.assign(window, { __market: { counts: () => ({ world: market.world.counts, live: market.live.counts }) } });
-  return { planner: (on) => (on === DESK_IN_TAB ? onDeployment : planner), reader: () => market.live.reader() };
+  return { planner: plannersOf(page, model, (on) => (on === DESK_IN_TAB ? onDeployment : planner)), reader: () => market.live.reader() };
 }

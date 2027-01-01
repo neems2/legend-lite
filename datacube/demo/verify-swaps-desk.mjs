@@ -2,8 +2,8 @@
 // no config, no server behind it -- opened on the swaps desk (`#example=swaps-desk`, as Open…'s Examples open it), its
 // rates market simulated and its swaps priced in the tab's own DuckDB (swaps/live-swaps.ts): its eight tabs, on each every
 // grid's rows and every chart drawn, and the tab moving with the market (desk-tabs.mjs). Then the trading desk opened in
-// the same tab, and the swaps desk again: two desks with tables of the same names, each reading its own. A small book, 100
-// swaps, keeps it short. A screenshot of each tab is the test's output.
+// the same tab, and the swaps desk again: two desks with tables of the same names, each reading its own, and each moving
+// once the page is left and come back to. A small book, 100 swaps, keeps it short. A screenshot of each tab is the test's output.
 //
 //   bazel run //datacube:verify_swaps_desk
 
@@ -60,15 +60,18 @@ try {
     await page.screenshot({ path: outPath(`desk/then-${example}.png`) });
     const wrong = tiles.filter((t) => t.errors.length > 0 || (t.kind === 'grid' ? t.rows === 0 : !t.drawn));
     if (wrong.length > 0) fail(`${example}, opened after the other: ${wrong.map((t) => `${t.id}: ${t.errors.join(' / ') || 'empty'}`).join('; ').slice(0, 600)}`);
-    const before = new Map(tiles.map((t) => [t.id, t.shows]));
+    // left and come back to, as Safari keeps a page: told it is hidden and kept. What was under way then lands before the look
+    await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+    await page.waitForTimeout(6000);
+    const before = new Map((await shownTiles(page)).map((t) => [t.id, t.shows]));
     const end = Date.now() + 30_000;
     let changed = [];
     while (changed.length === 0 && Date.now() < end) {
       await page.waitForTimeout(1000);
       changed = (await shownTiles(page)).filter((t) => before.has(t.id) && before.get(t.id) !== t.shows);
     }
-    if (changed.length > 0) ok(`${example}, opened after the other: ${tiles.length} tiles filled, and moving`);
-    else fail(`${example}, opened after the other, does not move`);
+    if (changed.length > 0) ok(`${example}, opened after the other: ${tiles.length} tiles filled, and moving, the page left and come back to`);
+    else fail(`${example}, opened after the other, does not move once the page is left and come back to`);
   }
   await priced();
 

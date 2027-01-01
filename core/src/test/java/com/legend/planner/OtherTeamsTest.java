@@ -183,6 +183,12 @@ class OtherTeamsTest {
             }
             assertTrue(Compiler.compileAllBodies(ctx).toString().contains(each[1] + " of another team's"), each[0]);
         }
+        // its product is what a text may name, one that a data space publishes
+        String read = "select SYMBOL as SYM, 1 as MOST from p('desk::Book.positions')";
+        assertTrue(Compiler.compileAllBodies(beside(RISKS.replace(limits, "#SQL{ " + read + " }#"), whole)).isEmpty());
+        ModelContext unseen = beside(RISKS.replace(limits, "#SQL{ " + read.replace("Book.positions", "Unseen.trades") + " }#"), whole);
+        assertTrue(Compiler.compileAllBodies(unseen).toString().contains(" reads the data product desk::Unseen of another team's,"
+                + " which none of its data spaces publishes: ask its owner for a data space"), Compiler.compileAllBodies(unseen).toString());
         // the other team's own text is its to write
         assertTrue(sql(beside(RISKS, whole), "|desk::busy()", "desk::On").contains("FROM TRADE"));
     }

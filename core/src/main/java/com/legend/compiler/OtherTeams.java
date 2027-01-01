@@ -45,29 +45,44 @@ import java.util.Set;
 public final class OtherTeams {
 
     /** Of a model that depends on none. */
-    public static final OtherTeams NONE = new OtherTeams(Map.of(), Set.of());
+    public static final OtherTeams NONE = new OtherTeams(Map.of(), Set.of(), Set.of());
 
     private final Map<String, PackageableElement> theirs;
     /** The query texts of other languages that they wrote, each by its identity: this team may write the same. */
     private final Set<SqlIsland> texts;
+    /** Those that the project's own elements hold: what it builds, held as its elements are. */
+    private final Set<SqlIsland> built;
 
-    private OtherTeams(Map<String, PackageableElement> theirs, Set<SqlIsland> texts) {
+    private OtherTeams(Map<String, PackageableElement> theirs, Set<SqlIsland> texts, Set<SqlIsland> built) {
         this.theirs = theirs;
         this.texts = texts;
+        this.built = built;
     }
 
-    /** {@code theirs}: the elements of the models a project depends on, resolved. */
-    public static OtherTeams of(Collection<PackageableElement> theirs) {
+    /** {@code theirs}: the elements of the models a project depends on; {@code own}: the project's; all resolved. Refuses the
+     *  first of {@code own} that names what another team does not give. */
+    public static OtherTeams of(Collection<PackageableElement> theirs, Collection<PackageableElement> own) {
         Map<String, PackageableElement> byName = new HashMap<>();
-        Set<SqlIsland> texts = Collections.newSetFromMap(new IdentityHashMap<>());
         for (PackageableElement el : theirs) {
-            texts.addAll(NameResolver.islands(el));
             byName.put(el.qualifiedName(), el);
             if (el instanceof Function f) {
                 byName.put(SignatureMangle.mangle(f), el);
             }
         }
-        return new OtherTeams(byName, texts);
+        OtherTeams held = new OtherTeams(byName, texts(theirs), texts(own));
+        for (PackageableElement el : own) {
+            String why = held.refused(el);
+            if (why != null) {
+                throw refusal(why, el.qualifiedName());
+            }
+        }
+        return held;
+    }
+
+    private static Set<SqlIsland> texts(Collection<PackageableElement> of) {
+        Set<SqlIsland> texts = Collections.newSetFromMap(new IdentityHashMap<>());
+        of.forEach(el -> texts.addAll(NameResolver.islands(el)));
+        return texts;
     }
 
     /** Whether {@code name}, an element's path or a function's signature, is another team's. */
@@ -86,16 +101,6 @@ public final class OtherTeams {
                 throw refusal(el.qualifiedName() + " is in " + held.elementSources().get(key) + " and in " + dependency
                         .elementSources().get(key) + ", which the project depends on: it is one team's, so keep it in one (a team"
                         + " publishes several data spaces in one file)", el.qualifiedName());
-            }
-        }
-    }
-
-    /** Refuses the first of {@code own}, the project's elements, resolved, that names what another team does not give. */
-    public void check(Collection<PackageableElement> own) {
-        for (PackageableElement el : own) {
-            String why = refused(el);
-            if (why != null) {
-                throw refusal(why, el.qualifiedName());
             }
         }
     }
@@ -121,21 +126,24 @@ public final class OtherTeams {
     /** Refuses {@code query}, resolved, where it names what is another team's own. The place it runs on is its asker's to
      *  pick, and so is a data product that they have a right on. */
     public void refuse(ValueSpecification query) {
-        refuse(query, "the query");
+        refuse(query, "the query", false);
     }
 
     /** {@link #refuse(ValueSpecification)} of {@code meant}, what {@code text}, written {@code at} its place, means, names
-     *  resolved: the text itself tells no name. What another team wrote is theirs to say. */
+     *  resolved: the text itself tells no name. What another team wrote is theirs to say; a text of the project's own
+     *  elements builds on what it reads, so a data product that no data space publishes is refused there as in the
+     *  element. */
     public void refuse(SqlIsland text, ValueSpecification meant, String at) {
         if (!texts.contains(text)) {
-            refuse(meant, text.opening() + "...}# at " + at);
+            refuse(meant, text.opening() + "...}# at " + at, built.contains(text));
         }
     }
 
-    private void refuse(ValueSpecification asked, String what) {
+    private void refuse(ValueSpecification asked, String what, boolean builds) {
         for (String name : theirs.isEmpty() ? List.<String>of() : List.copyOf(NameResolver.named(asked))) {
             PackageableElement its = theirs.get(name);
-            String why = its == null || isAPlace(its) || its instanceof DataProductDefinition ? null : whyNot(its);
+            String why = its == null || isAPlace(its) || !builds && its instanceof DataProductDefinition ? null
+                    : whyNot(its);
             if (why != null) {
                 throw new MappingResolutionException(what + " " + why, name);
             }

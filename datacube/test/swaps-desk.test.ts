@@ -286,7 +286,7 @@ describe('the swaps desk in the tab', () => {
   });
 
   it('offers its classes to a grid of a person\'s own, through its data space', async () => {
-    const models = modelShelf(await planner.modelElements(model), (...of) => planner.mapped(model, ...of));
+    const models = await modelShelf(await planner.modelElements(model), { mapped: (...of) => planner.mapped(model, ...of), places: (...of) => planner.places(model, ...of) });
     const at = models.places.find((p) => p.title === 'Swaps desk: In this tab (DuckDB)');
     const classes = models.at(at!.id).map((o) => `${o.of}::${o.name}`);
     for (const name of ['swaps::Swap', 'swaps::SwapValue', 'swaps::SwapDelta', 'swaps::BookStress', 'swaps::BookDelta', 'curves::CurvePoint', 'counterparty::Counterparty', 'positions::Book']) {

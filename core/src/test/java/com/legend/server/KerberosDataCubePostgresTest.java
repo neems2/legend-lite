@@ -44,6 +44,8 @@ class KerberosDataCubePostgresTest {
             ###Pure
             Profile lake::landing { tags: [keepAtLeast]; }
             Class desk::Trade { id: Integer[1]; owner: String[1]; region: String[1]; qty: Integer[1]; }
+            Class desk::Fill { id: String[1]; owner: String[1]; qty: Integer[1]; }
+            function desk::fillRows(): meta::pure::metamodel::relation::Relation<Any>[1] { #P{desk::Desk.fills}# }
 
             ###Relational
             Database desk::DB ( Table trades (id INTEGER PRIMARY KEY, owner VARCHAR(20), region VARCHAR(20), qty INTEGER) )
@@ -52,6 +54,7 @@ class KerberosDataCubePostgresTest {
             Mapping desk::Mapping
             ( *desk::Trade: Relational { ~mainTable [desk::DB] trades
                 id: [desk::DB] trades.id, owner: [desk::DB] trades.owner, region: [desk::DB] trades.region, qty: [desk::DB] trades.qty } )
+            Mapping desk::Fills ( *desk::Fill: Relation { ~func desk::fillRows():Relation<Any>[1] id: ID, owner: OWNER, qty: QTY } )
 
             ###Lakehouse
             Ingest desk::Feed Delta<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned
@@ -68,7 +71,8 @@ class KerberosDataCubePostgresTest {
             { title: 'Desk' accessPoints: [ tables ('Its tables') [
                 mine ('Its reader\\'s own'): LH(|#I{desk::Feed.FILL}#->latest()->filter(f|$f.OWNER == currentUserId())),
                 fills ('Every fill'): LH(|#I{desk::Feed.FILL}#->latest()),
-                above ('The fills above a quantity'): LH(beyond: Integer[1]|#I{desk::Feed.FILL}#->latest()->filter(f|$f.QTY > $beyond)) ] ] }
+                above ('The fills above a quantity'): LH(beyond: Integer[1]|#I{desk::Feed.FILL}#->latest()->filter(f|$f.QTY > $beyond)) ],
+              model ('Its classes') Model { mapping: desk::Fills; } [ ] ] }
 
             DataProduct desk::StockDesk
             { title: 'Stock' accessPoints: [ tables ('Its tables') [ now ('The stock'): LH(|#I{desk::Stock.STOCK}#->latest()) ] ] }
@@ -85,6 +89,9 @@ class KerberosDataCubePostgresTest {
             DataSpace desk::Space
             { executionContexts: [ { name: 'pg'; title: 'Trades'; mapping: desk::Mapping; defaultRuntime: desk::RT; } ];
               defaultExecutionContext: 'pg'; title: 'The desk'; }
+            DataSpace desk::Shared
+            { executionContexts: [ { name: 'product'; title: 'Fills'; mappingProvider: desk::Desk.model; } ];
+              defaultExecutionContext: 'product'; title: 'What the desk shares'; }
             """;
 
     /** What a person does in the page, and what the page then holds. */
@@ -382,6 +389,27 @@ class KerberosDataCubePostgresTest {
                     List.of("5")));
             String said = does(theirs, "open", "tables", DEPLOYMENT, "desk::Feed::FILL", shown);
             assertTrue(said.startsWith("refused: ") && said.contains("permission denied for table fill"), said);
+        }
+        assertEquals(0, realm.sessions());
+    }
+
+    /** A data space that names the product and no runtime: its class is read where the product is deployed, as whoever asks. */
+    @Test
+    void aDataSpaceThatNamesTheProductAndNoRuntimeIsOpenedWhereTheProductIsDeployed() throws Exception {
+        String shared = "What the desk shares: Fills (Postgres, through lite's server)";
+        try (Firefox theirs = browser("carol", true)) {
+            opened(theirs, "");
+            assertEquals("[\"a1 10\",\"a2 20\",\"b1 5\"]", does(theirs, "open", "models", shared, "desk::Fill", List.of("id", "qty")));
+            assertEquals(List.of("30", "5"), rows(does(theirs, "edit", Map.of("kind", "group", "rows", List.of("owner")),
+                    List.of("qty"))).stream().map(n -> ((Json.Str) n).value()).sorted().toList());
+            String bar = does(theirs, "bar");
+            assertTrue(bar.startsWith("[\"Postgres, through lite's server at localhost:"), bar);
+        }
+        // who was given another access point of it, and not the one that the class reads, is told so
+        try (Firefox his = browser("bob", true)) {
+            opened(his, "");
+            String said = does(his, "open", "models", shared, "desk::Fill", List.of("id"));
+            assertTrue(said.startsWith("refused: ") && said.contains("this account may not read desk::Desk.fills"), said);
         }
         assertEquals(0, realm.sessions());
     }

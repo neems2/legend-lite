@@ -716,6 +716,12 @@ export class LitePlanner implements Planner, TableModels, ModelWriter {
     return (JSON.parse(decode(await this.deephaven('mapped', { model, mapping, runtime, lambda: toJson(objects) }), model)) as { properties: string[] }).properties;
   }
 
+  /** The deployments `query`, which says no place, may be run on through `mapping`: those of the data products it reads. */
+  async places(model: string, mapping: string, query: Lambda): Promise<readonly string[]> {
+    const through = { ...query, body: [...query.body.slice(0, -1), fn('withMapping', query.body.at(-1)!, element(mapping))] };
+    return (JSON.parse(decode(await this.deephaven('places', { model, lambda: toJson(through) }), model)) as { on: string[] }).on;
+  }
+
   /** Where this planner's queries are planned from: its model, and the runtime they run on. */
   source(): GridSource {
     return { model: this.#options.model, runtime: this.#options.runtime };

@@ -10,6 +10,7 @@ import { engineOf, runtimeConnections, runtimesOf } from '../src/runtime-connect
 import type { HistoryDoor } from '../../engine-client/src/doors/history.ts';
 import type { Roads } from '../src/app/services.ts';
 import { roadTo, whereRuns } from '../src/roads.ts';
+import { plannersOf } from '../src/live-in-tab.ts';
 import { RuntimeEngines } from '../src/runtime-engines.ts';
 
 const connection = (name: string, value: unknown): unknown => ({ _type: 'connection', package: 'p', name, connectionValue: value });
@@ -154,6 +155,25 @@ describe('what a deployment runs on', () => {
     assert.equal(engines.rows('model', 'p::Project'), undefined, 'a runtime no source serves: the page plans and runs it');
     assert.throws(() => engines.rows('model', 'p::Alone'), /^Error: the deployment p::Alone lands its tables in this tab, and nothing here loads them$/);
     assert.throws(() => engines.rows('model', 'p::Nope'), /declares no runtime or deployment p::Nope/);
+  });
+
+  it('in the tab, a query whose context names a mapping is planned through it, on a runtime and on a deployment alike', async () => {
+    const asked: string[] = [];
+    const planner = (said: string) => ({ plan: (): Promise<never> => { asked.push(said); return Promise.reject(new Error('planned so far')); } }) as never;
+    const source = { on: ['p::InTab', 'p::Loaded'], start: () => Promise.resolve({
+      model: 'model', reader: () => Promise.reject(new Error('no reader here')),
+      planner: plannersOf({ withModel: (_model, on, how) => planner(`${on} through ${how?.mapping}`) }, 'model', (on) => planner(`${on} alone`)),
+    }) };
+    const engines = await new RuntimeEngines({
+      module: undefined as never, vault: {}, served: new Map(source.on.map((on) => [on, source])),
+      deephaven: () => Promise.reject(new Error('no server here')), histories: () => Promise.reject(new Error('no history here')),
+      roads: road({}), warehouse: noWarehouse,
+    }).read([connection('Duck', relational('DuckDB', { _type: 'duckDB' })), runtime('InTab', [['s::DB', 'p::Duck']]), deployment('Loaded', 'p::Duck')]);
+    const query = { _type: 'lambda', parameters: [], body: [] } as never;
+    for (const [on, how] of [['p::Loaded', { mapping: 'm::Of' }], ['p::InTab', { mapping: 'm::Of' }], ['p::Loaded', undefined], ['p::Loaded', { mapping: 'm::Of' }]] as const) {
+      await assert.rejects(engines.rows('model', on, how)!.runner!.compile(query, undefined as never), /planned so far/);
+    }
+    assert.deepEqual(asked, ['p::Loaded through m::Of', 'p::InTab through m::Of', 'p::Loaded alone', 'p::Loaded through m::Of']);
   });
 });
 

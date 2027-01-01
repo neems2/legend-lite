@@ -842,6 +842,7 @@ legend_java_library(
             "src/test/java/com/legend/server/KerberosDeploymentPostgresTest.java",
             "src/test/java/com/legend/server/KerberosPostgresTest.java",
             "src/test/java/com/legend/server/KerberosPythonPostgresTest.java",
+            "src/test/java/com/legend/server/KerberosTeamsPostgresTest.java",
             "src/test/java/com/legend/server/KerberosRestrictedPostgresTest.java",
             # and a page signed in to Snowflake by such a ticket :snowflake_exchange_test's
             "src/test/java/com/legend/server/SnowflakeExchangeLiveTest.java",
@@ -2220,6 +2221,7 @@ legend_java_library(
     nullaway = False,
     srcs = [
         "src/test/java/com/legend/server/KerberosPythonPostgresTest.java",
+        "src/test/java/com/legend/server/KerberosTeamsPostgresTest.java",
         "src/test/java/com/legend/server/Served.java",
     ],
     runtime_deps = [":drivers"],

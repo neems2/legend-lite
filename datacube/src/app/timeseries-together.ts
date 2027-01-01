@@ -64,7 +64,9 @@ export function projectTogether(grids: readonly string[], o: {
     if (p?.engine === undefined || p.planner === undefined || p.runner !== undefined) return undefined;
     const s = p.cubeSource;
     if (s?._type === 'savedQuery') {
-      contexts.add(JSON.stringify([s.query.groupId, s.query.artifactId, s.query.versionId, s.deployment ?? s.query.executionContext]));
+      const { groupId, artifactId, versionId, executionContext } = s.query;
+      const through = executionContext?._type === 'dataSpaceExecutionContext' || s.deployment === undefined ? executionContext : undefined;
+      contexts.add(JSON.stringify([groupId, artifactId, versionId, s.deployment, through]));
     } else if (s?._type === 'class') {
       contexts.add(JSON.stringify([s.project, s.workspace, s.revision, s.mapping, s.runtime]));
     } else {
