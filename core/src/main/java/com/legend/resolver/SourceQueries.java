@@ -10,7 +10,9 @@ import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Multiplicity;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedAggCol;
+import com.legend.compiler.spec.typed.TypedCBoolean;
 import com.legend.compiler.spec.typed.TypedCollection;
+import com.legend.compiler.spec.typed.TypedCopyInstance;
 import com.legend.compiler.spec.typed.TypedDistinct;
 import com.legend.compiler.spec.typed.TypedDrop;
 import com.legend.compiler.spec.typed.TypedFilter;
@@ -44,6 +46,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -351,7 +354,7 @@ final class SourceQueries {
     @com.legend.base.Nullable TypedSpec mapped(Mapped m, String property) {
         ClassSources.PureSet set = m.set();
         TypedSpec e = set.ctor().properties().get(property);
-        String out = e == null ? null : sources.leftOut(set, m.rows(), e, context);
+        String out = e == null || madeIn(m.base()) != null ? null : sources.leftOut(set, m.rows(), e, context);
         if (out == null) {
             return e;
         }
@@ -786,6 +789,21 @@ final class SourceQueries {
 
     // ---- what is read ------------------------------------------------------
 
+    /** Whether the rows of the objects that {@code v} is one of have {@code property} under its own name: not where the
+     *  objects are read as a class under their rows' own, and that class adds it. */
+    boolean rowsName(TypedVariable v, String property) {
+        for (TypedSpec from = ones.get(v); from != null && !Questions.isRead(from); from = Questions.stepFrom(from)) {
+            TypedSpec read = Questions.stepFrom(from);
+            if (read != null && Type.asClassType(read.info().type()) instanceof Type.ClassType rows
+                    && Type.asClassType(from.info().type()) instanceof Type.ClassType as && !as.equals(rows)
+                    && sources.ctx().isSubtype(as.fqn(), rows.fqn())
+                    && sources.ctx().findProperty(rows.fqn(), property).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Says that {@code v} stands for one of {@code objects}. */
     void isOneOf(TypedVariable v, TypedSpec objects) {
         ones.put(v, objects);
@@ -1010,7 +1028,96 @@ final class SourceQueries {
         return mapping != null && sources.pureSet(mapping, extent.classFqn(), extent.setId()) != null;
     }
 
+    /** Objects a line makes in place, each a new one or a copy: {@code made}, one of each of {@code objects}, which
+     *  it calls {@code x}; one of the line's own object where {@code objects} is null. {@code where}: the condition one
+     *  is made under; null for always. */
+    record Made(@com.legend.base.Nullable TypedSpec objects, @com.legend.base.Nullable String x,
+            @com.legend.base.Nullable TypedSpec where, TypedSpec made) {}
+
+    /** {@code n}, what a line gives, as the objects it makes in place; null where it makes none, or in a way that is
+     *  not read yet. */
+    static @com.legend.base.Nullable Made madeIn(TypedSpec n) {
+        TypedSpec of = Pipelines.unwrapToOne(n);
+        if (of instanceof TypedNewInstanceCast c) {
+            of = Pipelines.unwrapToOne(c.source());
+        }
+        if (of instanceof TypedNewInstance || of instanceof TypedCopyInstance) {
+            return new Made(null, null, null, of);
+        }
+        if (of instanceof TypedIf i && i.elseBranch().isPresent()) {
+            List<TypedSpec> sides = branches(i);
+            if (madeIn(sides.get(0)) instanceof Made then && madeIn(sides.get(1)) instanceof Made other
+                    && either(i.condition(), then, other) instanceof TypedSpec one) {
+                return new Made(null, null, null, one);
+            }
+            for (int made = 0; made < 2; made++) {
+                Made one = madeIn(sides.get(made));
+                if (one != null && one.objects() == null && one.where() == null && empty(sides.get(1 - made))) {
+                    return new Made(null, null, made == 0 ? i.condition() : otherwise(i.condition()), one.made());
+                }
+            }
+            return null;
+        }
+        if (of instanceof TypedMap each && each.mapper().parameters().size() == 1 && each.mapper().body().size() == 1) {
+            Made one = madeIn(each.mapper().body().get(0));
+            return one == null || one.objects() != null ? null
+                    : new Made(each.source(), each.mapper().parameters().get(0), one.where(), one.made());
+        }
+        return null;
+    }
+
+    /** The one object that is {@code then} where {@code condition} holds and {@code other} where not: each value it is
+     *  given is the one or the other's; null where they are not two new objects of one class, each always made. */
+    private static @com.legend.base.Nullable TypedSpec either(TypedSpec condition, Made then, Made other) {
+        if (then.objects() != null || then.where() != null || other.objects() != null || other.where() != null
+                || !(then.made() instanceof TypedNewInstance a) || !(other.made() instanceof TypedNewInstance b)
+                || !a.classFqn().equals(b.classFqn())) {
+            return null;
+        }
+        Map<String, TypedSpec> given = new java.util.LinkedHashMap<>();
+        Set<String> names = new java.util.LinkedHashSet<>(a.properties().keySet());
+        names.addAll(b.properties().keySet());
+        for (String name : names) {
+            TypedSpec of = a.properties().get(name);
+            TypedSpec or = b.properties().get(name);
+            TypedSpec typed = java.util.Objects.requireNonNull(of != null && !empty(of) || or == null ? of : or);
+            ExprType info = new ExprType(typed.info().type(), of != null && or != null && toOne(of) && toOne(or)
+                    && !empty(of) && !empty(or) ? typed.info().multiplicity() : some(typed).multiplicity());
+            given.put(name, new TypedIf(condition, of != null ? of : nothing(info.type()).n(),
+                    Optional.of(or != null ? or : nothing(info.type()).n()), info));
+        }
+        return a.withProperties(given);
+    }
+
+    /** Whether {@code n} makes an object in place, anywhere in it. */
+    static boolean makes(TypedSpec n) {
+        return n instanceof TypedNewInstance || n instanceof TypedCopyInstance
+                || n.children().stream().anyMatch(SourceQueries::makes);
+    }
+
+    private static TypedSpec otherwise(TypedSpec condition) {
+        ExprType flag = ExprType.one(Type.Primitive.BOOLEAN);
+        return new TypedIf(condition, new TypedCBoolean(false, flag), Optional.of(new TypedCBoolean(true, flag)), flag);
+    }
+
+    /** What the property {@code pa} reads of {@code made}, an object made in place: what it was given, and of a copy
+     *  with none of its own what its original has. */
+    Val madeWith(Plain made, TypedPropertyAccess pa) {
+        if (Pipelines.unwrapToOne(made.n()) instanceof TypedNewInstanceCast c) {
+            return madeWith(made.seen(c.source()), pa);
+        }
+        if (Pipelines.unwrapToOne(made.n()) instanceof TypedCopyInstance copy) {
+            TypedSpec own = copy.overrides().get(pa.property());
+            return own != null ? new Plain(own) : read(made.seen(copy.source()), pa);
+        }
+        TypedSpec own = ((TypedNewInstance) Pipelines.unwrapToOne(made.n())).properties().get(pa.property());
+        return own == null ? nothing(pa.info().type()) : new Plain(own);
+    }
+
     private Val read(Val of, TypedPropertyAccess pa) {
+        if (of instanceof Plain p && madeIn(p.n()) instanceof Made each) {
+            return ofMade(each, made -> madeWith(p.seen(made), pa));
+        }
         if (of instanceof Mapped m && RowReads.heldAt(pa.property()) instanceof List<RowReads.Step> path) {
             if (path.isEmpty()) {
                 return m.seen(itself(m.base()));
@@ -1126,10 +1233,93 @@ final class SourceQueries {
     /** What the line {@code e} of their set gives of the objects {@code m}, a dated property's at {@code at}: read off
      *  them as they are where it is a path from its object, else worked out of each. */
     private Val read(Mapped m, TypedSpec e, List<TypedSpec> at) {
+        if (madeIn(m.base()) instanceof Made each) {
+            return ofMade(each, made -> line(e, m.seen(made), at));
+        }
         if (!(m.base() instanceof TypedVariable) && !path(e, m.set().srcVar())) {
             return each(m.base(), unused(), v -> line(e, m.seen(v), at));
         }
         return line(e, m, at);
+    }
+
+    /** What {@code value} gives of each object that {@code each} makes, and nothing where it makes none. */
+    private Val ofMade(Made each, Function<TypedSpec, Val> value) {
+        TypedSpec where = each.where();
+        if (each.objects() == null) {
+            Val one = value.apply(each.made());
+            return where == null ? one : over(one, n -> new TypedIf(where, n,
+                    Optional.of(nothing(n.info().type()).n()), some(n)));
+        }
+        String name = java.util.Objects.requireNonNull(each.x());
+        TypedVariable x = new TypedVariable(name, ExprType.one(each.objects().info().type()));
+        TypedSpec objects = where == null ? each.objects() : new TypedFilter(each.objects(),
+                over(x, where),
+                some(each.objects()), TypedFilter.Stamp.NONE);
+        // a function of plain values in one list is worked out on the list where it is: no row is an item
+        boolean onItsRows = !inOneList(each.objects());
+        if (onItsRows && where != null) {
+            ofItsItem(where, Set.of(name), false);
+        }
+        return each(objects, name, v -> {
+            Val of = value.apply(each.made());
+            if (onItsRows) {
+                ofItsItem(base(of), Set.of(name), false);
+            }
+            return of;
+        });
+    }
+
+    /** Whether {@code objects} are plain values in one list: one written or worked out in place, or one a JSON record
+     *  holds, read by a path into the record or as a property of the document's own row. */
+    private boolean inOneList(TypedSpec objects) {
+        if (Type.asClassType(objects.info().type()) instanceof Type.ClassType) {
+            return false;
+        }
+        if (!(ledFrom(objects) instanceof TypedVariable)) {
+            return true;
+        }
+        return objects instanceof TypedPropertyAccess read && (RowReads.heldAt(read.property()) != null
+                || read.source() instanceof TypedVariable row && rows.get(row) instanceof TypedGetAll record
+                        && JsonSourceFrame.mappingOf(record.setId()) != null);
+    }
+
+    /** Refuses {@code value}, one read of an object made for each item of a list, unless every list in it is its
+     *  item's own, or one written in place that a question is about: {@code items} names the item, and what the
+     *  functions around a part of {@code value} are of; {@code asked}, that {@code value} is the list of such a
+     *  question. Written on the item's rows, any other list would be read a row an item, or held whole in each row.
+     *  What else it holds is one value of the list's owner, or a question about a list of the owner's, which is
+     *  answered apart from the rows. */
+    private static void ofItsItem(TypedSpec value, Set<String> items, boolean asked) {
+        TypedSpec list = Questions.asks(value) ? Questions.listOf(value) : null;
+        if (list != null && ledFrom(list) instanceof TypedVariable owner && !items.contains(owner.name())) {
+            return;
+        }
+        if (value.info().multiplicity().isMany()) {
+            TypedSpec from = ledFrom(value);
+            if (!(from instanceof TypedVariable item ? items.contains(item.name())
+                    : asked && from instanceof TypedCollection)) {
+                throw new Cannot(CatalogFeature.M2M_TARGET_INSTANTIATION, "a value of an object made for each item"
+                        + " of a list that holds or reads a list other than the item's own, outside a question about"
+                        + " it (its size, a sum, whether one is there)");
+            }
+        }
+        if (value instanceof TypedLambda l && !l.parameters().isEmpty()) {
+            Set<String> inside = new java.util.LinkedHashSet<>(items);
+            inside.addAll(l.parameters());
+            l.body().forEach(b -> ofItsItem(b, inside, false));
+            return;
+        }
+        TypedSpec led = list != null ? list : asked ? Questions.stepFrom(value) : null;
+        value.children().forEach(c -> ofItsItem(c, items, c == led));
+    }
+
+    /** What the steps of {@code list} lead from. */
+    private static TypedSpec ledFrom(TypedSpec list) {
+        TypedSpec from = list;
+        while (Questions.stepFrom(from) instanceof TypedSpec before) {
+            from = before;
+        }
+        return from;
     }
 
     /** {@code e}, a line of the set of the object {@code m}, of it: objects it gives another set are seen through
@@ -1137,9 +1327,11 @@ final class SourceQueries {
     private Val line(TypedSpec e, Mapped m, List<TypedSpec> at) {
         ClassSources.PureSet set = m.set();
         Env env = Env.MAPPING.with(set.srcVar(), new Plain(m.base()));
-        if (!(Pipelines.unwrapToOne(e) instanceof TypedNewInstanceCast cast)
-                || cast.source() instanceof TypedNewInstance) {
+        if (!(Pipelines.unwrapToOne(e) instanceof TypedNewInstanceCast cast)) {
             return eval(e, env);
+        }
+        if (cast.source() instanceof TypedNewInstance made) {
+            return given(made.mapChildren(k -> plain(k, env)), null, cast, set.mappingFqn(), at);
         }
         Led led = inForce(plain(cast.source(), env), at, cast.classFqn());
         return given(led.objects(), behind(cast.source(), m), cast, set.mappingFqn(), led.at());
@@ -1194,8 +1386,19 @@ final class SourceQueries {
     private static final String OTHER_DATES = "a source that keeps other dates than its class";
 
     /** What holds the objects {@code m} are read from; null where that is not one set's, or a document's. */
-    private @com.legend.base.Nullable SourceRows rowsOf(Mapped m) {
-        return m.rows() != null ? m.rows() : sources.rowsOf(m.set(), context);
+    @com.legend.base.Nullable SourceRows rowsOf(Mapped m) {
+        return m.rows() != null ? m.rows() : madeIn(m.base()) != null ? null : sources.rowsOf(m.set(), context);
+    }
+
+    /** What holds the objects that {@code m}'s set makes; null where what holds those it makes them of is not told. */
+    @com.legend.base.Nullable SourceRows madeBy(Mapped m) {
+        SourceRows from = rowsOf(m);
+        return from == null ? null : new SourceRows.Made(m.set(), from, context);
+    }
+
+    /** What holds the objects that {@code property} of those {@code rows} hold leads to. */
+    SourceRows behind(SourceRows rows, String property) {
+        return rows.behind(property, sources, joins);
     }
 
     /** What holds the objects that {@code line}, of the set of {@code m}, leads to from those; null where what holds

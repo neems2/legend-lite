@@ -12,7 +12,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Asks lite each question of a file and prints {@code <model>/<name> = <the rows, or !! the error>}; ask.sh runs it. The
+/** Asks lite each question of a file and prints {@code <model>/<name> = <the rows, or !! the error>} ({@code !!!} where
+ *  the error is none of lite's own: lite broke); ask.sh runs it. The
  *  file is as core's worked answers are, with no answers: `@@seed <model>` (rows `TABLE|value|...`), `@@model <model>`,
  *  `@@q <model> <name> <runtime>`. A name that ends in SQL prints the plan too, one that ends in TRACE where it failed.
  *  With ROWS set, the rows are printed as a worked answer has them, sorted as text, with its value between them. */
@@ -34,6 +35,7 @@ public final class Ask {
             }
         }
         String open = null;
+        String seedFailed = null;
         Sessions.Session session = null;
         for (String[] q : questions) {
             String model = models.get(q[0]);
@@ -43,14 +45,24 @@ public final class Ask {
                 }
                 session = LaneFloor.backend().openSession();
                 open = q[0];
+                seedFailed = null;
                 if (seeds.containsKey(open)) {
-                    String store = model.substring(model.indexOf("###Relational"));
-                    int next = store.indexOf("###", 5);
-                    try (Fixture tables = Fixture.on(session)) {
-                        tables.seed(Compiler.parseModel(next < 0 ? store : store.substring(0, next)).elements(),
-                                seeds.get(open));
+                    try {
+                        String store = model.substring(model.indexOf("###Relational"));
+                        int next = store.indexOf("###", 5);
+                        try (Fixture tables = Fixture.on(session)) {
+                            tables.seed(Compiler.parseModel(next < 0 ? store : store.substring(0, next)).elements(),
+                                    seeds.get(open));
+                        }
+                    } catch (Throwable t) {
+                        seedFailed = "!! SEED " + t.getClass().getSimpleName() + ": "
+                                + String.valueOf(t.getMessage()).replaceAll("\\s+", " ");
                     }
                 }
+            }
+            if (seedFailed != null) {
+                System.out.println(q[0] + "/" + q[1] + " = " + seedFailed);
+                continue;
             }
             String said;
             try {
@@ -58,7 +70,12 @@ public final class Ask {
                 said = System.getenv("ROWS") == null ? rows.toString()
                         : String.join(System.getenv("ROWS"), rows.stream().map(Object::toString).sorted().toList());
             } catch (Throwable t) {
-                said = "!! " + t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage()).replaceAll("\\s+", " ");
+                // lite's own word that it does not do this, or anything else: lite broke
+                boolean itsOwn = t instanceof com.legend.error.LegendError
+                        || t instanceof com.legend.error.NotImplementedException
+                        || t instanceof com.legend.sql.DialectCapability;
+                said = (itsOwn ? "!! " : "!!! ") + t.getClass().getSimpleName() + ": "
+                        + String.valueOf(t.getMessage()).replaceAll("\\s+", " ");
                 if (q[1].endsWith("TRACE")) {
                     said += " at " + Arrays.stream(t.getStackTrace()).limit(30)
                             .map(e -> e.getFileName() + ":" + e.getLineNumber()).toList();

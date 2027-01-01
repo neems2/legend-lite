@@ -165,6 +165,27 @@ class DeployedAccessPointsDuckDbTest extends DeployedAccessPoints {
                 + ", which takes one') || chr(31)) ELSE CAST(" + name + " AS " + type + ") END";
     }
 
+    /** A window's value that a filter gives to a function is refused by name: beside the call it would be worked out over one
+     *  row. Given as a column of its own first, it is right. */
+    @Test
+    void aWindowsValueThatAFilterGivesAFunctionIsRefused() throws Exception {
+        Db database = database();
+        String section = "###Pure\n";
+        Project p = new Project(database, "rows: LH(|" + FILL + "->select(~[ID, DESK])), up_to: LH(most: Integer[1]|" + FILL
+                + "->filter(x|$x.ID <= $most)->select(~[ID]))", null, model -> model.replace(section, section + "function "
+                        + database.own() + "::upTo(most: Integer[1]): Integer[1] { #P{t::Desk.up_to($most)}#->size() }\n"));
+        p.load("Fills", "FILL", FILLS);
+        p.deploy();
+        // desk A has 1 to 4, B 5 to 8 and C 9: the last of a row's desk is 4, 8 or 9, and so many rows are up to it
+        String last = "|#P{t::Desk.rows}#->extend(over(~DESK), ~[LAST: {p,w,r|$r.ID}:y|$y->max()])";
+        assertEquals(List.of("5", "6", "7", "8", "9"), inOrder(p.query(last + "->extend(~[N: x|t::upTo($x.LAST->toOne())])"
+                + "->filter(x|$x.N > 7)->select(~[ID])")));
+        String refused = String.valueOf(org.junit.jupiter.api.Assertions.assertThrows(com.legend.sql.DialectCapability.class, () ->
+                p.query(last + "->filter(x|t::upTo($x.LAST->toOne()) > 7)")).getMessage());
+        org.junit.jupiter.api.Assertions.assertTrue(refused.contains("t::Desk.up_to") && refused.contains("a column of its own"),
+                refused);
+    }
+
     /** A function given values of the row beside it answers for that row, by what an earlier lite deployed too: nobody has to
      *  deploy again to be told right. */
     @Test

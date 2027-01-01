@@ -13,7 +13,7 @@ channel_a	BigQuery	TypedEval	4	245	5313	0	0	0
 channel_a	BigQuery	TypedExtend	23	15223	130502	62	1857	1
 channel_a	BigQuery	TypedExtendAgg	2	841	13827	2	0	0
 channel_a	BigQuery	TypedExtendWindow	201	159446	1777167	204	17380	4
-channel_a	BigQuery	TypedFilter	31	15965	179828	56	971	0
+channel_a	BigQuery	TypedFilter	31	16017	180218	56	971	0
 channel_a	BigQuery	TypedFold	13	8284	40270	36	1727	0
 channel_a	BigQuery	TypedGroupBy	47	28415	349362	55	1712	0
 channel_a	BigQuery	TypedIf	7	569	11892	0	0	5
@@ -71,7 +71,7 @@ channel_a	BigQuery	meta::pure::functions::collection::in_Any_1__Any_MANY__Boolea
 channel_a	BigQuery	meta::pure::functions::collection::indexOf_T_MANY__T_1__Integer_1_	1	384	2895	3	0	0
 channel_a	BigQuery	meta::pure::functions::collection::init_T_MANY__T_MANY_	3	239	4205	2	0	0
 channel_a	BigQuery	meta::pure::functions::collection::isEmpty_Any_$0_1$__Boolean_1_	0	0	806	0	0	0
-channel_a	BigQuery	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	377331	1	0	0
+channel_a	BigQuery	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	383045	1	0	0
 channel_a	BigQuery	meta::pure::functions::collection::isNotEmpty_Any_$0_1$__Boolean_1_	0	0	805	0	0	0
 channel_a	BigQuery	meta::pure::functions::collection::isNotEmpty_Any_MANY__Boolean_1_	0	0	536	0	0	0
 channel_a	BigQuery	meta::pure::functions::collection::keys_Map_1__U_MANY_	3	3132	10579	23	0	0
@@ -323,7 +323,7 @@ channel_a	ClickHouse	TypedEval	4	1475	6563	0	0	0
 channel_a	ClickHouse	TypedExtend	24	21721	142882	1	696	0
 channel_a	ClickHouse	TypedExtendAgg	2	1787	14837	0	0	0
 channel_a	ClickHouse	TypedExtendWindow	201	285816	1911681	0	42337	4
-channel_a	ClickHouse	TypedFilter	31	27486	192440	10	1511	0
+channel_a	ClickHouse	TypedFilter	31	27538	192830	10	1511	0
 channel_a	ClickHouse	TypedFold	13	6353	38431	0	17	0
 channel_a	ClickHouse	TypedGroupBy	47	52642	375013	4	3112	0
 channel_a	ClickHouse	TypedIf	7	2695	14053	0	0	5
@@ -381,7 +381,7 @@ channel_a	ClickHouse	meta::pure::functions::collection::in_Any_1__Any_MANY__Bool
 channel_a	ClickHouse	meta::pure::functions::collection::indexOf_T_MANY__T_1__Integer_1_	1	448	2968	0	0	0
 channel_a	ClickHouse	meta::pure::functions::collection::init_T_MANY__T_MANY_	3	1116	5091	0	0	0
 channel_a	ClickHouse	meta::pure::functions::collection::isEmpty_Any_$0_1$__Boolean_1_	0	0	806	0	0	0
-channel_a	ClickHouse	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	377331	1	0	0
+channel_a	ClickHouse	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	383045	1	0	0
 channel_a	ClickHouse	meta::pure::functions::collection::isNotEmpty_Any_$0_1$__Boolean_1_	0	0	805	0	0	0
 channel_a	ClickHouse	meta::pure::functions::collection::isNotEmpty_Any_MANY__Boolean_1_	0	0	536	0	0	0
 channel_a	ClickHouse	meta::pure::functions::collection::keys_Map_1__U_MANY_	3	1950	9228	0	264	0
@@ -633,7 +633,7 @@ channel_a	Databricks	TypedEval	4	131	5354	0	0	0
 channel_a	Databricks	TypedExtend	24	9161	130625	1	501	0
 channel_a	Databricks	TypedExtendAgg	2	728	13806	0	0	0
 channel_a	Databricks	TypedExtendWindow	201	133343	1760292	0	16826	4
-channel_a	Databricks	TypedFilter	31	12287	177521	13	657	0
+channel_a	Databricks	TypedFilter	31	12339	177911	13	657	0
 channel_a	Databricks	TypedFold	13	2002	34511	0	0	0
 channel_a	Databricks	TypedGroupBy	47	18360	341451	4	138	0
 channel_a	Databricks	TypedIf	7	567	12212	0	0	5
@@ -691,7 +691,7 @@ channel_a	Databricks	meta::pure::functions::collection::in_Any_1__Any_MANY__Bool
 channel_a	Databricks	meta::pure::functions::collection::indexOf_T_MANY__T_1__Integer_1_	1	109	2666	0	0	0
 channel_a	Databricks	meta::pure::functions::collection::init_T_MANY__T_MANY_	3	237	4331	0	0	0
 channel_a	Databricks	meta::pure::functions::collection::isEmpty_Any_$0_1$__Boolean_1_	0	0	806	0	0	0
-channel_a	Databricks	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	377331	1	0	0
+channel_a	Databricks	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	383045	1	0	0
 channel_a	Databricks	meta::pure::functions::collection::isNotEmpty_Any_$0_1$__Boolean_1_	0	0	805	0	0	0
 channel_a	Databricks	meta::pure::functions::collection::isNotEmpty_Any_MANY__Boolean_1_	0	0	536	0	0	0
 channel_a	Databricks	meta::pure::functions::collection::keys_Map_1__U_MANY_	3	371	7720	0	0	0
@@ -943,7 +943,7 @@ channel_a	DuckDB	TypedEval	4	121	5368	0	0	0
 channel_a	DuckDB	TypedExtend	24	7503	129113	1	325	0
 channel_a	DuckDB	TypedExtendAgg	2	553	13643	0	0	0
 channel_a	DuckDB	TypedExtendWindow	201	112474	1740629	0	16125	4
-channel_a	DuckDB	TypedFilter	31	9841	175283	9	292	0
+channel_a	DuckDB	TypedFilter	31	9893	175673	9	292	0
 channel_a	DuckDB	TypedFold	13	1411	33998	0	23	0
 channel_a	DuckDB	TypedGroupBy	47	13508	336881	4	20	0
 channel_a	DuckDB	TypedIf	7	555	12242	0	0	5
@@ -1001,7 +1001,7 @@ channel_a	DuckDB	meta::pure::functions::collection::in_Any_1__Any_MANY__Boolean_
 channel_a	DuckDB	meta::pure::functions::collection::indexOf_T_MANY__T_1__Integer_1_	1	111	2674	0	0	0
 channel_a	DuckDB	meta::pure::functions::collection::init_T_MANY__T_MANY_	3	204	4316	0	0	0
 channel_a	DuckDB	meta::pure::functions::collection::isEmpty_Any_$0_1$__Boolean_1_	0	0	806	0	0	0
-channel_a	DuckDB	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	377331	1	0	0
+channel_a	DuckDB	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	383045	1	0	0
 channel_a	DuckDB	meta::pure::functions::collection::isNotEmpty_Any_$0_1$__Boolean_1_	0	0	805	0	0	0
 channel_a	DuckDB	meta::pure::functions::collection::isNotEmpty_Any_MANY__Boolean_1_	0	0	536	0	0	0
 channel_a	DuckDB	meta::pure::functions::collection::keys_Map_1__U_MANY_	3	384	7751	0	0	0
@@ -1253,7 +1253,7 @@ channel_a	H2	TypedEval	4	201	7576	0	0	0
 channel_a	H2	TypedExtend	14	4044	75924	1	82	10
 channel_a	H2	TypedExtendAgg	2	623	14843	0	0	0
 channel_a	H2	TypedExtendWindow	201	125790	1868651	0	17404	4
-channel_a	H2	TypedFilter	29	12569	184084	11	1385	2
+channel_a	H2	TypedFilter	29	12621	184474	11	1385	2
 channel_a	H2	TypedFold	3	390	8248	0	0	10
 channel_a	H2	TypedGroupBy	46	18840	358623	4	682	1
 channel_a	H2	TypedIf	7	597	16008	0	0	5
@@ -1311,7 +1311,7 @@ channel_a	H2	meta::pure::functions::collection::in_Any_1__Any_MANY__Boolean_1_	4
 channel_a	H2	meta::pure::functions::collection::indexOf_T_MANY__T_1__Integer_1_	0	0	0	0	0	1
 channel_a	H2	meta::pure::functions::collection::init_T_MANY__T_MANY_	3	155	5869	0	0	0
 channel_a	H2	meta::pure::functions::collection::isEmpty_Any_$0_1$__Boolean_1_	0	0	806	0	0	0
-channel_a	H2	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	378905	1	0	0
+channel_a	H2	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	384619	1	0	0
 channel_a	H2	meta::pure::functions::collection::isNotEmpty_Any_$0_1$__Boolean_1_	0	0	805	0	0	0
 channel_a	H2	meta::pure::functions::collection::isNotEmpty_Any_MANY__Boolean_1_	0	0	536	0	0	0
 channel_a	H2	meta::pure::functions::collection::keys_Map_1__U_MANY_	0	0	0	0	0	3
@@ -1563,7 +1563,7 @@ channel_a	MariaDB	TypedEval	4	127	7114	0	0	0
 channel_a	MariaDB	TypedExtend	23	21026	148872	74	4925	1
 channel_a	MariaDB	TypedExtendAgg	2	883	14909	2	0	0
 channel_a	MariaDB	TypedExtendWindow	201	189319	1915289	234	39898	4
-channel_a	MariaDB	TypedFilter	31	17139	197300	49	1506	0
+channel_a	MariaDB	TypedFilter	31	17191	197690	49	1506	0
 channel_a	MariaDB	TypedFold	13	9557	48547	33	2408	0
 channel_a	MariaDB	TypedGroupBy	47	25958	371247	55	907	0
 channel_a	MariaDB	TypedIf	7	597	15329	0	0	5
@@ -1621,7 +1621,7 @@ channel_a	MariaDB	meta::pure::functions::collection::in_Any_1__Any_MANY__Boolean
 channel_a	MariaDB	meta::pure::functions::collection::indexOf_T_MANY__T_1__Integer_1_	1	532	3552	2	20	0
 channel_a	MariaDB	meta::pure::functions::collection::init_T_MANY__T_MANY_	3	149	5572	0	0	0
 channel_a	MariaDB	meta::pure::functions::collection::isEmpty_Any_$0_1$__Boolean_1_	0	0	806	0	0	0
-channel_a	MariaDB	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	377331	1	0	0
+channel_a	MariaDB	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	383045	1	0	0
 channel_a	MariaDB	meta::pure::functions::collection::isNotEmpty_Any_$0_1$__Boolean_1_	0	0	805	0	0	0
 channel_a	MariaDB	meta::pure::functions::collection::isNotEmpty_Any_MANY__Boolean_1_	0	0	536	0	0	0
 channel_a	MariaDB	meta::pure::functions::collection::keys_Map_1__U_MANY_	3	7338	16328	22	3396	0
@@ -1873,7 +1873,7 @@ channel_a	MySQL	TypedEval	4	127	6918	0	0	0
 channel_a	MySQL	TypedExtend	24	30609	163330	129	8182	0
 channel_a	MySQL	TypedExtendAgg	2	883	14811	2	0	0
 channel_a	MySQL	TypedExtendWindow	201	191594	1908114	245	39839	4
-channel_a	MySQL	TypedFilter	31	18946	197626	54	2321	0
+channel_a	MySQL	TypedFilter	31	18998	198016	54	2321	0
 channel_a	MySQL	TypedFold	13	12801	51450	68	3288	0
 channel_a	MySQL	TypedGroupBy	47	30130	373319	55	2108	0
 channel_a	MySQL	TypedIf	7	597	14986	0	0	5
@@ -1931,7 +1931,7 @@ channel_a	MySQL	meta::pure::functions::collection::in_Any_1__Any_MANY__Boolean_1
 channel_a	MySQL	meta::pure::functions::collection::indexOf_T_MANY__T_1__Integer_1_	1	746	3733	4	20	0
 channel_a	MySQL	meta::pure::functions::collection::init_T_MANY__T_MANY_	3	149	5425	0	0	0
 channel_a	MySQL	meta::pure::functions::collection::isEmpty_Any_$0_1$__Boolean_1_	0	0	806	0	0	0
-channel_a	MySQL	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	377331	1	0	0
+channel_a	MySQL	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	383045	1	0	0
 channel_a	MySQL	meta::pure::functions::collection::isNotEmpty_Any_$0_1$__Boolean_1_	0	0	805	0	0	0
 channel_a	MySQL	meta::pure::functions::collection::isNotEmpty_Any_MANY__Boolean_1_	0	0	536	0	0	0
 channel_a	MySQL	meta::pure::functions::collection::keys_Map_1__U_MANY_	3	9839	18906	47	4390	0
@@ -2183,7 +2183,7 @@ channel_a	Postgres	TypedEval	4	277	5404	0	0	0
 channel_a	Postgres	TypedExtend	24	16736	138686	55	3708	0
 channel_a	Postgres	TypedExtendAgg	2	686	13782	0	0	0
 channel_a	Postgres	TypedExtendWindow	201	131404	1761305	7	18888	4
-channel_a	Postgres	TypedFilter	31	13055	178631	20	785	0
+channel_a	Postgres	TypedFilter	31	13107	179021	20	785	0
 channel_a	Postgres	TypedFold	13	4585	36906	33	543	0
 channel_a	Postgres	TypedGroupBy	47	19933	343128	4	759	0
 channel_a	Postgres	TypedIf	7	569	12046	0	0	5
@@ -2241,7 +2241,7 @@ channel_a	Postgres	meta::pure::functions::collection::in_Any_1__Any_MANY__Boolea
 channel_a	Postgres	meta::pure::functions::collection::indexOf_T_MANY__T_1__Integer_1_	1	120	2653	0	0	0
 channel_a	Postgres	meta::pure::functions::collection::init_T_MANY__T_MANY_	3	155	4183	0	0	0
 channel_a	Postgres	meta::pure::functions::collection::isEmpty_Any_$0_1$__Boolean_1_	0	0	806	0	0	0
-channel_a	Postgres	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	377331	1	0	0
+channel_a	Postgres	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	383045	1	0	0
 channel_a	Postgres	meta::pure::functions::collection::isNotEmpty_Any_$0_1$__Boolean_1_	0	0	805	0	0	0
 channel_a	Postgres	meta::pure::functions::collection::isNotEmpty_Any_MANY__Boolean_1_	0	0	536	0	0	0
 channel_a	Postgres	meta::pure::functions::collection::keys_Map_1__U_MANY_	3	7185	14728	57	3254	0
@@ -2493,7 +2493,7 @@ channel_a	SQLite	TypedEval	4	169	5108	0	0	0
 channel_a	SQLite	TypedExtend	24	17132	137010	110	2024	0
 channel_a	SQLite	TypedExtendAgg	2	1151	14308	2	39	0
 channel_a	SQLite	TypedExtendWindow	201	189624	1817911	218	52056	4
-channel_a	SQLite	TypedFilter	31	15286	179207	53	938	0
+channel_a	SQLite	TypedFilter	31	15330	179589	53	938	0
 channel_a	SQLite	TypedFold	13	5511	37125	62	1272	0
 channel_a	SQLite	TypedGroupBy	47	30399	351125	65	2735	0
 channel_a	SQLite	TypedIf	7	566	11714	0	0	5
@@ -2551,7 +2551,7 @@ channel_a	SQLite	meta::pure::functions::collection::in_Any_1__Any_MANY__Boolean_
 channel_a	SQLite	meta::pure::functions::collection::indexOf_T_MANY__T_1__Integer_1_	1	385	2871	6	0	0
 channel_a	SQLite	meta::pure::functions::collection::init_T_MANY__T_MANY_	3	105	3990	0	0	0
 channel_a	SQLite	meta::pure::functions::collection::isEmpty_Any_$0_1$__Boolean_1_	0	0	806	0	0	0
-channel_a	SQLite	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	68	374986	1	0	0
+channel_a	SQLite	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	68	380700	1	0	0
 channel_a	SQLite	meta::pure::functions::collection::isNotEmpty_Any_$0_1$__Boolean_1_	0	0	805	0	0	0
 channel_a	SQLite	meta::pure::functions::collection::isNotEmpty_Any_MANY__Boolean_1_	0	0	536	0	0	0
 channel_a	SQLite	meta::pure::functions::collection::keys_Map_1__U_MANY_	3	3383	10531	46	1522	0
@@ -2803,7 +2803,7 @@ channel_a	Snowflake	TypedEval	4	167	6875	0	0	0
 channel_a	Snowflake	TypedExtend	24	9101	140048	16	210	0
 channel_a	Snowflake	TypedExtendAgg	2	689	14561	0	0	0
 channel_a	Snowflake	TypedExtendWindow	201	131259	1839253	0	17488	4
-channel_a	Snowflake	TypedFilter	31	12121	189660	19	437	0
+channel_a	Snowflake	TypedFilter	31	12173	190050	19	437	0
 channel_a	Snowflake	TypedFold	13	2729	40089	0	0	0
 channel_a	Snowflake	TypedGroupBy	47	20559	362039	4	833	0
 channel_a	Snowflake	TypedIf	7	567	14760	0	0	5
@@ -2861,7 +2861,7 @@ channel_a	Snowflake	meta::pure::functions::collection::in_Any_1__Any_MANY__Boole
 channel_a	Snowflake	meta::pure::functions::collection::indexOf_T_MANY__T_1__Integer_1_	1	124	3045	0	0	0
 channel_a	Snowflake	meta::pure::functions::collection::init_T_MANY__T_MANY_	3	472	5677	0	0	0
 channel_a	Snowflake	meta::pure::functions::collection::isEmpty_Any_$0_1$__Boolean_1_	0	0	806	0	0	0
-channel_a	Snowflake	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	377331	1	0	0
+channel_a	Snowflake	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	383045	1	0	0
 channel_a	Snowflake	meta::pure::functions::collection::isNotEmpty_Any_$0_1$__Boolean_1_	0	0	805	0	0	0
 channel_a	Snowflake	meta::pure::functions::collection::isNotEmpty_Any_MANY__Boolean_1_	0	0	536	0	0	0
 channel_a	Snowflake	meta::pure::functions::collection::keys_Map_1__U_MANY_	3	994	9470	0	0	0
@@ -3113,7 +3113,7 @@ channel_a	Trino	TypedEval	4	147	5266	0	0	0
 channel_a	Trino	TypedExtend	24	11492	133126	1	930	0
 channel_a	Trino	TypedExtendAgg	2	1052	14144	0	0	0
 channel_a	Trino	TypedExtendWindow	201	188805	1818502	0	32780	4
-channel_a	Trino	TypedFilter	31	15592	181125	12	1055	0
+channel_a	Trino	TypedFilter	31	15644	181515	12	1055	0
 channel_a	Trino	TypedFold	13	2669	35027	0	34	0
 channel_a	Trino	TypedGroupBy	47	27779	351016	4	634	0
 channel_a	Trino	TypedIf	7	569	12032	0	0	5
@@ -3171,7 +3171,7 @@ channel_a	Trino	meta::pure::functions::collection::in_Any_1__Any_MANY__Boolean_1
 channel_a	Trino	meta::pure::functions::collection::indexOf_T_MANY__T_1__Integer_1_	1	245	2784	0	64	0
 channel_a	Trino	meta::pure::functions::collection::init_T_MANY__T_MANY_	3	388	4435	0	0	0
 channel_a	Trino	meta::pure::functions::collection::isEmpty_Any_$0_1$__Boolean_1_	0	0	806	0	0	0
-channel_a	Trino	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	377331	1	0	0
+channel_a	Trino	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	383045	1	0	0
 channel_a	Trino	meta::pure::functions::collection::isNotEmpty_Any_$0_1$__Boolean_1_	0	0	805	0	0	0
 channel_a	Trino	meta::pure::functions::collection::isNotEmpty_Any_MANY__Boolean_1_	0	0	536	0	0	0
 channel_a	Trino	meta::pure::functions::collection::keys_Map_1__U_MANY_	3	702	8024	0	34	0
@@ -3445,7 +3445,7 @@ core	DuckDB	TypedEval	1	26	1279	0	0	0
 core	DuckDB	TypedExtend	174	25037	525041	7	82	0
 core	DuckDB	TypedExtendAgg	25	6129	124307	1	230	0
 core	DuckDB	TypedExtendWindow	124	38915	778954	2	1272	0
-core	DuckDB	TypedFilter	48	12325	230419	23	393	0
+core	DuckDB	TypedFilter	48	12351	230614	23	393	0
 core	DuckDB	TypedFold	26	4068	84174	0	215	0
 core	DuckDB	TypedFrom	68	13261	322312	30	240	0
 core	DuckDB	TypedGetAll	1	80	2041	0	0	0
@@ -3459,10 +3459,10 @@ core	DuckDB	TypedMerge	15	3678	30059	13	55	0
 core	DuckDB	TypedNewInstance	5	1086	25079	0	0	0
 core	DuckDB	TypedPackageableRef	1	23	52094	0	0	0
 core	DuckDB	TypedPivot	53	21244	388208	46	522	0
-core	DuckDB	TypedProject	638	91749	6629498	137	2384	0
+core	DuckDB	TypedProject	638	91749	6692352	137	2384	0
 core	DuckDB	TypedPropertyAccess	7	5968	79218	6	174	0
 core	DuckDB	TypedRename	4	473	15468	0	0	0
-core	DuckDB	TypedSelect	143	23625	610185	21	1660	0
+core	DuckDB	TypedSelect	143	23677	610575	21	1660	0
 core	DuckDB	TypedSerialize	68	25455	413189	61	1003	0
 core	DuckDB	TypedSlice	12	1841	38629	3	0	0
 core	DuckDB	TypedSort	231	67951	1408281	98	6065	0
@@ -3472,7 +3472,7 @@ core	DuckDB	TypedTds	8	767	14658	0	0	0
 core	DuckDB	TypedUpdate	8	1128	8345	11	0	0
 core	DuckDB	TypedVariable	2	660	6950	0	120	0
 core	DuckDB	TypedWrite	34	4201	43610	10	55	0
-core	DuckDB	let	457	121605	4893716	230	18420	0
+core	DuckDB	let	457	121605	4950856	230	18420	0
 core	DuckDB	meta::legend::lite::deleteInstances_Relation_1__Class_1__ColSpec_1__Integer_1_	2	118	1821	1	0	0
 core	DuckDB	meta::legend::lite::link_Relation_1__Class_1__ColSpec_1__ColSpec_1__Integer_1_	4	560	3968	2	0	0
 core	DuckDB	meta::legend::lite::mergeInstances_Relation_1__Class_1__ColSpec_1__Integer_1_	4	601	4009	2	0	0
@@ -3500,7 +3500,7 @@ core	DuckDB	meta::pure::functions::collection::head_T_MANY__T_$0_1$_	3	1000	1825
 core	DuckDB	meta::pure::functions::collection::indexOf_T_MANY__T_1__Integer_1_	2	884	16298	0	0	0
 core	DuckDB	meta::pure::functions::collection::init_T_MANY__T_MANY_	2	132	2494	0	0	0
 core	DuckDB	meta::pure::functions::collection::isDistinct_T_MANY__Boolean_1_	2	1018	10796	0	439	0
-core	DuckDB	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	9	630	3451032	9	0	0
+core	DuckDB	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	9	630	3502458	9	0	0
 core	DuckDB	meta::pure::functions::collection::last_T_MANY__T_$0_1$_	1	37	1118	0	0	0
 core	DuckDB	meta::pure::functions::collection::least_X_$1_MANY$__X_1_	4	1104	23761	2	32	0
 core	DuckDB	meta::pure::functions::collection::list_U_MANY__List_1_	2	44	4040	0	0	0
@@ -3510,7 +3510,7 @@ core	DuckDB	meta::pure::functions::collection::pair_U_1__V_1__Pair_1_	1	43	2960	
 core	DuckDB	meta::pure::functions::collection::removeDuplicatesBy_T_MANY__Function_1__T_MANY_	1	1229	25864	2	262	0
 core	DuckDB	meta::pure::functions::collection::removeDuplicates_T_MANY__Function_1__T_MANY_	2	1568	35987	2	278	0
 core	DuckDB	meta::pure::functions::collection::removeDuplicates_T_MANY__T_MANY_	4	1860	41753	2	278	0
-core	DuckDB	meta::pure::functions::collection::size_Any_MANY__Integer_1_	27	21803	1433266	9	5455	0
+core	DuckDB	meta::pure::functions::collection::size_Any_MANY__Integer_1_	27	22413	1458352	9	5757	0
 core	DuckDB	meta::pure::functions::collection::sort_T_m__Function_$0_1$__Function_$0_1$__T_m_	1	486	9740	0	72	0
 core	DuckDB	meta::pure::functions::collection::sort_T_m__Function_$0_1$__T_m_	1	108	2086	0	0	0
 core	DuckDB	meta::pure::functions::collection::sort_T_m__T_m_	2	2332	56500	4	511	0
@@ -3670,7 +3670,7 @@ core	H2	TypedGroupBy	1	92	4881	0	0	0
 core	H2	TypedLimit	2	1768	11745	2	426	0
 core	H2	TypedMerge	15	4165	38900	13	87	0
 core	H2	TypedPivot	8	1865	43170	6	0	0
-core	H2	TypedProject	40	4001	1243235	3	354	0
+core	H2	TypedProject	40	4001	1260377	3	354	0
 core	H2	TypedPropertyAccess	1	793	5940	2	93	0
 core	H2	TypedSelect	37	3012	165547	0	0	0
 core	H2	TypedSerialize	2	213	9852	0	0	0
@@ -3679,13 +3679,13 @@ core	H2	TypedTableReference	1	87	4180	0	0	0
 core	H2	TypedUpdate	6	328	8939	0	0	0
 core	H2	TypedVariable	2	82	7236	0	0	0
 core	H2	TypedWrite	30	5459	48032	4	749	0
-core	H2	let	161	29309	1166435	15	4766	0
+core	H2	let	161	29309	1177863	15	4766	0
 core	H2	meta::legend::lite::deleteInstances_Relation_1__Class_1__ColSpec_1__Integer_1_	2	148	2925	1	0	0
 core	H2	meta::legend::lite::link_Relation_1__Class_1__ColSpec_1__ColSpec_1__Integer_1_	4	676	6288	2	0	0
 core	H2	meta::legend::lite::mergeInstances_Relation_1__Class_1__ColSpec_1__Integer_1_	2	312	3118	1	0	0
 core	H2	meta::legend::lite::unlink_Relation_1__Class_1__ColSpec_1__ColSpec_1__Integer_1_	2	339	3141	1	0	0
 core	H2	meta::legend::lite::writeInstances_Relation_1__Class_1__ColSpec_1__Integer_1_	7	681	9994	0	0	0
-core	H2	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	385022	1	0	0
+core	H2	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	70	390736	1	0	0
 core	H2	meta::pure::functions::collection::sort_T_m__T_m_	1	130	5914	1	0	0
 core	H2	meta::pure::functions::math::acos_Number_1__Float_1_	1	191	4973	0	25	0
 core	H2	meta::pure::functions::math::plus_Integer_MANY__Integer_1_	1	23	3643	0	0	0
@@ -3722,21 +3722,21 @@ core	SQLite	TypedFilter	4	2990	25992	9	324	0
 core	SQLite	TypedFrom	10	5904	47255	13	971	0
 core	SQLite	TypedLimit	2	1724	11033	4	332	0
 core	SQLite	TypedPivot	6	1891	27333	11	68	0
-core	SQLite	TypedProject	48	4432	856445	5	216	0
+core	SQLite	TypedProject	48	4432	867873	5	216	0
 core	SQLite	TypedPropertyAccess	1	720	5510	3	0	0
 core	SQLite	TypedSelect	10	903	43081	0	0	0
 core	SQLite	TypedSerialize	2	229	7388	0	0	0
 core	SQLite	TypedSort	38	7478	178843	17	134	0
 core	SQLite	TypedVariable	2	62	4750	0	0	0
-core	SQLite	let	164	19710	1022192	82	1899	0
+core	SQLite	let	164	19710	1033620	82	1899	0
 core	SQLite	meta::pure::functions::boolean::equal_Any_MANY__Any_MANY__Boolean_1_	6	12831	106647	69	3683	0
 core	SQLite	meta::pure::functions::collection::contains_Any_MANY__Any_1__Boolean_1_	1	472	8469	1	0	0
 core	SQLite	meta::pure::functions::collection::indexOf_T_MANY__T_1__Integer_1_	1	1011	13812	6	0	0
 core	SQLite	meta::pure::functions::collection::isDistinct_T_MANY__Boolean_1_	2	795	10415	6	0	0
-core	SQLite	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	68	381176	1	0	0
+core	SQLite	meta::pure::functions::collection::isEmpty_Any_MANY__Boolean_1_	1	68	386890	1	0	0
 core	SQLite	meta::pure::functions::collection::removeDuplicates_T_MANY__Function_1__T_MANY_	1	14942	45082	91	7245	0
 core	SQLite	meta::pure::functions::collection::removeDuplicates_T_MANY__T_MANY_	1	14942	45082	91	7245	0
-core	SQLite	meta::pure::functions::collection::size_Any_MANY__Integer_1_	17	38035	240621	337	9842	0
+core	SQLite	meta::pure::functions::collection::size_Any_MANY__Integer_1_	17	39239	249159	337	10922	0
 core	SQLite	meta::pure::functions::collection::sort_T_m__T_m_	2	21961	75790	126	13031	0
 core	SQLite	meta::pure::functions::date::date_Integer_1__Integer_1__Integer_1__Integer_1__Integer_1__Number_1__DateTime_1_	1	1076	6533	1	375	0
 core	SQLite	meta::pure::functions::math::plus_Integer_MANY__Integer_1_	1	21	2408	0	0	0

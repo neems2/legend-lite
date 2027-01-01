@@ -75,9 +75,11 @@
 # own_corpus.rejected:src/test/java/com/legend/compiler/spec/DeployedProductByEditionTest.java and DeployedViewByEditionTest.java 0 -> 1 each, two new test files (2026-12-29, docs/designs/2026-12-28-who-makes-and-who-loads.md): the one model of each, whose ###Lakehouse ingests, Deployment and ###DataProduct are lite's own declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse), its parts each a %s the test fills
 # own_corpus.rejected:src/test/java/com/legend/exec/HistoryViews.java 0 -> 1 (2026-12-29, the same page): its model of a class over a view that gained a column, whose store includes ###Lakehouse ingests, lite's own declared grammar, and whose function's body is a %s the test fills
 # own_corpus.rejected:src/test/java/com/legend/planner/NeededRightsTest.java 0 -> 1, src/test/java/com/legend/server/RightsCommandTest.java 0 -> 1 and src/test/java/com/legend/exec/AccountRightsPostgresTest.java 0 -> 1, three new test files (2026-12-30, point 6 of docs/designs/2026-12-28-who-makes-and-who-loads.md, signed by the user on 2026-12-28, the rights that each account of a deployment needs): each its one model, ###Lakehouse ingests and Deployments, lite's own declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)
-# own_corpus.rejected:src/test/java/com/legend/planner/AnotherTeamsProductTest.java 0 -> 1, a new test file (2026-12-29, docs/designs/2026-12-29-teams-use-each-others-models.md): its one model, two teams' ###Lakehouse ingests, Deployments and ###DataProducts, lite's own declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)
+# own_corpus.rejected:src/test/java/com/legend/planner/AnotherTeamsProductTest.java 0 -> 1, a new test file (2026-12-31, docs/designs/2026-12-29-teams-use-each-others-models.md): its one model, two teams' ###Lakehouse ingests, Deployments and ###DataProducts, lite's own declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)
 # own_corpus.rejected:src/test/java/com/legend/planner/AskedThroughADataSpaceTest.java 0 -> 1, a new test file (2026-12-30, the same page, build order 4): its one model, a team's ingest, Deployment, ###DataProduct and the data space that names it, lite's own declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse); and own_corpus.matched of it 0 -> 1, a second connection, which both read alike
-# own_corpus.rejected:src/test/java/com/legend/planner/PublicFileTest.java 0 -> 5, OtherTeamsTest.java 0 -> 3 and src/test/java/com/legend/server/PublishCommandTest.java 0 -> 4, three new test files (2026-12-29, step 3 of the same page, a team publishes its data space): two teams' ###Lakehouse ingests, Deployments and ###DataProducts, the file that one publishes, and classes over an access point read by its name (#P{...}#), lite's own declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse); three are pieces of those that a test puts together
+# own_corpus.rejected:src/test/java/com/legend/planner/PublicFileTest.java 0 -> 10, src/test/java/com/legend/planner/OtherTeamsTest.java 0 -> 3 and src/test/java/com/legend/server/PublishCommandTest.java 0 -> 4, three new test files (2027-01-01, step 3 of the same page, a team publishes its data space): two teams' ###Lakehouse ingests, Deployments and ###DataProducts, the file that one publishes, and classes over an access point read by its name (#P{...}#), lite's own declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse); three are pieces of those that a test puts together
+# own_corpus.rejected:src/test/java/com/legend/exec/DeployedAccessPoints.java 1 -> 2 (2026-12-31, the same page: a product read beside each row of a class): its second model, a class, its mapping and two functions that read a data product's access points, #P{...}#, an accessor that none of the pinned legend-engine's grammars reads (register data-product-shape)
+# own_corpus.rejected:src/test/java/com/legend/planner/AskedThroughADataSpaceTest.java 1 -> 3 (2027-01-01, the same page, a data space that names a product and no runtime): two pieces that its new tests put together with its model, a second deployment of a product and the connection that one keeps its history on, lite's own declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)
 mutation.deck	950
 
 own_corpus.matched:src/test/java/com/legend/AssertVerdictSpliceTest.java	17
@@ -682,7 +684,7 @@ own_corpus.matched:src/test/java/com/legend/parser/MaterializedViewTest.java	14
 
 own_corpus.matched:src/test/java/com/legend/parser/SectionGrammarRegistryTest.java	1
 
-own_corpus.matched:src/test/java/com/legend/planner/AskedThroughADataSpaceTest.java	1
+own_corpus.matched:src/test/java/com/legend/planner/AskedThroughADataSpaceTest.java	2
 
 own_corpus.matched:src/test/java/com/legend/planner/BoundaryLiteExportsTest.java	1
 
@@ -712,7 +714,11 @@ own_corpus.matched:src/test/java/com/legend/planner/GraphAnswerTypeTest.java	7
 
 own_corpus.matched:src/test/java/com/legend/planner/HistoryPlannerTest.java	13
 
+own_corpus.matched:src/test/java/com/legend/planner/KeptBaseTest.java	3
+
 own_corpus.matched:src/test/java/com/legend/planner/MappedPropertiesTest.java	10
+
+own_corpus.matched:src/test/java/com/legend/planner/OtherTeamsTest.java	1
 
 own_corpus.matched:src/test/java/com/legend/planner/PlanMakerTest.java	8
 
@@ -722,7 +728,7 @@ own_corpus.matched:src/test/java/com/legend/planner/ProductStatementsTest.java	6
 
 own_corpus.matched:src/test/java/com/legend/planner/ProgramObjectSitesTest.java	5
 
-own_corpus.matched:src/test/java/com/legend/planner/PublicFileTest.java	1
+own_corpus.matched:src/test/java/com/legend/planner/PublicFileTest.java	2
 
 own_corpus.matched:src/test/java/com/legend/planner/QueryDoorTest.java	8
 
@@ -799,6 +805,8 @@ own_corpus.matched:src/test/java/com/legend/resolver/ResolveSimpleClassTest.java
 own_corpus.matched:src/test/java/com/legend/resolver/ResolveTemporalContextTest.java	27
 
 own_corpus.matched:src/test/java/com/legend/resolver/RuntimeIfClassQueryTest.java	5
+
+own_corpus.matched:src/test/java/com/legend/resolver/SourceIsNotCheckedTest.java	19
 
 own_corpus.matched:src/test/java/com/legend/resolver/StoreResolverTest.java	4
 
@@ -1036,7 +1044,7 @@ own_corpus.rejected:src/test/java/com/legend/exec/DatabaseSettingsH2Test.java	1
 
 own_corpus.rejected:src/test/java/com/legend/exec/DatesTypedByTheirColumnsTest.java	1
 
-own_corpus.rejected:src/test/java/com/legend/exec/DeployedAccessPoints.java	1
+own_corpus.rejected:src/test/java/com/legend/exec/DeployedAccessPoints.java	2
 
 own_corpus.rejected:src/test/java/com/legend/exec/DeployedAccessPointsSnowflakeTest.java	1
 
@@ -1240,7 +1248,7 @@ own_corpus.rejected:src/test/java/com/legend/planner/AccessPointPlannerTest.java
 
 own_corpus.rejected:src/test/java/com/legend/planner/AnotherTeamsProductTest.java	1
 
-own_corpus.rejected:src/test/java/com/legend/planner/AskedThroughADataSpaceTest.java	1
+own_corpus.rejected:src/test/java/com/legend/planner/AskedThroughADataSpaceTest.java	3
 
 own_corpus.rejected:src/test/java/com/legend/planner/AutoTriggerTest.java	2
 
@@ -1272,7 +1280,7 @@ own_corpus.rejected:src/test/java/com/legend/planner/OtherTeamsTest.java	3
 
 own_corpus.rejected:src/test/java/com/legend/planner/PlanMakerTest.java	1
 
-own_corpus.rejected:src/test/java/com/legend/planner/PublicFileTest.java	5
+own_corpus.rejected:src/test/java/com/legend/planner/PublicFileTest.java	10
 
 own_corpus.rejected:src/test/java/com/legend/planner/ResultLabelsTest.java	1
 

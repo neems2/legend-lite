@@ -391,6 +391,20 @@ class PublicFileTest {
                 "(M:StrictDate[1])"));
     }
 
+    /** An access point that is a function which says of its rows only that they are a relation is published with the columns
+     *  it is deployed with. */
+    @Test
+    void anAccessPointWhoseFunctionSaysNoColumnsIsPublishedWithThoseItIsDeployedWith() {
+        String number = "trades_of ('The trades of a symbol')";
+        String desk = DESK.formatted(FILE).replace(number, "whole: LH(|desk::loaded()), " + number);
+        String file = published(desk, "desk::Positions");
+        assertTrue(file.contains(">>: LH(|[]->cast(@meta::pure::metamodel::relation::Relation<(ID:String[1], SYMBOL:String[1],"
+                + " QTY:BigInt[1], PX:Numeric(18,4)[1], LAKE_DIGEST:String[1], LAKE_IN_ID:BigInt[1], LAKE_OUT_ID:BigInt[1])>)->toOne()),"),
+                file);
+        String asked = "|#P{desk::Book.whole}#";
+        assertEquals(sql(beside(RISK.formatted(FILE), desk), asked, null), sql(beside(RISK.formatted(FILE), file), asked, null));
+    }
+
     private static void refused(String project, String message) {
         assertEquals(message, assertThrows(LegendCompileException.class, () -> published(project, "desk::Positions")).getMessage());
     }

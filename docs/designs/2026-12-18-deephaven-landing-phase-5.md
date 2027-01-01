@@ -153,7 +153,8 @@ and tests. Stacked on phase 4's last unit (#359); merged after phases 3 and 4 la
 
 ## Amended 2026-12-31: a kept `let` means what it would where it is read
 
-**Signed off:** not yet: this amendment lands on the user's word, and this line then carries it.
+**Signed off:** the user, 2026-12-31: "Yes, land the seven steps in order", of the list put to them that day, which names this amendment as the
+one that goes against a sentence they had signed.
 
 The approach's point 2 says a kept `let` is planned "from the `let`'s value and the `let`s before it, never from what
 reads it". One thing of what reads it now reaches it: **the `from()` around its reads**, the mapping and the runtime a
