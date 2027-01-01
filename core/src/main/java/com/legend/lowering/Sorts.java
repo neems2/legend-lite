@@ -294,7 +294,7 @@ public final class Sorts {
     }
 
     /** {@code base} by {@code key}, then by the keys it had. */
-    private static SqlSelect sortedBy(SqlSelect base, SqlExpr key, boolean ascending) {
+    static SqlSelect sortedBy(SqlSelect base, SqlExpr key, boolean ascending) {
         List<SqlSelect.SortKey> keys = new ArrayList<>();
         // TDS/collection sortBy = the engine-drop-in surface: NO null
         // placement (backend default), per the corpus expected values

@@ -38,6 +38,9 @@ final class PlanWriter {
     private final boolean[] ownAbsent;
     /** The rows outside this plan's own that its values may read, where it stands inside a value: nearest first. */
     private final List<ColumnResolver> outside;
+    /** The key of each step that puts rows in the order of a value, written where its step stands among the others:
+     *  what a key takes a name for, it takes before any step after it does. */
+    private final List<SqlExpr> keys = new ArrayList<>(0);
 
     private PlanWriter(Lowerer lowerer, Plan plan) {
         this.lowerer = lowerer;
@@ -86,6 +89,7 @@ final class PlanWriter {
     /** {@code select} with its last parts: each different row once, the rows in their order, the rows cut. */
     private SqlSelect finished(SqlSelect select) {
         SqlSelect out = select;
+        int key = 0;
         for (Plan.Step step : plan.steps) {
             if (step instanceof Plan.Distinct) {
                 out = out.withDistinct();
@@ -98,9 +102,7 @@ final class PlanWriter {
                 }
                 out = out.withOrderBy(keys);
             } else if (step instanceof Plan.OrderBy by) {
-                // the database's own place for a key that is absent, as the fold rules leave it
-                out = out.withOrderBy(List.of(new SqlSelect.SortKey(lowerer.scalar(by.key.body, reader(by.key)),
-                        by.ascending, null, null)));
+                out = Sorts.sortedBy(out, keys.get(key++), by.ascending);
             } else if (step instanceof Plan.Cut cut) {
                 out = cut.skip < 0 ? out : out.withOffset(cut.skip);
                 out = cut.keep < 0 ? out : out.withLimit(cut.keep);
@@ -158,7 +160,7 @@ final class PlanWriter {
                 // a select's last parts are written once its columns are listed
                 case Plan.Distinct d -> { }
                 case Plan.Order o -> { }
-                case Plan.OrderBy o -> { }
+                case Plan.OrderBy by -> keys.add(lowerer.scalar(by.key.body, reader(by.key)));
                 case Plan.Cut c -> { }
             }
         }
