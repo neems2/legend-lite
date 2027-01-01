@@ -238,11 +238,10 @@ public final class BodyBuilder {
     }
 
     /** {@code rows}, each once for each of the values that {@code values} reads of it, the value beside it under
-     *  {@code name} and its place among them under {@code place}. */
-    public TypedSpec exploded(TypedSpec rows, String row, String name, String place,
-            UnaryOperator<TypedSpec> values) {
+     *  {@code name}. */
+    public TypedSpec exploded(TypedSpec rows, String row, String name, UnaryOperator<TypedSpec> values) {
         TypedVariable each = rowOf(rows, row);
-        TypedSpec items = FlattenChecker.ofValues(values.apply(each), name, place);
+        TypedSpec items = FlattenChecker.ofValues(values.apply(each), name);
         return t.applied(applied("lateral", List.of(rows),
                 new Part.Lambda(1, false, BodyBuilder::untyped, against(List.of(each), items))), env);
     }

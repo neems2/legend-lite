@@ -1574,687 +1574,626 @@ reviews-780: Two_2/HChecked	refused	NotImplementedException: cast(@s::Own2) over
 reviews-780: Two_2/H	refused	NotImplementedException: cast(@s::Own2) over a row of s::Own: the row carries no columns of 's::Own2' (not a m
 reviews-780: Two_2/JChecked	refused	NotImplementedException: multi-hop navigation owns.up.zip through an embedded/slot head is not supported yet [
 reviews-780: Two_2/J	refused	NotImplementedException: multi-hop navigation owns.up.zip through an embedded/slot head is not supported yet [
-reviews-780: Top/AChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780: Top/A	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780: Top/BChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780: Top/B	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-780: Top/CChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-780: Top/C on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-780: Top/DChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-780: Top/D on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-780: Top/EChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780: Top/E	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-780: Top/EChecked	refused	NotImplementedException: emptiness check over a toOne()-pierced navigation through the ~filter-mapped set of '
+reviews-780: Top/E	refused	NotImplementedException: emptiness check over a toOne()-pierced navigation through the ~filter-mapped set of '
 reviews-780: Top/FChecked	refused	NotImplementedException: 'lown' of a JSON record read as 's::Lane', a class under its own, in a fetch's tree i
-reviews-780: Top/F	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780: Top/GChecked	refused	NotImplementedException: class-typed property '$_s1.$held:loc' used as a whole value is graph output (Phase H4
-reviews-780: Top/G	refused	NotImplementedException: class-typed property '$_s1.$held:loc' used as a whole value is graph output (Phase H4
-reviews-780: Deep/AChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780: Deep/A	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780: Deep/BChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780: Deep/B	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-780: Deep/AChecked	refused	NotImplementedException: 'at' used as a whole value is read through a Binding: that, or whether it is there, i
+reviews-780: Deep/BChecked	refused	NotImplementedException: 'at' used as a whole value is read through a Binding: that, or whether it is there, i
 reviews-780: Deep/CChecked	refused	NotImplementedException: property 'addr' of 't::C' is not supported: its transform in 't::M' reads a list of a
 reviews-780: Deep/C	refused	NotImplementedException: property 'addr' of 't::C' is not supported: its transform in 't::M' reads a list of a
 reviews-780: Deep/DChecked	refused	NotImplementedException: property 'addr' of 't::D' is not supported: its transform in 't::M' reads a list of a
 reviews-780: Deep/D	refused	NotImplementedException: property 'addr' of 't::D' is not supported: its transform in 't::M' reads a list of a
-reviews-780: Deep/EChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780: Deep/E	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780: Deep/FChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780: Deep/F	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780: Deep/GChecked	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
-reviews-780: Deep/G	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
+reviews-780: Deep/EChecked	refused	NotImplementedException: 'at' used as a whole value is read through a Binding: that, or whether it is there, i
+reviews-780: Deep/FChecked	refused	NotImplementedException: 'at' used as a whole value is read through a Binding: that, or whether it is there, i
+reviews-780: Deep/GChecked	refused	NotImplementedException: 'at' used as a whole value is read through a Binding: that, or whether it is there, i
 reviews-780: Js/BChecked	refused	NotImplementedException: navigation through class-typed slot property 'own' is not supported yet [assocs=[subT
 reviews-780: Js/B	refused	NotImplementedException: navigation through class-typed slot property 'own' is not supported yet [assocs=[subT
 reviews-780: Js/CChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-780: Js/C on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-780: Js/DChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-780: Js/D on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-780: Js/EChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780: Js/E	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-780: Js/FChecked	refused	MappingResolutionException: property 'lown' of class 's::Lane' is not mapped in mapping 't::M'
 reviews-780: Js/F	refused	MappingResolutionException: property 'lown' of class 's::Lane' is not mapped in mapping 't::M'
-reviews-789: A/one	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: A/both	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: A/size	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E/embedded	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E/embeddedValue	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E/twoProps	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E/txt	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E/f	refused	NotImplementedException: the class mapping 's::F' of t::M is not supported: in function 't::M$class$s::F': unk
-reviews-789: E/back	refused	NotImplementedException: the class mapping 's::O2' of t::M is not supported: in function 't::M$class$s::O2': u
-reviews-789: E/backFilter	refused	NotImplementedException: the class mapping 's::O2' of t::M is not supported: in function 't::M$class$s::O2': u
-reviews-789: E/filteredBoth	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E/filterExists	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E/filterNotExists	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E/sum	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E/fetch	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: H/instBoth	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
+reviews-789: A/one on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: A/both on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: A/size on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E/embedded on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E/embeddedValue on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E/twoProps on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E/txt on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E/f on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E/back on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E/backFilter on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E/filteredBoth on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E/filterExists on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E/filterNotExists on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E/sum on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E/fetch on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 reviews-789: H/instOther	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
-reviews-789: H/typeName	refused	NotImplementedException: 'typeName' with 1 argument(s) is legend-engine's meta::pure::functions::meta::typeNam
-reviews-789: H/capture	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-789: H/captureName	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-789: H/atNeg	breaks	IsolationWall: extend/project columns [k, a] reference names unresolvable even after isolation [col='a' ref='u
-reviews-789: H/bothX	refused	MappingResolutionException: property 'stc_s__Both___x' of nested navigation '$held:customer.address' is not ma
-reviews-789: H/matchBothBill	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-789: H/castX	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
-reviews-789: H/atSubFilter	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
+reviews-789: H/atSubFilter on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-789: H/atIsEmptyExists on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-789: H/atFilterList	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
-reviews-789: H/atInstance	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
+reviews-789: H/atInstance	refused	NotImplementedException: the item at place 0 of a list of 's::Address' that a record holds is read for a plain
 reviews-789: H/mapInstance	refused	NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
 reviews-789: H/mapMatch	refused	NotImplementedException: auto-map mapper body node TypedMatchRuntime is not inlinable yet
 reviews-789: H/existsCast on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-789: H/atTwo	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
-reviews-789: H/sortAt	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
-reviews-789: H/groupAt	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
-reviews-789: E_3/one	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E_3/tags	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E_3/detFilter	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E_3/deepFilter	refused	NotImplementedException: the class mapping 's::O2' of t::M is not supported: in function 't::M$class$s::O2': u
-reviews-789: E_3/deepFilterMid	refused	NotImplementedException: the class mapping 's::O2' of t::M is not supported: in function 't::M$class$s::O2': u
-reviews-789: E_3/mapFilter	refused	NotImplementedException: the class mapping 's::O2' of t::M is not supported: in function 't::M$class$s::O2': u
-reviews-789: E_3/fSize	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E_3/fSum	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E_3/two	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E_3/sameFilterTwoCols	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E_3/whereF	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E_3/whereVal	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E_3/whereNeg	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E_3/group	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E_3/groupF	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E_3/fetchF	refused	NotImplementedException: the class mapping 's::O2' of t::M is not supported: in function 't::M$class$s::O2': u
-reviews-789: E_3/take	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E_3/join	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: E_3/bothProps	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: H_2/capL	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-789: H_2/noCapL	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-789: H_2/capT	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-789: H_2/noCapT	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-789: H_2/linesBill	refused	NotImplementedException: multi-hop navigation $held:customer.address.stc_s__Both___lines.n through an embedded
-reviews-789: H_2/tags	refused	MappingResolutionException: property 'stc_s__Both___tags' of nested navigation '$held:customer.address' is not
-reviews-789: H_2/castLines	refused	NotImplementedException: ->cast(@s::Both) over the navigation '$held:customer.address' (rows of s::Address): o
-reviews-789: H_2/castLinesAll	refused	NotImplementedException: ->cast(@s::Both) over the navigation '$held:customer.address' (rows of s::Address): o
-reviews-789: H_2/castTagsAll	refused	NotImplementedException: ->cast(@s::Both) over the navigation '$held:customer.address' (rows of s::Address): o
-reviews-789: H_2/castSizeAll	refused	NotImplementedException: instanceOf(s::Both) over a row of s::Address: the row carries no columns of 's::Both'
-reviews-789: H_2/castAll	refused	NotImplementedException: ->cast(@s::Both) over the navigation '$held:customer.address' (rows of s::Address): o
-reviews-789: H_2/castName	refused	NotImplementedException: ->cast(@s::Both) over the navigation '$held:customer.address' (rows of s::Address): o
-reviews-789: H_2/subName	refused	MappingResolutionException: property 'stc_s__Both___name' of nested navigation '$held:customer.address' is not
-reviews-789: H_2/matchLines	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-789: H_2/matchSize	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-789: H_2/matchNoArm	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-789: H_2/matchOnlyEmpty	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-789: H_2/atTags	refused	NotImplementedException: class query under TypedMap is not resolvable yet (H2 vocabulary)
-reviews-789: H_2/atTagsOfItem	breaks	IsolationWall: extend/project columns [k, a] reference names unresolvable even after isolation [col='a' ref='u
-reviews-789: H_2/fetchCast	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
-reviews-789: H_2/notInst	refused	NotImplementedException: negated 'meta::pure::functions::meta::instanceOf' over a to-many crossing — the engin
-reviews-789: H_2/atBoth	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
-reviews-789: H_2/atCastWrong	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
-reviews-789: ASSOC/o	refused	NotImplementedException: the association mapping 's::A' of t::M is not supported: in function 't::M$assoc$s::A
-reviews-789: ASSOC/b	refused	NotImplementedException: the association mapping 's::A' of t::M is not supported: in function 't::M$assoc$s::A
-reviews-789: VIEW/v	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: GROUP/g	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EXT/e	refused	NotImplementedException: the class mapping 's::BlockS' of t::M is not supported: in function 't::M$class$s::Bl
-reviews-789: EXT/ef	refused	NotImplementedException: the class mapping 's::BlockS' of t::M is not supported: in function 't::M$class$s::Bl
-reviews-789: UNION/one	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: UNION/uf	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: UNION/us	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EXPR/id	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EXPR/one	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EXPR/ids	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EMB/inst	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EMB/match	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EMB/matchE	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EMB/cast	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EMB/castS	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EMB/subS	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EMB/tn	refused	NotImplementedException: 'typeName' with 1 argument(s) is legend-engine's meta::pure::functions::meta::typeNam
-reviews-789: EMB/at	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: OTH/id2	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PMAP/one	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PMAP/ids	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PMAP/l	refused	NotImplementedException: the class mapping 's::L' of t::M is not supported: in function 't::M$class$s::L': unk
-reviews-789: EXPL/size	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EXPL/val	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EXPL/flt	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EXPL/sum	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EXPL/empty	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EXPL/exists	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EXPL/idOnly	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EXPL/count	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EXPL/fetch	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EXPL/group	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EMB_2/inst	refused	NotImplementedException: class-typed property '$x.det' used as a whole value is graph output (Phase H4)
-reviews-789: EMB_2/match	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-789: EMB_2/castS	refused	NotImplementedException: class-typed property '$x.det' used as a whole value is graph output (Phase H4)
-reviews-789: DIST/size	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: DIST/val	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: DIST/flt	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: DIST/sum	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: DIST/empty	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: DIST/exists	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: DIST/idOnly	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: UVAL/v	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: UVAL/idOnly	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: UVAL/count	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: INH/size	refused	NotImplementedException: the class mapping 's::BlockS' of t::M is not supported: in function 't::M$class$s::Bl
-reviews-789: INH/val	refused	NotImplementedException: the class mapping 's::BlockS' of t::M is not supported: in function 't::M$class$s::Bl
-reviews-789: INH/idOnly	refused	NotImplementedException: the class mapping 's::BlockS' of t::M is not supported: in function 't::M$class$s::Bl
-reviews-789: INH/count	refused	NotImplementedException: the class mapping 's::BlockS' of t::M is not supported: in function 't::M$class$s::Bl
-reviews-789: M2M/v	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: M2M/os	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: M2M/n	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: M2M/c	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: UTGT/size	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: UTGT/val	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: UTGT/flt	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: UTGT/idOnly	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PV/count	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PV/v	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PV/id	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PS/count	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PS/v	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PS/id	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PF/count	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PF/v	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PF/id	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CC/c	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CC/v	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CC/v2	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XD/c	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XD/i	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XD/v	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XE/c	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XE/i	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XE/v	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: IU/c	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: IU/i	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: IU/v	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: IU/o	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: ID/c	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: ID/i	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: ID/v	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XU/c	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XU/b	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XU/o	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XU/i	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XU/ids	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/b	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/o	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/ids	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/one	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/sz	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/plain	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/sum	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/grp	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/cnt	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/flt	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/fetch	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/bl	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/root	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/rootm	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/rootsum	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/rootsz	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/rootsz2	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/rootp	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/rootp1	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/rootall	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/ex	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/exs	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/eq	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
+reviews-789: H/atTwo on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-789: H/sortAt on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-789: H/groupAt on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-789: E_3/one on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E_3/tags on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E_3/detFilter on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E_3/deepFilter on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E_3/deepFilterMid on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E_3/mapFilter on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E_3/fSize on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E_3/fSum on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E_3/two on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E_3/sameFilterTwoCols on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E_3/whereF on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E_3/whereVal on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E_3/whereNeg on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E_3/group on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E_3/groupF on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E_3/fetchF on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E_3/take on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E_3/join on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: E_3/join on sqlite	differs	[1, o1+o2+o2] [2, null] [3, o3]
+reviews-789: E_3/bothProps on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: H_2/capL on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-789: H_2/noCapL on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-789: H_2/capT on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-789: H_2/noCapT on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-789: H_2/linesBill on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-789: H_2/tags on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-789: H_2/castLines	refused	NotImplementedException: milestone column 'u_held_customer_address_stc_s__Both___lines' is not on the substitu
+reviews-789: H_2/castLinesAll	refused	NotImplementedException: milestone column 'u_held_customer_address_stc_s__Both___lines' is not on the substitu
+reviews-789: H_2/castTagsAll	fails inside	DataError: Cast exception: <computed> cannot be cast to Both
+reviews-789: H_2/castTagsAll on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-789: H_2/castSizeAll	refused	NotImplementedException: milestone column 'u_held_customer_address_stc_s__Both___lines' is not on the substitu
+reviews-789: H_2/castAll	fails inside	DataError: Cast exception: <computed> cannot be cast to Both
+reviews-789: H_2/castName	fails inside	DataError: Cast exception: <computed> cannot be cast to Both
+reviews-789: H_2/matchLines on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-789: H_2/matchSize on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-789: H_2/matchNoArm	fails inside	DataError: Match failure: <computed>
+reviews-789: H_2/matchOnlyEmpty	fails inside	DataError: Match failure: <computed>
+reviews-789: H_2/atTags on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-789: H_2/atTagsOfItem	refused	NotImplementedException: the item at place 0 of a list of 's::Address' that a record holds is read for a plain
+reviews-789: H_2/fetchCast	refused	NotImplementedException: 'customer' used as a whole value is read through a Binding: that, or whether it is th
+reviews-789: H_2/atBoth	refused	NotImplementedException: the item at place 1 of a list of 's::Address' that a record holds is read for a plain
+reviews-789: H_2/atCastWrong	refused	NotImplementedException: the item at place 0 of a list of 's::Address' that a record holds is read for a plain
+reviews-789: ASSOC/o	refused	MappingResolutionException: association 's::A' is not mapped in mapping 't::M' (explodeSemiStructured is read 
+reviews-789: ASSOC/b	refused	MappingResolutionException: association 's::A' is not mapped in mapping 't::M' (explodeSemiStructured is read 
+reviews-789: VIEW/v on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: GROUP/g on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: EXT/e on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: EXT/ef on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: UNION/one	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: UNION/uf	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: UNION/us	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: EXPR/one on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: EXPR/ids	refused	NotImplementedException: property 'ids' of 's::Block' is not supported: explodeSemiStructured is read in the c
+reviews-789: EMB/inst	refused	MappingResolutionException: property 'stc_s__DetS___$member' of embedded 'det' on class 's::Block' is not mapp
+reviews-789: EMB/match	refused	MappingResolutionException: property 'stc_s__DetS___$member' of embedded 'det' on class 's::Block' is not mapp
+reviews-789: EMB/castS	refused	MappingResolutionException: property 'stc_s__DetS___$member' of embedded 'det' on class 's::Block' is not mapp
+reviews-789: EMB/tn	refused	MappingResolutionException: property 'stc_s__DetS___$member' of embedded 'det' on class 's::Block' is not mapp
+reviews-789: EMB/at	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
+reviews-789: OTH/id2 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PMAP/one on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PMAP/ids on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PMAP/l	refused	MappingResolutionException: class 's::L' is not mapped in mapping 't::M' (the join 'BO' explodes a list, and i
+reviews-789: EXPL/size	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: EXPL/val	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: EXPL/flt	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: EXPL/sum	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: EXPL/empty	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: EXPL/exists	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: EXPL/idOnly	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: EXPL/count	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: EXPL/fetch	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: EXPL/group	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: EMB_2/inst	refused	MappingResolutionException: property 'stc_s__DetS___$member' of embedded 'det' on class 's::Block' is not mapp
+reviews-789: EMB_2/match	refused	MappingResolutionException: property 'stc_s__DetS___$member' of embedded 'det' on class 's::Block' is not mapp
+reviews-789: EMB_2/castS	refused	MappingResolutionException: property 'stc_s__DetS___$member' of embedded 'det' on class 's::Block' is not mapp
+reviews-789: DIST/size	refused	MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, a
+reviews-789: DIST/val	refused	MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, a
+reviews-789: DIST/flt	refused	MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, a
+reviews-789: DIST/sum	refused	MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, a
+reviews-789: DIST/empty	refused	MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, a
+reviews-789: DIST/exists	refused	MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, a
+reviews-789: DIST/idOnly	refused	MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, a
+reviews-789: UVAL/v	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: UVAL/idOnly	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: UVAL/count	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: INH/size	refused	NotImplementedException: the rows of the set 'bs' of 's::BlockS' are made through a join that explodes a list 
+reviews-789: INH/val	refused	NotImplementedException: the rows of the set 'bs' of 's::BlockS' are made through a join that explodes a list 
+reviews-789: INH/idOnly	refused	NotImplementedException: the rows of the set 'bs' of 's::BlockS' are made through a join that explodes a list 
+reviews-789: INH/count	refused	NotImplementedException: the rows of the set 'bs' of 's::BlockS' are made through a join that explodes a list 
+reviews-789: M2M/v on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: M2M/os on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: M2M/n on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: UTGT/size	refused	NotImplementedException: property 'one' of 's::Block' is not supported: the join 'BO' explodes a list, and is 
+reviews-789: UTGT/val	refused	NotImplementedException: property 'one' of 's::Block' is not supported: the join 'BO' explodes a list, and is 
+reviews-789: UTGT/flt	refused	NotImplementedException: property 'one' of 's::Block' is not supported: the join 'BO' explodes a list, and is 
+reviews-789: PV/v on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PS/v on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PF/count on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PF/v on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PF/id on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CC/v on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CC/v2 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: XD/c	refused	MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, a
+reviews-789: XD/i	refused	MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, a
+reviews-789: XD/v	refused	MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, a
+reviews-789: XE/c	refused	MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, a
+reviews-789: XE/i	refused	MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, a
+reviews-789: XE/v	refused	MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, a
+reviews-789: IU/c	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: IU/i	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: IU/v	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: IU/o	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: ID/c	refused	MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, a
+reviews-789: ID/i	refused	MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, a
+reviews-789: ID/v	refused	MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, a
+reviews-789: XU/o on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: XU/ids on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: XDI/o on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: XDI/ids	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: XDI/one	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: XDI/sz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: XDI/plain	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: XDI/sum on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: XDI/grp	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: XDI/cnt	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: XDI/flt	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: XDI/fetch on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: XDI/root	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: XDI/rootm	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: XDI/rootsum	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: XDI/rootsz	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: XDI/rootsz2	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: XDI/rootp	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: XDI/rootp1	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: XDI/rootall	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: XDI/ex on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: XDI/exs on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: XDI/eq on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 reviews-789: XDI/dot	refused	TypeInferenceException: no overload of 'meta::pure::functions::boolean::greaterThanEqual' structurally matches
-reviews-789: XDI/js	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/fsz	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/mp	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/avg	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/mpsz	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/emp	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/at	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/two	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/rel	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/relsz	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/tk	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/tksz	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/dis	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/disi	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: XDI/fids	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: VW/c	refused	NotImplementedException: the class mapping 's::F' of t::M is not supported: in function 't::M$class$s::F': unk
-reviews-789: VW/i	refused	NotImplementedException: the class mapping 's::F' of t::M is not supported: in function 't::M$class$s::F': unk
-reviews-789: MP/c	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MP/i	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MP/v	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MM/c	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MM/i	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MM/v	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MD/c	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MD/i	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CU/c	refused	NotImplementedException: the class mapping 's::X' of t::M is not supported: in function 't::M$class$s::X$set$x
-reviews-789: CU/i	refused	NotImplementedException: the class mapping 's::X' of t::M is not supported: in function 't::M$class$s::X$set$x
-reviews-789: PLAINX/ids	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/plain	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/sum	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/grp	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/cnt	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/flt	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/fetch	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/bl	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/root	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/rootm	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/rootsum	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/rootsz	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/rootsz2	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/rootp	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/rootp1	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/rootall	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/ex	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/exs	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/eq	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
+reviews-789: XDI/js on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: XDI/fsz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: XDI/mp on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: XDI/avg on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: XDI/mpsz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: XDI/emp on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: XDI/at	fails inside	DataError: The system is trying to get an element at offset 1 where the collection is of size <computed>
+reviews-789: XDI/at on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-789: XDI/two on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: XDI/rel	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: XDI/relsz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: XDI/tk	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: XDI/tksz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: XDI/dis on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: XDI/disi	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: XDI/fids on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: VW/c	refused	NotImplementedException: mapping pipeline for 's::F' has TypedSelect above join slot(s); H3-pending
+reviews-789: VW/i	refused	NotImplementedException: mapping pipeline for 's::F' has TypedSelect above join slot(s); H3-pending
+reviews-789: MP/v on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MM/c	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: MM/i	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: MM/v	refused	NotImplementedException: the rows of the set 'b1' of 's::Block' are made through a join that explodes a list (
+reviews-789: MD/c	refused	MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, a
+reviews-789: MD/i	refused	MappingResolutionException: class 's::Block' is not mapped in mapping 't::M' (the join 'BO' explodes a list, a
+reviews-789: CU/c	refused	NotImplementedException: the rows of the set 'x1' of 's::X' are made through a join that explodes a list ('XB_
+reviews-789: CU/i	refused	NotImplementedException: the rows of the set 'x1' of 's::X' are made through a join that explodes a list ('XB_
+reviews-789: PLAINX/ids on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/plain on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/sum on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/grp on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/cnt on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/flt on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/fetch on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/root on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/rootm on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/rootsum on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/rootsz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/rootsz2 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/rootp on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/rootp1 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/rootall on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/ex on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/exs on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/eq on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 reviews-789: PLAINX/dot	refused	TypeInferenceException: no overload of 'meta::pure::functions::boolean::greaterThanEqual' structurally matches
-reviews-789: PLAINX/js	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/fsz	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/mp	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/avg	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/mpsz	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/emp	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/at	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/two	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/rel	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/relsz	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/tk	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/tksz	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/dis	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/disi	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: PLAINX/fids	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: GRPX/ids	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: GRPX/plain	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: GRPX/sum	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: GRPX/grp	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: GRPX/cnt	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: GRPX/flt	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: GRPX/fetch	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/ass	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/prop	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/none	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/nonep	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/aobj	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/pobj	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/block	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/twoA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/twoP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/mixA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/mixP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/mixrA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/mixrP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/idsA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/idsP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/blkA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/blkP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/twocolA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/twocolP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/szA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/szP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/sumA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/sumP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/exA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/exP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/nexA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/nexP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/grpA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/grpP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/mpA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/mpP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/fbA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/fbP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/fcA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/fcP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/ffA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/ffP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/corA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
+reviews-789: PLAINX/js on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/fsz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/mp on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/avg on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/mpsz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/emp on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/at	fails inside	DataError: The system is trying to get an element at offset 1 where the collection is of size <computed>
+reviews-789: PLAINX/at on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-789: PLAINX/two on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/rel on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/relsz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/tk on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/tksz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/dis on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: PLAINX/disi	breaks	IsolationWall: extend/project columns [a, b] reference names unresolvable even after isolation [col='b' ref='b
+reviews-789: PLAINX/fids on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: GRPX/ids on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: GRPX/plain on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: GRPX/sum on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: GRPX/grp on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: GRPX/cnt on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: GRPX/flt on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: GRPX/fetch on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/ass on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/prop on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/none on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/nonep on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/aobj on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/pobj on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/block on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/twoA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/twoP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/mixA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/mixP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/mixrA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/mixrP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/idsA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/idsP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/blkA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/blkP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/twocolA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/twocolP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/szA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/szP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/sumA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/sumP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/exA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/exP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/nexA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/nexP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/grpA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/grpP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/mpA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/mpP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/fbA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/fbP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/fcA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/fcP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/ffA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/ffP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/corA	refused	NotImplementedException: the property 'one' is read through a join that explodes a list, with a filter that re
 reviews-789: AS/corP	refused	NotImplementedException: correlated filter predicate on hop 'one' at depth 2 of the navigation blocks.one.id h
-reviews-789: AS/jsA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/jsP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/gfA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/gfP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/rootA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/rootP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/xsA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/xsP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/xs2A	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/xs2P	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/rfA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/rfP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/b	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/xa	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/x2	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/xg	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/xg1	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/kv	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/kvb	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/iA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/iP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/sA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/sP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/rows	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/xsPl	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS/xsS	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_2/ids	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_2/q	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_2/sum	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_2/grp	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_2/flt	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_2/root	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_2/back	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_2/backsz	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX/y	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX/ysz	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX/ysum	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX/yfl	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX/yg	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX/wn	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX/wi	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX/wisz	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX/e	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX/esz	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX/yf	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EX/ids	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EX/sz	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_3/ids	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_3/q	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_3/sum	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_3/grp	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_3/flt	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_3/root	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_3/back	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_3/backsz	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX_2/y	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX_2/ysz	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX_2/ysum	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX_2/yfl	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX_2/yg	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX_2/wn	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX_2/wi	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX_2/wisz	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX_2/e	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX_2/esz	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: YX_2/yf	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EX_2/ids	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: EX_2/sz	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: VP/fi	refused	NotImplementedException: the class mapping 's::F' of t::M is not supported: in function 't::M$class$s::F': unk
-reviews-789: VP/fc	refused	NotImplementedException: the class mapping 's::F' of t::M is not supported: in function 't::M$class$s::F': unk
-reviews-789: VP/gi	refused	NotImplementedException: the class mapping 's::G' of t::M is not supported: in function 't::M$class$s::G': unk
-reviews-789: VP/gdi	refused	NotImplementedException: the class mapping 's::GD' of t::M is not supported: in function 't::M$class$s::GD': u
-reviews-789: VP/w	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: VP/wp	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: VP/wpsz	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: VP/hf	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: VP/hg	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: VP/hgsz	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: VP/hc	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: VP/hid	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: VD/fi	refused	NotImplementedException: the class mapping 's::F' of t::M is not supported: in function 't::M$class$s::F': unk
-reviews-789: VD/fc	refused	NotImplementedException: the class mapping 's::F' of t::M is not supported: in function 't::M$class$s::F': unk
-reviews-789: VD/gi	refused	NotImplementedException: the class mapping 's::G' of t::M is not supported: in function 't::M$class$s::G': unk
-reviews-789: VD/gdi	refused	NotImplementedException: the class mapping 's::GD' of t::M is not supported: in function 't::M$class$s::GD': u
-reviews-789: VD/w	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: VD/wp	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: VD/wpsz	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: VD/hf	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: VD/hg	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: VD/hgsz	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: VD/hc	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: VD/hid	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: EP/gi	refused	NotImplementedException: the class mapping 's::G' of t::M is not supported: in function 't::M$class$s::G': unk
-reviews-789: EP/gc	refused	NotImplementedException: the class mapping 's::G' of t::M is not supported: in function 't::M$class$s::G': unk
-reviews-789: EP/hc	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: EP/hid	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: EP/w	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: EP/wsz	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: EP/hg	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: EP/hgsz	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: EP/hf	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: ED/gi	refused	NotImplementedException: the class mapping 's::G' of t::M is not supported: in function 't::M$class$s::G': unk
-reviews-789: ED/gc	refused	NotImplementedException: the class mapping 's::G' of t::M is not supported: in function 't::M$class$s::G': unk
-reviews-789: ED/hc	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: ED/hid	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: ED/w	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: ED/wsz	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: ED/hg	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: ED/hgsz	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: ED/hf	refused	NotImplementedException: the class mapping 's::H' of t::M is not supported: in function 't::M$class$s::H': unk
-reviews-789: AS_4/twoA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/twoP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/mixA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/mixP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/mixrA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/mixrP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/idsA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/idsP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/blkA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/blkP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/twocolA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/twocolP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/szA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/szP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/sumA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/sumP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/exA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/exP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/nexA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/nexP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/grpA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/grpP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/mpA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/mpP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/fbA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/fbP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/fcA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/fcP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/ffA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/ffP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/corA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
+reviews-789: AS/jsA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/jsP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/gfA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/gfP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/rootA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/rootP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/xsA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/xsP	breaks	IllegalStateException: resolver bug: converted-slot read in unrecognized shape — $row.one consumed other than 
+reviews-789: AS/xs2A on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/xs2P on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/rfA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/rfP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/b on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/xa on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/x2 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/xg on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/xg1 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/kv on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/kvb on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/iA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/iP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/sA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/sP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/rows on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/xsPl on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS/xsS on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_2/ids on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_2/q on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_2/sum on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_2/grp on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_2/flt on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_2/root on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_2/back on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_2/backsz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: YX/y	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: YX/ysz	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: YX/ysum	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: YX/yfl	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: YX/yg	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: YX/wn on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: YX/wi	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: YX/wisz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: YX/e	refused	NotImplementedException: 's::E' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: YX/esz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: YX/yf on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: EX/ids	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: EX/sz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_3/ids on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_3/q on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_3/sum on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_3/grp on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_3/flt on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_3/root on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_3/back on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_3/backsz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: YX_2/y on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: YX_2/ysz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: YX_2/ysum on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: YX_2/yfl on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: YX_2/yg on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: YX_2/wn on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: YX_2/wi on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: YX_2/wisz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: YX_2/e on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: YX_2/esz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: YX_2/yf on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: EX_2/ids on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: EX_2/sz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: VP/fi on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: VP/fc on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: VP/gi on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: VP/gdi	refused	NotImplementedException: mapping pipeline for 's::GD' has TypedSelect above join slot(s); H3-pending
+reviews-789: VP/w on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: VP/wp on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: VP/wpsz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: VP/hf on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: VP/hg on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: VD/fi on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: VD/fc on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: VD/gi on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: VD/gdi	refused	NotImplementedException: mapping pipeline for 's::GD' has TypedSelect above join slot(s); H3-pending
+reviews-789: VD/w	refused	NotImplementedException: 's::H' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: VD/wp	refused	NotImplementedException: 's::H' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: VD/wpsz	refused	NotImplementedException: 's::H' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: VD/hf	refused	NotImplementedException: 's::H' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: VD/hg	refused	NotImplementedException: 's::H' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: VD/hgsz	refused	NotImplementedException: 's::H' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: VD/hc	refused	NotImplementedException: 's::H' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: VD/hid	refused	NotImplementedException: 's::H' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: EP/gi on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: EP/w on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: EP/wsz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: EP/hg on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: EP/hf on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: EP/hf on sqlite	differs	[{"id":"x1","g":[{"id":"o1"},{"id":"o2"},{"id":"o2"}]}] [{"id":"x2","g":[{"id":"o3"}]}]
+reviews-789: ED/gi on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: ED/gc on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: ED/w on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: ED/wsz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: ED/hg on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: ED/hgsz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: ED/hf on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: ED/hf on sqlite	differs	[{"id":"x1","g":[{"id":"o1"},{"id":"o2"}]}] [{"id":"x2","g":[{"id":"o3"}]}]
+reviews-789: AS_4/twoA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/twoP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: AS_4/mixA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/mixP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: AS_4/mixrA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/mixrP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: AS_4/idsA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/idsP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: AS_4/blkA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/blkP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: AS_4/twocolA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/twocolP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: AS_4/szA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/szP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/sumA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/sumP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/exA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/exP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/nexA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/nexP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/grpA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/grpP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: AS_4/mpA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/mpP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: AS_4/fbA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/fbP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: AS_4/fcA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/fcP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/ffA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/ffP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: AS_4/corA	refused	NotImplementedException: the property 'one' is read through a join that explodes a list, with a filter that re
 reviews-789: AS_4/corP	refused	NotImplementedException: correlated filter predicate on hop 'one' at depth 2 of the navigation blocks.one.id h
-reviews-789: AS_4/jsA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/jsP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/gfA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/gfP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/rootA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/rootP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/xsA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/xsP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/xs2A	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/xs2P	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/rfA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: AS_4/rfP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/dnA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/dnP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/ditbA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/ditbP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/doiA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/doiP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/fitA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/fitP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/fitbA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/fitbP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/fexA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/fexP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/foiA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/foiP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/nnA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/nnP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/ccA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/ccP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/aggA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/aggP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/srtA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/srtP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/relA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/relP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/relszA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/relszP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/mmA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/mmP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/WAn	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/WAi	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/WPn	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/WPi	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/sh1	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/sh2	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/sh3	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CP/sh4	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/dnA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/dnP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/ditbA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/ditbP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/doiA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/doiP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/fitA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/fitP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/fitbA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/fitbP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/fexA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/fexP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/foiA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/foiP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/nnA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/nnP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/ccA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/ccP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/aggA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/aggP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/srtA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/srtP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/relA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/relP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/relszA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/relszP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/mmA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/mmP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/WAn	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/WAi	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/WPn	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/WPi	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/sh1	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/sh2	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/sh3	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: CD/sh4	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: HP/o	refused	NotImplementedException: the class mapping 's::OO' of t::M is not supported: in function 't::M$class$s::OO': u
-reviews-789: HP/bl	refused	NotImplementedException: the class mapping 's::OO' of t::M is not supported: in function 't::M$class$s::OO': u
-reviews-789: HP/acc	refused	NotImplementedException: the class mapping 's::OO' of t::M is not supported: in function 't::M$class$s::OO': u
-reviews-789: HP/q	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: HP/i	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: HP/flt	refused	NotImplementedException: the class mapping 's::OO' of t::M is not supported: in function 't::M$class$s::OO': u
-reviews-789: HP/s	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: HP/sz	refused	NotImplementedException: the class mapping 's::OO' of t::M is not supported: in function 't::M$class$s::OO': u
-reviews-789: HP/cs	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: HD/o	refused	NotImplementedException: the class mapping 's::OO' of t::M is not supported: in function 't::M$class$s::OO': u
-reviews-789: HD/bl	refused	NotImplementedException: the class mapping 's::OO' of t::M is not supported: in function 't::M$class$s::OO': u
-reviews-789: HD/acc	refused	NotImplementedException: the class mapping 's::OO' of t::M is not supported: in function 't::M$class$s::OO': u
-reviews-789: HD/q	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: HD/i	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: HD/flt	refused	NotImplementedException: the class mapping 's::OO' of t::M is not supported: in function 't::M$class$s::OO': u
-reviews-789: HD/s	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: HD/sz	refused	NotImplementedException: the class mapping 's::OO' of t::M is not supported: in function 't::M$class$s::OO': u
-reviews-789: HD/cs	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MP_2/plA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MP_2/plP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MP_2/pl2A	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MP_2/pl2P	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MP_2/flA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MP_2/flP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MP_2/fl2A	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MP_2/fl2P	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MP_2/fszA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MP_2/fszP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
+reviews-789: AS_4/jsA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/jsP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/gfA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/gfP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/rootA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/rootP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: AS_4/xsA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/xsP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: AS_4/xs2A on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/xs2P	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: AS_4/rfA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: AS_4/rfP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/dnA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/dnP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/ditbA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/ditbP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/doiA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/doiP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/fitA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/fitP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/fitbA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/fitbP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/fexA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/fexP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/foiA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/foiP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/nnA	breaks	IllegalStateException: resolver bug: converted-slot read in unrecognized shape — $row.it consumed other than a
+reviews-789: CP/nnP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/ccA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/ccP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/aggA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/aggP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/srtA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/srtP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/relA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/relP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/relszA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/relszP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/mmA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/mmP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/WAn on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/WAi on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/WPn on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/WPi on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/sh1 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/sh2 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/sh3 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CP/sh4 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CD/dnA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CD/dnP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: CD/ditbA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CD/ditbP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: CD/doiA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CD/doiP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: CD/fitA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CD/fitP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: CD/fitbA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CD/fitbP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: CD/fexA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CD/fexP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: CD/foiA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CD/foiP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: CD/nnA	breaks	IllegalStateException: resolver bug: converted-slot read in unrecognized shape — $row.it consumed other than a
+reviews-789: CD/nnP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: CD/ccA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CD/ccP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: CD/aggA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CD/aggP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: CD/srtA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CD/srtP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: CD/relA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CD/relP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: CD/relszA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CD/relszP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CD/mmA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CD/mmP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CD/WAn on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CD/WAi on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CD/WPn on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CD/WPi	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: CD/sh1 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CD/sh2	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: CD/sh3 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: CD/sh4 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: HP/bl on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: HP/acc on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: HP/q on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: HP/i on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: HP/flt on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: HP/s on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: HP/sz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: HP/cs on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: HD/bl	refused	NotImplementedException: 's::L' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: HD/acc	refused	NotImplementedException: 's::L' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: HD/q	refused	NotImplementedException: 's::L' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: HD/i	refused	NotImplementedException: 's::L' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: HD/flt	refused	NotImplementedException: 's::L' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: HD/s on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: HD/sz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: HD/cs	refused	NotImplementedException: 's::L' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: MP_2/plA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MP_2/plP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MP_2/pl2A on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MP_2/pl2P on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MP_2/flA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MP_2/flP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MP_2/fl2A on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MP_2/fl2P on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MP_2/fszA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MP_2/fszP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 reviews-789: MP_2/twoA	breaks	IllegalStateException: synthetic-head identity over a property containing '#' (quoted-name property or compose
 reviews-789: MP_2/twoP	breaks	IllegalStateException: synthetic-head identity over a property containing '#' (quoted-name property or compose
-reviews-789: MP_2/mixA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MP_2/mixP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MP_2/noneA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MP_2/noneP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MP_2/exA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MP_2/exP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MD_2/plA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MD_2/plP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MD_2/pl2A	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MD_2/pl2P	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MD_2/flA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MD_2/flP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MD_2/fl2A	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MD_2/fl2P	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MD_2/fszA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MD_2/fszP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
+reviews-789: MP_2/mixA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MP_2/mixP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MP_2/noneA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MP_2/noneP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MP_2/exA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MP_2/exP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MD_2/plA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MD_2/plP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: MD_2/pl2A on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MD_2/pl2P	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: MD_2/flA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MD_2/flP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: MD_2/fl2A on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MD_2/fl2P	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: MD_2/fszA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MD_2/fszP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 reviews-789: MD_2/twoA	breaks	IllegalStateException: synthetic-head identity over a property containing '#' (quoted-name property or compose
 reviews-789: MD_2/twoP	breaks	IllegalStateException: synthetic-head identity over a property containing '#' (quoted-name property or compose
-reviews-789: MD_2/mixA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MD_2/mixP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MD_2/noneA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MD_2/noneP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MD_2/exA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: MD_2/exP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: NP/iA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: NP/iP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: NP/qA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: NP/qP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: NP/fA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: NP/fP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: NP/sA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: NP/sP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: NP/gA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: NP/gP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: ND/iA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: ND/iP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: ND/qA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: ND/qP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: ND/fA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: ND/fP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: ND/sA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: ND/sP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: ND/gA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: ND/gP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
+reviews-789: MD_2/mixA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MD_2/mixP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: MD_2/noneA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MD_2/noneP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: MD_2/exA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: MD_2/exP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: NP/iA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: NP/iP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: NP/qA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: NP/qP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: NP/fA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: NP/fP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: NP/sA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: NP/sP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: NP/gA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: NP/gP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: ND/iA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: ND/iP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: ND/qA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: ND/qP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: ND/fA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: ND/fP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: ND/sA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: ND/sP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: ND/gA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: ND/gP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
 reviews-789: OM/xsP	breaks	IllegalStateException: resolver bug: converted-slot read in unrecognized shape — $row.its consumed other than 
-reviews-789: TP/etk	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TP/etkn	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TP/edr	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TP/esl	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TP/ef	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TP/elim	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TP/eflt	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TP/enone	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TP/otk	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TP/otkn	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TP/odr	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TP/osl	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TP/of	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TP/olim	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TP/oflt	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TP/onone	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TD/etk	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TD/etkn	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TD/edr	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TD/esl	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TD/ef	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TD/elim	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TD/eflt	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TD/enone	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TD/otk	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TD/otkn	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TD/odr	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TD/osl	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TD/of	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TD/olim	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TD/oflt	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: TD/onone	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
+reviews-789: TP/etk on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: TP/etkn on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: TP/edr on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: TP/esl on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: TP/ef on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: TP/elim on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: TP/eflt on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: TP/enone on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: TD/etk	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: TD/etkn	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: TD/edr	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: TD/esl	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: TD/ef	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: TD/elim	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: TD/eflt	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: TD/enone	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: TD/odr on h2	differs	[x1, o1] [x1, o2] [x2, o3]
+reviews-789: TD/osl on h2	differs	[x1, o1]
 reviews-789: TD_2/odr on h2	differs	[x1, o1] [x1, o2] [x2, o3]
 reviews-789: TD_2/osl on h2	differs	[x1, o1]
-reviews-789: DU/iA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: DU/iP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: DU/fA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: DU/fP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: DU/sA	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: DU/sP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: DU/agg	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: DU/rows	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: DU/xsP	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: DU/xsPl	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
-reviews-789: DU/xsS	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
+reviews-789: DU/iA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: DU/iP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: DU/fA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: DU/fP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: DU/sA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: DU/sP on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
+reviews-789: DU/agg	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: DU/rows	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: DU/xsP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: DU/xsPl	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
+reviews-789: DU/xsS	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
 reviews-790: ISEMPTY/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: NOTEMPTY/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: SIZE/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
@@ -2780,8 +2719,6 @@ reviews-780-chains: P3/CChecked on h2	refused	DialectCapability: a list's places
 reviews-780-chains: P3/C on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-780-chains: P3/DChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-780-chains: P3/D on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
-reviews-780-chains: P3/OChecked	refused	NotImplementedException: class-typed property '$_s12.$held:one' used as a whole value is graph output (Phase 
-reviews-780-chains: P3/O	refused	NotImplementedException: class-typed property '$_s7.$held:one' used as a whole value is graph output (Phase H
 reviews-780-chains: PM/AChecked	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-780-chains: PM/A	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-780-chains: PM/CChecked	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
@@ -2797,7 +2734,7 @@ reviews-780-chains: PC/C on h2	refused	DialectCapability: a list's places over a
 reviews-780-chains: PC/DChecked	refused	NotImplementedException: a graph child whose objects its owner's own record holds is not supported yet
 reviews-780-chains: PC/D on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 reviews-780-chains: PC/OChecked	refused	NotImplementedException: a graph child whose objects its owner's own record holds, read as 's::Sub', a class u
-reviews-780-chains: PC/O	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
+reviews-780-chains: PC/O	refused	NotImplementedException: emptiness check over a toOne()-pierced navigation through the ~filter-mapped set of '
 reviews-780-chains: PU/AChecked	refused	NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
 reviews-780-chains: PU/A	refused	NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
 reviews-780-chains: PU/CChecked	refused	NotImplementedException: reducer 'meta::pure::functions::string::joinStrings' over an unregistered computed ->
@@ -2805,14 +2742,14 @@ reviews-780-chains: PU/C	refused	NotImplementedException: reducer 'meta::pure::f
 reviews-780-chains: PU/DChecked	refused	NotImplementedException: multi-hop navigation loc.owns.name through an embedded/slot head is not supported yet
 reviews-780-chains: PU/D	refused	NotImplementedException: multi-hop navigation loc.owns.name through an embedded/slot head is not supported yet
 reviews-780-chains: XJC/AChecked	refused	NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, 
-reviews-780-chains: XJC/BChecked	refused	NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, 
-reviews-780-chains: XJC/B	refused	NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, 
-reviews-780-chains: XJC/CChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780-chains: XJC/C	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780-chains: XJC/DChecked	refused	NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, 
-reviews-780-chains: XJC/D	refused	NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, 
-reviews-780-chains: XJC/EChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780-chains: XJC/E	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-780-chains: XJC/BChecked	refused	MappingResolutionException: property 'stc_s__Sub___$member' of embedded 'doc' on class 's::Row' is not mapped 
+reviews-780-chains: XJC/B	refused	MappingResolutionException: property 'stc_s__Sub___$member' of embedded 'doc' on class 's::Row' is not mapped 
+reviews-780-chains: XJC/CChecked	refused	MappingResolutionException: property 'stc_s__Sub___$member' of embedded 'doc' on class 's::Row' is not mapped 
+reviews-780-chains: XJC/C	refused	MappingResolutionException: property 'stc_s__Sub___$member' of embedded 'doc' on class 's::Row' is not mapped 
+reviews-780-chains: XJC/DChecked	refused	MappingResolutionException: property 'stc_s__Sub___$member' of embedded 'doc' on class 's::Row' is not mapped 
+reviews-780-chains: XJC/D	refused	MappingResolutionException: property 'stc_s__Sub___$member' of embedded 'doc' on class 's::Row' is not mapped 
+reviews-780-chains: XJC/EChecked	refused	MappingResolutionException: property 'stc_s__Sub___$member' of embedded 'doc' on class 's::Row' is not mapped 
+reviews-780-chains: XJC/E	refused	MappingResolutionException: property 'stc_s__Sub___$member' of embedded 'doc' on class 's::Row' is not mapped 
 reviews-780-chains: XU/BChecked	fails inside	DataError: Cast exception: <computed> cannot be cast to Sub
 reviews-780-chains: XU/B	fails inside	DataError: Cast exception: <computed> cannot be cast to Sub
 reviews-780-chains: XN/AChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
@@ -2823,8 +2760,6 @@ reviews-780-chains: XN/CChecked on h2	refused	DialectCapability: a list's places
 reviews-780-chains: XN/C on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-780-chains: XN/DChecked	refused	NotImplementedException: navigation through class-typed slot property 'in' is not supported yet [assocs=[subTy
 reviews-780-chains: XN/D	refused	NotImplementedException: navigation through class-typed slot property 'in' is not supported yet [assocs=[subTy
-reviews-780-chains: XN/EChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780-chains: XN/E	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-780-chains: XN/FChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-780-chains: XN/F on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-780-chains: V/A	refused	MappingResolutionException: property 'owns' of class 's::Loc' is not mapped in mapping 't::M'
@@ -2887,7 +2822,6 @@ reviews-780-chains: N/FChecked on h2	refused	DialectCapability: a list's places 
 reviews-780-chains: N/G on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-780-chains: N/GChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-780-chains: N/ownDer	refused	NotImplementedException: 'label' of a JSON record read as 's::Lane', a class under its own, in a fetch's tree 
-reviews-780-chains: N/ownP	refused	MappingResolutionException: property 'stc_s__Lane___lane' of class 's::Loc' has no binding in mapping 't::M' (
 reviews-780-chains: C/A	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
 reviews-780-chains: C/AChecked	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
 reviews-780-chains: C/B	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
