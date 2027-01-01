@@ -10,9 +10,12 @@ class Lake:
         if (model, at) not in self.lists: self.lists[model, at] = ll.rights(model, at)['accounts']
         its = [r['statement'] for a in self.lists[model, at] if a['account'].startswith(does) for r in a['rights']]; assert its, (at, does); return its
     def login(self, who): return who
+    def session(self, who):
+        """How lite is handed `who`'s session: here one that Python opens itself. A road through a server hands lite the server, as `who` signed in to it ({'server': ...})."""
+        return {'opens': self.opens(who)}
     def ddl(self, text): self.sql('admin', text)
-    def deploys(self, who, text, at): return ll.deploy(text, at, opens=self.opens(who))
-    def ask(self, who, model, query, at, params=None): return rows(ll.run_query(model, query, at, params, opens=self.opens(who)))
+    def deploys(self, who, text, at): return ll.deploy(text, at, **self.session(who))
+    def ask(self, who, model, query, at, params=None): return rows(ll.run_query(model, query, at, params, **self.session(who)))
     def tables(self, who, schema): return sorted({r[0].lower() for r in self.sql(who, f"SELECT table_name FROM information_schema.tables WHERE lower(table_schema) = '{schema}'")})
     def columns(self, who, schema): return [(a.lower(), b.lower()) for a, b in self.sql(who, f"SELECT table_name, column_name FROM information_schema.columns WHERE lower(table_schema) = '{schema}' ORDER BY table_name, ordinal_position")]
     def call(self, f, *args): return f"{f}({', '.join(args)})"
@@ -98,7 +101,7 @@ class Snowflake(Lake):
         self.give(*(re.sub(r'TO ROLE <[^>]+>', lambda _: f'TO {self.its(who)}', s) for s in self.lines(model, at, *does) if not re.match('GRANT USAGE ON (WAREHOUSE|DATABASE) ', s)))
     def deploys(self, who, text, at):
         self.printed(text, at, who, 'deploys ')
-        try: got = ll.deploy(text, at, opens=self.opens(who)); self.live[at] = text; return got
+        try: got = ll.deploy(text, at, **self.session(who)); self.live[at] = text; return got
         finally: self.give(*(f'GRANT OWNERSHIP ON ALL {k} IN SCHEMA "{s}" TO {self.its(who)} COPY CURRENT GRANTS' for (s,) in self.sql('admin', f"SELECT schema_name FROM information_schema.schemata WHERE startswith(schema_name, '{at.split('::')[0].upper()}')") for k in ('TABLES', 'VIEWS', 'FUNCTIONS')))
     def loads(self, schema, who): self.printed(self.live[f'{schema}::Live'], f'{schema}::Live', who, 'loads ', 'refreshes ')
     def reads(self, schema, *who):

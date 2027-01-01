@@ -112,7 +112,7 @@ def main():
     BOOK, WATCH = p + 'desk__book', p + 'risk__watch'
     dep = L.deploys
     def put(feed, path, day, last=True, name=None, model=None):
-        return ll.load(model or live['desk'], DESK, p + f'desk::{feed}', {dict(Trades='TRADE', Prices='PRICE')[feed]: path}, request=name, attributes={'businessDate': day.isoformat(), 'last': last}, opens=L.opens('desk_load'))
+        return ll.load(model or live['desk'], DESK, p + f'desk::{feed}', {dict(Trades='TRADE', Prices='PRICE')[feed]: path}, request=name, attributes={'businessDate': day.isoformat(), 'last': last}, **L.session('desk_load'))
     def region(day, r, last, name=None):
         its, cols = traded(day, r), COLS; known.take(its)
         if live.get('venue'): its, cols = [(*t, 'XLON') for t in its], COLS + ['VENUE']
@@ -186,7 +186,7 @@ def main():
     S('9.15', 'query', 'Q10 P8', '... by the name of the data space alone', lambda: L.ask('risk_bob', live['handed'], ALLP.replace(mine('->withMapping(desk::PositionMap)'), mine('->from(desk::Positions)')), None), shown)
     S('9.16', 'rights', 'Q2 P19 E1', "RISK cannot read the desk's own tables, by SQL", lambda: L.sql('risk_bob', f'SELECT count(*) FROM {p}desk.trade'), refused='not authorized' if WHERE == 'snowflake' else 'permission denied', needs='accounts')
     S('9.17', 'rights', 'Q2', "... or by lite", lambda: L.ask('risk_bob', whole, f'|#I{{{p}desk::Trades.TRADE}}#->latest()', DESK), refused='not authorized' if WHERE == 'snowflake' else 'permission denied', needs='accounts')
-    lone = strip(risk(False)); limits = lambda model: ll.load(model, RISK, p + 'risk::Limits', {'LIMIT': tradesfile('limits', [(r, s, x) for (r, s), x in LIMITS.items()], ['REGION', 'SYMBOL', 'MOST'])}, request='limits-1', opens=L.opens('risk_load'))
+    lone = strip(risk(False)); limits = lambda model: ll.load(model, RISK, p + 'risk::Limits', {'LIMIT': tradesfile('limits', [(r, s, x) for (r, s), x in LIMITS.items()], ['REGION', 'SYMBOL', 'MOST'])}, request='limits-1', **L.session('risk_load'))
     S('9.18', 'ingest', 'I1 C8', "RISK deploys and loads its own limits, its text beside the desk's published model", lambda: (dep('risk_deploy', lone + live['handed'], RISK), L.loads(p + 'risk', 'risk_load'), limits(lone + live['handed']))[2], lambda r: r[0]['inserted'] == 9)
     L.reads(p + 'risk', 'risk_bob')
     S('9.19', 'query', 'Q10 P9 C8', "RISK includes the desk's data space, relates its own class to the desk's by a model join, and asks what is over its limit, on its own deployment", lambda: L.ask('risk_bob', lone + live['handed'], '|' + mine(OVER), RISK), breaches(shown)); at = RISK
@@ -197,14 +197,14 @@ def main():
     L.loads(p + 'risk', 'risk_load'); L.reads(WATCH, 'risk_bob', 'fin_cat'); last = [None]
     def job():
         """RISK's own job, which its scheduler runs every few minutes: it goes when the desk has a new complete day, else it does nothing."""
-        if real: return ll.refresh(kept + live['handed'], RISK, p + 'risk::Views', opens=L.opens('risk_load'))
+        if real: return ll.refresh(kept + live['handed'], RISK, p + 'risk::Views', **L.session('risk_load'))
         raise LookupError(f'RISK has no view on the desk\'s product to refresh: {words(why)}')
     def bring():
         """The same by the copy: RISK asks the desk's `day`, and where it has moved writes the answer to files and loads them."""
         if real: return job()
         day = by_day('risk_load', BOOK); its = L.ask('risk_load', kept + live['handed'], '|' + mine(OVER), at)
         if (day, its) == last[0]: return 'nothing new'
-        last[0] = (day, its); return ll.load(kept + live['handed'], RISK, p + 'risk::Views', {'OVER': tradesfile('over', its, ['REGION', 'SYMBOL', 'VALUE', 'MOST']), 'DAYS': tradesfile('days', [(day,)], ['DAY'])}, may_be_empty=['OVER'], request=f'{day}-{time.time()}', opens=L.opens('risk_load'))
+        last[0] = (day, its); return ll.load(kept + live['handed'], RISK, p + 'risk::Views', {'OVER': tradesfile('over', its, ['REGION', 'SYMBOL', 'VALUE', 'MOST']), 'DAYS': tradesfile('days', [(day,)], ['DAY'])}, may_be_empty=['OVER'], request=f'{day}-{time.time()}', **L.session('risk_load'))
     S('9.21', 'availability', 'A3 A4', 'RISK asks, by what lite says of the product, whether Monday is complete and it may start', lambda: fresh_of('risk_load', BOOK), MON23)
     S('9.21b', 'availability', 'A3', "... by an access point that the desk wrote for it, over a view of the last day", lambda: by_day('risk_load', BOOK), MON23, way=True)
     S('9.22', 'availability', 'A4 A16 M16', "RISK's scheduled job brings its view up to date", job, lambda r: r)
@@ -227,7 +227,7 @@ def main():
     def six_o_clock():
         """The desk's own job of 06:00, which its scheduler tells people of when it fails: it says which day it expects, so that it fails too where nothing at all has come."""
         if 'expects' not in inspect.signature(ll.refresh).parameters: missing('a refresh cannot be told which day to expect: where some of the evening has come it fails, and says that its views wait; where none has, it ends well, and nobody is told')
-        try: ll.refresh(live['desk'], DESK, p + 'desk::Views', expects={'businessDate': TUE24.isoformat()}, opens=L.opens('desk_load'))
+        try: ll.refresh(live['desk'], DESK, p + 'desk::Views', expects={'businessDate': TUE24.isoformat()}, **L.session('desk_load'))
         except Exception as e: return words(e)
         raise LookupError('the job ended well, and nobody is told')
     S('9.30', 'availability', 'A7 O2', 'somebody is told that New York is late', six_o_clock, lambda r: 'desk::Trades' in r and TUE24.isoformat() in r)
@@ -266,7 +266,7 @@ def main():
     half.write_text(''.join(full.splitlines(True)[:3]))
     def counted():
         if 'rows' not in inspect.signature(ll.load).parameters: missing('a load cannot be told how many rows were sent: two rows of four would land, and nobody would know')
-        try: ll.load(live['desk'], DESK, p + 'desk::Trades', {'TRADE': str(half)}, rows={'TRADE': 4}, request='short', attributes={'businessDate': FRI27.isoformat(), 'last': False}, opens=L.opens('desk_load'))
+        try: ll.load(live['desk'], DESK, p + 'desk::Trades', {'TRADE': str(half)}, rows={'TRADE': 4}, request='short', attributes={'businessDate': FRI27.isoformat(), 'last': False}, **L.session('desk_load'))
         except Exception as e: return words(e)
         raise LookupError('half a file landed')
     S('9.40', 'ingest', 'I8 I23', 'cut between two lines, so that it looks whole: the load can be told how many rows were sent, and stops', counted, lambda r: '2 rows' in r and '4 were sent' in r, wish=True)
@@ -284,7 +284,7 @@ def main():
     S('9.42', 'products', 'P2', "what was reported on Tuesday morning, with the wrong price in it", lambda: (sees('fin_cat'), says()), lambda r: alike(r[0], reported, False) and alike(r[1], breaches(reported), False), copy=not real)
     read = numbers()
     def taken_back():
-        (has('take_back', 'undo', 'withdraw', 'unload') or missing('lite has no command that takes a delivery back: a corrected file must be made and sent'))(live['desk'], DESK, p + 'desk::Prices', request=f'prices-{MON30}', opens=L.opens('desk_load'))
+        (has('take_back', 'undo', 'withdraw', 'unload') or missing('lite has no command that takes a delivery back: a corrected file must be made and sent'))(live['desk'], DESK, p + 'desk::Prices', request=f'prices-{MON30}', **L.session('desk_load'))
         return L.ask('desk_load', live['desk'], f'|#I{{{p}desk::Prices.PRICE}}#->latest()->select(~[DAY, SYMBOL, CLOSE])', DESK)
     S('9.43', 'ingest', 'I9', 'the desk takes the delivery back: the prices are as they were before it', taken_back, before)
     prices(MON30, name='prices-right'); shown = known.picture()
