@@ -213,7 +213,7 @@ class AutoTriggerTest {
     /** What a view reads is found wherever its function reads it: through a store, an access point and a function. */
     @Test
     void whatAViewReadsIsFoundWhereverItIsRead() {
-        ModelContext ctx = model("t::First, t::Point, t::Called",
+        ModelContext ctx = model("t::First, t::Point, t::Called, t::Desk",
                 views("First", MARKED, "#>{t::Lake.D}#"),
                 views("Point", MARKED, "#P{t::Desk.first}#"),
                 views("Called", MARKED, "#I{t::Other.D|metadata}#->extend(~[ID: r|$r.table_batch_id, N: r|1])"));

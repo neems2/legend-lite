@@ -96,7 +96,7 @@ Whose an element is, is told by where its text came from, never by its package.
 | The desk remaps behind its class | right, nothing changes at RISK |
 | A view and a product over two teams' classes, deployed, refreshed and read | right, by an administrator on one deployment that holds everything |
 | The join on RISK's own deployment; kept as RISK's view | refused: to build |
-| A class with dates over a product written over a class with dates | right on Postgres; refused on DuckDB: to fix |
+| A class with dates over a product written over a class with dates | right on Postgres, with #752's code; refused on DuckDB: to fix. *Corrected 2026-12-29: #750's and #753's code refuse it on Postgres too. Since then: another team's is answered at `%latest` on all three; one's own on DuckDB is still refused, since dated classes there stay on the tables until past dates come.* |
 | 1,000,000 trades of the desk's joined to RISK's limits by both teams' classes, one symbol asked for (DuckDB) | the rows of the same SQL written by hand; 73 ms against 12 ms, most of it lite's planning |
 | The same with 300,000 trades (Postgres, reading the deployed products) | the same rows; 56 ms against 35 ms |
 | RISK names the desk's mapping | accepted: to refuse |

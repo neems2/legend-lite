@@ -1672,6 +1672,10 @@ final class Typer {
             return new TypedPackageableRef(fullPath, ExprType.one(new Type.ClassType(
                     com.legend.compiler.element.type.PlatformTypes.EXECUTION_ENVIRONMENT)));
         }
+        if (ctx.findDataSpace(fullPath).isPresent()) {
+            return new TypedPackageableRef(fullPath, ExprType.one(new Type.ClassType(
+                    com.legend.compiler.element.type.PlatformTypes.DATA_SPACE)));
+        }
         // a CONNECTION element stays Any[1] — the prelude carries no
         // PackageableConnection; its typing is owed with the connection natives
         if (ctx.isExecutionContextElement(fullPath)) {

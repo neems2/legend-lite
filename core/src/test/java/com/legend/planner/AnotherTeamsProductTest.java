@@ -1,0 +1,208 @@
+// Copyright 2026 Legend Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+package com.legend.planner;
+
+import com.legend.Compiler;
+import com.legend.compiler.element.ModelContext;
+import com.legend.error.MappingResolutionException;
+import com.legend.error.NotImplementedException;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Another team's data product on a deployment of one's own (docs/designs/2026-12-29-teams-use-each-others-models.md): read as
+ *  the deployment that names it made it, on the same database, and never from the tables behind it. */
+class AnotherTeamsProductTest {
+
+    private static final String FILE = "type: DuckDB; specification: DuckDB { path: 'shared.duckdb'; }; auth: Test;";
+    private static final String OTHER_FILE = "type: DuckDB; specification: DuckDB { path: 'other.duckdb'; }; auth: Test;";
+    private static final String SERVER = "type: Postgres; specification: Static { name: 'lake'; host: 'db'; port: 5432; };"
+            + " auth: Test;";
+    private static final String ACCOUNT = "type: Snowflake; specification: Snowflake { name: 'LAKE'; account: 'a';"
+            + " warehouse: 'WH'; region: 'us-east-2'; role: '%s'; }; auth: Test;";
+
+    /** Two teams, each with a product that reads the other's, by its rows and by a class on them. */
+    private static ModelContext model(String desks, String risks) {
+        return Compiler.compileModel(text(desks, risks));
+    }
+
+    private static String text(String desks, String risks) {
+        return """
+                ###Lakehouse
+                Ingest desk::Trades Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned [ TRADE( ID: BigInt[1], QTY: BigInt ) pk=[ ID ]; ]
+                Ingest risk::Limits Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned [ LIMITED( ID: BigInt[1], MOST: BigInt ) pk=[ ID ]; ]
+                Ingest risk::Views
+                [
+                  KEPT( |#P{desk::Book.trades}#->select(~[ID, QTY]) ) pk=[ ID ] writeMode=BatchMilestoned;
+                  CLASSED( |desk::Trade.all()->project(~[ID: t|$t.id])->withMapping(desk::Map) ) pk=[ ID ] writeMode=BatchMilestoned;
+                ]
+                Deployment desk::On { deploys: [ desk::Trades, desk::Book ]; history: desk::Db; }
+                Deployment risk::On { deploys: [ risk::Limits, risk::Product ]; history: risk::Db; }
+                Deployment risk::Keeps { deploys: [ risk::Views ]; history: risk::Db; }
+                Deployment risk::Asks { deploys: [ ]; history: risk::Db; }
+                Deployment risk::InATab
+                { deploys: [ risk::Limits ]; sources: [ risk::World: [ risk::Limits ] ]; live: risk::Tab keep [ milestoned: current ]; }
+
+                ###DataProduct
+                DataProduct desk::Book { accessPoints: [ its [
+                  trades: LH(|#I{desk::Trades.TRADE}#->latest()),
+                  above: LH(n: Integer[1]|#I{desk::Trades.TRADE}#->latest()->filter(t|$t.QTY > $n)),
+                  limited: LH(|risk::Limit.all()->project(~[ID: l|$l.id])->withMapping(risk::Map)) ] ] }
+                DataProduct risk::Product { accessPoints: [ its [
+                  limits: LH(|#I{risk::Limits.LIMITED}#->latest()),
+                  theirs: LH(|#P{desk::Book.trades}#->select(~[ID])),
+                  classed: LH(|desk::Trade.all()->project(~[ID: t|$t.id])->withMapping(desk::Map)) ] ] }
+                DataProduct any::Undeployed { accessPoints: [ its [ limits: LH(|#I{risk::Limits.LIMITED}#->latest()) ] ] }
+
+                ###Pure
+                Class desk::Trade { id: Integer[1]; }
+                Class risk::Limit { id: Integer[1]; }
+                function desk::rows(): meta::pure::metamodel::relation::Relation<Any>[1] { #P{desk::Book.trades}# }
+                function risk::rows(): meta::pure::metamodel::relation::Relation<Any>[1] { #P{risk::Product.limits}# }
+
+                ###Mapping
+                Mapping desk::Map ( *desk::Trade: Relation { ~func desk::rows():Relation<Any>[1] id: ID } )
+                Mapping risk::Map ( *risk::Limit: Relation { ~func risk::rows():Relation<Any>[1] id: ID } )
+
+                ###Relational
+                Database any::DB ( )
+
+                ###Connection
+                RelationalDatabaseConnection desk::Db { store: any::DB; %s }
+                RelationalDatabaseConnection risk::Db { store: any::DB; %s }
+                RelationalDatabaseConnection risk::Tab { store: any::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+                RelationalDatabaseConnection risk::World { type: Simulated; specification: Simulated { world: 'desk'; }; auth: Test; }
+                """.formatted(desks, risks);
+    }
+
+    private static String sql(ModelContext ctx, String query, String deployment) {
+        return Objects.requireNonNull(Compiler.query(ctx, query).plan(deployment).sql()).replaceAll("\\s+", " ");
+    }
+
+    @Test
+    void itIsReadAsItsOwnTeamDeployedIt() {
+        String both = "|#P{desk::Book.trades}#->select(~[ID])->join(#I{risk::Limits.LIMITED}#->latest()->rename(~ID, ~L)->select(~[L]),"
+                + " JoinKind.INNER, {t, l|$t.ID == $l.L})";
+        ModelContext file = model(FILE, FILE);
+        for (String on : List.of("risk::On", "risk::Asks", "desk::On")) {
+            assertEquals("SELECT t0.ID AS ID FROM desk__Book.trades AS t0", sql(file, "|#P{desk::Book.trades}#->select(~[ID])", on), on);
+            assertEquals("SELECT t0.ID AS ID FROM desk__Book.above(CAST(5 AS BIGINT)) AS t0", sql(file,
+                    "|#P{desk::Book.above(5)}#->select(~[ID])", on), on);
+        }
+        String joined = sql(file, both, "risk::On");
+        assertTrue(joined.contains("FROM desk__Book.trades AS") && joined.contains("LIMITED") && !joined.contains("TRADE "), joined);
+        assertEquals("SELECT \"t0\".id AS \"ID\" FROM desk__book.trades AS \"t0\"", sql(model(SERVER, SERVER),
+                "|desk::Trade.all()->project(~[ID: t|$t.id])->withMapping(desk::Map)", "risk::Asks"));
+        // one database, by whichever role each team signs in with
+        assertEquals("SELECT \"t0\".\"ID\" AS \"ID\" FROM \"DESK__BOOK\".\"TRADES\" AS \"t0\"", sql(model(ACCOUNT.formatted("DESK"),
+                ACCOUNT.formatted("RISK")), "|#P{desk::Book.trades}#->select(~[ID])", "risk::On"));
+    }
+
+    @Test
+    void whatIsNotThereForItIsRefusedByName() {
+        String elsewhere = "the query reads the data product %s, which no deployment of this model deploys on the database of"
+                + " risk::On: a product is read as it is deployed, so put it in the deploys of a deployment there, and deploy that";
+        assertEquals(elsewhere.formatted("desk::Book"), assertThrows(MappingResolutionException.class, () -> sql(model(OTHER_FILE,
+                FILE), "|#P{desk::Book.trades}#", "risk::On")).getMessage());
+        ModelContext ctx = model(FILE, FILE);
+        assertEquals(elsewhere.formatted("any::Undeployed"), assertThrows(MappingResolutionException.class, () -> sql(ctx,
+                "|#P{any::Undeployed.limits}#", "risk::On")).getMessage());
+        assertEquals("the query reads the dataset desk::Trades.TRADE: the deployment risk::On does not load it. What another team's"
+                + " deployment loads is read through that team's data product, #P{product.accessPoint}#", assertThrows(
+                        MappingResolutionException.class, () -> sql(ctx, "|#I{desk::Trades.TRADE}#", "risk::On")).getMessage());
+        // its live tables are what a live target holds: no view of another's is there
+        String live = assertThrows(MappingResolutionException.class, () -> sql(ctx, "|#P{desk::Book.trades}#", "risk::InATab"))
+                .getMessage();
+        assertTrue(live.startsWith("the query reads the dataset desk::Trades.TRADE: the deployment risk::InATab does not load it"), live);
+    }
+
+    /** What stands behind it is not this deployment's to land, however it is reached, and neither a refresh nor a deploy reads it
+     *  so far. Two teams that read each other's products are told so, and not run round. */
+    @Test
+    void nothingBehindItIsLandedHere() {
+        ModelContext ctx = model(FILE, FILE);
+        for (String each : List.of("risk::On", "desk::On", "risk::Keeps", "risk::Asks")) {
+            assertEquals(List.of(), DeploymentPlanner.validate(ctx, each), each);
+        }
+        assertEquals(Set.of(new DataProducts.Dataset("risk::Limits", "LIMITED")), DeploymentPlanner.landed(ctx, "risk::On").datasets());
+        assertEquals(Set.of(), DeploymentPlanner.landed(ctx, "risk::Asks").datasets());
+        assertEquals("the access point risk::Product.theirs reads desk::Book.trades, which risk::On does not deploy: an access point"
+                + " over another team's product is not deployed yet, and one of your own goes in its deploys", assertThrows(
+                        NotImplementedException.class, () -> AccessPointPlanner.deploy(ctx, "risk::On")).getMessage());
+        assertEquals("the access point desk::Book.limited reads risk::Product.limits, which desk::On does not deploy: an access point"
+                + " over another team's product is not deployed yet, and one of your own goes in its deploys", assertThrows(
+                        NotImplementedException.class, () -> sql(ctx, "|#P{desk::Book.limited}#", "risk::On")).getMessage());
+        String refresh = assertThrows(NotImplementedException.class, () -> HistoryPlanner.refresh(ctx, "risk::Keeps", "risk::Views",
+                Set.of())).getMessage();
+        assertTrue(refresh.contains("the view risk::Views.KEPT reads desk::Book.trades, a data product that risk::Keeps does not deploy:"
+                + " a refresh does not read another team's product yet"), refresh);
+    }
+
+    /** Two products that read each other through classes, each team's planned by itself, are refused by their names, asked and
+     *  deployed, wherever that is and whatever else would be refused of them. */
+    @Test
+    void aCircleThroughClassesIsRefusedByName() {
+        for (String database : List.of(FILE, SERVER)) {
+            String classes = text(database, database).replace("limits: LH(|#I{risk::Limits.LIMITED}#->latest())",
+                    "limits: LH(|desk::Trade.all()->project(~[ID: t|$t.id, MOST: t|$t.id])->withMapping(desk::Map))");
+            String past = "risk::Limit.all(%2026-01-01)->project(~[ID: l|$l.id, QTY: l|$l.id])->withMapping(risk::Map)";
+            for (String round : List.of(
+                    classes.replace(TRADES, "trades: LH(|" + past.replace("%2026-01-01", "") + ")"),
+                    classes.replace(TRADES, "trades: LH(|" + past.replace("%2026-01-01", "%latest") + ")").transform(
+                            AnotherTeamsProductTest::dated),
+                    classes.replace(TRADES, "trades: LH(|" + past + ")").transform(AnotherTeamsProductTest::dated),
+                    classes.replace(TRADES, "trades: LH(|#P{risk::Product.limits}#->rename(~MOST, ~QTY)->concatenate(" + past + "))")
+                            .transform(AnotherTeamsProductTest::dated))) {
+                ModelContext ctx = Compiler.compileModel(round);
+                for (String on : List.of("desk::On", "risk::On", "risk::Asks")) {
+                    circle(() -> sql(ctx, "|#P{desk::Book.trades}#", on));
+                    circle(() -> sql(ctx, "|#P{risk::Product.limits}#", on));
+                }
+                circle(() -> AccessPointPlanner.deploy(ctx, "desk::On"));
+                circle(() -> AccessPointPlanner.deploy(ctx, "risk::On"));
+            }
+        }
+    }
+
+    /** {@code model}, RISK's class one of processing dates. */
+    private static String dated(String model) {
+        assertTrue(model.contains(" risk::Limit { id"), model);
+        return model.replace(" risk::Limit { id", " <<temporal.processingtemporal>> risk::Limit { id");
+    }
+
+    private static final String TRADES = "trades: LH(|#I{desk::Trades.TRADE}#->latest())";
+
+    private static void circle(org.junit.jupiter.api.function.Executable asked) {
+        String said = String.valueOf(assertThrows(RuntimeException.class, asked).getMessage());
+        assertTrue(said.contains(" reads itself (") && said.contains("desk::Book.trades -> ") && said.contains("risk::Product.limits -> "),
+                said);
+    }
+
+    /** What lite does not do yet over another team's product is a refresh's and a deploy's to refuse: the model compiles. */
+    @Test
+    void itFailsNoCompile() {
+        assertEquals(List.of(), Compiler.compileFailures(text(FILE, FILE), com.legend.compiler.spec.edition.Edition.LITE));
+    }
+
+    /** It is listed on each deployment that reads it, as a query is planned. */
+    @Test
+    void itIsListedWhereItIsRead() {
+        ModelContext ctx = model(FILE, FILE);
+        for (DeploymentPlanner.Table t : DeploymentPlanner.tables(ctx)) {
+            if (t.name().equals("trades")) {
+                assertEquals(List.of("desk::On", "risk::On", "risk::Keeps", "risk::Asks"), t.on(), t.toString());
+            } else if (t.of().equals("any::Undeployed")) {
+                assertEquals(List.of("risk::InATab"), t.on(), t.toString());
+            } else if (t.name().equals("TRADE")) {
+                assertEquals(List.of("desk::On"), t.on(), t.toString());
+            }
+        }
+    }
+}

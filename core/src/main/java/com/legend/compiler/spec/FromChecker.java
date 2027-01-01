@@ -4,9 +4,11 @@ import com.legend.error.NotImplementedException;
 import com.legend.error.CatalogFeature;
 import com.legend.error.CompileKind;
 import com.legend.error.TypeInferenceException;
+import com.legend.model.DataSpaceDefinition;
 import com.legend.model.ServiceDefinition;
 
 import com.legend.builtin.NativeFn;
+import com.legend.compiler.DataSpaceIncludes;
 import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.PlatformTypes;
 import com.legend.compiler.element.type.Type;
@@ -31,9 +33,10 @@ import java.util.function.UnaryOperator;
  * context. Fully generic type-wise (a passthrough: {@code from<T>(Relation<T>[1]
  * [, runtime:Any[1]])} and the M2M {@code from<T>(T[*], mapping, runtime)});
  * every non-source argument must be a packageable-element reference (mapping /
- * runtime), slotted onto the node for the back-end:
+ * runtime / data space), slotted onto the node for the back-end:
  * {@code from(src)} &rarr; (&mdash;, &mdash;); {@code from(src, runtime)} &rarr;
- * (&mdash;, runtime); {@code from(src, mapping, runtime)} &rarr; (mapping, runtime).
+ * (&mdash;, runtime); {@code from(src, mapping, runtime)} &rarr; (mapping, runtime);
+ * {@code from(src, dataSpace)} &rarr; (its default context's mapping, that context's runtime where it names one).
  */
 final class FromChecker {
 
@@ -76,7 +79,13 @@ final class FromChecker {
         // and the mapping ref alone names the context
         ExecutionContext bound = ExecutionContext.NONE;
         TypedSpec held = null;
+        ExecutionContext space = null;
         for (int i = 1; i < a.args().size(); i++) {
+            ExecutionContext ofSpace = ofDataSpace(t, a.args().get(i), LetChecker.values(t, env));
+            if (ofSpace != null) {
+                space = ofSpace;
+                continue;
+            }
             if (a.args().get(i) instanceof TypedPackageableRef ref) {
                 refs.add(ref);
                 continue;
@@ -108,7 +117,7 @@ final class FromChecker {
                 continue;
             }
             throw new TypeInferenceException("from() argument " + i
-                    + " must be a mapping or runtime reference, got "
+                    + " must be a mapping, a runtime or a data space reference, got "
                     + a.args().get(i).getClass().getSimpleName());
         }
         // slotting by KIND when instance-runtimes dropped a ref: a sole
@@ -125,6 +134,10 @@ final class FromChecker {
                     : Optional.of(refs.get(0));
             default -> Optional.of(refs.get(1));
         };
+        if (space != null) {
+            mapping = space.mapping();
+            runtime = space.runtime();
+        }
         // QUERY-SIDE chain channel (engine withChainedMappings_T_m__
         // Mapping_MANY__T_m_): source->withChainedMappings([...])->from(rt)
         // — identity on the stream; its mapping refs join chainMappings
@@ -153,6 +166,34 @@ final class FromChecker {
         return new TypedFrom(src, bound.withMapping(mapping).withRuntime(runtime), held, a.out());
     }
 
+    /** The execution context {@code asked} names: a data space's default one, or the one of the key {@code space->get(key)}
+     *  reads (legend-engine's {@code meta::pure::metamodel::dataSpace::get}, in its words where the key names none): its
+     *  mapping, and its runtime where it names one; null where {@code asked} is of no data space. */
+    private static @com.legend.base.Nullable ExecutionContext ofDataSpace(Typer t, TypedSpec asked,
+            UnaryOperator<TypedSpec> lets) {
+        TypedSpec value = lets.apply(asked);
+        TypedNativeCall get = value instanceof TypedNativeCall call && NativeFn.ResolverForm.of(call.callee().id())
+                .orElse(null) == NativeFn.ResolverForm.DATA_SPACE_GET ? call : null;
+        if (!((get == null ? value : lets.apply(get.args().get(0))) instanceof TypedPackageableRef named)
+                || !named.info().type().equals(new Type.ClassType(PlatformTypes.DATA_SPACE))) {
+            return null;
+        }
+        DataSpaceDefinition space = t.model().findDataSpace(named.fullPath()).orElseThrow();
+        String name = get == null ? space.defaultExecutionContext()
+                : key(get.args().get(1), "the data space " + named.fullPath(), lets);
+        if (name == null) {
+            throw new TypeInferenceException(CompileKind.DATA_SPACE_ASKED_NO_DEFAULT, List.of(named.fullPath()));
+        }
+        DataSpaceDefinition.ExecutionContext context = space.executionContexts().stream()
+                .filter(c -> c.name().equals(name)).findFirst().orElseThrow(() -> new TypeInferenceException(
+                        CompileKind.DATA_SPACE_KEY_UNKNOWN, List.of(name, named.fullPath())));
+        return ExecutionContext.of(
+                Optional.of(new TypedPackageableRef(DataSpaceIncludes.mappingOf(space, context, t.model()::findDataProduct),
+                        ExprType.one(new Type.ClassType(PlatformTypes.MAPPING)))),
+                Optional.ofNullable(context.defaultRuntime()).map(r -> new TypedPackageableRef(r,
+                        ExprType.one(new Type.ClassType(PlatformTypes.PACKAGEABLE_RUNTIME)))));
+    }
+
     /** What an execution environment holds under the key {@code get} reads, {@code environment->get(key)} or
      *  {@code environment->get(masterKey, subKey)}: its mapping and its runtime (legend-engine's
      *  {@code meta::legend::service::get}, in its words where the key names none). */
@@ -170,14 +211,14 @@ final class FromChecker {
                     : CompileKind.ENVIRONMENT_SUBKEY_UNKNOWN, List.of(named.fullPath()));
         }
         if (grouped) {
-            String master = key(get.args().get(1), named, lets);
+            String master = key(get.args().get(1), "the execution environment " + named.fullPath(), lets);
             executions = executions.stream().filter(e -> master.equals(e.masterKey())).toList();
             if (executions.isEmpty()) {
                 throw new TypeInferenceException(CompileKind.ENVIRONMENT_KEY_UNKNOWN,
                         List.of("master key", master, named.fullPath()));
             }
         }
-        String key = key(get.args().get(get.args().size() - 1), named, lets);
+        String key = key(get.args().get(get.args().size() - 1), "the execution environment " + named.fullPath(), lets);
         ServiceDefinition.KeyedExecution execution = executions.stream().filter(e -> key.equals(e.keyValue()))
                 .findFirst().orElseThrow(() -> new TypeInferenceException(CompileKind.ENVIRONMENT_KEY_UNKNOWN,
                         List.of(grouped ? "sub key" : "key", key, named.fullPath())));
@@ -192,9 +233,9 @@ final class FromChecker {
                         ExprType.one(new Type.ClassType(PlatformTypes.PACKAGEABLE_RUNTIME))));
     }
 
-    /** The key {@code written} is: a String, itself, through its let, or as a parameter's value bound at its declared
+    /** The key {@code written} is, which {@code read} is read by: a String, itself, through its let, or as a parameter's value bound at its declared
      *  type ({@code {p: String[1]|$p}->eval('QA')}). */
-    private static String key(TypedSpec written, TypedPackageableRef environment, UnaryOperator<TypedSpec> lets) {
+    private static String key(TypedSpec written, String read, UnaryOperator<TypedSpec> lets) {
         TypedSpec value = lets.apply(written);
         while (value instanceof TypedEval eval && eval.args().size() == 1 && eval.fn() instanceof TypedLambda same
                 && same.body().size() == 1 && same.body().get(0) instanceof TypedVariable itself
@@ -205,8 +246,7 @@ final class FromChecker {
             return key.value();
         }
         throw new NotImplementedException(CatalogFeature.EXECUTION_ENVIRONMENT,
-                    "the execution environment " + environment.fullPath()
-                + " is read by a key that is not a written String, which is not supported yet");
+                    read + " is read by a key that is not a written String, which is not supported yet");
     }
 
     /** The reader of a runtime written over {@code model}'s functions and declared runtimes. */

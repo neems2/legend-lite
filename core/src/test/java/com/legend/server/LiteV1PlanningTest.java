@@ -305,7 +305,7 @@ class LiteV1PlanningTest {
     }
 
     @Test
-    @DisplayName("query/plan: lite's plan, data, planned and not run -- the plan query/run runs, as a host takes it; the runtime required")
+    @DisplayName("query/plan: lite's plan, data, planned and not run -- the plan query/run runs, as a host takes it; no runtime given, the query's own")
     void queryPlan() {
         LiteV1Api.Answer a = run("query/plan", request("model", PARTY, "query", lambdaOf(SINCE), "runtime", RUNTIME));
         assertEquals(200, a.status(), a.json());
@@ -316,8 +316,11 @@ class LiteV1PlanningTest {
         // the parameter is the plan's, bound when it runs: declared, never written into the statement
         assertTrue(a.json().contains("\"since\""), a.json());
         assertFalse(a.json().contains("2022-01-01"), a.json());
-        refused(run("query/plan", request("model", PARTY, "query", lambdaOf(SINCE))), "request", 400,
-                "a query/plan request names no runtime");
+        LiteV1Api.Answer itsOwn = run("query/plan", request("model", PARTY, "query", lambdaOf(SINCE)));
+        assertEquals(a.json(), itsOwn.json());
+        String placeless = SINCE.replace("->from(proj::PartyMapping, proj::RT)", "->withMapping(proj::PartyMapping)");
+        assertTrue(run("query/plan", request("model", PARTY, "query", lambdaOf(placeless))).json()
+                .contains(com.legend.Compiler.NO_RUNTIME));
     }
 
     @Test
@@ -587,7 +590,7 @@ class LiteV1PlanningTest {
                 "parameter 'since': given \"2022-13-01\", which is no StrictDate's text");
         refused(run("query/run", request("model", PARTY, "query", lambdaOf(SINCE), "runtime", RUNTIME,
                 "format", "json", "params", request(), "parameterValues", List.of())), "request", 400,
-                "a query/run request has no key parameterValues (it holds model, query, runtime, format; optional params)");
+                "a query/run request has no key parameterValues (it holds model, query, format; optional params, runtime)");
     }
 
     @Test
@@ -596,7 +599,7 @@ class LiteV1PlanningTest {
         // spec §4 (the orchestrator's ruling of 2026-11-17, G7): until then a missing format answered json
         refused(run("query/run", request("model", PARTY, "query", lambdaOf(SINCE), "runtime", RUNTIME,
                 "params", request("since", "2022-01-01"))), "request", 400,
-                "a query/run request names no format (it holds model, query, runtime, format; optional params)");
+                "a query/run request names no format (it holds model, query, format; optional params, runtime)");
     }
 
     @Test

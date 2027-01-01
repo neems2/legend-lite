@@ -106,8 +106,8 @@ public abstract class DeployedViews {
      *  needs a right on the one alone. */
     public abstract boolean ownersRights();
 
-    /** Codes the database refuses a statement with, each a SQLSTATE or a number of its own, and what they say of a view or a
-     *  function that the statement reads. */
+    /** Codes the database refuses a statement with, each a SQLSTATE, a number of its own or how its words begin where it gives
+     *  neither, and what they say of a view or a function that the statement reads. */
     public record Refusal(RaiseKind kind, List<String> codes) {
         public Refusal {
             codes = List.copyOf(codes);
@@ -116,12 +116,6 @@ public abstract class DeployedViews {
 
     /** How a statement that reads {@code read} is refused where that is not there, and where its reader may not read it. */
     abstract List<Refusal> refusals(SqlSource.Deployed read);
-
-    /** How the database's words begin where a table lacks a column that a statement reads of it: where lite reads an access point
-     *  from the tables behind it. */
-    public List<String> columnMissing() {
-        return List.of();
-    }
 
     /** {@code read}'s access point, and in brackets what whoever gives rights on it calls it: its name as the database's
      *  catalog holds it, a function's with its parameters' types. */

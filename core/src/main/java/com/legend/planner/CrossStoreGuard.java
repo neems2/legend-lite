@@ -239,6 +239,7 @@ public final class CrossStoreGuard {
                     + ", which cannot be landed: " + String.join("; ", landed.problems()), deployment);
         }
         var missing = new java.util.LinkedHashSet<String>();
+        boolean elsewhere = false;
         for (TypedTableReference t : tables) {
             String table = t.historyOf() != null ? t.historyOf() : t.table();
             DataProducts.Dataset dataset = DataProducts.datasetOf(ctx, t.connectedStore(), table);
@@ -253,11 +254,13 @@ public final class CrossStoreGuard {
             } else if (!landed.datasets().contains(dataset)) {
                 missing.add((ctx.findIngestView(t.connectedStore(), table).isPresent() ? "the materialized view "
                         : "the dataset ") + dataset);
+                elsewhere |= ctx.deployments().anyMatch(d -> d.deployment().deploys().contains(dataset.ingest()));
             }
         }
         if (!missing.isEmpty()) {
             throw new com.legend.error.MappingResolutionException("the query reads " + String.join(" and ", missing)
-                    + ": the deployment " + deployment + " does not load it", deployment);
+                    + ": the deployment " + deployment + " does not load it" + (elsewhere ? ". What another team's deployment"
+                    + " loads is read through that team's data product, #P{product.accessPoint}#" : ""), deployment);
         }
         var on = ctx.findDeployment(deployment).orElseThrow().deployment();
         var live = on.live();

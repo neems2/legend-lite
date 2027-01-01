@@ -508,6 +508,8 @@ public final class PlatformTypes {
     public static final String PACKAGEABLE_RUNTIME = "meta::pure::runtime::PackageableRuntime";
     /** An {@code ExecutionEnvironment} ELEMENT is upstream's ExecutionEnvironmentInstance. */
     public static final String EXECUTION_ENVIRONMENT = "meta::legend::service::metamodel::ExecutionEnvironmentInstance";
+    /** A {@code ###DataSpace} ELEMENT: what a data space reference types as (from and get take one). */
+    public static final String DATA_SPACE = "meta::pure::metamodel::dataSpace::DataSpace";
     /** An {@code ###ExternalFormat} Binding ELEMENT: what a binding reference types as (internalize and externalize
      *  take one). */
     public static final String BINDING = "meta::external::format::shared::binding::Binding";

@@ -69,10 +69,9 @@ public final class ProductStatements {
 
     /** A statement on the product's road, prepared: its kind ({@link Prepared}). (Whether it read a temporal class, which
      *  chose legend-engine's EXISTS shape: deleted 2026-12-02, the one-edition program's L2, census C12e.) */
-    public record Statement(Prepared prepared, ProgramFrames.Reads reads, Set<String> stores, Set<String> accessPoints) {
+    public record Statement(Prepared prepared, ProgramFrames.Reads reads, Set<String> stores) {
         public Statement {
             stores = java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(stores));
-            accessPoints = java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(accessPoints));
         }
     }
 
@@ -126,7 +125,7 @@ public final class ProductStatements {
             Set<Feature> features, ProgramFrames frames, Map<String, String> runtimeRenames,
             boolean frame, java.util.function.UnaryOperator<List<TypedSpec>> onItsTables) {
         ModelContext ctx = query.context();
-        Resolved resolved = resolved(query, statements, runtime, mark, features, frames, runtimeRenames);
+        Resolved resolved = resolved(query, statements, runtime, mark, features, frames, runtimeRenames, null);
         // the SQL is for this runtime's session: the runtime decided first (no runtime is refused there, by name),
         // then every store the statement touches must be bound to it (C3b)
         Compiler.executesOn(ctx, runtime);
@@ -140,13 +139,35 @@ public final class ProductStatements {
         Map<String, String> renames = FramePlanner.renames(statements.get(statements.size() - 1), frames.renames(),
                 env.tableReplace(), statements.subList(0, statements.size() - 1), query.specs());
         PlanEnv widened = renames == null ? env : env.withTableReplace(renames);
-        return new Statement(BodyPlanner.prepare(body, widened), resolved.reads(), stores, env.accessPoints());
+        return new Statement(BodyPlanner.prepare(body, widened), resolved.reads(), stores);
     }
 
     /** {@code query}'s body once every call in it is inlined and each class it reads stands as the tables the class is
-     *  mapped to: what it reads, whatever it is to run on. */
-    static List<TypedSpec> resolved(TypedQuery query) {
-        return resolved(query, query.body(), null, null, Set.of(), new ProgramFrames(), Map.of()).body();
+     *  mapped to: what it reads, whatever it is to run on. {@code answers}: what stands in an access point's place. */
+    static List<TypedSpec> resolved(TypedQuery query, com.legend.compiler.spec.AccessPointReads.Served answers) {
+        return resolved(query, query.body(), null, null, Set.of(), new ProgramFrames(), Map.of(), answers).body();
+    }
+
+    /** The data products whose access points {@code query} reads, by its text or through a class, each once in the order it
+     *  reads them; what stands behind one is its own. */
+    static java.util.SequencedSet<String> products(TypedQuery query) {
+        java.util.SequencedSet<String> products = new java.util.LinkedHashSet<>();
+        List<TypedSpec> body = query.body();
+        List<TypedSpec> read = new java.util.ArrayList<>();
+        for (int i = 0; i < body.size(); i++) {
+            read.add(body.get(i));
+            boolean let = body.get(i) instanceof com.legend.compiler.spec.typed.TypedLet;
+            if (!let || i == body.size() - 1) {
+                resolved(query, read, null, null, Set.of(), new ProgramFrames(), Map.of(), (point, dated) -> {
+                    products.add(point.product());
+                    return com.legend.compiler.spec.AccessPointReads.elsewhere(point);
+                });
+            }
+            if (!let) {
+                read.remove(read.size() - 1);
+            }
+        }
+        return products;
     }
 
     /** A statement standing on the tables it reads: its body, the environment it is planned on, and what it reads of the
@@ -154,9 +175,11 @@ public final class ProductStatements {
     private record Resolved(List<TypedSpec> body, PlanEnv env, ProgramFrames.Reads reads) {
     }
 
-    /** {@link #prepared}'s first half: inlined (Phase G½) and resolved (Phase H), held to no database's tables yet. */
+    /** {@link #prepared}'s first half: inlined (Phase G½) and resolved (Phase H), held to no database's tables yet. Null for
+     *  {@code answers}: the runtime's. */
     private static Resolved resolved(TypedQuery query, List<TypedSpec> statements, @Nullable String runtime,
-            @Nullable Integer mark, Set<Feature> features, ProgramFrames frames, Map<String, String> runtimeRenames) {
+            @Nullable Integer mark, Set<Feature> features, ProgramFrames frames, Map<String, String> runtimeRenames,
+            com.legend.compiler.spec.AccessPointReads.@Nullable Served answers) {
         ModelContext ctx = query.context();
         SpecCompiler specs = query.specs();
         // no dialect: nothing on this road writes a statement (its caller renders in the runtime's dialect), so the
@@ -171,7 +194,8 @@ public final class ProductStatements {
         // make of legend-engine's calls (OfTheDatabase), and lite's and legend-pure's code holds none of those, so
         // they are the identity there, as in Pure (L4 of the one-edition program, 2026-12-03: until then the door's
         // edition named the flags it read, census C16c)
-        PlanEnv env = made.withFeatures(BodyPlanner.featuresOf(made, statements));
+        PlanEnv featured = made.withFeatures(BodyPlanner.featuresOf(made, statements));
+        PlanEnv env = answers == null ? featured : featured.answering(answers);
         List<TypedSpec> lets = statements.subList(0, statements.size() - 1);
         // P10 (2026-12-02): where code runs, for every program (Placement), by one rule read from the statement's
         // shape: around a frame or a query handed over, the code is outside any store query (piece 2(b), 2026-12-06,

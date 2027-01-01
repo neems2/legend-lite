@@ -311,7 +311,7 @@ public final class DeploymentPlanner {
                     : HistoryPlanner.keptAs("the access point", c.name(), rows.outputs().get(i).type()),
                     point.id() + "." + c.name())));
         }
-        java.util.Set<DataProducts.Dataset> read = DataProducts.whole(ctx, product, point).datasets();
+        java.util.Set<DataProducts.Dataset> read = DataProducts.whole(ctx, deployment, product, point).datasets();
         return view(name.replace("::", "__") + "__" + point.id(), answered, columns, landed(ctx, deployment).views().stream()
                 .filter(read::contains).map(DataProducts.Dataset::name).toList(), null);
     }
@@ -422,8 +422,8 @@ public final class DeploymentPlanner {
     /** Every dataset and access point of the model, each with the deployments that hold it live: those that load every
      *  dataset it reads and, where the access point names the engine it is served on, whose live target is that engine --
      *  what a query is held to when it is planned ({@link CrossStoreGuard}, {@link DataProducts#served}). A deployment
-     *  that keeps history alone holds them where its history is on a database a page opens one in; any other is a
-     *  server's to read. */
+     *  that keeps history alone holds them where its history is on a database a page opens one in, another team's access point
+     *  too that is deployed there; any other is a server's to read. */
     public static List<Table> tables(ModelContext ctx) {
         com.legend.compiler.ModelBuilder model = ctx.index().orElseThrow(() -> new IllegalStateException("a model's"
                 + " tables are listed from its index, and this context has none"));
@@ -434,15 +434,20 @@ public final class DeploymentPlanner {
         model.ingests().toList().forEach(i -> i.ingest().datasets().forEach(d -> tables.add(table(ctx,
                 i.qualifiedName(), d.name(), false, i.keepsBusinessDates(d),
                 new DataProducts.Read(java.util.Set.of(new DataProducts.Dataset(i.qualifiedName(), d.name())), List.of(),
-                        java.util.Set.of(), null), null, deployments))));
+                        java.util.Set.of(), null), null, null, deployments))));
         model.dataProducts().toList().forEach(p -> p.dataProduct().accessPointGroups().forEach(g -> g.accessPoints()
                 .forEach(ap -> tables.add(table(ctx, p.qualifiedName(), ap.id(), true, false,
-                        DataProducts.whole(ctx, p, ap), ap.targetEnvironment(), deployments)))));
+                        DataProducts.whole(ctx, null, p, ap), ap.targetEnvironment(), deployment ->
+                                DataProducts.whole(ctx, deployment, p, ap), deployments)))));
         return tables;
     }
 
+    /** {@code read}: what it reads, down to the last table; {@code deployed}: what a deployment that deploys its product lands
+     *  for it, null for a dataset. */
     private static Table table(ModelContext ctx, String of, String name, boolean accessPoint, boolean businessDates,
-            DataProducts.Read read, @com.legend.base.Nullable String target, Map<String, Landed> deployments) {
+            DataProducts.Read read, @com.legend.base.Nullable String target,
+            java.util.function.@com.legend.base.Nullable Function<String, DataProducts.Read> deployed,
+            Map<String, Landed> deployments) {
         List<String> on = new ArrayList<>();
         List<String> why = new ArrayList<>(read.unlanded().stream().map(u -> "it reads " + u).toList());
         if (why.isEmpty() && read.refused() != null) {
@@ -451,8 +456,20 @@ public final class DeploymentPlanner {
         if (why.isEmpty()) {
             deployments.forEach((deployment, landed) -> {
                 boolean opensHistory = openedHistory(ctx, deployment, Databases.OPENED_FROM_A_PAGE) != null;
+                Protocol.PDeployment its = find(ctx, deployment).deployment();
+                java.util.Set<DataProducts.Dataset> datasets = read.datasets();
+                if (deployed != null && its.live() == null) {
+                    if (its.deploys().contains(of)) {
+                        datasets = deployed.apply(deployment).datasets();
+                    } else if (deployerOf(ctx, of, deployment) == null) {
+                        return;
+                    } else {
+                        // another team's is read as it is deployed: this deployment lands nothing for it
+                        datasets = java.util.Set.of();
+                    }
+                }
                 // a view is held live where its deployment's live target lands views, and in any history it is refreshed in
-                if (!read.datasets().stream().allMatch(d -> landed.datasets().contains(d) || landed.views().contains(d)
+                if (!datasets.stream().allMatch(d -> landed.datasets().contains(d) || landed.views().contains(d)
                         && (opensHistory || landsViewsLive(ctx, deployment)))) {
                     return;
                 }
@@ -461,7 +478,7 @@ public final class DeploymentPlanner {
                             landed.problems()));
                     return;
                 }
-                if (!opensHistory && ctx.findDeployment(deployment).orElseThrow().deployment().live() == null) {
+                if (!opensHistory && its.live() == null) {
                     why.add("the deployment " + deployment + " keeps its history alone, with no live tables to open");
                     return;
                 }
@@ -471,7 +488,7 @@ public final class DeploymentPlanner {
                     return;
                 }
                 // a view the live target cannot land opens nowhere there, nor does what reads it: its plans say why
-                for (DataProducts.Dataset d : read.datasets()) {
+                for (DataProducts.Dataset d : datasets) {
                     String unlanded = !opensHistory && landed.views().contains(d) ? unlandedView(ctx, deployment, d)
                             : null;
                     if (unlanded != null) {
@@ -682,7 +699,7 @@ public final class DeploymentPlanner {
 
     /** How what a data product reads is told: {@link DataProducts#whole}, or {@link DataProducts#said}. */
     private interface ReadBy {
-        DataProducts.Read of(ModelContext ctx, com.legend.model.DataProductDefinition product);
+        DataProducts.Read of(ModelContext ctx, String deployment, com.legend.model.DataProductDefinition product);
     }
 
     private static List<Deployed> deployed(ModelContext ctx, Protocol.PDeployment d) {
@@ -702,7 +719,7 @@ public final class DeploymentPlanner {
             if (ingest.isPresent()) {
                 out.put(name, new Deployed(ingest.get(), null));
             } else if (product.isPresent()) {
-                DataProducts.Read read = reads.of(ctx, product.get());
+                DataProducts.Read read = reads.of(ctx, d.qualifiedName(), product.get());
                 read.unlanded().forEach(u -> problems.add(where + "'s data product " + name + " reads " + u));
                 for (DataProducts.Dataset dataset : read.datasets()) {
                     java.util.Set<String> some = out.computeIfAbsent(dataset.ingest(), i -> new Deployed(
@@ -777,6 +794,58 @@ public final class DeploymentPlanner {
     static boolean historyTarget(ModelContext ctx, String connection) {
         return ctx.deployments().anyMatch(d -> d.deployment().history() != null
                 && sameDatabase(ctx, connection, d.deployment().history().connection()));
+    }
+
+    /** The deployment that deploys {@code product} where {@code deployment} keeps its history; null where none does. */
+    static @com.legend.base.Nullable String deployerOf(ModelContext ctx, String product, String deployment) {
+        String on = java.util.Objects.requireNonNull(find(ctx, deployment).deployment().history()).connection();
+        return ctx.deployments().map(DeploymentDefinition::deployment).filter(d -> d.deploys().contains(product)
+                && d.history() != null && sameDatabase(ctx, on, d.history().connection()))
+                .map(Protocol.PDeployment::qualifiedName).findFirst().orElse(null);
+    }
+
+    /** Where a query given no place runs that reads {@code products}: the deployment of the first of them, on whose database
+     *  the others are too; null where it reads none, or the model deploys no data product. Refused by name where none
+     *  deploys one of them, where no one database holds them all, and where several do: which one is the caller's to say. */
+    static @com.legend.base.Nullable String placeOf(ModelContext ctx,
+            java.util.function.Supplier<java.util.SequencedSet<String>> products) {
+        List<Protocol.PDeployment> all = ctx.deployments().map(DeploymentDefinition::deployment)
+                .filter(d -> d.queried() != null).toList();
+        if (all.stream().flatMap(d -> d.deploys().stream()).noneMatch(n -> ctx.findDataProduct(n).isPresent())) {
+            return null;
+        }
+        java.util.SequencedSet<String> read = products.get();
+        if (read.isEmpty()) {
+            return null;
+        }
+        List<Protocol.PDeployment> places = all;
+        for (String product : read) {
+            List<Protocol.PDeployment> its = all.stream().filter(d -> d.deploys().contains(product)).toList();
+            if (its.isEmpty()) {
+                throw new com.legend.error.MappingResolutionException("no deployment of the model deploys the data product "
+                        + product + ", so which one a query on it runs on is the caller's to say");
+            }
+            places = (places == all ? its : places).stream().filter(d -> its.stream().anyMatch(o -> onOneDatabase(ctx, d, o)))
+                    .toList();
+        }
+        if (places.isEmpty()) {
+            throw new com.legend.error.MappingResolutionException("the data products " + read
+                    + ", which the query reads, are deployed in no one database");
+        }
+        Protocol.PDeployment first = places.get(0);
+        if (!places.stream().allMatch(d -> onOneDatabase(ctx, first, d))) {
+            throw new com.legend.error.MappingResolutionException((read.size() == 1 ? "the data product " + read.getFirst()
+                    + ", which the query reads, is" : "the data products " + read + ", which the query reads, are")
+                    + " deployed in more than one database, by " + String.join(", ", places.stream()
+                            .map(Protocol.PDeployment::qualifiedName).toList()) + ": which one it runs on is the caller's to"
+                    + " say");
+        }
+        return first.qualifiedName();
+    }
+
+    private static boolean onOneDatabase(ModelContext ctx, Protocol.PDeployment one, Protocol.PDeployment other) {
+        return sameDatabase(ctx, java.util.Objects.requireNonNull(one.queried()).connection(),
+                java.util.Objects.requireNonNull(other.queried()).connection());
     }
 
     /** Whether two connections name one database: one connection, or two of one type whose specifications name the same

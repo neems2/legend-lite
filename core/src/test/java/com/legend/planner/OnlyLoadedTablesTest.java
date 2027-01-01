@@ -30,7 +30,7 @@ class OnlyLoadedTablesTest {
         WAYS.put("a view of the store", "|#>{t::Store.[T]_SEEN}#->select(~[ID])");
         WAYS.put("SQL", "|#SQL{select \"ID\" from tb('t::Store.[T]')}#");
         WAYS.put("a function", "|t::rowsOf[T]()");
-        WAYS.put("another access point", "|#P{t::Others.[T]}#");
+        WAYS.put("another access point", "|#P{t::Desk.more}#");
         WAYS.put("a class", "|t::Of[T].all()->project(~[ID: x|$x.id])->from(t::Map, t::RT)");
         WAYS.put("a class, its mapping named alone", "|t::Of[T].all()->project(~[ID: x|$x.id])->withMapping(t::Map)");
         WAYS.put("a class of a function's rows", "|t::Rows[T].all()->project(~[ID: x|$x.id])->from(t::Map, t::RT)");
@@ -54,13 +54,10 @@ class OnlyLoadedTablesTest {
             Ingest t::After
             [ BEHIND( |#I{t::Views.V}#->latest()->select(~[ID]) ) pk=[ ID ] writeMode=BatchMilestoned; ]
             Deployment t::Products { deploys: [ t::Desk ]; history: t::Lake; }
-            Deployment t::Kept { deploys: [ t::Feed, t::Views, t::After ]; history: t::Lake; }
+            Deployment t::Kept { deploys: [ t::Feed, t::Views, t::After, t::Desk ]; history: t::Lake; }
             Deployment t::Open { deploys: [ t::Views, t::After ]; live: t::Tab; }
             ###DataProduct
-            DataProduct t::Desk { accessPoints: [ Its [ it: LH(|t::way()) ] ] }
-            DataProduct t::Others { accessPoints: [ Its [
-              TRADE: LH(|#>{t::Store.TRADE}#->select(~[ID])),
-              BOOK: LH(|#>{t::Store.BOOK}#->select(~[ID])) ] ] }
+            DataProduct t::Desk { accessPoints: [ Its [ it: LH(|t::way()), more: LH(|#>{t::Store.MORE}#->select(~[ID])) ] ] }
             ###Relational
             Database t::Store
             (
@@ -122,7 +119,8 @@ class OnlyLoadedTablesTest {
 
     /** {@link #MODEL}, its view and its data product coming to {@code table} by {@code way}. */
     private static ModelContext reading(String way, String table) {
-        return Compiler.compileModel(MODEL.replace("|t::way()", way.replace("[T]", table)));
+        return Compiler.compileModel(MODEL.replace("|t::way()", way.replace("[T]", table)).replace("MORE", table.equals(LOOSE)
+                ? LOOSE : LOADED));
     }
 
     /** What is asked of a data product and of a view, by the words it is told in. */
@@ -203,9 +201,9 @@ class OnlyLoadedTablesTest {
         String own = "t::RowsV.all()->project(~[ID: x|$x.id])->from(t::Map, t::RT)";
         for (Map.Entry<String, String> round : Map.of(own, "t::RowsV -> t::RowsV",
                 own.replace("RowsV", "RowsBESIDE"), "t::RowsV -> t::RowsBESIDE -> t::RowsV",
-                "#P{t::Others.TRADE}#", "t::RowsV -> t::RowsV").entrySet()) {
+                "#P{t::Desk.more}#", "t::RowsV -> t::RowsV").entrySet()) {
             ModelContext ctx = Compiler.compileModel(MODEL.replace("|t::way()", "|" + own)
-                    .replace("TRADE: LH(|#>{t::Store.TRADE}#->select(~[ID]))", "TRADE: LH(|" + own + ")")
+                    .replace("more: LH(|#>{t::Store.MORE}#->select(~[ID]))", "more: LH(|" + own + ")")
                     .replace("{ #I{t::Views.V}#->latest()->select(~[ID]) }", "{ " + round.getKey() + " }")
                     .replace("{ #I{t::Views.BESIDE}#->latest()->select(~[ID]) }", "{ " + own + " }"));
             String refused = "the class t::RowsV reads itself in the mapping t::Map (" + round.getValue()
@@ -219,8 +217,7 @@ class OnlyLoadedTablesTest {
                 assertTrue(said.contains(refused), what + ": " + said);
             });
             assertEquals(List.of("TRADE", "HEAD", "V", "BESIDE", "BEHIND", "it no deployment runs its function: " + refused,
-                    "TRADE no deployment runs its function: " + refused,
-                    "BOOK it reads the table BOOK of t::Store, which no ingest makes"), DeploymentPlanner.tables(ctx).stream()
+                    "more no deployment runs its function: " + refused), DeploymentPlanner.tables(ctx).stream()
                             .map(t -> t.name() + (t.why() == null ? "" : " " + t.why())).toList());
         }
     }

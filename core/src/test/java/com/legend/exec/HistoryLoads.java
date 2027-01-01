@@ -160,6 +160,8 @@ abstract class HistoryLoads {
 
     // ---- a project whose ingest lands on a database
 
+    private static final java.util.regex.Pattern PRODUCT = java.util.regex.Pattern.compile("DataProduct (\\S+)");
+
     /** A model with one ingest of {@code datasets}, landing as {@code lands} says, deployed on {@code database}, and what
      *  a load of it does there. */
     final class Project {
@@ -179,8 +181,10 @@ abstract class HistoryLoads {
             this(database, List.of(new Declared(ingest, lands, datasets)), more);
         }
 
-        /** A model of several {@code ingests}, all deployed on {@code database}: a load is of the first, unless it says. */
+        /** A model of several {@code ingests}, all deployed on {@code database}, with the data products {@code more} declares: a
+         *  load is of the first, unless it says. */
         Project(Db database, List<Declared> ingests, String more) {
+            products = PRODUCT.matcher(more).results().map(m -> m.group(1)).toList();
             ctx = model(database, ingests, more);
             Db theirs = loading(database);
             loads = theirs.equals(database) ? ctx : model(theirs, ingests, more);
@@ -188,6 +192,34 @@ abstract class HistoryLoads {
             this.ingest = ingests.getFirst().name();
             target = ((ExecutionPlan.TdsResult) Compiler.query(ctx, "|1 + 1").executionPlan("t::Deployed").root()).sql()
                     .target();
+        }
+
+        /** {@code its} project, each data product that a query reads worked out from the tables, as a refresh works it out. */
+        private Project(Project its) {
+            products = its.products;
+            ctx = its.ctx.onHistoryOf("t::Deployed");
+            loads = its.loads;
+            database = its.database;
+            ingest = its.ingest;
+            target = its.target;
+            deployed = true;
+        }
+
+        Project ofItsTables() {
+            return new Project(this);
+        }
+
+        /** The data products of the model, as a test names them. */
+        private final List<String> products;
+
+        /** {@code text}, each data product it names in a package of the test's own where the tests share one database: what is
+         *  deployed is in a schema by the product's name. */
+        private String owned(Db database, String text) {
+            String its = text;
+            for (String product : database.own() == null ? List.<String>of() : products) {
+                its = its.replaceAll(product + "\\b", database.own() + product.substring(product.indexOf("::")));
+            }
+            return its;
         }
 
         private ModelContext model(Db database, List<Declared> ingests, String more) {
@@ -204,8 +236,8 @@ abstract class HistoryLoads {
                     RelationalDatabaseConnection t::History { store: t::DB; %s }
                     %s
                     """.formatted(ingests.stream().map(i -> "Ingest " + i.tagged() + i.name() + " " + i.lands() + " " + database.placed(
-                            i.datasets())).collect(Collectors.joining("\n")), ingests.stream().map(Declared::name).collect(
-                                    Collectors.joining(", ")), tables(), database.body(), beside(database) + more));
+                            i.datasets())).collect(Collectors.joining("\n")), Stream.concat(ingests.stream().map(Declared::name),
+                                    products.stream().map(p -> owned(database, p))).collect(Collectors.joining(", ")), tables(), database.body(), beside(database) + owned(database, more)));
         }
 
         private final String ingest;
@@ -397,7 +429,7 @@ abstract class HistoryLoads {
         /** {@code query}'s rows, as a server answers it in {@code runtime}. */
         List<String> query(String query, String runtime) throws IOException {
             StringWriter out = new StringWriter();
-            answer(this, query, runtime, new Output.Csv(out));
+            answer(this, owned(database, query), runtime, new Output.Csv(out));
             return out.toString().lines().toList();
         }
 

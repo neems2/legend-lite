@@ -609,7 +609,7 @@ public final class Compiler {
 
     // ---- a held model (the binding's cache, the spec's §7a): query/plan and query/type over the model a handle holds
 
-    /** {@code query/plan} over a held model: {@code {query, runtime}} in, {@code {plan}} out ({@code Boundary.queryPlanHeld}). */
+    /** {@code query/plan} over a held model: {@code {query, runtime?}} in, {@code {plan}} out ({@code Boundary.queryPlanHeld}). */
     @CEntryPoint(name = "lite_query_plan_held")
     static CCharPointer queryPlanHeld(IsolateThread thread, CCharPointer handle, CCharPointer request) {
         String a;

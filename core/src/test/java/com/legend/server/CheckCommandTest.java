@@ -57,8 +57,8 @@ class CheckCommandTest {
                 ###Lakehouse
                 Ingest desk::Trades Snapshot<CSV(parseHeader=true)> writeMode=BatchMilestoned
                 [ TRADES( ID: Int, QTY: Int, DESK: Varchar(20) ) pk=[ ID ]; ]
-                Deployment desk::OnFile { deploys: [ desk::Trades ]; history: desk::File; }
-                Deployment desk::OnServer { deploys: [ desk::Trades ]; history: desk::Server; }
+                Deployment desk::OnFile { deploys: [ desk::Trades, desk::Shown ]; history: desk::File; }
+                Deployment desk::OnServer { deploys: [ desk::Trades, desk::Shown ]; history: desk::Server; }
 
                 ###DataProduct
                 DataProduct desk::Shown

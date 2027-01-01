@@ -8,6 +8,7 @@ import { nothingLanded } from '../nothing-landed.ts';
 import type { HostOperationsSource, TablesSource } from '../planner-sources.ts';
 import { ProjectDatabases, type ProjectHost } from '../project-data.ts';
 import { QueryError, type QueryEngine } from '../query-engine.ts';
+import type { PlanRaise } from '../raised.ts';
 import { inRun } from '../run-frame.ts';
 import { sha256Hex } from '../sha256.ts';
 import { IN_THIS_TAB, runsInTab, type PageDuckDb, type PagePlanner } from './deployment.ts';
@@ -85,9 +86,11 @@ export class HistoryDoor {
   }
 }
 
-/** `engine`, where DuckDB's refusal of a table it lacks, one `deployment` lands (`lands`), says that a deploy makes it. */
+/** `engine`, where DuckDB's refusal of a table it lacks, one `deployment` lands (`lands`), says that a deploy makes it; that of
+ *  a data product, which its plan has worded by the product's name, stays so. Both say how long a deploy here lasts. */
 function named(engine: QueryEngine, deployment: string, lands: readonly { readonly of: string; readonly name: string }[]): QueryEngine {
   const said = <T>(asked: Promise<T>): Promise<T> => asked.catch((e: unknown) => {
+    if (e instanceof QueryError && (e as Partial<PlanRaise>).kind?.startsWith('PRODUCT_')) throw new QueryError(`${e.message.trim()} ${IN_THIS_TAB}`, e.sql, { cause: e });
     const table = e instanceof QueryError ? /Table with name (.+?) does not exist/.exec(e.message)?.[1] : undefined;
     const missing = table === undefined ? undefined : nothingLanded(table, deployment, lands);
     if (missing === undefined) throw e;
