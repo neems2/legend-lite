@@ -250,7 +250,9 @@ s::Order.all()->project([x|$x.id, x|$x.customer.addresses->map(a|$a->match([b:s:
 @@q H existsCast t::RT
 s::Order.all()->filter(x|$x.customer.addresses->exists(a|$a->instanceOf(s::Both) && $a->cast(@s::Both).z=='Z2'))->project([x|$x.id],['k'])
 @@a
-!! NotImplementedException: instanceOf(s::Both) over a row of s::Address: the row carries no columns of 's::Both' (not a mapped subtype on this row) — the run-time type is undecidable here [row columns [data, u_frame_of_0, u_frame_at]; subtype tables []]
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q H atTwo t::RT
 s::Order.all()->filter(x|$x.id!=2)->project([x|$x.id, x|$x.customer.addresses->at(1).name + $x.customer.addresses->at(0).name],['k','a'])
 @@a

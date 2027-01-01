@@ -2041,6 +2041,11 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
                     || assocs.containsKey(Substitution.SUBTYPE_KEY + fqn)) {
                 continue;
             }
+            if (sources != null && JsonSourceFrame.as(sources.ctx(), cs, fqn,
+                    com.legend.model.ClassMapping.memberWitness()) instanceof Map<String, TypedSpec> held) {
+                assocs.put(Substitution.SUBTYPE_KEY + fqn, new Substitution.AssocSub("", cs.rowVar(), held, fqn, Set.of()));
+                continue;
+            }
             // UNION/INHERITANCE parent: the synthesis carries each member
             // subclass's mapped properties as class-qualified thread-local
             // columns (NULL in other threads) — the cast's binding table

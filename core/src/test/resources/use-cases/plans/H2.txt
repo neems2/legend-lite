@@ -8,8 +8,12 @@ reviews-777	DialectCapability: collection exists reached a dialect without a lis
 reviews-777	DialectCapability: collection membership reached a dialect without a list encoding [collection: Call	XJ/l6all2 XJ_3/a3 XJ_3/f3
 reviews-777	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding	XJ/l4a XJ/l4b XJ/l6item1 XJ/l6all1 XJ/l4all0 XJ/l4all1 XJ_3/a1 YJ/q17
 reviews-777	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table insi	YT/q16 YT/q17 YT/q21
-reviews-780	DialectCapability: LIST_FILTER reached a dialect without a list encoding	One_3/KChecked Leaf_3/KChecked Uni_3/KChecked
-reviews-789	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal	H/atIsEmptyExists
+reviews-780	DialectCapability: LIST_FILTER reached a dialect without a list encoding	D/RChecked One_3/KChecked Leaf_3/KChecked Uni_3/KChecked
+reviews-780	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal	E/TChecked Top/CChecked Top/C Top/DChecked Top/D Js/CChecked Js/C Js/DChecked Js/D
+reviews-780-chains	DialectCapability: LIST_FILTER reached a dialect without a list encoding	I/plain I/sub
+reviews-780-chains	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal	P/A P/AChecked P/B P/BChecked P/C P/CChecked P/L P/LChecked P3/AChecked P3/A P3/CChecked P3/C P3/DChecked PM/DChecked PC/A PC/C XN/AChecked XN/A XN/BChecked XN/B XN/CChecked XN/C XN/FChecked XN/F V/F V/FChecked Z/I Z/IChecked L/B L/BChecked L/C L/CChecked K/BChecked K/E K/EChecked K/F K/FChecked N/F N/FChecked N/G N/GChecked C/B C/BChecked C/C C/CChecked C/D C/DChecked C/G C/GChecked C/pC C/pG C/sz
+reviews-780-chains	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding	P3/D PM/D PC/D K/B K/projB
+reviews-789	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal	H/atIsEmptyExists H/existsCast
 reviews-790	DialectCapability: LIST_FILTER reached a dialect without a list encoding	NULLPIF/q NEWMAP/q NEWTHIS/q FNMK/q IG/q DMKP/q DLNUM/q IGOR/q COPYF/q LETMADE/q
 reviews-791	DialectCapability: LIST_FILTER reached a dialect without a list encoding	StarJ/g HandJ/g PlainSetJ/f
 reviews-791	DialectCapability: UNNEST reached a dialect without an unnest placement	StarJ/g_2 HandJ/g_2
