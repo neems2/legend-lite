@@ -5,6 +5,7 @@ package com.legend.lowering;
 
 import com.legend.compiler.spec.typed.FreeVars;
 import com.legend.compiler.spec.typed.TypedFrameRef;
+import com.legend.compiler.spec.typed.TypedSerializeGraph;
 import com.legend.compiler.spec.typed.TypedSourceUrl;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedTableReference;
@@ -57,7 +58,9 @@ final class SharedRelations {
             Integer before = reads.put(n, reads.getOrDefault(n, 0) + 1);
             if (before == null) {
                 for (TypedSpec c : n.children()) {
-                    todo.push(c);
+                    if (!isTheRowsItIsWrittenOver(n, c)) {
+                        todo.push(c);
+                    }
                 }
             }
         }
@@ -70,6 +73,12 @@ final class SharedRelations {
             }
         });
         return shared;
+    }
+
+    /** Whether {@code c} is the rows of {@code n}, an object written over its owner's row: the lowering writes such an
+     *  object from the row its owner reads, and reads no rows for it. */
+    private static boolean isTheRowsItIsWrittenOver(TypedSpec n, TypedSpec c) {
+        return n instanceof TypedSerializeGraph g && g.inlineChild() && c == g.source();
     }
 
     /** One statement's shared relations while it lowers: the nodes; each one's expression once it is lowered; the

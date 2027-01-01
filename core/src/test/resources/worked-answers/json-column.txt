@@ -2430,10 +2430,10 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
 @@q checkedC g0 t::RT
 t::P.all()->graphFetchChecked(#{t::P{k,v}}#)->serialize(#{t::P{k,v}}#)
 @@a
-[{"defects":[],"value":{"k":3,"v":"Cy"}}]
-[{"defects":[],"value":{"k":4,"v":"Di"}}]
-[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"value":{"k":1,"v":"Ann"}}]
-[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"value":{"k":2,"v":"Bob"}}]
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"first":"Cy","id":3}}},"value":{"k":3,"v":"Cy"}}]
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"first":"Di","id":4}}},"value":{"k":4,"v":"Di"}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"value":{"doc":{"first":"Ann","id":1}}},"value":{"k":1,"v":"Ann"}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class P","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::P","path":[]}],"source":{"defects":[],"value":{"doc":{"first":"Bob","id":2}}},"value":{"k":2,"v":"Bob"}}]
 @@seed checkedchildC
 D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
 D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
@@ -2465,10 +2465,10 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }
 @@q checkedchildC g0 t::RT
 t::P.all()->graphFetchChecked(#{t::P{k,os{it,q}}}#)->serialize(#{t::P{k,os{it,q}}}#)
 @@a
-[{"defects":[],"value":{"k":1,"os":[{"it":"pen","q":2},{"it":"ink","q":1}]}}]
-[{"defects":[],"value":{"k":2,"os":[]}}]
-[{"defects":[],"value":{"k":4,"os":[{"it":"pen","q":1}]}}]
-[{"defects":[{"id":"few","externalId":null,"message":"Constraint :[few] violated in the Class O","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::O","path":[{"propertyName":"os","index":0}]}],"value":{"k":3,"os":[{"it":"cup","q":3}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"id":1,"orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]}}},"value":{"k":1,"os":[{"it":"pen","q":2},{"it":"ink","q":1}]}}]
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"id":2,"orders":[]}}},"value":{"k":2,"os":[]}}]
+[{"defects":[],"source":{"defects":[],"value":{"doc":{"id":4,"orders":[{"item":"pen","qty":1}]}}},"value":{"k":4,"os":[{"it":"pen","q":1}]}}]
+[{"defects":[{"id":"few","externalId":null,"message":"Constraint :[few] violated in the Class O","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::O","path":[{"propertyName":"os","index":0}]}],"source":{"defects":[],"value":{"doc":{"id":3,"orders":[{"item":"cup","qty":3}]}}},"value":{"k":3,"os":[{"it":"cup","q":3}]}}]
 @@seed linesC
 D|1|{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}
 D|2|{"id":2,"first":"Bob","last":"Ray","st":"C","orders":[],"firm":{"id":1,"name":"Acme","city":"Rome"},"boss":{"id":1,"first":"Ann","last":"Lee","st":"O","orders":[{"id":11,"item":"pen","qty":2,"price":1.5},{"id":12,"item":"ink","qty":1,"price":4.0}],"age":30,"dob":"1990-01-02","firm":{"id":1,"name":"Acme","city":"Rome"}}}
