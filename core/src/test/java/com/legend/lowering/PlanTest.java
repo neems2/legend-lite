@@ -589,6 +589,23 @@ class PlanTest {
     }
 
     @ParameterizedTest
+    @DisplayName("an order's key is as its sort read it, and a column listed after a condition as the rows are then")
+    @ValueSource(strings = {
+        PERSON + BESIDE + "->sort(~F_NAME->ascending())->filter(x|$x.F_NAME->isNotEmpty())->distinct(~[F_NAME])",
+        PERSON + BESIDE + "->sort(~F_NAME->ascending())->filter(x|$x.F_NAME->isNotEmpty())->select(~[F_NAME, CITY])",
+    })
+    void anOrdersKeyIsAsItsSortReadIt(String query) {
+        assertNotNull(planOf(query), query);
+        SqlSelect made = written(query);
+        // the key was read of rows a firm may be absent from; the list, of rows a condition left none such in
+        assertTrue(made.orderBy().get(0).expr() instanceof SqlExpr.Column key
+                && key.type() instanceof TypeFact.Typed sorted && sorted.nullable(), query);
+        assertTrue(made.projections().get(0).expr() instanceof SqlExpr.Column column
+                && column.type() instanceof TypeFact.Typed listed && !listed.nullable(), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @ParameterizedTest
     @DisplayName("a last part the plan does not have yet is left to the fold rules")
     @ValueSource(strings = {
         // each different row by named columns, of rows in the order of a key worked out or kept under another name,
