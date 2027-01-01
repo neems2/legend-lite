@@ -189,26 +189,60 @@ final class Plan {
         }
     }
 
-    /** The rows its condition holds for. */
+    /** The rows its condition holds for. Where the condition reads a column worked out in the select it is in,
+     *  {@code under} is the rows as a select lists them, as it is for a {@link Compute}. */
     static final class Filter implements Step {
         final Value condition;
         /** Whether the condition is a mapping's own, which ties these rows to a row outside them. */
         final boolean mapping;
+        final @com.legend.base.Nullable Listing under;
 
-        Filter(Value condition, boolean mapping) {
+        Filter(Value condition, boolean mapping, @com.legend.base.Nullable Listing under) {
             this.condition = condition;
             this.mapping = mapping;
+            this.under = under;
         }
     }
 
-    /** New columns, each a value over the row under the step. */
+    /**
+     * New columns, each a value over the row under the step. Where a value reads a column worked out in the select
+     * it is in, {@code under} is that row as a select lists it: such a read writes the column's value again, and the
+     * writer makes the rows a table of their own where that would grow the statement past its limit. {@code keeps}
+     * is whether the step's rows have the columns under it too.
+     */
     static final class Compute implements Step {
         final List<Value> values;
         final int[] makes;
+        final @com.legend.base.Nullable Listing under;
+        final boolean keeps;
 
-        Compute(List<Value> values, int[] makes) {
+        Compute(List<Value> values, int[] makes, @com.legend.base.Nullable Listing under, boolean keeps) {
             this.values = values;
             this.makes = makes;
+            this.under = under;
+            this.keeps = keeps;
+        }
+    }
+
+    /**
+     * A row's columns as a select that gives them lists them: the number of each, in the order of {@code type}. The
+     * first {@code whole} are a table's whole row, which is given as it is and not numbered; {@code picked} are those
+     * a step picked by name. {@code base} is the row the list begins with: the row itself, or the one an extend adds
+     * its columns to.
+     */
+    static final class Listing {
+        final int[] answer;
+        final int whole;
+        final BitSet picked;
+        final ExprType type;
+        final @com.legend.base.Nullable Row base;
+
+        Listing(int[] answer, int whole, BitSet picked, ExprType type, @com.legend.base.Nullable Row base) {
+            this.answer = answer;
+            this.whole = whole;
+            this.picked = picked;
+            this.type = type;
+            this.base = base;
         }
     }
 
@@ -226,9 +260,12 @@ final class Plan {
         final List<String> through;
         final int[] reads;
         final int[] makes;
+        /** The rows grouped as a select lists them, where a key or a total reads a column worked out in the select
+         *  it is in, as it is for a {@link Compute}. */
+        final @com.legend.base.Nullable Listing under;
 
         Group(List<TypedGroupBy.GroupKey> keys, List<TypedAggCol> totals, ExprType type, Row row, List<String> through,
-                int[] reads, int[] makes) {
+                int[] reads, int[] makes, @com.legend.base.Nullable Listing under) {
             this.keys = keys;
             this.totals = totals;
             this.type = type;
@@ -236,6 +273,7 @@ final class Plan {
             this.through = through;
             this.reads = reads;
             this.makes = makes;
+            this.under = under;
         }
     }
 
@@ -288,12 +326,15 @@ final class Plan {
         final List<String> through;
         final List<Row> rows;
         final int[] reads;
+        /** Whether it reads a column worked out in the select it is in. */
+        final boolean copies;
 
-        Value(TypedSpec body, List<String> through, List<Row> rows, int[] reads) {
+        Value(TypedSpec body, List<String> through, List<Row> rows, int[] reads, boolean copies) {
             this.body = body;
             this.through = through;
             this.rows = rows;
             this.reads = reads;
+            this.copies = copies;
         }
     }
 
@@ -506,9 +547,7 @@ final class Plan {
     private final int[] from;
     private final int[] slots;
     private final int reads;
-    private final int[] answer;
-    private final int whole;
-    private final BitSet picked;
+    private final Listing listing;
     /** The rows' type as the last step that lists their columns gives it: what each column of the answer carries. */
     final ExprType type;
     /** The table queries inside this plan's values, and the graphs that write objects of rows, and for each the plan
@@ -530,13 +569,11 @@ final class Plan {
         this.from = new int[0];
         this.slots = new int[0];
         this.reads = 0;
-        this.answer = new int[0];
-        this.whole = 0;
-        this.picked = new BitSet();
+        this.listing = new Listing(new int[0], 0, new BitSet(), type, null);
         this.type = type;
     }
 
-    private Plan(Draft draft, ExprType type, int[] answer, int whole, BitSet picked) {
+    private Plan(Draft draft, Listing listing) {
         this.queries = draft.queries == null ? List.of() : draft.queries;
         this.inside = draft.inside == null ? List.of() : draft.inside;
         this.values = draft.values == null ? List.of() : draft.values;
@@ -546,10 +583,8 @@ final class Plan {
         this.from = Arrays.copyOf(draft.from, draft.columns);
         this.slots = Arrays.copyOf(draft.slots, draft.columns);
         this.reads = draft.reads;
-        this.answer = answer;
-        this.whole = whole;
-        this.picked = picked;
-        this.type = type;
+        this.listing = listing;
+        this.type = listing.type;
     }
 
     /** Whether a value of this plan holds a table query. */
@@ -611,17 +646,22 @@ final class Plan {
 
     /** The answer's columns, in the order of the query's type; those of {@link #whole} have no number here. */
     int[] answer() {
-        return answer;
+        return listing.answer;
     }
 
     /** How many of the answer's leading columns are the first table's whole row, which no step of the query listed. */
     int whole() {
-        return whole;
+        return listing.whole;
     }
 
     /** Whether the answer's column at {@code at} was picked by name from rows that had it, and not made by a step. */
     boolean picked(int at) {
-        return picked.get(at);
+        return listing.picked.get(at);
+    }
+
+    /** The answer's columns as the statement's select lists them. */
+    Listing listing() {
+        return listing;
     }
 
     // ------------------------------------------------------------------ the plan of a query
@@ -653,7 +693,7 @@ final class Plan {
         if (!new Reads(draft, List.of(), List.of()).of(value)) {
             return null;
         }
-        return new Plan(draft, value.info(), new int[0], 0, new BitSet());
+        return new Plan(draft, new Listing(new int[0], 0, new BitSet(), value.info(), null));
     }
 
     /**
@@ -1043,7 +1083,7 @@ final class Plan {
          * as a list is another select's, not the plan's yet.
          */
         private @com.legend.base.Nullable Row group(List<TypedGroupBy.GroupKey> keys, List<TypedAggCol> totals,
-                ExprType type, Row row) {
+                ExprType type, Row row, ExprType under) {
             ArrayList<String> through = new ArrayList<>(4);
             for (TypedGroupBy.GroupKey k : keys) {
                 if (k.fn().isPresent()) {
@@ -1058,6 +1098,7 @@ final class Plan {
             }
             List<Row> rows = java.util.Collections.nCopies(through.size(), row);
             Reads reads = new Reads(this, through, rows, row);
+            reads.copying = true;
             // what works a total out of a group's values is read apart: there a total is its own to write
             Reads reduces = new Reads(this, through, rows, row, true);
             for (TypedGroupBy.GroupKey k : keys) {
@@ -1081,15 +1122,27 @@ final class Plan {
                     }
                 }
             }
+            Listing listing = null;
+            if (reads.copies) {
+                listing = copied(row, under);
+                if (listing == null) {
+                    return null;
+                }
+            }
             reads.take(reduces);
             Listed out = new Listed(false);
             int[] makes = new int[keys.size() + totals.size()];
             int at = 0;
             for (TypedGroupBy.GroupKey k : keys) {
                 makes[at] = column(k.column(), -1, -1);
-                // a key that is a column of the rows is that column still, which an order of the groups may read
-                if (k.fn().isEmpty() || (oneRead(LambdaBinding.last(k.fn().get())) instanceof TypedPropertyAccess read
-                        && read.source() instanceof TypedVariable v && k.fn().get().parameters().contains(v.name()))) {
+                // a key that is a column of the rows is that column still, which an order of the groups may read:
+                // one worked out in the rows' select is no column of theirs
+                String of = k.fn().isEmpty() ? k.column()
+                        : oneRead(LambdaBinding.last(k.fn().get())) instanceof TypedPropertyAccess read
+                                && read.source() instanceof TypedVariable v
+                                && k.fn().get().parameters().contains(v.name()) ? read.property() : null;
+                int read = of == null ? -1 : row.find(of);
+                if (read >= 0 && (from[read] >= 0 || renames.get(read))) {
                     renames.set(makes[at]);
                 }
                 out.columns.put(k.column(), makes[at++]);
@@ -1099,7 +1152,7 @@ final class Plan {
                 out.columns.put(a.name(), makes[at++]);
             }
             steps.add(new Group(keys, totals, type, row, List.copyOf(through), Arrays.copyOf(reads.ids, reads.count),
-                    makes));
+                    makes, listing));
             return out;
         }
 
@@ -1126,7 +1179,7 @@ final class Plan {
         @com.legend.base.Nullable Row step(TypedSpec node, Row row, Held held) {
             switch (node) {
                 case TypedFilter f -> {
-                    Filter condition = held(f, row);
+                    Filter condition = held(f, row, true);
                     if (condition == null) {
                         return null;
                     }
@@ -1201,12 +1254,12 @@ final class Plan {
                 }
                 case TypedProject p -> {
                     Listed out = new Listed(false);
-                    return compute(p.columns(), row, out.columns) ? out : null;
+                    return compute(p.columns(), row, out.columns, p.source().info(), false) ? out : null;
                 }
                 case TypedExtend e -> {
                     Map<String, Integer> more = row instanceof Extended x ? x.more(e.columns()) : null;
                     Map<String, Integer> added = more == null ? new HashMap<>() : more;
-                    if (!compute(e.columns(), row, added)) {
+                    if (!compute(e.columns(), row, added, e.source().info(), true)) {
                         return null;
                     }
                     return new Extended(more == null ? row : ((Extended) row).under, added, columns);
@@ -1215,10 +1268,10 @@ final class Plan {
                     return narrowed(sel.columns(), row);
                 }
                 case TypedGroupBy g -> {
-                    return group(g.keys(), g.aggs(), g.info(), row);
+                    return group(g.keys(), g.aggs(), g.info(), row, g.source().info());
                 }
                 case TypedAggregate a -> {
-                    return group(List.of(), a.aggs(), a.info(), row);
+                    return group(List.of(), a.aggs(), a.info(), row, a.source().info());
                 }
                 default -> throw new IllegalStateException("not a plan's step: " + node.getClass().getSimpleName());
             }
@@ -1227,6 +1280,13 @@ final class Plan {
         /** The plan of the steps so far, giving {@code row} as rows of {@code type}; null where a column of those
          *  is itself a row, or is none the row has. */
         @com.legend.base.Nullable Plan finished(Row row, ExprType type) {
+            Listing listing = listing(row, type);
+            return listing == null ? null : new Plan(this, listing);
+        }
+
+        /** {@code row} as a select lists it, giving rows of {@code type}; null where a column of those is itself a
+         *  row, or is none the row has. */
+        @com.legend.base.Nullable Listing listing(Row row, ExprType type) {
             Type.RelationType asked = Type.schemaView(type.type());
             if (asked == null || nests(asked)) {
                 return null;
@@ -1251,7 +1311,7 @@ final class Plan {
                 }
                 picked.set(i, row.picked(name));
             }
-            return new Plan(this, type, answer, whole, picked);
+            return new Listing(answer, whole, picked, type, row instanceof Extended x ? x.under : row);
         }
 
         /** The rows of {@code plan} as the table this plan's rows begin at. */
@@ -1357,7 +1417,7 @@ final class Plan {
                     row = heldSince ? null : join(j, row, into);
                     joined = true;
                 } else {
-                    Filter held = held((TypedFilter) over.get(i), row);
+                    Filter held = held((TypedFilter) over.get(i), row, false);
                     if (held == null) {
                         return null;
                     }
@@ -1426,12 +1486,40 @@ final class Plan {
             return new Order(List.copyOf(keys), Arrays.copyOf(reads, keys.size()), !ordersByATotal);
         }
 
-        private @com.legend.base.Nullable Filter held(TypedFilter f, Row row) {
+        /** {@code f} as a condition on {@code row}; {@code copying} is whether it may read a column worked out in
+         *  the select it is in, which a mapping's own condition and one on a join's side may not. */
+        private @com.legend.base.Nullable Filter held(TypedFilter f, Row row, boolean copying) {
             if (f.predicate().parameters().size() != 1) {
                 return null;
             }
-            Value condition = value(f.predicate(), LambdaBinding.last(f.predicate()), List.of(row));
-            return condition == null ? null : new Filter(condition, f.stamp() == TypedFilter.Stamp.CORRELATION);
+            boolean mapping = f.stamp() == TypedFilter.Stamp.CORRELATION;
+            Value condition = value(f.predicate(), LambdaBinding.last(f.predicate()), List.of(row),
+                    copying && !mapping);
+            if (condition == null) {
+                return null;
+            }
+            Listing under = null;
+            if (condition.copies) {
+                under = copied(row, f.source().info());
+                if (under == null) {
+                    return null;
+                }
+            }
+            return new Filter(condition, mapping, under);
+        }
+
+        /** {@code row}, rows of {@code type}, as a select lists it, for a step that writes a column of that select
+         *  again; null where the plan has no such step. */
+        private @com.legend.base.Nullable Listing copied(Row row, ExprType type) {
+            // rows in an order, cut or made different are made a table of their own by other rules than rows as
+            // their tables have them: a column written again over those is not the plan's yet
+            for (Step step : steps) {
+                if (step instanceof Order || step instanceof OrderBy || step instanceof Cut
+                        || step instanceof Distinct) {
+                    return null;
+                }
+            }
+            return listing(row, type);
         }
 
         /**
@@ -1468,21 +1556,25 @@ final class Plan {
             return new Joined(left, right, j.prefix().get());
         }
 
-        /** {@code columns} made over {@code row} and named in {@code named}; false where one is not the plan's. */
-        private boolean compute(List<TypedFuncCol> columns, Row row, Map<String, Integer> named) {
+        /** {@code columns} made over {@code row}, rows of {@code under}, and named in {@code named}; false where one
+         *  is not the plan's. {@code keeps} is whether the rows keep the columns they had. */
+        private boolean compute(List<TypedFuncCol> columns, Row row, Map<String, Integer> named, ExprType under,
+                boolean keeps) {
             List<Value> values = new ArrayList<>(columns.size());
             int[] makes = new int[columns.size()];
+            boolean copies = false;
             for (int i = 0; i < makes.length; i++) {
                 TypedFuncCol c = columns.get(i);
                 if (Fold.isManyScalarCol(c)) {
                     return false;
                 }
                 TypedSpec body = CastPolicy.cellRootUnwrapWire(LambdaBinding.last(c.fn()));
-                Value v = value(c.fn(), body, List.of(row));
+                Value v = value(c.fn(), body, List.of(row), true);
                 if (v == null) {
                     return false;
                 }
                 values.add(v);
+                copies |= v.copies;
                 makes[i] = column(c.name(), -1, -1);
                 if (oneRead(body) instanceof TypedPropertyAccess read && read.source() instanceof TypedVariable through
                         && v.through.contains(through.name()) && v.reads.length == 1
@@ -1494,7 +1586,14 @@ final class Plan {
             for (int i = 0; i < makes.length; i++) {
                 named.put(columns.get(i).name(), makes[i]);
             }
-            steps.add(new Compute(List.copyOf(values), makes));
+            Listing listing = null;
+            if (copies) {
+                listing = copied(row, under);
+                if (listing == null) {
+                    return false;
+                }
+            }
+            steps.add(new Compute(List.copyOf(values), makes, listing, keeps));
             return true;
         }
 
@@ -1510,12 +1609,21 @@ final class Plan {
 
         /** {@code fn}'s one statement as a value, each of its parameters reading the row of {@code rows} it stands at. */
         private @com.legend.base.Nullable Value value(TypedLambda fn, TypedSpec body, List<Row> rows) {
+            return value(fn, body, rows, false);
+        }
+
+        /** As {@link #value(TypedLambda, TypedSpec, List)}; {@code copying} is whether the value may read a column
+         *  worked out in the select it is in, whose value is then written again where it is read. */
+        private @com.legend.base.Nullable Value value(TypedLambda fn, TypedSpec body, List<Row> rows,
+                boolean copying) {
             if (fn.body().size() != 1 || fn.parameters().size() > rows.size()) {
                 return null;
             }
             List<String> through = fn.parameters();
             Reads reads = new Reads(this, through, rows);
-            return reads.of(body) ? new Value(body, through, rows, Arrays.copyOf(reads.ids, reads.count)) : null;
+            reads.copying = copying;
+            return reads.of(body)
+                    ? new Value(body, through, rows, Arrays.copyOf(reads.ids, reads.count), reads.copies) : null;
         }
     }
 
@@ -1537,6 +1645,9 @@ final class Plan {
         private final boolean totals;
         int[] ids = new int[4];
         int count;
+        /** Whether the value may read a column worked out in the select it is in, and whether it does. */
+        boolean copying;
+        boolean copies;
 
         Reads(Draft draft, List<String> through, List<Row> rows) {
             this(draft, through, rows, null);
@@ -1704,10 +1815,16 @@ final class Plan {
         /** Whether {@code row} has a column {@code name} that can be read where it stands, which is then read. */
         boolean named(String name, Row row) {
             int id = row.find(name);
-            // a column worked out in the same select is written again where it is read, within a limit on how much
-            // that may grow the statement: a rule that is not the plan's yet
-            if (id < 0 || (draft.from[id] < 0 && !draft.renames.get(id))) {
+            if (id < 0) {
                 return false;
+            }
+            // a column worked out in the same select is written again where it is read, within a limit on how much
+            // that may grow the statement: only a step whose writer keeps that limit may read one
+            if (draft.from[id] < 0 && !draft.renames.get(id)) {
+                if (!copying) {
+                    return false;
+                }
+                copies = true;
             }
             read(id);
             return true;

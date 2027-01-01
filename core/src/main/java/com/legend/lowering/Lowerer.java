@@ -1626,11 +1626,21 @@ public final class Lowerer {
      */
     SqlExpr readOutside(List<ColumnResolver> outside, String var, @com.legend.base.Nullable String name) {
         for (ColumnResolver outer : outside) {
-            if (attempt(() -> correlated(() -> outer.resolve(var, name))) instanceof Resolution.Resolved found) {
+            Resolution asked = attempt(() -> correlated(() -> outer.resolve(var, name)));
+            if (asked instanceof Resolution.Resolved found) {
                 return found.expr();
+            }
+            if (asked instanceof Resolution.Unfoldable refused && refused.ofItsRow()) {
+                // the row the variable is has refused: a row further out with a column of that name has another
+                break;
             }
         }
         throw new UnfoldableRef(name == null ? "<whole variable>" : name, !outside.isEmpty());
+    }
+
+    /** Whether the read being answered is made on an enclosing row's behalf ({@link #correlatedReads}). */
+    boolean forAnother() {
+        return correlatedReads > 0;
     }
 
     /** A mapping's own condition over rows read of {@code rows}: its equality as the mapping wrote it. */
@@ -2946,6 +2956,14 @@ public final class Lowerer {
                 && o.type() == com.legend.sql.SqlType.Scalar.JSON);
     }
 
+    /** Charges {@code budget} for a read of {@code name} that wrote {@code e}, where the read is the pass's own:
+     *  one made on an enclosing row's behalf is no pass's ({@link #correlatedReads}). */
+    void spend(Fold.Budget budget, String name, SqlExpr e) {
+        if (correlatedReads == 0) {
+            budget.spend(name, e);
+        }
+    }
+
     /** {@code read}, made on an enclosing row's behalf (see {@link #correlatedReads}); a flatten's outer reads
      *  (CollectionRelations) come through here too. */
     <T> T correlated(java.util.function.Supplier<T> read) {
@@ -3885,7 +3903,7 @@ public final class Lowerer {
         return ea.extentBoundary() ? isolate(out) : out;
     }
 
-    private List<SqlSelect.Projection> starProjections(SqlSelect base) {
+    List<SqlSelect.Projection> starProjections(SqlSelect base) {
         if (!base.projections().isEmpty()) {
             return base.projections();
         }

@@ -727,7 +727,7 @@ final class Fold {
      * in disguise, UNNEST is row-multiplying, and a non-deterministic
      * call draws a new value at each place it is written
      * ({@link #nondeterministic}) — each isolates. */
-    private static boolean scalarInlineable(SqlExpr e) {
+    static boolean scalarInlineable(SqlExpr e) {
         if (e instanceof com.legend.sql.SqlAgg.Reducer
                 || e instanceof SqlExpr.WindowCall
                 || e instanceof SqlExpr.Exists
