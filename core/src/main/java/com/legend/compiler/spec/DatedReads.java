@@ -63,10 +63,11 @@ public final class DatedReads {
      *  them. */
     public static @Nullable TypedTableReference asked(ModelContext model, TypedSpec rows, boolean now) {
         eachRead(rows, read -> {
-            if (read instanceof TypedDeployedRead product && !(now && product.asKnownNow())) {
+            if (read instanceof TypedDeployedRead product && product.dates() != TypedDeployedRead.Dates.ANY
+                    && !(now && product.dates() == TypedDeployedRead.Dates.LATEST)) {
                 throw new NotImplementedException(LakehouseFeature.READING_THE_PAST, "a class with a date is not read yet from "
                         + product.accessPoint() + ", which " + product.deployment() + " deploys: its rows are those its own"
-                        + " function gives, whatever date the class is asked with. " + (product.asKnownNow()
+                        + " function gives, whatever date the class is asked with. " + (product.dates() == TypedDeployedRead.Dates.LATEST
                                 ? "They are those known now, so ask a class with a processing date alone, with %latest; or give"
                                 : "Give") + " the access point a parameter for the date, or map the class to it without one");
             }
@@ -85,7 +86,7 @@ public final class DatedReads {
         return found[0];
     }
 
-    /** Whether {@code body}, a function's with every call in it written out, gives the same rows where each dataset it reads
+    /** Whether {@code body}, a function's standing on the tables it reads, gives the same rows where each dataset it reads
      *  is read as it is known now ({@link #known} at {@code %latest}): each goes through {@code latest()}, with nothing but
      *  filters and a choice of columns between them. Where that is not seen, it does not. */
     public static boolean asKnownNow(ModelContext model, List<TypedSpec> body) {
@@ -94,13 +95,13 @@ public final class DatedReads {
 
     private static boolean asKnownNow(ModelContext model, TypedSpec of, boolean open) {
         return switch (of) {
-            case TypedTableReference table -> open && table.historyOf() == null && table.versions() == null
-                    && table.incoming() == null && dataset(model, table) != null;
+            case TypedTableReference table -> open && (table.versions() == TypedTableReference.Versions.NOW
+                    || table.historyOf() == null && table.versions() == null) && table.incoming() == null && dataset(model, table) != null;
             case TypedFilter filter -> asKnownNow(model, filter.source(), open || IngestReads.keepsTheOpen(filter.predicate()))
                     && asKnownNow(model, filter.predicate(), false);
             case TypedSelect select -> asKnownNow(model, select.source(), open);
             case TypedVariable variable -> true;
-            // a class's rows, a function's that is not written out, and a text's: what they read is not seen here
+            // what stands on no table yet, and a text: what they read is not seen here
             case TypedGetAll rows -> false;
             case TypedUserCall call -> false;
             case TypedAccessPointRead read -> false;
@@ -141,10 +142,10 @@ public final class DatedReads {
                 .keepsBusinessDates(view.get().dataset()) ? IngestDefinition.KEPT_BY_BOTH : IngestDefinition.KEPT_BY_BATCH);
     }
 
-    /** {@code rows}, read from a dataset, as they were known at {@code date}; {@code other}: how any other table among
-     *  them is read then. */
+    /** {@code rows}, read from a dataset or as a data product is deployed, as they were known at {@code date}; {@code
+     *  other}: how any other table among them is read then. */
     public static TypedSpec known(ModelContext model, TypedSpec rows, TypedSpec date, UnaryOperator<TypedSpec> other) {
-        if (date instanceof TypedCLatestDate) {
+        if (date instanceof TypedCLatestDate || dataset(model, rows) == null) {
             return eachDataset(model, rows, table -> IngestReads.knownNow(model, table), other);
         }
         TypedSpec by = oneDate(rows, date);

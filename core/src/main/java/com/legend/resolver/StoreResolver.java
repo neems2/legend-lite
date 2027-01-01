@@ -1786,7 +1786,8 @@ public final class StoreResolver {
     // =====================================================================
 
     private TypedSpec resolveChain(TypedSpec top, Context context) {
-        if (context.isNone()) {
+        // a from() further in may name the mapping that this one leaves out
+        if (RoutingContext.spineContext(top, context, this::fromContext).isNone()) {
             // D1 (METAMODEL_STORE_HANDOFF.md §2): a registry-tracked
             // metamodel classifier's store is INTRINSIC — with no
             // execution context, the resolver supplies the SYSTEM

@@ -396,7 +396,20 @@ public final class PeRatchets {
                     + " point 6 of docs/designs/2026-12-28-who-makes-and-who-loads.md, signed by the user on 2026-12-28, the"
                     + " rights that each account of a deployment needs): each its one model, ###Lakehouse ingests and"
                     + " Deployments, lite's own declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16"
-                    + " LITE-DESIGN-lakehouse)");
+                    + " LITE-DESIGN-lakehouse)",
+            "own_corpus.rejected:src/test/java/com/legend/planner/AnotherTeamsProductTest.java 0 -> 1, a new test file"
+                    + " (2026-12-31, docs/designs/2026-12-29-teams-use-each-others-models.md): its one model, two teams'"
+                    + " ###Lakehouse ingests, Deployments and ###DataProducts, lite's own declared grammar, which"
+                    + " legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)",
+            "own_corpus.rejected:src/test/java/com/legend/planner/AskedThroughADataSpaceTest.java 0 -> 1, a new test"
+                    + " file (2026-12-30, the same page, build order 4): its one model, a team's ingest, Deployment,"
+                    + " ###DataProduct and the data space that names it, lite's own declared grammar, which"
+                    + " legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse); and"
+                    + " own_corpus.matched of it 0 -> 1, a second connection, which both read alike",
+            "own_corpus.rejected:src/test/java/com/legend/exec/DeployedAccessPoints.java 1 -> 2 (2026-12-31, the same"
+                    + " page: a product read beside each row of a class): its second model, a class, its mapping and"
+                    + " two functions that read a data product's access points, #P{...}#, an accessor that none of the"
+                    + " pinned legend-engine's grammars reads (register data-product-shape)");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {

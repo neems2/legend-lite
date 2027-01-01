@@ -52,7 +52,6 @@ class AccessPointPlannerTest {
                 Ingest t::Trades Snapshot<CSV(parseHeader=true, quoteCharacter='"')> writeMode=BatchMilestoned
                 [ TRADE( ID: BigInt[1], VENUE: Varchar(8), QTY: Double, DAY: StrictDate, SEEN: Timestamp ) pk=[ ID ]; ]
                 Deployment t::On { %s }
-                Deployment t::Tables { deploys: [ t::Trades ]; history: t::History keep [ appended: all, milestoned: versions ]; }
 
                 ###DataProduct
                 DataProduct t::Desk
@@ -106,6 +105,11 @@ class AccessPointPlannerTest {
                 s.contains(begins)).toList();
         assertEquals(1, made.size(), begins);
         return made.getFirst();
+    }
+
+    /** What lite sends for {@code query}, each access point read by its function: as a deploy reads its own. */
+    private static String ofItsTables(ModelContext ctx, String query) {
+        return java.util.Objects.requireNonNull(Compiler.query(ctx.onHistoryOf("t::On"), query).plan("t::On").sql());
     }
 
     private static void says(String text, String... words) {
@@ -190,17 +194,15 @@ class AccessPointPlannerTest {
     void litesOwnReadIsAsItWas() {
         ModelContext ctx = model(FILE, POINTS);
         AccessPointPlanner.deploy(ctx, "t::On");
-        String read = Compiler.query(ctx, "|#P{t::Desk.trades}#").plan("t::On").sql();
+        String read = ofItsTables(ctx, "|#P{t::Desk.trades}#");
         says(read, "current_date AS TODAY", "CAST(now() AS TIMESTAMP) AS NOW", "FROM TRADE AS");
-        says(Compiler.query(ctx, "{n: Integer[1]|#P{t::Desk.at('XLON', %2026-01-01, $n, %2026-01-01T00:00:00)}#}").plan("t::On")
-                .sql(), "WHEN ? = 0 THEN error(chr(31) || ('" + com.legend.sql.RaiseKind.token(1) + "') || chr(31))");
+        says(ofItsTables(ctx, "{n: Integer[1]|#P{t::Desk.at('XLON', %2026-01-01, $n, %2026-01-01T00:00:00)}#}"), "WHEN ? = 0 THEN error(chr(31) || ('" + com.legend.sql.RaiseKind.token(1) + "') || chr(31))");
     }
 
-    /** On a database with accounts lite's own read of a deployed access point names what is deployed for it and nothing
-     *  behind it, so that a right on it is enough. A deployment that does not deploy it, or that has live tables, reads the
-     *  tables, as does the deploy's own text of a product that reads another. */
+    /** Lite's own read of a deployed access point names what is deployed for it and nothing behind it, so that a right on it
+     *  is enough. A deploy's own text of a product that reads another of its own reads the tables. */
     @Test
-    void whereADatabaseHasAccountsLiteReadsWhatIsDeployed() {
+    void liteReadsWhatIsDeployed() {
         String at = "{n: Integer[1]|#P{t::Desk.at([], %2026-01-01, $n, %2026-01-01T00:00:00)}#->filter(t|$t.SHARE > 1.0)}";
         java.util.function.BiFunction<String, String, String> read = (history, query) -> java.util.Objects.requireNonNull(
                 Compiler.query(model(history, POINTS), query).plan("t::On").sql()).replaceAll("\\s+", " ");
@@ -211,9 +213,9 @@ class AccessPointPlannerTest {
         assertEquals("SELECT \"t0\".\"ID\" AS \"ID\", \"t0\".\"SHARE\" AS \"SHARE\" FROM TABLE(\"T__DESK\".\"AT\"(CAST(NULL AS VARCHAR), CAST(DATE '2026-01-01'"
                 + " AS DATE), ?, CAST(TIMESTAMP '2026-01-01T00:00:00' AS TIMESTAMP_NTZ))) AS \"t0\" WHERE \"t0\".\"SHARE\" >"
                 + " CAST(1.0 AS NUMBER(2,1))", read.apply(ACCOUNT, at));
-        says(read.apply(FILE, "|#P{t::Desk.trades}#->select(~[ID])"), "FROM TRADE AS");
+        assertEquals("SELECT t0.ID AS ID FROM t__Desk.trades AS t0", read.apply(FILE, "|#P{t::Desk.trades}#->select(~[ID])"));
         String others = POINTS + ", again: LH(|#P{t::Desk.trades}#->select(~[ID]))";
-        for (String history : List.of(SERVER, ACCOUNT)) {
+        for (String history : List.of(FILE, SERVER, ACCOUNT)) {
             saysNo(statements(AccessPointPlanner.deploy(model(history, others), "t::On")).stream().filter(s -> s.contains("CREATE OR REPLACE")
                     && s.toLowerCase(java.util.Locale.ROOT).contains("again")).findFirst().orElseThrow().toLowerCase(java.util.Locale.ROOT)
                     .replace("\"", ""), "from t__desk.trades");
@@ -234,11 +236,11 @@ class AccessPointPlannerTest {
         says(view.apply(ACCOUNT), "TO_CHAR(\"t0\".\"DAY\", 'YYYY-MM-DD') AS \"TEXT\"", "'YYYY-MM-DD HH24:MI:SS.FF9'), '\\\\.?0+$', '')"
                 + " AS \"LATER\"");
         says(view.apply(FILE), "CAST(t0.DAY AS VARCHAR) AS TEXT", "CAST(t0.SEEN + to_days(1) AS VARCHAR) AS LATER");
-        says(Compiler.query(model(SERVER, points), "|#P{t::Desk.days}#").plan("t::Tables").sql(),
+        says(ofItsTables(model(SERVER, points), "|#P{t::Desk.days}#"),
                 "CAST(\"t0\".day AS VARCHAR) AS \"TEXT\"");
-        says(Compiler.query(model(ACCOUNT, points), "|#P{t::Desk.days}#").plan("t::Tables").sql(),
+        says(ofItsTables(model(ACCOUNT, points), "|#P{t::Desk.days}#"),
                 "TO_CHAR(\"t0\".\"DAY\", 'YYYY-MM-DD') AS \"TEXT\"");
-        says(Compiler.query(model(SERVER, points), "|#P{t::Desk.days}#").plan("t::Tables").sql(),
+        says(ofItsTables(model(SERVER, points), "|#P{t::Desk.days}#"),
                 "CAST(\"t0\".seen + 1 * INTERVAL '1 day' AS VARCHAR) AS \"LATER\"");
     }
 
@@ -271,11 +273,10 @@ class AccessPointPlannerTest {
                 ">= TO_DATE('2026-12-10', 'YYYY-MM-DD')");
         saysNo(view, "TIMESTAMP '", "TIMESTAMP_FROM_PARTS(", "DATE '", "CAST('");
         // lite's own read says them so too, where it needs no session of lite's; one that is handed a value needs one
-        says(Compiler.query(model(ACCOUNT, everyday), "|#P{t::Desk.p}#").plan("t::Tables").sql(),
+        says(ofItsTables(model(ACCOUNT, everyday), "|#P{t::Desk.p}#"),
                 "> TO_TIMESTAMP_NTZ('2026-12-20 09:00:00.500000000',", "TIMESTAMP_NTZ_FROM_PARTS(",
                 ">= TO_DATE('2026-12-10', 'YYYY-MM-DD')");
-        says(Compiler.query(model(ACCOUNT, everyday), "{n: Integer[1]|#P{t::Desk.p}#->filter(t|$t.ID > $n)}").plan("t::Tables")
-                .sql(), "> TIMESTAMP '2026-12-20T09:00:00.5'", "TIMESTAMP_FROM_PARTS(", ">= DATE '2026-12-10'");
+        says(ofItsTables(model(ACCOUNT, everyday), "{n: Integer[1]|#P{t::Desk.p}#->filter(t|$t.ID > $n)}"), "> TIMESTAMP '2026-12-20T09:00:00.5'", "TIMESTAMP_FROM_PARTS(", ">= DATE '2026-12-10'");
     }
 
     /** The user a query is run by is its session's: lite's own for a read of lite's, its reader's in a view and a
@@ -297,7 +298,7 @@ class AccessPointPlannerTest {
                 + " AS '", "= " + acting);
         says(made.apply(SERVER, "FUNCTION t__desk.mine_up_to("), "SECURITY DEFINER BEGIN ATOMIC", "= " + acting);
         saysNo(made.apply(SERVER, "VIEW t__desk.every "), "security_barrier", "session_user");
-        String own = Compiler.query(model(SERVER, points), "|#P{t::Desk.mine}#").plan("t::Tables").sql();
+        String own = ofItsTables(model(SERVER, points), "|#P{t::Desk.mine}#");
         says(own, "= current_user");
         saysNo(own, "session_user");
         // as legend-engine asks Snowflake for it, in lite's own read as in a view
@@ -308,7 +309,7 @@ class AccessPointPlannerTest {
         says(made.apply(ACCOUNT, "FUNCTION \"T__DESK\".\"MINE_UP_TO\"("), "CREATE OR REPLACE SECURE FUNCTION", "= " + principal);
         saysNo(made.apply(ACCOUNT, "VIEW \"T__DESK\".\"EVERY\" "), "SECURE");
         saysNo(made.apply(ACCOUNT, "FUNCTION \"T__DESK\".\"EVERY_UP_TO\"("), "SECURE");
-        says(Compiler.query(model(ACCOUNT, points), "|#P{t::Desk.mine}#").plan("t::Tables").sql(), "= " + principal);
+        says(ofItsTables(model(ACCOUNT, points), "|#P{t::Desk.mine}#"), "= " + principal);
         says(made.apply(FILE, "VIEW t__Desk.mine "), "= current_user");
         says(made.apply(FILE, "MACRO t__Desk.mine_up_to("), "= current_user");
         // Snowflake is asked, before any is made, whether it tells a view a user: a view of the session's own made, read
@@ -339,7 +340,7 @@ class AccessPointPlannerTest {
                 + "$t.VENUE->in($venues) && ($t.ID > $above))->select(~[ID])})";
         java.util.function.BiFunction<String, String, String> made = (history, begins) -> statements(AccessPointPlanner.deploy(
                 model(history, points), "t::On")).stream().filter(s -> s.contains(begins)).findFirst().orElseThrow();
-        says(made.apply(FILE, "CREATE OR REPLACE MACRO"), "p(venues, above)", "list_contains((SELECT CAST(venues AS VARCHAR[])), t0.VENUE)",
+        says(made.apply(FILE, "CREATE OR REPLACE MACRO"), "p(venues, above)", "list_contains((SELECT CAST(venues AS VARCHAR[])), t__Desk_p_t0.VENUE)",
                 "ELSE (above + CAST(0 AS DECIMAL(1, 0))) END");
         says(made.apply(SERVER, "CREATE OR REPLACE FUNCTION"), "p(\"venues\" VARCHAR[], \"above\" NUMERIC)", "venue = ANY($1)", "ELSE $2 END");
         says(made.apply(ACCOUNT, "CREATE OR REPLACE FUNCTION"), "(\"VENUES\" ARRAY, \"ABOVE\" DECIMAL(38, 18))",
@@ -437,7 +438,7 @@ class AccessPointPlannerTest {
             String view = statements(AccessPointPlanner.deploy(model(history, sorted), "t::On")).stream().filter(s ->
                     s.contains("CREATE OR REPLACE VIEW") && s.contains("ORDER BY")).findFirst().orElseThrow();
             says(view, " ASC NULLS LAST");
-            saysNo(Compiler.query(model(history, sorted), "|#P{t::Desk.p}#").plan("t::Tables").sql(), " ASC");
+            saysNo(ofItsTables(model(history, sorted), "|#P{t::Desk.p}#"), " ASC");
         }
     }
 
@@ -601,13 +602,16 @@ class AccessPointPlannerTest {
         assertEquals(List.of(List.of("2143"), List.of("904")), codes.apply(ACCOUNT, "p(1)"));
         assertEquals(List.of(List.of("42P01", "42703"), List.of("42501")), codes.apply(SERVER, "all"));
         assertEquals(List.of(List.of("42883", "3F000", "42703"), List.of("42501")), codes.apply(SERVER, "p(1)"));
-        // DuckDB tells no code, so by how its words begin, where lite reads the deployment's own tables
-        assertEquals(List.of(List.of("Binder Error: Table \"", "Binder Error: Referenced column \"")), codes.apply(FILE, "all"));
+        // DuckDB tells no code, so by how its words begin
+        List<String> column = List.of("Binder Error: Table \"", "Binder Error: Values list \"", "Binder Error: Referenced column \"");
+        assertEquals(List.of(List.of("Catalog Error: Table with name all does not exist",
+                "Catalog Error: Table with name \"t__Desk.all\" does not exist"), column), codes.apply(FILE, "all"));
+        assertEquals(List.of(List.of("Catalog Error: Table Function with name p does not exist",
+                "Binder Error: Macro p() does not support the supplied arguments"), column), codes.apply(FILE, "p(1)"));
     }
 
     /** A view keeps no order, so what is sorted by a value that it does not show, or that is not carried to its column as it
-     *  is, can neither be deployed nor read on a database whose readers read the view: nobody could ask for its rows in that
-     *  order. Where the tables behind it are read, it is. */
+     *  is, can neither be deployed nor read: nobody could ask for its rows in that order. */
     @Test
     void anAccessPointSortedByWhatItDoesNotShowIsRefused() {
         String hidden = ", which it does not show, and a view keeps no order, so nobody could ask for its rows in that one."
@@ -630,18 +634,16 @@ class AccessPointPlannerTest {
         refused.put("t::Trade.all()->sortBy(t|$t.venue->toOne()->toLower())->project(~[ID: t|$t.id])->withMapping(t::OfTrades)",
                 "a value made of VENUE" + hidden);
         refused.forEach((point, words) -> {
-            for (String history : List.of(SERVER, ACCOUNT)) {
+            for (String history : List.of(FILE, SERVER, ACCOUNT)) {
                 ModelContext ctx = model(history, sorted(point));
-                String said = "the access point t::Desk.p is not deployed on " + (history.equals(SERVER) ? "Postgres" : "Snowflake")
+                String said = "the access point t::Desk.p is not deployed on " + (history.equals(FILE) ? "DuckDB"
+                        : history.equals(SERVER) ? "Postgres" : "Snowflake")
                         + ": it is sorted by " + words;
                 assertEquals(said, assertThrows(NotImplementedException.class, () -> AccessPointPlanner.deploy(ctx, "t::On"), point)
                         .getMessage());
                 assertEquals(said, assertThrows(NotImplementedException.class, () -> Compiler.query(ctx, "|#P{t::Desk.p}#")
                         .plan("t::On"), point).getMessage());
             }
-            ModelContext onAFile = model(FILE, sorted(point));
-            AccessPointPlanner.deploy(onAFile, "t::On");
-            says(Compiler.query(onAFile, "|#P{t::Desk.p}#").plan("t::On").sql(), "TRADE");
         });
     }
 

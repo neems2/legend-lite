@@ -2068,6 +2068,8 @@ final class Substitution {
             // reads left verbatim by the inner scope correlate here).
             // OBJECT-SPACE filters (class-typed sources) stay loud below.
             case TypedTableReference ignored -> n;
+            // the values its function is called with may be this row's
+            case com.legend.compiler.spec.typed.TypedDeployedRead read -> read.mapChildren(this::rewrite);
             case TypedFilter f when Type.isRelation(f.source().info().type()) ->
                     // body-only rewrite: the lambda's OWN param binds its
                     // relation row and must survive (rewriteLambda would

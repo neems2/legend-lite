@@ -28,6 +28,6 @@ public final class MappedProperties {
         }
         ModelContext ctx = objects.context();
         return new StoreResolver(ctx, objects.specs(), StampedCode.NONE,
-                product -> DataProducts.served(ctx, product, runtime)).mappedProperties(mapping, runtime, cls.fqn());
+                (product, dated) -> DataProducts.served(ctx, product, dated, runtime)).mappedProperties(mapping, runtime, cls.fqn());
     }
 }

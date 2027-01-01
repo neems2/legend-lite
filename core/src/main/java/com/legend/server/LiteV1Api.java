@@ -235,7 +235,7 @@ public final class LiteV1Api {
      *  {@code TypedQuery::projectPlan} (its project databases), the tab's {@code TypedQuery::executionPlan}. */
     @FunctionalInterface
     public interface Plans {
-        com.legend.executionplan.ExecutionPlan plan(com.legend.TypedQuery query, String runtime);
+        com.legend.executionplan.ExecutionPlan plan(com.legend.TypedQuery query, @com.legend.base.Nullable String runtime);
     }
 
     /**
@@ -317,9 +317,9 @@ public final class LiteV1Api {
                 yield onModel(in, ctx -> LiteV1Planning.queryType(ctx, query));
             }
             case "/api/lite/v1/query/plan" -> {
-                Request in = read(body, "a query/plan request", java.util.Set.of(), "model", "query", "runtime");
+                Request in = read(body, "a query/plan request", java.util.Set.of("runtime"), "model", "query");
                 LambdaFunction query = lambda(in, "query");
-                String runtime = text(in, "runtime");
+                String runtime = in.has("runtime") ? text(in, "runtime") : null;
                 yield onModel(in, ctx -> LiteV1Planning.queryPlan(ctx, query, runtime, plans));
             }
             case "/api/lite/v1/deployment/plan" -> {

@@ -1195,8 +1195,10 @@ final class ArchitectureTest {
                     + "java.lang.String)", "com.legend.Compiler",
             // the same road's data product access points, each served on the runtime or refused by name (2026-12-22, step
             // 1 of docs/designs/2026-12-22-lakehouse-end-to-end.md)
+            // 2026-12-30 (docs/designs/2026-12-29-teams-use-each-others-models.md, step 1): and whether the rows are of a class
+            // with dates, whose date is asked of the tables where a database keeps nobody from them
             "planner.DataProducts#served(com.legend.compiler.element.ModelContext, "
-                    + "com.legend.compiler.spec.typed.TypedAccessPointRead, java.lang.String)", "com.legend.Compiler",
+                    + "com.legend.compiler.spec.typed.TypedAccessPointRead, boolean, java.lang.String)", "com.legend.Compiler",
             // where a query runs, a deployment or a runtime, as the road's refusals name it (2026-12-22, step 1 of the same
             // page)
             "planner.DeploymentPlanner#place(com.legend.compiler.element.ModelContext, java.lang.String)",

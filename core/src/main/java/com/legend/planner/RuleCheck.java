@@ -61,7 +61,7 @@ public record RuleCheck(String query, List<String> rules, @Nullable String count
                 Compiler.query(model, text)));
         String own = asked.runtime();
         for (TypedQuery read : reads) {
-            String its = read.runtime(null);
+            String its = PlanMaker.namedBy(read);
             if (own != null && its != null && !own.equals(its)) {
                 throw new NotImplementedException(LakehouseFeature.DATA_QUALITY, "the two queries of the data quality rule '"
                         + rule + "' run on '" + own + "' and on '" + its + "', and lite asks one database for both");

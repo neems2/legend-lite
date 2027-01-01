@@ -72,7 +72,7 @@ public final class LakehouseSectionGrammar implements ElementwiseSectionGrammar 
     /**
      * {@code Deployment qn { deploys: [ ... ]; sources: [ conn: [ store, ... ], ... ]; live: conn keep [ ... ];
      * history: conn keep [ ... ]; }} -- lite's (docs/DEPLOYMENT_DESIGN_2026_11_14.md §8): every field once, the
-     * deployed elements and a target required.
+     * deployed elements, {@code [ ]} for a deployment that queries alone run on, and a target required.
      */
     private static Protocol.PDeployment parseDeployment(TokenStreamCursor c) {
         SectionParse.Head h = SectionParse.head(c, "Deployment");
@@ -109,8 +109,9 @@ public final class LakehouseSectionGrammar implements ElementwiseSectionGrammar 
             c.expect(TokenType.SEMI_COLON);
         }
         c.expect(TokenType.BRACE_CLOSE);
-        if (deploys == null || deploys.isEmpty()) {
-            throw c.error("the deployment '" + h.name() + "' deploys nothing (deploys: [ ... ])");
+        if (deploys == null) {
+            throw c.error("the deployment '" + h.name() + "' does not say what it deploys (deploys: [ ... ];, or"
+                    + " deploys: [ ]; for one that queries alone run on)");
         }
         if (live == null && history == null) {
             throw c.error("the deployment '" + h.name() + "' names no target (live: ..., history: ...)");
