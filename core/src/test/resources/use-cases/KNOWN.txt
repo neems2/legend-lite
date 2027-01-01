@@ -78,17 +78,14 @@ sheet-model-to-model: MadeEachJ/size	refused	NotImplementedException: class-resu
 sheet-model-to-model: MadeEachT/filter	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
 sheet-model-to-model: MadeEachT/none	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
 sheet-model-to-model: MadeEachT/size	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
-sheet-model-to-model: MadeEachOwnerJ/fetch	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p'
-sheet-model-to-model: MadeEachOwnerJ/checked	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p'
-sheet-model-to-model: MadeEachOwnerJ/first2	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p'
+sheet-model-to-model: MadeEachOwnerJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: MadeEachOwnerJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: MadeEachOwnerJ/first2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model: MadeEachOwnerJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model: MadeEachOwnerJ/cols2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model: MadeEachOwnerJ/filter	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 sheet-model-to-model: MadeEachOwnerJ/none	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 sheet-model-to-model: MadeEachOwnerJ/size	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
-sheet-model-to-model: MadeEachOwnerT/fetch	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p'
-sheet-model-to-model: MadeEachOwnerT/checked	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p'
-sheet-model-to-model: MadeEachOwnerT/first2	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p'
 sheet-model-to-model: MadeEachOwnerT/filter	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 sheet-model-to-model: MadeEachOwnerT/none	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 sheet-model-to-model: MadeEachOwnerT/size	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
@@ -650,17 +647,14 @@ sheet-model-to-model-dirty: MadeEachJ/size	refused	NotImplementedException: clas
 sheet-model-to-model-dirty: MadeEachT/filter	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
 sheet-model-to-model-dirty: MadeEachT/none	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
 sheet-model-to-model-dirty: MadeEachT/size	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
-sheet-model-to-model-dirty: MadeEachOwnerJ/fetch	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p'
-sheet-model-to-model-dirty: MadeEachOwnerJ/checked	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p'
-sheet-model-to-model-dirty: MadeEachOwnerJ/first2	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p'
+sheet-model-to-model-dirty: MadeEachOwnerJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: MadeEachOwnerJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: MadeEachOwnerJ/first2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model-dirty: MadeEachOwnerJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model-dirty: MadeEachOwnerJ/cols2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model-dirty: MadeEachOwnerJ/filter	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 sheet-model-to-model-dirty: MadeEachOwnerJ/none	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 sheet-model-to-model-dirty: MadeEachOwnerJ/size	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
-sheet-model-to-model-dirty: MadeEachOwnerT/fetch	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p'
-sheet-model-to-model-dirty: MadeEachOwnerT/checked	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p'
-sheet-model-to-model-dirty: MadeEachOwnerT/first2	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p'
 sheet-model-to-model-dirty: MadeEachOwnerT/filter	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 sheet-model-to-model-dirty: MadeEachOwnerT/none	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 sheet-model-to-model-dirty: MadeEachOwnerT/size	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
@@ -1061,9 +1055,9 @@ sheet-model-to-model-mixed: JoinedX/grouped	wrong	not what legend-pure answers
 sheet-model-to-model-mixed: MadeEachX/filter	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
 sheet-model-to-model-mixed: MadeEachX/none	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
 sheet-model-to-model-mixed: MadeEachX/size	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
-sheet-model-to-model-mixed: MadeEachOwnerX/fetch	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p'
-sheet-model-to-model-mixed: MadeEachOwnerX/checked	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p'
-sheet-model-to-model-mixed: MadeEachOwnerX/first2	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p'
+sheet-model-to-model-mixed: MadeEachOwnerX/fetch	refused	NotImplementedException: a value of a fetched object that reads 'first' of an object around it which its state
+sheet-model-to-model-mixed: MadeEachOwnerX/checked	refused	NotImplementedException: a value of a fetched object that reads 'first' of an object around it which its state
+sheet-model-to-model-mixed: MadeEachOwnerX/first2	refused	NotImplementedException: a value of a fetched object that reads 'first' of an object around it which its state
 sheet-model-to-model-mixed: MadeEachOwnerX/filter	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 sheet-model-to-model-mixed: MadeEachOwnerX/none	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 sheet-model-to-model-mixed: MadeEachOwnerX/size	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
@@ -1119,22 +1113,22 @@ reviews-777: XJ/r16	refused	NotImplementedException: a question about a list (it
 reviews-777: XJ/r17 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ/loa on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ/lob on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-777: XJ/lof	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'lo
+reviews-777: XJ/lof on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ/l1a	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
 reviews-777: XJ/l1b	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
-reviews-777: XJ/l1f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l1
+reviews-777: XJ/l1f on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 reviews-777: XJ/l2a	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
 reviews-777: XJ/l2b	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
-reviews-777: XJ/l2f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l2
+reviews-777: XJ/l2f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ/l3a on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 reviews-777: XJ/l3b	refused	NotImplementedException: two many-valued TDS columns in one project ('i', 'a') — only single-column row explos
 reviews-777: XJ/l3f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l3
 reviews-777: XJ/l4a on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 reviews-777: XJ/l4b on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
-reviews-777: XJ/l4f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l4
+reviews-777: XJ/l4f on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 reviews-777: XJ/l5a	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
 reviews-777: XJ/l5b	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
-reviews-777: XJ/l5f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l5
+reviews-777: XJ/l5f on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 reviews-777: XJ/l6a on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 reviews-777: XJ/l6b	refused	NotImplementedException: two many-valued TDS columns in one project ('i', 'a') — only single-column row explos
 reviews-777: XJ/l6f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l6
@@ -1183,7 +1177,7 @@ reviews-777: XJ/fl on h2	refused	DialectCapability: LIST_TRANSFORM reached a dia
 reviews-777: XJ_2/h1a	refused	NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value 
 reviews-777: XJ_2/h1b	refused	NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value 
 reviews-777: XJ_2/h1s	refused	NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value 
-reviews-777: XJ_2/h1f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h1
+reviews-777: XJ_2/h1f on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 reviews-777: XJ_2/h2a on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 reviews-777: XJ_2/h2b	refused	NotImplementedException: two many-valued TDS columns in one project ('i', 'a') — only single-column row explos
 reviews-777: XJ_2/h2s on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
@@ -1191,7 +1185,7 @@ reviews-777: XJ_2/h2f	refused	NotImplementedException: a query over a class mapp
 reviews-777: XJ_2/h3a	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
 reviews-777: XJ_2/h3b	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
 reviews-777: XJ_2/h3s	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
-reviews-777: XJ_2/h3f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h3
+reviews-777: XJ_2/h3f on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 reviews-777: XJ_2/h4a on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 reviews-777: XJ_2/h4b	refused	NotImplementedException: two many-valued TDS columns in one project ('i', 'a') — only single-column row explos
 reviews-777: XJ_2/h4s on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
@@ -1203,11 +1197,11 @@ reviews-777: XJ_2/h5f	refused	NotImplementedException: a query over a class mapp
 reviews-777: XJ_2/h6a	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
 reviews-777: XJ_2/h6b	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
 reviews-777: XJ_2/h6s	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
-reviews-777: XJ_2/h6f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h6
+reviews-777: XJ_2/h6f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ_2/h7a	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
 reviews-777: XJ_2/h7b	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
 reviews-777: XJ_2/h7s	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
-reviews-777: XJ_2/h7f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h7
+reviews-777: XJ_2/h7f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ_2/x1 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ_2/x2	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 reviews-777: XJ_2/x3	refused	NotImplementedException: a list read again inside a function of each of its items, other than in a question ab
@@ -1228,20 +1222,15 @@ reviews-777: XT/r10	refused	NotImplementedException: a list read again inside a 
 reviews-777: XT/r10b	refused	NotImplementedException: a list read again inside a function of each of its items, other than in a question ab
 reviews-777: XT/r15	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 reviews-777: XT/r16	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
-reviews-777: XT/lof	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'lo
 reviews-777: XT/l1a	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
 reviews-777: XT/l1b	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
-reviews-777: XT/l1f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l1
 reviews-777: XT/l2a	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
 reviews-777: XT/l2b	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
-reviews-777: XT/l2f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l2
 reviews-777: XT/l3a	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
 reviews-777: XT/l3b	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
 reviews-777: XT/l3f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l3
-reviews-777: XT/l4f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l4
 reviews-777: XT/l5a	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
 reviews-777: XT/l5b	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
-reviews-777: XT/l5f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l5
 reviews-777: XT/l6a	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
 reviews-777: XT/l6b	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
 reviews-777: XT/l6f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l6
@@ -1263,7 +1252,6 @@ reviews-777: XT/fl	refused	NotImplementedException: a query over a class mapped 
 reviews-777: XT_2/h1a	refused	NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value 
 reviews-777: XT_2/h1b	refused	NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value 
 reviews-777: XT_2/h1s	refused	NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value 
-reviews-777: XT_2/h1f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h1
 reviews-777: XT_2/h2a	refused	NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value 
 reviews-777: XT_2/h2b	refused	NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value 
 reviews-777: XT_2/h2s	refused	NotImplementedException: property 'all' of 'ask::O' is not supported: its transform in 'ask::M' reads a value 
@@ -1271,7 +1259,6 @@ reviews-777: XT_2/h2f	refused	NotImplementedException: a query over a class mapp
 reviews-777: XT_2/h3a	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
 reviews-777: XT_2/h3b	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
 reviews-777: XT_2/h3s	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
-reviews-777: XT_2/h3f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h3
 reviews-777: XT_2/h4a	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
 reviews-777: XT_2/h4b	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
 reviews-777: XT_2/h4s	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
@@ -1283,11 +1270,9 @@ reviews-777: XT_2/h5f	refused	NotImplementedException: a query over a class mapp
 reviews-777: XT_2/h6a	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
 reviews-777: XT_2/h6b	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
 reviews-777: XT_2/h6s	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
-reviews-777: XT_2/h6f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h6
 reviews-777: XT_2/h7a	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
 reviews-777: XT_2/h7b	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
 reviews-777: XT_2/h7s	refused	NotImplementedException: property 'more' of 'ask::O' is not supported: its transform in 'ask::M' reads a value
-reviews-777: XT_2/h7f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'h7
 reviews-777: XT_2/x2	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 reviews-777: XT_2/x3	refused	NotImplementedException: a list read again inside a function of each of its items, other than in a question ab
 reviews-777: YJ/q00 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
@@ -1438,7 +1423,7 @@ reviews-777: YT_3/pq	refused	NotImplementedException: a question about a list (i
 reviews-777: YT_3/pf	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 reviews-777: YT_3/pf3	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
 reviews-777: YT_3/pj	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
-reviews-777: YT_3/b1f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'b1
+reviews-777: YT_3/b1f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
 reviews-780: X/AChecked	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
 reviews-780: X/A	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
 reviews-780: X_2/AChecked	refused	NotImplementedException: match arm 's::Cul' over a row of s::Loc: the row carries no columns of 's::Cul' (not 
@@ -2467,27 +2452,22 @@ reviews-791: EndsJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask
 reviews-791: EndsJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'note*
 reviews-791: EndsT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'note*
 reviews-791: EndsT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'note*
-reviews-791: InnerJ/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: InnerJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: InnerJ/c	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
-reviews-791: InnerT/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
 reviews-791: InnerT/c	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
-reviews-791: FiltOwnJ/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: FiltOwnJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: FiltOwnJ/c	refused	NotImplementedException: a value that reads nothing of the objects it is worked out for, where there may be no
-reviews-791: FiltOwnT/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
 reviews-791: FiltOwnT/c	refused	NotImplementedException: a value that reads nothing of the objects it is worked out for, where there may be no
-reviews-791: TakeJ/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: TakeJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: TakeJ/c	refused	NotImplementedException: a value that reads nothing of the objects it is worked out for, where there may be no
-reviews-791: TakeT/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: TakeT/f on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 reviews-791: TakeT/c	refused	NotImplementedException: a value that reads nothing of the objects it is worked out for, where there may be no
-reviews-791: CntJ/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: CntJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: CntJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-791: CntT/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: CondJ/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: CondJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: CondJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-791: CondT/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: ObjJ/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: ObjJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: ObjJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-791: ObjT/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
 reviews-791: ChainJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 reviews-791: ChainJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 reviews-791: ChainFOJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
@@ -2557,216 +2537,271 @@ reviews-791: StarJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask
 reviews-791: StarJ/g_2 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 reviews-791: StarJ/gj on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 reviews-791: StarJ/j	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: HandJ/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'es
+reviews-791: HandJ/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-791: HandJ/g on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-791: HandJ/c	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
 reviews-791: HandJ/g_2 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 reviews-791: HandJ/gj on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 reviews-791: HandJ/j	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
-reviews-791: HandMapJ/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'es
-reviews-791: HandFiltJ/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'es
-reviews-791: HandBothJ/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'es
-reviews-791: HandNumsJ/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'es
+reviews-791: HandMapJ/f on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+reviews-791: HandFiltJ/f	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+reviews-791: HandBothJ/f on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+reviews-791: HandNumsJ/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-791: PlainSetJ/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-791: SameJ_2/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: SameHandJ/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'es
+reviews-791: SameHandJ/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-791: FirmJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 reviews-791: JoinedJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 reviews-791: FirstJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 reviews-791: HasJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 reviews-791: ObjJ_2/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: DeepTagsJ/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: ObjTo1J/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: DeepTagsJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: ObjTo1J/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-791: ObjTo1J/c	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
 reviews-791: ChkTagsJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 reviews-791: ChkTagsJ/j	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 reviews-791: TagT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 reviews-791: TagT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
 reviews-791: SrcJ/raw on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SrcJ/rawj	wrong	not what legend-pure answers: the order of a list read once for each value of another, which sqlite gets right
 reviews-791: SrcJ/rawj on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: SrcJ/rawj on sqlite	differs	[1, x0,y0,x0,y0] [2, ] [3, x2,y2] [4, x3,y3]
-reviews-791: Conc/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: Conc/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: ConcT/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: ConcT/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: ConcOwn/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: ConcOwn/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: ConcFirm/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: ConcFirm/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: If/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: If/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: If2/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: If2/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: FiltI/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: FiltI/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: FiltO/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: FiltO/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: FiltIn/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: FiltIn/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: OrdTags/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: OrdTags/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: OrdItems/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: OrdItems/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: OrdItems/f_2	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: OrdFil/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: OrdFil/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: OrdMap/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: OrdMap/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: OrdMapT/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: OrdMapT/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: OrdMapS/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: OrdMapS/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: NsOwn/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: NsOwn/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: NsIt/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: NsIt/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: NsFirm/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: NsFirm/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: XIn/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: XIn/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: XIn/f_2	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: XInI/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: XInI/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: Parts/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: Parts/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: PartsS/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: PartsS/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: PartsF/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: PartsF/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: PartsP/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: PartsP/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: Shad/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: Shad/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: FirmO/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: FirmO/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: FirmO2/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: FirmO2/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: FirmO2/f_2	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: FirmO3/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: FirmO3/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: One/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: One/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: Srt/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: Srt/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: Tk/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: Tk/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TkF/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TkF/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: SrcM/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: SrcM/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: SrcMx/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: SrcMx/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: Lit/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: Lit/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: LitL/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: LitL/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: A/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: A/f_2	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: A/f_3	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: Ax/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: C/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: D/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: G/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: H/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: I/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: J/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: K/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'm'
-reviews-791: P/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: Q1/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: Q2/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: Q2/f_2	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: Q4/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: Q5/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: Q6/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: Q7/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'm'
-reviews-791: Q8/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: R1/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: R1/f_2	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: R3/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: R4/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'm'
-reviews-791: R5/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: R7/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: R8/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: U1/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: U2/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: U5/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: U5/f_2	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: U7/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: U8/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: Conc/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its o
+reviews-791: Conc/k	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its o
+reviews-791: ConcT/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its o
+reviews-791: ConcT/k	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its o
+reviews-791: ConcOwn/f on h2	refused	DialectCapability: LIST_CONCAT reached a dialect without a list encoding
+reviews-791: ConcOwn/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: ConcFirm/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its o
+reviews-791: ConcFirm/k	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its o
+reviews-791: If/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its o
+reviews-791: If/k	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its o
+reviews-791: If2/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its o
+reviews-791: If2/k	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its o
+reviews-791: FiltI/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: FiltI/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: FiltO/f	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+reviews-791: FiltO/k	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+reviews-791: FiltIn/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: FiltIn/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: OrdTags/f on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+reviews-791: OrdTags/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: OrdItems/f on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+reviews-791: OrdItems/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: OrdItems/f_2 on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+reviews-791: OrdFil/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: OrdFil/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: OrdMap/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: OrdMap/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: OrdMapT/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: OrdMapT/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: OrdMapS/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: OrdMapS/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: NsOwn/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'ns
+reviews-791: NsOwn/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'ns
+reviews-791: NsIt/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'ns
+reviews-791: NsIt/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'ns
+reviews-791: NsFirm/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'ns
+reviews-791: NsFirm/k	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'ns
+reviews-791: XIn/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-791: XIn/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: XIn/f_2 on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-791: XInI/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: XInI/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: Parts/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: Parts/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: PartsS/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: PartsS/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: PartsF/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: PartsF/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: PartsP/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: PartsP/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: Shad/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: Shad/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: FirmO/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: FirmO/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: FirmO2/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: FirmO2/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: FirmO2/f_2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: FirmO3/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-791: FirmO3/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: One/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: One/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: Srt/f on h2	refused	DialectCapability: LIST_REVERSE reached a dialect without a list encoding
+reviews-791: Srt/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: Tk/f on h2	refused	DialectCapability: LIST_SLICE reached a dialect without a list encoding
+reviews-791: Tk/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: TkF/f	refused	NotImplementedException: a value of a fetched object that reads 'qty' of an object around it which its stateme
+reviews-791: TkF/k	refused	NotImplementedException: a value of a fetched object that reads 'qty' of an object around it which its stateme
+reviews-791: SrcM/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-791: SrcM/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SrcMx/f	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
+reviews-791: SrcMx/k	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
+reviews-791: Lit/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: Lit/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: LitL/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: LitL/k on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: A/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: A/f_2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: A/f_3 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: Ax/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: C/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: D/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: G/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: H/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: I/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: J/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: K/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: P/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: Q1/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: Q2/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: Q2/f_2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: Q4/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: Q5/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: Q6/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: Q7/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: Q8/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: R1/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: R1/f_2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: R3/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: R4/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: R5/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: R7/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: R8/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: U1/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-791: U2/f on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+reviews-791: U5/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: U5/f_2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: U7/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-791: U8/f on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 reviews-791: U9/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-791: TConc/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TConcT/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TConcOwn/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TConcFirm/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TIf/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TIf2/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TFiltI/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TFiltO/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TFiltIn/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TOrdTags/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TOrdItems/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TOrdItems/f_2	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TOrdFil/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TOrdMap/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TOrdMapT/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TOrdMapS/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TNsOwn/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TNsIt/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TNsFirm/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TXIn/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TXIn/f_2	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TXInI/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TParts/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TPartsS/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TPartsF/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TPartsP/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TShad/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TFirmO/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TFirmO2/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TFirmO2/f_2	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TFirmO3/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TOne/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TSrt/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TTk/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TTkF/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TSrcM/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TSrcMx/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TLit/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TLitL/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TA/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TA/f_2	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TA/f_3	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TAx/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TC/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TD/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TG/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TH/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TI/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TJ/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TK/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'm'
-reviews-791: TP/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TQ1/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TQ2/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TQ2/f_2	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TQ4/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TQ5/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TQ6/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TQ7/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'm'
-reviews-791: TQ8/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TR1/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TR1/f_2	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TR3/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TR4/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'm'
-reviews-791: TR5/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TR7/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TR8/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TU1/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TU2/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TU5/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TU5/f_2	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TU7/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
-reviews-791: TU8/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: TConc/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its o
+reviews-791: TConcT/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its o
+reviews-791: TConcFirm/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its o
+reviews-791: TIf/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its o
+reviews-791: TIf2/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its o
+reviews-791: TOrdMapS/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: TNsOwn/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'ns
+reviews-791: TNsIt/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'ns
+reviews-791: TNsFirm/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'ns
+reviews-791: TSrt/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: TTk/f	refused	NotImplementedException: a graph's list of values that no rows hold, made by TypedLimit, is not supported yet
+reviews-791: TTkF/f	refused	NotImplementedException: a graph's list of values that no rows hold, made by TypedLimit, is not supported yet
+reviews-791: TSrcMx/f	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
+reviews-791: TLitL/f	wrong	not what legend-pure answers: the order inside a list that a join brings alone, which sqlite gets right
+reviews-791: TLitL/f on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+reviews-791: TLitL/f on sqlite	differs	[{"k":1,"l":[{"i":"pen","a":["ipenx0-y0"]},{"i":"ink","a":["iinkx0-y0","iink2x0-y0"]}]}] [{"k":2,"l":[]}]
 reviews-791: TStar/f	refused	MappingResolutionException: class 'ask::L' set 'ask_L' is not mapped in mapping 'ask::M' (M2M explosion 'i*' i
+reviews-791: ThruJA1/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: ThruTA1/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: ThruJA2/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: ThruTA2/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: ThruJA6/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: ThruJB2/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: ThruTB2/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: ThruJB3/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: ThruJB4/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: ThruTB4/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: ThruTD1/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: ThruTD2/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: ThruTD4/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: SndJA1/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: SndTA1/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: SndJA2/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: SndTA2/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: SndJA3/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: SndTA3/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: SndJA4/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: SndTA4/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: SndJA5/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SndJA6/f	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-791: SndTA6/f	refused	NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a l
+reviews-791: SndJB1/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SndTB1/f on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+reviews-791: SndJB2/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SndTB2/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-791: SndJB4/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SndJB5/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SndTB5/f on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+reviews-791: SndJB6/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'parts' and of a value of its 
+reviews-791: SndTB6/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'parts' and of a value of its 
+reviews-791: SndJB7/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SndTB7/f	wrong	not what legend-pure answers: the order inside a list that a join brings alone, which sqlite gets right
+reviews-791: SndTB7/f on h2	differs	[{"k":1,"l":[{"i":"pen","a":["nibx0,y0","capx0,y0"]},{"i":"ink","a":["jarx0,y0"]}]}] [{"k":2,"l":[]}]
+reviews-791: SndTB7/f on sqlite	differs	[{"k":1,"l":[{"i":"pen","a":["nibx0,y0","capx0,y0"]},{"i":"ink","a":["jarx0,y0"]}]}] [{"k":2,"l":[]}]
+reviews-791: SndJB8/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SndJB9/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SndJB10/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SndJB11/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SndTB11/f	wrong	not what legend-pure answers: the order inside a list that a join brings alone, which sqlite gets right
+reviews-791: SndTB11/f on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+reviews-791: SndTB11/f on sqlite	differs	[{"k":1,"l":[{"i":"pen","a":["nibx0,y0!","capx0,y0!"]},{"i":"ink","a":["jarx0,y0!"]}]}] [{"k":2,"l":[]}]
+reviews-791: SndJC1/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SndTC1/f	wrong	not what legend-pure answers: the order inside a list that a join brings alone, which sqlite gets right
+reviews-791: SndTC1/f on h2	differs	[{"k":1,"l":[{"i":"pen","ns":[{"v":"nibx0,y0"},{"v":"capx0,y0"}]},{"i":"ink","ns":[{"v":"jarx0,y0"}]}]}] [{"k"
+reviews-791: SndTC1/f on sqlite	differs	[{"k":1,"l":[{"i":"pen","ns":[{"v":"nibx0,y0"},{"v":"capx0,y0"}]},{"i":"ink","ns":[{"v":"jarx0,y0"}]}]}] [{"k"
+reviews-791: SndJC2/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SndJC3/f	wrong	not what legend-pure answers: the order of a list read once for each value of another, which sqlite gets right
+reviews-791: SndJC3/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SndJC3/f on sqlite	differs	[{"k":1,"l":[{"i":"pen","m":[{"b":"nib","a":["x0","y0"]},{"b":"cap","a":[]}]},{"i":"ink","m":[{"b":"jar","a":[
+reviews-791: SndTC3/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: SndJD1/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SndJD2/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SndJD3/f	wrong	not what legend-pure answers: values of equal sort keys keep the order they had
+reviews-791: SndJD3/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SndJD4/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SndJE1/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-791: SndTE1/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: SndJF1/f	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+reviews-791: SndTF1/f	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+reviews-791: SndJF2/f	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+reviews-791: SndTF2/f on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+reviews-791: SndJG1/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SndTG1/f	wrong	not what legend-pure answers: the order inside a list that a join brings alone, which sqlite gets right
+reviews-791: SndTG1/f on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+reviews-791: SndTG1/f on sqlite	differs	[{"k":1,"l":[{"i":"pen","a":["x0nib/cap","y0nib/cap"]},{"i":"ink","a":["x0jar","y0jar"]}]}] [{"k":2,"l":[]}]
+reviews-791: SndJG2/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'parts' and of a value of its 
+reviews-791: SndTG2/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: SndJG3/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'parts' and of a value of its 
+reviews-791: SndTG3/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: SndJH1/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'parts' and of a value of its 
+reviews-791: SndTH1/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'parts' and of a value of its 
+reviews-791: SndJH2/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: SndTH2/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: SndJH3/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SndTH3/f	wrong	not what legend-pure answers: the order inside a list that a join brings alone, which sqlite gets right
+reviews-791: SndTH3/f on h2	differs	[{"k":1,"l":[{"i":"pen","a":["pnibx0,y0","x0,y0"]},{"i":"ink","a":["pjarx0,y0"]}]}] [{"k":2,"l":[]}]
+reviews-791: SndTH3/f on sqlite	differs	[{"k":1,"l":[{"i":"pen","a":["pnibx0,y0","x0,y0"]},{"i":"ink","a":["pjarx0,y0"]}]}] [{"k":2,"l":[]}]
+reviews-791: SndJR1/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-791: SndTR1/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its o
+reviews-791: SndJR2/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its o
+reviews-791: SndTR2/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its o
+reviews-791: SndJE2/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-791: SndTE2/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: SndJE3/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-791: SndTE3/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: SndJE4/f on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+reviews-791: SndTE4/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: SndJG4/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'parts' and of a value of its 
+reviews-791: SndTG4/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: SndJG5/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its o
+reviews-791: SndTG5/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: SndJK1/f	wrong	not what legend-pure answers: the order of a list read once for each value of another, which sqlite gets right
+reviews-791: SndJK1/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SndJK1/f on sqlite	differs	[{"k":1,"l":[{"i":"pen","a":["x0","y0","x0","y0"]},{"i":"ink","a":["x0","y0"]}]}] [{"k":2,"l":[]}]
+reviews-791: SndTK1/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: RootJRA/f	wrong	not what legend-pure answers: the order of a list read once for each value of another, which sqlite gets right
+reviews-791: RootJRA/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: RootJRA/f on sqlite	differs	[{"k":1,"a":["x0","y0","x0","y0"]}] [{"k":2,"a":[]}]
+reviews-791: RootJRB/f on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+reviews-791: RootJRC/f on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+reviews-791: RootJRD/f on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+reviews-791: RootJRE/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-791: RootJRF/f on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+reviews-791: RootJRG/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: RootTRA/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
+reviews-791: RootTRD/f on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
+reviews-791: RootTRE/f	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'tags' and of a value of its o
 reviews-780-chains: P/A on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-780-chains: P/AChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-780-chains: P/B on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
@@ -3055,3 +3090,17 @@ functions-in-a-line: DefSecond/navDef	wrong	the default's list is joined to each
 functions-in-a-line: DefSecond/intD	fails inside	DataError: Binder Error: No function matches the given name and argument types 'len(INTEGER)'. You might need 
 functions-in-a-line: DefSecond/intD on h2	fails inside	DataError: Invalid value "10" for parameter "array" [90008-252]
 functions-in-a-line: DefIfInALine/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-802: TWk/f	wrong	a person is one object: it comes once for each value of a list of values that both sets of its union map
+reviews-802: JW3/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-802: TW8/f	fails inside	DataError: Binder Error: No function matches the given name and argument types 'list_aggregate(VARCHAR, STRING
+reviews-802: TW8/f on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+reviews-802: TW8/f on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+reviews-802: JW8/f on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+reviews-802: JR14/f	breaks	UnfoldableRef: $row:u_frame_of_0
+reviews-802: TR14/f	breaks	UnfoldableRef: $row:ID
+reviews-802: JP9/f	breaks	IllegalStateException: MULTIPLICITY-STAMP INVARIANT VIOLATED (stamp program, docs/STAMP_DISCIPLINE_PROGRAM.md)
+reviews-802: TP9/f	breaks	IllegalStateException: MULTIPLICITY-STAMP INVARIANT VIOLATED (stamp program, docs/STAMP_DISCIPLINE_PROGRAM.md)
+reviews-802: JP29/f	wrong	the order of a list read once for each value of another, in a joined text, which sqlite gets right
+reviews-802: JP29/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-802: JP29/f on sqlite	differs	[{"k":1,"l":[{"i":"pen","one":"x0,y0,x0,y0"},{"i":"ink","one":"x0,y0"}]}] [{"k":2,"l":[]}]
+reviews-802: TP29/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
