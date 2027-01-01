@@ -254,7 +254,9 @@ class   CarrierPurityRatchetTest {
             // for their forms (EqForm.firstOfEach, three where the plain filter had two). Put to the user with its
             // reason the same day: "Yes to all decision".
             // 198 -> 197 (2026-12-24, a shrink: the two sums of a list, and the store's array_sum, are one helper)
-            "SqlFn\\.LIST_", 197,
+            // 197 -> 196 (2027-01-01, a shrink: defaultIfEmpty asks whether its list is empty by the one helper,
+            // Scalars.emptiness, where it wrote the list's length itself)
+            "SqlFn\\.LIST_", 196,
             // 12→13 (disagree-9 burn 2026-08-31): staticTemporalText
             // SEE-THROUGH pattern-MATCHES the existing literal-list
             // egress (UNNEST/LIST_FILTER wrappers) to restore written

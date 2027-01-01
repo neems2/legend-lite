@@ -2564,7 +2564,7 @@ final class Scalars {
 
     /** {@code lowered}, the values of {@code arg}, as a list: one value is a list of it. */
     private static SqlExpr asList(TypedSpec arg, SqlExpr lowered) {
-        return listValued(arg) ? lowered : new SqlExpr.ArrayLit(List.of(lowered));
+        return listValued(arg) ? lowered : ListEncodings.single(lowered);
     }
 
     /** Is {@code call} an {@code isEmpty} or {@code isNotEmpty} over a {@code read(row, ~[a, b])}? Its lowered
