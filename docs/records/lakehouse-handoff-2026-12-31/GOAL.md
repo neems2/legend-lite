@@ -136,6 +136,12 @@ deployable duckdb server with lite that can enforce permissions". So the server'
 people, whose page goes to the owner first. Pieces 2 and 3 (Postgres and Snowflake through the server, then the browser) come after it, and the
 rest as the table has them. Piece 1 is done (above).
 
+**And the owner's answers on that page, the same day:** "Can start with user/pass but let's make sure kerb works for real with same kerby setup? We
+need duckdb to be first class"; "Lite's server already serves #sql - maybe we want a duckdb dialect of that but not a new mechanism"; "I would
+prioritize iceberg over duckdb own file"; "Yes that's fine to refuse only with duckdb server flag". The page (#809) is changed to them and waits for
+the owner's signature. The week has never been played over Iceberg tables from anywhere: that play, from Python, is the first thing after the
+signature, and its count is told before anything is built on it.
+
 The counts are what `main` should pass from Python once that piece is on it. What there is for each piece is in `HANDOFF.md`, sections 6 and 7.
 
 | | Piece | Turns | DuckDB | Postgres | Snowflake | From the owner before it is built |
@@ -143,7 +149,7 @@ The counts are what `main` should pass from Python once that piece is on it. Wha
 | **1** | **Land the seven steps,** in order | All that wait for a step | 43 | 47 | 48 | The yes to `DECISIONS.md` |
 | **2** | **The week through lite's server:** Postgres, then Snowflake | All 55, by the server's road, less those that wait for a later piece | 43 | 47 | 48 | For Snowflake, the token |
 | **3** | **The week from the browser:** Postgres, then Snowflake | The same, by the browser's road | 43 | 47 | 48 | Which steps a person does in a page |
-| **4** | **DuckDB for several people,** through lite's server and from the browser | On DuckDB: 9.3 9.12 9.16 9.17 9.26, and both those roads | 48 | 47 | 48 | A page to sign (#686, brought up to date) |
+| **4** | **DuckDB for several people,** through lite's server and from the browser | On DuckDB: 9.3 9.12 9.16 9.17 9.26, and both those roads | 48 | 47 | 48 | A page to sign: #809, which replaces #686's. Over Iceberg tables first, then DuckDB's own file, on the owner's word of 1 January |
 | **5** | **A late file is told** | 9.30 | 49 | 48 | 49 | Point 5 of step 6's page, which is in `DECISIONS.md` |
 | **6** | **Taking a delivery back** | 9.43 | 50 | 49 | 50 | Five decisions, on a page that is written |
 | **7** | **What a column means, and who still reads it** | 9.13 9.52 | 52 | 51 | 52 | A page, not written yet |

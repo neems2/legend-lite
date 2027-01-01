@@ -14,10 +14,12 @@ their totals are wrong. `work/plain-class.md` has what was approved, `work/plain
 
 Newest first. One line each: the day, what you saw, and how to see it again.
 
-- 1 January (the page of one DuckDB for several people, #809, its decisions 4 and 5). Two things that the unsigned page of 26 December (#686)
-  had and the new page leaves out, since they turn none of the 55: Iceberg tables on that server, which have their own page; and a server
-  started with a Kerberos key and no `--duckdb`, which still answers a model that names a DuckDB in memory, a way into a shared server
-  (closing it moves `BusyTest`'s answer, which is the owner's to say).
+- 1 January (the page of one DuckDB for several people, #809, as changed to the owner's answers of that day). Left out, since they turn none
+  of the 55: a server started with a Kerberos key and no `--duckdb`, which still answers a model that names a DuckDB in memory, a way into a
+  shared server (closing it moves `BusyTest`'s answer; the owner: "Yes that's fine to refuse only with duckdb server flag"); a dialect of
+  `#SQL{ }#` that reads DuckDB's own spellings, beside Postgres's and IQ's (the owner: "maybe we want a duckdb dialect of that"), built only
+  where a step cannot be said without it; and JDBC, ODBC or Postgres's protocol on lite's server, without which no SQL tool of a person's own
+  connects there.
 - 1 January (step 7's review, a should-fix; planned, not run: the database's own "no such table" is expected, no row wrong). A query asked
   through a product's model with no runtime is placed on every deployment that deploys a product with that mapping, also one that loads
   none of the tables the mapping reads (a product deployed apart from its ingest): `desk::Trade.all()->...->withMapping(desk::OnTables)` was
