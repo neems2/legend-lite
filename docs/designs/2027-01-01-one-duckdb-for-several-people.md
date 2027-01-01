@@ -67,7 +67,8 @@ Then the week goes as it does on Postgres, each person signed in as themselves:
 
 1. `legend-lite rights` prints each account's list for this database, and `security` sends it to the server
    (`#SQL{ GRANT SELECT ON trades__desk.positions TO risk_bob }#`).
-2. `desk_deploy` deploys; `desk_load` loads and refreshes; `desk_ann` reads.
+2. The platform deploys the desk's model, as `desk_deploy`; the desk's loading account `desk_load` loads and refreshes;
+   `desk_ann`, a person, reads.
 3. `risk_bob` asks the desk's product in Pure or in SQL (`#SQL{ select ... from p('desk::Book.positions') }#`), and is refused
    the desk's tables in both.
 4. `fin_cat` is refused the desk's product until `security` gives it.
@@ -88,15 +89,22 @@ Then the week goes as it does on Postgres, each person signed in as themselves:
 
 ## The accounts
 
-As signed on 28 December. Here the first four are names that sign in, and lite's server is the database:
+As signed on 28 December: the platform makes, teams load, people read. Here the first four are names that sign in, and
+lite's server is the database:
 
 | Account | May | May not |
 |---|---|---|
-| **Deploy**, one a team, used only in a deploy | make and own every table, view and function in its team's schemas | anything outside them |
-| **A team's loading account** | add to and change its own ingests' tables, read what its views read | make, drop, empty or share anything |
+| **Deploy**, the platform's, used only in a deploy | make and own every table, view and function in the platform's schemas | anything outside them |
+| **A team's loading account**, a service account | add to and change its own ingests' tables, read what its views read | make, drop, empty or share anything |
 | **People** | read what they are given | write, or make anything |
 | **Entitlements** | give and take away access, and nobody else does | nothing stops it from giving itself what it can give |
 | **Lite's server** | run what a person asks, as that person | answer anybody who did not sign in |
+
+**No person and no team holds a deploy account.** It is a login of the platform's that lives as long as a deploy: here a
+Kerberos account whose key only the platform's deploy step has. A team changes its model, and the platform deploys it. The
+platform may have one such account, or one for each app, so that a deploy of one app cannot touch another's tables. The
+week has one for each app (`desk_deploy`, `risk_deploy`), and both are the platform's. Lite does not mind which: `rights`
+prints a list for "the account that deploys", and the entitlements account gives it to the login that the company names.
 
 ## The approach
 
