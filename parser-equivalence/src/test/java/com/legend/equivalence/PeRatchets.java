@@ -398,7 +398,7 @@ public final class PeRatchets {
                     + " Deployments, lite's own declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16"
                     + " LITE-DESIGN-lakehouse)",
             "own_corpus.rejected:src/test/java/com/legend/planner/AnotherTeamsProductTest.java 0 -> 1, a new test file"
-                    + " (2026-12-29, docs/designs/2026-12-29-teams-use-each-others-models.md): its one model, two teams'"
+                    + " (2026-12-31, docs/designs/2026-12-29-teams-use-each-others-models.md): its one model, two teams'"
                     + " ###Lakehouse ingests, Deployments and ###DataProducts, lite's own declared grammar, which"
                     + " legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse)",
             "own_corpus.rejected:src/test/java/com/legend/planner/AskedThroughADataSpaceTest.java 0 -> 1, a new test"
@@ -406,12 +406,17 @@ public final class PeRatchets {
                     + " ###DataProduct and the data space that names it, lite's own declared grammar, which"
                     + " legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16 LITE-DESIGN-lakehouse); and"
                     + " own_corpus.matched of it 0 -> 1, a second connection, which both read alike",
-            "own_corpus.rejected:src/test/java/com/legend/planner/PublicFileTest.java 0 -> 5, OtherTeamsTest.java 0 -> 3 and"
-                    + " src/test/java/com/legend/server/PublishCommandTest.java 0 -> 4, three new test files (2026-12-29, step 3"
+            "own_corpus.rejected:src/test/java/com/legend/planner/PublicFileTest.java 0 -> 10,"
+                    + " src/test/java/com/legend/planner/OtherTeamsTest.java 0 -> 3 and"
+                    + " src/test/java/com/legend/server/PublishCommandTest.java 0 -> 4, three new test files (2027-01-01, step 3"
                     + " of the same page, a team publishes its data space): two teams' ###Lakehouse ingests, Deployments and"
                     + " ###DataProducts, the file that one publishes, and classes over an access point read by its name"
                     + " (#P{...}#), lite's own declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16"
-                    + " LITE-DESIGN-lakehouse); three are pieces of those that a test puts together");
+                    + " LITE-DESIGN-lakehouse); three are pieces of those that a test puts together",
+            "own_corpus.rejected:src/test/java/com/legend/exec/DeployedAccessPoints.java 1 -> 2 (2026-12-31, the same"
+                    + " page: a product read beside each row of a class): its second model, a class, its mapping and"
+                    + " two functions that read a data product's access points, #P{...}#, an accessor that none of the"
+                    + " pinned legend-engine's grammars reads (register data-product-shape)");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {

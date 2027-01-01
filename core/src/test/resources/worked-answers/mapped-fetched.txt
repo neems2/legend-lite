@@ -596,33 +596,33 @@ t::D3.all()->graphFetch(#{t::D3{id,bodies{ref}}}#)->serialize(#{t::D3{id,bodies{
 @@q K l1 t::RT
 t::L1.all()->graphFetchChecked(#{t::L1{id}}#)->serialize(#{t::L1{id}}#)
 @@a
-[{"defects":[],"value":{"id":2}}]
-[{"defects":[],"value":{"id":3}}]
-[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class L1","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L1","path":[]}],"value":{"id":1}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"ps":[{"name":"Cy"}]}},"value":{"id":2}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"ps":[]}},"value":{"id":3}}]
+[{"defects":[{"id":"short","externalId":null,"message":"Constraint :[short] violated in the Class L1","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L1","path":[]}],"source":{"defects":[],"value":{"id":1,"ps":[{"name":"Ann"},{"name":"Bob"}]}},"value":{"id":1}}]
 @@q K l2 t::RT
 t::L2.all()->graphFetchChecked(#{t::L2{id}}#)->serialize(#{t::L2{id}}#)
 @@a
-[{"defects":[],"value":{"id":2}}]
-[{"defects":[],"value":{"id":3}}]
-[{"defects":[{"id":"noBob","externalId":null,"message":"Constraint :[noBob] violated in the Class L2","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L2","path":[]}],"value":{"id":1}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"ps":[{"name":"Cy"}]}},"value":{"id":2}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"ps":[]}},"value":{"id":3}}]
+[{"defects":[{"id":"noBob","externalId":null,"message":"Constraint :[noBob] violated in the Class L2","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L2","path":[]}],"source":{"defects":[],"value":{"id":1,"ps":[{"name":"Ann"},{"name":"Bob"}]}},"value":{"id":1}}]
 @@q K l3 t::RT
 t::L3.all()->graphFetchChecked(#{t::L3{id}}#)->serialize(#{t::L3{id}}#)
 @@a
-[{"defects":[],"value":{"id":1}}]
-[{"defects":[{"id":"hasBob","externalId":null,"message":"Constraint :[hasBob] violated in the Class L3","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L3","path":[]}],"value":{"id":2}}]
-[{"defects":[{"id":"hasBob","externalId":null,"message":"Constraint :[hasBob] violated in the Class L3","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L3","path":[]}],"value":{"id":3}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"ps":[{"name":"Ann"},{"name":"Bob"}]}},"value":{"id":1}}]
+[{"defects":[{"id":"hasBob","externalId":null,"message":"Constraint :[hasBob] violated in the Class L3","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L3","path":[]}],"source":{"defects":[],"value":{"id":2,"ps":[{"name":"Cy"}]}},"value":{"id":2}}]
+[{"defects":[{"id":"hasBob","externalId":null,"message":"Constraint :[hasBob] violated in the Class L3","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L3","path":[]}],"source":{"defects":[],"value":{"id":3,"ps":[]}},"value":{"id":3}}]
 @@q K l4 t::RT
 t::L4.all()->graphFetchChecked(#{t::L4{id}}#)->serialize(#{t::L4{id}}#)
 @@a
-[{"defects":[],"value":{"id":1}}]
-[{"defects":[{"id":"hasBob","externalId":null,"message":"Constraint :[hasBob] violated in the Class L4","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L4","path":[]}],"value":{"id":2}}]
-[{"defects":[{"id":"hasBob","externalId":null,"message":"Constraint :[hasBob] violated in the Class L4","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L4","path":[]}],"value":{"id":3}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"ps":[{"name":"Ann"},{"name":"Bob"}]}},"value":{"id":1}}]
+[{"defects":[{"id":"hasBob","externalId":null,"message":"Constraint :[hasBob] violated in the Class L4","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L4","path":[]}],"source":{"defects":[],"value":{"id":2,"ps":[{"name":"Cy"}]}},"value":{"id":2}}]
+[{"defects":[{"id":"hasBob","externalId":null,"message":"Constraint :[hasBob] violated in the Class L4","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L4","path":[]}],"source":{"defects":[],"value":{"id":3,"ps":[]}},"value":{"id":3}}]
 @@q K l5 t::RT
 t::L5.all()->graphFetchChecked(#{t::L5{id}}#)->serialize(#{t::L5{id}}#)
 @@a
-[{"defects":[],"value":{"id":1}}]
-[{"defects":[],"value":{"id":2}}]
-[{"defects":[{"id":"some","externalId":null,"message":"Constraint :[some] violated in the Class L5","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L5","path":[]}],"value":{"id":3}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"ps":[{"name":"Ann"},{"name":"Bob"}]}},"value":{"id":1}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"ps":[{"name":"Cy"}]}},"value":{"id":2}}]
+[{"defects":[{"id":"some","externalId":null,"message":"Constraint :[some] violated in the Class L5","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::L5","path":[]}],"source":{"defects":[],"value":{"id":3,"ps":[]}},"value":{"id":3}}]
 @@q K l7_g t::RT
 t::L7.all()->graphFetch(#{t::L7{id,all}}#)->serialize(#{t::L7{id,all}}#)
 @@a
@@ -867,7 +867,9 @@ t::V.all()->graphFetch(#{t::V{id,any,alone}}#)->serialize(#{t::V{id,any,alone}}#
 @@q S an_object_its_line_builds t::RT
 t::V.all()->graphFetch(#{t::V{id,made{name}}}#)->serialize(#{t::V{id,made{name}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 't::V', reads the object that the line of 'made' builds, which is not supported yet
+[{"id":1,"made":{"name":"1"}}]
+[{"id":2,"made":{"name":"2"}}]
+[{"id":3,"made":{"name":"3"}}]
 @@q S own_object_kept t::RT
 t::Low.all()->graphFetch(#{t::Low{id,low{name}}}#)->serialize(#{t::Low{id,low{name}}}#)
 @@a
@@ -957,18 +959,18 @@ t::T.all()->graphFetch(#{t::T{k,es{x},one{k}}}#)->serialize(#{t::T{k,es{x},one{k
 @@q O checked_with_no_rules t::RT
 t::Free.all()->graphFetchChecked(#{t::Free{k}}#)->serialize(#{t::Free{k}}#)
 @@a
-[{"defects":[],"value":{"k":1}}]
-[{"defects":[],"value":{"k":2}}]
+[{"defects":[],"source":{"defects":[],"value":{"k":1}},"value":{"k":1}}]
+[{"defects":[],"source":{"defects":[],"value":{"k":2}},"value":{"k":2}}]
 @@q O a_rule_below_an_object_of_the_row t::RT
 t::T.all()->graphFetchChecked(#{t::T{k,one{k,ns{n}}}}#)->serialize(#{t::T{k,one{k,ns{n}}}}#)
 @@a
-[{"defects":[],"value":{"k":1,"one":{"k":1,"ns":[{"n":5},{"n":6}]}}}]
-[{"defects":[{"id":"few","externalId":null,"message":"Constraint :[few] violated in the Class N","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::N","path":[{"propertyName":"one","index":null},{"propertyName":"ns","index":0}]}],"value":{"k":2,"one":{"k":2,"ns":[{"n":7}]}}}]
+[{"defects":[],"source":{"defects":[],"value":{"k":1,"ns":[{"n":5},{"n":6}]}},"value":{"k":1,"one":{"k":1,"ns":[{"n":5},{"n":6}]}}}]
+[{"defects":[{"id":"few","externalId":null,"message":"Constraint :[few] violated in the Class N","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::N","path":[{"propertyName":"one","index":null},{"propertyName":"ns","index":0}]}],"source":{"defects":[],"value":{"k":2,"ns":[{"n":7}]}},"value":{"k":2,"one":{"k":2,"ns":[{"n":7}]}}}]
 @@q O a_rule_below_what_only_a_rule_reads t::RT
 t::Read.all()->graphFetchChecked(#{t::Read{k}}#)->serialize(#{t::Read{k}}#)
 @@a
-[{"defects":[],"value":{"k":1}}]
-[{"defects":[{"id":"few","externalId":null,"message":"Constraint :[few] violated in the Class N","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::N","path":[{"propertyName":"one","index":null},{"propertyName":"ns","index":0}]}],"value":{"k":2}}]
+[{"defects":[],"source":{"defects":[],"value":{"k":1,"ns":[{"n":5},{"n":6}]}},"value":{"k":1}}]
+[{"defects":[{"id":"few","externalId":null,"message":"Constraint :[few] violated in the Class N","enforcementLevel":"Error","ruleType":"ClassConstraint","ruleDefinerPath":"t::N","path":[{"propertyName":"one","index":null},{"propertyName":"ns","index":0}]}],"source":{"defects":[],"value":{"k":2,"ns":[{"n":7}]}},"value":{"k":2}}]
 @@q O a_rule_of_an_object_of_the_row t::RT
 t::Ruled.all()->graphFetchChecked(#{t::Ruled{k,own{k}}}#)->serialize(#{t::Ruled{k,own{k}}}#)
 @@a
@@ -1059,8 +1061,8 @@ t::V.all(%2020-06-01)->graphFetch(#{t::V{id,cut{lab}}}#)->serialize(#{t::V{id,cu
 @@q P a_rule_at_its_object_s_date t::RT
 t::V.all(%2020-06-01)->graphFetchChecked(#{t::V{id}}#)->serialize(#{t::V{id}}#)
 @@a
-[{"defects":[],"value":{"id":1}}]
-[{"defects":[],"value":{"id":2}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":1}},"value":{"id":1}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2}},"value":{"id":2}}]
 @@q P values_through_two_mappings t::RX
 t::X.all(%2020-06-01)->graphFetch(#{t::X{id,n,labs}}#)->serialize(#{t::X{id,n,labs}}#)
 @@a

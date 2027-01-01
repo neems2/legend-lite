@@ -56,6 +56,9 @@ final class LeanRules {
                 // A join's side that only renames a shared relation's columns is that relation: once each star above
                 // it is the columns it is read for.
                 SharedReads::direct,
+                // An AND or an OR that the rules above left as a value is written in order: before the last rule,
+                // which counts the copies of a guard this writes.
+                SidesInOrder::of,
                 // Last: a value's copies are counted once each rule above has dropped those it can. It drops the
                 // columns it leaves unread itself.
                 s -> OncePerRow.of(s, alias));

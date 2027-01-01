@@ -272,6 +272,37 @@ final class GraphEmission {
         }
     }
 
+    /** Whether {@code node} is the source of a checked object, of a class that no set makes: one read from its store,
+     *  which no layer wrote rules for. */
+    static boolean isItsSource(TypedGraphTree node) {
+        return node.place() == TypedGraphTree.Place.SOURCE && Written.of(node) == null;
+    }
+
+    /** The source {@code node} of a checked object, over the same row: written as an object of its class is in a
+     *  fetch that is not checked, with no defects, and where its row is a record of a JSON connection, the record as
+     *  its own source. */
+    private TypedSerializeGraph itsSource(ClassSource cs, TypedSpec row, Map<String, String> slotPrefixes,
+            Set<String> stripped, String rowVar, TypedGraphTree node, StoreResolver.Context context) {
+        ExprType one = ExprType.one(Type.requireRelationSchema(row.info().type()));
+        TypedSerializeGraph in = ruled(checking(null).buildGraphNode0(cs, row, slotPrefixes,
+                stripped, rowVar, node.children(), context, false, one, null), List.of());
+        List<TypedFuncCol> said = new ArrayList<>();
+        JsonSourceFrame.ofItself(ctx, row, rowVar).forEach((name, value) -> said.add(
+                new TypedFuncCol(name, new TypedLambda(List.of(rowVar), List.of(value), ExprType.one(
+                        new Type.FunctionType(List.of(new Type.Param(one.type(), one.multiplicity())),
+                                new Type.Param(value.info().type(), value.info().multiplicity())))))));
+        if (said.isEmpty()) {
+            return in;
+        }
+        List<TypedSerializeGraph.Child> nested = new ArrayList<>(in.nested());
+        nested.add(new TypedSerializeGraph.Child(node.property(), new TypedSerializeGraph(row, rowVar, said, List.of(),
+                false, false, null, one, true), TypedGraphTree.Place.SOURCE));
+        return new TypedSerializeGraph(in.source(), in.rowVar(), in.leaves(), nested, in.arrayWrap(), in.bareValue(),
+                in.classFqn(), in.info(), in.inlineChild(), in.subTypePatches(), in.typeKeyName(), in.fqTypePath(),
+                in.checkedConstraints(), in.removeNullKeys(), in.removeEmptySets(), in.objectReference(),
+                in.readThroughExecuteValues());
+    }
+
     /** Whether {@code value} is its own object: a node written under a key over the same row. */
     static boolean ownObject(TypedLambda value) {
         return value.body().get(0) instanceof TypedVariable v && v.name().equals(value.parameters().get(0));
@@ -288,11 +319,11 @@ final class GraphEmission {
         }
         return new TypedSerializeGraph.Child(node.property(), new TypedSerializeGraph(in.source(), in.rowVar(),
                 in.leaves(), in.nested(), many, false, in.classFqn(), in.info(), true, in.subTypePatches(),
-                null, false, in.checkedConstraints(), false, false, null, false), node.defectsOnly());
+                null, false, in.checkedConstraints(), false, false, null, false), node.place());
     }
 
     private static TypedSerializeGraph.Child answered(TypedGraphTree node, TypedSerializeGraph.Child child) {
-        return node.defectsOnly() ? new TypedSerializeGraph.Child(child.property(), child.node(), true) : child;
+        return node.place() == child.place() ? child : new TypedSerializeGraph.Child(child.property(), child.node(), node.place());
     }
 
     private TypedSerializeGraph buildGraphNode0(ClassSource cs, TypedSpec pipeline,
@@ -314,8 +345,10 @@ final class GraphEmission {
         for (TypedGraphTree node : tree) {
             if (node.value() != null) {
                 if (ownObject(node.value())) {
-                    children.add(ofTheRow(node, buildGraphNode0(cs, row, slotPrefixes, stripped, rowVar,
-                            node.children(), context, false, ExprType.one(rowType), Written.of(node))));
+                    children.add(ofTheRow(node, isItsSource(node)
+                            ? itsSource(cs, row, slotPrefixes, stripped, rowVar, node, context)
+                            : buildGraphNode0(cs, row, slotPrefixes, stripped, rowVar, node.children(), context, false,
+                                    ExprType.one(rowType), Written.of(node))));
                 } else {
                     held(node, leaves, children);
                 }
@@ -323,8 +356,13 @@ final class GraphEmission {
             }
             // ->subType(@X){...}: the subtype VIEW — extracted builder
             if (node.subTypeFqn() != null) {
-                subTypePatches.add(subTypePatch(cs, node, context, rowVar,
-                        rowType, toRow, checks));
+                // a source's is no view of a class: it shows what was read of a record that says its class
+                if (node.place() == TypedGraphTree.Place.SOURCE) {
+                    readAs(cs, node, rowVar, rowType, subTypePatches);
+                } else {
+                    subTypePatches.add(subTypePatch(cs, node, context, rowVar,
+                            rowType, toRow, checks));
+                }
                 continue;
             }
             if (!node.children().isEmpty()
@@ -688,7 +726,7 @@ final class GraphEmission {
                         "a checked graph fetch whose constraints read '" + property
                         + "' of '" + cs.classFqn() + "', where two objects may have the same one");
             }
-            out.add(new TypedSerializeGraph.Child(property, built.node(), true));
+            out.add(new TypedSerializeGraph.Child(property, built.node(), TypedGraphTree.Place.DEFECTS));
         }
         return out;
     }
@@ -1885,8 +1923,8 @@ final class GraphEmission {
             if (c.value() != null) {
                 if (ownObject(c.value())) {
                     nested.add(ofTheRow(c, embeddedChild(cs, ownerFqn, new TypedGraphTree(node.property(), c.children(),
-                            null, node.args(), node.sweep(), null, null, c.valueClass(), c.rules(), false), ctor,
-                            context, parentPipeline, otherwiseFallback).node()));
+                            null, node.args(), node.sweep(), null, null, c.valueClass(), c.rules(),
+                            TypedGraphTree.Place.VALUE), ctor, context, parentPipeline, otherwiseFallback).node()));
                 } else {
                     held(c, leaves, nested);
                 }
@@ -3154,6 +3192,11 @@ final class GraphEmission {
             Type.RelationType rowType,
             java.util.function.Function<@com.legend.base.Nullable TypedSpec, TypedSpec> toRow,
             CheckedObject.@com.legend.base.Nullable Checks checks) {
+        String asked = java.util.Objects.requireNonNull(node.subTypeFqn(), "subtype node without a class");
+        if (JsonSourceFrame.as(ctx, cs, asked, com.legend.model.ClassMapping.memberWitness())
+                instanceof Map<String, TypedSpec> said) {
+            return ofARecord(node, asked, said, cs.rowVar(), rowVar, rowType);
+        }
         List<TypedFuncCol> patch = new ArrayList<>();
         List<TypedSerializeGraph.Child> patchChildren = new ArrayList<>();
         for (TypedGraphTree sub : node.children()) {
@@ -3247,6 +3290,51 @@ final class GraphEmission {
         return new TypedSerializeGraph.SubTypePatch(
                 java.util.Objects.requireNonNull(node.subTypeFqn(), "node.subTypeFqn()"),
                 patch, member, patchChildren);
+    }
+
+    /** What a source shows of its object as {@code node}'s class, one under its own: what a JSON record holds as the
+     *  class, where it says it is of the class. A source's tree has such a node of a record's object alone
+     *  ({@code SourceTrees.asked}). */
+    private void readAs(ClassSource cs, TypedGraphTree node, String rowVar, Type.RelationType rowType,
+            List<TypedSerializeGraph.SubTypePatch> patches) {
+        String as = java.util.Objects.requireNonNull(node.subTypeFqn(), "subtype node without a class");
+        if (!(JsonSourceFrame.as(ctx, cs, as, com.legend.model.ClassMapping.memberWitness())
+                instanceof Map<String, TypedSpec> said)) {
+            throw new IllegalStateException("resolver bug: the source of an object has a node of '" + as
+                    + "', a class under its own, over rows that say no class");
+        }
+        for (TypedSerializeGraph.SubTypePatch other : patches) {
+            String o = other.subTypeFqn();
+            // a record of a class under both is of both, and the first node a record is of says all it shows
+            if (!ctx.isSubtype(as, o) && !ctx.isSubtype(o, as)
+                    && ctx.subtree(as).stream().anyMatch(ctx.subtree(o)::contains)) {
+                throw new NotImplementedException(CatalogFeature.M2M_TRANSFORM, "the source of an object read as two"
+                        + " classes that one class is under both of ('" + o + "' and '" + as + "'), in a checked"
+                        + " fetch, is not supported yet");
+            }
+        }
+        patches.add(ofARecord(node, as, said, cs.rowVar(), rowVar, rowType));
+    }
+
+    /** {@code node}, the node of {@code asked}, a class under its record's own, over a JSON record: the values in
+     *  {@code said}, what the record holds as the class, where it says it is of the class. They are read of
+     *  {@code saidOf}, the record's row. */
+    private TypedSerializeGraph.SubTypePatch ofARecord(TypedGraphTree node, String asked,
+            Map<String, TypedSpec> said, String saidOf, String rowVar, Type.RelationType rowType) {
+        List<TypedFuncCol> leaves = new ArrayList<>();
+        for (TypedGraphTree sub : node.children()) {
+            TypedSpec value = sub.children().isEmpty() && sub.args().isEmpty() ? said.get(sub.property()) : null;
+            if (value == null) {
+                throw new NotImplementedException(CatalogFeature.GRAPH_FETCH, "'" + sub.property() + "' of a JSON"
+                        + " record read as '" + asked + "', a class under its own, in a fetch's tree is not supported"
+                        + " yet");
+            }
+            leaves.add(rowFnCol(keyOf(sub), renamed(value, saidOf, rowVar), rowVar, rowType));
+        }
+        String witness = com.legend.model.ClassMapping.memberWitness();
+        return new TypedSerializeGraph.SubTypePatch(asked, leaves, rowFnCol(witness,
+                renamed(java.util.Objects.requireNonNull(said.get(witness)), saidOf, rowVar), rowVar, rowType),
+                List.of());
     }
 
     /** The supported serialize-config surface: includeType (+ typeKeyName,
@@ -3359,7 +3447,7 @@ final class GraphEmission {
                 : g.leaves();
         return new TypedSerializeGraph(g.source(), g.rowVar(), leaves,
                 g.nested().stream().map(ch -> new TypedSerializeGraph.Child(
-                        ch.property(), withTypeKey(ch.node(), c, plusCallee), ch.defectsOnly()))
+                        ch.property(), withTypeKey(ch.node(), c, plusCallee), ch.place()))
                         .toList(),
                 g.arrayWrap(), g.bareValue(), g.classFqn(), g.info(),
                 g.inlineChild(),

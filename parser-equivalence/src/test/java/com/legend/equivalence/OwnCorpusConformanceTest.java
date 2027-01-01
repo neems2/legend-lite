@@ -455,7 +455,12 @@ class OwnCorpusConformanceTest {
                 // points read by name of PublicFileTest (1) and
                 // PublishCommandTest (2)
                 // (OWN_CORPUS_DECISIONS §16)
-                Map.entry("LITE-DESIGN-lakehouse", 32),
+                // 32 -> 34 (2027-01-01, the same step and word, its later
+                // tests): two more models of PublicFileTest, each a team's
+                // ingest, Deployment and data product: one whose values may
+                // be missing, and one beside a query text
+                // (OWN_CORPUS_DECISIONS §16)
+                Map.entry("LITE-DESIGN-lakehouse", 34),
                 // 0 -> 1 (2026-12-18, phase 2 of
                 // docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md, its first unit;
                 // REVIEWED on claude/deephaven-3-browser 2026-10-29):

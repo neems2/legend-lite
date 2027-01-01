@@ -892,7 +892,7 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
 - **You write** a line that builds an object, `made: ^Part(name = $src.id->toString())`, and project a property of it:
   `Call.all()->project([c|$c.made.name], ['made'])`.
 - **legend-engine** fails while it plans the query, and a graph fetch of `made` fails while it runs.
-- **Lite** answers the projection with the value the line gives, in every edition. The graph fetch is refused by name.
+- **Lite** answers the projection with the value the line gives, in every edition, and the graph fetch too (entry 79).
 - **Measured:** legend-engine 4.145.0, 2026-12-25.
 
 ### 76. A data quality rule checks what it says it checks (the user's answer to the data quality page, 2026-12-26; registers `data-quality-answer`, `data-quality-constraint-names`, `data-quality-missing-value`, `data-quality-comparison-equality`, `data-quality-rows-counted`, `rows-with-negative-value`)
@@ -943,6 +943,52 @@ legend-engine writes no check for these, so the database answers. Lite raises Pu
   `->filter(p|$p.firm.addresses->exists(a|$a.name->startsWith('A')))`.
 - **Measured:** three of legend-engine's own tests, named in the row. Its test of the first of such a list
   (`->filter(…)->first()`) keeps every person.
+
+### 79. An object made in a line of a Pure mapping is fetched as Pure makes it (signed by the user, 2026-12-30; registers `made-object-handed-on`, `made-object-of-a-class-with-no-set`)
+- **You write** a line that makes an object, and a set that maps from its class:
+  `*Person: Pure { ~src Row   firm: ^RawFirm(name = $src.first + ' ' + $src.last) }` and
+  `*Firm: Pure { ~src RawFirm   name: $src.name }`, and fetch `Person{firm{name}}`.
+- **legend-engine** answers the plainest forms. A value worked out with an operator keeps its first operand, with no
+  error (`Ann` for `Ann Lee`). A made object that holds one of the source's objects, a copy (`^$x(city = 'moved')`)
+  and a set whose line reads a made object fail inside it.
+- **Lite** answers as Pure does, in every edition: `Ann Lee`. The made object is handed to the set that maps from its
+  class; the database works its values out, and nothing is built in Java.
+- **A made object of a class with no set at all** is handed on as it was made (legend-engine fails inside; Pure does
+  not compile the mapping).
+- **Refused by name, for now:** fetched, an object made only for some rows of a table, a list of made objects written
+  out, and one made for each of a list from values of the list's owner too; a checked fetch of a made object.
+- **Measured:** legend-pure 5.99.0 and legend-engine 4.145.0, 2026-12-29
+  (`docs/records/parity-program-2026-12-23/model-to-model/step-8/ANSWERS.md`).
+
+### 80. A JSON record's class is read where a mapping asks it (signed by the user with the model to model design, 2026-12-25; registers `json-record-type-null`, `json-record-class-read-where-asked`, `checked-source-of-nested-classes`: the second and the third wait for the user's word)
+- **You write** a mapping in Pure that asks its source's class, over JSON records:
+  `*Out: Pure { ~src Loc   addr: if($src->instanceOf(Street), |$src->cast(@Street).street, |'unknown') }`, with
+  records such as `{"@type": "s::Street", "street": "Main"}`.
+- **Lite answers as legend-engine's reader does.** A record is of the class its `"@type"` says, by path or by name
+  alone, and of every class above that one: a `Lane` is a `Street`. A record that says none, its own class, or a
+  class that is not under its own is of the class its connection or its property gives. A cast with no test raises
+  where the object is of another class.
+- **A `"@type"` of `null`:** legend-engine fails inside its reader. Lite reads it as no `"@type"`. So it reads one
+  that is a number or an object, where legend-engine fails the same way (not ruled yet).
+- **A name alone that two classes under the record's class share** (`"Street"`, with `s::Street` and `o::Street`):
+  legend-engine refuses the record on reading it, whatever is asked: `multiple class matches [o::Street, s::Street]
+  for Street`. Lite refuses it in the same words where the query asks the object's class, and answers a query that
+  asks none.
+- **A checked fetch's source,** where the record was read as a subclass: the same keys and values, the record's own
+  class's keys first where legend-engine writes all of them by name.
+- **A checked fetch's source, where the record was read as a class and as one under it** (a `Lane` is a `Street`, and
+  the mapping reads `lane` of a Lane and `street` of a Street): lite shows every value read of the record, `lane` and
+  `street`. Legend-engine shows what was read as one of the two classes, the first by the classes' names that the
+  record is of: here `lane` alone, and with classes named `Mid` and `Zed` the upper class's value alone. The objects
+  themselves are the same.
+- **Over tables a checked fetch's source shows the declared class's values alone,** where the mapping reads a row as
+  a subclass: nothing of the subclass is added to it, and nothing that only a `match` arm reads. What legend-engine
+  shows there was not asked.
+- **Refused by name, for now:** `typeName()`; a `match` over a list; a set whose source is a subclass of another
+  set's. **Fails as "not mapped", for now:** a line that reads an object a subclass holds
+  (`$src->cast(@Sub).lead.name`).
+- **Measured:** legend-engine 4.145.0, 2026-12-30
+  (`docs/records/parity-program-2026-12-23/model-to-model/step-5/answers.txt`).
 
 ## Gaps lite has today (not differences by design)
 

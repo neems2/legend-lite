@@ -33,6 +33,7 @@ import com.legend.compiler.spec.typed.TypedFlatten;
 import com.legend.compiler.spec.typed.TypedFold;
 import com.legend.compiler.spec.typed.TypedFrom;
 import com.legend.compiler.spec.typed.TypedFuncCol;
+import com.legend.compiler.spec.typed.TypedGraphTree;
 import com.legend.compiler.spec.typed.TypedGroupBy;
 import com.legend.compiler.spec.typed.TypedIf;
 import com.legend.compiler.spec.typed.TypedJoin;
@@ -876,8 +877,8 @@ public final class Lowerer {
             // under it (LetBinding); the query as it was where nothing repeats
             q = LetBinding.bindRepeats(q);
         }
-        return LeanRules.of(QuestionJoins.of(JoinedTables.of(q, tied), tied, this::nextAlias), tied, tableKeys,
-                this::nextAlias);
+        return OwnAggregates.checked(LeanRules.of(QuestionJoins.of(JoinedTables.of(q, tied), tied, this::nextAlias),
+                tied, tableKeys, this::nextAlias), this::nextAlias);
     }
 
     /** {@code root} lowered with each relation it reads more than once written once (SharedRelations): the statement's
@@ -1910,44 +1911,11 @@ public final class Lowerer {
         // removeEmptySets maps an empty list to NULL first.
         SqlExpr obj = g.bareValue() ? kv.get(1)
                 : SnapshotEnvelope.object(g, SnapshotEnvelope.typed(g, kv));
-        // ->subType views: DISJOINT members -> ONE CASE over the witnesses;
-        // a member's branch serializes fr[0] + subtype fields IN FULL (engine
-        // keeps "coordinate":null on member rows); non-members fall through
-        if (!g.subTypePatches().isEmpty() && !g.bareValue()) {
-            List<SqlExpr.Case.When> whens = new ArrayList<>();
-            for (var p : g.subTypePatches()) {
-                List<SqlExpr> pkv = new ArrayList<>();
-                if (g.typeKeyName() != null) {
-                    pkv.add(new SqlExpr.StringLit(g.typeKeyName()));
-                    pkv.add(new SqlExpr.StringLit(
-                            SnapshotEnvelope.typeName(p.subTypeFqn(), g.fqTypePath())));
-                }
-                pkv.addAll(kv);
-                for (TypedFuncCol leaf : p.leaves()) {
-                    pkv.add(new SqlExpr.StringLit(leaf.name()));
-                    pkv.add(Fold.jsonLeaf(envelopeScalar(leaf, fr[0], "subType patch leaf"), leaf));
-                }
-                for (var child : p.children()) {
-                    pkv.add(new SqlExpr.StringLit(child.property()));
-                    enclosing.push(own);
-                    try {
-                        pkv.add(CheckedEnvelope.childTerm(fr, serializeGraph(child.node(), false),
-                                child, hoists, this::nextAlias, List.of()));
-                    } finally {
-                        enclosing.pop();
-                    }
-                }
-                SqlExpr member = envelopeScalar(p.member(), fr[0],
-                        "subType membership witness");
-                whens.add(new SqlExpr.Case.When(member,
-                        new SqlExpr.JsonObject(pkv)));
-            }
-            obj = new SqlExpr.Case(whens, obj, SqlExpr.Reason.CARRIER);
-        }
+        obj = ofItsClass(fr, g, kv, obj, own, hoists, List.of());
         // CHECKED envelope: {defects: [...], value: obj} — extracted rule
         if (g.checkedConstraints() != null) {
             obj = CheckedEnvelope.wrap(g, obj,
-                    cc -> envelopeScalar(cc, fr[0], "checked constraint"), hoists);
+                    cc -> envelopeScalar(cc, fr[0], "checked constraint"), hoists, sourceOf(fr, g));
         }
         if (g.objectReference() != null) {   // ASOR {objectReference, value}
             String connection = objectReferenceConnection == null ? null : objectReferenceConnection.get();
@@ -1966,6 +1934,22 @@ public final class Lowerer {
             columns.add(new SqlSelect.Projection(values.get(i), beside.get(i).name(), beside.get(i)));
         }
         return new Sorts.Apart(fr[0].withProjections(columns), asked.order());
+    }
+
+    /** What the checked object that {@code g} writes was made of, over the same row: a checked object too, its
+     *  defects its own, with its own source in it; or a record, as it is. Null where it has none. */
+    private @com.legend.base.Nullable SqlExpr sourceOf(SqlSelect[] fr, TypedSerializeGraph g) {
+        for (var child : g.nested()) {
+            if (child.place() == TypedGraphTree.Place.SOURCE) {
+                TypedSerializeGraph of = child.node();
+                List<SqlExpr.CheckedDefects.Hoist> own = new ArrayList<>();
+                SqlExpr obj = inlineChildObject(fr, of, own, List.of());
+                SqlExpr under = sourceOf(fr, of);
+                return of.checkedConstraints() == null ? obj : CheckedEnvelope.wrap(of, obj,
+                        cc -> envelopeScalar(cc, fr[0], "checked constraint"), own, under);
+            }
+        }
+        return null;
     }
 
     /** An INLINE (embedded) child's json object over the parent select:
@@ -1997,15 +1981,59 @@ public final class Lowerer {
                                 + "', unresolvable in the parent envelope");
             }
         }
-        nested(fr, g, scopedResolver(base, g.rowVar(), Fold.Budget.unbounded()), hoists, prefix, kv);
-        return SnapshotEnvelope.object(g, SnapshotEnvelope.typed(g, kv));
+        ColumnResolver own = scopedResolver(base, g.rowVar(), Fold.Budget.unbounded());
+        nested(fr, g, own, hoists, prefix, kv);
+        return ofItsClass(fr, g, kv, SnapshotEnvelope.object(g, SnapshotEnvelope.typed(g, kv)), own, hoists, prefix);
+    }
+
+    /** {@code obj}, the object {@code g} writes of {@code kv}; of a row that is of a class under its own which the
+     *  tree has a node for, the object with what that node adds. The first node a row is of says all it shows: one
+     *  CASE over their witnesses, and a row of none is written as it was. */
+    private SqlExpr ofItsClass(SqlSelect[] fr, TypedSerializeGraph g, List<SqlExpr> kv, SqlExpr obj, ColumnResolver own,
+            List<SqlExpr.CheckedDefects.Hoist> hoists, List<String> prefix) {
+        if (g.subTypePatches().isEmpty() || g.bareValue()) {
+            return obj;
+        }
+        List<SqlExpr.Case.When> whens = new ArrayList<>();
+        for (var p : g.subTypePatches()) {
+            List<SqlExpr> pkv = new ArrayList<>();
+            if (g.typeKeyName() != null) {
+                pkv.add(new SqlExpr.StringLit(g.typeKeyName()));
+                pkv.add(new SqlExpr.StringLit(
+                        SnapshotEnvelope.typeName(p.subTypeFqn(), g.fqTypePath())));
+            }
+            pkv.addAll(kv);
+            for (TypedFuncCol leaf : p.leaves()) {
+                pkv.add(new SqlExpr.StringLit(leaf.name()));
+                pkv.add(Fold.jsonLeaf(envelopeScalar(leaf, fr[0], "subType patch leaf"), leaf));
+            }
+            for (var child : p.children()) {
+                pkv.add(new SqlExpr.StringLit(child.property()));
+                enclosing.push(own);
+                try {
+                    pkv.add(CheckedEnvelope.childTerm(fr, serializeGraph(child.node(), false),
+                            child, hoists, this::nextAlias, prefix));
+                } finally {
+                    enclosing.pop();
+                }
+            }
+            SqlExpr member = envelopeScalar(p.member(), fr[0],
+                    "subType membership witness");
+            whens.add(new SqlExpr.Case.When(member,
+                    new SqlExpr.JsonObject(pkv)));
+        }
+        return new SqlExpr.Case(whens, obj, SqlExpr.Reason.CARRIER);
     }
 
     /** The objects an object of {@code g} holds, each under its name: one of its own row inline, the others a subquery
-     *  of the row {@code own} reads. Of one that is there only for its broken rules nothing is written but those. */
+     *  of the row {@code own} reads. Of one that is there only for its broken rules nothing is written but those; its
+     *  source is written beside it ({@link #sourceOf}). */
     private void nested(SqlSelect[] fr, TypedSerializeGraph g, ColumnResolver own,
             List<SqlExpr.CheckedDefects.Hoist> hoists, List<String> prefix, List<SqlExpr> kv) {
         for (var child : g.nested()) {
+            if (child.place() == TypedGraphTree.Place.SOURCE) {
+                continue;
+            }
             SqlExpr value;
             if (child.node().inlineChild()) {
                 List<String> path = new ArrayList<>(prefix);
@@ -2020,7 +2048,7 @@ public final class Lowerer {
                     enclosing.pop();
                 }
             }
-            if (!child.defectsOnly()) {
+            if (child.place() == TypedGraphTree.Place.VALUE) {
                 kv.add(new SqlExpr.StringLit(child.property()));
                 kv.add(value);
             }
