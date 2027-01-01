@@ -658,6 +658,35 @@ The step's own list is in the plan ("Step 5"). Found with its first piece:
 - **H2:** a list of a record's objects kept by their class is the known limit of its JSON lists
   (`lanes/h2.txt`).
 
+### What is left of a fetch's serializer options (step 6)
+
+`removePropertiesWithNullValues`, `removePropertiesWithEmptySets` and `dateTimeFormat` are read, of `alloyConfig`'s
+call and of the object a query writes, and answer as legend-engine does on DuckDB and SQLite (a run of legend-engine
+on each of the 64 questions of `use-cases/serializer-options`: `grid/serializer.py`). Left:
+
+- **The other databases refuse a key left out,** by name, as they did on `main` ("a JSON merge reached H2, which has
+  no json_merge_patch()"; BigQuery, ClickHouse, Databricks, Postgres and Trino alike; Snowflake and MongoDb take one
+  patch and refuse more). The object is written as a JSON merge patch, which only DuckDB and SQLite have. Each of the
+  others has its own way to leave a key of no value out (Postgres `jsonb_strip_nulls`, BigQuery `JSON_STRIP_NULLS`,
+  Snowflake `OBJECT_CONSTRUCT`, which leaves them out unasked): the node should say "this object, its keys of no
+  value left out" and each dialect write it its way. `use-cases/plans/` lists what each refuses today.
+- **A DateTime that the reader of a JSON source does not take.** DuckDB's refuses an offset with no colon
+  (`2020-01-01T10:00:00.000+1200`) and a DateTime to the hour (`2020-01-01T13`); both are in legend-engine's own
+  tests (`supportForDateTimeWithTimezone` passes here, by a value whose offset DuckDB reads; the hour alone does not).
+  SQLite's reads an offset's value without its offset, and one digit after the second as a millionth
+  (`…21.1` is `…21.000001`): both marked wrong in the suite's file, on its lane. These are `main`'s readers, not the
+  options.
+- **With no format asked,** a DateTime read from a JSON source is written with nine digits after the second (the
+  ruled row S312), where legend-engine writes the value's own digits (`…21.000`, `…T15:20:21`, `…T15:20`): 4 of the
+  64 questions, and the two tests of the plan's row "a DateTime written with nine digits".
+- **A fetched object's own values are written before its objects,** whatever the tree's order
+  (`{id, firm{name}, name}` writes `id, name, firm`), on `main` too. Legend-engine writes the tree's order. The
+  same object; a comparison of JSON does not see it.
+- **Pure's `format('%t{…}')` refuses a run of `S` other than three.** Only a fetch's `dateTimeFormat` takes a run of
+  six or nine, as legend-engine's writer reads it (as many digits as the run); legend-pure's `format` writes, from
+  four on, the value's own digits. Not ruled, and no test asks for it.
+- **`includeObjectReference`** is read of both forms, and answers as before.
+
 ## 5. Typed objects in place of JSON text
 
 The user, 2026-12-24: "we want to see if makes sense to return typed objects from the database like structs instead of

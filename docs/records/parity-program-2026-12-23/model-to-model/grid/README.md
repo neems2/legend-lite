@@ -44,6 +44,12 @@ legend-engine answers. Three things are not Pure's own run, and are said here so
 legend-engine ignores a sort and a cut before a fetch (it answers all four people to "the first two"); Pure does not,
 and lite answers as Pure does.
 
+**A fetch's serializer options are legend-engine's own, and legend-engine judges them.** `serializer.py services`
+writes each question of `use-cases/serializer-options` as a service with one test (`eng/serializer.pure`,
+`eng/serializer.args`); the engine runner dumps what legend-engine answers to each; `serializer.py compare` holds each
+against the answer recorded for DuckDB. legend-engine's answers are kept here as `serializer-options.engine.json`.
+Its grammar has no `alloyConfig`: a call of it is asked as the object Pure's function makes.
+
 ## The suite CI runs
 
 Both sheets, three more made from them, and every query the reviews of the model-to-model pull requests asked are
