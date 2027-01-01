@@ -680,13 +680,14 @@ plain value of it and of what it holds, an item of a list that the item holds in
   there is no object. To answer the refused ones, `toOne()` needs a raise of its own. Recorded in
   `use-cases/reviews-789` (models `Gone`, `GoneHeld`, `Deep`, `DeepHeld`, `Bare`, `BareHeld`, `Cond`). Found by the
   review of the whole change, in two looks.
-- **`toOne()` of an object a record holds has no raise of its own: the next piece, to be looked at closely** (the
-  user, 2027-01-01: "Let's land this and add for the next session to look closely and carefully"). Pure's `toOne()`
+- **`toOne()` of an object a record holds has no raise of its own: to be looked at closely, after the big pieces**
+  (the user, 2027-01-01: "Let's land this and add for the next session to look closely and carefully", and later
+  that day: "let's do the other big chunky pieces of work before we revist toOne"). Pure's `toOne()`
   raises where there is no object, in its own Java runtime. Legend-engine's SQL generator writes nothing for it
   (`pureToSQLQuery.pure`: `toOne_T_MANY__T_1_` is `processNoOp`). Lite raises in SQL, and only where the object is
-  read over a JSON source (over a JSON column never: the next entry), so an answer that reads nothing of the object is
-  given for an object that is not there. Known wrong, recorded in `use-cases/reviews-789` (models `Mapped` and
-  `MappedHeld`). On `main` too: a constant through a `map` of such an object (`$src.inner->toOne()->map(k|'x')` gives
+  read over a JSON source (over a JSON column never: the entry after the next), so an answer that reads nothing of
+  the object is given for an object that is not there. Known wrong, recorded in `use-cases/reviews-789` (models
+  `Mapped` and `MappedHeld`). On `main` too: a constant through a `map` of such an object (`$src.inner->toOne()->map(k|'x')` gives
   `x`), and a `map` before the `toOne()` (`$src.inner->map(i|$i.zip)->toOne()` gives null). New with the JSON column
   pieces (#789), five questions that the user accepted as recorded wrong: the class's name through a `map`
   (`$src.inner->toOne()->map(i|$i->typeName())` gives `Mid`, over a JSON source and over a JSON column), found by the
@@ -696,6 +697,18 @@ plain value of it and of what it holds, an item of a list that the item holds in
   Pure, legend-engine's in-memory run and its SQL each answer (ask the runner, on a JSON source and on a JSON column);
   which edition keeps which answer (the user's to rule); where the raise belongs, so that it is there whether or not
   the object is read (a new mechanism: a design page first); then the guard and these marks go.
+  Read in the pinned sources on 2027-01-01 (under Bazel's `external/`, the folders `+http_archive+legend_pure_src`
+  and `+http_archive+legend_engine_src`):
+  - **Pure raises in its Java runtime:** `CommonToMultiplicity.java` (interpreted) and `CompiledSupport.java`
+    (compiled): "Cannot cast a collection of size N to multiplicity [1]".
+  - **Legend-engine's in-memory run raises in Java:** the Java it generates calls `Library.toOne`
+    (`core_external_language_java_conventions_essential/grammar/lang.pure`, function `toOne`), and
+    `org/finos/legend/engine/plan/dependencies/util/Library.java` throws `IllegalStateException("Cannot cast a
+    collection of size 0 to multiplicity [1]")` for nothing, and for a list that is not of one.
+  - **Legend-engine's SQL does not check:** `core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure` pairs
+    `toOne_T_MANY__T_1_` with `processNoOp` ("Ignores the function and only processes the first parameter").
+  - **Not asked yet:** what legend-engine's runner answers to the recorded questions (`use-cases/reviews-789`, models
+    `Mapped` and `MappedHeld`), on a JSON source and on a JSON column.
 - **A value read through a cast after `toOne()` breaks inside** (`$src.inner->toOne()->cast(@s::SubMid).leaf.code`:
   `IsolationWall`), where `main` refuses by name. Recorded (`use-cases/reviews-789`, `Cond/castThenPast`). Found by
   the third look.
