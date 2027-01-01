@@ -42,6 +42,7 @@ import com.legend.compiler.spec.typed.TypedSortBy;
 import com.legend.compiler.spec.typed.TypedSourceUrl;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.compiler.spec.typed.TypedTableReference;
+import com.legend.compiler.spec.typed.TypedTds;
 import com.legend.compiler.spec.typed.TypedTypeRef;
 import com.legend.compiler.spec.typed.TypedVariable;
 
@@ -67,7 +68,7 @@ final class Plan {
     }
 
     /** A step that rows begin at; {@code number} says which of the plan's reads it is, the first being 0. */
-    sealed interface Source extends Step permits Read, Document, Combine, Rows {
+    sealed interface Source extends Step permits Read, Document, Written, Combine, Rows {
         int number();
     }
 
@@ -81,6 +82,22 @@ final class Plan {
 
         Rows(Plan plan, int number) {
             this.plan = plan;
+            this.number = number;
+        }
+
+        @Override
+        public int number() {
+            return number;
+        }
+    }
+
+    /** The rows written in the query itself. */
+    static final class Written implements Source {
+        final TypedTds rows;
+        final int number;
+
+        Written(TypedTds rows, int number) {
+            this.rows = rows;
             this.number = number;
         }
 
@@ -749,7 +766,7 @@ final class Plan {
         ArrayList<TypedSpec> over = new ArrayList<>();
         TypedSpec source = root;
         while (!(source instanceof TypedTableReference || source instanceof TypedSourceUrl
-                || source instanceof TypedConcatenate)) {
+                || source instanceof TypedConcatenate || source instanceof TypedTds)) {
             TypedSpec under = switch (source) {
                 case TypedLimit limit -> limit.source();
                 case TypedDrop drop -> drop.source();
@@ -787,6 +804,8 @@ final class Plan {
             }
         } else if (source instanceof TypedSourceUrl document) {
             row = draft.document(document, draft.steps);
+        } else if (source instanceof TypedTds literal) {
+            row = draft.written(literal, draft.steps);
         } else {
             row = draft.read((TypedTableReference) source, draft.steps);
         }
@@ -1427,6 +1446,18 @@ final class Plan {
             return new TableRow(this, read.number, declared.columns());
         }
 
+        /** The rows {@code written} in the query added to {@code into}: their row, or null where none is written,
+         *  whose select says so in a condition of its own. */
+        @com.legend.base.Nullable Row written(TypedTds written, List<Step> into) {
+            Type.RelationType declared = Type.schemaView(written.info().type());
+            if (declared == null || nests(declared) || written.rows().isEmpty()) {
+                return null;
+            }
+            Written read = new Written(written, reads++);
+            into.add(read);
+            return new TableRow(this, read.number, declared.columns());
+        }
+
         /** {@code together}'s rows added to {@code into}, each different one once where {@code once} says so: their
          *  row, or null where one of its queries is no plan. */
         @com.legend.base.Nullable Row combine(TypedConcatenate together, @com.legend.base.Nullable TypedDistinct once,
@@ -1466,7 +1497,7 @@ final class Plan {
         @com.legend.base.Nullable Row chain(TypedSpec node, List<Step> into) {
             ArrayList<TypedSpec> over = new ArrayList<>();
             TypedSpec s = node;
-            while (!(s instanceof TypedTableReference || s instanceof TypedConcatenate)) {
+            while (!(s instanceof TypedTableReference || s instanceof TypedConcatenate || s instanceof TypedTds)) {
                 TypedSpec under = switch (s) {
                     case TypedFilter f when f.stamp() != TypedFilter.Stamp.CORRELATION -> f.source();
                     case TypedJoin j when j.prefix().isPresent() -> j.left();
@@ -1482,7 +1513,7 @@ final class Plan {
                 s = under;
             }
             Row row = s instanceof TypedConcatenate together ? combine(together, null, into)
-                    : read((TypedTableReference) s, into);
+                    : s instanceof TypedTds written ? written(written, into) : read((TypedTableReference) s, into);
             boolean joined = false;
             boolean heldSince = false;
             for (int i = over.size() - 1; i >= 0 && row != null; i--) {

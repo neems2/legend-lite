@@ -621,6 +621,49 @@ class PlanTest {
         return plan.steps.stream().<Class<?>>map(Object::getClass).toList();
     }
 
+    private static final String WRITTEN = "#TDS\n  s, v\n  A, 1\n  B, 2\n  A, 3\n#";
+
+    @ParameterizedTest
+    @DisplayName("rows written in the query are where a plan's rows begin: a step over them reads their columns as "
+            + "it reads a table's")
+    @ValueSource(strings = {
+        WRITTEN,
+        WRITTEN + "->filter(x|$x.v > 1)",
+        WRITTEN + "->extend(~twice: x|$x.v * 2)->select(~[s, twice])",
+        WRITTEN + "->groupBy(~s, ~total: x|$x.v: y|$y->sum())->sort(~s->ascending())",
+        WRITTEN + "->sort(~v->ascending())->limit(2)",
+        WRITTEN + "->distinct()",
+    })
+    void rowsWrittenInTheQueryAreWhereAPlansRowsBegin(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertEquals(1, selects(plan), query);
+        assertInstanceOf(Plan.Written.class, plan.steps.get(0), query);
+        assertInstanceOf(SqlSource.Values.class, written(query).from(), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("rows written in the query are joined as a table is, on either side")
+    @ValueSource(strings = {
+        WRITTEN + "->join(" + FIRM + ", JoinKind.LEFT, {w, f|$w.s == $f.F_NAME}, 'f_')",
+        PERSON + "->join(" + WRITTEN + ", JoinKind.INNER, {p, w|$p.NAME == $w.s}, 'w_')",
+        PERSON + "->join(" + WRITTEN + "->filter(w|$w.v > 1), JoinKind.LEFT, {p, w|$p.NAME == $w.s})",
+    })
+    void rowsWrittenInTheQueryAreJoinedAsATableIs(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertEquals(1, selects(plan), query);
+        assertInstanceOf(SqlSource.Join.class, written(query).from(), query);
+    }
+
+    @Test
+    @DisplayName("no rows written are left to the fold rules: their select says so in a condition of its own")
+    void noRowsWrittenAreLeftToTheFolds() {
+        String query = "#TDS\n  s, v\n#->filter(x|$x.s == 'A')";
+        assertNull(planOf(query), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
     @Test
     @DisplayName("rows put together are where a plan's rows begin, each of their queries a plan of its own, and a "
             + "step over them reads their columns as it reads a table's")
