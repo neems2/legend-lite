@@ -14,6 +14,10 @@ their totals are wrong. `work/plain-class.md` has what was approved, `work/plain
 
 Newest first. One line each: the day, what you saw, and how to see it again.
 
+- 1 January (writing the first test of people on the one DuckDB). A product's access point over an ingest with no `datasetGroup`, deployed
+  `as Iceberg(..., namespace='desk')`: the deploy fails, "Table with name "main.trades" does not exist because schema "main" does not
+  exist". The load puts the table in the namespace and the view looks for it under the ingest's own group. It fails loudly, and the week's
+  model names a group on every ingest, so it stops no step. To see it: `OneDuckDbIcebergTest`'s model without `datasetGroup=desk`.
 - 1 January (the week's first play over Iceberg tables, from Python, 41 of 55). `publish` leaves out that a product's tables are Iceberg
   tables, and the catalog's connection: it writes `history: desk::Con;`. So whoever holds the published file and nothing else cannot read the
   product from Python (9.14 and 9.15 over Iceberg tables: "schema ... does not exist", the catalog not being signed in to). Through lite's

@@ -164,7 +164,7 @@ The counts are what `main` should pass from Python once that piece is on it. Wha
 | **1** | **Land the seven steps,** in order | All that wait for a step | 43 | 47 | 48 | The yes to `DECISIONS.md` |
 | **2** | **The week through lite's server:** Postgres, then Snowflake | All 55, by the server's road, less those that wait for a later piece | 43 | 47 | 48 | For Snowflake, the token |
 | **3** | **The week from the browser:** Postgres, then Snowflake | The same, by the browser's road | 43 | 47 | 48 | Which steps a person does in a page |
-| **4** | **DuckDB for several people,** through lite's server and from the browser | On DuckDB: 9.3 9.12 9.16 9.17 9.26, and both those roads | 48 | 47 | 48 | The page is signed and on `main` (#809, 1 January), and replaces #686's. Over Iceberg tables first, then DuckDB's own file. Five pull requests, none built yet |
+| **4** | **DuckDB for several people,** through lite's server and from the browser | On DuckDB: 9.3 9.12 9.16 9.17 9.26, and both those roads | 48 | 47 | 48 | The page is signed and on `main` (#809, 1 January), and replaces #686's. Over Iceberg tables first, then DuckDB's own file. Five pull requests. The first is being built on `claude/duckdb-server-people-and-reading` (not pushed): its first test passes on this machine, a person reading the product they were given on one DuckDB over Iceberg tables and refused the rest |
 | **5** | **A late file is told** | 9.30 | 49 | 48 | 49 | Point 5 of step 6's page, which is in `DECISIONS.md` |
 | **6** | **Taking a delivery back** | 9.43 | 50 | 49 | 50 | Five decisions, on a page that is written |
 | **7** | **What a column means, and who still reads it** | 9.13 9.52 | 52 | 51 | 52 | A page, not written yet |
