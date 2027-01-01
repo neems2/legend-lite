@@ -797,6 +797,8 @@ py_test(
     env = _ENV | _TYPED_ANSWERS_ENV,
     env_inherit = ["LEGENDLITE_PCT_CLOUD_PROPERTIES"],
     main = "tests/main.py",
+    # each case lands, refreshes and deploys over the network: in one part they pass the target's limit
+    shard_count = 4,
     tags = ["manual"],
     target_compatible_with = _PLATFORMS,
     visibility = ["//gates:__pkg__"],
