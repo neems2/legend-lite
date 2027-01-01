@@ -191,16 +191,22 @@ final class Plan {
 
     /** The rows its condition holds for. Where the condition reads a column worked out in the select it is in,
      *  {@code under} is the rows as a select lists them, as it is for a {@link Compute}. */
+    private static final int[] NO_COLUMNS = new int[0];
+
     static final class Filter implements Step {
         final Value condition;
         /** Whether the condition is a mapping's own, which ties these rows to a row outside them. */
         final boolean mapping;
         final @com.legend.base.Nullable Listing under;
+        /** The columns, of tables joined under no prefix, that a list gave before the condition: each carries what
+         *  it did when it was listed, whatever rows the condition leaves. */
+        final int[] listed;
 
-        Filter(Value condition, boolean mapping, @com.legend.base.Nullable Listing under) {
+        Filter(Value condition, boolean mapping, @com.legend.base.Nullable Listing under, int[] listed) {
             this.condition = condition;
             this.mapping = mapping;
             this.under = under;
+            this.listed = listed;
         }
     }
 
@@ -228,7 +234,8 @@ final class Plan {
      * A row's columns as a select that gives them lists them: the number of each, in the order of {@code type}. The
      * first {@code whole} are a table's whole row, which is given as it is and not numbered; {@code picked} are those
      * a step picked by name. {@code base} is the row the list begins with: the row itself, or the one an extend adds
-     * its columns to.
+     * its columns to. {@code every} is whether the whole row is that of every table joined, under no prefix, and not
+     * the first table's alone.
      */
     static final class Listing {
         final int[] answer;
@@ -236,13 +243,16 @@ final class Plan {
         final BitSet picked;
         final ExprType type;
         final @com.legend.base.Nullable Row base;
+        final boolean every;
 
-        Listing(int[] answer, int whole, BitSet picked, ExprType type, @com.legend.base.Nullable Row base) {
+        Listing(int[] answer, int whole, BitSet picked, ExprType type, @com.legend.base.Nullable Row base,
+                boolean every) {
             this.answer = answer;
             this.whole = whole;
             this.picked = picked;
             this.type = type;
             this.base = base;
+            this.every = every;
         }
     }
 
@@ -399,11 +409,16 @@ final class Plan {
 
         /** Whether {@code rows} begin with this table's columns, in its order. */
         boolean leads(Type.RelationType rows) {
-            if (rows.columns().size() < declared.size()) {
+            return follows(rows, 0);
+        }
+
+        /** Whether {@code rows} have this table's columns, in its order, from their column {@code at} on. */
+        boolean follows(Type.RelationType rows, int at) {
+            if (rows.columns().size() < at + declared.size()) {
                 return false;
             }
             for (int i = 0; i < declared.size(); i++) {
-                if (!rows.columns().get(i).name().equals(declared.get(i).name())) {
+                if (!rows.columns().get(at + i).name().equals(declared.get(i).name())) {
                     return false;
                 }
             }
@@ -569,7 +584,7 @@ final class Plan {
         this.from = new int[0];
         this.slots = new int[0];
         this.reads = 0;
-        this.listing = new Listing(new int[0], 0, new BitSet(), type, null);
+        this.listing = new Listing(new int[0], 0, new BitSet(), type, null, false);
         this.type = type;
     }
 
@@ -693,7 +708,7 @@ final class Plan {
         if (!new Reads(draft, List.of(), List.of()).of(value)) {
             return null;
         }
-        return new Plan(draft, new Listing(new int[0], 0, new BitSet(), value.info(), null));
+        return new Plan(draft, new Listing(new int[0], 0, new BitSet(), value.info(), null, false));
     }
 
     /**
@@ -787,11 +802,27 @@ final class Plan {
                     || node instanceof TypedSortBy;
             // groups are put in an order and cut, and nothing else is said of them, in a plan yet; nor is one total
             // of rows in an order, which each of its totals reads them in
-            if ((keyed && !ofKeyed) || (held.grouped && !cut && !(node instanceof TypedSort))
+            if ((keyed && !ofKeyed)
+                    || (held.grouped && !cut && !(node instanceof TypedSort || node instanceof TypedJoin))
                     || (node instanceof TypedAggregate && !held.order.isEmpty() && !held.kept && !held.skipped)) {
                 return null;
             }
             boolean holds = held.holds(node);
+            if (holds && node instanceof TypedJoin j) {
+                if (j.prefix().isEmpty()) {
+                    // a join under no prefix is of rows as their tables have them: listed, or joined under a prefix,
+                    // they are a table of their own first
+                    holds = !held.listed && !draft.joined(draft.steps, false);
+                } else if (held.listed) {
+                    // rows listed are a table of their own under a join under a prefix where their select says more
+                    // of them than the list. A list alone carries on into the join's select, or is a table of its
+                    // own, by how each of its columns is written, which a plan does not know: not the plan's yet
+                    if (draft.listsAlone()) {
+                        return null;
+                    }
+                    holds = false;
+                }
+            }
             // groups in the order of a total of theirs are sorted from outside, where the total is a column
             boolean byATotal = holds && held.grouped && node instanceof TypedSort sort && draft.byATotal(sort);
             if (!holds || byATotal) {
@@ -893,7 +924,7 @@ final class Plan {
                 // a condition on rows cut, or made different, is not one on the rows they came of
                 case TypedFilter f -> !cut && !distinct;
                 // a join's left side is a table, or tables joined: nothing else is said of its rows before it
-                case TypedJoin j -> !cut && !distinct && order.isEmpty() && !heldSince;
+                case TypedJoin j -> !cut && !distinct && !grouped && order.isEmpty() && !heldSince;
                 // rows in an order, or cut, are sorted anew from outside
                 case TypedSort sort -> !cut && order.isEmpty();
                 // by a value worked out, of rows as their table has them: a column a list made may not be read in place
@@ -1295,11 +1326,9 @@ final class Plan {
             while (passed instanceof Extended x) {
                 passed = x.under;
             }
-            while (passed instanceof Joined j) {
-                passed = j.left;
-            }
             // the first table's whole row, where no step listed it, is given as it is: none of it is numbered for that
-            int whole = passed instanceof TableRow t && t.leads(asked) ? t.declared.size() : 0;
+            int whole = whole(passed, asked);
+            boolean every = passed instanceof Joined j && j.prefix.isEmpty() && whole == passed.width();
             int[] answer = new int[asked.columns().size()];
             Arrays.fill(answer, 0, whole, -1);
             BitSet picked = new BitSet(answer.length);
@@ -1311,7 +1340,47 @@ final class Plan {
                 }
                 picked.set(i, row.picked(name));
             }
-            return new Listing(answer, whole, picked, type, row instanceof Extended x ? x.under : row);
+            return new Listing(answer, whole, picked, type, row instanceof Extended x ? x.under : row, every);
+        }
+
+        /** How many of the first columns of {@code asked} the tables of {@code row} give whole: the first table's,
+         *  and with them those of each table joined to it under no prefix. */
+        private static int whole(Row row, Type.RelationType asked) {
+            if (row instanceof Joined j) {
+                int left = whole(j.left, asked);
+                return j.prefix.isEmpty() && left > 0 && left == j.left.width() && j.right instanceof TableRow t
+                        && t.follows(asked, left) ? left + t.declared.size() : left;
+            }
+            return row instanceof TableRow t && t.leads(asked) ? t.declared.size() : 0;
+        }
+
+        /** Whether a table is joined in {@code steps} under a prefix, or ({@code plain}) under none. */
+        static boolean joined(List<Step> steps, boolean plain) {
+            for (Step step : steps) {
+                if (step instanceof Join j && j.prefix.isEmpty() == plain) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** Whether the select so far says no more of its rows than which columns they have: they are a table's or
+         *  those of rows joined, with no condition on them since the last join. */
+        boolean listsAlone() {
+            boolean kept = false;
+            boolean joined = false;
+            for (int i = 0; i < steps.size(); i++) {
+                Step step = steps.get(i);
+                if (step instanceof Filter) {
+                    kept = true;
+                } else if (step instanceof Join) {
+                    kept = false;
+                    joined = true;
+                } else if (!(step instanceof Compute) && (i > 0 || !(step instanceof Source))) {
+                    return false;
+                }
+            }
+            return !kept && (joined || steps.get(0) instanceof Read);
         }
 
         /** The rows of {@code plan} as the table this plan's rows begin at. */
@@ -1389,7 +1458,8 @@ final class Plan {
 
         /**
          * The steps of {@code node}'s rows added to {@code into}, and the row they give: a table's read, the
-         * conditions on its rows, the tables joined to them one after another, and the conditions on those. Null
+         * conditions on its rows, the tables joined to them under a prefix one after another, and the conditions on
+         * those. Null
          * where the plan has no such step; a condition between two joins, which makes the first a table of its own,
          * is not the plan's yet.
          */
@@ -1399,11 +1469,14 @@ final class Plan {
             while (!(s instanceof TypedTableReference || s instanceof TypedConcatenate)) {
                 TypedSpec under = switch (s) {
                     case TypedFilter f when f.stamp() != TypedFilter.Stamp.CORRELATION -> f.source();
-                    case TypedJoin j -> j.left();
+                    case TypedJoin j when j.prefix().isPresent() -> j.left();
                     default -> null;
                 };
                 if (under == null) {
-                    return null;
+                    // rows that other steps made, a join under no prefix among them, are a table of their own beside
+                    // the rows they are joined to
+                    Plan made = of(lowerer, node, outer, null);
+                    return made == null ? null : rows(made, into);
                 }
                 over.add(s);
                 s = under;
@@ -1505,7 +1578,26 @@ final class Plan {
                     return null;
                 }
             }
-            return new Filter(condition, mapping, under);
+            return new Filter(condition, mapping, under, listedOf(row));
+        }
+
+        /** The columns of {@code row} a list gave of tables joined under no prefix; none where no table is. */
+        private int[] listedOf(Row row) {
+            Row under = row;
+            while (under instanceof Extended added) {
+                under = added.under;
+            }
+            if (!(under instanceof Listed list) || !joined(steps, true)) {
+                return NO_COLUMNS;
+            }
+            int[] ids = new int[list.columns.size()];
+            int count = 0;
+            for (int id : list.columns.values()) {
+                if (from[id] >= 0) {
+                    ids[count++] = id;
+                }
+            }
+            return Arrays.copyOf(ids, count);
         }
 
         /** {@code row}, rows of {@code type}, as a select lists it, for a step that writes a column of that select
@@ -1519,7 +1611,9 @@ final class Plan {
                     return null;
                 }
             }
-            return listing(row, type);
+            // nor is one over tables joined under no prefix, whose star is of them all
+            Listing listing = listing(row, type);
+            return listing == null || listing.every ? null : listing;
         }
 
         /**
@@ -1528,13 +1622,22 @@ final class Plan {
          */
         private @com.legend.base.Nullable Row join(TypedJoin j, Row left, List<Step> into) {
             String kind = j.kind().value();
-            if (j.prefix().isEmpty() || !(kind.equals("LEFT") || kind.equals("INNER"))
-                    || j.condition().parameters().size() != 2) {
+            if (!(kind.equals("LEFT") || kind.equals("INNER")) || j.condition().parameters().size() != 2) {
+                return null;
+            }
+            boolean plain = j.prefix().isEmpty();
+            // a join under a prefix over tables joined under none lists each of their columns, not the plan's yet
+            if (!plain && joined(into, true)) {
                 return null;
             }
             ArrayList<Step> side = new ArrayList<>();
             Row right = chain(j.right(), side);
             if (right == null) {
+                return null;
+            }
+            // under no prefix the row is both sides' columns under their own names: sides that share a name give
+            // one of the two, each column listed, and a side of several tables lists its own
+            if (plain && !(right instanceof TableRow table && apart(left, table))) {
                 return null;
             }
             Value on = value(j.condition(), LambdaBinding.last(j.condition()), List.of(left, right));
@@ -1552,8 +1655,19 @@ final class Plan {
                 }
                 whole = new Whole(names, ids, first.width(), j.right().info());
             }
-            into.add(new Join(List.copyOf(side), kind, on, j.userCondition(), j.frameName(), j.prefix().get(), whole));
-            return new Joined(left, right, j.prefix().get());
+            String prefix = j.prefix().orElse("");
+            into.add(new Join(List.copyOf(side), kind, on, j.userCondition(), j.frameName(), prefix, whole));
+            return new Joined(left, right, prefix);
+        }
+
+        /** Whether {@code left} has no column of a name {@code table} has one of. */
+        private static boolean apart(Row left, TableRow table) {
+            for (Type.Column column : table.declared) {
+                if (left.find(column.name()) >= 0) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         /** {@code columns} made over {@code row}, rows of {@code under}, and named in {@code named}; false where one
