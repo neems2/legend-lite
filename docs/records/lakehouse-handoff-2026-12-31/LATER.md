@@ -14,6 +14,12 @@ their totals are wrong. `work/plain-class.md` has what was approved, `work/plain
 
 Newest first. One line each: the day, what you saw, and how to see it again.
 
+- 1 January (step 7's review, a should-fix; planned, not run: the database's own "no such table" is expected, no row wrong). A query asked
+  through a product's model with no runtime is placed on every deployment that deploys a product with that mapping, also one that loads
+  none of the tables the mapping reads (a product deployed apart from its ingest): `desk::Trade.all()->...->withMapping(desk::OnTables)` was
+  placed on `desk::Aside` and planned `SELECT ... FROM TRADE` there. The place: `DeploymentPlanner.placesOf`, the branch for products that
+  are not read; the reviewer's fix: `CrossStoreGuard`/`DeploymentPlanner.landed`, which refuses the like by name already ("does not load
+  it"), or leave such deployments out of `placesOf`. The whole report is on #783.
 - 1 January (step 6's review, three should-fix; each a refusal or a silence, no row wrong or lost; none run, all read from the code). The
   whole report is on #782.
   1. An ingest with no barrier whose refresh follows another ingest that may wait (`first`), and one of whose views reads another team's
