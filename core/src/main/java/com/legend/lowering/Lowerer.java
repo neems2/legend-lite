@@ -2946,6 +2946,14 @@ public final class Lowerer {
                 && o.type() == com.legend.sql.SqlType.Scalar.JSON);
     }
 
+    /** Charges {@code budget} for a read of {@code name} that wrote {@code e}, where the read is the pass's own:
+     *  one made on an enclosing row's behalf is no pass's ({@link #correlatedReads}). */
+    void spend(Fold.Budget budget, String name, SqlExpr e) {
+        if (correlatedReads == 0) {
+            budget.spend(name, e);
+        }
+    }
+
     /** {@code read}, made on an enclosing row's behalf (see {@link #correlatedReads}); a flatten's outer reads
      *  (CollectionRelations) come through here too. */
     <T> T correlated(java.util.function.Supplier<T> read) {
@@ -3885,7 +3893,7 @@ public final class Lowerer {
         return ea.extentBoundary() ? isolate(out) : out;
     }
 
-    private List<SqlSelect.Projection> starProjections(SqlSelect base) {
+    List<SqlSelect.Projection> starProjections(SqlSelect base) {
         if (!base.projections().isEmpty()) {
             return base.projections();
         }

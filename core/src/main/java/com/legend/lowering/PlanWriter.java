@@ -14,6 +14,7 @@ import com.legend.sql.SqlSource;
 import com.legend.sql.SqlUnion;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -41,6 +42,9 @@ final class PlanWriter {
     /** The key of each step that puts rows in the order of a value, written where its step stands among the others:
      *  what a key takes a name for, it takes before any step after it does. */
     private final List<SqlExpr> keys = new ArrayList<>(0);
+    /** For each read, the rows its source gives where the writer made the select so far a table of its own: a star
+     *  of that source gives every column of those rows. */
+    private final Plan.Listing[] apart;
 
     private PlanWriter(Lowerer lowerer, Plan plan) {
         this.lowerer = lowerer;
@@ -48,6 +52,7 @@ final class PlanWriter {
         this.outside = lowerer.outside();
         this.rows = new SqlSource[plan.reads()];
         this.padded = new boolean[plan.reads()];
+        this.apart = new Plan.Listing[plan.reads()];
         this.placed = new SqlExpr[plan.columns()];
         this.own = new SqlExpr[plan.columns()];
         this.ownOf = new SqlSource[plan.columns()];
@@ -134,17 +139,25 @@ final class PlanWriter {
                     select = lowerer.isolate(write(lowerer, r.plan));
                     rows[r.number] = select.from();
                 }
-                case Plan.Filter f -> held.add(f.mapping
-                        ? lowerer.mappingCondition(f.condition.body, reader(f.condition),
-                                java.util.Objects.requireNonNull(select))
-                        : lowerer.predicate(f.condition.body, true, reader(f.condition)));
+                case Plan.Filter f -> {
+                    if (f.under != null) {
+                        select = kept(java.util.Objects.requireNonNull(select), held, f.condition, f.under);
+                    } else {
+                        held.add(f.mapping
+                                ? lowerer.mappingCondition(f.condition.body, reader(f.condition),
+                                        java.util.Objects.requireNonNull(select))
+                                : lowerer.predicate(f.condition.body, true, reader(f.condition)));
+                    }
+                }
                 case Plan.Join j -> {
                     select = joined(where(select, held), ((Plan.Source) steps.get(0)).number(), j);
                     held.clear();
                 }
                 case Plan.Group g -> {
-                    select = lowerer.grouped(where(select, held), reader(g), g.keys, g.totals, g.type,
-                            java.util.Map.of());
+                    select = g.under != null
+                            ? grouped(java.util.Objects.requireNonNull(select), held, g, g.under)
+                            : lowerer.grouped(where(select, held), reader(g, false), g.keys, g.totals, g.type,
+                                    java.util.Map.of());
                     held.clear();
                     // a key is read, where the groups are put in its order, as the select wrote it
                     for (int i = 0; i < g.keys.size(); i++) {
@@ -152,9 +165,13 @@ final class PlanWriter {
                     }
                 }
                 case Plan.Compute c -> {
-                    for (int i = 0; i < c.makes.length; i++) {
-                        Plan.Value v = c.values.get(i);
-                        placed[c.makes[i]] = lowerer.scalar(v.body, reader(v));
+                    if (c.under != null) {
+                        select = copying(java.util.Objects.requireNonNull(select), held, c, c.under);
+                    } else {
+                        for (int i = 0; i < c.makes.length; i++) {
+                            Plan.Value v = c.values.get(i);
+                            placed[c.makes[i]] = lowerer.scalar(v.body, reader(v));
+                        }
                     }
                 }
                 // a select's last parts are written once its columns are listed
@@ -165,6 +182,137 @@ final class PlanWriter {
             }
         }
         return where(select, held);
+    }
+
+    /**
+     * The columns of {@code c} over {@code select}, whose rows are {@code under}: some read a column worked out in
+     * that select, and such a read writes the column's value again. How much a list of columns may grow its select
+     * that way has a limit ({@link Fold.Budget}, {@link Fold#overCopied}). Past it the step is not of that select:
+     * the rows so far are a table of their own, and the columns read theirs of it by name.
+     */
+    private SqlSelect copying(SqlSelect select, List<SqlExpr> held, Plan.Compute c, Plan.Listing under) {
+        SqlSelect base = listed(select, under);
+        if (fits(base, c)) {
+            return select;
+        }
+        SqlSelect apart = apart(where(base, held), under);
+        held.clear();
+        for (int i = 0; i < c.makes.length; i++) {
+            Plan.Value v = c.values.get(i);
+            placed[c.makes[i]] = lowerer.scalar(v.body, reader(v));
+        }
+        return apart;
+    }
+
+    /**
+     * {@code condition} on the rows of {@code select}, which are {@code under}, added to {@code held}: it reads a
+     * column worked out in that select, whose value it writes again, within the limit a condition has
+     * ({@link Fold.Budget}). Past it the rows so far are a table of their own, and the condition is on that.
+     */
+    private SqlSelect kept(SqlSelect select, List<SqlExpr> held, Plan.Value condition, Plan.Listing under) {
+        try {
+            held.add(lowerer.predicate(condition.body, true, counted(condition, new Fold.Budget())));
+            return select;
+        } catch (Resolvers.UnfoldableRef past) {
+            SqlSelect base = listed(select, under);
+            again(base, condition);
+            SqlSelect apart = apart(where(base, held), under);
+            held.clear();
+            held.add(lowerer.predicate(condition.body, true, reader(condition)));
+            return apart;
+        }
+    }
+
+    /**
+     * What the fold rules write of a condition past its limit before its rows are a table of their own: the
+     * condition once more, each read the column as {@code base} lists it, as far as a read that is none of its
+     * list. Nothing of it is kept, but the names its tables took are taken.
+     */
+    private void again(SqlSelect base, Plan.Value condition) {
+        try {
+            lowerer.predicate(condition.body, true, (var, name) -> {
+                if (name != null && (var == null || condition.through.contains(var))) {
+                    for (SqlSelect.Projection p : base.projections()) {
+                        if (name.equals(p.outputName())) {
+                            return p.expr();
+                        }
+                    }
+                }
+                throw new Resolvers.UnfoldableRef(name == null ? "<whole variable>" : name);
+            });
+        } catch (Resolvers.UnfoldableRef none) {
+            // the rows are a table of their own next, whatever this read
+        }
+    }
+
+    /**
+     * The rows of {@code select}, which are {@code under}, as the groups of {@code g}: a key or a total reads a
+     * column worked out in that select, whose value it writes again. A value that is not a row's own to write
+     * twice is read by name instead, of the rows as a table of their own.
+     */
+    private SqlSelect grouped(SqlSelect select, List<SqlExpr> held, Plan.Group g, Plan.Listing under) {
+        try {
+            return lowerer.grouped(where(select, held), reader(g, true), g.keys, g.totals, g.type,
+                    java.util.Map.of());
+        } catch (Resolvers.UnfoldableRef past) {
+            return lowerer.grouped(apart(where(listed(select, under), held), under), reader(g, false), g.keys,
+                    g.totals, g.type, java.util.Map.of());
+        }
+    }
+
+    /** The reads of {@code value}, each of its own row's columns charged to {@code budget} for what it writes. */
+    private ColumnResolver counted(Plan.Value value, Fold.Budget budget) {
+        ColumnResolver reads = reader(value);
+        return (var, name) -> {
+            SqlExpr read = reads.resolve(var, name);
+            if (read != null && name != null && value.through.contains(var)) {
+                lowerer.spend(budget, name, again(name, read));
+            }
+            return read;
+        };
+    }
+
+    /** Whether the columns of {@code c}, written over {@code base}, keep within the limit: they are written here. */
+    private boolean fits(SqlSelect base, Plan.Compute c) {
+        Fold.Budget budget = new Fold.Budget();
+        List<SqlSelect.Projection> written = new ArrayList<>(base.projections().size() + c.makes.length);
+        if (c.keeps) {
+            written.addAll(lowerer.starProjections(base));
+            // a column the rows keep is written once already: a read of it is its second
+            for (SqlSelect.Projection p : base.projections()) {
+                if (!(p.expr() instanceof SqlExpr.Column) && p.outputName() != null) {
+                    budget.kept(p.outputName());
+                }
+            }
+        }
+        try {
+            for (int i = 0; i < c.makes.length; i++) {
+                Plan.Value v = c.values.get(i);
+                SqlExpr e = lowerer.scalar(v.body, counted(v, budget));
+                placed[c.makes[i]] = e;
+                written.add(new SqlSelect.Projection(e, plan.nameOf(c.makes[i]), null));
+            }
+        } catch (Resolvers.UnfoldableRef past) {
+            return false;
+        }
+        return Fold.overCopied(base, written) == null;
+    }
+
+    /**
+     * {@code listed}, a select that lists the rows of {@code under}, as a table of its own: every column of those
+     * rows is read of it from here on, and a star of it gives them all.
+     */
+    private SqlSelect apart(SqlSelect listed, Plan.Listing under) {
+        SqlSelect outer = lowerer.isolate(listed);
+        SqlSource from = outer.from();
+        List<OutputCol> gives = from.outputs();
+        int first = ((Plan.Source) plan.steps.get(0)).number();
+        rows[first] = from;
+        apart[first] = under;
+        for (int i = under.whole; i < under.answer.length; i++) {
+            placed[under.answer[i]] = SqlExpr.Column.of(from.alias(), gives.get(i));
+        }
+        return outer;
     }
 
     /** One condition is the where as it was written; several are one AND of them all, joined once. */
@@ -255,12 +403,24 @@ final class PlanWriter {
      * its star; every other column is written, under the answer's name for it where that is not the name it has.
      */
     private SqlSelect listed(SqlSelect select) {
-        int[] answer = plan.answer();
-        int whole = plan.whole();
-        if (whole == answer.length || grouped()) {
+        return grouped() ? select : listed(select, plan.listing());
+    }
+
+    /** {@code select} giving the columns of {@code listing}. */
+    private SqlSelect listed(SqlSelect select, Plan.Listing listing) {
+        int[] answer = listing.answer;
+        int whole = listing.whole;
+        Plan.Listing star = plan.steps.isEmpty() ? null : apart[((Plan.Source) plan.steps.get(0)).number()];
+        if (star != null && star.base == listing.base && star.answer.length <= answer.length
+                && Arrays.equals(star.answer, star.whole, star.answer.length, answer, star.whole,
+                        star.answer.length)) {
+            // rows that were made a table of their own are given by its star, where the list begins with them
+            whole = star.answer.length;
+        }
+        if (whole == answer.length) {
             return select;
         }
-        List<OutputCol> asked = carried(plan.type);
+        List<OutputCol> asked = carried(listing.type);
         List<SqlSelect.Projection> columns = new ArrayList<>(answer.length - whole + 1);
         if (whole > 0 && select.projections().isEmpty()) {
             columns.add(new SqlSelect.Projection(new SqlExpr.Star(rows[0].alias()), null, null));
@@ -277,7 +437,8 @@ final class PlanWriter {
             int id = answer[i];
             SqlExpr e = at(id);
             // a column picked by name keeps its own name unsaid; one a step read of a table is named by the step
-            boolean itself = plan.picked(i) ? e instanceof SqlExpr.Column column && column.name().equals(c.name())
+            boolean itself = listing.picked.get(i)
+                    ? e instanceof SqlExpr.Column column && column.name().equals(c.name())
                     : plan.ofATable(id) && plan.nameOf(id).equals(c.name());
             columns.add(new SqlSelect.Projection(e, itself ? null : c.name(), c));
         }
@@ -316,10 +477,20 @@ final class PlanWriter {
         };
     }
 
+    /** {@code read}, what a read of the column {@code name} writes in its place: a value that is not a row's own to
+     *  write twice (a total, a query of its own, a draw) is refused. */
+    private static SqlExpr again(String name, SqlExpr read) {
+        if (!(read instanceof SqlExpr.Column) && !Fold.scalarInlineable(read)) {
+            throw new Resolvers.UnfoldableRef(name);
+        }
+        return read;
+    }
+
     /** A group's reads of the rows it is made of: each a column its step said it reads, found by its name alone, as
      *  the rules that write totals read their rows. The whole of a variable, and a column of one a let holds, are a
-     *  scope's outside this plan to answer. */
-    private ColumnResolver reader(Plan.Group group) {
+     *  scope's outside this plan to answer. {@code inPlace} is whether a read of a column worked out in the rows'
+     *  select writes its value again. */
+    private ColumnResolver reader(Plan.Group group, boolean inPlace) {
         return (var, name) -> {
             if (var != null && (name == null || (!group.through.contains(var) && lowerer.letBound(var)))) {
                 return lowerer.readOutside(outside, var, name);
@@ -327,7 +498,7 @@ final class PlanWriter {
             int id = name == null ? -1 : group.row.find(name);
             for (int read : group.reads) {
                 if (read == id) {
-                    return at(id);
+                    return inPlace && name != null ? again(name, at(id)) : at(id);
                 }
             }
             throw new IllegalStateException("a plan's group read " + (var == null ? "" : "$" + var)

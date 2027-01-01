@@ -568,7 +568,7 @@ class PlanTest {
     @ValueSource(strings = {
         // one of the queries is no plan
         FIRMS + "->concatenate(" + CITY + "->project(~[name: c|$c.C_NAME, place: c|$c.C_NAME->toUpper()])"
-                + "->filter(x|$x.place == 'OSLO'))",
+                + "->sort(~name->ascending())->filter(x|$x.place == 'OSLO'))",
         PERSON + "->join(" + FIRMS + "->concatenate(" + CITIES + "->groupBy(~place, ~name: x|$x.name: y|$y->max()))"
                 + ", JoinKind.LEFT, {p, x|$p.FIRM == $x.name}, 'x_')",
     })
@@ -580,15 +580,12 @@ class PlanTest {
     @ParameterizedTest
     @DisplayName("a query with a step the plan does not have yet is left to the fold rules")
     @ValueSource(strings = {
-        // a value that reads a column worked out in the same select
-        PERSON + "->project(~[name: x|$x.NAME->toUpper()])->filter(x|$x.name == 'ANN')",
-        PERSON + "->extend(~older: x|$x.AGE + 1)->extend(~oldest: x|$x.older + 1)",
-        PERSON + "->project(~[older: x|$x.AGE + 1])->project(~[oldest: x|$x.older + 1])",
+        // a condition or a list of columns that reads a column worked out in the same select, over rows in an order
+        PERSON + "->project(~[name: x|$x.NAME->toUpper(), age: x|$x.AGE])->sort(~age->ascending())"
+                + "->filter(x|$x.name == 'ANN')",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->sort(~AGE->ascending())->project(~[oldest: x|$x.older + 1])",
         // a join over a list of columns
         PERSON + "->select(~[NAME, FIRM])" + EMPLOYED,
-        // a key or a total that reads a column worked out in the same select
-        PERSON + "->extend(~older: x|$x.AGE + 1)->groupBy(~FIRM, ~n: x|$x.older: y|$y->sum())",
-        PERSON + "->project(~[initial: x|$x.NAME->substring(0, 1)])->groupBy(~initial, ~n: x|$x: y|$y->count())",
         // one total of rows in an order, which each of its totals reads them in
         PERSON + "->sort(~NAME->ascending())->aggregate(~names: x|$x.NAME: y|$y->joinStrings(', '))",
         // what is said of groups but their order and a cut
@@ -598,8 +595,8 @@ class PlanTest {
         PERSON + GROUPED + "->groupBy(~n, ~firms: x|$x: y|$y->count())",
         // a total over a table query inside a value
         PERSON + "->extend(~last: x|" + THEIR_FIRMS + "->map(f|$f.CITY)->max())",
-        // a table query inside a value that reads a column worked out in the same select
-        PERSON + "->extend(~older: x|$x.AGE + 1)->filter(x|" + FIRM
+        // a table query inside a condition that reads such a column, over rows in an order
+        PERSON + "->extend(~older: x|$x.AGE + 1)->sort(~AGE->ascending())->filter(x|" + FIRM
                 + "->filter(f|($f.F_NAME == $x.FIRM) && ($x.older > 40))->isNotEmpty())",
         // a table query that reads a row a function inside the value binds: a column of it, plain or worked out
         PERSON + "->filter(x|" + FIRM + "->exists(t|" + THEIR_CITIES + "->isNotEmpty()))",
@@ -1090,12 +1087,130 @@ class PlanTest {
     void aValueLeftToTheFolds() {
         assertNull(planOf("[1, 2, 3]->fold({x, y|$x + $y}, 0)"));
         // a table query inside it that is no plan
-        assertNull(planOf(PERSON + "->extend(~d: x|$x.AGE * 2)->filter(x|$x.d > 1)->size()"));
+        assertNull(planOf(PERSON + "->extend(~d: x|$x.AGE * 2)->sort(~AGE->ascending())->filter(x|$x.d > 1)->size()"));
         assertNull(planOf(PERSON + "->aggregate(~n: x|$x.AGE: y|$y->sum()).n->toOne()"));
         // rows asked of what the value code would write as a table query of its own making
         assertNull(planOf(PERSON + "->select(~[NAME])->removeDuplicates()->size()"));
         // a property of rows that is no column of theirs, over rows that are no plan
         assertNull(planOf("#TDS\n  i:Integer, s:String\n  1, a\n  2, b\n#.csv"));
+    }
+
+    // ---- a column worked out in the select that reads it ------------------------------------------------------------
+
+    @ParameterizedTest
+    @DisplayName("a list of columns may read a column worked out in its select, whose value is written again there")
+    @ValueSource(strings = {
+        PERSON + "->extend(~older: x|$x.AGE + 1)->extend(~oldest: x|$x.older + 1)",
+        PERSON + "->project(~[older: x|$x.AGE + 1])->project(~[oldest: x|$x.older + 1])",
+        PERSON + "->project(~[older: x|$x.AGE + 1])->extend(~oldest: x|$x.older + $x.older)",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->extend(~oldest: x|$x.older + 1)"
+                + "->extend(~more: x|$x.oldest + $x.older)",
+        PERSON + "->filter(x|$x.AGE > 30)->extend(~older: x|$x.AGE + 1)"
+                + "->project(~[n: x|$x.NAME, o: x|$x.older * 2])",
+    })
+    void aListOfColumnsReadsAColumnWorkedOutInItsSelect(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertEquals(1, selects(plan), query);
+        Plan.Compute last = assertInstanceOf(Plan.Compute.class, plan.steps.get(plan.steps.size() - 1), query);
+        assertNotNull(last.under, query);
+        SqlSelect written = assertInstanceOf(SqlSelect.class, lowerer().lower(List.of(typed(query))), query);
+        assertFalse(written.from() instanceof SqlSource.Subselect, query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a condition may read a column worked out in its select, whose value it writes again")
+    @ValueSource(strings = {
+        PERSON + "->project(~[name: x|$x.NAME->toUpper()])->filter(x|$x.name == 'ANN')",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->filter(x|$x.older > 40)->extend(~oldest: x|$x.older + 1)",
+        // a table query inside the condition reads it of the row outside
+        PERSON + "->extend(~older: x|$x.AGE + 1)->filter(x|" + FIRM
+                + "->filter(f|($f.F_NAME == $x.FIRM) && ($x.older > 40))->isNotEmpty())",
+        // in a branch of rows put together, and in a table query a value counts
+        FIRMS + "->concatenate(" + CITY + "->project(~[name: c|$c.C_NAME, place: c|$c.C_NAME->toUpper()])"
+                + "->filter(x|$x.place == 'OSLO'))",
+        PERSON + "->extend(~d: x|$x.AGE * 2)->filter(x|$x.d > 1)->size()",
+    })
+    void aConditionReadsAColumnWorkedOutInItsSelect(String query) {
+        assertNotNull(planOf(query), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a key or a total may read a column worked out in its select, whose value it writes again")
+    @ValueSource(strings = {
+        PERSON + "->extend(~older: x|$x.AGE + 1)->groupBy(~FIRM, ~n: x|$x.older: y|$y->sum())",
+        PERSON + "->project(~[initial: x|$x.NAME->substring(0, 1)])->groupBy(~initial, ~n: x|$x: y|$y->count())",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->groupBy(~older, ~[n: x|$x: y|$y->count(), "
+                + "most: x|$x.older * 2: y|$y->max()])",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->aggregate(~n: x|$x.older: y|$y->sum())",
+        PERSON + "->filter(x|$x.AGE > 30)->extend(~older: x|$x.AGE + 1)->filter(x|$x.older < 60)"
+                + "->groupBy(~FIRM, ~n: x|$x.older: y|$y->sum())",
+    })
+    void aGroupReadsAColumnWorkedOutInItsSelect(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertEquals(1, selects(plan), query);
+        Plan.Group group = assertInstanceOf(Plan.Group.class, plan.steps.get(plan.steps.size() - 1), query);
+        assertNotNull(group.under, query);
+        SqlSelect written = assertInstanceOf(SqlSelect.class, lowerer().lower(List.of(typed(query))), query);
+        assertFalse(written.from() instanceof SqlSource.Subselect, query);
+    }
+
+    @Test
+    @DisplayName("a column that is a query of its own is not written again: its rows are a table of their own, and "
+            + "it is read of that by name")
+    void aColumnThatIsAQueryIsReadByName() {
+        String has = PERSON + "->extend(~has: x|" + FIRM + "->filter(f|$f.F_NAME == $x.FIRM)->isNotEmpty())";
+        for (String query : List.of(
+                has + "->groupBy(~has, ~n: x|$x: y|$y->count())",
+                has + "->filter(x|$x.has)",
+                has + "->extend(~hasNot: x|!$x.has)",
+                has + "->project(~[n: x|$x.NAME, hasNot: x|!$x.has])")) {
+            Plan plan = planOf(query);
+            assertNotNull(plan, query);
+            assertEquals(1, selects(plan), query);
+            SqlSelect written = assertInstanceOf(SqlSelect.class, lowerer().lower(List.of(typed(query))), query);
+            assertInstanceOf(SqlSource.Subselect.class, written.from(), query);
+        }
+    }
+
+    @Test
+    @DisplayName("a condition that reads a column worked out in its select says what rows it is on")
+    void aConditionThatCopiesSaysItsRows() {
+        String query = PERSON + "->extend(~older: x|$x.AGE + 1)->filter(x|$x.older > 40)";
+        Plan plan = planOf(query);
+        assertNotNull(plan);
+        assertEquals(1, selects(plan));
+        Plan.Filter condition = assertInstanceOf(Plan.Filter.class, plan.steps.get(plan.steps.size() - 1));
+        assertNotNull(condition.under);
+        assertTrue(condition.condition.copies);
+        SqlSelect written = assertInstanceOf(SqlSelect.class, lowerer().lower(List.of(typed(query))));
+        assertFalse(written.from() instanceof SqlSource.Subselect);
+        assertNotNull(written.where());
+    }
+
+    @Test
+    @DisplayName("past the limit on what such reads may add to a select, the writer makes its rows a table of their "
+            + "own, and the columns read theirs of it")
+    void pastTheLimitTheRowsAreATableOfTheirOwn() {
+        String big = "x|" + String.join(" + ", java.util.Collections.nCopies(60, "$x.AGE"));
+        for (String query : List.of(
+                PERSON + "->extend(~big: " + big + ")->extend(~twice: x|$x.big + $x.big)",
+                PERSON + "->project(~[big: " + big + "])->project(~[thrice: x|$x.big + $x.big + $x.big])",
+                PERSON + "->extend(~big: " + big + ")->extend(~twice: x|$x.big + $x.big)"
+                        + "->extend(~more: x|$x.twice + $x.big)",
+                PERSON + "->select(~[NAME, AGE])->extend(~big: " + big + ")->extend(~twice: x|$x.big + $x.big)",
+                PERSON + "->extend(~big: " + big + ")->filter(x|($x.big + $x.big + $x.big) > 0)",
+                PERSON + "->project(~[big: " + big + "])->filter(x|($x.big + $x.big + $x.big) > 0)")) {
+            Plan plan = planOf(query);
+            assertNotNull(plan, query);
+            // where the rows become a table is the writer's to say: the plan is one select
+            assertEquals(1, selects(plan), query);
+            SqlSelect written = assertInstanceOf(SqlSelect.class, lowerer().lower(List.of(typed(query))), query);
+            SqlSource.Subselect rows = assertInstanceOf(SqlSource.Subselect.class, written.from(), query);
+            assertFalse(((SqlSelect) rows.inner()).from() instanceof SqlSource.Subselect, query);
+        }
     }
 
     @Test
