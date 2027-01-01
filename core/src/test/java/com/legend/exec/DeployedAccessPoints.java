@@ -2067,6 +2067,35 @@ abstract class DeployedAccessPoints {
         assertTrue(java.util.Collections.frequency(symbols, symbols.getFirst()) < symbols.size(), symbols.toString());
     }
 
+    /** A function given a column that a group or a window made answers for each row, as one given a column of the row does. */
+    @Test
+    void aFunctionIsGivenAColumnThatAGroupOrAWindowMade() throws Exception {
+        Db database = database();
+        String past = "###Pure\nfunction " + database.own() + "::past(n: Integer[1]): Integer[1] { #P{" + database.own()
+                + "::Desk.after($n)}#->size() }\n";
+        Project p = new Project(database, "rows: LH(|" + FILL + "->filter(x|$x.SYMBOL->isNotEmpty())->select(~[ID, SYMBOL])),"
+                + " after: LH(n: Integer[1]|" + FILL + "->filter(x|$x.SYMBOL->isNotEmpty() && ($x.ID > $n))->select(~[ID]))", null,
+                model -> model + past);
+        p.load("Fills", "FILL", FILLS);
+        p.deploy();
+        String rows = "|#P{" + p.point("rows") + "}#";
+        List<String> said = p.query(rows + "->select(~[SYMBOL, ID])");
+        java.util.function.Function<String, String> symbol = row -> row.substring(0, row.indexOf(','));
+        java.util.function.ToIntFunction<String> id = row -> Integer.parseInt(row.substring(row.indexOf(',') + 1));
+        // the rows whose id is past the largest of this row's symbol
+        java.util.function.ToLongFunction<String> pastItsLast = row -> {
+            int last = said.stream().filter(r -> symbol.apply(r).equals(symbol.apply(row))).mapToInt(id).max().orElseThrow();
+            return said.stream().mapToInt(id).filter(i -> i > last).count();
+        };
+        String given = "->extend(~[N: x|" + database.own() + "::past($x.LAST->toOne())])";
+        List<String> grouped = inOrder(said.stream().map(r -> symbol.apply(r) + "," + pastItsLast.applyAsLong(r)).distinct().toList());
+        assertTrue(grouped.stream().map(r -> r.substring(r.indexOf(',') + 1)).distinct().count() > 1, grouped.toString());
+        assertEquals(grouped, inOrder(p.query(rows + "->groupBy(~[SYMBOL], ~[LAST: x|$x.ID:y|$y->max()])" + given
+                + "->select(~[SYMBOL, N])")));
+        assertEquals(inOrder(said.stream().map(r -> id.applyAsInt(r) + "," + pastItsLast.applyAsLong(r)).toList()), inOrder(p.query(
+                rows + "->extend(over(~SYMBOL), ~[LAST: {p,w,r|$r.ID}:y|$y->max()])" + given + "->select(~[ID, N])")));
+    }
+
     /** A class's own filter and columns read a product as a query's do: its rows, and a function given a value of the class's
      *  row. */
     @Test
