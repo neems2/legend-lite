@@ -991,6 +991,12 @@ The page: `docs/designs/2026-12-31-a-list-of-nothing.md`. Its first part is buil
 - **A comparison with a total, turned round** (`forAll`, a `!` over `exists`): `Questions.notSo` still writes a `CASE`
   for a total that could be no value. Pure's total never is now, so a `NOT` would do there: the answers are right
   (`Own/allSum`, `Own/noneSum`), the SQL could be smaller.
+- **A product of one value that may be absent** (`$p.firm.size->times()`, the firm optional) is no value in every
+  edition, where Pure answers `1`. A total of one such value is Pure's `0` now, by the lowering of Pure's `sum` and
+  `plus` (legend-engine's edition keeps no value by its own functions). `times` has no function of legend-engine's
+  edition, and for one value legend-engine's SQL is right wherever the value is there, so Pure's `1` there would be a
+  new difference from legend-engine in its edition: it needs a function of the edition's own (`timesAsTheDatabase`)
+  and the user's word.
 
 ## 5. Typed objects in place of JSON text
 

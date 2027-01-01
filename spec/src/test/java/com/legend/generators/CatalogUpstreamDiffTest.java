@@ -358,7 +358,14 @@ class CatalogUpstreamDiffTest {
     // 194 -> 195 (2026-12-26, step 2 of docs/designs/2026-12-26-bitemporal-milestoning.md, signed by the user that day;
     // register: lakehouse-as-of): meta::external::catalog::dataProduct::transformation::asOf, the lakehouse's function as
     // legend-studio calls it, its declaration lite's own -- no open upstream source declares it
-    private static final int NOT_UPSTREAM_MAX = 195;
+    // 195 -> 203 (2027-01-01, the model-to-model order's first piece, PR #815; its design,
+    // docs/designs/2026-12-31-a-list-of-nothing.md, on the user's direction of 2026-12-31, "Yes make all the engine
+    // quirks on engine door/edition"; register: total-of-a-list-of-nothing): meta::legend::lite::sumAsTheDatabase (3),
+    // plusAsTheDatabase (4), textPlusAsTheDatabase (1) and joinStringsAsTheDatabase (2), legend-engine's total and joined
+    // text of a list as its edition rows name them (the database's own answer of a list of nothing inside a store query,
+    // as sqrtAsTheDatabase's) -- compiler-own, upstream declares no such function. Ten overloads; the measure stood two
+    // under its ceiling
+    private static final int NOT_UPSTREAM_MAX = 203;
     private static final int MISSING_MAX = 191;
     private static final int UNREADABLE_MAX = 16;
 

@@ -18,7 +18,6 @@ import com.legend.compiler.spec.typed.TypedGraphFetch;
 import com.legend.compiler.spec.typed.TypedGraphTree;
 import com.legend.compiler.spec.typed.TypedGraphTree.Place;
 import com.legend.compiler.spec.typed.TypedLambda;
-import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedNewInstance;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
 import com.legend.compiler.spec.typed.TypedSerialize;
@@ -540,7 +539,7 @@ final class SourceTrees {
         if (!t.children().isEmpty()) {
             throw new Cannot("a tree below a value of no class");
         }
-        return written(key, v, new Plain(ofNone(n)), t.valueClass(), new Tree(List.of(), t.rules()), t.place(), as);
+        return written(key, v, new Plain(n), t.valueClass(), new Tree(List.of(), t.rules()), t.place(), as);
     }
 
     /** {@code t}, the node of the objects a line makes in place, {@code each}: one of each object they are made of,
@@ -671,19 +670,6 @@ final class SourceTrees {
             }
         });
         return out;
-    }
-
-    /** {@code n}, a value a fetched object holds: what a call answers of no values, where the database answers no
-     *  value, is what its function answers. */
-    private TypedSpec ofNone(TypedSpec n) {
-        TypedSpec now = n.mapChildren(this::ofNone);
-        if (!(now instanceof TypedNativeCall c) || c.args().isEmpty() || !(c.args().get(0).info().multiplicity()
-                instanceof Multiplicity.Bounded given) || given.lower() > 0) {
-            return now;
-        }
-        TypedSpec none = Questions.ofNoValues(c, sources.ctx(), false);
-        return none == null ? now
-                : Questions.orOfNone(now, none, new Callees(sources.ctx()));
     }
 
     /** The node of {@code value}, an expression over {@code v}, the source's object: the source's own node where the

@@ -372,7 +372,8 @@ final class QuestionPlanner {
                     + " again or another, is not supported yet");
         }
         TypedSpec question = places.question(q.of(), Questions.reduced(closed), q.info());
-        return q.query() instanceof TypedNativeCall c && !CorrelatedSubselects.isCountFamily(c)
+        // a count and a whether-distinct the database answers of no rows itself
+        return q.query() instanceof TypedNativeCall c && CorrelatedSubselects.emptyGroupValue(c) == null
                 ? Questions.orOfNone(question, Questions.ofNoValues(c, ctx, ofADocument), callees) : question;
     }
 

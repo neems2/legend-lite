@@ -101,9 +101,11 @@ into Pure's own wherever legend-engine's own Java runs the code (`OutsideAStoreQ
 sees an edition.
 
 1. **The core's functions mean Pure's.** What Pure's function answers of no values no longer depends on where the
-   data lives: the planner's three places (`QuestionPlanner.answered`, `StoreResolver`'s aggregate reads,
-   `SourceTrees.ofNone`) read one table of it (`Questions.ofNoValues`). The third of them is no edition's matter: a
-   fetched line of a mapping in Pure is where legend-engine's own Java runs, so every edition gets Pure's answer there.
+   data lives. Where the list is other rows, the planner's two places that ask it (`QuestionPlanner.answered`,
+   `StoreResolver`'s aggregate reads) read one table of it (`Questions.ofNoValues`). Where it is one value that may be
+   absent (`$p.firm.size->sum()`), the lowering of Pure's `sum` and `plus` answers `0`. A fetched line of a mapping in
+   Pure is where legend-engine's own Java runs, so its code is Pure's own functions in every edition and it needs no
+   place of its own: the planner's third place (`SourceTrees.ofNone`) is deleted.
 2. **Legend-engine's edition gets a row for each function whose SQL answer it means:** `sumAsTheDatabase`,
    `plusAsTheDatabase`, `textPlusAsTheDatabase`, `joinStringsAsTheDatabase` (ten signatures), each declared beside its
    Pure function, each lowered exactly as its Pure function is, each turned back outside a store query. They are chosen
@@ -134,12 +136,20 @@ No new mechanism: more rows of the kind the edition has, and one by-source rule 
   becoming wrong. **The first part moves 124 of `main`'s recorded answers** (as built, on DuckDB and on SQLite; 109 on
   H2): 64 a joined text of nothing that was no value and is `''`, 52 a total that was no value and is `0`, 8 both; 38
   of them are answers the suite records as wrong that become right, and none becomes wrong. The products, the `and`s
-  and `or`s and the filter by a total are among `use-cases/list-of-nothing`'s 88 questions, new with it. The other
+  and `or`s, the filter by a total and a total of one value that may be absent are among
+  `use-cases/list-of-nothing`'s 93 questions, new with it. One test of lite's own moves with them
+  (`WhenSubTypeIntegrationTest`: a garage with no truck, the total of its trucks' payloads, no value to `0`). The other
   46, a row of nothing gone after a step, move with the second part. And a text's `plus()` of a list over tables,
   which failed inside the database, answers.
-- **SQL size**: one `coalesce` a value where such a function is asked of a list that may be empty. The size pins are
-  measured when it is built; none of the queries the product's pins hold asks such a question, by a scan. A pin that
-  rises is the user's to allow.
+- **SQL size**: one `coalesce` a value where such a function is asked of a list that may be empty. No size pin
+  rises: the product's SQL for the 3,527 queries its pins hold is `main`'s, character for character, and the corpus's
+  families measure as on `main`.
+- **Guards that move with it, each by its dated note** (2027-01-01): the census of functions upstream does not
+  declare, 195 to 203 (the ten of legend-engine's edition, two under the old ceiling); seven of legend-engine's tests
+  on each database whose computed property totals or joins a list, planned by the product with Pure's function and
+  by legend-engine's door with its edition's, held as the door-parity pins hold every meaning the edition writes; the
+  Cypher showcase's SQL, one `coalesce` (a joined text of no labels is `''`); and two stress tests that were wrong
+  and are right on DuckDB (`MXC_Sliced_TreeKept_Union_Link1`, `MXC_Sliced_Tree_Included_Many2`).
 - **Signed text this replaces**: the line of `docs/designs/2026-12-25-a-question-is-a-query-of-its-own.md` "Kept as
   legend-engine has it: the row a query's own root keeps for an object that leads to none, its values empty; a sum, a
   maximum or a joined text of no values is null" becomes legend-engine's edition's alone (a dated amendment); the
@@ -170,6 +180,12 @@ request** (a node, not a call). Asked in legend-engine's edition, what it answer
 | a mapping's line through a chain of mappings, as columns | no value | no value, unchanged (legend-engine's SQL) |
 | a mapping's line, its objects fetched | **no value** for a number, `''` for a text | `0`, `''` (legend-engine's own Java) |
 | `times`, `and`, `or` of nothing, as columns | no value | Pure's: `1`, `true`, `false` |
+
+**One value that may be absent** (`$p.firm.size->sum()`, `->plus()`, the firm optional) follows the same rule, found
+when the pull request's checks first ran: Pure's `0` in lite's and Pure's editions, fetched, as a column and in a
+filter alike; no value in legend-engine's edition inside a store query, as on `main`. Its product (`->times()`) is
+left as on `main`, no value in every edition: `times` has no function of legend-engine's edition, and for one value
+legend-engine's SQL is right wherever the value is there (`FOLLOW-UPS.md`).
 
 One shape answers otherwise than on `main` and has no answer of legend-engine's to compare with: a class mapped in
 Pure over classes of the same mapping, with no chain of mappings named in the runtime, read as columns. Legend-engine

@@ -231,10 +231,13 @@ final class Scalars {
         // silently DROP the sign of a lone operand (audit: [-5, -3] ran as [5, 3]).
         for (com.legend.model.FunctionId f : com.legend.model.FunctionId.all(Pure.AT_MATH_PLUS, Pure.AT_STRING_PLUS,
                 Pure.AT_LEGEND_LITE_PLUS_AS_THE_DATABASE, Pure.AT_LEGEND_LITE_TEXT_PLUS_AS_THE_DATABASE)) {
+            // Pure's total of one value that is absent is 0; the database's is no value
+            boolean ofNoneIsZero = Pure.AT_MATH_PLUS.contains(f);
             RULES.put(f, (n, rawArgs) -> {
                 var args = decimalJoin(rawArgs);
                 if (isToOne(n.args().get(0))) {
-                    return args.get(0);   // unary +x (stamp decides)
+                    // unary +x (stamp decides)
+                    return ofNoneIsZero && !Stamps.exactlyOne(n.args().get(0)) ? emptyAs(args.get(0), n, 0) : args.get(0);
                 }
                 // A NUMBER-LUB mixed literal rides the variant carrier:
                 // numList unwraps it for the aggregate (sum(JSON) is a
@@ -1239,9 +1242,10 @@ final class Scalars {
         // List-OBJECT carrier the identity arm IS pure semantics
         // (first(aList) is the List, not its inner first).
         for (com.legend.model.FunctionId f : com.legend.model.FunctionId.all(Pure.AT_MATH_SUM, Pure.AT_LEGEND_LITE_SUM_AS_THE_DATABASE)) {
-            RULES.put(f, (n, args) -> isToOne(n.args().get(0))
-                    ? args.get(0)
-                    : emptyAs(sum(args.get(0)), n, 0));
+            // Pure's total of one value that is absent is 0; the database's is no value
+            boolean ofNoneIsZero = Pure.AT_MATH_SUM.contains(f);
+            RULES.put(f, (n, args) -> !isToOne(n.args().get(0)) ? emptyAs(sum(args.get(0)), n, 0)
+                    : ofNoneIsZero && !Stamps.exactlyOne(n.args().get(0)) ? emptyAs(args.get(0), n, 0) : args.get(0));
         }
         // round(Number[1]) RETURNS Integer (real pure) — banker's round,
         // then the integral cast the signature promises; round(x, scale)

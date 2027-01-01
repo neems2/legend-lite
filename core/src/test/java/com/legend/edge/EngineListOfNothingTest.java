@@ -40,21 +40,21 @@ class EngineListOfNothingTest {
               t::Person: Relational { ~mainTable [t::DB]PERSON name: [t::DB]PERSON.NAME, orders: [t::DB]@PO }
               t::Order: Relational { ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY } )
             Mapping t::Top (
-              t::Row: Pure { ~src t::Person name: $src.name, total: $src.orders.qty->sum(), \
-            items: $src.orders.item->joinStrings(',') } )
+              t::Row: Pure { ~src t::Person name: $src.name, total: $src.orders.qty->sum(),
+                items: $src.orders.item->joinStrings(',') } )
             Mapping t::One (
-              t::Row: Pure { ~src t::Person name: $src.name, total: $src.orders.qty->sum(), \
-            items: $src.orders.item->joinStrings(',') }
+              t::Row: Pure { ~src t::Person name: $src.name, total: $src.orders.qty->sum(),
+                items: $src.orders.item->joinStrings(',') }
               t::Person: Relational { ~mainTable [t::DB]PERSON name: [t::DB]PERSON.NAME, orders: [t::DB]@PO }
               t::Order: Relational { ~mainTable [t::DB]ORD item: [t::DB]ORD.ITEM, qty: [t::DB]ORD.QTY } )
             ###Connection
-            RelationalDatabaseConnection t::Conn { store: t::DB; type: H2; specification: LocalH2 { testDataSetupCSV: \
-            'default\\nPERSON\\nID,NAME\\n1,a\\n2,b\\n-----\\ndefault\\nORD\\nID,PID,ITEM,QTY\\n\
-            1,1,pen,2\\n2,1,ink,1\\n'; }; auth: DefaultH2; }
+            RelationalDatabaseConnection t::Conn { store: t::DB; type: H2; specification: LocalH2 { testDataSetupCSV:
+            'default\\nPERSON\\nID,NAME\\n1,a\\n2,b\\n-----\\ndefault\\nORD\\nID,PID,ITEM,QTY\\n1,1,pen,2\\n2,1,ink,1\\n';
+              }; auth: DefaultH2; }
             ###Runtime
             Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c1: t::Conn ] ]; }
-            Runtime t::Chain { mappings: [t::Top, t::M]; connections: [ t::DB: [ c1: t::Conn ], \
-            ModelStore: [ mc: #{ ModelChainConnection { mappings: [ t::M ]; } }# ] ]; }
+            Runtime t::Chain { mappings: [t::Top, t::M]; connections: [ t::DB: [ c1: t::Conn ],
+              ModelStore: [ mc: #{ ModelChainConnection { mappings: [ t::M ]; } }# ] ]; }
             Runtime t::OneRT { mappings: [t::One]; connections: [ t::DB: [ c1: t::Conn ] ]; }
             """;
 
@@ -73,9 +73,10 @@ class EngineListOfNothingTest {
             ###Connection
             RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
             ###Runtime
-            Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ j: #{ \
-            JsonModelConnection { class: t::Raw; url: 'data:application/json,[{"name":"a","orders":\
-            [{"item":"pen","qty":2},{"item":"ink","qty":1}]},{"name":"b","orders":[]}]'; } }# ] ]; }
+            Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ j: #{
+              JsonModelConnection { class: t::Raw; url:
+            'data:application/json,[{"name":"a","orders":[{"item":"pen","qty":2},{"item":"ink","qty":1}]},{"name":"b","orders":[]}]';
+              } }# ] ]; }
             """;
 
     private static final LiteV1Api.Runner EDGE = EdgeServer.runner(null);

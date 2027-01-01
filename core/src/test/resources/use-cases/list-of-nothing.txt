@@ -1,4 +1,4 @@
-A function of a list of nothing (a total, a joined text, all of, any of), as a line of a mapping in Pure from tables and from JSON, fetched and as columns; in a query over the table's own class; and a group's total whose every value is absent.
+A function of a list of nothing (a total, a joined text, all of, any of), as a line of a mapping in Pure from tables and from JSON, fetched and as columns; in a query over the table's own class; and a group's total whose every value is absent; and of one value that may be absent.
 @@seed SumT
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null
@@ -1537,3 +1537,74 @@ ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
 [4, box]
 @@on h2
 !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@seed OneT
+PE|1|Ann|Lee|Acme
+PE|2|Bob|Ray|null
+PE|3|Cy|Fox|Bolt
+PE|4|Di|Orr|null
+FI|Acme|Rome|5
+MK|Bic
+ORD|11|1|pen|2|red|Bic
+PT|110|11|nib
+PT|111|11|cap
+ORD|12|1|ink|1|null|null
+FI|Bolt|Oslo|7
+MK|Ikea
+ORD|31|3|cup|30|null|Ikea
+PT|310|31|lid
+ORD|41|4|box|5|big|null
+@@model OneT
+###Pure
+Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
+Class ask::SF { name: String[1]; city: String[1]; size: Integer[1]; }
+Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Class ask::T { k: Integer[1]; p: Integer[1]; fs: Integer[1]; fj: String[1]; fp: Integer[1]; nj: String[1]; }
+###Mapping
+Mapping ask::M
+(
+  *ask::T: Pure { ~src ask::S k: $src.id, p: $src.orders.qty->sum(), fs: $src.firm.size->sum(), fj: $src.firm.city->joinStrings(','), fp: $src.firm.size->plus(), nj: $src.orders.note->joinStrings('+') }
+  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask::DB]PE id: [ask::DB]PE.ID, first: [ask::DB]PE.FI, last: [ask::DB]PE.LA, firm[f]: [ask::DB]@PF, orders[o]: [ask::DB]@PO }
+  *ask::SF[f]: Relational { ~primaryKey ([ask::DB]FI.NAME) ~mainTable [ask::DB]FI name: [ask::DB]FI.NAME, city: [ask::DB]FI.CITY, size: [ask::DB]FI.SIZE }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+)
+###Relational
+Database ask::DB ( Table PE (ID INTEGER PRIMARY KEY, FI VARCHAR(20), LA VARCHAR(20), FN VARCHAR(20)) Table FI (NAME VARCHAR(20) PRIMARY KEY, CITY VARCHAR(20), SIZE INTEGER) Table ORD (ID INTEGER PRIMARY KEY, PID INTEGER, ITEM VARCHAR(20), QTY INTEGER, NOTE VARCHAR(20), MN VARCHAR(20)) Table MK (NAME VARCHAR(20) PRIMARY KEY) Table PT (ID INTEGER PRIMARY KEY, OID INTEGER, NAME VARCHAR(20)) Join PF (PE.FN = FI.NAME) Join PO (PE.ID = ORD.PID) Join OM (ORD.MN = MK.NAME) Join OP (ORD.ID = PT.OID) )
+###Connection
+RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }
+@@q OneT fetch ask::RT
+ask::T.all()->graphFetch(#{ask::T{k,p,fs,fj,fp,nj}}#)->serialize(#{ask::T{k,p,fs,fj,fp,nj}}#)
+@@a
+[{"k":1,"p":3,"fs":5,"fj":"Rome","fp":5,"nj":"red"}]
+[{"k":2,"p":0,"fs":0,"fj":"","fp":0,"nj":""}]
+[{"k":3,"p":30,"fs":7,"fj":"Oslo","fp":7,"nj":""}]
+[{"k":4,"p":5,"fs":0,"fj":"","fp":0,"nj":"big"}]
+@@q OneT cols ask::RT
+ask::T.all()->project([t|$t.k, t|$t.p, t|$t.fs, t|$t.fj, t|$t.fp, t|$t.nj],['k','p','fs','fj','fp','nj'])
+@@a
+[1, 3, 5, Rome, 5, red]
+[2, 0, 0, , 0, ]
+[3, 30, 7, Oslo, 7, ]
+[4, 5, 0, , 0, big]
+@@q OneT own ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.qty->sum(), s|$s.firm.size->sum(), s|$s.firm.city->joinStrings(','), s|$s.firm.size->plus(), s|$s.orders.note->joinStrings('+')],['k','p','fs','fj','fp','nj'])
+@@a
+[1, 3, 5, Rome, 5, red]
+[2, 0, 0, , 0, ]
+[3, 30, 7, Oslo, 7, ]
+[4, 5, 0, , 0, big]
+@@q OneT ownFilter ask::RT
+ask::S.all()->filter(s|$s.firm.size->sum() == 0)->project([s|$s.id],['k'])
+@@a
+[2]
+[4]
+@@q OneT tFilter ask::RT
+ask::T.all()->filter(t|$t.fs == 0)->project([t|$t.k],['k'])
+@@a
+[2]
+[4]
