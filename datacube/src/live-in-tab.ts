@@ -19,13 +19,15 @@ import { measured } from '../../engine-client/src/timeline.ts';
 type DuckDbLiveReader = Awaited<ReturnType<Awaited<ReturnType<typeof openLiveDuckDb>>['live']['reader']>>;
 import type { GridRows, LiveGrid, LiveRows } from './app/services.ts';
 import type { Planner } from './cube.ts';
+import type { LitePlanner } from './lite-planner.ts';
+import type { ModelOptions } from './planner.ts';
 import { PlanThenRun } from './runner.ts';
 
 /** A source's stores live in the tab, started: the model they are declared by, the planner of the queries on each place
- *  (`LiveSource.on`), and a reader of each. */
+ *  (`LiveSource.on`), read through `mapping` where a query's context names one, and a reader of each. */
 export interface LiveStarted {
   readonly model: string;
-  planner(on: string): Planner;
+  planner(on: string, mapping?: string): Planner;
   /** A reader of the live engine (engine-client's duckdb-live.ts): its own connection, what it follows its own. */
   reader(): Promise<DuckDbLiveReader>;
 }
@@ -37,15 +39,28 @@ export interface LiveSource {
   start(): Promise<LiveStarted>;
 }
 
-/** A query's rows on `source`'s live stores, run on `on` (one of the source's): planned by its planner, run by a reader
- *  of the live engine. */
-export function liveRows(source: LiveSource, model: string, on: string): GridRows {
+/** A source's planners over `model`: `own`'s for a place's queries that name no mapping, and one of `page`'s for each
+ *  mapping a query's context names there, made once. */
+export function plannersOf(page: Pick<LitePlanner, 'withModel'>, model: string, own: (on: string) => Planner): LiveStarted['planner'] {
+  const through = new Map<string, Planner>();
+  return (on, mapping) => {
+    if (mapping === undefined) return own(on);
+    const key = `${on} ${mapping}`;
+    let planner = through.get(key);
+    if (planner === undefined) through.set(key, planner = page.withModel(model, on, { mapping }));
+    return planner;
+  };
+}
+
+/** A query's rows on `source`'s live stores, run on `on` (one of the source's): planned by its planner, through the
+ *  mapping `how` names, run by a reader of the live engine. */
+export function liveRows(source: LiveSource, model: string, on: string, how?: ModelOptions): GridRows {
   /** Its planner, for a query over `model`: a model other than the one its stores are declared by is refused, by name,
    *  never run on them. */
   const held = async (): Promise<Planner> => {
     const s = await source.start();
     if (s.model !== model) throw new Error(`${on} is live in this tab over the model its source holds; this query's project names another model`);
-    return s.planner(on);
+    return s.planner(on, how?.mapping);
   };
   /** The reader a source's one-off runs share (a grid's own rows have a reader each, `grid`). */
   let scratch: Promise<DuckDbLiveReader> | undefined;

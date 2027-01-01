@@ -150,3 +150,24 @@ no test is deleted, skipped or loosened to get there; a test that cannot move co
 
 Tier 2 (`core/`'s planner and dialect, the WebAssembly planner's surface, the `deephaven` lane), the rest TypeScript
 and tests. Stacked on phase 4's last unit (#359); merged after phases 3 and 4 land.
+
+## Amended 2026-12-31: a kept `let` means what it would where it is read
+
+**Signed off:** the user, 2026-12-31: "Yes, land the seven steps in order", of the list put to them that day, which names this amendment as the
+one that goes against a sentence they had signed.
+
+The approach's point 2 says a kept `let` is planned "from the `let`'s value and the `let`s before it, never from what
+reads it". One thing of what reads it now reaches it: **the `from()` around its reads**, the mapping and the runtime a
+reader names.
+
+- **Why.** DataCube writes a grid's base as a `let` and puts `->from(mapping, runtime)` on the last statement alone.
+  Every database that splices a `let` reads the base under that `from()`; planned alone, Deephaven's base had no mapping,
+  so a class's base was refused there ("the deployment ... holds tables, not a model") while the same query ran on
+  DuckDB. A `let` means, at each place that reads it, what its value would mean written there: on every database alike.
+- **What still holds.** Nothing else of a reader reaches the base: no column it prunes, no filter it pushes down. One
+  value under one `from()` plans one statement, one identity, in every query that reads it, and a base with the
+  `from()` written on it is the same table as one read under that `from()`.
+- **More than one `from()`.** The base is planned under each and is one table where its statement is the same under
+  all of them (a table's rows are read through no mapping). Where it is not, the query is refused by name: "the
+  relation let base, kept on Deephaven, is read under more than one from(), and is not the same statement under each:
+  a kept let's statement is one". Making one table for each meaning is not built.

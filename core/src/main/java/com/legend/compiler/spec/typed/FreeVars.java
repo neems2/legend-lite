@@ -10,7 +10,9 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiConsumer;
 
 /**
  * THE free-variable function of the typed tree (rebuild W0.6 push 1): the
@@ -84,6 +86,14 @@ public final class FreeVars {
         return new LinkedHashSet<>(new Known(new IdentityHashMap<>(), true).sequence(statements, List.of()));
     }
 
+    /** Each free read of a variable in {@code statements}, a body's, told to {@code read} with the {@code from()}
+     *  nearest around it: {@code under} where the statements hold none around it. A graph tree's qualifier arguments
+     *  are read too, as {@link #ofBodyReadingTrees} reads them. */
+    public static void readsUnder(List<? extends TypedSpec> statements, Optional<TypedFrom> under,
+            BiConsumer<String, Optional<TypedFrom>> read) {
+        new Under(read).sequence(statements, under, List.of());
+    }
+
     /** Every name a binder beneath {@code term} introduces (a renaming
      * picks a name outside this set, so the new name is never re-bound
      * below). */
@@ -116,6 +126,73 @@ public final class FreeVars {
             }
         });
         return out;
+    }
+
+    /** The walk of {@link #readsUnder}: the binders are {@link Known}'s, each read told with the from() around it. */
+    private record Under(BiConsumer<String, Optional<TypedFrom>> read) {
+
+        void of(TypedSpec n, Optional<TypedFrom> under, List<String> bound) {
+            switch (n) {
+                case TypedVariable v -> {
+                    if (!bound.contains(v.name())) {
+                        read.accept(v.name(), under);
+                    }
+                }
+                case TypedLambda l -> sequence(l.body(), under, and(bound, l.parameters()));
+                case TypedMatch m -> {
+                    of(m.input(), under, bound);
+                    m.extra().ifPresent(e -> of(e, under, bound));
+                    of(m.body(), under, and(bound, Known.with(m.param(), m.extraParam())));
+                }
+                case TypedMatchRuntime mr -> {
+                    of(mr.input(), under, bound);
+                    mr.extra().ifPresent(e -> of(e, under, bound));
+                    mr.dynamicArms().ifPresent(d -> of(d, under, bound));
+                    for (TypedMatchRuntime.Arm a : mr.arms()) {
+                        of(a.body(), under, and(bound, Known.with(a.param(), mr.extraParam())));
+                    }
+                }
+                case TypedFrom f -> {
+                    for (TypedSpec c : f.children()) {
+                        of(c, c == f.source() ? Optional.of(f) : under, bound);
+                    }
+                }
+                default -> {
+                    for (TypedGraphTree t : n instanceof TypedGraphFetch gf ? gf.tree()
+                            : n instanceof TypedSerialize sz ? sz.tree() : List.<TypedGraphTree>of()) {
+                        tree(t, under, bound);
+                    }
+                    for (TypedSpec c : n.children()) {
+                        of(c, under, bound);
+                    }
+                }
+            }
+        }
+
+        void sequence(List<? extends TypedSpec> statements, Optional<TypedFrom> under, List<String> bound) {
+            List<String> scope = new ArrayList<>(bound);
+            for (TypedSpec st : statements) {
+                of(st, under, List.copyOf(scope));
+                if (st instanceof TypedLet let) {
+                    scope.add(let.name());
+                }
+            }
+        }
+
+        private void tree(TypedGraphTree t, Optional<TypedFrom> under, List<String> bound) {
+            for (TypedSpec arg : t.args()) {
+                of(arg, under, bound);
+            }
+            for (TypedGraphTree c : t.children()) {
+                tree(c, under, bound);
+            }
+        }
+
+        private static List<String> and(List<String> bound, List<String> more) {
+            List<String> out = new ArrayList<>(bound);
+            out.addAll(more);
+            return out;
+        }
     }
 
     /** What each node reads free, computed once a node and from the bottom up: a let's value stands at each of its reads

@@ -416,7 +416,12 @@ public final class PeRatchets {
             "own_corpus.rejected:src/test/java/com/legend/exec/DeployedAccessPoints.java 1 -> 2 (2026-12-31, the same"
                     + " page: a product read beside each row of a class): its second model, a class, its mapping and"
                     + " two functions that read a data product's access points, #P{...}#, an accessor that none of the"
-                    + " pinned legend-engine's grammars reads (register data-product-shape)");
+                    + " pinned legend-engine's grammars reads (register data-product-shape)",
+            "own_corpus.rejected:src/test/java/com/legend/planner/AskedThroughADataSpaceTest.java 1 -> 3 (2027-01-01, the same"
+                    + " page, a data space that names a product and no runtime): two pieces that its new tests put together"
+                    + " with its model, a second deployment of a product and the connection that one keeps its history on,"
+                    + " lite's own declared grammar, which legend-engine refuses (docs/OWN_CORPUS_DECISIONS.md §16"
+                    + " LITE-DESIGN-lakehouse)");
 
     public static void main(String[] args) throws Exception {
         if (args.length != 1) {

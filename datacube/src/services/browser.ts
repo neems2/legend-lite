@@ -173,9 +173,7 @@ export async function browserServices(o: BrowserServicesOptions): Promise<Servic
  * every model read (runtime-engines.ts: a chunk of its own, fetched with the first model read). A runtime on a
  * Deephaven server runs there; one on a database outside the page goes by the page's road to it; one a source has made live in this tab (`live.serve`) follows the live engine; any other
  * is planned here and run on this tab's DuckDB -- a model the page has not read among them, which is one the page wrote
- * itself (a file's, a join's, a flow's), on the tab's DuckDB as its connection says. A runtime's options (`how`: a saved
- * query's mapping and enumerations) reach the tab's planner; the live engines' planners hold the model as their
- * source's start or the server's first grid held it (as before step 5).
+ * itself (a file's, a join's, a flow's), on the tab's DuckDB as its connection says.
  */
 function tabEngines(o: BrowserServicesOptions, histories: () => Promise<HistoryDoor>, roads: Roads, warehouse: PageWarehouses): {
   elements(model: string, kinds?: readonly string[]): Promise<unknown[]>;

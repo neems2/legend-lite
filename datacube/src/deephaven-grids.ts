@@ -30,6 +30,7 @@ import type { ResultTable } from '../../engine-client/src/result.ts';
 import { measured } from '../../engine-client/src/timeline.ts';
 import type { GridRows, LiveGrid, LiveRows } from './app/services.ts';
 import type { LitePlanner } from './lite-planner.ts';
+import type { ModelOptions } from './planner.ts';
 import type { Lambda } from '../../pure-protocol/src/index.ts';
 import {
   PlanAndRun, PlanThenRun, QueryFailure, localHost, type PlanAndRunHost, type QueryRunner, type RunWindow,
@@ -62,15 +63,15 @@ export class DeephavenGrids {
     Object.assign(window, { __deephavenGrids: { counts: () => this.#counts() } });
   }
 
-  /** A source's rows on `server`: planned over `model` against `runtime`. */
-  rows(server: DeephavenServerOf, model: string, runtime: string): GridRows {
+  /** A source's rows on `server`: planned over `model` against `runtime`, through the mapping `how` names. */
+  rows(server: DeephavenServerOf, model: string, runtime: string, how?: ModelOptions): GridRows {
     const key = `${urlOf(server)} ${server.keyVaultReference}`;
     let at = this.#servers.get(key);
     if (at === undefined) {
       at = new Server(server, this.#o);
       this.#servers.set(key, at);
     }
-    return at.rows(model, runtime);
+    return at.rows(model, runtime, how?.mapping);
   }
 
   /** The counts of the one server signed in to (the harness's). */
@@ -86,6 +87,8 @@ export class DeephavenGrids {
 interface Held {
   readonly planner: LitePlanner;
   readonly checked: Promise<DeephavenEngine>;
+  /** Its planners through a mapping, for the queries whose context names one. */
+  readonly through: Map<string, LitePlanner>;
 }
 
 /** One server: its engine, signed in to once; the models held for it; its reconnection. */
@@ -137,8 +140,14 @@ class Server {
   }
 
   /** A source's rows on the server: typed by the model's planner; each grid made over them (a copy too) its own. */
-  rows(model: string, runtime: string): GridRows {
-    const held = this.#hold(model, runtime);
+  rows(model: string, runtime: string, mapping?: string): GridRows {
+    const all = this.#hold(model, runtime);
+    let held = all;
+    if (mapping !== undefined) {
+      let planner = all.through.get(mapping);
+      if (planner === undefined) all.through.set(mapping, planner = this.#o.module.withModel(model, runtime, { mapping }));
+      held = { ...all, planner };
+    }
     return { runner: new PlanThenRun(held.planner, new OnReader(() => held.checked)), live: () => this.#grid(held) };
   }
 
@@ -166,7 +175,7 @@ class Server {
       });
       // a sign-in or a check refused is said by each grid that reads; the model is held afresh for the next
       checked.catch(() => { if (models!.get(model) === held) models!.delete(model); });
-      held = { planner, checked };
+      held = { planner, checked, through: new Map() };
       models.set(model, held);
     }
     return held;

@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * THE KEPT BASE, PLANNED (docs/designs/2026-12-18-deephaven-landing-phase-5.md, its gate, phase 5's first commit): a
  * grid's base -- its source and its leaf-level calculated columns, DataCube's {@code query.ts sourceWithDerived} --
  * written as a {@code let}, {@code {| let base = <the base>; <the query reading $base>; }}, is planned on Deephaven as
- * a step of its own before the answer, planned alone: from the {@code let}'s value, never from what reads it. So every
+ * a step of its own before the answer, planned alone. So every
  * query a grid asks over one base -- the cube lane's shapes, each in the Pure form DataCube writes it (query.ts
  * levelRelation, pivotValuesLambda, columnValuesLambda, countLambda; chart-spec.ts chartQuery) -- plans the same base
  * step, by its identity; two grids over one base plan one; a base with one more calculated column plans another.
@@ -245,6 +245,68 @@ class KeptBaseTest {
         assertNotEquals(answer.reads().get(0).at(), answer.reads().get(1).at(), "each read a place of its own");
         assertEquals(baseOf(planned(BASE, SHAPES.get("the desks")), "the desks"), base,
                 "the base the table a query reading it once makes");
+    }
+
+    /** {@link #MODEL} with a class over its trades, mapped twice: the runtime lists neither mapping, so a query says
+     *  which. */
+    private static final ModelContext MAPPED = Compiler.compileModel(MODEL + """
+            ###Pure
+            Class risk::Trade { id: Integer[1]; desk: String[1]; notional: Float[0..1]; }
+            ###Mapping
+            Mapping risk::Map ( *risk::Trade: Relational { ~mainTable [risk::Ref] trades
+              id: [risk::Ref] trades.id, desk: [risk::Ref] trades.desk, notional: [risk::Ref] trades.notional } )
+            Mapping risk::ByRegion ( *risk::Trade: Relational { ~mainTable [risk::Ref] trades
+              id: [risk::Ref] trades.id, desk: [risk::Ref] trades.region, notional: [risk::Ref] trades.notional } )
+            """);
+
+    private static final String TRADES = "risk::Trade.all()->project(~[id: t|$t.id, desk: t|$t.desk, notional: t|$t.notional])";
+
+    /** A base means what it would where it is read: it is planned under the from() around its reads, as a database
+     *  that splices it reads it there. So a class's rows asked through a mapping are that mapping's, the same table as
+     *  when the from() is written on the base, and another table than another mapping's. */
+    @Test
+    void aBaseIsPlannedUnderTheFromAroundItsReads() {
+        String reader = "$base->filter(x|$x.desk == 'FX')->select(~[id, notional])";
+        String through = baseOf(Compiler.query(MAPPED, "{| let base = " + TRADES + "; " + reader
+                + "->from(risk::Map, risk::RT); }").executionPlan("risk::RT"), "a from() around the read");
+        assertEquals(through, baseOf(Compiler.query(MAPPED, "{| let base = " + TRADES + "->from(risk::Map, risk::RT); "
+                + reader + "; }").executionPlan("risk::RT"), "the from() on the base"));
+        assertNotEquals(through, baseOf(Compiler.query(MAPPED, "{| let base = " + TRADES + "; " + reader
+                + "->from(risk::ByRegion, risk::RT); }").executionPlan("risk::RT"), "another mapping"));
+        // a let over the base, kept too, is planned under the same from(), and the base under it through that let
+        ExecutionPlan chained = Compiler.query(MAPPED, "{| let base = " + TRADES + "; let fx = $base->filter(x|$x.desk =="
+                + " 'FX'); $fx->select(~[id, notional])->from(risk::Map, risk::RT); }").executionPlan("risk::RT");
+        ExecutionPlan.Sequence steps = assertInstanceOf(ExecutionPlan.Sequence.class, chained.root());
+        assertEquals(3, steps.steps().size(), "the base, the let over it, then the answer");
+        assertEquals(through, java.util.Objects.requireNonNull(assertInstanceOf(ExecutionPlan.Effect.class,
+                steps.steps().get(0)).sql().request()).identity(), "the base read through a let is the same table");
+        // read through two mappings, it is no one table
+        var two = assertThrows(com.legend.error.NotImplementedException.class, () -> Compiler.query(MAPPED,
+                "{| let base = " + TRADES + "; $base->from(risk::Map, risk::RT)->concatenate($base->from(risk::ByRegion,"
+                        + " risk::RT)); }").executionPlan("risk::RT"));
+        assertEquals("the relation let base, kept on Deephaven, is read under more than one from(), and is not the"
+                + " same statement under each: a kept let's statement is one", two.getMessage());
+    }
+
+    /** A base that is the same statement under every from() around its reads is one table, whatever they name: a
+     *  table's rows are read through no mapping. */
+    @Test
+    void aBaseThatMeansOneStatementUnderEveryFromIsOneTable() {
+        String rows = "#>{risk::Ref.trades}#->select(~[id, desk, notional])";
+        String alone = baseOf(Compiler.query(MAPPED, "{| let base = " + rows + "; $base->filter(x|$x.id > 1); }")
+                .executionPlan("risk::RT"), "read under no from()");
+        assertEquals(alone, baseOf(Compiler.query(MAPPED, "{| let base = " + rows
+                + "; $base->from(risk::RT)->concatenate($base); }").executionPlan("risk::RT"),
+                "read under a from() and under none"));
+        assertEquals(alone, baseOf(Compiler.query(MAPPED, "{| let base = " + rows + "; $base->from(risk::Map, risk::RT)"
+                + "->concatenate($base->from(risk::ByRegion, risk::RT)); }").executionPlan("risk::RT"),
+                "read under two mappings"));
+        ExecutionPlan chained = Compiler.query(MAPPED, "{| let base = " + rows + "; let a = $base->filter(x|$x.id > 1)"
+                + "->from(risk::RT); $a->concatenate($base); }").executionPlan("risk::RT");
+        ExecutionPlan.Sequence steps = assertInstanceOf(ExecutionPlan.Sequence.class, chained.root());
+        assertEquals(3, steps.steps().size(), "the base, the let over it, then the answer");
+        assertEquals(alone, java.util.Objects.requireNonNull(assertInstanceOf(ExecutionPlan.Effect.class,
+                steps.steps().get(0)).sql().request()).identity(), "read by a let under a from() and by the answer");
     }
 
     /** A query reading a kept base plans as steps, so it has no text plan: refused by name for its own reason, a

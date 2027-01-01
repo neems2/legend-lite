@@ -7,9 +7,9 @@ import { deploymentAsks } from '../src/app/deployment-asks.ts';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { lambda } from '../../pure-protocol/src/index.ts';
+import { lambda, type Lambda } from '../../pure-protocol/src/index.ts';
 import type { Query } from '../../query-store/src/wire.ts';
-import { deploymentFor, modelShelf, tableShelf, type Offer, type Shelf } from '../src/project-sources.ts';
+import { deploymentFor, deploymentsOf, modelShelf, tableShelf, type Offer, type Shelf } from '../src/project-sources.ts';
 import { deploymentPick } from '../src/app/project-picks.ts';
 import type { LitePlanner } from '../src/lite-planner.ts';
 import type { ModelOptions } from '../src/planner.ts';
@@ -126,7 +126,7 @@ DataSpace t::Desk
 const planner = plannerFor(MODEL, 't::TabRuntime');
 // a query is opened from the kinds of element it asks for, and nothing else of the project
 const reading = { elements: (model: string, kinds?: readonly string[]) => planner.modelElements(model, kinds), parse: (text: string) => planner.parse(text) };
-const models = async (): Promise<Shelf> => modelShelf(await reading.elements(MODEL), (...of) => planner.mapped(MODEL, ...of));
+const models = async (): Promise<Shelf> => modelShelf(await reading.elements(MODEL), { mapped: (...of) => planner.mapped(MODEL, ...of), places: (...of) => planner.places(MODEL, ...of) });
 const tables = async (): Promise<Shelf> => tableShelf(await reading.elements(MODEL), await planner.tables(MODEL));
 
 const named = (offers: readonly Offer[], name: string): Offer => {
@@ -174,6 +174,76 @@ describe('the models a project offers, each through a data space', () => {
     const offers = (await models()).at('t::Desk tab');
     assert.doesNotMatch((await record(named(offers, 'Order'))).content, /note/);
     await assert.rejects(record(named(offers, 'Book')), /^Error: t::Mapping maps no property of t::Book a grid can show$/);
+  });
+
+  it('through a data space that names no runtime, a class is read where the data product behind it is deployed', async () => {
+    const shared = (more: string) => `
+###Lakehouse
+Ingest d::Feed Snapshot<CSV> [ HELD( ID: Varchar(20)[1], QTY: BigInt ) pk=[ ID ] writeMode=BatchMilestoned; ]
+Deployment d::One { deploys: [ d::Feed, d::Book ]; history: d::Db; }
+${more}
+###DataProduct
+DataProduct d::Book { accessPoints: [ model Model { mapping: d::Map; } [ ], its [ held: LH(|#I{d::Feed.HELD}#->latest()) ] ] }
+
+###DataSpace
+DataSpace d::Shared { executionContexts: [ { name: 'product'; mappingProvider: d::Book.model; }, { name: 'none'; mapping: d::Nowhere; } ]; defaultExecutionContext: 'product'; }
+
+###Pure
+Class d::Held { id: String[1]; qty: Integer[0..1]; }
+function d::rows(): meta::pure::metamodel::relation::Relation<Any>[1] { #P{d::Book.held}# }
+
+###Mapping
+Mapping d::Map ( *d::Held: Relation { ~func d::rows():Relation<Any>[1] id: ID, qty: QTY } )
+Mapping d::Nowhere ( *d::Held: Relational { ~mainTable [d::Tables] T id: [d::Tables] T.ID } )
+
+###Relational
+Database d::Tables ( Table T ( ID VARCHAR(20) PRIMARY KEY ) )
+
+###Connection
+RelationalDatabaseConnection d::Db { store: d::Tables; type: DuckDB; specification: DuckDB { path: 'one.duckdb'; }; auth: Test; }
+RelationalDatabaseConnection d::Db2 { store: d::Tables; type: DuckDB; specification: DuckDB { path: 'two.duckdb'; }; auth: Test; }
+`;
+    const read = async (text: string) => {
+      const own = plannerFor(text, 'd::One');
+      const project = {
+        mapped: (_model: string, ...of: [string, string, Lambda]) => own.mapped(text, ...of),
+        places: (_model: string, ...of: [string, Lambda]) => own.places(text, ...of),
+        tables: () => own.tables(text),
+      };
+      const its = { elements: (_model: string, kinds?: readonly string[]) => own.modelElements(text, kinds), parse: (query: string) => own.parse(query),
+        tsItem: () => Promise.reject(new Error('unasked')), project };
+      return { its, shelf: await modelShelf(await own.modelElements(text), { mapped: (...of) => project.mapped(text, ...of), places: (...of) => project.places(text, ...of) }) };
+    };
+    const { its, shelf } = await read(shared(''));
+    assert.deepEqual(shelf.places, [{ id: 'd::Shared product', title: 'd::Shared: product' }, { id: 'd::Shared none', title: 'd::Shared: none', why: 'it names no runtime' }]);
+    const q = await record(named(shelf.at('d::Shared product'), 'Held'));
+    assert.equal(q.content, '|d::Held.all()->project(~[id:x|$x.id, qty:x|$x.qty])');
+    const asks = (() => Promise.resolve('d::Two')) as never;
+    const on = (text: string, from: typeof its): DeploymentOf => (what) => deploymentPick(asks, 'q', what, from, text);
+    const opened = await savedQueryRead(q, 'm', its, on('m', its));
+    assert.deepEqual([opened.runtime, opened.deployment, opened.how.mapping, opened.dataSpace?.context], ['d::One', 'd::One', 'd::Map', 'product']);
+    assert.match((await plannerFor(shared(''), 'd::One', { mapping: 'd::Map' }).plan(lambda([], opened.source))).sql, /FROM d__Book\.held /);
+    // in two databases, the person says which; behind no product, nothing does
+    const two = await read(shared('Deployment d::Two { deploys: [ d::Feed, d::Book ]; history: d::Db2; }'));
+    const page = globalThis as { document?: unknown };
+    page.document = {};
+    try {
+      assert.equal((await savedQueryRead(q, 'm', two.its, on('m', two.its))).deployment, 'd::Two');
+    } finally {
+      delete page.document;
+    }
+    await assert.rejects(savedQueryRead(q, 'm', its), /the query reads the data space d::Shared, which is read on a deployment: this host reads none/);
+    await assert.rejects(record(named(shelf.at('d::Shared none'), 'Held')),
+      /d::Shared names no runtime for 'none', and d::Held reads no data product through d::Nowhere: nothing says where it runs/);
+    // a class of the mapping that nothing places, read before the one that is: the context opens all the same, and that
+    // class is refused by name when it is read
+    const mixed = await read(shared('').replace('DataProduct d::Book', 'DataProduct d::Gone { accessPoints: [ its [ rows: LH(|#I{d::Feed.HELD}#->latest()) ] ] }\nDataProduct d::Book')
+      .replace('function d::rows()', 'Class d::Aged { id: String[1]; }\nfunction d::old(): meta::pure::metamodel::relation::Relation<Any>[1] { #P{d::Gone.rows}# }\nfunction d::rows()')
+      .replace('Mapping d::Map ( *d::Held', 'Mapping d::Map ( *d::Aged: Relation { ~func d::old():Relation<Any>[1] id: ID }\n  *d::Held'));
+    assert.deepEqual(mixed.shelf.at('d::Shared product').map((o) => o.name), ['Aged', 'Held']);
+    assert.deepEqual(mixed.shelf.places[0], { id: 'd::Shared product', title: 'd::Shared: product' });
+    assert.equal((await record(named(mixed.shelf.at('d::Shared product'), 'Held'))).content, q.content);
+    await assert.rejects(record(named(mixed.shelf.at('d::Shared product'), 'Aged')), /no deployment of the model deploys the data product d::Gone/);
   });
 
   it('a class that keeps versions asks for its dates, the latest offered', async () => {
@@ -277,15 +347,16 @@ describe('the deployment a query over a table runs on', () => {
     const all = await planner.tables(MODEL);
     const asked: (readonly string[])[] = [];
     const choose = (on: readonly string[]): Promise<string | undefined> => { asked.push(on); return Promise.resolve(on[1]); };
-    assert.equal(await deploymentFor(orders, all, choose), 't::InTheTab');
+    const said = 'the dataset ORDERS of t::Feed';
+    assert.equal(await deploymentFor(said, deploymentsOf(orders, all), choose), 't::InTheTab');
     assert.deepEqual(asked, [['t::OnServer', 't::InTheTab']]);
     const one = all.map((t) => ({ ...t, on: t.on.slice(0, 1) }));
-    assert.equal(await deploymentFor(orders, one, choose), 't::OnServer', 'nothing to choose');
+    assert.equal(await deploymentFor(said, deploymentsOf(orders, one), choose), 't::OnServer', 'nothing to choose');
     assert.equal(asked.length, 1);
-    await assert.rejects(deploymentFor(orders, all, () => Promise.resolve(undefined)), /no deployment was chosen to read the dataset ORDERS of t::Feed on/);
-    await assert.rejects(deploymentFor({ ...orders, of: 't::News', name: 'THE NEWS' }, all, choose),
+    await assert.rejects(deploymentFor(said, ['a', 'b'], () => Promise.resolve(undefined)), /no deployment was chosen to read the dataset ORDERS of t::Feed on/);
+    assert.throws(() => deploymentsOf({ ...orders, of: 't::News', name: 'THE NEWS' }, all),
       /the dataset THE NEWS of t::News cannot be read: no deployment loads it/);
-    await assert.rejects(deploymentFor({ ...orders, name: 'GONE' }, all, choose), /its project has no dataset GONE of t::Feed/);
+    assert.throws(() => deploymentsOf({ ...orders, name: 'GONE' }, all), /its project has no dataset GONE of t::Feed/);
   });
 
   it('is not asked for where one alone opens on this page, and says why where none does', async () => {
@@ -296,7 +367,7 @@ describe('the deployment a query over a table runs on', () => {
     const read = (elements: unknown[], names: string[]) => ({
       parse: () => Promise.reject(new Error('unasked')), tsItem: () => Promise.reject(new Error('unasked')), elements: async () => elements,
       roads: { legendLite: '', warehouse: '', by: {}, signIn: {} },
-      project: { mapped: async () => [], tables: async () => [{ of: 't::Feed', name: 'ORDERS', accessPoint: false, view: false, businessDates: false, on: names, why: null }] },
+      project: { mapped: async () => [], places: async () => names, tables: async () => [{ of: 't::Feed', name: 'ORDERS', accessPoint: false, view: false, businessDates: false, on: names, why: null }] },
     });
     const asks = () => assert.fail('a window was opened') as never;
     const [dev, prod, more] = [on('Dev', 'Duck', 'DuckDB'), on('Prod', 'Pg', 'Postgres'), on('More', 'Pg2', 'Postgres')];
