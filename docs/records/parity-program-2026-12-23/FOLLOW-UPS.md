@@ -34,7 +34,7 @@ and the tags x and y, Bob the pet rex and the tag x.
 | h | `$x.boss.nxt->filter(z\|$z.nxt.name == 'b').name`, a column | refused; before #665 the filter was dropped | an answer |
 | i | `S.all().nxts->filter(y\|$y.boss.k > 1).nxts->project(~[k: x\|$x.k])`, and `$x.nxts.nxts->filter(y\|$y.boss.k > 1).nxts->size()`, a column; `boss` is an association's end | asks the boss of the object the step was made from | the boss of the object it leads to |
 | j | `$x.nxts->drop(1).boss.reports.name->joinStrings(',')`, a column | drops one of the reports | drops one of `nxts` |
-| k | `S.all()->project([s\|$s.id, s\|$s.orders->map(o\|$s.orders.item)],['k','a'])`; `$s.orders->map(o\|$s.orders->map(z\|$o.item + $z.item))` too | refused by name since the made objects' pull request; `main` answered one value an item, `[1, pen] [1, ink]` | every item's whole list: four rows for an owner of two |
+| k | `S.all()->project([s\|$s.id, s\|$s.orders->map(o\|$s.orders.item)],['k','a'])`; `$s.orders->map(o\|$s.orders->map(z\|$o.item + $z.item))` too | refused by name since the made objects' pull request; `main` answered one value an item, `[1, pen] [1, ink]`. Fetched (`a: $src.orders->map(z\|$src.tags)` over tables) `main` answered an object for each joined row; refused by name by the planner's guard since 2027-01-01 (`reviews-791`, `RootTRA`) | every item's whole list: four rows for an owner of two; fetched, one object with the whole list |
 | l | `S.all().orders->project([o\|$o.item, o\|$o.qty],['i','q'])` | a row of nothing for an owner with no orders | Pure: no row for it. Not a fault of the code: `main` keeps legend-engine's left join on purpose (`StoreResolver`, "the engine's null rows are asserted by the corpus"); over records it has no such row. Kept by the signed design of 2026-12-25 (`a-question-is-a-query-of-its-own`) and the register's `function-of-a-missing-object`; the user, 2026-12-31: "Yes make all the engine quirks on engine door/edition", so legend-engine's edition keeps the row and lite's and Pure's have none (its design page is next) |
 
 - a to c: a cut after a step counts the rows of the joins above it. `StoreResolver.cutFirst` puts a cut beneath them, but
@@ -550,7 +550,53 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   answers one row with the list in a cell (`[1, [Ann, Lee]]`), on `main` too, where a list of a class's objects gives a
   row for each: to be looked at with it.
 - **One for each of a list, from values of the list's owner too, fetched:** `l: $src.orders->map(x|^O(n = $src.first +
-  ':' + $x.item))`. As columns it answers. A list's node reads the list's objects alone.
+  ':' + $x.item))`. **Answers since 2027-01-01** (the design's last section): a value of a fetched object reads the
+  rows around its own by the variable. What is left of it, each recorded (`use-cases/reviews-791`):
+  - refused by name, by the planner: a value where a function over a list reads a list that is joined to the row
+    the function is asked of, that one again or another (`a = $src.orders->map(z|$src.tags)` over tables; an `if`
+    whose branch is such a list; `a = $src.tags->map(z|$o.parts->map(q|$q.p + $z))`). It is row k above met in a
+    fetch: `main` answers it with the owner's rows multiplied with no object made, and refuses it now too
+    (`RootTRA`). The guard reads the planned query (`QuestionPlanner.requireAskedLists`: what a question reads of the
+    row it is asked of), so a set's line, a derived property and an object built in a set's line are refused alike
+    (`ThruTA1` to `ThruTD4`, `SndTA1` to `SndTK1`). Over records, where the list is the row's own value, 7 of the
+    second review's 21 such forms answer and 14 are refused with their twins. To answer over tables the list is
+    asked once for each row, as a question of its own inside the function: the lists' piece. A value that is not
+    fetched is not read, and refuses nothing;
+  - refused by name: a read of the owner where the owner's rows are records and the list's are a table's;
+  - the order inside a list, on DuckDB, where SQLite's and H2's is Pure's (each marked wrong in the suite; the
+    lists' own piece):
+    - a list that a join brings, inside a function that reads a row two rows around it (`TLitL`, `SndTB7`,
+      `SndTB11`, `SndTC1`, `SndTG1`, `SndTH3`): the statement states no order for a table's rows;
+    - a list read once for each value of another, over records (`SndJC3`, `SndJK1`; at the root too, on `main`:
+      `RootJRA`, `SrcJ/rawj`): the order key is the outer list's place alone;
+    - values of equal sort keys (`SndJD3`, `sortBy` by a key every value shares), DuckDB and SQLite alike.
+    One question whose list's order changed between two runs is left out of the suite (`TConcOwn`,
+    `$src.tags->concatenate($src.alt)`);
+  - a checked fetch shows, in an object's source, what its made objects read of the owner (no oracle: legend-engine
+    does not make the objects).
+  - an owner mapped by a union of tables whose sets each map a list of values (`tags: [DB]@PT | TG.V` in both): the
+    root's object comes once for each value, a fetch of `T{k}` alone too, on `main` as well. A made object that reads
+    the owner now reaches it, where `main` refused the made object by name (`{"k":1,"l":[…]}` twice; with
+    `$src.tags->joinStrings(',')` DuckDB refuses the statement and SQLite says "malformed JSON"). The list of values
+    is to be gathered, or asked as a question, before the sets are put together (the third review's S1);
+  - an internal error (`UnfoldableRef: $row:…`): a function inside a function whose inner test reads a list of the
+    made object's item, `a = $src.orders->filter(z|$z.parts->exists(p|$p.p->in($o.parts.p))).item`, over records and
+    tables. `main` fails the same way at the root with no object made (`->in($src.tags)`), and refused the made one
+    by name. It is a question two rows away from the list it reads (the third review's S2);
+  - a function that gives a list written in place (`$o.parts->map(z|[$z.p, $src.first])`) fails inside
+    ("MULTIPLICITY-STAMP INVARIANT VIOLATED"), as `[$z.p, 'x']` does on `main`, at the root and in a made object;
+  - DuckDB's order of a list read once for each value of another shows in a joined text too
+    (`$o.parts->map(z|$src.tags)->joinStrings(',')`: `y0,x0,y0,x0`, where SQLite's is `x0,y0,x0,y0`).
+  - a class asked of the owner's own single object that a JSON record holds, inside a made object: an error that
+    names a mapping fault that is not there, with an internal name
+    (`n = $src.customer.address->match([b:Bill[1]|$b.x, a:Address[1]|$a.name])` where `customer` is a JSON column:
+    "property 'stc_s__Bill___$member' of class 's::Address' has no binding in mapping"). The same for `typeName()`,
+    `instanceOf`, a cast, a list that is the record's own, a made object that holds the owner's object, and an owner
+    from a JSON source; `->subType(@Bill).x` answers, and so does the class asked of the item, at the root, or as
+    columns. `main` before #802 refused the fetch by name. It is to answer, or until then be refused by name: the
+    resolver turns a class asked of a held object into reads of its record (`CorrelatedSubselects`), and a fetched
+    node's value that reads a variable around it does not get that (the look at #802's merge, S1; the 18 such
+    questions of `use-cases/reviews-802-2`).
 - **One for each of a list of values that are no objects, fetched:** `l: $src.orders.item->map(i|^O(n = $i))`. As
   columns it answers a row for each. A fetch writes a list of such values as they are, so a graph of objects made of
   them has no rows to be read off yet.
@@ -644,13 +690,14 @@ plain value of it and of what it holds, an item of a list that the item holds in
   there is no object. To answer the refused ones, `toOne()` needs a raise of its own. Recorded in
   `use-cases/reviews-789` (models `Gone`, `GoneHeld`, `Deep`, `DeepHeld`, `Bare`, `BareHeld`, `Cond`). Found by the
   review of the whole change, in two looks.
-- **`toOne()` of an object a record holds has no raise of its own: the next piece, to be looked at closely** (the
-  user, 2027-01-01: "Let's land this and add for the next session to look closely and carefully"). Pure's `toOne()`
+- **`toOne()` of an object a record holds has no raise of its own: to be looked at closely, after the big pieces**
+  (the user, 2027-01-01: "Let's land this and add for the next session to look closely and carefully", and later
+  that day: "let's do the other big chunky pieces of work before we revist toOne"). Pure's `toOne()`
   raises where there is no object, in its own Java runtime. Legend-engine's SQL generator writes nothing for it
   (`pureToSQLQuery.pure`: `toOne_T_MANY__T_1_` is `processNoOp`). Lite raises in SQL, and only where the object is
-  read over a JSON source (over a JSON column never: the next entry), so an answer that reads nothing of the object is
-  given for an object that is not there. Known wrong, recorded in `use-cases/reviews-789` (models `Mapped` and
-  `MappedHeld`). On `main` too: a constant through a `map` of such an object (`$src.inner->toOne()->map(k|'x')` gives
+  read over a JSON source (over a JSON column never: the entry after the next), so an answer that reads nothing of
+  the object is given for an object that is not there. Known wrong, recorded in `use-cases/reviews-789` (models
+  `Mapped` and `MappedHeld`). On `main` too: a constant through a `map` of such an object (`$src.inner->toOne()->map(k|'x')` gives
   `x`), and a `map` before the `toOne()` (`$src.inner->map(i|$i.zip)->toOne()` gives null). New with the JSON column
   pieces (#789), five questions that the user accepted as recorded wrong: the class's name through a `map`
   (`$src.inner->toOne()->map(i|$i->typeName())` gives `Mid`, over a JSON source and over a JSON column), found by the
@@ -660,6 +707,18 @@ plain value of it and of what it holds, an item of a list that the item holds in
   Pure, legend-engine's in-memory run and its SQL each answer (ask the runner, on a JSON source and on a JSON column);
   which edition keeps which answer (the user's to rule); where the raise belongs, so that it is there whether or not
   the object is read (a new mechanism: a design page first); then the guard and these marks go.
+  Read in the pinned sources on 2027-01-01 (under Bazel's `external/`, the folders `+http_archive+legend_pure_src`
+  and `+http_archive+legend_engine_src`):
+  - **Pure raises in its Java runtime:** `CommonToMultiplicity.java` (interpreted) and `CompiledSupport.java`
+    (compiled): "Cannot cast a collection of size N to multiplicity [1]".
+  - **Legend-engine's in-memory run raises in Java:** the Java it generates calls `Library.toOne`
+    (`core_external_language_java_conventions_essential/grammar/lang.pure`, function `toOne`), and
+    `org/finos/legend/engine/plan/dependencies/util/Library.java` throws `IllegalStateException("Cannot cast a
+    collection of size 0 to multiplicity [1]")` for nothing, and for a list that is not of one.
+  - **Legend-engine's SQL does not check:** `core_relational/relational/pureToSQLQuery/pureToSQLQuery.pure` pairs
+    `toOne_T_MANY__T_1_` with `processNoOp` ("Ignores the function and only processes the first parameter").
+  - **Not asked yet:** what legend-engine's runner answers to the recorded questions (`use-cases/reviews-789`, models
+    `Mapped` and `MappedHeld`), on a JSON source and on a JSON column.
 - **A value read through a cast after `toOne()` breaks inside** (`$src.inner->toOne()->cast(@s::SubMid).leaf.code`:
   `IsolationWall`), where `main` refuses by name. Recorded (`use-cases/reviews-789`, `Cond/castThenPast`). Found by
   the third look.
@@ -854,6 +913,63 @@ The step's own list is in the plan ("Step 5"). Found with its first piece:
   refusal should name the shape (`reviews-780-chains`, XJC).
 - **H2:** a list of a record's objects kept by their class is the known limit of its JSON lists
   (`lanes/h2.txt`).
+
+### What is left of a fetch's serializer options (step 6)
+
+`removePropertiesWithNullValues`, `removePropertiesWithEmptySets` and `dateTimeFormat` are read, of `alloyConfig`'s
+call and of the object a query writes, and answer as legend-engine does on DuckDB and SQLite (a run of legend-engine
+on each question of a fetch in `use-cases/serializer-options` that it can be asked, 74 of the 85:
+`grid/serializer.py`). Left:
+
+- **A checked fetch's own objects keep every key.** Legend-engine leaves keys out of the objects a checked fetch
+  writes around a value too (a run of it, 2027-01-01: the suite's `SC`, its answers in
+  `grid/serializer-options.engine.json`): with `removePropertiesWithEmptySets` a `defects` of none, the object's and
+  its source's, and a defect's `path` of none; with `removePropertiesWithNullValues` a defect's `externalId` and a
+  path's `index`. Lite leaves them out of the value and of the source's value alone. The object a query writes is
+  refused by name for a checked fetch, as it was on `main`; `alloyConfig`'s call answers as it did on `main`, and its
+  three questions are marked wrong in the suite's file. Two recorded answers hold a `"defects":[]` the same way
+  (`worked-answers/checked-subtype-sources`: `UnionNested/ATyped`, `UnderBothBindsNone/ATyped`), so the fix moves
+  them and is the user's to see: it belongs with the checked fetch's piece (row 5 of the plan's order). What it needs:
+  `CheckedEnvelope.wrap` and `defect` write through the one object writer, and the lifted path of a child's defect
+  (`SqlExpr.CheckedDefects`) says whether an index of none is written.
+- **An object of a class under the fetched one (`->subType`)** is written through the same writer as any other (the
+  first review of #811). No run of legend-engine judges it: asked a tree with `->subType` of a class read straight
+  from a JSON connection it raises "Only one return type should be selected during Serialization Class generation".
+  Its writer's code is what was read (`serialize.pure`: one `Writer` writes a subtype's properties). The piece that
+  makes a subtype's own set (row 7 of the order) can ask it.
+- **Formats.** A run of `Z` or of `X` is one zone, as legend-pure's pattern reads it (`DateFormatPattern.runLength`):
+  in a fetch's format and in Pure's `format('%t{...}')` alike (`SDT/fmtZZ`, `fmtXX` and `fmtZ` of the suite's
+  file), which wrote one zone a letter until #811. A format that legend-engine's check does not take
+  (`validateDateTimeFormat`, `dateExtension.pure`) is refused with its sentence.
+  Legend-engine takes and lite refuses by name: a zone in brackets (`[EST]yyyy-...`), `z`, a month or a day of one
+  letter (`yyyy-M-d`), and a run of `S` that is not of 3, 6 or 9.
+- **The other databases refuse a key left out,** by name, as they did on `main` ("a JSON merge reached H2, which has
+  no json_merge_patch()"; BigQuery, ClickHouse, Databricks, Postgres and Trino alike; Snowflake takes one patch and
+  refuses more; MongoDb writes one patch over an empty object and refuses any other, since its merge drops every key
+  of no value, the patched object's own too). The object is written as a JSON merge patch, which DuckDB and SQLite
+  have and are run with; MariaDB writes one too, and no run of it has been made. Each of the
+  others has its own way to leave a key of no value out (Postgres `jsonb_strip_nulls`, BigQuery `JSON_STRIP_NULLS`,
+  Snowflake `OBJECT_CONSTRUCT`, which leaves them out unasked): the node should say "this object, its keys of no
+  value left out" and each dialect write it its way. `use-cases/plans/` lists what each refuses today.
+- **A DateTime that the reader of a JSON source does not take:** three of legend-engine's seven tests of these
+  options (the other four pass). A DateTime to the hour (`2018-03-12T13`,
+  `supportForDateTimePartialNoMinutesSerializedWithNanoseconds`) and an offset with no colon (`…21.000+1200`, which
+  the test's `data:` URL writes `%2B1200` and lite does not decode, `supportForDateTimeWithDifferentTimezone`) are
+  refused by DuckDB's reader; nine digits after the second are refused by name, never cut (S181,
+  `supportForDateTimeTimezoneWithNanoseconds`). SQLite's reads an offset's value without its offset, and one digit
+  after the second as a millionth (`…21.1` is `…21.000001`): both marked wrong in the suite's file, on its lane.
+  These are `main`'s readers, not the options.
+- **With no format asked,** a DateTime read from a JSON source is written with nine digits after the second (the
+  ruled row S312), where legend-engine writes the value's own digits (`…21.000`, `…T15:20:21`, `…T15:20`): 4 of the
+  85 questions, and the two tests of the plan's row "a DateTime written with nine digits".
+- **A fetched object's own values are written before its objects,** whatever the tree's order
+  (`{id, firm{name}, name}` writes `id, name, firm`), on `main` too. Legend-engine writes the tree's order, and a
+  checked object's source by its properties' names (`SC/chk_plain` of the suite's file). The same object; a
+  comparison of JSON does not see it.
+- **Pure's `format('%t{…}')` refuses a run of `S` other than three.** Only a fetch's `dateTimeFormat` takes a run of
+  six or nine, as legend-engine's writer reads it (as many digits as the run); legend-pure's `format` writes, from
+  four on, the value's own digits. Not ruled, and no test asks for it.
+- **`includeObjectReference`** is read of both forms, and answers as before.
 
 ## 5. Typed objects in place of JSON text
 

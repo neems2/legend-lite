@@ -252,10 +252,17 @@ final class SourceTrees {
      *  of them. */
     private static void read(List<TypedGraphTree> nodes, @com.legend.base.Nullable List<TypedGraphTree.Rule> rules,
             List<ConstraintReads> of) {
+        read(nodes, rules, of, Map.of());
+    }
+
+    /** {@code around}: the objects that the graphs around this one tell of, each by the variable its values name it by;
+     *  a value here may read them too. */
+    private static void read(List<TypedGraphTree> nodes, @com.legend.base.Nullable List<TypedGraphTree.Rule> rules,
+            List<ConstraintReads> of, Map<String, List<ConstraintReads>> around) {
         for (TypedGraphTree.Rule r : rules == null ? List.<TypedGraphTree.Rule>of() : rules) {
-            read(r.predicate(), of);
+            read(r.predicate(), of, around);
             if (r.message() != null) {
-                read(r.message(), of);
+                read(r.message(), of, around);
             }
         }
         for (TypedGraphTree t : nodes) {
@@ -272,19 +279,28 @@ final class SourceTrees {
                 continue;
             }
             if (value == null) {
-                read(t.children(), t.rules(), of.stream().map(o -> o.child(t.property())).toList());
+                read(t.children(), t.rules(), of.stream().map(o -> o.child(t.property())).toList(), around);
             } else if (GraphEmission.ownObject(value)) {
-                read(t.children(), t.rules(), of);
+                read(t.children(), t.rules(), of, around);
             } else if (value.body().get(0) instanceof TypedSerialize s && s.source() instanceof TypedGraphFetch f) {
-                read(f.tree(), f.rules(), ConstraintReads.read(value.parameters().get(0), f.source(), of));
+                Map<String, List<ConstraintReads>> seen = with(around, value.parameters().get(0), of);
+                read(f.tree(), f.rules(), ConstraintReads.read(f.source(), seen), seen);
             } else {
-                read(t.children(), t.rules(), read(value, of));
+                read(t.children(), t.rules(), read(value, of, around), around);
             }
         }
     }
 
-    private static List<ConstraintReads> read(TypedLambda value, List<ConstraintReads> of) {
-        return ConstraintReads.read(value.parameters().get(0), value.body().get(0), of);
+    private static List<ConstraintReads> read(TypedLambda value, List<ConstraintReads> of,
+            Map<String, List<ConstraintReads>> around) {
+        return ConstraintReads.read(value.body().get(0), with(around, value.parameters().get(0), of));
+    }
+
+    private static Map<String, List<ConstraintReads>> with(Map<String, List<ConstraintReads>> around, String name,
+            List<ConstraintReads> of) {
+        Map<String, List<ConstraintReads>> all = new java.util.HashMap<>(around);
+        all.put(name, of);
+        return all;
     }
 
     /** What is read of an object of {@code classFqn}, as a tree of the properties it holds: {@code reads}, by their
@@ -537,11 +553,6 @@ final class SourceTrees {
         TypedSpec made = each.made();
         TypedSpec where = each.where();
         if (each.objects() != null) {
-            if (VarUse.reads(made, v.name()) || where != null && VarUse.reads(where, v.name())) {
-                // a list's own node reads the list's objects alone
-                throw new Cannot(CatalogFeature.M2M_TARGET_INSTANTIATION, "the objects that the line of '"
-                        + t.property() + "' makes of a list and of the list's owner together");
-            }
             objects = each.objects();
             x = new TypedVariable(Objects.requireNonNull(each.x()), ExprType.one(objects.info().type()));
         } else if (where != null) {

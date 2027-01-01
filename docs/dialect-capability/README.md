@@ -45,7 +45,7 @@ input).
 | Databricks ([functions](functions.md#databricks), [aggregates](aggregates.md#databricks)) | Databricks | 101 | 113 | 10 | 20 | 48 |
 | DuckDb ([functions](functions.md#duckdb), [aggregates](aggregates.md#duckdb)) | DuckDB | 144 | 78 | 1 | 21 | 57 |
 | ClickHouse ([functions](functions.md#clickhouse), [aggregates](aggregates.md#clickhouse)) | ClickHouse | 68 | 147 | 10 | 19 | 49 |
-| SQLite ([functions](functions.md#sqlite), [aggregates](aggregates.md#sqlite)) | SQLite | 59 | 155 | 10 | 20 | 50 |
+| SQLite ([functions](functions.md#sqlite), [aggregates](aggregates.md#sqlite)) | SQLite | 58 | 156 | 10 | 20 | 50 |
 | MariaDb ([functions](functions.md#mariadb), [aggregates](aggregates.md#mariadb)) | MariaDB | 56 | 157 | 11 | 20 | 49 |
 | MySql ([functions](functions.md#mysql), [aggregates](aggregates.md#mysql)) | MySQL | 56 | 157 | 11 | 20 | 49 |
 | MongoDb ([functions](functions.md#mongodb), [aggregates](aggregates.md#mongodb)) | MongoDB | 0 | 207 | 17 | 20 | 207 |
@@ -99,7 +99,7 @@ input).
 | `STRUCT_INSERT` | R | E· | E· | E· | E· | E· | E· | E· | E· | E· | E· | E· | R |
 | `UNNEST` | R | E | R | E | R | E | E | E | R | R | R | R | R |
 | `LIST_FLATTEN` | S· | R | E· | S· | R | S· | S· | S· | E· | E· | E· | E· | R |
-| `JSON_MERGE_PATCH` | R | R | E· | R | R | R | E· | R | S· | S· | S· | E· | R |
+| `JSON_MERGE_PATCH` | R | R | E· | R | R | R | E· | R | E· | S· | S· | E· | R |
 | `SQRT` | S | E | S | S | E | S | S | S | S | S | S | E· | E· |
 | `CBRT` | S | S | S | S | S | S | S | S | E | E | E | E· | R |
 | `EXP` | S | E | S | S | E | S | S | E | S | S | S | E· | E· |

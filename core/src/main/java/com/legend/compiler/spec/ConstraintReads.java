@@ -173,6 +173,12 @@ public final class ConstraintReads {
         return collect(value, Map.of(self, of));
     }
 
+    /** Record what {@code value} reads of the objects {@code of} tells of, each by the variable that names it, and
+     *  answer the objects that the value may be. */
+    public static List<ConstraintReads> read(TypedSpec value, Map<String, List<ConstraintReads>> of) {
+        return collect(value, of);
+    }
+
     /** Record what {@code n} reads, and answer the objects it may be. */
     private static List<ConstraintReads> collect(TypedSpec n, Map<String, List<ConstraintReads>> env) {
         switch (n) {

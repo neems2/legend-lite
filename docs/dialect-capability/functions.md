@@ -1749,7 +1749,7 @@ Database types planned with it: SQLite.
 | `STRUCT_INSERT` | emulated | `structInsert` |  | 0 |
 | `UNNEST` | refused | `an unnest in a select list reached SQLite, which has no set-returning projection (an explode is placed in FROM as a json_each)` | `via SQLite.unnestProjection` | 83 |
 | `LIST_FLATTEN` | emulated | `composed in a block` | `via SQLite.lists` | 0 |
-| `JSON_MERGE_PATCH` | spelled | `json_patch` |  | 0 |
+| `JSON_MERGE_PATCH` | emulated | `jsonPatch` |  | 0 |
 | `SQRT` | spelled | `sqrt` |  | 4 |
 | `CBRT` | emulated | `(CASE WHEN … < 0 THEN -pow(-(…), 1.0 / 3) ELSE pow(…, 1.0 / 3) END)` |  | 3 |
 | `EXP` | spelled | `exp` |  | 4 |

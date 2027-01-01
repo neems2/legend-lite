@@ -1816,22 +1816,44 @@ public final class Lowerer {
         return GroupLists.reduced(this, ac.base().withGroupBy(keys).withProjections(ps), g.aggs(), contract);
     }
 
-    /** One envelope lambda lowered STRICTLY against the base select —
-     * leaves, subType patches, witnesses, order keys and checked
-     * constraints share the rule: read your own row only (an outer-scope
-     * fallback could silently supply a same-named parent column, audit
-     * L2); a miss is loud naming the site. */
+    /** What {@code leaf}, a function of one row of {@code base}, reads: of its own row, that row's alone, strictly
+     *  (a miss is the caller's to name); of another variable, the row around that holds it, by the variable. */
+    private ColumnResolver ownRowThenAround(TypedLambda leaf, SqlSelect base) {
+        String own = leaf.parameters().isEmpty() ? null : leaf.parameters().get(0);
+        var around = List.copyOf(enclosing);
+        return (v, name) -> {
+            if (v == null || v.equals(own)) {
+                return resolveOrThrow(base, name);
+            }
+            for (var outer : around) {
+                if (attempt(() -> correlated(() -> outer.resolve(v, name))) instanceof Resolution.Resolved found) {
+                    return found.expr();
+                }
+            }
+            throw new NotImplementedException(CatalogFeature.M2M_TARGET_INSTANTIATION, "a value of a fetched object"
+                    + " that reads " + (name == null ? "an object" : "'" + name + "' of an object")
+                    + " around it which its statement does not hold is not supported yet");
+        };
+    }
+
+    /** One envelope lambda lowered against the base select: leaves, subType patches, witnesses, order keys and checked
+     *  constraints share the rule ({@link #ownRowThenAround}); a miss of its own row is loud naming the site. */
     private SqlExpr envelopeScalar(TypedFuncCol cc, SqlSelect base,
             String what) {
-        switch (attempt(() -> scalar(LambdaBinding.last(cc.fn()),
-                (v, name) -> resolveOrThrow(base, name)))) {
-            case Resolution.Resolved r -> {
-                return r.expr();
-            }
+        return inPlace(envelopeRead(cc, base), cc, what);
+    }
+
+    private Resolution envelopeRead(TypedFuncCol cc, SqlSelect base) {
+        return attempt(() -> scalar(LambdaBinding.last(cc.fn()), ownRowThenAround(cc.fn(), base)));
+    }
+
+    private static SqlExpr inPlace(Resolution read, TypedFuncCol cc, String what) {
+        return switch (read) {
+            case Resolution.Resolved r -> r.expr();
             case Resolution.Unfoldable u -> throw new IllegalStateException(
                     what + " '" + cc.name() + "' references column '"
                     + u.column() + "', unresolvable in the envelope source");
-        }
+        };
     }
 
     /** THE JSON EGRESS CONFORM (§4bZ-V B4): serialized-graph values
@@ -1869,6 +1891,15 @@ public final class Lowerer {
             SqlSelect rows = objects.rows().withProjections(resultColumn(object));
             return g.arrayWrap() ? rows.withOrderBy(objects.order()) : rows;
         }
+        if (!(objects.rows().from() instanceof SqlSource.Dual)
+                && RelationPredicates.readsOutside(object, objects.rows())) {
+            // an aggregate reads its own rows alone: an object that reads a row around them is their column first
+            Sorts.Apart shown = Sorts.apart(this,
+                    objects.rows().withProjections(resultColumn(object)).withOrderBy(objects.order()), true);
+            SqlExpr.Column column = Objects.requireNonNull(Fold.sourceColumn(shown.rows().from(), "result"));
+            return shown.rows().withProjections(resultColumn(
+                    new SqlExpr.JsonArrayAgg(column, Sorts.placingNulls(shown.order()))));
+        }
         return objects.rows().withProjections(resultColumn(
                 new SqlExpr.JsonArrayAgg(object, Sorts.placingNulls(objects.order()))));
     }
@@ -1891,16 +1922,30 @@ public final class Lowerer {
     /** The objects {@code g} writes of its own rows, one a row, {@code beside} each what the row holds of {@code shown},
      *  the order asked of them apart. */
     private Sorts.Apart objects(TypedSerializeGraph g, List<TypedFuncCol> shown, List<OutputCol> beside) {
-        Sorts.Apart asked = Sorts.apart(this, relation(g.source()));
+        SqlSelect rows = relation(g.source());
+        Sorts.Apart inPlace = objects(g, shown, beside, Sorts.apart(this, rows), true);
+        // a value the rows show that cannot be written in its place is read by its name, off the rows isolated
+        return inPlace != null ? inPlace
+                : Objects.requireNonNull(objects(g, shown, beside, Sorts.apart(this, rows, true), false));
+    }
+
+    /** {@code orIsolated}: null where a value of {@code g}'s own cannot be written in the place of what
+     *  {@code asked}'s rows show. */
+    private Sorts.@com.legend.base.Nullable Apart objects(TypedSerializeGraph g, List<TypedFuncCol> shown,
+            List<OutputCol> beside, Sorts.Apart asked, boolean orIsolated) {
         SqlSelect base0 = asked.rows();
         SqlSelect[] fr = {base0};
         // no fold pass's resolver (its reads have no isolate-and-retry behind them): the budget refuses nothing
         ColumnResolver own = scopedResolver(base0, g.rowVar(), Fold.Budget.unbounded());
         List<SqlExpr> kv = new ArrayList<>(2 * (g.leaves().size() + g.nested().size()));
         for (TypedFuncCol leaf : g.leaves()) {
+            Resolution read = envelopeRead(leaf, fr[0]);
+            if (orIsolated && read instanceof Resolution.Unfoldable) {
+                return null;
+            }
             kv.add(new SqlExpr.StringLit(leaf.name()));
-            kv.add(GraphAggDecorrelate.apply(fr, Fold.jsonLeaf(
-                    envelopeScalar(leaf, fr[0], "serialize leaf"), leaf), this::nextAlias));
+            kv.add(GraphAggDecorrelate.apply(fr, Fold.jsonLeaf(inPlace(read, leaf, "serialize leaf"), leaf,
+                    g.dateTimeFormat()), this::nextAlias));
         }
         List<SqlExpr.CheckedDefects.Hoist> hoists = new ArrayList<>();
         nested(fr, g, own, hoists, List.of(), kv);
@@ -1972,9 +2017,8 @@ public final class Lowerer {
         List<SqlExpr> kv = new ArrayList<>(2 * (g.leaves().size() + g.nested().size()));
         for (TypedFuncCol leaf : g.leaves()) {
             kv.add(new SqlExpr.StringLit(leaf.name()));
-            switch (attempt(() -> scalar(LambdaBinding.last(leaf.fn()),
-                    (v, name) -> resolveOrThrow(base, name)))) {
-                case Resolution.Resolved r -> kv.add(Fold.jsonLeaf(r.expr(), leaf));
+            switch (attempt(() -> scalar(LambdaBinding.last(leaf.fn()), ownRowThenAround(leaf.fn(), base)))) {
+                case Resolution.Resolved r -> kv.add(Fold.jsonLeaf(r.expr(), leaf, g.dateTimeFormat()));
                 case Resolution.Unfoldable u -> throw new IllegalStateException(
                         "embedded serialize leaf '" + leaf.name()
                                 + "' references column '" + u.column()
@@ -2005,7 +2049,7 @@ public final class Lowerer {
             pkv.addAll(kv);
             for (TypedFuncCol leaf : p.leaves()) {
                 pkv.add(new SqlExpr.StringLit(leaf.name()));
-                pkv.add(Fold.jsonLeaf(envelopeScalar(leaf, fr[0], "subType patch leaf"), leaf));
+                pkv.add(Fold.jsonLeaf(envelopeScalar(leaf, fr[0], "subType patch leaf"), leaf, g.dateTimeFormat()));
             }
             for (var child : p.children()) {
                 pkv.add(new SqlExpr.StringLit(child.property()));
@@ -2019,8 +2063,7 @@ public final class Lowerer {
             }
             SqlExpr member = envelopeScalar(p.member(), fr[0],
                     "subType membership witness");
-            whens.add(new SqlExpr.Case.When(member,
-                    new SqlExpr.JsonObject(pkv)));
+            whens.add(new SqlExpr.Case.When(member, SnapshotEnvelope.object(g, pkv, p)));
         }
         return new SqlExpr.Case(whens, obj, SqlExpr.Reason.CARRIER);
     }
@@ -5069,7 +5112,12 @@ public final class Lowerer {
             // and before that the fold applied unconditionally). A value read in the middle of a computation is lite's
             // own text, the print rule's item 5; one an assert reads at the end is printed at the edge (compat.PrintedSides)
             case TypedSerializeGraph g -> {
-                yield new SqlExpr.ScalarSubquery(conformJsonEgress(serializeGraph(g.asArrayWrapped(), false)));
+                enclosing.push(enclosingOf(columns));
+                try {
+                    yield new SqlExpr.ScalarSubquery(conformJsonEgress(serializeGraph(g.asArrayWrapped(), false)));
+                } finally {
+                    enclosing.pop();
+                }
             }
             // static-dispatch match fold (MatchFold doc)
             case com.legend.compiler.spec.typed.TypedMatchRuntime mr ->
