@@ -14,6 +14,11 @@ their totals are wrong. `work/plain-class.md` has what was approved, `work/plain
 
 Newest first. One line each: the day, what you saw, and how to see it again.
 
+- 1 January (step 4's review, a should-fix; refused at planning, nothing lands). Where two deployments on one database each land different views
+  of one ingest, the refresh of one is refused in false words, "the views of a::Views read each other in a loop", and `rights` with it. On `main`
+  before step 4 the same refresh was refused too. The model: ingest `a::Views` with `W` (over a feed) and `K` (reads `#P{a::P2.w}#`); `a::D2` deploys
+  the feed and `a::P2`, whose `w` reads `W`; `a::D1` deploys only `a::P1`, which reads `K`; plan `a::D1`. The place: `HistoryPlanner.refreshing`,
+  `read.addAll(DataProducts.throughOthers(...))`, which should keep only the views this refresh lands. The whole report is on #775.
 - 1 January (step 3's review, its second look; stopped before it landed, the right way left). A filter or a sort that gives a window's column to a
   deployed function in one step is refused: on DuckDB by name (`ValuesBesideMacros`), on Postgres as "a QUALIFY or sort holding a subquery cannot be
   re-addressed". In two steps it answers: the function's answer as a column first, then the filter. The right way is for the filter to isolate its
