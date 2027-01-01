@@ -6026,15 +6026,11 @@ s::H.all()->project([x|$x.id,x|$x.g->size()],['c0','c1'])
 @@on h2
 !! DialectCapability: UNNEST reached a dialect without an unnest placement
 @@q ED hf t::RT
-s::H.all()->graphFetch(#{s::H{id,g{id}}}#)->serialize(#{s::H{id,g{id}}}#)
+s::H.all()->filter(h|$h.id != 'x1')->graphFetch(#{s::H{id,g{id}}}#)->serialize(#{s::H{id,g{id}}}#)
 @@a
-[{"id":"x1","g":[{"id":"o2"},{"id":"o1"}]}]
 [{"id":"x2","g":[{"id":"o3"}]}]
 @@on h2
 !! DialectCapability: UNNEST reached a dialect without an unnest placement
-@@on sqlite
-[{"id":"x1","g":[{"id":"o1"},{"id":"o2"}]}]
-[{"id":"x2","g":[{"id":"o3"}]}]
 @@seed AS_4
 Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
 Blocks|2|a2|{}

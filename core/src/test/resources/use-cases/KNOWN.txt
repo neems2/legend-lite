@@ -1973,7 +1973,6 @@ reviews-789: ED/wsz on h2	refused	DialectCapability: UNNEST reached a dialect wi
 reviews-789: ED/hg on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 reviews-789: ED/hgsz on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 reviews-789: ED/hf on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
-reviews-789: ED/hf on sqlite	differs	[{"id":"x1","g":[{"id":"o1"},{"id":"o2"}]}] [{"id":"x2","g":[{"id":"o3"}]}]
 reviews-789: AS_4/twoA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 reviews-789: AS_4/twoP	refused	NotImplementedException: 's::X' is mapped by a set that is distinct, and what is read of it is joined, beneath
 reviews-789: AS_4/mixA on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement

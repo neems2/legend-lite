@@ -757,6 +757,14 @@ class is the one asked or is reached by an association (the two share the hop); 
 has it too (`$x.blocks.one.q` beside `$x.blocks.ids`: nine rows for three, as an ordinary chain of two joins gives
 on `main`). The cure for a plain join is the same sharing.
 
+**A list fetched over a `~distinct` view or set comes in no order that holds,** on `main` too: its items are the rows
+of a `DISTINCT`, which DuckDB gives in one order or another from one run to the next (`"g":[o2,o1]`, then
+`"g":[o1,o2]`, seen in one answer's two rows and on CI). Every database gives the same items. The suite's fetches
+over such a view leave the owner of several items out (`exploded-owners` VD and VDD `hf`, `reviews-789` ED `hf`),
+as its first fetch does for the order of a plain join; one question of `main`'s still records such an order
+(`reviews-789` OD `hf`, over ordinary joins) and is left as `main` has it. An order of its own for a fetched list is
+the lists' piece's question, not this one's.
+
 ### What is left of subtypes (step 5)
 
 The step's own list is in the plan ("Step 5"). Found with its first piece:
