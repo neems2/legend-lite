@@ -622,6 +622,76 @@ class PlanTest {
     }
 
     @ParameterizedTest
+    @DisplayName("new names are given in the rows' select where it lists no columns, or is over a table of its own "
+            + "whose columns it lists")
+    @ValueSource(strings = {
+        PERSON + "->rename(~NAME, ~name)",
+        PERSON + "->filter(x|$x.AGE > 30)->rename(~NAME, ~name)",
+        PERSON + "->sort(~AGE->ascending())->rename(~AGE, ~age)",
+        PERSON + "->rename(~NAME, ~name)->filter(x|$x.name == 'Ann')",
+        PERSON + "->rename(~NAME, ~name)->sort(~name->ascending())->limit(2)",
+        PERSON + "->rename(~NAME, ~name)->rename(~AGE, ~age)",
+        PERSON + "->limit(3)->filter(x|$x.AGE > 30)->rename(~NAME, ~name)",
+        PERSON + "->limit(3)->select(~[NAME, AGE])->rename(~NAME, ~name)",
+        PLACES + "->rename(~place, ~where)",
+    })
+    void aRenameIsOfItsRowsSelect(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        SqlSelect made = written(query);
+        assertFalse(made.from() instanceof SqlSource.Subselect rows && rows.inner() instanceof SqlSelect under
+                && under.from() instanceof SqlSource.Subselect, query);
+        assertTrue(made.projections().stream().anyMatch(p -> p.alias() != null), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("new names are given over rows cut, made different or grouped, and over one table's whose columns "
+            + "are listed: those rows are a table of their own")
+    @ValueSource(strings = {
+        PERSON + "->limit(3)->rename(~NAME, ~name)",
+        PERSON + "->distinct()->rename(~NAME, ~name)",
+        PERSON + "->select(~[NAME, AGE])->rename(~NAME, ~name)",
+        PERSON + "->project(~[a: x|$x.NAME, b: x|$x.AGE + 1])->rename(~b, ~c)",
+        PERSON + "->extend(~b: x|$x.AGE + 1)->rename(~b, ~c)->filter(x|$x.c > 3)",
+        PERSON + "->groupBy(~FIRM, ~n: x|$x.AGE: y|$y->sum())->rename(~n, ~total)",
+        PERSON + "->groupBy(~FIRM, ~n: x|$x.AGE: y|$y->sum())->sort(~n->ascending())->rename(~n, ~total)",
+        PERSON + "->sort(~AGE->ascending())->rename(~AGE, ~age)->sort(~NAME->ascending())",
+        PERSON + "->sort(~AGE->ascending())->limit(2)->rename(~AGE, ~age)->sort(~NAME->ascending())",
+        PERSON + NUMBERED + "->rename(~rn, ~place)",
+        PERSON + NUMBERED + "->rename(~NAME, ~name)->filter(x|$x.rn > 1)",
+        PERSON + "->limit(3)" + NUMBERED + "->rename(~rn, ~place)->sort(~place->ascending())",
+    })
+    void aRenameIsOverRowsThatAreATableOfTheirOwn(String query) {
+        assertNotNull(planOf(query), query);
+        assertTrue(written(query).from() instanceof SqlSource.Subselect, query);
+    }
+
+    @Test
+    @DisplayName("a rename in a join's side is of that side's plan")
+    void aRenameInAJoinsSide() {
+        String query = PERSON + "->join(" + FIRMS + "->concatenate(" + CITIES
+                + "->groupBy(~place, ~name: x|$x.name: y|$y->max())), JoinKind.LEFT, {p, x|$p.FIRM == $x.name}, 'x_')";
+        assertNotNull(planOf(query), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a rename the fold rules place by the select they wrote is left to them")
+    @ValueSource(strings = {
+        PERSON + EMPLOYED + "->rename(~NAME, ~name)",
+        PERSON + "->extend(~q: x|$x.AGE + 1)->sort(~q->ascending())->rename(~q, ~r)",
+        PERSON + "->limit(3)->project(~[a: x|$x.NAME, b: x|$x.AGE + 1])->rename(~b, ~c)",
+        PERSON + "->groupBy(~FIRM, ~n: x|$x.AGE: y|$y->sum())->distinct()->rename(~n, ~total)",
+        PERSON + NUMBERED + "->filter(x|$x.AGE > 3)->rename(~rn, ~place)",
+        PERSON + NUMBERED + "->select(~[NAME, AGE])->rename(~NAME, ~name)",
+        PERSON + "->extend(~g: x|$x.AGE + 1)->extend(~q: x|$x.g + 1)->rename(~q, ~next)",
+    })
+    void aRenameLeftToTheFolds(String query) {
+        assertNull(planOf(query), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @ParameterizedTest
     @DisplayName("the rows of several queries put together are a plan, and so are the steps over them")
     @ValueSource(strings = {
         PERSON + "->concatenate(" + PERSON + ")",
@@ -925,8 +995,6 @@ class PlanTest {
         // one of the queries is no plan
         FIRMS + "->concatenate(" + CITY + "->project(~[name: c|$c.C_NAME, place: c|$c.C_NAME->toUpper()])"
                 + "->sort(~name->ascending())->filter(x|$x.place == 'OSLO'))",
-        PERSON + "->join(" + FIRMS + "->concatenate(" + CITIES + "->groupBy(~place, ~name: x|$x.name: y|$y->max()))"
-                + ", JoinKind.LEFT, {p, x|$p.FIRM == $x.name}, 'x_')",
     })
     void combinedLeftToTheFolds(String query) {
         assertNull(planOf(query), query);

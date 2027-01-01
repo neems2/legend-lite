@@ -37,6 +37,7 @@ import com.legend.compiler.spec.typed.TypedMap;
 import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedProject;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
+import com.legend.compiler.spec.typed.TypedRename;
 import com.legend.compiler.spec.typed.TypedSelect;
 import com.legend.compiler.spec.typed.TypedSerializeGraph;
 import com.legend.compiler.spec.typed.TypedSlice;
@@ -817,6 +818,7 @@ final class Plan {
                 case TypedExtendWindow w -> w.source();
                 case TypedExtendAgg a -> a.source();
                 case TypedSelect sel when Fold.restrictOverWholeRowDistinct(sel) == null -> sel.source();
+                case TypedRename r -> r.source();
                 case TypedFilter f when f.stamp() != TypedFilter.Stamp.CORRELATION || outer != null -> f.source();
                 case TypedJoin j -> j.left();
                 case TypedGroupBy g -> g.source();
@@ -862,16 +864,23 @@ final class Plan {
             if (windowed && !cut && !(node instanceof TypedSort || node instanceof TypedSelect
                     || node instanceof TypedFilter || node instanceof TypedExtend || node instanceof TypedProject
                     || node instanceof TypedExtendWindow || node instanceof TypedExtendAgg
-                    || node instanceof TypedJoin)) {
+                    || node instanceof TypedJoin || node instanceof TypedRename)) {
                 return null;
             }
             boolean ofKeyed = cut || node instanceof TypedProject || node instanceof TypedFilter
                     || node instanceof TypedSortBy;
             // groups are put in an order and cut, and nothing else is said of them, in a plan yet; nor is one total
             // of rows in an order, which each of its totals reads them in
+            // new names are given in the rows' select or over it: where the fold rules decide which by the select
+            // they wrote, the rename is theirs
+            int renamed = node instanceof TypedRename r ? draft.renames(held, row, r) : 0;
+            if (renamed < 0) {
+                return null;
+            }
             if ((keyed && !ofKeyed)
                     || (held.grouped && !cut && !(node instanceof TypedSort || node instanceof TypedJoin
-                            || node instanceof TypedExtendWindow || node instanceof TypedExtendAgg))
+                            || node instanceof TypedExtendWindow || node instanceof TypedExtendAgg
+                            || node instanceof TypedRename))
                     || (node instanceof TypedAggregate && !held.order.isEmpty() && !held.kept && !held.skipped)) {
                 return null;
             }
@@ -881,7 +890,7 @@ final class Plan {
                     && draft.totalsAlone()) {
                 return null;
             }
-            boolean holds = held.holds(node);
+            boolean holds = node instanceof TypedRename ? renamed > 0 : held.holds(node);
             if (holds && node instanceof TypedJoin j) {
                 if (j.prefix().isEmpty()) {
                     // a join under no prefix is of rows as their tables have them: listed, or joined under a prefix,
@@ -952,6 +961,7 @@ final class Plan {
             case TypedExtendWindow w -> true;
             case TypedExtendAgg a -> true;
             case TypedSelect sel -> true;
+            case TypedRename r -> true;
             case TypedJoin j -> true;
             case TypedGroupBy g -> true;
             case TypedAggregate a -> true;
@@ -1041,6 +1051,8 @@ final class Plan {
                 case TypedDistinct d -> new Held(joined, heldSince, listed || !d.columns().isEmpty(), true, kept,
                         skipped, grouped, order);
                 case TypedSelect sel -> new Held(joined, heldSince, true, distinct, kept, skipped, grouped, order);
+                // the order keeps the names its keys were asked by, as the fold rules' does
+                case TypedRename r -> new Held(joined, heldSince, true, distinct, kept, skipped, grouped, order);
                 case TypedProject p -> new Held(joined, heldSince, true, distinct, kept, skipped, grouped, order);
                 case TypedExtend e -> new Held(joined, heldSince, true, distinct, kept, skipped, grouped, order);
                 case TypedExtendWindow w -> new Held(joined, heldSince, true, distinct, kept, skipped, grouped, order);
@@ -1389,6 +1401,9 @@ final class Plan {
                 case TypedSelect sel -> {
                     return narrowed(sel.columns(), row);
                 }
+                case TypedRename r -> {
+                    return renamed(r, row);
+                }
                 case TypedGroupBy g -> {
                     return group(g.keys(), g.aggs(), g.info(), row, g.source().info());
                 }
@@ -1734,6 +1749,107 @@ final class Plan {
                 }
             }
             return false;
+        }
+
+        /**
+         * Which select takes the names {@code r} gives {@code row}, the rows' own being as {@code held} says: 1 that
+         * select, 0 one over it, -1 where the fold rules decide by the select they wrote. A select that lists no
+         * columns takes the names. One that lists them takes the names where it is over a table of its own and every
+         * column is one of that table's; rows cut, made different, grouped with a total or given a window column,
+         * and one table's listed with no column read again, are named over their select.
+         */
+        int renames(Held held, Row row, TypedRename r) {
+            if (held.kept || held.skipped || held.distinct) {
+                return 0;
+            }
+            if (held.grouped) {
+                return totals() ? 0 : -1;
+            }
+            if (held.joined) {
+                return -1;
+            }
+            // a window column is written once, in the select that works it out: rows that carry one their last step
+            // made are named over that select, and of any others with a window the fold rules say which select
+            // theirs is
+            boolean windowed = false;
+            for (Step step : steps) {
+                windowed |= step instanceof Window;
+            }
+            if (windowed) {
+                if (steps.get(steps.size() - 1) instanceof Window last) {
+                    for (int id : last.makes) {
+                        if (row.find(names[id]) == id) {
+                            return 0;
+                        }
+                    }
+                }
+                return -1;
+            }
+            Type.RelationType had = Type.schemaView(r.source().info().type());
+            if (had == null) {
+                return -1;
+            }
+            boolean plain = true;
+            for (Type.Column c : had.columns()) {
+                int id = row.find(c.name());
+                if (id < 0) {
+                    return -1;
+                }
+                plain &= from[id] >= 0 || renames.get(id);
+            }
+            if (!held.listed) {
+                return 1;
+            }
+            if (!(steps.get(0) instanceof Rows || steps.get(0) instanceof Combine)) {
+                return ordersByAWorkedOut() || copies() ? -1 : 0;
+            }
+            return plain ? 1 : -1;
+        }
+
+        /** Whether a step reads a column worked out in the rows' select: its writer writes the value again there, or
+         *  makes the rows a table of their own first, by what the value is once written. */
+        private boolean copies() {
+            for (Step step : steps) {
+                if ((step instanceof Compute made && made.under != null)
+                        || (step instanceof Filter kept && kept.under != null)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** Whether the rows are groups with a total. */
+        private boolean totals() {
+            for (Step step : steps) {
+                if (step instanceof Group group && !group.totals.isEmpty()) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** {@code row} under the names {@code r} gives its columns, in the order its type has them. */
+        @com.legend.base.Nullable Row renamed(TypedRename r, Row row) {
+            Type.RelationType named = Type.schemaView(r.info().type());
+            if (named == null) {
+                return null;
+            }
+            Listed out = new Listed(true);
+            for (Type.Column c : named.columns()) {
+                String was = c.name();
+                for (TypedRename.ColRename renamed : r.renames()) {
+                    if (renamed.to().equals(was)) {
+                        was = renamed.from();
+                        break;
+                    }
+                }
+                int id = row.find(was);
+                if (id < 0) {
+                    return null;
+                }
+                out.columns.put(c.name(), id);
+            }
+            return out;
         }
 
         /** {@code row} narrowed to {@code columns}, in their order. */
@@ -2126,7 +2242,8 @@ final class Plan {
         private boolean inside(TypedSpec v) {
             if (!(v instanceof TypedProject || v instanceof TypedFilter || v instanceof TypedTableReference
                     || v instanceof TypedLimit || v instanceof TypedSort || v instanceof TypedDistinct
-                    || v instanceof TypedSelect || v instanceof TypedJoin || v instanceof TypedExtend
+                    || v instanceof TypedSelect || v instanceof TypedRename || v instanceof TypedJoin
+                    || v instanceof TypedExtend
                     || v instanceof TypedSlice || v instanceof TypedDrop || v instanceof TypedConcatenate
                     || v instanceof TypedGroupBy || v instanceof TypedAggregate)) {
                 return false;
