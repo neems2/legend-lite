@@ -2863,3 +2863,8 @@ functions-in-a-line: DefTables/size on sqlite	fails inside	DataError: [SQLITE_ER
 functions-in-a-line: DefTables/filter	fails inside	DataError: Binder Error: No function matches the given name and argument types 'list_contains(VARCHAR, STRING_
 functions-in-a-line: DefTables/filter on h2	refused	DialectCapability: collection membership reached a dialect without a list encoding [collection: Call COALESCE]
 functions-in-a-line: DefTables/filter on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefNested/defMany	wrong	the value is asked of each joined row of tag: legend-pure answers a row an object, its id
+functions-in-a-line: DefNested/gr on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
+functions-in-a-line: DefListNestedLine/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefChainedLine/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: EnumValuesJoinedByRow/f	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: The "arg" argument in function "

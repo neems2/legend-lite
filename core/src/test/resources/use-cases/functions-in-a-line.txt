@@ -1081,3 +1081,206 @@ s::X.all()->project([x|['q','r']->defaultIfEmpty('z')->joinStrings('+')],['a'])
 @@a
 [q+r]
 [q+r]
+@@seed DefNested
+X|1|x1|k1
+X|2|x2|k2
+X|3|x3|k9
+X|4||k1
+B|1|x1|a|10
+B|2|x1|a|10
+B|3|x1|b|100
+B|4|x2|c|5
+C|1|k1|red
+C|2|k1|red
+C|3|k2|blue
+@@model DefNested
+###Pure
+Class s::X { id: String[0..1]; tag: String[*]; blocks: s::B[*]; }
+Class s::B { name: String[1]; q: Integer[1]; }
+###Relational
+Database t::DB ( Table X (PK INTEGER PRIMARY KEY, ID VARCHAR(20), K VARCHAR(20)) Table B (PK INTEGER PRIMARY KEY, XID VARCHAR(20), NAME VARCHAR(20), Q INTEGER) Table C (PK INTEGER PRIMARY KEY, K VARCHAR(20), COLOUR VARCHAR(20)) Join XB(X.ID = B.XID) Join XC(X.K = C.K) )
+###Mapping
+Mapping t::M
+(
+  *s::X: Relational { ~mainTable [t::DB]X id: [t::DB]X.ID, tag: [t::DB]@XC | C.COLOUR, blocks: [t::DB]@XB }
+  *s::B: Relational { ~mainTable [t::DB]B name: [t::DB]B.NAME, q: [t::DB]B.Q }
+)
+###Connection
+RelationalDatabaseConnection t::C1 { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C1 ] ]; }
+@@q DefNested nested t::RT
+s::X.all()->project([x|$x.id->defaultIfEmpty($x.id->defaultIfEmpty('z'))],['a'])
+@@a
+[]
+[x1]
+[x2]
+[x3]
+@@q DefNested chained t::RT
+s::X.all()->project([x|$x.id->defaultIfEmpty('z')->defaultIfEmpty('y')],['a'])
+@@a
+[]
+[x1]
+[x2]
+[x3]
+@@q DefNested chainOne t::RT
+s::X.all()->project([x|$x.id->defaultIfEmpty('z')->defaultIfEmpty('y')->toOne()],['a'])
+@@a
+[]
+[x1]
+[x2]
+[x3]
+@@q DefNested defMany t::RT
+s::X.all()->project([x|$x.id->defaultIfEmpty($x.tag->toOneMany())],['a'])
+@@a
+[[]]
+[[]]
+[[x1]]
+[[x1]]
+[[x2]]
+[[x3]]
+@@wrong the value is asked of each joined row of tag: legend-pure answers a row an object, its id
+@@q DefNested toOneDef t::RT
+s::X.all()->project([x|$x.id, x|$x.tag->defaultIfEmpty('none')->toOne()],['i','a'])
+@@a
+[, red]
+[, red]
+[x1, red]
+[x1, red]
+[x2, blue]
+[x3, none]
+@@q DefNested gr t::RT
+s::X.all()->groupBy([x|$x.id],[agg(x|$x.blocks.q, y|$y->defaultIfEmpty(0)->sum())],['i','s'])
+@@a
+[, 0]
+[x1, 120]
+[x2, 5]
+[x3, 0]
+@@on h2
+!! DialectCapability: LIST_SUM reached a dialect without a list encoding
+@@q DefNested twoDef t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty(['a','b'])],['i','a'])
+@@a
+[, []]
+[x1, [x1]]
+[x2, [x2]]
+[x3, [x3]]
+@@q DefNested nest1 t::RT
+s::X.all()->project([x|$x.id, x|$x.tag->defaultIfEmpty($x.id->defaultIfEmpty('z'))],['i','a'])
+@@a
+[, red]
+[, red]
+[x1, red]
+[x1, red]
+[x2, blue]
+[x3, x3]
+@@q DefNested nestFilt t::RT
+s::X.all()->filter(x|$x.id->defaultIfEmpty($x.id->defaultIfEmpty('z')) == 'x1')->project([x|$x.id],['i'])
+@@a
+[x1]
+@@q DefNested ifDef t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty(if($x.id->isEmpty(),|'a',|'b'))],['i','a'])
+@@a
+[, ]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@model DefNestedLine
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm names: $src.name->defaultIfEmpty($src.name->defaultIfEmpty('U')) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q DefNestedLine f t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+[{"name":"F1","names":["F1"]}]
+[{"name":"F3","names":["F3"]}]
+[{"name":null,"names":["U"]}]
+@@model DefListNestedLine
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm names: $src.tags->defaultIfEmpty($src.name->defaultIfEmpty('U')) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q DefListNestedLine f t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+[{"name":"F1","names":["a","b"]}]
+[{"name":"F3","names":["F3"]}]
+[{"name":null,"names":["U"]}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@model DefChainedLine
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm names: $src.tags->defaultIfEmpty('p')->defaultIfEmpty('U') }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q DefChainedLine f t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+[{"name":"F1","names":["a","b"]}]
+[{"name":"F3","names":["p"]}]
+[{"name":null,"names":["p"]}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@model EnumValuesJoinedByRow
+###Pure
+Enum s::Day { MONDAY, TUESDAY, FRIDAY }
+Enum s::Colour { VERT, ROUGE }
+Class s::Car { name: String[1]; colour: String[1]; day: String[0..1]; }
+Class s::Out { name: String[0..1]; day: s::Day[0..1]; }
+###Mapping
+Mapping t::M
+(
+  *s::Out: Pure { ~src s::Car name: s::Day->enumValues()->map(d|$d.name)->joinStrings($src.name) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Car; url: 'data:application/json,[{"name":"c1","colour":"VERT","day":"FRIDAY"},{"name":"c2","colour":"BLEU"},{"name":"c3","colour":"ROUGE","day":"SUNDAY"}]'; } }# ] ]; }
+@@q EnumValuesJoinedByRow f t::RT
+s::Out.all()->project([x|$x.name],['name'])
+@@a
+!! DataError: the statement reading the data: payload was refused: Binder Error: The "arg" argument in function "string_agg" must be a constant expression
+@@on h2
+[MONDAYc1TUESDAYc1FRIDAY]
+[MONDAYc2TUESDAYc2FRIDAY]
+[MONDAYc3TUESDAYc3FRIDAY]
+@@on sqlite
+[MONDAYc1TUESDAYc1FRIDAY]
+[MONDAYc2TUESDAYc2FRIDAY]
+[MONDAYc3TUESDAYc3FRIDAY]

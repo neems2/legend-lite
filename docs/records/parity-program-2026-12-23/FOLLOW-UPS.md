@@ -477,10 +477,17 @@ it says otherwise. `x` is an order with lists of objects (`firms`, each with a `
     legend-engine's tests.
   - `isNoShorterThan`: refused by name, a function the platform does not declare. Two of legend-engine's tests.
   - `defaultIfEmpty` of a record's list on H2: refused by the dialect, as every list of a record is there.
-  - `defaultIfEmpty` of one value with one default is one value, and `toOne()` reads it so
+  - `defaultIfEmpty` of one value with one default is one value, one inside another too (`$x.id->defaultIfEmpty(
+    $x.other->defaultIfEmpty('z'))`, and chained), and `toOne()`, `isEmpty()` and `isNotEmpty()` read it so
     (`$src.name->defaultIfEmpty('Unknown')->toOne()`). Read by another function of a list (`size()`, `first()`,
     `at(0)`, `joinStrings()`) it is still a database's own error, as it was: those read a list, and the stamp of one or
-    more does not say that it is one value.
+    more does not say that it is one value (`CollectionLanes.carriedAsOne` says it, for the readers that ask).
+  - One value with a default that is a list is a list in every row (`$x.id->defaultIfEmpty(['a','b'])` answers `[x1]`
+    in a column, as a list written in a column does): H2 and SQLite gave the bare value on `main`, and DuckDB its own
+    error. With a list that a join brings told to be one or more (`$x.id->defaultIfEmpty($x.tag->toOneMany())`) it is
+    such a list for each joined row where Pure answers a row an object: recorded wrong, the planner's piece above.
+  - `E->enumValues()->map(d|$d.name)->joinStrings($src.name)`, the separator a row's value: DuckDB's own error (its
+    `string_agg` takes a constant separator); H2 and SQLite answer. Refused by name on `main`.
   - Over tables, `$x.tags->defaultIfEmpty('none')` read by a function (`size()`, `joinStrings()`, `contains()`) where
     `tags` is a list that a join brings is still a database's own error, as it was: the resolver hands the function a
     row's cell, not the list (`toOneMany()` there answers a row for each tag). The lists' own piece.

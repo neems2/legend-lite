@@ -2533,11 +2533,6 @@ final class Scalars {
                 ? new SqlExpr.Cast(il, SqlType.Scalar.HUGEINT, SqlExpr.Reason.DECLARED) : operand;
     }
 
-    /**
-     * Whether a typed argument lowers to a SQL LIST value: an upper bound
-     * beyond one. Relation columns are at most [0..1], so to-many here means
-     * a collection expression (toMany(@T), literal lists, split, ...).
-     */
     /** Whether {@code spec}'s values, lowered as {@code lowered}, are none: a mixed list's size, a list's length (a
      *  NULL list none), a scalar's NULL. */
     static SqlExpr emptiness(TypedSpec spec, SqlExpr lowered) {
@@ -2558,8 +2553,10 @@ final class Scalars {
         return SqlExpr.Call.of(SqlFn.AND, emptiness(a, la), emptiness(b, lb));
     }
 
+    /** Whether {@code arg} lowers to a SQL list: a collection, which a row's column and one value or its default
+     *  are not. */
     private static boolean listValued(TypedSpec arg) {
-        return arg.info().multiplicity().isMany();
+        return !CollectionLanes.carriedAsOne(arg);
     }
 
     /** {@code lowered}, the values of {@code arg}, as a list: one value is a list of it. */
