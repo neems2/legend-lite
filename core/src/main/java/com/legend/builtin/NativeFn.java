@@ -639,7 +639,8 @@ public final class NativeFn {
         }
     }
 
-    /** type-narrowing forms the resolver and the verdicts read structurally (subType, whenSubType, instanceOf, genericType). */
+    /** type-narrowing forms the resolver and the verdicts read structurally (subType, whenSubType, instanceOf, typeName,
+     *  genericType). */
     public enum SubtypeForm implements Member {
         SUB_TYPE("meta::pure::functions::lang::subType",
                 Pure.SUB_TYPE__ANY_m__T_1),
@@ -647,6 +648,8 @@ public final class NativeFn {
                 Pure.WHEN_SUB_TYPE__ANY_1__T_1, Pure.WHEN_SUB_TYPE__ANY_01__T_1, Pure.WHEN_SUB_TYPE__ANY_MANY__T_1),
         INSTANCE_OF("meta::pure::functions::meta::instanceOf",
                 Pure.INSTANCE_OF__ANY_1__TYPE_1),
+        TYPE_NAME("meta::pure::functions::meta::typeName",
+                Pure.TYPE_NAME__ANY_1),
         GENERIC_TYPE("meta::pure::functions::meta::genericType",
                 Pure.GENERIC_TYPE__ANY_MANY);
 

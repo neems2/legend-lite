@@ -117,3 +117,4 @@ WorkedAnswersTest#answers[#3926]	measured 2026-12-30 (a new test): mapped-checke
 WorkedAnswersTest#answers[#4388]	measured 2026-12-30 (a new test): mapped-subtypes: B/BothByName answers !! DataError: multiple class matches [o::Street, s::Street] for Street to t::Both.
 WorkedAnswersTest#answers[#4427]	measured 2026-12-31 (a new test): checked-subtype-sources: UnionNested/ATyped answers !! DataError: [SQLITE_ERROR] SQL error or missing database (wrong nu
 WorkedAnswersTest#answers[#4501]	measured 2026-12-31 (a new test): checked-subtype-sources: UnderBothBindsNone/ATyped answers !! DataError: [SQLITE_ERROR] SQL error or missing database (w
+WorkedAnswersTest#answers[#4729]	measured 2027-01-01 (a new test): exploded-owners: VP/hf answers [{"id":"x1","g":[{"id":"o1"},{"id":"o2"},{"id":"o2"}]}] [{"id":"x2","g":[{"id":"o3"}]}] t

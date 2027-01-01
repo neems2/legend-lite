@@ -157,11 +157,13 @@ t::D.all()->graphFetch(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
 @@q P3 OChecked t::RT
 t::O.all()->graphFetchChecked(#{t::O{zip,addr}}#)->serialize(#{t::O{zip,addr}}#)
 @@a
-!! NotImplementedException: class-typed property '$_s12.$held:one' used as a whole value is graph output (Phase H4)
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"one\":{\"name\":\"o\",\"sub\":\"so\",\"@type\":\"s::Sub\"},\"owns\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"1","one":{"sub":"so"}}},"value":{"zip":"1","r1":{"sub":"so"}}},"value":{"zip":"1","r1":{"sub":"so"}}},"value":{"zip":"1","addr":"so"}}]
+[{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"one\":{\"name\":\"p\",\"town\":\"tp\"},\"owns\":[]}"},"value":{"zip":"2","one":{}}},"value":{"zip":"2","r1":{}}},"value":{"zip":"2","r1":{}}},"value":{"zip":"2","addr":"x"}}]
 @@q P3 O t::RT
 t::O.all()->graphFetch(#{t::O{zip,addr}}#)->serialize(#{t::O{zip,addr}}#)
 @@a
-!! NotImplementedException: class-typed property '$_s7.$held:one' used as a whole value is graph output (Phase H4)
+[{"zip":"1","addr":"so"}]
+[{"zip":"2","addr":"x"}]
 @@model PM
 ###Pure
 Class s::Own { name: String[1]; town: String[0..1]; }
@@ -297,7 +299,7 @@ t::O.all()->graphFetchChecked(#{t::O{zip,addr}}#)->serialize(#{t::O{zip,addr}}#)
 @@q PC O t::RT
 t::O.all()->graphFetch(#{t::O{zip,addr}}#)->serialize(#{t::O{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabulary)
+!! NotImplementedException: emptiness check over a toOne()-pierced navigation through the ~filter-mapped set of '$held:loc' needs the strict-read filter hoist — not supported yet (only the isEmpty flavor is golden-witnessed)
 @@seed PU
 D1|1|1|{"zip":"1","owns":[{"name":"a","town":"ta"},{"name":"b","sub":"sb","@type":"s::Sub"}]}
 D2|2|2|{"zip":"2","owns":[{"name":"c","sub":"sc","@type":"s::Sub"}]}
@@ -461,35 +463,35 @@ t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@q XJC BChecked t::RT
 t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
 @@a
-!! NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, is not supported yet -- read one of its properties
+!! MappingResolutionException: property 'stc_s__Sub___$member' of embedded 'doc' on class 's::Row' is not mapped in mapping 't::M'
 @@q XJC B t::RT
 t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
 @@a
-!! NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, is not supported yet -- read one of its properties
+!! MappingResolutionException: property 'stc_s__Sub___$member' of embedded 'doc' on class 's::Row' is not mapped in mapping 't::M'
 @@q XJC CChecked t::RT
 t::C.all()->graphFetchChecked(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+!! MappingResolutionException: property 'stc_s__Sub___$member' of embedded 'doc' on class 's::Row' is not mapped in mapping 't::M'
 @@q XJC C t::RT
 t::C.all()->graphFetch(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+!! MappingResolutionException: property 'stc_s__Sub___$member' of embedded 'doc' on class 's::Row' is not mapped in mapping 't::M'
 @@q XJC DChecked t::RT
 t::D.all()->graphFetchChecked(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
 @@a
-!! NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, is not supported yet -- read one of its properties
+!! MappingResolutionException: property 'stc_s__Sub___$member' of embedded 'doc' on class 's::Row' is not mapped in mapping 't::M'
 @@q XJC D t::RT
 t::D.all()->graphFetch(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
 @@a
-!! NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, is not supported yet -- read one of its properties
+!! MappingResolutionException: property 'stc_s__Sub___$member' of embedded 'doc' on class 's::Row' is not mapped in mapping 't::M'
 @@q XJC EChecked t::RT
 t::E.all()->graphFetchChecked(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+!! MappingResolutionException: property 'stc_s__Sub___$member' of embedded 'doc' on class 's::Row' is not mapped in mapping 't::M'
 @@q XJC E t::RT
 t::E.all()->graphFetch(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+!! MappingResolutionException: property 'stc_s__Sub___$member' of embedded 'doc' on class 's::Row' is not mapped in mapping 't::M'
 @@seed XU
 OWN|1|1|ann|t1
 SUBT|2|2|bob|sb
@@ -666,11 +668,13 @@ t::D.all()->graphFetch(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
 @@q XN EChecked t::RT
 t::E.all()->graphFetchChecked(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nm\":\"n1\",\"in\":{\"name\":\"i1\",\"town\":\"t1\"},\"ins\":[{\"name\":\"a\",\"town\":\"ta\"},{\"name\":\"b\",\"sub\":\"sb\",\"@type\":\"s::InSub\"}]}"},"value":{"zip":"1","in":{"town":"t1"}}},"value":{"zip":"1","addr":"t1"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"@type\":\"s::Lane\",\"in\":{\"name\":\"i2\",\"sub\":\"s2\",\"@type\":\"s::InSub\"},\"ins\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::InSub\"}]}"},"value":{"zip":"2","in":{"town":null,"sub":"s2"}}},"value":{"zip":"2","addr":"s2"}}]
 @@q XN E t::RT
 t::E.all()->graphFetch(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+[{"zip":"1","addr":"t1"}]
+[{"zip":"2","addr":"s2"}]
 @@q XN FChecked t::RT
 t::F.all()->graphFetchChecked(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
 @@a
@@ -1340,7 +1344,9 @@ s::Loc.all()->filter(x|$x->instanceOf(s::Lane))->graphFetch(#{s::Loc{zip,->subTy
 @@q N ownP t::RT
 s::Loc.all()->project([x|$x.zip,x|$x->whenSubType(@s::Lane).lane],['z','l'])
 @@a
-!! MappingResolutionException: property 'stc_s__Lane___lane' of class 's::Loc' has no binding in mapping 't::M' (unmapped, or routed to a non-root mapping set — multi-set union dispatch is a roadmap feature)
+[1, null]
+[2, ln]
+[3, null]
 @@q N plain t::RT
 s::Loc.all()->graphFetchChecked(#{s::Loc{zip}}#)->serialize(#{s::Loc{zip}}#)
 @@a

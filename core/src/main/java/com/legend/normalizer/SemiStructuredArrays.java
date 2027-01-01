@@ -259,7 +259,7 @@ final class SemiStructuredArrays {
         return body instanceof FunctionCall call && sqlType(call) instanceof String type ? pureType(type) : null;
     }
 
-    private static String pureType(String sqlType) {
+    static String pureType(String sqlType) {
         return "SEMISTRUCTURED".equalsIgnoreCase(sqlType) ? PlatformTypes.VARIANT : RelOpTranslator.pureTypeFor(sqlType);
     }
 

@@ -1,0 +1,213 @@
+The class of the one object a navigation leads to, asked by "instanceOf", by a cast a value is read through, by
+"subType" and by "match": in a query and in a line of a mapping written in Pure. The object is one a table's JSON
+column holds, which says its class by "@type", as a document's record does (mapped-subtypes): with none, or with its
+own class's, it is of the class the property declares. A match whose arms take none of an object's classes raises
+(noElse, on the order whose address is no Billing or Shipping one), as Pure does. A cast of an object that is not of the
+class raises too (cast); "subType" reads nothing there (subType). An arm that asks again (nested), an arm for the
+property's own class (declared), a filter by a match's value (filtered), and the same read from a mapping's line
+(T, U, V), fetched and checked. Refused, by name: the class asked inside "->map(a|...)" of the object (mapIs).
+
+@@seed H
+O|1|{"id":"c1","address":{"@type":"s::Billing","name":"A1","bill":"B1"},"pay":{"@type":"s::Cash","pid":"P1","due":200}}
+O|2|{"id":"c2","address":{"@type":"Shipping","name":"A2","ship":"S2"},"pay":{"@type":"s::Prepaid","pid":"P2","paid":150}}
+O|3|{"id":"c3","address":{"name":"A3"},"pay":{"@type":"s::Wallet","pid":"P3","paid":180,"wallet":20}}
+O|4|{"id":"c4","address":{"@type":"s::Address","name":"A4","dflt":"D4"},"pay":{"@type":"Prepaid","pid":"P4","paid":150}}
+@@model H
+###Pure
+Class s::Order { id: Integer[1]; customer: s::Customer[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; pay: s::Pay[1]; }
+Class s::Address { name: String[1]; dflt: String[0..1]; }
+Class s::Billing extends s::Address { bill: String[1]; }
+Class s::Shipping extends s::Address { ship: String[1]; }
+Class s::Pay { pid: String[1]; }
+Class s::Cash extends s::Pay { due: Integer[1]; }
+Class s::Prepaid extends s::Pay { paid: Integer[1]; }
+Class s::Wallet extends s::Prepaid { wallet: Integer[1]; }
+Class t::T { k: Integer[1]; a: String[0..1]; }
+Class t::U { k: Integer[1]; a: Boolean[1]; }
+Class t::V { k: Integer[1]; a: String[0..1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, CUSTOMER SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, customer: Binding s::Json : [t::DB]O.CUSTOMER }
+  *t::T: Pure { ~src s::Order k: $src.id, a: $src.customer.address->match([b: s::Billing[1]|$b.bill, s: s::Shipping[1]|$s.ship, a: Any[1]|'none']) }
+  *t::U: Pure { ~src s::Order k: $src.id, a: $src.customer.address->instanceOf(s::Billing) }
+  *t::V: Pure { ~src s::Order k: $src.id, a: if($src.customer.address->instanceOf(s::Billing), |$src.customer.address->cast(@s::Billing).bill, |[]) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q H match t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->match([b: s::Billing[1]|$b.bill, s: s::Shipping[1]|$s.ship, a: Any[1]|'none'])],['k','a'])
+@@a
+[1, B1]
+[2, S2]
+[3, none]
+[4, none]
+@@q H declared t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->match([b: s::Billing[1]|$b.bill, s: s::Shipping[1]|$s.ship, a: s::Address[1]|$a.dflt, a: Any[1]|[]])],['k','a'])
+@@a
+[1, B1]
+[2, S2]
+[3, null]
+[4, D4]
+@@q H everyClass t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.pay->match([c: s::Cash[1]|$c.due, p: s::Prepaid[1]|$p.paid])],['k','a'])
+@@a
+[1, 200]
+[2, 150]
+[3, 180]
+[4, 150]
+@@q H noElse t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->match([b: s::Billing[1]|$b.bill, s: s::Shipping[1]|$s.ship])],['k','a'])
+@@a
+!! DataError: Match failure: <computed>
+@@q H nested t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.pay->match([p: s::Prepaid[1]|$p->match([w: s::Wallet[1]|$w.wallet, q: s::Prepaid[1]|$q.paid]), c: s::Cash[1]|$c.due])],['k','a'])
+@@a
+[1, 200]
+[2, 150]
+[3, 20]
+[4, 150]
+@@q H lowerFirst t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.pay->match([c: s::Cash[1]|$c.due, w: s::Wallet[1]|$w.wallet, p: s::Prepaid[1]|$p.paid])],['k','a'])
+@@a
+[1, 200]
+[2, 150]
+[3, 20]
+[4, 150]
+@@q H baseValue t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->match([b: s::Billing[1]|$b.name + '/' + $b.bill, a: Any[1]|'none'])],['k','a'])
+@@a
+[1, A1/B1]
+[2, none]
+[3, none]
+[4, none]
+@@q H filtered t::RT
+s::Order.all()->filter(x|$x.customer.pay->match([c: s::Cash[1]|$c.due, p: s::Prepaid[1]|$p.paid]) < 200)->project([x|$x.id],['k'])
+@@a
+[2]
+[3]
+[4]
+@@q H two t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->match([b: s::Billing[1]|$b.bill, s: s::Shipping[1]|$s.ship, a: Any[1]|'none']), x|$x.customer.pay->match([c: s::Cash[1]|$c.due, p: s::Prepaid[1]|$p.paid])],['k','a','p'])
+@@a
+[1, B1, 200]
+[2, S2, 150]
+[3, none, 180]
+[4, none, 150]
+@@q H is t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->instanceOf(s::Billing)],['k','a'])
+@@a
+[1, true]
+[2, false]
+[3, false]
+[4, false]
+@@q H isItsOwn t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->instanceOf(s::Address)],['k','a'])
+@@a
+[1, true]
+[2, true]
+[3, true]
+[4, true]
+@@q H isLower t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.pay->instanceOf(s::Prepaid)],['k','a'])
+@@a
+[1, false]
+[2, true]
+[3, true]
+[4, true]
+@@q H isFiltered t::RT
+s::Order.all()->filter(x|$x.customer.pay->instanceOf(s::Prepaid))->project([x|$x.id],['k'])
+@@a
+[2]
+[3]
+[4]
+@@q H cast t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->cast(@s::Billing).bill],['k','a'])
+@@a
+!! DataError: Cast exception: <computed> cannot be cast to Billing
+@@q H castOfThose t::RT
+s::Order.all()->filter(x|$x.customer.address->instanceOf(s::Billing))->project([x|$x.id, x|$x.customer.address->cast(@s::Billing).bill],['k','a'])
+@@a
+[1, B1]
+@@q H castBase t::RT
+s::Order.all()->filter(x|$x.customer.address->instanceOf(s::Billing))->project([x|$x.id, x|$x.customer.address->cast(@s::Billing).name],['k','a'])
+@@a
+[1, A1]
+@@q H subType t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->subType(@s::Billing).bill],['k','a'])
+@@a
+[1, B1]
+[2, null]
+[3, null]
+[4, null]
+@@q H byAMap t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer->map(c|$c.address->match([b: s::Billing[1]|$b.bill, s: s::Shipping[1]|$s.ship, a: Any[1]|'none']))],['k','a'])
+@@a
+[1, B1]
+[2, S2]
+[3, none]
+[4, none]
+@@q H mapIs t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->map(a|$a->instanceOf(s::Billing))],['k','a'])
+@@a
+!! NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
+@@q H T t::RT
+t::T.all()->graphFetch(#{t::T{k,a}}#)->serialize(#{t::T{k,a}}#)
+@@a
+[{"k":1,"a":"B1"}]
+[{"k":2,"a":"S2"}]
+[{"k":3,"a":"none"}]
+[{"k":4,"a":"none"}]
+@@q H U t::RT
+t::U.all()->graphFetch(#{t::U{k,a}}#)->serialize(#{t::U{k,a}}#)
+@@a
+[{"k":1,"a":true}]
+[{"k":2,"a":false}]
+[{"k":3,"a":false}]
+[{"k":4,"a":false}]
+@@q H V t::RT
+t::V.all()->graphFetch(#{t::V{k,a}}#)->serialize(#{t::V{k,a}}#)
+@@a
+[{"k":1,"a":"B1"}]
+[{"k":2,"a":null}]
+[{"k":3,"a":null}]
+[{"k":4,"a":null}]
+@@q H TAsColumns t::RT
+t::T.all()->project(~[k: x|$x.k, a: x|$x.a])
+@@a
+[1, B1]
+[2, S2]
+[3, none]
+[4, none]
+@@q H TFiltered t::RT
+t::T.all()->filter(x|$x.a == 'S2')->project(~[k: x|$x.k, a: x|$x.a])
+@@a
+[2, S2]
+@@q H TChecked t::RT
+t::T.all()->graphFetchChecked(#{t::T{k,a}}#)->serialize(#{t::T{k,a}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"customer":{"address":{"bill":"B1"}}}},"value":{"k":1,"a":"B1"}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"customer":{"address":{"ship":"S2"}}}},"value":{"k":2,"a":"S2"}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"customer":{"address":{}}}},"value":{"k":3,"a":"none"}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":4,"customer":{"address":{}}}},"value":{"k":4,"a":"none"}}]
+@@q H UChecked t::RT
+t::U.all()->graphFetchChecked(#{t::U{k,a}}#)->serialize(#{t::U{k,a}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1}},"value":{"k":1,"a":true}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2}},"value":{"k":2,"a":false}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3}},"value":{"k":3,"a":false}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":4}},"value":{"k":4,"a":false}}]
+@@q H VChecked t::RT
+t::V.all()->graphFetchChecked(#{t::V{k,a}}#)->serialize(#{t::V{k,a}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"value":{"id":1,"customer":{"address":{"bill":"B1"}}}},"value":{"k":1,"a":"B1"}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":2,"customer":{"address":{}}}},"value":{"k":2,"a":null}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":3,"customer":{"address":{}}}},"value":{"k":3,"a":null}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":4,"customer":{"address":{}}}},"value":{"k":4,"a":null}}]

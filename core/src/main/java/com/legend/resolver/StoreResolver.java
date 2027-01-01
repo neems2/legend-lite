@@ -176,12 +176,12 @@ public final class StoreResolver {
         this.specs = Objects.requireNonNull(specs, "specs");
         this.outside = Objects.requireNonNull(outside, "outside");
         this.served = served;
-        this.sources = new ClassSources(links, resolving, specs, outside, served);
+        this.synthetics = new SyntheticHeads(links.model(), this::planned);
+        this.sources = new ClassSources(links, resolving, specs, outside, served, synthetics::positionalPick);
         this.ctx = sources.ctx();
         this.callees = new Callees(ctx);
         this.constructed = new ConstructedInstances(ctx, sources);
         sources.setConstructedRows(constructed::rowsFor, constructed::parametersFor);
-        this.synthetics = new SyntheticHeads(ctx, this::planned);
         // an EMPTY frame until the op-chain phase constructs the real one —
         // pre-resolution consumers (lift walkers, resolveNode shape checks)
         // see NO context, exactly the old fields' initial values
@@ -2033,9 +2033,11 @@ public final class StoreResolver {
         for (String alias : demandedNavs) {
             var nav = java.util.Objects.requireNonNull(navSteps.get(alias));
             if (OccurrenceBundling.readsSiblingSlot(nav, slotAliases)
-                    && OccurrenceBundling.perOccurrenceBundles(synthetics,
+                    && (OccurrenceBundling.perOccurrenceBundles(synthetics,
                             alias, navHeadByAlias, extraNavHeads,
-                            head -> JoinDates.between(temporal, cs, null, temporal.root(), head, nav))) {
+                            head -> JoinDates.between(temporal, cs, null, temporal.root(), head, nav))
+                            || OccurrenceBundling.filteredThroughItsHop(synthetics, alias, nav, navHeadByAlias,
+                                    extraNavHeads))) {
                 compositedNavs.add(alias);
                 continue;   // mid bundles into each occurrence's frame
             }
