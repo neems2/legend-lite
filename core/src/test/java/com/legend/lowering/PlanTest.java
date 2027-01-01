@@ -296,10 +296,54 @@ class PlanTest {
         PERSON + "->select(~[NAME, FIRM])" + EMPLOYED,
         PERSON + "->extend(~older: x|$x.AGE + 1)->select(~[NAME, FIRM])" + EMPLOYED,
         PERSON + "->extend(~drawn: x|generateGuid())->select(~[NAME, FIRM])" + EMPLOYED + "->distinct()",
+        // a join over a list alone that works a value out: the list carries on where each value is written as a
+        // column, and is a table of its own where one is not, which only the writing of the values tells
+        PERSON + "->extend(~older: x|$x.AGE + 1)" + EMPLOYED,
+        PERSON + "->project(~[name: x|$x.NAME->toUpper(), FIRM: x|$x.FIRM])" + EMPLOYED,
+        PERSON + "->extend(~firm: x|$x.FIRM->toOne())"
+                + "->join(" + FIRM + ", JoinKind.LEFT, {p, f|$p.firm == $f.F_NAME}, 'f_')",
+        PERSON + "->extend(~firm: x|$x.FIRM->cast(@String))"
+                + "->join(" + FIRM + ", JoinKind.LEFT, {p, f|$p.firm == $f.F_NAME}, 'f_')",
+        PERSON + "->project(~[name: x|$x.NAME, firm: x|$x.FIRM->toOne()])"
+                + "->join(" + FIRM + ", JoinKind.LEFT, {p, f|$p.firm == $f.F_NAME}, 'f_')",
+        // a join under a prefix over tables joined under none, inside a side
+        PERSON + "->join(" + FIRM + "->join(" + CITY + ", JoinKind.LEFT, {f, c|$f.CITY == $c.C_NAME})"
+                + "->join(" + PERSON + ", JoinKind.LEFT, {f, q|$f.F_NAME == $q.FIRM}, 'q_')"
+                + ", JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME}, 'f_')",
     })
     void joinsLeftToTheFolds(String query) {
         assertNull(planOf(query), query);
         assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    /** A firm with its city beside it, the city's columns under their own names. */
+    private static final String LOCATED = FIRM + "->join(" + CITY + ", JoinKind.LEFT, {f, c|$f.CITY == $c.C_NAME})";
+
+    @ParameterizedTest
+    @DisplayName("a side that joins tables under no prefix is a plan of its own, written as its select stands: the "
+            + "star of its tables, under a prefix or none")
+    @ValueSource(strings = {
+        PERSON + "->join(" + LOCATED + ", JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME}, 'f_')",
+        PERSON + "->join(" + LOCATED + ", JoinKind.INNER, {p, f|$p.FIRM == $f.F_NAME}, 'f_')",
+        PERSON + "->join(" + LOCATED + ", JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME})",
+        PERSON + "->join(" + LOCATED + "->filter(f|$f.COUNTRY->isNotEmpty()), JoinKind.LEFT, "
+                + "{p, f|$p.FIRM == $f.F_NAME}, 'f_')",
+        PERSON + "->join(" + FIRM + "->filter(f|$f.CITY == 'Oslo')->join(" + CITY
+                + ", JoinKind.INNER, {f, c|$f.CITY == $c.C_NAME}), JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME}, 'f_')",
+        PERSON + "->join(" + LOCATED + ", JoinKind.LEFT, {p, f|$p.FIRM == $f.F_NAME}, 'f_')"
+                + "->filter(x|$x.f_COUNTRY->isNotEmpty())->select(~[NAME, f_C_NAME])",
+    })
+    void aSideJoinedUnderNoPrefixIsAPlanOfItsOwn(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        Plan.Join join = assertInstanceOf(Plan.Join.class, plan.steps.get(1), query);
+        assertEquals(1, join.side.size(), query);
+        assertInstanceOf(Plan.Rows.class, join.side.get(0), query);
+        SqlSource.Join from = assertInstanceOf(SqlSource.Join.class, written(query).from(), query);
+        SqlSource.Subselect side = assertInstanceOf(SqlSource.Subselect.class, from.right(), query);
+        SqlSelect its = assertInstanceOf(SqlSelect.class, side.inner(), query);
+        assertTrue(its.projections().isEmpty(), query);
+        assertInstanceOf(SqlSource.Join.class, its.from(), query);
     }
 
     @ParameterizedTest
@@ -399,12 +443,13 @@ class PlanTest {
     }
 
     @ParameterizedTest
-    @DisplayName("a join over a list of columns that works a value out, or over rows kept by a condition and then "
-            + "listed, is over those rows as a table of their own")
+    @DisplayName("a join over listed rows whose select says more of them than the list, a condition or groups, is "
+            + "over those rows as a table of their own")
     @ValueSource(strings = {
-        PERSON + "->extend(~older: x|$x.AGE + 1)" + EMPLOYED,
-        PERSON + "->project(~[name: x|$x.NAME->toUpper(), FIRM: x|$x.FIRM])" + EMPLOYED,
         PERSON + "->filter(x|$x.AGE > 30)->select(~[NAME, FIRM])" + EMPLOYED,
+        PERSON + "->filter(x|$x.AGE > 30)->extend(~older: x|$x.AGE + 1)" + EMPLOYED,
+        PERSON + "->filter(x|$x.AGE > 30)->extend(~firm: x|$x.FIRM->toOne())"
+                + "->join(" + FIRM + ", JoinKind.LEFT, {p, f|$p.firm == $f.F_NAME}, 'f_')",
         PERSON + "->concatenate(" + PERSON + ")->distinct()" + EMPLOYED,
         // groups, and groups in an order
         PERSON + "->groupBy(~FIRM, ~people: x|$x: y|$y->count())" + EMPLOYED,

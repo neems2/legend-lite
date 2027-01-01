@@ -389,15 +389,16 @@ final class PlanWriter {
         int side = ((Plan.Source) j.side.get(0)).number();
         // a side that is the rows of a plan of its own is that plan's select, a table of its own as it stands
         SqlSelect sideRows;
+        Plan.Whole whole = j.whole;
         if (j.side.size() == 1 && j.side.get(0) instanceof Plan.Rows made) {
             sideRows = write(lowerer, made.plan);
         } else {
             sideRows = rowsOf(j.side);
+            // the side's conditions stand while its own select reads its columns
+            if (whole != null) {
+                sideRows = sideRows.withProjections(wholeRow(rows[side].alias(), whole));
+            }
             standing.remove(standing.size() - 1);
-        }
-        Plan.Whole whole = j.whole;
-        if (whole != null) {
-            sideRows = sideRows.withProjections(wholeRow(rows[side].alias(), whole));
         }
         SqlSource rightRows = lowerer.asRightSide(sideRows, j.frame);
         if (whole != null) {

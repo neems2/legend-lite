@@ -809,11 +809,19 @@ final class Plan {
             }
             boolean holds = held.holds(node);
             if (holds && node instanceof TypedJoin j) {
-                // a join under no prefix is of rows as their tables have them: listed, or joined under a prefix, they
-                // are a table of their own first. So are the rows under a join under a prefix where their list works
-                // a value out
-                holds = j.prefix().isEmpty() ? !held.listed && !draft.joined(false)
-                        : !held.listed || draft.onlyRenames(row);
+                if (j.prefix().isEmpty()) {
+                    // a join under no prefix is of rows as their tables have them: listed, or joined under a prefix,
+                    // they are a table of their own first
+                    holds = !held.listed && !draft.joined(draft.steps, false);
+                } else if (held.listed) {
+                    // rows listed are a table of their own under a join under a prefix where their select says more
+                    // of them than the list. A list alone carries on into the join's select, or is a table of its
+                    // own, by how each of its columns is written, which a plan does not know: not the plan's yet
+                    if (draft.listsAlone()) {
+                        return null;
+                    }
+                    holds = false;
+                }
             }
             // groups in the order of a total of theirs are sorted from outside, where the total is a column
             boolean byATotal = holds && held.grouped && node instanceof TypedSort sort && draft.byATotal(sort);
@@ -1346,8 +1354,8 @@ final class Plan {
             return row instanceof TableRow t && t.leads(asked) ? t.declared.size() : 0;
         }
 
-        /** Whether a table is joined in the select so far under a prefix, or ({@code plain}) under none. */
-        boolean joined(boolean plain) {
+        /** Whether a table is joined in {@code steps} under a prefix, or ({@code plain}) under none. */
+        static boolean joined(List<Step> steps, boolean plain) {
             for (Step step : steps) {
                 if (step instanceof Join j && j.prefix.isEmpty() == plain) {
                     return true;
@@ -1356,10 +1364,9 @@ final class Plan {
             return false;
         }
 
-        /** Whether the select so far only gives the columns of {@code row} as they are, under their names or new
-         *  ones, of a table or of rows joined, with no condition on the rows since the last join: a join is added to
-         *  such a select as it is. A column a step worked out and the row has no more is none of the select's. */
-        boolean onlyRenames(Row row) {
+        /** Whether the select so far says no more of its rows than which columns they have: they are a table's or
+         *  those of rows joined, with no condition on them since the last join. */
+        boolean listsAlone() {
             boolean kept = false;
             boolean joined = false;
             for (int i = 0; i < steps.size(); i++) {
@@ -1369,13 +1376,7 @@ final class Plan {
                 } else if (step instanceof Join) {
                     kept = false;
                     joined = true;
-                } else if (step instanceof Compute made) {
-                    for (int column : made.makes) {
-                        if (!renames.get(column) && row.find(names[column]) == column) {
-                            return false;
-                        }
-                    }
-                } else if (i > 0 || !(step instanceof Source)) {
+                } else if (!(step instanceof Compute) && (i > 0 || !(step instanceof Source))) {
                     return false;
                 }
             }
@@ -1457,7 +1458,8 @@ final class Plan {
 
         /**
          * The steps of {@code node}'s rows added to {@code into}, and the row they give: a table's read, the
-         * conditions on its rows, the tables joined to them one after another, and the conditions on those. Null
+         * conditions on its rows, the tables joined to them under a prefix one after another, and the conditions on
+         * those. Null
          * where the plan has no such step; a condition between two joins, which makes the first a table of its own,
          * is not the plan's yet.
          */
@@ -1467,11 +1469,12 @@ final class Plan {
             while (!(s instanceof TypedTableReference || s instanceof TypedConcatenate)) {
                 TypedSpec under = switch (s) {
                     case TypedFilter f when f.stamp() != TypedFilter.Stamp.CORRELATION -> f.source();
-                    case TypedJoin j -> j.left();
+                    case TypedJoin j when j.prefix().isPresent() -> j.left();
                     default -> null;
                 };
                 if (under == null) {
-                    // rows that other steps made are a table of their own beside the rows they are joined to
+                    // rows that other steps made, a join under no prefix among them, are a table of their own beside
+                    // the rows they are joined to
                     Plan made = of(lowerer, node, outer, null);
                     return made == null ? null : rows(made, into);
                 }
@@ -1584,7 +1587,7 @@ final class Plan {
             while (under instanceof Extended added) {
                 under = added.under;
             }
-            if (!(under instanceof Listed list) || !joined(true)) {
+            if (!(under instanceof Listed list) || !joined(steps, true)) {
                 return NO_COLUMNS;
             }
             int[] ids = new int[list.columns.size()];
@@ -1624,7 +1627,7 @@ final class Plan {
             }
             boolean plain = j.prefix().isEmpty();
             // a join under a prefix over tables joined under none lists each of their columns, not the plan's yet
-            if (!plain && joined(true)) {
+            if (!plain && joined(into, true)) {
                 return null;
             }
             ArrayList<Step> side = new ArrayList<>();
