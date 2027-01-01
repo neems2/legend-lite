@@ -98,9 +98,7 @@ final class PlanWriter {
                 }
                 out = out.withOrderBy(keys);
             } else if (step instanceof Plan.OrderBy by) {
-                // the database's own place for a key that is absent, as the fold rules leave it
-                out = out.withOrderBy(List.of(new SqlSelect.SortKey(lowerer.scalar(by.key.body, reader(by.key)),
-                        by.ascending, null, null)));
+                out = Sorts.sortedBy(out, lowerer.scalar(by.key.body, reader(by.key)), by.ascending);
             } else if (step instanceof Plan.Cut cut) {
                 out = cut.skip < 0 ? out : out.withOffset(cut.skip);
                 out = cut.keep < 0 ? out : out.withLimit(cut.keep);

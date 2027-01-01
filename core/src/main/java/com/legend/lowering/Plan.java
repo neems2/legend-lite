@@ -737,14 +737,17 @@ final class Plan {
         }
         // a step that lists no columns gives the rows it was given: what a column carries is as its list said
         ExprType type = source.info();
-        // rows in the order of a value worked out of each are cut, and nothing else is said of them, in a plan yet
+        // rows in the order of a value worked out of each are cut, kept by a condition, put in the order of another
+        // such value and their columns listed: nothing else is said of them in a plan yet
         boolean keyed = false;
         for (; next >= 0 && row != null; next--) {
             TypedSpec node = over.get(next);
             boolean cut = node instanceof TypedLimit || node instanceof TypedDrop || node instanceof TypedSlice;
+            boolean ofKeyed = cut || node instanceof TypedProject || node instanceof TypedFilter
+                    || node instanceof TypedSortBy;
             // groups are put in an order and cut, and nothing else is said of them, in a plan yet; nor is one total
             // of rows in an order, which each of its totals reads them in
-            if ((keyed && !cut) || (held.grouped && !cut && !(node instanceof TypedSort))
+            if ((keyed && !ofKeyed) || (held.grouped && !cut && !(node instanceof TypedSort))
                     || (node instanceof TypedAggregate && !held.order.isEmpty() && !held.kept && !held.skipped)) {
                 return null;
             }
@@ -753,8 +756,10 @@ final class Plan {
             boolean byATotal = holds && held.grouped && node instanceof TypedSort sort && draft.byATotal(sort);
             if (!holds || byATotal) {
                 // an extend over rows cut or made different has rules of its own, which are not the plan's yet
-                Plan made = node instanceof TypedExtend || node instanceof TypedSortBy || keyed ? null
-                        : draft.finished(row, type);
+                // of rows in the order of such a value and cut, a list of columns alone is of a select of its own:
+                // the fold rules put the order a select had outside it again for the other steps
+                Plan made = node instanceof TypedExtend || node instanceof TypedSortBy
+                        || (keyed && !(node instanceof TypedProject)) ? null : draft.finished(row, type);
                 if (made == null) {
                     return null;
                 }

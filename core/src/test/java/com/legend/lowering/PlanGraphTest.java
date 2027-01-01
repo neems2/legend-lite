@@ -145,6 +145,15 @@ class PlanGraphTest {
     }
 
 
+    /** {@code query}, a table query over the classes, resolved and lowered for the runtime, both roads compared. */
+    private static TypedSpec rows(String query) {
+        TypedSpec root = Lowered.lower(Compiler.query(Compiler.compileModel(MODEL), query), "g::RT", false).root();
+        while (root instanceof TypedFrom from) {
+            root = from.source();
+        }
+        return root;
+    }
+
     private static Lowerer lowerer() {
         return new Lowerer(PlatformRegistrations.catalogTable());
     }
@@ -272,5 +281,62 @@ class PlanGraphTest {
         assertNotNull(plan);
         assertNull(plan.said(csv));
         assertNotNull(plan.inside(csv.source()));
+    }
+
+    // ---- a class's objects in the order of a value of theirs -----------------------------------------------------
+
+    @ParameterizedTest
+    @DisplayName("objects in the order of a value of theirs, then a list of their columns, are one select of a plan")
+    @ValueSource(strings = {
+        "g::Person.all()->sortBy(p|$p.name)->project(~[name: p|$p.name, age: p|$p.age])",
+        "g::Person.all()->filter(p|$p.age > 30)->sortBy(p|$p.name)->project(~[name: p|$p.name])",
+        "g::Person.all()->sortBy(p|$p.age->toOne() * 2)->project(~[name: p|$p.name->toUpper()])",
+        "g::Person.all()->sortBy(p|$p.name)->project(~[name: p|$p.age])",
+        "g::Person.all()->sortBy(p|$p.firm.name)->project(~[name: p|$p.name, firm: p|$p.firm.name])",
+        "g::Person.all()->sortBy(p|$p.name)->sortBy(p|$p.age)->project(~[name: p|$p.name])",
+        "g::Person.all()->sortBy(p|$p.name)->sortBy(p|$p.age)->sortBy(p|$p.name)->project(~[name: p|$p.name])",
+        "g::Person.all()->sortBy(p|$p.name)->filter(p|$p.age > 30)->project(~[name: p|$p.name])",
+        "g::Person.all()->sortBy(p|$p.name)->filter(p|$p.age > 30)->sortBy(p|$p.age)->filter(p|$p.name == 'a')"
+                + "->project(~[name: p|$p.name])",
+        "g::Person.all()->sortBy(p|$p.name)->project(~[name: p|$p.name, age: p|$p.age])->filter(x|$x.age > 30)",
+    })
+    void inAnOrderThenTheirColumns(String query) {
+        Plan plan = Plan.of(lowerer(), rows("|" + query));
+        assertNotNull(plan, query);
+        List<Class<?>> steps = steps(plan);
+        assertTrue(steps.indexOf(Plan.OrderBy.class) >= 0, query);
+        assertTrue(steps.indexOf(Plan.Compute.class) > steps.indexOf(Plan.OrderBy.class), query);
+        assertEquals(1, steps.stream().filter(step -> Plan.Source.class.isAssignableFrom(step)).count(), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("of objects in the order of a value of theirs and cut, a list of columns is of a select of its own")
+    @ValueSource(strings = {
+        "g::Person.all()->sortBy(p|$p.name)->take(2)->project(~[name: p|$p.name, age: p|$p.age])",
+        "g::Person.all()->filter(p|$p.age > 30)->sortBy(p|$p.name)->drop(1)->project(~[name: p|$p.name])",
+        "g::Person.all()->sortBy(p|$p.name)->slice(1, 3)->project(~[name: p|$p.name])->take(1)",
+        "g::Person.all()->sortBy(p|$p.name)->take(2)->project(~[name: p|$p.name, age: p|$p.age])"
+                + "->filter(x|$x.age > 30)",
+    })
+    void inAnOrderAndCutThenTheirColumns(String query) {
+        Plan plan = Plan.of(lowerer(), rows("|" + query));
+        assertNotNull(plan, query);
+        Plan.Rows cut = assertInstanceOf(Plan.Rows.class, plan.steps.get(0), query);
+        List<Class<?>> under = steps(cut.plan);
+        assertTrue(under.indexOf(Plan.OrderBy.class) >= 0 && under.indexOf(Plan.Cut.class) >= 0, query);
+        assertEquals(Plan.Compute.class, plan.steps.get(1).getClass(), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("what else is said of objects in the order of a value of theirs is the fold rules' to write")
+    @ValueSource(strings = {
+        "g::Person.all()->sortBy(p|$p.name)->take(2)->filter(p|$p.age > 30)->project(~[name: p|$p.name])",
+        "g::Person.all()->sortBy(p|$p.name)->take(2)->sortBy(p|$p.age)->project(~[name: p|$p.name])",
+        "g::Person.all()->sortBy(p|$p.name)->project(~[name: p|$p.name])->sort(~name->ascending())",
+        "g::Person.all()->sortBy(p|$p.name)->project(~[name: p|$p.name])->distinct()",
+        "g::Person.all()->filter(p|$p.age > 30)->distinct()->sortBy(p|$p.name)->project(~[name: p|$p.name])",
+    })
+    void inAnOrderAndWhatIsLeft(String query) {
+        assertNull(Plan.of(lowerer(), rows("|" + query)), query);
     }
 }
