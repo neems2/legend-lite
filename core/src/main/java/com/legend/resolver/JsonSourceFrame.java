@@ -12,8 +12,10 @@ import com.legend.compiler.element.type.ExprType;
 import com.legend.compiler.element.type.Multiplicity;
 import com.legend.compiler.element.type.PlatformTypes;
 import com.legend.compiler.element.type.Type;
+import com.legend.compiler.spec.typed.TypedCInteger;
 import com.legend.compiler.spec.typed.TypedCString;
 import com.legend.compiler.spec.typed.TypedCast;
+import com.legend.compiler.spec.typed.TypedCollection;
 import com.legend.compiler.spec.typed.TypedCollectionRelation;
 import com.legend.compiler.spec.typed.TypedFilter;
 import com.legend.compiler.spec.typed.TypedDistinct;
@@ -186,6 +188,31 @@ final class JsonSourceFrame {
                 new Type.Column(FRAME_ORDINAL, Type.Primitive.INTEGER, Multiplicity.Bounded.ONE)));
         return source(ctx, mappingFqn, classFqn, records(mappingFqn), new TypedSourceUrl(url,
                 ExprType.one(Type.relation(row)), true), context);
+    }
+
+    /** What a record of a JSON connection says of itself, read of the row {@code rowVar}, one of {@code rows}: its place
+     *  among the connection's records, from one, and its own text. Nothing where the rows are not a connection's
+     *  records. */
+    static Map<String, TypedSpec> ofItself(ModelContext ctx, TypedSpec rows, String rowVar) {
+        TypedSpec from = rows;
+        while (!from.children().isEmpty()) {
+            from = from.children().get(0);
+        }
+        Type.RelationType type = Type.requireRelationSchema(rows.info().type());
+        TypedVariable row = new TypedVariable(rowVar, ExprType.one(type));
+        List<Type.Column> columns = type.columns();
+        Type.Column data = columns.stream().filter(c -> c.name().equals(DATA)).findFirst().orElse(null);
+        Type.Column place = columns.stream().filter(c -> c.name().equals(FRAME_ORDINAL)).findFirst().orElse(null);
+        if (!(from instanceof TypedSourceUrl json) || !json.records() || data == null || place == null) {
+            return Map.of();
+        }
+        ExprType whole = ExprType.one(Type.Primitive.INTEGER);
+        Map<String, TypedSpec> out = new LinkedHashMap<>();
+        out.put("number", new TypedNativeCall(new Callees(ctx).of(com.legend.builtin.Pure.PLUS__INTEGER_MANY),
+                List.of(new TypedCollection(List.of(column(row, place), new TypedCInteger(1L, whole)),
+                        new ExprType(Type.Primitive.INTEGER, new Multiplicity.Bounded(2, 2)))), whole));
+        out.put("record", found(ctx, row, data));
+        return out;
     }
 
     /** The columns that together say which object of a document each of {@code rows} is; none where they are rows of no

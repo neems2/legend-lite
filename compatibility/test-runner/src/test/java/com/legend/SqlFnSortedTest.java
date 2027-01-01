@@ -318,6 +318,9 @@ class SqlFnSortedTest {
                     "com.legend.planner.OthersRead",
                     // 2026-12-30 (the same page): the row of an access point's state that is its own, and not of one behind it
                     "com.legend.planner.RefreshedView",
+                    // 2026-12-30 (docs/designs/2026-12-30-and-or-in-order.md): a reader, never a writer of one -- a
+                    // guard that is a test of a NULL is TRUE or FALSE on every row, and its CASE writes it once
+                    "com.legend.lowering.SidesInOrder",
                     // 2026-12-27, as CONCAT above: a reader, never a writer of one
                     "com.legend.sql.dialect.SnowflakeLoneStatements",
                     // 2026-12-26 (docs/designs/2026-12-26-bitemporal-milestoning.md, step 2): a day of a file that no kept

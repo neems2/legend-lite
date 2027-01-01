@@ -50,6 +50,12 @@ class CodeShapeGuardrailTest {
      * memo cache. Everything else must be final or become part of an
      * explicit frame object. */
     private static final Set<String> MUTABLE_FIELD_ALLOWLIST = Set.of(
+            // 2026-12-30 (the query plan's proof mark that planning time doubles when the query doubles,
+            // docs/designs/2026-12-30-a-query-is-a-plan-of-steps.md; joins in a row): LAZY, as DeclarationTable.whole
+            // below: a join's delivered columns (SqlSource.Join.Delivered), listed from its own two sides' columns
+            // the first time they are read and read back; one instance a join. Listed as each join was made, the
+            // columns of a row of n joins were copied n times over, a join for each join under it
+            "SqlSource.listed",
             // 2026-12-24 (the Java class generator, PR #482): the indentation of the line being written, one Src a
             // generated file, which nothing reads once the file's text is answered
             "Src.depth",
