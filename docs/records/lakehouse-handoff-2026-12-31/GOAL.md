@@ -138,7 +138,8 @@ rest as the table has them. Piece 1 is done (above).
 
 **And the owner's answers on that page, the same day:** "Can start with user/pass but let's make sure kerb works for real with same kerby setup? We
 need duckdb to be first class"; "Lite's server already serves #sql - maybe we want a duckdb dialect of that but not a new mechanism"; "I would
-prioritize iceberg over duckdb own file"; "Yes that's fine to refuse only with duckdb server flag". The page (#809) is changed to them and waits for
+prioritize iceberg over duckdb own file"; "Yes that's fine to refuse only with duckdb server flag"; and then "I mean if it simplifies let's only do
+kerberos I'm fine with that" and "Why can't we do the grants and revokes in #sql?". The page (#809) is changed to them and waits for
 the owner's signature. The week has never been played over Iceberg tables from anywhere: that play, from Python, is the first thing after the
 signature, and its count is told before anything is built on it.
 

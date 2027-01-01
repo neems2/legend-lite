@@ -18,8 +18,11 @@ Newest first. One line each: the day, what you saw, and how to see it again.
   of the 55: a server started with a Kerberos key and no `--duckdb`, which still answers a model that names a DuckDB in memory, a way into a
   shared server (closing it moves `BusyTest`'s answer; the owner: "Yes that's fine to refuse only with duckdb server flag"); a dialect of
   `#SQL{ }#` that reads DuckDB's own spellings, beside Postgres's and IQ's (the owner: "maybe we want a duckdb dialect of that"), built only
-  where a step cannot be said without it; and JDBC, ODBC or Postgres's protocol on lite's server, without which no SQL tool of a person's own
-  connects there.
+  where a step cannot be said without it; a door on lite's server that speaks Postgres's protocol, which the study of lite's SQL decided on
+  (`docs/LEGEND_SQL_STUDY_2026_10_11.md`, 3.5) and nobody built, without which no SQL tool of a person's own (JDBC, ODBC) connects there
+  (the owner: "Why can't something that wants odbc/jdbc connect? P() is just a postgres table function?": the SQL is ready, the protocol
+  is missing); signing in by a password (the owner: "if it simplifies let's only do kerberos"); and `GRANT` and `REVOKE` through lite on
+  Postgres and Snowflake, where the database's own tools give rights.
 - 1 January (step 7's review, a should-fix; planned, not run: the database's own "no such table" is expected, no row wrong). A query asked
   through a product's model with no runtime is placed on every deployment that deploys a product with that mapping, also one that loads
   none of the tables the mapping reads (a product deployed apart from its ingest): `desk::Trade.all()->...->withMapping(desk::OnTables)` was
