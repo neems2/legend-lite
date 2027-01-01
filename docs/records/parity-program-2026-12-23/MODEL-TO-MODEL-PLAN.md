@@ -524,6 +524,9 @@ What the rewrite cannot say yet falls to the old composition: `SourceQueries.Not
 | Dec 29 | The answers of step 2d and of the first-of-a-list fix that moved from a refusal to an answer | "moving to correctly answered always good" |
 | Dec 30 | What lite writes as CSV doubles a backslash in a quoted cell (register S191); two shapes of the first of a list are refused by name | "sure backslash rule and first fine" |
 | Dec 30 | The big pieces on `main` before any edge case, and no edge-case questions meanwhile | "can you please focus like I asked on the big ticket items so we can get the basics working?" |
+| Jan 1 | The subtypes piece lands, and its two register rows keep lite's answer: a JSON record's `"@type"` is read only where its class is asked (`json-record-class-read-where-asked`), and a checked fetch's source shows every value read of a record (`checked-source-of-nested-classes`) | "Yes merge 780 and 801" |
+| Jan 1 | A pull request of this program that is green, reviewed and holds no decision is merged without asking | "Yes merge if green, reviewed, and no decisions going forward" |
+| Jan 1 | A join through a list that a JSON column holds: the design (`docs/designs/2026-12-31-a-join-through-a-list.md`); `typeName()` of an object a JSON column holds names the class it is read as, in every edition (register `json-column-type-name`); the two answers of `main` where an arm of `match` that needs two values took one move to Pure's | "Okay I'll take all your recommendations" |
 
 **Asked and not ruled:** #727's list of one, cut or keep (2026-12-29). It landed kept ("A list of one, and a document that
 does not fit").

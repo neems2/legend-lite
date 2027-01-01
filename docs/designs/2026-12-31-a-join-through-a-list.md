@@ -1,6 +1,8 @@
 # A join through a list that a JSON column holds (2026-12-31)
 
-**Not signed off yet.** A draft for the user: the work it describes is built on a branch and lands only on their word.
+**Signed off:** the user, 2027-01-01: "Okay I'll take all your recommendations" (asked: "Do you sign off the design page for joins
+through a JSON list, rule `typeName()` as lite's answer in every edition, and accept the two `match` answers moving
+to Pure's, so that pull request #789 (JSON columns) merges into main once its whole-diff review passes?")
 
 ## The problem
 
