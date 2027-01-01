@@ -59,6 +59,11 @@ public final class CollectionRelations {
             throw new IllegalStateException("collection-relation value must"
                     + " be self-contained, referenced column: " + name);
         });
+        return flattened(lo, cr, value);
+    }
+
+    /** The rows of the collection {@code cr}, whose list is written as {@code value}. */
+    static SqlSelect flattened(Lowerer lo, TypedCollectionRelation cr, SqlExpr value) {
         Type elem = (Type.requireRelationSchema(cr.info().type()))
                 .columns().get(0).type();
         boolean listed = value.type() instanceof com.legend.sql.TypeFact.Typed held

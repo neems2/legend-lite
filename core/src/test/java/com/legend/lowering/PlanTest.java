@@ -556,6 +556,69 @@ class PlanTest {
                 made.projections().stream().map(SqlSelect.Projection::alias).toList());
     }
 
+    private static final String PARTS = "->lateral(x | $x.NAME->split('a')->flatten(~part))";
+
+    @ParameterizedTest
+    @DisplayName("a list's values stand beside each row in the select of rows that are as their source gives them")
+    @ValueSource(strings = {
+        PERSON + PARTS,
+        PERSON + "->lateral(x | [1, 2, 3]->flatten(~n))",
+        PERSON + PARTS + "->filter(x|$x.part != 'l')",
+        PERSON + PARTS + "->select(~[NAME, part])",
+        PERSON + PARTS + "->groupBy(~part, ~n: x|$x.AGE: y|$y->sum())",
+        PERSON + PARTS + "->lateral(x | $x.part->toOne()->split('e')->flatten(~bit))",
+        PERSON + BESIDE + PARTS,
+        PERSON + "->filter(x|$x.AGE > 30)" + BESIDE + PARTS,
+        PERSON + PARTS + BESIDE,
+        WRITTEN + "->lateral(x | $x.s->split('a')->flatten(~part))",
+    })
+    void aListsValuesStandBesideTheirRow(String query) {
+        assertNotNull(planOf(query), query);
+        SqlSource rows = written(query).from();
+        boolean beside = false;
+        while (rows instanceof SqlSource.Join join) {
+            beside |= join.kind() == SqlSource.Join.Kind.CROSS_LATERAL;
+            rows = join.left();
+        }
+        assertTrue(beside, query);
+        assertFalse(rows instanceof SqlSource.Subselect made && made.inner() instanceof SqlSelect under
+                && under.from() instanceof SqlSource.Table && under.where() == null, query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a list's values stand beside rows that their select says more of as a table of their own")
+    @ValueSource(strings = {
+        PERSON + "->filter(x|$x.AGE > 30)" + PARTS,
+        PERSON + "->sort(~AGE->ascending())" + PARTS,
+        PERSON + "->limit(3)" + PARTS,
+        PERSON + "->select(~[NAME])" + PARTS,
+        PERSON + "->distinct()" + PARTS,
+        PERSON + "->extend(~q: x|$x.NAME + 'a')->lateral(x | $x.q->toOne()->split('a')->flatten(~part))",
+        PERSON + "->groupBy(~FIRM, ~n: x|$x.NAME: y|$y->joinStrings(','))"
+                + "->lateral(x | $x.n->toOne()->split(',')->flatten(~part))",
+        PERSON + NUMBERED + "->lateral(x | range($x.rn)->flatten(~i))",
+        PERSON + EMPLOYED + PARTS,
+        PERSON + BESIDE + "->filter(x|$x.AGE > 30)" + PARTS,
+    })
+    void aListsValuesStandBesideATableOfItsOwn(String query) {
+        assertNotNull(planOf(query), query);
+        assertTrue(written(query).from() instanceof SqlSource.Join join
+                && join.kind() == SqlSource.Join.Kind.CROSS_LATERAL && join.left() instanceof SqlSource.Subselect, query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a lateral the plan does not have yet is left to the fold rules")
+    @ValueSource(strings = {
+        // rows that are no list's values
+        PERSON + "->lateral(x | " + FIRM + "->filter(f|$f.F_NAME == $x.FIRM))",
+        // a join under a prefix over a list's values
+        PERSON + PARTS + EMPLOYED,
+    })
+    void aLateralLeftToTheFolds(String query) {
+        assertNull(planOf(query), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
     @ParameterizedTest
     @DisplayName("each different row by columns that hold the order's keys is of the ordered rows' own select")
     @ValueSource(strings = {
