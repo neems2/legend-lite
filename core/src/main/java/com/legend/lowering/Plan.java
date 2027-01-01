@@ -33,6 +33,7 @@ import com.legend.compiler.spec.typed.TypedIf;
 import com.legend.compiler.spec.typed.TypedJoin;
 import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedLimit;
+import com.legend.compiler.spec.typed.TypedMap;
 import com.legend.compiler.spec.typed.TypedNativeCall;
 import com.legend.compiler.spec.typed.TypedProject;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
@@ -2062,6 +2063,14 @@ final class Plan {
                 case TypedIf i -> all(i.children());
                 case TypedCollection c -> all(c.children());
                 case TypedCast c -> all(c.children());
+                // each value of a list worked out: the list is a value, the function one inside this value
+                case TypedMap m when !CollectionRelations.rowSource(m.source()) -> all(m.children());
+                // a value worked out of each row of a table query: the value code writes it as that query listing
+                // the one value
+                case TypedMap m when Type.relationValued(m.source().info())
+                        && !Type.isRelation(m.mapper().functionType().result().type()) ->
+                        said(m, ValueCollections.valueColumnProject(m.source(), m.mapper(), m.info().type(),
+                                m.mapper().functionType().result().multiplicity()));
                 case TypedLambda l -> lambda(l);
                 default -> inside(v);
             };

@@ -949,8 +949,9 @@ class PlanTest {
         PERSON + GROUPED + "->extend(~half: x|$x.n / 2)",
         PERSON + GROUPED + "->select(~n)",
         PERSON + GROUPED + "->groupBy(~n, ~firms: x|$x: y|$y->count())",
-        // a total over a table query inside a value
-        PERSON + "->extend(~last: x|" + THEIR_FIRMS + "->map(f|$f.CITY)->max())",
+        // a list's function that names its value as the row is named, and one whose table query reads its value
+        PERSON + "->extend(~n: x|[1, 2]->map(x|$x + 1)->sum())",
+        PERSON + "->extend(~n: x|[1, 2]->map(v|" + FIRM + "->limit(2)->map(f|$f.CITY->length() + $v)->sum())->sum())",
         // a table query inside a condition that reads such a column, over rows in an order
         PERSON + "->extend(~older: x|$x.AGE + 1)->sort(~AGE->ascending())->filter(x|" + FIRM
                 + "->filter(f|($f.F_NAME == $x.FIRM) && ($x.older > 40))->isNotEmpty())",
@@ -1637,6 +1638,38 @@ class PlanTest {
             SqlSource.Subselect rows = assertInstanceOf(SqlSource.Subselect.class, written.from(), query);
             assertFalse(((SqlSelect) rows.inner()).from() instanceof SqlSource.Subselect, query);
         }
+    }
+
+    @ParameterizedTest
+    @DisplayName("a list worked out value by value inside a value is that value's own: it reads the row as the "
+            + "value does, and holds no query")
+    @ValueSource(strings = {
+        PERSON + "->extend(~n: x|[1, 2, 3]->map(v|$v + $x.AGE)->sum())",
+        PERSON + "->filter(x|[1, 2, 3]->map(v|$v + $x.AGE)->sum() > 3)",
+        PERSON + "->project(~[NAME: x|$x.NAME, n: x|[$x.AGE, 2]->map(v|$v * 2)->sum()])",
+        PERSON + "->extend(~n: x|[1, 2]->map(v|[3, 4]->map(w|$w + $v + $x.AGE)->sum())->sum())",
+    })
+    void aListWorkedOutInsideAValueIsTheValuesOwn(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertFalse(holdsQueries(plan), query);
+        assertDoesNotThrow(() -> written(query), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a value worked out of each row of a table query inside a value is that query listing the one "
+            + "value: a plan of its own, which the value reads")
+    @ValueSource(strings = {
+        PERSON + "->extend(~last: x|" + THEIR_FIRMS + "->map(f|$f.CITY)->max())",
+        PERSON + "->extend(~n: x|" + THEIR_FIRMS + "->map(f|$f.CITY->length() + $x.AGE)->sum())",
+        PERSON + "->filter(x|" + THEIR_FIRMS + "->map(f|$f.CITY->length())->sum() > 3)",
+        PERSON + "->extend(~n: x|" + FIRM + "->limit(2)->map(f|$f.CITY->length())->sum())",
+    })
+    void aValueOfEachRowOfAQueryIsAPlanOfItsOwn(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertTrue(holdsQueries(plan), query);
+        assertDoesNotThrow(() -> written(query), query);
     }
 
     @Test
