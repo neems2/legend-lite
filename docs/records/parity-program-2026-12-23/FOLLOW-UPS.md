@@ -604,6 +604,16 @@ The step's own list is in the plan ("Step 5"). Found with its first piece:
   `$src.lead->instanceOf(Sub)`, `f($src.lead)` whose body matches. Refused by name. A list kept by its class
   (`$src.staff->filter(x|$x->instanceOf(Sub))`) and one such object handed to the subclass's set answer.
 - **A `match` over a list, and `typeName()`:** refused by name.
+- **Where mappings follow each other,** a checked source shows what was read of a record's object as a class under
+  its own at every layer that hands the object on as it is (`raw: $src.owns`). Still refused by name there, checked
+  and not, as on `main`: the class asked of an object that an earlier mapping's line made (`^Sub(…)`), and a
+  to-one object that an earlier mapping took out of a document in a column. A checked fetch through a list taken out
+  of a column's document is refused whatever it reads (`a graph child whose objects its owner's own record holds`):
+  that one is the JSON column piece's.
+- **A property of one name in two classes under one class, with different classes behind it,** read of one object as
+  both: what is read below it is kept under the property's name alone (`ConstraintReads`), so the second read is
+  judged by the first's class. Nothing reaches it today, since an object that a subclass holds is not read; the
+  piece that reads those has to keep the two apart.
 - **H2:** a list of a record's objects kept by their class is the known limit of its JSON lists
   (`lanes/h2.txt`).
 

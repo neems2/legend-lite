@@ -34,8 +34,9 @@ public final class ConstraintReads {
 
         boolean aRecord();
 
-        /** What holds the objects that {@code property} of this one leads to. */
-        Held behind(String property);
+        /** What holds the objects that {@code property} of this one leads to, read of it as {@code as}: null where
+         *  the read tells no class. */
+        Held behind(String property, @com.legend.base.Nullable String as);
     }
 
     private static final Held A_ROW = new Held() {
@@ -43,7 +44,7 @@ public final class ConstraintReads {
             return false;
         }
 
-        @Override public Held behind(String property) {
+        @Override public Held behind(String property, @com.legend.base.Nullable String as) {
             return this;
         }
     };
@@ -72,10 +73,13 @@ public final class ConstraintReads {
     }
 
     private ConstraintReads read(String property, Type of) {
-        if (Type.asClassType(of) instanceof Type.ClassType c) {
-            readAs.computeIfAbsent(property, k -> new TreeSet<>()).add(c.fqn());
-        }
-        return child(property);
+        return Type.asClassType(of) instanceof Type.ClassType c ? childAs(property, c.fqn()) : child(property);
+    }
+
+    /** The reads of {@code property}, read of this object as {@code classFqn}. */
+    public ConstraintReads childAs(String property, String classFqn) {
+        readAs.computeIfAbsent(property, k -> new TreeSet<>()).add(classFqn);
+        return children.computeIfAbsent(property, k -> new ConstraintReads(held.behind(k, classFqn)));
     }
 
     /** Whether {@code property} is read at a date of its own: {@code $this.lines(%2024-01-01)}. */
@@ -84,7 +88,7 @@ public final class ConstraintReads {
     }
 
     public ConstraintReads child(String property) {
-        return children.computeIfAbsent(property, k -> new ConstraintReads(held.behind(k)));
+        return children.computeIfAbsent(property, k -> new ConstraintReads(held.behind(k, null)));
     }
 
     public ConstraintReads childOrNone(String property) {
