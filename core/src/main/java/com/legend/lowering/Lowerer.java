@@ -3389,7 +3389,7 @@ public final class Lowerer {
     }
 
     /** TDS literal → VALUES; empty → one all-NULL row gated by WHERE 1=0 (schema, zero rows). */
-    private SqlSelect tdsLiteral(TypedTds tds) {
+    SqlSelect tdsLiteral(TypedTds tds) {
         Type.RelationType schema = Type.requireRelationSchema(tds.info().type());
         List<String> names = schema.columns().stream().map(Type.Column::name).toList();
         // The _tds alias names the literal's VALUES source (engine parity;

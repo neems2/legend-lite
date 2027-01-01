@@ -142,6 +142,10 @@ final class PlanWriter {
                     select = lowerer.tableRead(r.table);
                     rows[r.number] = select.from();
                 }
+                case Plan.Written w -> {
+                    select = lowerer.tdsLiteral(w.rows);
+                    rows[w.number] = select.from();
+                }
                 case Plan.Combine c -> {
                     select = c.once == null ? lowerer.concatenate(c.rows, each(c))
                             : lowerer.eachOnce(c.once, c.rows, each(c));
@@ -170,10 +174,14 @@ final class PlanWriter {
                     held.clear();
                 }
                 case Plan.Group g -> {
-                    select = g.under != null
-                            ? grouped(java.util.Objects.requireNonNull(select), held, g, g.under)
-                            : lowerer.grouped(where(select, held), reader(g, false), g.keys, g.totals, g.type,
-                                    java.util.Map.of());
+                    try {
+                        select = g.under != null
+                                ? grouped(java.util.Objects.requireNonNull(select), held, g, g.under)
+                                : lowerer.grouped(where(select, held), reader(g, false), g.keys, g.totals, g.type,
+                                        java.util.Map.of());
+                    } catch (Resolvers.UnfoldableRef refused) {
+                        throw unanswered(refused, g.keys.isEmpty() ? "aggregate" : "groupBy");
+                    }
                     held.clear();
                     // a key is read, where the groups are put in its order, as the select wrote it
                     for (int i = 0; i < g.keys.size(); i++) {
@@ -203,6 +211,14 @@ final class PlanWriter {
             last = step;
         }
         return where(select, held);
+    }
+
+    /** {@code refused} by a step's value: a row outside this plan may still answer it; else it is the statement's
+     *  error, in the words the fold rules have for {@code step}. */
+    private static RuntimeException unanswered(Resolvers.UnfoldableRef refused, String step) {
+        return refused.enclosing() ? refused
+                : new Lowerer.IsolationWall(step + " reference '" + refused.getMessage()
+                        + "' cannot be resolved even after isolation");
     }
 
     /**
