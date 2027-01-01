@@ -168,7 +168,7 @@ class PlanGraphTest {
         Plan plan = Plan.of(lowerer(), graph);
         assertNotNull(plan);
         assertTrue(plan.steps.isEmpty());
-        Plan rows = plan.inside(graph.source());
+        Plan rows = plan.inside(graph);
         assertNotNull(rows);
         assertEquals(List.of(Plan.Read.class), steps(rows));
         assertFalse(rows.holdsQueries());
@@ -180,15 +180,15 @@ class PlanGraphTest {
         TypedSerializeGraph firms = graph("|g::Firm.all()->graphFetch(" + FIRMS + ")->serialize(" + FIRMS + ")");
         Plan plan = Plan.of(lowerer(), firms);
         assertNotNull(plan);
-        Plan rows = plan.inside(firms.source());
+        Plan rows = plan.inside(firms);
         assertNotNull(rows);
         TypedSerializeGraph people = child(firms, "people");
-        Plan theirs = rows.inside(people.source());
+        Plan theirs = rows.inside(people);
         assertNotNull(theirs, "the people of a firm");
         // the mapping's join ties a person to the firm outside: a condition on the person's rows
         assertTrue(steps(theirs).contains(Plan.Filter.class), steps(theirs).toString());
-        assertNotNull(theirs.inside(child(people, "addresses").source()), "the addresses of a person");
-        assertNull(rows.inside(child(people, "addresses").source()), "an object's rows are held by the rows it is in");
+        assertNotNull(theirs.inside(child(people, "addresses")), "the addresses of a person");
+        assertNull(rows.inside(child(people, "addresses")), "an object's rows are held by the rows it is in");
     }
 
     @Test
@@ -198,7 +198,7 @@ class PlanGraphTest {
         TypedSerializeGraph graph = graph("|g::Person.all()->graphFetch(" + tree + ")->serialize(" + tree + ")");
         Plan plan = Plan.of(lowerer(), graph);
         assertNotNull(plan);
-        Plan rows = plan.inside(graph.source());
+        Plan rows = plan.inside(graph);
         assertNotNull(rows);
         assertTrue(rows.holdsQueries(), "the addresses the field asks of");
     }
@@ -211,7 +211,7 @@ class PlanGraphTest {
         assertTrue(child(graph, "employer").inlineChild());
         Plan plan = Plan.of(lowerer(), graph);
         assertNotNull(plan);
-        Plan rows = plan.inside(graph.source());
+        Plan rows = plan.inside(graph);
         assertNotNull(rows);
         assertEquals(List.of(Plan.Read.class), steps(rows));
         assertFalse(rows.holdsQueries());
@@ -224,7 +224,7 @@ class PlanGraphTest {
                 "|g::Person.all()->graphFetch(" + PEOPLE + ")->serialize(" + PEOPLE + ")", "g::GrownRT");
         Plan plan = Plan.of(lowerer(), graph);
         assertNotNull(plan);
-        Plan rows = plan.inside(graph.source());
+        Plan rows = plan.inside(graph);
         assertNotNull(rows);
         assertEquals(List.of(Plan.Read.class, Plan.Filter.class), steps(rows));
     }
@@ -237,7 +237,7 @@ class PlanGraphTest {
                 "|j::Person.all()->graphFetch(" + tree + ")->serialize(" + tree + ")", "j::RT");
         Plan plan = Plan.of(lowerer(), graph);
         assertNotNull(plan);
-        Plan rows = plan.inside(graph.source());
+        Plan rows = plan.inside(graph);
         assertNotNull(rows);
         assertEquals(Plan.Document.class, steps(rows).get(0));
     }
@@ -254,6 +254,6 @@ class PlanGraphTest {
         TypedSerializeGraph graph = graph("|" + rows + "->graphFetch(" + PEOPLE + ")->serialize(" + PEOPLE + ")");
         Plan plan = Plan.of(lowerer(), graph);
         assertNotNull(plan, rows);
-        assertNotNull(plan.inside(graph.source()), rows);
+        assertNotNull(plan.inside(graph), rows);
     }
 }

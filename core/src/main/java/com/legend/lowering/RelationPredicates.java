@@ -150,12 +150,17 @@ final class RelationPredicates {
             return false;
         }
         if (com.legend.builtin.NativeFn.RelationQuantifier.of(n.callee().id()).isPresent()) {
-            return n.args().size() == 2 && Type.relationValued(n.args().get(
-                    n.callee().qualifiedName().endsWith("::exists") ? 0 : 1).info());
+            return n.args().size() == 2 && Type.relationValued(n.args().get(searched(n)).info());
         }
         return Type.relationValued(n.args().get(0).info())
                 && !(n.args().get(0) instanceof com.legend.compiler.spec.typed.TypedVariable)
                 && of(n) != null;
+    }
+
+    /** Which argument of {@code n}, a relation-level predicate, is the relation whose rows it reads. */
+    static int searched(TypedNativeCall n) {
+        return com.legend.builtin.NativeFn.RelationQuantifier.of(n.callee().id()).isPresent()
+                && !n.callee().qualifiedName().endsWith("::exists") ? 1 : 0;
     }
 
     /** The quantification family (NativeFn.RelationQuantifier), emitted the

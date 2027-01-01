@@ -1051,6 +1051,63 @@ class PlanTest {
                 keys(PERSON + "->sort(~AGE->descending())->select(~[NAME, FIRM])->sort(~NAME->ascending())"));
     }
 
+    // ------------------------------------------------------------------ a statement that is one value
+
+    @ParameterizedTest
+    @DisplayName("a statement that is one value is a plan with no rows of its own, which holds the plan of each table "
+            + "query inside the value")
+    @ValueSource(strings = {
+        PERSON + "->size()",
+        PERSON + "->filter(x|$x.AGE > 30)->size()",
+        PERSON + "->filter(x|$x.AGE > 30)->isNotEmpty()",
+        PERSON + "->isEmpty()",
+        PERSON + "->select(~[NAME])->size() + " + FIRM + "->size()",
+        PERSON + GROUPED + "->size()",
+        PERSON + "->filter(x|" + THEIR_FIRMS + "->isNotEmpty())->size()",
+        // a value the value code writes as a table query of its own making: the plan makes the query
+        PERSON + "->filter(x|$x.AGE > 30).NAME->size()",
+        PERSON + "->filter(x|$x.AGE > 30).NAME->joinStrings(', ')",
+    })
+    void aStatementThatIsOneValue(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertTrue(plan.steps.isEmpty(), query);
+        assertTrue(plan.holdsQueries(), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @Test
+    @DisplayName("a value that reads no rows is a plan that holds nothing")
+    void aValueOfNoRows() {
+        Plan plan = planOf("1 + 2");
+        assertNotNull(plan);
+        assertTrue(plan.steps.isEmpty());
+        assertFalse(plan.holdsQueries());
+    }
+
+    @Test
+    @DisplayName("a value the plan cannot read leaves its statement to the fold rules")
+    void aValueLeftToTheFolds() {
+        assertNull(planOf("[1, 2, 3]->fold({x, y|$x + $y}, 0)"));
+        // a table query inside it that is no plan
+        assertNull(planOf(PERSON + "->extend(~d: x|$x.AGE * 2)->filter(x|$x.d > 1)->size()"));
+        assertNull(planOf(PERSON + "->aggregate(~n: x|$x.AGE: y|$y->sum()).n->toOne()"));
+        // rows asked of what the value code would write as a table query of its own making
+        assertNull(planOf(PERSON + "->select(~[NAME])->removeDuplicates()->size()"));
+    }
+
+    @Test
+    @DisplayName("while a plan is written the fold rules write no rows: rows the plan holds no plan of are refused")
+    void theFoldRulesWriteNoRowsUnderAPlan() {
+        Lowerer lowerer = lowerer();
+        Plan value = Plan.of(lowerer, typed("1 + 2"));
+        assertNotNull(value);
+        lowerer.writing(value);
+        IllegalStateException refused =
+                assertThrows(IllegalStateException.class, () -> lowerer.relation(typed(PERSON)));
+        assertTrue(refused.getMessage().contains("holds no plan of"), refused.getMessage());
+    }
+
     @Test
     @DisplayName("a statement the plan and the fold rules write differently is refused, and so are different names after")
     void theComparisonRefusesADifference() {
