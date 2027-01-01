@@ -3861,46 +3861,54 @@ public final class Lowerer {
     private SqlSelect extendWindow(TypedExtendWindow w) {
         SqlSelect src = relation(w.source());
         SqlSelect base = Fold.windowFolds(src) ? src : isolate(src);
-        SqlSelect out = foldOrIsolate(base, "extend window", b -> {
-            Over over = lowerOver(b, w.window());
-            List<OutputCol> contract = outputsOf(w.info());
-            List<SqlSelect.Projection> ps = new ArrayList<>(starProjections(b));
-            for (TypedFuncCol c : w.columns()) {
-                SqlExpr e = windowScalar(LambdaBinding.last(c.fn()), b, over);
-                ps.add(new SqlSelect.Projection(e, c.name(),
-                        Fold.named(contract, c.name())));
-            }
-            for (TypedAggCol a : w.aggs()) {
-                ps.add(windowAgg(b, a, over, contract));
-            }
-            // the copies the window columns write (Fold.overCopied): past the budget, and where the base isolated reads as it
-            // did, isolated and read by name
-            if (Fold.overCopied(b, ps) instanceof String copied) {
-                throw new UnfoldableRef(copied);
-            }
-            return GroupLists.reduced(this, b.withProjections(ps), w.aggs(), contract);
-        });
+        SqlSelect out = foldOrIsolate(base, "extend window", b -> windowed(b, w));
         // a class-extent window closes its select (TypedExtendWindow
         // .extentBoundary): the query's filter lands in the OUTER WHERE
         return w.extentBoundary() ? isolate(out) : out;
+    }
+
+    /** {@code b} with the window columns of {@code w} after the columns it lists. A column they may not read in
+     *  place is signalled ({@link UnfoldableRef}): they are written over {@code b} as a table of its own then. */
+    SqlSelect windowed(SqlSelect b, TypedExtendWindow w) {
+        Over over = lowerOver(b, w.window());
+        List<OutputCol> contract = outputsOf(w.info());
+        List<SqlSelect.Projection> ps = new ArrayList<>(starProjections(b));
+        for (TypedFuncCol c : w.columns()) {
+            SqlExpr e = windowScalar(LambdaBinding.last(c.fn()), b, over);
+            ps.add(new SqlSelect.Projection(e, c.name(),
+                    Fold.named(contract, c.name())));
+        }
+        for (TypedAggCol a : w.aggs()) {
+            ps.add(windowAgg(b, a, over, contract));
+        }
+        // the copies the window columns write (Fold.overCopied): past the budget, and where the base isolated reads as it
+        // did, isolated and read by name
+        if (Fold.overCopied(b, ps) instanceof String copied) {
+            throw new UnfoldableRef(copied);
+        }
+        return GroupLists.reduced(this, b.withProjections(ps), w.aggs(), contract);
     }
 
     /** extend(~total : x|$x.AGE : y|$y->sum()) — whole-relation window: SUM(x) OVER (). */
     private SqlSelect extendAgg(TypedExtendAgg ea) {
         SqlSelect src = relation(ea.source());
         SqlSelect base = Fold.windowFolds(src) ? src : isolate(src);
-        SqlSelect out = foldOrIsolate(base, "extend aggregate", b -> {
-            List<OutputCol> contract = outputsOf(ea.info());
-            List<SqlSelect.Projection> ps = new ArrayList<>(starProjections(b));
-            for (TypedAggCol a : ea.aggs()) {
-                ps.add(windowAgg(b, a, new Over(List.of(), List.of(), null), contract));
-            }
-            if (Fold.overCopied(b, ps) instanceof String copied) {
-                throw new UnfoldableRef(copied);
-            }
-            return GroupLists.reduced(this, b.withProjections(ps), ea.aggs(), contract);
-        });
+        SqlSelect out = foldOrIsolate(base, "extend aggregate", b -> windowed(b, ea));
         return ea.extentBoundary() ? isolate(out) : out;
+    }
+
+    /** {@code b} with the totals of {@code ea}, each over every row, after the columns it lists; a column they may
+     *  not read in place is signalled as a window column's is. */
+    SqlSelect windowed(SqlSelect b, TypedExtendAgg ea) {
+        List<OutputCol> contract = outputsOf(ea.info());
+        List<SqlSelect.Projection> ps = new ArrayList<>(starProjections(b));
+        for (TypedAggCol a : ea.aggs()) {
+            ps.add(windowAgg(b, a, new Over(List.of(), List.of(), null), contract));
+        }
+        if (Fold.overCopied(b, ps) instanceof String copied) {
+            throw new UnfoldableRef(copied);
+        }
+        return GroupLists.reduced(this, b.withProjections(ps), ea.aggs(), contract);
     }
 
     List<SqlSelect.Projection> starProjections(SqlSelect base) {
