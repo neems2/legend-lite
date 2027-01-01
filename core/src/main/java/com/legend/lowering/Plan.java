@@ -328,16 +328,21 @@ final class Plan {
     }
 
     /** The rows in the order of its keys, the first key deciding first; {@code reads} is each key's column. A key
-     *  is spelled by the answer's name for it, but where groups are put in the order of a total from outside. */
+     *  is spelled by the answer's name for it, but where groups are put in the order of a total from outside.
+     *  {@code under} is the rows as a select lists them, where a key is a column worked out in that select: a key
+     *  that cannot be written again in the order is read of those rows as a table of their own. */
     static final class Order implements Step {
         final List<TypedSort.TypedSortKey> keys;
         final int[] reads;
         final boolean named;
+        final @com.legend.base.Nullable Listing under;
 
-        Order(List<TypedSort.TypedSortKey> keys, int[] reads, boolean named) {
+        Order(List<TypedSort.TypedSortKey> keys, int[] reads, boolean named,
+                @com.legend.base.Nullable Listing under) {
             this.keys = keys;
             this.reads = reads;
             this.named = named;
+            this.under = under;
         }
     }
 
@@ -893,6 +898,10 @@ final class Plan {
             }
             // groups in the order of a total of theirs are sorted from outside, where the total is a column
             boolean byATotal = holds && held.grouped && node instanceof TypedSort sort && draft.byATotal(sort);
+            // whether an order by a column worked out is written again outside its rows is its writer's to say
+            if (!holds && draft.ordersByAWorkedOut()) {
+                return null;
+            }
             if (!holds || byATotal) {
                 // an extend over rows cut or made different has rules of its own, which are not the plan's yet
                 // of rows in the order of such a value and cut, a list of columns alone is of a select of its own:
@@ -1303,7 +1312,7 @@ final class Plan {
                     return held.listed ? null : join(j, row, steps);
                 }
                 case TypedSort sort -> {
-                    Order sorted = order(sort.keys(), row);
+                    Order sorted = order(sort.keys(), row, sort.source().info());
                     if (sorted == null) {
                         return null;
                     }
@@ -1701,6 +1710,16 @@ final class Plan {
             return false;
         }
 
+        /** Whether the rows are in the order of a column worked out in their select. */
+        boolean ordersByAWorkedOut() {
+            for (Step step : steps) {
+                if (step instanceof Order order && order.under != null) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /** Whether {@code sort} puts the groups of the step before it in the order of one of their totals. */
         boolean byATotal(TypedSort sort) {
             if (!(steps.get(steps.size() - 1) instanceof Group group)) {
@@ -1730,20 +1749,32 @@ final class Plan {
         }
 
         /**
-         * A sort by {@code asked} as the step over {@code row}. A key is a column of a table, under whatever name
-         * the row has it: such a key is written where the rows are made, which a key that is worked out may not be.
+         * A sort by {@code asked} as the step over {@code row}, rows of {@code type}. A key is a column of a table,
+         * under whatever name the row has it, or one worked out in the rows' select: whether that one is written
+         * again in the order is its writer's to say, which is given the rows as their select lists them.
          * After the keys asked come those the rows under this plan's were in the order of, each one the rows still
          * have under its name and the sort did not ask for itself.
          */
-        @com.legend.base.Nullable Order order(List<TypedSort.TypedSortKey> asked, Row row) {
+        @com.legend.base.Nullable Order order(List<TypedSort.TypedSortKey> asked, Row row, ExprType type) {
             ArrayList<TypedSort.TypedSortKey> keys = new ArrayList<>(asked);
             int[] reads = new int[asked.size() + had.size()];
+            boolean worked = false;
             for (int i = 0; i < asked.size(); i++) {
                 int id = row.find(asked.get(i).column());
-                if (id < 0 || (from[id] < 0 && !renames.get(id))) {
+                if (id < 0) {
                     return null;
                 }
+                worked |= from[id] < 0 && !renames.get(id);
                 reads[i] = id;
+            }
+            Listing under = null;
+            if (worked) {
+                // an order the rows came in is carried by the names its keys have: not the plan's yet for such a key
+                under = had.isEmpty() ? listing(row, type) : null;
+                // nor are the keys of tables joined under no prefix, whose star is of them all
+                if (under == null || under.every) {
+                    return null;
+                }
             }
             for (TypedSort.TypedSortKey before : had) {
                 boolean again = false;
@@ -1756,7 +1787,7 @@ final class Plan {
                     keys.add(before);
                 }
             }
-            return new Order(List.copyOf(keys), Arrays.copyOf(reads, keys.size()), !ordersByATotal);
+            return new Order(List.copyOf(keys), Arrays.copyOf(reads, keys.size()), !ordersByATotal, under);
         }
 
         /** {@code f} as a condition on {@code row}; {@code copying} is whether it may read a column worked out in

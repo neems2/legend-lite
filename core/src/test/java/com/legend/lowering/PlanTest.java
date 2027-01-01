@@ -562,9 +562,10 @@ class PlanTest {
         // each different row, by its columns' names, of rows in an order
         PERSON + "->sort(~AGE->ascending())->distinct()",
         PERSON + "->sort(~AGE->ascending())->distinct(~[NAME])",
-        // a key that is worked out
-        PERSON + "->project(~[name: x|$x.NAME, older: x|$x.AGE + 1])->sort(~older->ascending())",
-        PERSON + "->extend(~older: x|$x.AGE + 1)->sort(~older->ascending())",
+        // rows in the order of a key that is worked out, made a table of their own
+        PERSON + "->extend(~older: x|$x.AGE + 1)->sort(~older->ascending())->sort(~NAME->ascending())",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->sort(~older->ascending())->limit(3)->filter(x|$x.AGE > 30)",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->sort(~older->ascending())->groupBy(~FIRM, ~n: x|$x.AGE: y|$y->sum())",
         // a count that is worked out
         PERSON + "->limit(1 + 1)",
         // new columns beside rows cut or made different
@@ -574,6 +575,50 @@ class PlanTest {
     void lastPartsLeftToTheFolds(String query) {
         assertNull(planOf(query), query);
         assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a sort by a column worked out in its rows' select is of that select: the key is the column's value, "
+            + "written again")
+    @ValueSource(strings = {
+        PERSON + "->extend(~older: x|$x.AGE + 1)->sort(~older->ascending())",
+        PERSON + "->project(~[name: x|$x.NAME, older: x|$x.AGE + 1])->sort(~older->descending())",
+        PERSON + "->project(~[name: x|$x.NAME, older: x|$x.AGE + 1])->sort([~name->ascending(), ~older->ascending()])",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->sort(~older->ascending())->limit(3)",
+        PERSON + "->filter(x|$x.AGE > 30)->extend(~older: x|$x.AGE + 1)->sort(~older->ascending())->select(~[NAME])",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->sort(~older->ascending())->filter(x|$x.AGE > 30)",
+        PERSON + "->project(~[FIRM: x|$x.FIRM, older: x|$x.AGE + 1])->distinct()->sort(~older->ascending())",
+        PERSON + "->extend(~older: x|$x.AGE + 1)->groupBy(~older, ~n: x|$x.AGE: y|$y->sum())"
+                + "->sort(~older->ascending())",
+    })
+    void aSortByAWorkedOutColumnIsOfItsSelect(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertEquals(1, selects(plan), query);
+        SqlSelect made = written(query);
+        assertInstanceOf(SqlSource.Table.class, made.from(), query);
+        assertTrue(made.orderBy().stream().anyMatch(k -> !(k.expr() instanceof SqlExpr.Column)), query);
+        assertTrue(made.orderBy().stream().allMatch(k -> k.outputName() != null), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a sort by a column that is not written again (a window's, one that reads no column) is over its "
+            + "rows as a table of their own")
+    @ValueSource(strings = {
+        PERSON + NUMBERED + "->sort(~rn->ascending())",
+        PERSON + NUMBERED + "->sort([~NAME->ascending(), ~rn->descending()])->limit(3)",
+        PERSON + "->extend(~one: x|1)->sort(~one->ascending())",
+        PERSON + "->filter(x|$x.AGE > 30)->extend(~one: x|1)->sort([~one->ascending(), ~AGE->ascending()])",
+        PERSON + "->project(~[FIRM: x|$x.FIRM, one: x|1])->distinct()->sort(~one->ascending())",
+    })
+    void aSortByAColumnNotWrittenAgainIsOverATable(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertEquals(1, selects(plan), query);
+        SqlSelect made = written(query);
+        assertInstanceOf(SqlSource.Subselect.class, made.from(), query);
+        assertTrue(made.orderBy().stream().allMatch(k -> k.expr() instanceof SqlExpr.Column
+                && k.outputName() == null), query);
     }
 
     @ParameterizedTest
