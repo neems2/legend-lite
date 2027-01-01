@@ -361,7 +361,9 @@ class OwnDialectCensusTest {
                     java.util.Map.entry("OnlyLoadedTablesTest.java", 1),
                     // 0 -> 1 (2026-12-29, with the host's declaration above): the one published file
                     // (OwnCorpusConformanceTest's lakehouse 27 -> 32)
-                    java.util.Map.entry("PublicFileTest.java", 1),
+                    // 1 -> 3 (2027-01-01, the same step, its later tests): two more models, one whose values may be
+                    // missing and one beside a query text (OwnCorpusConformanceTest's lakehouse 32 -> 34)
+                    java.util.Map.entry("PublicFileTest.java", 3),
                     java.util.Map.entry("OtherTeamsTest.java", 1),
                     // the deployment program, 2026-11-15 (REVIEWED on claude/deephaven-3-browser; on main 2026-12-18,
                     // phase 1 of docs/DEEPHAVEN_LANDING_PLAN_2026_12_17.md): DeploymentPlannerTest's two models as the
