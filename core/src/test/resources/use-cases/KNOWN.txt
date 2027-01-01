@@ -3258,3 +3258,38 @@ sorted-first-in-a-line: FirstMakerT/fetch	refused	NotImplementedException: prope
 sorted-first-in-a-line: FirstMakerT/cols	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'maker' of
 sorted-first-in-a-line: FirstPartsT/fetch	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'parts' of
 sorted-first-in-a-line: FirstPartsT/cols	refused	NotImplementedException: property 'p' of 'ask::T' is not supported: its transform in 'ask::M' reads 'parts' of
+list-of-nothing: TimesT/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+list-of-nothing: TimesT/cols on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+list-of-nothing: SumJ/fetch on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
+list-of-nothing: SumJ/cols on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
+list-of-nothing: SumPlusJ/fetch on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
+list-of-nothing: SumPlusJ/cols on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
+list-of-nothing: PlusJ/fetch on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
+list-of-nothing: PlusJ/cols on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
+list-of-nothing: TimesJ/fetch on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+list-of-nothing: TimesJ/cols on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+list-of-nothing: JoinJ/fetch on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+list-of-nothing: JoinJ/cols on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+list-of-nothing: JoinPreJ/fetch on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+list-of-nothing: JoinPreJ/cols on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+list-of-nothing: JoinLenJ/fetch on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+list-of-nothing: JoinLenJ/cols on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+list-of-nothing: MaxJ/fetch on h2	refused	DialectCapability: LIST_MAX reached a dialect without a list encoding
+list-of-nothing: MaxJ/cols on h2	refused	DialectCapability: LIST_MAX reached a dialect without a list encoding
+list-of-nothing: AvgJ/fetch on h2	refused	DialectCapability: LIST_AVG reached a dialect without a list encoding
+list-of-nothing: AvgJ/cols on h2	refused	DialectCapability: LIST_AVG reached a dialect without a list encoding
+list-of-nothing: SizeJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+list-of-nothing: SizeJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+list-of-nothing: AndJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+list-of-nothing: AndJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+list-of-nothing: OrJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+list-of-nothing: OrJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+list-of-nothing: Own/times on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+list-of-nothing: TextPlusT/fetch	fails inside	DataError: Binder Error: No function matches the given name and argument types 'sum(VARCHAR)'. You might need 
+list-of-nothing: TextPlusT/fetch on h2	fails inside	DataError: SUM or AVG on wrong data type for "SUM(t1.ITEM)"
+list-of-nothing: TextPlusT/cols	fails inside	DataError: Binder Error: No function matches the given name and argument types 'sum(VARCHAR)'. You might need 
+list-of-nothing: TextPlusT/cols on h2	fails inside	DataError: SUM or AVG on wrong data type for "SUM(t1.ITEM)"
+list-of-nothing: JoinBareJ/fetch on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+list-of-nothing: JoinBareJ/cols on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+list-of-nothing: TextPlusJ/fetch on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+list-of-nothing: TextPlusJ/cols on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding

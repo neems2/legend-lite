@@ -1,0 +1,1 @@
+list-of-nothing	DialectCapability: LIST_REDUCE reached MariaDB: a reduction that reads a row needs a recursive CTE o	TimesT/fetch TimesT/cols TimesJ/fetch TimesJ/cols Own/times
