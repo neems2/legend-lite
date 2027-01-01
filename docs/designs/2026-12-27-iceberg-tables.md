@@ -124,7 +124,7 @@ are called as today.
    file and read the Iceberg tables. One that reads several tables looks the last batches up itself, in the same
    statement, since nothing in its text may lean on what a session has set. So plain SQL on it can still catch the
    moment of a load. (A server whose one DuckDB many people share asks for the batches first, for every reader:
-   `2026-12-26-one-duckdb-many-people.md`.)
+   `2027-01-01-one-duckdb-for-several-people.md`.)
 10. **A changed key is refused.** Snowflake keeps an Iceberg table's key and says it where it describes the table (tried
     2026-12-27), so a load reads it there, as it does the columns. With DuckDB an Iceberg table keeps none, so lite keeps
     it in its record and refuses a changed one from there.
@@ -163,7 +163,7 @@ out keys needs a role in AWS that we may not make. Handed-out keys were tried wi
 |---|---|---|
 | The command line; Python by itself | all of it | all of it |
 | A page by itself | all of it, by Snowflake's SQL API as today | all of it, where the catalog and the storage let the page's address in (CORS). Snowflake's catalog lets none in, so a page asks Snowflake itself for those |
-| Lite's server | all of it, as the person who asks | with the shared DuckDB, `2026-12-26-one-duckdb-many-people.md`; until then refused by name |
+| Lite's server | all of it, as the person who asks | with the shared DuckDB, `2027-01-01-one-duckdb-for-several-people.md`; until then refused by name |
 
 ## Three catalogs, and none above them
 

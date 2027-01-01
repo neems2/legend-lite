@@ -99,7 +99,7 @@ lite's server is the database:
 | Account | May | May not |
 |---|---|---|
 | **Deploy**, the platform's, used only in a deploy | make and own every table, view and function in the platform's schemas | anything outside them |
-| **A team's loading account**, a service account | add to and change its own ingests' tables, read what its views read | make, drop, empty or share anything |
+| **A team's loading account**, a service account | add to and change its own ingests' tables, read what its views read | make, drop, empty or share anything lasting |
 | **People** | read what they are given | write, or make anything |
 | **Entitlements** | give and take away access, and nobody else does | nothing stops it from giving itself what it can give |
 | **Lite's server** | run what a person asks, as that person | answer anybody who did not sign in |
@@ -143,8 +143,17 @@ prints a list for "the account that deploys", and the entitlements account gives
      query's statement is, by DuckDB's parse of its text, and that same text, letter for letter, is what runs inside the
      head. The head has a fixed form that names one thing, and the check holds it to that form and looks up the right on
      that thing. So here too what is checked is what runs, and lite's own word on a statement decides nothing. A statement
-     with no read (an empty table, a new column) is a head alone. One in no such form is refused by name, SQL text that a
-     model carries among them unless it is a `SELECT`.
+     with no read (an empty table, a new column) is a head alone.
+   - **Two more forms, which every read sends today** (amended, below). Each is fixed, and each is checked:
+     - *The session's setting that a plan names:* `SET TimeZone='UTC'`, by its exact text. It changes how this
+       connection writes a value, and nothing that anybody else reads.
+     - *A variable of lite's own, set from one read:* `SET VARIABLE lite_asked_<n> = ( read )`. A question over several
+       Iceberg tables asks each ingest's last batch so, before its query (`2026-12-27-iceberg-tables.md`, point 5). The
+       read is checked as a query's statement is, and the name is held to lite's own.
+
+     A statement in no form of this list is refused by name, SQL text that a model carries among them unless it is a
+     `SELECT`. The list is closed and stands in one place in the code: a form joins it only when the check can say
+     what it reads and the one thing it writes.
 
    Behind both, DuckDB itself is closed off: it opens no file, address or database but the folder a load is read from and the
    server's catalogs.
@@ -268,3 +277,26 @@ Three new register rows (on this database the server checks every statement, and
 `REVOKE` in `#SQL{ }#`, which are lite's own; a deployed thing named in SQL as the database names it), and three amended:
 `deployment-element`, `access-points-as-views`, and the page on Iceberg tables' line for lite's server. No test's answer
 moves. Any that would goes to the user first.
+
+## Amended 2027-01-01: two more statement forms
+
+**Signed off:** the user, 2027-01-01: "Yes, amend with just the two forms", asked "Shall I amend the page with just
+the two forms that reading needs (the session's time zone, and a variable set from a read), and leave the kept text
+and the joining of files to the second pull request?"
+
+Point 5's list left out two statements that every read sends. The page's own review (on #809) found the first in the
+code: a question over several Iceberg tables sets a variable from a read before its query, so by the list's letter a
+reader's question over two ingests was refused. The first test of people on this DuckDB found the second by running:
+every session of a plan begins with `SET TimeZone='UTC'`, so the first statement sent for a person was refused. Point 5
+now names both, each in one fixed form and each checked, and says that the list is closed and stands in one place.
+
+**Left to the second pull request** (deploy, load and refresh as the person), on the user's word: two more kinds that
+the review found, which only a deploy or a load sends. One is a text that a variable holds and
+`query(getvariable(...))` runs: a deploy asks a table that may not be there yet whether it is as its model declares
+it, and asks each deployed function for its columns. DuckDB's parse of such a statement shows no table. The other is
+the joining of an Iceberg table's small files after a load, a `SELECT` that writes. That pull request first tries to do
+without the kept text, counts every statement that a deploy and a load send, and brings the list to the user.
+
+Two corrections come with it. The accounts' table says again that a loading account makes nothing lasting, as signed on
+28 December: a load makes temporary tables. And the page on Iceberg tables names this page where it named the unsigned
+one that this page replaced.
