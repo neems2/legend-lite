@@ -1162,11 +1162,21 @@ class PlanTest {
             + "it is read of that by name")
     void aColumnThatIsAQueryIsReadByName() {
         String has = PERSON + "->extend(~has: x|" + FIRM + "->filter(f|$f.F_NAME == $x.FIRM)->isNotEmpty())";
+        String counted = PERSON + "->extend(~firms: x|" + FIRM + "->filter(f|$f.F_NAME == $x.NAME)->size())";
         for (String query : List.of(
                 has + "->groupBy(~has, ~n: x|$x: y|$y->count())",
                 has + "->filter(x|$x.has)",
                 has + "->extend(~hasNot: x|!$x.has)",
-                has + "->project(~[n: x|$x.NAME, hasNot: x|!$x.has])")) {
+                has + "->project(~[n: x|$x.NAME, hasNot: x|!$x.has])",
+                // read from a table query inside the step, whose own condition hands the refusal out to it
+                has + "->extend(~both: x|" + FIRM + "->filter(f|($f.F_NAME == $x.NAME) && $x.has)->size())",
+                has + "->filter(x|" + FIRM + "->filter(f|($f.F_NAME == $x.NAME) && $x.has)->isNotEmpty())",
+                has + "->extend(~both: x|" + FIRM + "->filter(f|$f.CITY == 'Oslo')"
+                        + "->filter(f|($f.F_NAME == $x.NAME) && $x.has)->size())",
+                // there over rows cut first, which are a table of their own for the condition already
+                has + "->extend(~both: x|" + FIRM + "->limit(5)->filter(f|($f.F_NAME == $x.NAME) && $x.has)->size())",
+                counted + "->extend(~more: x|" + FIRM + "->filter(f|($f.F_NAME == $x.NAME) && ($x.firms > 2))"
+                        + "->size())")) {
             Plan plan = planOf(query);
             assertNotNull(plan, query);
             assertEquals(1, selects(plan), query);

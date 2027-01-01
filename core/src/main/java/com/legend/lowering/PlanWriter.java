@@ -120,6 +120,7 @@ final class PlanWriter {
     private SqlSelect rowsOf(List<Plan.Step> steps) {
         SqlSelect select = null;
         List<SqlExpr> held = new ArrayList<>();
+        Plan.Step last = null;
         for (Plan.Step step : steps) {
             switch (step) {
                 case Plan.Document d -> {
@@ -142,11 +143,12 @@ final class PlanWriter {
                 case Plan.Filter f -> {
                     if (f.under != null) {
                         select = kept(java.util.Objects.requireNonNull(select), held, f.condition, f.under);
+                    } else if (f.mapping) {
+                        held.add(lowerer.mappingCondition(f.condition.body, reader(f.condition),
+                                java.util.Objects.requireNonNull(select)));
                     } else {
-                        held.add(f.mapping
-                                ? lowerer.mappingCondition(f.condition.body, reader(f.condition),
-                                        java.util.Objects.requireNonNull(select))
-                                : lowerer.predicate(f.condition.body, true, reader(f.condition)));
+                        held.add(condition(java.util.Objects.requireNonNull(select), f.condition,
+                                last instanceof Plan.Rows));
                     }
                 }
                 case Plan.Join j -> {
@@ -180,8 +182,33 @@ final class PlanWriter {
                 case Plan.OrderBy by -> keys.add(lowerer.scalar(by.key.body, reader(by.key)));
                 case Plan.Cut c -> { }
             }
+            last = step;
         }
         return where(select, held);
+    }
+
+    /**
+     * {@code condition} on the rows of {@code select}, none of whose worked-out columns it reads. Where a row
+     * outside this plan refuses one of its reads, the refusal is that row's step's to answer and is handed on. The
+     * fold rules try the condition twice more before they hand it on, the second time with these rows a table of
+     * their own, unless the rows were made one for the condition ({@code apart}): nothing of those tries is kept,
+     * but the names they take are taken.
+     */
+    private SqlExpr condition(SqlSelect select, Plan.Value condition, boolean apart) {
+        try {
+            return lowerer.predicate(condition.body, true, reader(condition));
+        } catch (Resolvers.UnfoldableRef refused) {
+            if (!apart) {
+                again(select, condition);
+                lowerer.nextAlias();
+                try {
+                    lowerer.predicate(condition.body, true, reader(condition));
+                } catch (Resolvers.UnfoldableRef same) {
+                    // handed on below
+                }
+            }
+            throw refused;
+        }
     }
 
     /**
