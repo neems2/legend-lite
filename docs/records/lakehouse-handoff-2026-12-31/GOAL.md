@@ -142,7 +142,10 @@ prioritize iceberg over duckdb own file"; "Yes that's fine to refuse only with d
 kerberos I'm fine with that" and "Why can't we do the grants and revokes in #sql?". And on the week's accounts: "Why do users have deploy
 accounts? That's not allowed is it? We said only platform creates?" So: `desk_deploy` and `risk_deploy` are the platform's logins, one for each
 app, which no person and no team holds, as signed on 28 December; where this page says "the desk's `desk_deploy`" it means the one that
-deploys the desk's app. The page (#809) is changed to them and waits for
+deploys the desk's app. And: "So lite is going to feel like database server as much as possible right?", then, of the two things that would
+make it so, "Put those two as follow ups of our plan for this": after piece 4's four pull requests come a query that names what is deployed as
+the database does (`trades__desk.positions`), and a door on lite's server that speaks Postgres's protocol (JDBC, ODBC), which gets a page of
+its own. Neither turns a step of the 55. The page (#809) is changed to them and waits for
 the owner's signature. The week has never been played over Iceberg tables from anywhere: that play, from Python, is the first thing after the
 signature, and its count is told before anything is built on it.
 
