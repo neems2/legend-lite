@@ -1443,20 +1443,8 @@ reviews-780: X/AChecked	refused	NotImplementedException: match arm 's::Lane' ove
 reviews-780: X/A	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
 reviews-780: X_2/AChecked	refused	NotImplementedException: match arm 's::Cul' over a row of s::Loc: the row carries no columns of 's::Cul' (not 
 reviews-780: X_2/A	refused	NotImplementedException: match arm 's::Cul' over a row of s::Loc: the row carries no columns of 's::Cul' (not 
-reviews-780: D/AChecked	refused	NotImplementedException: match arm 's::Cul' over a row of s::Loc: the row carries no columns of 's::Cul' (not 
-reviews-780: D/FChecked	refused	NotImplementedException: instanceOf(s::Lane) over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: D/FChecked_2	refused	NotImplementedException: instanceOf(s::Street) over a row of s::Loc: the row carries no columns of 's::Street'
-reviews-780: D/RChecked	refused	NotImplementedException: match arm 's::Cul' over a row of s::Loc: the row carries no columns of 's::Cul' (not 
-reviews-780: D/WChecked	refused	NotImplementedException: instanceOf(s::Lane) over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: D/W	refused	NotImplementedException: instanceOf(s::Lane) over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: D/A	refused	NotImplementedException: match arm 's::Cul' over a row of s::Loc: the row carries no columns of 's::Cul' (not 
-reviews-780: E/TChecked	refused	NotImplementedException: match arm 's::Cul' over a row of s::Loc: the row carries no columns of 's::Cul' (not 
-reviews-780: E/TChecked_2	refused	NotImplementedException: match arm 's::Cul' over a row of s::Loc: the row carries no columns of 's::Cul' (not 
-reviews-780: N/NestedChecked	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: N/NestedIfsChecked	refused	NotImplementedException: instanceOf(s::Lane) over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: N/UpperFirstChecked	refused	NotImplementedException: instanceOf(s::Street) over a row of s::Loc: the row carries no columns of 's::Street'
-reviews-780: N/LowerAskedChecked	refused	NotImplementedException: instanceOf(s::Street) over a row of s::Loc: the row carries no columns of 's::Street'
-reviews-780: N/ByNamesChecked	refused	NotImplementedException: match arm 's::Zed' over a row of s::Loc: the row carries no columns of 's::Zed' (not 
+reviews-780: D/RChecked on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-780: E/TChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-780: One/AChecked	refused	NotImplementedException: cast(@s::Street) over a row of s::Loc: the row carries no columns of 's::Street' (not
 reviews-780: One/A	refused	NotImplementedException: cast(@s::Street) over a row of s::Loc: the row carries no columns of 's::Street' (not
 reviews-780: One/EChecked	refused	NotImplementedException: match arm 's::Street' over a row of s::Loc: the row carries no columns of 's::Street'
@@ -1590,13 +1578,13 @@ reviews-780: Top/AChecked	refused	NotImplementedException: object-space expressi
 reviews-780: Top/A	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-780: Top/BChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-780: Top/B	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780: Top/CChecked	refused	NotImplementedException: instanceOf(s::Sub) over a row of s::Own: the row carries no columns of 's::Sub' (not 
-reviews-780: Top/C	refused	NotImplementedException: instanceOf(s::Sub) over a row of s::Own: the row carries no columns of 's::Sub' (not 
-reviews-780: Top/DChecked	refused	NotImplementedException: match arm 's::Sub' over a row of s::Own: the row carries no columns of 's::Sub' (not 
-reviews-780: Top/D	refused	NotImplementedException: match arm 's::Sub' over a row of s::Own: the row carries no columns of 's::Sub' (not 
+reviews-780: Top/CChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780: Top/C on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780: Top/DChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780: Top/D on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-780: Top/EChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-780: Top/E	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780: Top/FChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-780: Top/FChecked	refused	NotImplementedException: 'lown' of a JSON record read as 's::Lane', a class under its own, in a fetch's tree i
 reviews-780: Top/F	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-780: Top/GChecked	refused	NotImplementedException: class-typed property '$_s1.$held:loc' used as a whole value is graph output (Phase H4
 reviews-780: Top/G	refused	NotImplementedException: class-typed property '$_s1.$held:loc' used as a whole value is graph output (Phase H4
@@ -1614,22 +1602,16 @@ reviews-780: Deep/FChecked	refused	NotImplementedException: object-space express
 reviews-780: Deep/F	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-780: Deep/GChecked	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
 reviews-780: Deep/G	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
-reviews-780: Js/AChecked	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: Js/A	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: Js/BChecked	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: Js/B	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: Js/CChecked	refused	NotImplementedException: instanceOf(s::Sub) over a row of s::Own: the row carries no columns of 's::Sub' (not 
-reviews-780: Js/C	refused	NotImplementedException: instanceOf(s::Sub) over a row of s::Own: the row carries no columns of 's::Sub' (not 
-reviews-780: Js/DChecked	refused	NotImplementedException: match arm 's::Sub' over a row of s::Own: the row carries no columns of 's::Sub' (not 
-reviews-780: Js/D	refused	NotImplementedException: match arm 's::Sub' over a row of s::Own: the row carries no columns of 's::Sub' (not 
+reviews-780: Js/BChecked	refused	NotImplementedException: navigation through class-typed slot property 'own' is not supported yet [assocs=[subT
+reviews-780: Js/B	refused	NotImplementedException: navigation through class-typed slot property 'own' is not supported yet [assocs=[subT
+reviews-780: Js/CChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780: Js/C on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780: Js/DChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780: Js/D on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-780: Js/EChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-780: Js/E	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780: Js/FChecked	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: Js/F	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: Js/GChecked	refused	NotImplementedException: instanceOf(s::Lane) over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: Js/G	refused	NotImplementedException: instanceOf(s::Lane) over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: Y/AChecked	refused	NotImplementedException: match arm 's::Lane' over a row of s::Rec: the row carries no columns of 's::Lane' (no
-reviews-780: Y/A	refused	NotImplementedException: match arm 's::Lane' over a row of s::Rec: the row carries no columns of 's::Lane' (no
+reviews-780: Js/FChecked	refused	MappingResolutionException: property 'lown' of class 's::Lane' is not mapped in mapping 't::M'
+reviews-780: Js/F	refused	MappingResolutionException: property 'lown' of class 's::Lane' is not mapped in mapping 't::M'
 reviews-789: A/one	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
 reviews-789: A/both	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
 reviews-789: A/size	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
@@ -1660,7 +1642,7 @@ reviews-789: H/atFilterList	refused	NotImplementedException: object-space expres
 reviews-789: H/atInstance	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
 reviews-789: H/mapInstance	refused	NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
 reviews-789: H/mapMatch	refused	NotImplementedException: auto-map mapper body node TypedMatchRuntime is not inlinable yet
-reviews-789: H/existsCast	refused	NotImplementedException: instanceOf(s::Both) over a row of s::Address: the row carries no columns of 's::Both'
+reviews-789: H/existsCast on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-789: H/atTwo	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
 reviews-789: H/sortAt	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
 reviews-789: H/groupAt	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
