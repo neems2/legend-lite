@@ -25,7 +25,8 @@ export async function startMarket({ model, planner: page, duck }: InTab): Promis
     connect: () => duck.connect({ whole: true }), planner, model,
     settings: { morningPrints: Number(tape), ...(names === null ? {} : { names: Number(names) }), ...(address.get('market-feed') === 'off' ? { feed: 'off' } : {}) },
   });
-  addEventListener('pagehide', () => { market.close().catch(() => { /* the page is gone */ }); });
+  // a page the browser keeps (`persisted`: Safari's, left and come back to) runs on where it stopped, so its market stays open
+  addEventListener('pagehide', (e) => { if (!e.persisted) market.close().catch(() => { /* the page is gone */ }); });
   // For the browser harness ONLY (demo/verify-live-desk.mjs): the market's counts -- the world's rows written and
   // the engine's emits -- which no page shows. Not product code.
   Object.assign(window, { __market: { counts: () => ({ world: market.world.counts, live: market.live.counts }) } });
