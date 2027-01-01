@@ -30,7 +30,7 @@ nothing. A check may only come to ask for more.
 
 ## Where it stands
 
-**From Python,** played by `story/play.sh`, `main`'s lines with steps 2 to 6 on 1 January, the others on 31 December:
+**From Python,** played by `story/play.sh`, `main`'s lines with steps 2 to 7 on 1 January, the others on 31 December:
 
 | Of 55 | DuckDB | Postgres | Snowflake |
 |---|---|---|---|
@@ -40,8 +40,9 @@ nothing. A check may only come to ask for more.
 | `main` with step 3 on it (3234dd8026, 1 January 03:19 UTC), played with its own package on all three | 22 | 26 | 27 |
 | `main` with step 4 on it (bdde410d2b, 1 January 12:16 UTC), played with its own package on all three | 36 | 40 | 41 |
 | `main` with step 5 on it (e20a01267e, 1 January 14:23 UTC), played with its own package on all three | 38 | 42 | 43 |
-| **`main` now: step 6 is on it (8f36c67f5c, 1 January 15:18 UTC), played with its own package on all three** | **43** | **47** | **48** |
-| after step 7 (it turns no step from Python: it is for the browser's road) | 43 | 47 | 48 |
+| `main` with step 6 on it (8f36c67f5c, 1 January 15:18 UTC), played with its own package on all three | 43 | 47 | 48 |
+| `main` with step 7 on it (37fbabe70e, 1 January 16:34 UTC), played with its own package on all three. It turns no step from Python | 43 | 47 | 48 |
+| **`main` now: all seven steps and step 7's proofs are on it (4db0f8a33d, 1 January 16:48 UTC), played with its own package on all three. Piece 1 is done** | **43** | **47** | **48** |
 
 **Through lite's server: none played yet. From the browser: none played yet.** Parts of it are tested there (`HANDOFF.md`, section 13).
 
@@ -129,6 +130,11 @@ whole model in RISK's hands: 9.14 and 9.14c count for that.
 | 9.58 | risk_load, fin_cat | On every other morning too, lite told both which day they had: 14 questions | Step 6 |
 
 ## The work, in this order, and nothing else
+
+**The order changed on 1 January, on the owner's word:** "Ideally we would do through lite server starting with embedded duckdb so we get a real
+deployable duckdb server with lite that can enforce permissions". So the server's road starts with piece 4, DuckDB inside lite's server for several
+people, whose page goes to the owner first. Pieces 2 and 3 (Postgres and Snowflake through the server, then the browser) come after it, and the
+rest as the table has them. Piece 1 is done (above).
 
 The counts are what `main` should pass from Python once that piece is on it. What there is for each piece is in `HANDOFF.md`, sections 6 and 7.
 
