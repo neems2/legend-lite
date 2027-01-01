@@ -111,15 +111,17 @@ resolver's one stack builder reads each row of an arm as one object, and it refu
 through such a join. The refusal is there because only there is every stacking known: an operation may be written in
 a mapping that includes the set's, and a property's routes are another set's lines.
 
-**A `~distinct` set has a second reader of the same kind.** The resolver joins what a query reads of the set beneath
-the set's DISTINCT, the joins of a class the set goes to among them, and that DISTINCT tells the set's rows apart by
-the rows its lines join. The rows of a table differ by its key; the items of a list have nothing that tells two equal
-ones apart, so an item a list names twice would be read once. So where the resolver puts a line's joined rows into
-the set's DISTINCT (`Pipelines.walk`), it refuses rows made through a join that explodes a list, whoever brought the
-join in: the class the set goes to, or a plain view one of its lines lands on. Rows that a grouping or a DISTINCT
-beneath has already made to differ are taken. The normalizer's refusal of the set's own hop stays beside it: a
-query's filter through the set's own line, and the set's `(INNER)` filter, do not reach that place (the resolver
-fails on them earlier, in other words).
+**A `~distinct` set has a second reader of the same kind.** The resolver joins what a query reads of the set beneath the
+set's DISTINCT, the joins of a class the set goes to among them, and that DISTINCT tells the set's rows apart by the
+rows its lines join. The rows of a table differ by its key; the items of a list have nothing that tells two equal ones
+apart, so an item a list names twice would be read once. So where the resolver puts a line's joined rows into the set's
+DISTINCT (`Pipelines.walk`), it refuses rows made through a join that explodes a list, whoever brought the join in: the
+class the set goes to, or a plain view one of its lines lands on. Rows that a grouping or a DISTINCT beneath has already
+made to differ are taken. A line that is an expression over such a view's column (`w: concat('a', @X_W | W.OID)`) is not
+refused, and answers as it does over an ordinary join: the set is distinct by the expression's value, not by the rows it
+read, so two equal items give one row (`exploded-owners`, VPE). The normalizer's refusal of the set's own hop stays
+beside it: a query's filter through the set's own line, and the set's `(INNER)` filter, do not reach that place (the
+resolver fails on them earlier, in other words).
 
 **A view's own `~distinct` is another thing, and answers:** it is distinct over the view's columns, as the view says,
 so a `~distinct` view over `OID: @Block_Order | Orders.ID` folds the order named twice to one row. The two are told
@@ -130,8 +132,9 @@ columns.
 `~distinct` set (`o2, o1, o2`; a grouped sum 120; a count 3), but every join through a list then asks the database
 for the place, which three of lite's dialects do not write inside a join (Trino and ClickHouse refused the whole
 feature, MariaDB was sent a statement it cannot run). Taken out: the refusal above costs one rare shape, the place
-cost three databases. The fix that needs neither is the set's DISTINCT on its own rows, beneath the joins, which is
-`main`'s to make for every join (`FOLLOW-UPS.md`).
+cost three databases. What needs neither is the set's DISTINCT over its own values with a class's lines joined
+above it, which is how legend-engine writes a distinct set and is a piece of its own, for every join: `FOLLOW-UPS.md`
+has what legend-engine's runner answers there, and where lite answers otherwise today.
 
 **A chain of joins stays as it is.** A filtered class, or a filtered read, behind `@A > @B` keeps a row for each row
 of the chain's first join, in legend-engine (its runner, 2026-12-31) and in lite alike: there the filter is on the
@@ -150,7 +153,7 @@ steps in lite, needs point 6.
 | The function anywhere but a join's condition | legend-engine has no meaning for it there |
 | The join in an association's mapping, to a class of several routes, to a class read through a view that renames its table's columns, between a table and itself | not built; none is in legend-engine's tests |
 | The join taken from a `~distinct` set (by a line, an expression or its filter), or to a class from a `~groupBy` set | the hop is a slot of the owner's rows: a distinct set would be distinct by the items, one object for each, and a grouped set's class line is read from the groups. A `~distinct` set is refused whole, a grouped set's property where it is read. A value beneath the grouping answers (`s: sum(@Block_Order \| Orders.QUANTITY)`). Legend-engine was not asked |
-| The join read through a `~distinct` set that does not write it. The set goes to a class by an ordinary join, that class's line takes this one, and a query reads through both as rows (`x\|$x.blocks.ids`, `x\|$x.blocks.one.q`, a filter of them, a `groupBy` over them). Or a line of the set lands on a plain view with such a column | the joined rows stand beneath the set's DISTINCT, and the exploded rows carry nothing that tells one item from another, so an item a list names twice would be read once (`o2, o1` for `o2, o1, o2`; a grouped sum 110 for 120; a count 2 for 3). Refused by the resolver where it puts the rows beneath the DISTINCT, at the query that reads so (every query of a set whose value's line lands on such a view: a distinct set joins each value's line whatever is read); one value a row (`->size()`, `->sum()`) and a graph fetch through the class answer, and so does the same query of a set that is not distinct. A `~distinct` view answers. Legend-engine was not asked |
+| The join read through a `~distinct` set that does not write it. The set goes to a class by an ordinary join, that class's line takes this one, and a query reads through both as rows (`x\|$x.blocks.ids`, `x\|$x.blocks.one.q`, a filter of them, a `groupBy` over them). Or a value's line of the set lands on a plain view with such a column (an expression over that column answers, the set distinct by its value) | the joined rows stand beneath the set's DISTINCT, and the exploded rows carry nothing that tells one item from another, so an item a list names twice would be read once (`o2, o1` for `o2, o1, o2`; a grouped sum 110 for 120; a count 2 for 3). Refused by the resolver where it puts the rows beneath the DISTINCT, at the query that reads so (every query of a set whose value's line lands on such a view: a distinct set joins each value's line whatever is read); one value a row (`->size()`, `->sum()`) and a graph fetch through the class answer, and so does the same query of a set that is not distinct. A `~distinct` view answers. Legend-engine was not asked |
 | The join anywhere in the rows of a set that is stacked with another: a member of an operation (a union or an inheritance of several sets), in its mapping or in one that includes it; a set a property goes to by several routes | a stack joins every slot of its arms, so an object would be read once for each item (`Block.all()->size()` answered 10 for 6, the property never read). Refused by the resolver where the stack is built, at the first query that reaches it; the same set read alone answers, and so does an inheritance of one set. Legend-engine was not asked |
 | A filter that reads the row the property is read from (`$x.orders->filter(o|$o.id == $x.account)`) | it cannot go inside the join's rows |
 | A class whose set is not the plain set over the table or view the join lands on: a `~filter` in its mapping, `~distinct`, `~groupBy`, a set that extends another, a set over another view or table, an operation (a union or an inheritance of sets) | shared, the hop would keep a row for an item whose object the set leaves out. Legend-engine fails on these too (its runner: "SelectSQLQuery cannot be cast to Table" for a filter, a SQL error for `~distinct`). The property's line is refused, so every read of it; the other direction answers |

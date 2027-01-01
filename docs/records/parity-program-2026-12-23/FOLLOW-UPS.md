@@ -614,20 +614,39 @@ JSON column holds, taken by a class's line, a value's line, a chain and a filter
   finds. Three blocks in each of two sets: `Block.all()->size()` answers 10 for 6; in a `~distinct` set, 5 for 3;
   the property is never read. A stack joins every slot its arms keep, and a distinct set is distinct by its lines'
   slots. A class's line through one join is right in both.
-- **The DISTINCT of a `~distinct` set stands above the joins of what is read through it, on `main`** (found by the
-  second review of this piece; not fixed with it): the joins of a class the set goes to are put beneath the set's
-  DISTINCT, so two rows that differ in nothing the joins bring are read once. `X` is `~distinct` and goes to `Block`
-  by one join; `Block` has `ids: @BI | I.O`; the table `I` has no key and holds the row `(2, 1, 'o2')` twice:
-  `X.all()->project([x|$x.id, x|$x.blocks.ids], ...)` answers x1 with o1 and o2, where `$x.blocks.ids->size()`
-  answers 3. A limit counts the joined rows for the same reason, with any join: `X.all()->sortBy(x|$x.id)->take(1)
-  ->project([x|$x.id, x|$x.blocks.ids], ...)` answers one row where a plain `X` answers x1's three (`main`, with
-  `@BI | I.O` and a key on `I`). The DISTINCT belongs on the set's own rows, beneath those joins. Legend-engine's
-  generator, read and not run, gives a distinct set a select of its own, DISTINCT over its lines' columns and the
-  columns its joins start from (`pureToSQLQuery.pure`, `collectAdditionalJoinColumnsForSource`), and a join to such
-  a set lands on that select (`replaceJoinTableWithSelectQuery`). Placed there, the refusal above of a join that
-  explodes a list read through a `~distinct` set is no longer needed, and comes out with that fix. A value's line that finds several rows shows the fault at its plainest: `X` is `~distinct` with
-  `tag: @XC | C.COLOUR`, two rows of `C` for x1's key, and `blocks: @XB` to three blocks: `X.all()->size()` answers
-  3 for 2, `$x.blocks.name` six rows for x1's three, a grouped sum of the blocks 240 for 120.
+- **A `~distinct` set and the joins of what is read through it, on `main`** (found by the second review of this
+  piece; not fixed with it). Lite puts the joins of a class the set goes to beneath the set's DISTINCT, and tells
+  the rows a line joins apart by all their columns. So two joined rows that differ in nothing are read once: `X` is
+  `~distinct` and goes to `Block` by one join; `Block` has `ids: @BI | I.O`; the table `I` has no key and holds the
+  row `(2, 1, 'o2')` twice: `X.all()->project([x|$x.id, x|$x.blocks.ids], ...)` answers x1 with o1 and o2, where
+  `$x.blocks.ids->size()` answers 3. A limit counts the joined rows for the same reason, with any join:
+  `X.all()->sortBy(x|$x.id)->take(1)->project([x|$x.id, x|$x.blocks.ids], ...)` answers one row where a plain `X`
+  answers x1's three.
+
+  **What legend-engine answers was run** (its runner, 2027-01-01; the questions and both sides' answers are
+  `model-to-model/step-2d/distinct-set-engine.pure` and `distinct-set-answers.txt`). `X` is `~distinct` with
+  `tag: @XC | C.COLOUR` and `blocks: @XB`; x1 has three blocks (a, a, b; 10, 10, 100) and its key finds two rows
+  of `C`:
+
+  | Read of the `~distinct` `X` | legend-engine, the two rows of `C` one colour | lite | legend-engine, two colours | lite |
+  |---|---|---|---|---|
+  | its objects (`$x.id`) | x1, x2 | x1, x1, x2 | x1, x1, x2 | the same |
+  | `$x.blocks.name`, rows of x1 | a, a, b | a, a, b twice | a, a, b twice | the same |
+  | `$x.tag`, rows of x1 | red, red | the same | red, green, red, green | red, green |
+  | the blocks' `q` summed by `id`, x1 | 240 | the same | 480 | 240 |
+  | `filter(x\|$x.blocks.q->exists(q\|$q > 50))` | x1 | x1, x1 | x1, x1 | the same |
+
+  A plain `X` answers x1 once, its three blocks and 120 on both. Legend-engine's generator gives a distinct set a
+  select of its own (`pureToSQLQuery.pure`, `collectAdditionalJoinColumnsForSource`,
+  `replaceJoinTableWithSelectQuery`): DISTINCT over its lines' values and the columns its joins start from. An
+  object is a row of that select; a class's line is joined above it, so its rows are never folded; a value's line
+  is read by joining again, so it multiplies with the objects, and a grouped sum multiplies with it (240 and 480
+  where the blocks sum to 120). Lite is distinct by the rows its lines join, keys and all: the two agree on the
+  set's objects where the joined rows differ in their values (the two colours), and lite makes an object too many
+  where two joined rows hold the same values (the one colour: x1 twice). The refusal above, of a class's line
+  through a join that explodes a list, is where lite would fold rows that legend-engine keeps. One piece of its
+  own, with a design: the set's DISTINCT over its lines' values, a class's lines joined above it. Whether
+  legend-engine's multiplied rows and sums are followed there is the user's to rule then.
 - **A count over a plain view with a to-many column, on `main`** (the third review's note; not fixed here):
   `$x.g->size()` answers 1 where reading the values gives 3 rows, and `G.all()->size()` 3 for 5, the view's join
   dropped from the count; with an ordinary join too, and a view over a join that explodes a list inherits it.
@@ -740,6 +759,10 @@ The step's own list is in the plan ("Step 5"). Found with its first piece:
   both: what is read below it is kept under the property's name alone (`ConstraintReads`), so the second read is
   judged by the first's class. Nothing reaches it today, since an object that a subclass holds is not read; the
   piece that reads those has to keep the two apart.
+- **The fold of a class's node for a made object is not yet seen in an answer** (the note of the subtypes piece's
+  second review): `SourceTrees.made` no longer stops on such a node, but every question that reaches it is refused
+  by name at a later step, so no recorded question shows the values it gives. The piece that makes those questions
+  answer records them.
 - **A refusal that names what lite wrote:** the class asked of a JSON column's object, in a line of a set written in
   Pure that reaches the column's class across stores (`$src.rows->map(r|$r.doc->toOne()->cast(@s::Sub).sub)`), is
   refused as `property 'stc_s__Sub___$member' of embedded 'doc' … is not mapped`. It answers nothing wrongly; the

@@ -1333,3 +1333,8 @@ WorkedAnswersTest#answers[#4746]	measured 2027-01-01 (a new test): exploded-owne
 WorkedAnswersTest#answers[#4747]	measured 2027-01-01 (a new test): exploded-owners: VDD/hf answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::H.all()
 WorkedAnswersTest#answers[#4748]	measured 2027-01-01 (a new test): exploded-owners: VDD/gi answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::G.all()
 WorkedAnswersTest#answers[#4749]	measured 2027-01-01 (a new test): exploded-owners: VDD/gc answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::G.all()
+WorkedAnswersTest#answers[#4750]	measured 2027-01-01 (a new test): exploded-owners: VPE/hc answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::H.all()
+WorkedAnswersTest#answers[#4751]	measured 2027-01-01 (a new test): exploded-owners: VPE/hid answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::H.all(
+WorkedAnswersTest#answers[#4752]	measured 2027-01-01 (a new test): exploded-owners: VPE/w answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::H.all()-
+WorkedAnswersTest#answers[#4753]	measured 2027-01-01 (a new test): exploded-owners: VPE/wsz answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::H.all(
+WorkedAnswersTest#answers[#4754]	measured 2027-01-01 (a new test): exploded-owners: VPE/wf answers !! DialectCapability: UNNEST reached a dialect without an unnest placement to s::H.all()

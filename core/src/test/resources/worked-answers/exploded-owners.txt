@@ -11,14 +11,15 @@ expression's, DF its filter, DI its (INNER) filter); and to a class from a set t
 another class's set through an ordinary join: a plain set answers (NP: x1's block names o2, o1, o2, and every one is
 read); a ~distinct set is refused by name where the rows are read (ND: ids, val, flt, grp, cnt: its distinct would
 read the o2 that block 1 names twice once), and answers one value a row and a fetched tree (ND: size, sum, fetch). A
-~distinct view over a column through the join, read as a set's main table (VD: gi, gc), by a value's line (VD: w,
-wsz) and by a class's line (VD: hg, hgsz, hf): the view's own distinct folds the o2 named twice to one row. The same
-view without its distinct (VP) keeps both; a ~distinct set with lines onto it is refused whole (VPD), and onto the
-~distinct view it answers as a distinct set does over any join that finds several rows (VDD: an object for each row
-its value's line finds, main's own fault). A filtered read of the property behind an association and behind a
-property of the same join give the same rows, an item whose order the filter drops bringing none (AF: ass and prop,
-none and nonep, aobj and pobj). The fetched tree (P fetch) leaves block 1 out: a fetched list comes in the database's
-order.
+~distinct view over a column through the join, read as a set's main table (VD: gi, gc), by a value's line (VD: w, wsz)
+and by a class's line (VD: hg, hgsz, hf): the view's own distinct folds the o2 named twice to one row. The same view
+without its distinct (VP) keeps both; a ~distinct set with a value's or a class's line onto it is refused whole (VPD);
+one whose line is an expression over its column answers, distinct by the expression's value as over any join (VPE: ao1
+and ao2 of the three items); and onto the ~distinct view a set answers as a distinct set does over any join that finds
+several rows (VDD: an object for each value its value's line finds, which is what legend-engine's runner answers for a
+~distinct set over ordinary joins). A filtered read of the property behind an association and behind a property of the
+same join give the same rows, an item whose order the filter drops bringing none (AF: ass and prop, none and nonep,
+aobj and pobj). The fetched tree (P fetch) leaves block 1 out: a fetched list comes in the database's order.
 @@seed P
 Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
 Blocks|2|a2|{}
@@ -2032,3 +2033,85 @@ s::G.all()->project([x|$x.id],['c0'])
 s::G.all()->size()
 @@a
 [4]
+@@seed VPE
+Blocks|1|a1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|a2|{}
+Blocks|3|a3|{"r": [{"tagId": "o3"}]}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|30
+X|x1|1
+X|x2|3
+I|1|1|o1
+I|2|1|o2
+I|3|1|o2
+I|4|3|o3
+@@model VPE
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Det { acc: String[1]; orders: s::Order[*]; oid: String[*]; }
+Class s::Block { id: String[1]; one: s::Order[*]; ids: String[*]; s: Integer[0..1]; det: s::Det[0..1]; }
+Class s::BlockS extends s::Block { }
+Class s::BlockT extends s::Block { }
+Class s::X { id: String[1]; blocks: s::Block[*]; }
+Class s::G { id: String[0..1]; }
+Class s::H { id: String[1]; w: String[*]; g: s::G[*]; }
+Class s::F { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACC VARCHAR(10), D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Table X (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(100))
+  Table I (N INTEGER PRIMARY KEY, B VARCHAR(10), O VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OB(Orders.ID = extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR'))
+  Join BI(Blocks.ID = I.B)
+  Join IO(I.O = Orders.ID)
+  Join B1(Blocks.ID = Orders.ID or Orders.Q > 0)
+  Join XB(X.B = Blocks.ID)
+  Join XB2(X.B = Blocks.ID and Blocks.ACC is not null)
+  View W ( WID: Blocks.ID, OID: @BO | Orders.ID )
+  Join XW(X.B = W.WID)
+  Filter Big(Orders.Q >= 30)
+  Filter Any(Orders.Q >= 10)
+)
+###Mapping
+Mapping t::M
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::G: Relational { ~mainTable [t::DB]W id: [t::DB]W.OID }
+*s::H: Relational { ~distinct ~mainTable [t::DB]X id: [t::DB]X.ID, w: concat('a', [t::DB]@XW | [t::DB]W.OID) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q VPE hc t::RT
+s::H.all()->size()
+@@a
+[3]
+@@q VPE hid t::RT
+s::H.all()->project([x|$x.id],['c0'])
+@@a
+[x1]
+[x1]
+[x2]
+@@q VPE w t::RT
+s::H.all()->project([x|$x.id,x|$x.w],['c0','c1'])
+@@a
+[x1, ao1]
+[x1, ao2]
+[x2, ao3]
+@@q VPE wsz t::RT
+s::H.all()->project([x|$x.id,x|$x.w->size()],['c0','c1'])
+@@a
+[x1, 1]
+[x1, 1]
+[x2, 1]
+@@q VPE wf t::RT
+s::H.all()->graphFetch(#{s::H{id,w}}#)->serialize(#{s::H{id,w}}#)
+@@a
+[{"id":"x1","w":["ao1"]}]
+[{"id":"x1","w":["ao2"]}]
+[{"id":"x2","w":["ao3"]}]
