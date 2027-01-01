@@ -670,12 +670,14 @@ on each of the 64 questions of `use-cases/serializer-options`: `grid/serializer.
   others has its own way to leave a key of no value out (Postgres `jsonb_strip_nulls`, BigQuery `JSON_STRIP_NULLS`,
   Snowflake `OBJECT_CONSTRUCT`, which leaves them out unasked): the node should say "this object, its keys of no
   value left out" and each dialect write it its way. `use-cases/plans/` lists what each refuses today.
-- **A DateTime that the reader of a JSON source does not take.** DuckDB's refuses an offset with no colon
-  (`2020-01-01T10:00:00.000+1200`) and a DateTime to the hour (`2020-01-01T13`); both are in legend-engine's own
-  tests (`supportForDateTimeWithTimezone` passes here, by a value whose offset DuckDB reads; the hour alone does not).
-  SQLite's reads an offset's value without its offset, and one digit after the second as a millionth
-  (`…21.1` is `…21.000001`): both marked wrong in the suite's file, on its lane. These are `main`'s readers, not the
-  options.
+- **A DateTime that the reader of a JSON source does not take:** three of legend-engine's seven tests of these
+  options (the other four pass). A DateTime to the hour (`2018-03-12T13`,
+  `supportForDateTimePartialNoMinutesSerializedWithNanoseconds`) and an offset with no colon (`…21.000+1200`, which
+  the test's `data:` URL writes `%2B1200` and lite does not decode, `supportForDateTimeWithDifferentTimezone`) are
+  refused by DuckDB's reader; nine digits after the second are refused by name, never cut (S181,
+  `supportForDateTimeTimezoneWithNanoseconds`). SQLite's reads an offset's value without its offset, and one digit
+  after the second as a millionth (`…21.1` is `…21.000001`): both marked wrong in the suite's file, on its lane.
+  These are `main`'s readers, not the options.
 - **With no format asked,** a DateTime read from a JSON source is written with nine digits after the second (the
   ruled row S312), where legend-engine writes the value's own digits (`…21.000`, `…T15:20:21`, `…T15:20`): 4 of the
   64 questions, and the two tests of the plan's row "a DateTime written with nine digits".

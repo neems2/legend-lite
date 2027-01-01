@@ -1553,9 +1553,9 @@ final class Fold {
         // a DateTime with '+0000' (stress GG_* trees) — a per-channel
         // spelling the runner owns, never this envelope (2026-09-16: adding
         // it here lost 35 corpus rows).
-        boolean asked = dateTimeFormat != null && t == com.legend.compiler.element.type.Type.Primitive.DATE_TIME;
         SqlExpr iso = SqlExpr.Call.of(SqlFn.STRFTIME, e, new SqlExpr.FormatLit(
-                asked ? DateFormats.fetchedDateToParts(dateTimeFormat) : com.legend.sql.DateFmt.ISO_NANO));
+                dateTimeFormat != null && t == com.legend.compiler.element.type.Type.Primitive.DATE_TIME
+                        ? DateFormats.fetchedDateToParts(dateTimeFormat) : com.legend.sql.DateFmt.ISO_NANO));
         List<SqlExpr.Case.When> arms = new java.util.ArrayList<>();
         arms.add(new SqlExpr.Case.When(
                 SqlExpr.Call.of(SqlFn.IS_NULL, e), new SqlExpr.NullLit()));

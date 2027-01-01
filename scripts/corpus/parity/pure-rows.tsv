@@ -796,13 +796,13 @@ model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSer
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithSubTypeWithNestedAssosiationChecked	same	refused	unnamed: MappingResolutionException: property 'vehicle' of class 'meta::pure::mapping::modelToModel::test::sh
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOfOneObjectWithSubTypeWithoutAssoc	same	refused	unnamed: NotImplementedException: class-typed property '$_sN.address' used as a whole value is graph output (
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::simpleSerializeOneObjectReverse	same	same	
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimeNoSubsecondsSerializedWithNanoseconds	same	refused	a serialize option lite does not have
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimePartialNoMinutesSerializedWithNanoseconds	same	refused	a serialize option lite does not have
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimePartialNoSecondsSerializedWithNanoseconds	same	refused	a serialize option lite does not have
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimePartialSubsecondsSerializedWithNanoseconds	same	refused	a serialize option lite does not have
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimeTimezone	same	refused	a serialize option lite does not have
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimeTimezoneWithNanoseconds	same	refused	a serialize option lite does not have
-model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimeWithDifferentTimezone	same	refused	a serialize option lite does not have
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimeNoSubsecondsSerializedWithNanoseconds	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimePartialNoMinutesSerializedWithNanoseconds	same	wrong	the database raises
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimePartialNoSecondsSerializedWithNanoseconds	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimePartialSubsecondsSerializedWithNanoseconds	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimeTimezone	same	same	
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimeTimezoneWithNanoseconds	same	refused	unnamed: DataError: the date '<computed>' has more fraction digits than DuckDB keeps (N): refused, never cut
+model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForDateTimeWithDifferentTimezone	same	wrong	the database raises
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForEmptyValues	same	same	
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForPrimitivesAndEnumerations	same	wrong	a value differs
 model-to-model	meta::pure::mapping::modelToModel::test::alloy::simple::supportForPrimitivesAndEnumerationsChecked	same	wrong	a value differs

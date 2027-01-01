@@ -46,7 +46,7 @@ def step(t, why):
     if 'multiple class matches' in why: return '5',"a name alone that two classes of the whole test model share (legend-engine's harness cuts the model)"
     if 'instanceOf(' in why: return '5','instanceOf'
     if 'match arm' in why or 'TypedMatchRuntime' in why: return '5','match'
-    if 'removePropertiesWithNullValues' in why: return '6','removePropertiesWithNullValues'
+    if n.startswith('supportForDateTime'): return '6','a DateTime that the reader of a JSON source does not take'
     if '::alloy::milestoning::' in t: return '6','dated classes over JSON'
     if 'TypedPackageableRef' in why: return '6',"an enumeration's value read by name"
     if "'typeName'" in why: return '5','typeName'
