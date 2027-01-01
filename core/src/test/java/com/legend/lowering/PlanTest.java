@@ -1094,6 +1094,8 @@ class PlanTest {
         assertNull(planOf(PERSON + "->aggregate(~n: x|$x.AGE: y|$y->sum()).n->toOne()"));
         // rows asked of what the value code would write as a table query of its own making
         assertNull(planOf(PERSON + "->select(~[NAME])->removeDuplicates()->size()"));
+        // a property of rows that is no column of theirs, over rows that are no plan
+        assertNull(planOf("#TDS\n  i:Integer, s:String\n  1, a\n  2, b\n#.csv"));
     }
 
     @Test

@@ -5,6 +5,7 @@ package com.legend.lowering;
 
 import com.legend.Compiler;
 import com.legend.compiler.spec.typed.TypedFrom;
+import com.legend.compiler.spec.typed.TypedPropertyAccess;
 import com.legend.compiler.spec.typed.TypedSerializeGraph;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.planner.Lowered;
@@ -255,5 +256,21 @@ class PlanGraphTest {
         Plan plan = Plan.of(lowerer(), graph);
         assertNotNull(plan, rows);
         assertNotNull(plan.inside(graph), rows);
+    }
+
+    @Test
+    @DisplayName("a property of rows that is no column of theirs is no column read: the rows are read of the plan")
+    void aPropertyThatIsNoColumn() {
+        TypedSpec root = Lowered.lower(Compiler.query(Compiler.compileModel(MODEL),
+                "|g::Person.all()->project(~[name: p|$p.name])->cast(@meta::pure::metamodel::relation::TDS<Any>).csv"),
+                "g::RT", false).root();
+        while (root instanceof TypedFrom from) {
+            root = from.source();
+        }
+        TypedPropertyAccess csv = assertInstanceOf(TypedPropertyAccess.class, root);
+        Plan plan = Plan.of(lowerer(), csv);
+        assertNotNull(plan);
+        assertNull(plan.said(csv));
+        assertNotNull(plan.inside(csv.source()));
     }
 }

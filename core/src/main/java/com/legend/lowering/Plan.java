@@ -1580,8 +1580,10 @@ final class Plan {
                 case TypedPropertyAccess p when draft.outer != null && p.source() instanceof TypedVariable var
                         && !inner.contains(var.name()) && draft.outer.binds(var.name()) ->
                         any == null && draft.outer.outside(var.name(), p);
+                // a property that is no column of the rows (a TDS's csv) is read of its source, as any other
                 case TypedPropertyAccess p when !(p.source() instanceof TypedVariable)
-                        && Type.schemaView(p.source().info().type()) instanceof Type.RelationType rows ->
+                        && Type.schemaView(p.source().info().type()) instanceof Type.RelationType rows
+                        && (rows.column(p.property()) != null || rows.isLateBound()) ->
                         said(p, Lowerer.columnRead(p, rows));
                 case TypedPropertyAccess p -> of(p.source());
                 case TypedNativeCall c when ValueCollectionOps.relationSpaceRewrite(c) instanceof TypedSpec query ->
