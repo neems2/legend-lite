@@ -44,14 +44,18 @@ final class PlanWriter {
     private final SqlExpr[] own;
     private final SqlSource[] ownOf;
     private final boolean[] ownAbsent;
-    /** Whether what a column carries is settled: a list or an order read it of the rows as they were then, and a
-     *  condition after that leaves it so. */
+    /** Whether what a column carries is settled: a list read it of the rows as they were then, and a condition
+     *  after that leaves it so. */
     private final boolean[] settled;
     /** The rows outside this plan's own that its values may read, where it stands inside a value: nearest first. */
     private final List<ColumnResolver> outside;
     /** The key of each step that puts rows in the order of a value, written where its step stands among the others:
      *  what a key takes a name for, it takes before any step after it does. */
     private final List<SqlExpr> keys = new ArrayList<>(0);
+    /** The keys of each step that puts rows in the order of columns, each as it was read where its step stands: a
+     *  condition after the step leaves the key what it was, and a list after that reads the column as the rows are
+     *  by then. */
+    private final List<SqlExpr[]> sorted = new ArrayList<>(0);
     /** For each read, the rows its source gives where the writer made the select so far a table of its own: a star
      *  of that source gives every column of those rows. */
     private final Plan.Listing[] apart;
@@ -107,6 +111,7 @@ final class PlanWriter {
     private SqlSelect finished(SqlSelect select) {
         SqlSelect out = select;
         int key = 0;
+        int sort = 0;
         // rows made a table of their own for an order's keys are each different row once there, where they were
         boolean inside = false;
         for (Plan.Step step : plan.steps) {
@@ -118,9 +123,14 @@ final class PlanWriter {
             } else if (step instanceof Plan.Order order) {
                 inside = false;
                 List<SqlSelect.SortKey> keys = new ArrayList<>(order.reads.length);
+                SqlExpr[] read = sorted.get(sort++);
                 for (int i = 0; i < order.reads.length; i++) {
                     com.legend.compiler.spec.typed.TypedSort.TypedSortKey k = order.keys.get(i);
-                    keys.add(new SqlSelect.SortKey(at(order.reads[i]), k.ascending(), Sorts.nullsOf(k, true),
+                    SqlExpr now = at(order.reads[i]);
+                    // the key as its step read it, where the rows are still of the table it was read of
+                    boolean stands = read[i] instanceof SqlExpr.Column was && now instanceof SqlExpr.Column is
+                            && java.util.Objects.equals(was.table(), is.table()) && was.name().equals(is.name());
+                    keys.add(new SqlSelect.SortKey(stands ? read[i] : now, k.ascending(), Sorts.nullsOf(k, true),
                             order.named && !onto(order) ? k.column() : null));
                 }
                 out = out.withOrderBy(keys);
@@ -218,9 +228,11 @@ final class PlanWriter {
                         select = apart(different ? listed.withDistinct() : listed, o.under);
                         held.clear();
                     }
-                    for (int read : o.reads) {
-                        settle(read);
+                    SqlExpr[] read = new SqlExpr[o.reads.length];
+                    for (int i = 0; i < read.length; i++) {
+                        read[i] = at(o.reads[i]);
                     }
+                    sorted.add(read);
                 }
                 case Plan.OrderBy by -> keys.add(lowerer.scalar(by.key.body, reader(by.key)));
                 case Plan.Cut c -> { }
