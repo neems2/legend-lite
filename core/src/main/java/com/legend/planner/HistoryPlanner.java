@@ -2727,24 +2727,16 @@ public final class HistoryPlanner {
 
         /** {@code l}'s file landed before, and a batch since the last time has added or ended a row in its scope: it does not
          *  say whether it comes late or the data has gone back to it. Or its delivery would land nothing, and the model had
-         *  it read another way that last time: its rows are not what it says now. Questions each asked by itself, as not
-         *  every database asks one of another table's rows under an "or".
-         *
-         *  <p>Of a file with dates, a batch since may have changed days it says nothing of. One that is all its delivery
-         *  is asked what it says against what is known. One among several says by itself neither all that holds nor which
-         *  rows cleaning leaves: it is asked what the batches since have changed, on its days or, where it says
-         *  everything, at all. */
+         *  it read another way that last time: its rows are not what it says now. Two questions, as not every database asks
+         *  one of another table's rows under an "or". */
         private Stream<SqlExpr.Case.When> changedSince(Landing l, Change.Milestoned m) {
             SqlExpr batch = inner("f", "batch");
             SqlExpr added = SqlExpr.Call.of(SqlFn.GREATER, column("t", IngestWords.LAKE_IN_ID), batch);
             SqlExpr ended = and(SqlExpr.Call.of(SqlFn.GREATER_EQUAL, column("t", IngestWords.LAKE_OUT_ID), batch),
                     not(open()));
             SqlExpr readOtherwise = and(not(numbered()), not(EqSame.ofThePlansOwn(inner("f", FILE_READ), text(l.read(m)))));
-            Dated dated = m.dated();
-            Stream<SqlSelect> itsRows = dated == null || l.place() != null && dated.says() == Timeline.Says.EVERYTHING
-                    ? changed(l, m, or(added, ended))
-                    : l.place() != null ? timeline(l).knownOtherwiseSince(last(l), batch)
-                    : Stream.of(select(last(l), timeline(l).saysOtherwise(), List.of(one())));
+            Stream<SqlSelect> itsRows = m.dated() == null ? changed(l, m, or(added, ended)) : Stream.of(select(last(l),
+                    timeline(l).saysOtherwise(), List.of(one())));
             return Stream.concat(itsRows, Stream.of(select(last(l), readOtherwise, List.of(one()))))
                     .map(q -> new SqlExpr.Case.When(new SqlExpr.Exists(q), SqlExpr.Call.of(SqlFn.ERROR,
                             new SqlExpr.RaiseText(RaiseKind.FILE_LANDED_BEFORE, List.of(text(l.table().table()))))));
