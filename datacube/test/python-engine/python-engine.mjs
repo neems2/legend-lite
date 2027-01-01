@@ -732,6 +732,30 @@ try {
     failed = true;
   }
 
+  // THE TAB GONE (navigated away): the copy a grid of a page of the tab's own read goes with it, as no page Python keeps
+  // reads it
+  await cube.click('.dc-titlebar-menu');
+  await cube.locator('.dc-menu .dc-menu-item', { has: cube.locator(':scope > .dc-menu-label:text-is("New Page")') }).click();
+  await cube.locator('.dc-blank .dc-primary').click();
+  await cube.locator('.dc-picker-tab[data-section="database"]').click();
+  await cube.click('.dc-picker-row[data-object="main.POSITIONS"]', { timeout: 60_000 });
+  await until((p) => !p.picker && p.rows && p.text === 'Live' && /the warehouse/.test(p.receipt));
+  const heldAlready = await copiesHeld();
+  await moveTo('Snap');
+  await until((p) => p.text === 'Snapped' && /Python's copy/.test(p.receipt));
+  const itsCopy = (await copiesHeld()).filter((table) => !heldAlready.includes(table));
+  await cube.goto('about:blank');
+  // its release, sent as it goes, given time to arrive
+  let stillHeld = itsCopy;
+  for (let tries = 0; tries < 20 && stillHeld.length > 0; tries += 1) {
+    await new Promise((done) => { setTimeout(done, 250); });
+    const held = await copiesHeld();
+    stillHeld = itsCopy.filter((table) => held.includes(table));
+  }
+  const letGo = itsCopy.length === 1 && stillHeld.length === 0;
+  console.log(`${letGo ? 'ok  ' : 'FAIL'} a tab gone lets go of the copy its own page's grid read (${itsCopy.join(', ')}; held still: ${stillHeld.join(', ') || 'none'})`);
+  if (!letGo) failed = true;
+
   // A JOIN OF ITS FRAMES (page.join: docs/DATACUBE_MODEL_DESIGN_2026_10_10.md §18.3), made in Python: the open page opens
   // it through Python (opened.json), whose compiler and frames it reads -- it has neither of its own here -- and reads its
   // rows there, as a frame's grid's (the audit of §18, 2026-10-20: it was left out, and taking the open page in then dropped it)
