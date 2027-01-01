@@ -22,6 +22,8 @@ import com.legend.compiler.spec.typed.TypedDistinct;
 import com.legend.compiler.spec.typed.TypedDrop;
 import com.legend.compiler.spec.typed.TypedEnumValue;
 import com.legend.compiler.spec.typed.TypedExtend;
+import com.legend.compiler.spec.typed.TypedExtendAgg;
+import com.legend.compiler.spec.typed.TypedExtendWindow;
 import com.legend.compiler.spec.typed.TypedFilter;
 import com.legend.compiler.spec.typed.TypedFrom;
 import com.legend.compiler.spec.typed.TypedFuncCol;
@@ -64,7 +66,7 @@ import java.util.Map;
 final class Plan {
 
     /** One step of a plan. */
-    sealed interface Step permits Source, Filter, Compute, Join, Group, Distinct, Order, OrderBy, Cut {
+    sealed interface Step permits Source, Filter, Compute, Window, Join, Group, Distinct, Order, OrderBy, Cut {
     }
 
     /** A step that rows begin at; {@code number} says which of the plan's reads it is, the first being 0. */
@@ -244,6 +246,23 @@ final class Plan {
             this.makes = makes;
             this.under = under;
             this.keeps = keeps;
+        }
+    }
+
+    /**
+     * Columns worked out of each row and the rows around it: the window columns of {@code node}, or its totals over
+     * every row. The rows keep the columns under them; {@code under} is that row as a select lists it, over which
+     * the rule for such columns writes them, and {@code makes} numbers them in the order it does.
+     */
+    static final class Window implements Step {
+        final TypedSpec node;
+        final Listing under;
+        final int[] makes;
+
+        Window(TypedSpec node, Listing under, int[] makes) {
+            this.node = node;
+            this.under = under;
+            this.makes = makes;
         }
     }
 
@@ -526,6 +545,19 @@ final class Plan {
             return added;
         }
 
+        /** What columns named {@code names} over this row are added to, as an extend's are. */
+        @com.legend.base.Nullable Map<String, Integer> named(List<String> names) {
+            if (added.size() != has) {
+                return null;
+            }
+            for (String name : names) {
+                if (added.containsKey(name)) {
+                    return null;
+                }
+            }
+            return added;
+        }
+
         @Override
         int find(String name) {
             Integer id = added.get(name);
@@ -776,6 +808,8 @@ final class Plan {
                 case TypedDistinct distinct -> distinct.source();
                 case TypedProject p -> p.source();
                 case TypedExtend e -> e.source();
+                case TypedExtendWindow w -> w.source();
+                case TypedExtendAgg a -> a.source();
                 case TypedSelect sel when Fold.restrictOverWholeRowDistinct(sel) == null -> sel.source();
                 case TypedFilter f when f.stamp() != TypedFilter.Stamp.CORRELATION || outer != null -> f.source();
                 case TypedJoin j -> j.left();
@@ -814,15 +848,24 @@ final class Plan {
         // rows in the order of a value worked out of each are cut, kept by a condition, put in the order of another
         // such value and their columns listed: nothing else is said of them in a plan yet
         boolean keyed = false;
+        // of rows with a window column, groups, each different row once and a worked-out order are not a plan's yet
+        boolean windowed = false;
         for (; next >= 0 && row != null; next--) {
             TypedSpec node = over.get(next);
             boolean cut = node instanceof TypedLimit || node instanceof TypedDrop || node instanceof TypedSlice;
+            if (windowed && !cut && !(node instanceof TypedSort || node instanceof TypedSelect
+                    || node instanceof TypedFilter || node instanceof TypedExtend || node instanceof TypedProject
+                    || node instanceof TypedExtendWindow || node instanceof TypedExtendAgg
+                    || node instanceof TypedJoin)) {
+                return null;
+            }
             boolean ofKeyed = cut || node instanceof TypedProject || node instanceof TypedFilter
                     || node instanceof TypedSortBy;
             // groups are put in an order and cut, and nothing else is said of them, in a plan yet; nor is one total
             // of rows in an order, which each of its totals reads them in
             if ((keyed && !ofKeyed)
-                    || (held.grouped && !cut && !(node instanceof TypedSort || node instanceof TypedJoin))
+                    || (held.grouped && !cut && !(node instanceof TypedSort || node instanceof TypedJoin
+                            || node instanceof TypedExtendWindow || node instanceof TypedExtendAgg))
                     || (node instanceof TypedAggregate && !held.order.isEmpty() && !held.kept && !held.skipped)) {
                 return null;
             }
@@ -858,12 +901,15 @@ final class Plan {
                 draft = new Draft(lowerer, node instanceof TypedSort && !draft.ordersByATotal ? held.order : List.of(),
                         outer, byATotal);
                 held = Held.NOTHING;
+                windowed = false;
                 row = draft.rows(made, draft.steps);
             }
             // a step that adds columns to its rows says what those rows carry too: where a function it was written
             // in declares them otherwise than they are, the plan has no type for its rows
             int adds = node instanceof TypedJoin j ? width(j.right().info())
-                    : node instanceof TypedExtend e ? e.columns().size() : -1;
+                    : node instanceof TypedExtend e ? e.columns().size()
+                    : node instanceof TypedExtendWindow w ? w.columns().size() + w.aggs().size()
+                    : node instanceof TypedExtendAgg a ? a.aggs().size() : -1;
             if (adds >= 0 && !addsTo(type, node.info(), adds)) {
                 return null;
             }
@@ -872,6 +918,7 @@ final class Plan {
                 held = held.after(node, draft.steps.get(draft.steps.size() - 1));
                 type = lists(node) ? node.info() : type;
                 keyed |= node instanceof TypedSortBy;
+                windowed |= node instanceof TypedExtendWindow || node instanceof TypedExtendAgg;
             }
         }
         if (row == null || (written != null && !draft.objects(written, row, new ArrayList<>(2), new ArrayList<>(2)))) {
@@ -886,6 +933,8 @@ final class Plan {
         return switch (node) {
             case TypedProject p -> true;
             case TypedExtend e -> true;
+            case TypedExtendWindow w -> true;
+            case TypedExtendAgg a -> true;
             case TypedSelect sel -> true;
             case TypedJoin j -> true;
             case TypedGroupBy g -> true;
@@ -957,6 +1006,9 @@ final class Plan {
                 // groups are of rows as they stand: of rows in an order, cut or made different, from outside
                 case TypedGroupBy g -> !cut && !distinct && order.isEmpty();
                 case TypedAggregate a -> !cut && !distinct && order.isEmpty();
+                // a window column reads the rows its select has: of rows cut, made different or grouped, from outside
+                case TypedExtendWindow w -> !cut && !distinct && !grouped;
+                case TypedExtendAgg a -> !cut && !distinct && !grouped;
                 // a list of columns over rows made different, or cut, would change which rows those are
                 default -> !cut && !distinct;
             };
@@ -975,6 +1027,8 @@ final class Plan {
                 case TypedSelect sel -> new Held(joined, heldSince, true, distinct, kept, skipped, grouped, order);
                 case TypedProject p -> new Held(joined, heldSince, true, distinct, kept, skipped, grouped, order);
                 case TypedExtend e -> new Held(joined, heldSince, true, distinct, kept, skipped, grouped, order);
+                case TypedExtendWindow w -> new Held(joined, heldSince, true, distinct, kept, skipped, grouped, order);
+                case TypedExtendAgg a -> new Held(joined, heldSince, true, distinct, kept, skipped, grouped, order);
                 case TypedGroupBy g -> new Held(joined, heldSince, true, distinct, kept, skipped, true, order);
                 case TypedAggregate a -> new Held(joined, heldSince, true, distinct, kept, skipped, true, order);
                 // a limit, a drop or a slice: the cut says what it keeps and what it skips
@@ -1017,6 +1071,8 @@ final class Plan {
         int reads;
         /** The made columns that are another column under a new name: a value that is one read of its row. */
         final BitSet renames = new BitSet();
+        /** The made columns that are a window's: worked out of a row and the rows around it. */
+        final BitSet windows = new BitSet();
         /** The order the rows under this plan's were in, which a sort of them keeps among equal rows. */
         private final List<TypedSort.TypedSortKey> had;
         /** Whether the rows under this plan's are groups it puts in the order of a total of theirs. */
@@ -1323,8 +1379,104 @@ final class Plan {
                 case TypedAggregate a -> {
                     return group(List.of(), a.aggs(), a.info(), row, a.source().info());
                 }
+                case TypedExtendWindow w -> {
+                    return w.extentBoundary() ? null : window(w, w.columns(), w.aggs(), row, w.source().info());
+                }
+                case TypedExtendAgg a -> {
+                    return a.extentBoundary() ? null : window(a, List.of(), a.aggs(), row, a.source().info());
+                }
                 default -> throw new IllegalStateException("not a plan's step: " + node.getClass().getSimpleName());
             }
+        }
+
+        /**
+         * The window columns {@code columns} and {@code totals} of {@code node} over {@code row}, rows of
+         * {@code under}; null where they are not the plan's. Their values are written by the rule the fold rules
+         * have for them, over the select that lists the row: none may hold a table query, which that rule would
+         * write itself, nor a total that lists its values, which it works out one select up.
+         */
+        private @com.legend.base.Nullable Row window(TypedSpec node, List<TypedFuncCol> columns,
+                List<TypedAggCol> totals, Row row, ExprType under) {
+            ArrayList<String> bound = new ArrayList<>();
+            if (node instanceof TypedExtendWindow w) {
+                for (TypedSpec offset : w.window().children()) {
+                    if (!ofItsRows(offset, bound)) {
+                        return null;
+                    }
+                }
+            }
+            for (TypedFuncCol c : columns) {
+                if (!ofItsRows(c.fn(), bound)) {
+                    return null;
+                }
+            }
+            for (TypedAggCol a : totals) {
+                if (GroupLists.listed(a) || !ofItsRows(a.map(), bound) || !ofItsRows(a.reduce(), bound)) {
+                    return null;
+                }
+                for (TypedAggCol.AggOrder o : a.order()) {
+                    if (!ofItsRows(o.key(), bound)) {
+                        return null;
+                    }
+                }
+            }
+            Listing listing = copied(row, under);
+            if (listing == null) {
+                return null;
+            }
+            List<String> names = new ArrayList<>(columns.size() + totals.size());
+            for (TypedFuncCol c : columns) {
+                names.add(c.name());
+            }
+            for (TypedAggCol a : totals) {
+                names.add(a.name());
+            }
+            int[] makes = new int[names.size()];
+            for (int i = 0; i < makes.length; i++) {
+                makes[i] = column(names.get(i), -1, -1);
+                windows.set(makes[i]);
+            }
+            Map<String, Integer> more = row instanceof Extended x ? x.named(names) : null;
+            Map<String, Integer> added = more == null ? new HashMap<>() : more;
+            for (int i = 0; i < makes.length; i++) {
+                added.put(names.get(i), makes[i]);
+            }
+            steps.add(new Window(node, listing, makes));
+            return new Extended(more == null ? row : ((Extended) row).under, added, this.columns);
+        }
+
+        /**
+         * Whether {@code value} holds no table query and reads no row but those its own functions bind, which
+         * {@code bound} holds as they are met: the rule that writes a window's values reads its rows by name alone,
+         * and would read a row outside them as one of them. A value a let holds is no row, read whole.
+         */
+        private boolean ofItsRows(TypedSpec value, ArrayList<String> bound) {
+            if (value instanceof TypedVariable v) {
+                return bound.contains(v.name()) || lowerer.letBound(v.name());
+            }
+            if (value instanceof TypedPropertyAccess p && p.source() instanceof TypedVariable v) {
+                return bound.contains(v.name());
+            }
+            if (value instanceof com.legend.compiler.spec.typed.TypedRelationOp
+                    || value instanceof TypedTableReference || value instanceof TypedTds
+                    || value instanceof TypedSourceUrl || value instanceof TypedConcatenate
+                    || (value instanceof TypedNativeCall c && (RelationPredicates.applies(c)
+                            || ValueCollectionOps.relationSpaceRewrite(c) != null))) {
+                return false;
+            }
+            int had = bound.size();
+            if (value instanceof TypedLambda made) {
+                bound.addAll(made.parameters());
+            }
+            boolean own = true;
+            for (TypedSpec child : value.children()) {
+                if (!ofItsRows(child, bound)) {
+                    own = false;
+                    break;
+                }
+            }
+            bound.subList(had, bound.size()).clear();
+            return own;
         }
 
         /** The plan of the steps so far, giving {@code row} as rows of {@code type}; null where a column of those
@@ -1395,7 +1547,8 @@ final class Plan {
                 } else if (step instanceof Join) {
                     kept = false;
                     joined = true;
-                } else if (!(step instanceof Compute) && (i > 0 || !(step instanceof Source))) {
+                } else if (!(step instanceof Compute || step instanceof Window)
+                        && (i > 0 || !(step instanceof Source))) {
                     return false;
                 }
             }
@@ -1601,6 +1754,12 @@ final class Plan {
                     copying && !mapping);
             if (condition == null) {
                 return null;
+            }
+            // a condition on a window column is on the rows its select gives, not the ones it reads: no plan's yet
+            for (int read : condition.reads) {
+                if (windows.get(read)) {
+                    return null;
+                }
             }
             Listing under = null;
             if (condition.copies) {

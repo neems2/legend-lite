@@ -4,6 +4,8 @@
 package com.legend.lowering;
 
 import com.legend.compiler.element.type.ExprType;
+import com.legend.compiler.spec.typed.TypedExtendAgg;
+import com.legend.compiler.spec.typed.TypedExtendWindow;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.lowering.Resolvers.ColumnResolver;
 import com.legend.sql.Conditions;
@@ -198,6 +200,7 @@ final class PlanWriter {
                         }
                     }
                 }
+                case Plan.Window w -> select = windowed(java.util.Objects.requireNonNull(select), held, w);
                 // a select's last parts are written once its columns are listed
                 case Plan.Distinct d -> { }
                 case Plan.Order o -> {
@@ -319,6 +322,43 @@ final class PlanWriter {
             return lowerer.grouped(apart(where(listed(select, under), held), under), reader(g, false), g.keys,
                     g.totals, g.type, java.util.Map.of());
         }
+    }
+
+    /**
+     * The window columns of {@code w} over {@code select}, whose rows are {@code w.under}. The rule the fold rules
+     * have for such columns writes them, over the select that lists those rows: where it may not read one of their
+     * columns in place, the rows so far are a table of their own, and the columns are over that.
+     */
+    private SqlSelect windowed(SqlSelect select, List<SqlExpr> held, Plan.Window w) {
+        SqlSelect base = where(listed(select, w.under), held);
+        SqlSelect rows = select;
+        SqlSelect out;
+        try {
+            out = windowed(base, w.node);
+        } catch (Resolvers.UnfoldableRef past) {
+            rows = apart(base, w.under);
+            held.clear();
+            try {
+                out = windowed(rows, w.node);
+            } catch (Resolvers.UnfoldableRef refused) {
+                throw new Lowerer.IsolationWall((w.node instanceof TypedExtendWindow ? "extend window"
+                        : "extend aggregate") + " reference '" + refused.getMessage()
+                        + "' cannot be resolved even after isolation");
+            }
+        }
+        if (out.from() != (rows == select ? base : rows).from()) {
+            throw new IllegalStateException("a window's columns are written over other rows than the plan's");
+        }
+        int first = out.projections().size() - w.makes.length;
+        for (int i = 0; i < w.makes.length; i++) {
+            placed[w.makes[i]] = out.projections().get(first + i).expr();
+        }
+        return rows;
+    }
+
+    private SqlSelect windowed(SqlSelect base, TypedSpec node) {
+        return node instanceof TypedExtendWindow window ? lowerer.windowed(base, window)
+                : lowerer.windowed(base, (TypedExtendAgg) node);
     }
 
     /** The reads of {@code value}, each of its own row's columns charged to {@code budget} for what it writes. */

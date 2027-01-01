@@ -664,6 +664,102 @@ class PlanTest {
         assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
     }
 
+    /** Each person's place among those of their firm, the oldest first. */
+    private static final String NUMBERED = "->extend(over(~FIRM, ~AGE->descending()), ~rn: {p, w, r|$p->rowNumber($r)})";
+
+    @ParameterizedTest
+    @DisplayName("a window column is a step of the select its rows are in: they keep their columns, and are put in "
+            + "an order and cut after it")
+    @ValueSource(strings = {
+        PERSON + NUMBERED,
+        PERSON + "->filter(x|$x.AGE > 30)" + NUMBERED,
+        PERSON + "->extend(~older: x|$x.AGE + 1)" + NUMBERED,
+        PERSON + "->project(~[n: x|$x.NAME, FIRM: x|$x.FIRM, AGE: x|$x.AGE])" + NUMBERED,
+        PERSON + EMPLOYED + NUMBERED,
+        PERSON + "->extend(over(~FIRM, [ascending(~AGE)], rows(unbounded(), 0)), ~running: {p, w, r|$r.AGE}: y|$y->sum())",
+        PERSON + "->extend(over(~FIRM, ~AGE->descending()), ~before: {p, w, r|$p->lag($r).NAME})",
+        WRITTEN + "->extend(over(~s), ~total: {p, w, r|$r.v}: y|$y->sum())",
+        PERSON + "->extend(~total: x|$x.AGE: y|$y->sum())",
+        PERSON + NUMBERED + "->sort(~NAME->ascending())",
+        PERSON + NUMBERED + "->sort(~NAME->ascending())->limit(2)",
+        PERSON + NUMBERED + "->limit(2)",
+    })
+    void aWindowColumnIsAStepOfItsRowsSelect(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertEquals(1, selects(plan), query);
+        assertTrue(steps(plan).contains(Plan.Window.class), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a window column reads the rows its select has: over rows cut, made different or grouped it is "
+            + "over those rows as a table of their own")
+    @ValueSource(strings = {
+        PERSON + "->limit(3)" + NUMBERED,
+        PERSON + "->distinct()" + NUMBERED,
+        PERSON + "->groupBy(~[FIRM, AGE], ~n: x|$x.NAME: y|$y->count())" + NUMBERED,
+    })
+    void aWindowColumnOverRowsCutIsOverATableOfItsOwn(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertEquals(List.of(Plan.Rows.class, Plan.Window.class), steps(plan), query);
+        assertInstanceOf(SqlSource.Subselect.class, written(query).from(), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a step after a window column that reads none of the window's columns is of the same select")
+    @ValueSource(strings = {
+        PERSON + NUMBERED + "->filter(x|$x.AGE > 30)",
+        PERSON + NUMBERED + "->select(~[NAME, rn])",
+        PERSON + NUMBERED + "->extend(~older: x|$x.AGE + 1)",
+        PERSON + NUMBERED + "->extend(over(~FIRM), ~oldest: {p, w, r|$r.AGE}: y|$y->max())",
+    })
+    void aStepAfterAWindowColumnIsOfItsSelect(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertEquals(1, selects(plan), query);
+        assertInstanceOf(SqlSource.Table.class, written(query).from(), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a value that reads a window column reads it of the rows as a table of their own: a window's value "
+            + "is written once")
+    @ValueSource(strings = {
+        PERSON + NUMBERED + "->extend(~twice: x|$x.rn * 2)",
+        PERSON + NUMBERED + "->extend(over(~FIRM), ~most: {p, w, r|$r.rn}: y|$y->max())",
+        PERSON + NUMBERED + "->extend(over(~rn), ~again: {p, w, r|$p->rowNumber($r)})",
+        PERSON + NUMBERED + "->project(~[NAME: x|$x.NAME, twice: x|$x.rn * 2])",
+    })
+    void aValueThatReadsAWindowColumnReadsItOfATable(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertEquals(1, selects(plan), query);
+        assertInstanceOf(SqlSource.Subselect.class, written(query).from(), query);
+    }
+
+    @Test
+    @DisplayName("rows with a window column and a condition are a table of their own under a join")
+    void rowsWithAWindowColumnAreATableUnderAJoin() {
+        String query = PERSON + NUMBERED + "->filter(x|$x.AGE > 30)" + EMPLOYED;
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertEquals(List.of(Plan.Rows.class, Plan.Join.class), steps(plan), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a condition on a window column, groups of rows that have one, a join straight after one, and a "
+            + "window column over rows in an order are left to the fold rules")
+    @ValueSource(strings = {
+        PERSON + NUMBERED + "->filter(x|$x.rn == 1)",
+        PERSON + NUMBERED + "->groupBy(~FIRM, ~n: x|$x.rn: y|$y->max())",
+        PERSON + NUMBERED + EMPLOYED,
+        PERSON + "->sort(~NAME->ascending())" + NUMBERED,
+    })
+    void moreAfterAWindowColumnIsLeftToTheFolds(String query) {
+        assertNull(planOf(query), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
     @Test
     @DisplayName("rows put together are where a plan's rows begin, each of their queries a plan of its own, and a "
             + "step over them reads their columns as it reads a table's")
