@@ -39,10 +39,12 @@ final class ResolvedSet implements Resolved {
      * it is null where every one is, and where the chain has no database to look in (the set has no main table).
      * {@code landings}: where each hop lands, of a chain that meets a view on its way from the set's table; null for
      * one that meets none, whose hops land by their joins alone. {@code end}: what it ends at, where an expression
-     * reads another table's column at its end; null otherwise.
+     * reads another table's column at its end; null otherwise. {@code exploded}: each hop whose join explodes a list,
+     * of a chain whose start is known; null where none does.
      */
     record Chain(@Nullable String db, List<JoinChainElement> written, List<IndexedJoin> joins,
-            @Nullable ModelException refusal, @Nullable List<Landing> landings, @Nullable StoreRelation end) {
+            @Nullable ModelException refusal, @Nullable List<Landing> landings, @Nullable StoreRelation end,
+            @Nullable List<@Nullable Found<ExplodedJoin.Hop>> exploded) {
         /** The database hop {@code at}'s join is found in. */
         String db(int at) {
             String own = written.get(at).databaseName();
@@ -60,6 +62,13 @@ final class ResolvedSet implements Resolved {
         /** Where hop {@code at} lands, null where the chain meets no view. */
         @Nullable Landing landing(int at) {
             return landings == null ? null : landings.get(at);
+        }
+
+        /** Hop {@code at}, whose join explodes a list; null where the condition the hop reads explodes none. */
+        ExplodedJoin.@Nullable Hop exploding(int at) {
+            return java.util.Objects.requireNonNull(java.util.Objects.requireNonNull(exploded,
+                    "a chain that explodes a list is found from the table it starts at").get(at),
+                    "a hop whose join explodes a list").get();
         }
 
         /** The views its hops land on. */
@@ -80,7 +89,30 @@ final class ResolvedSet implements Resolved {
                 LiftedViews views) {
             List<Landing> found = landings != null ? landings
                     : Landing.of(this, start.table(), property, md, model, views);
-            return found == landings ? this : new Chain(db, written, joins, refusal, found, end);
+            Chain landed = found == landings ? this : new Chain(db, written, joins, refusal, found, end, exploded);
+            List<@Nullable Found<ExplodedJoin.Hop>> lists = exploded != null ? exploded
+                    : ExplodedJoin.hops(landed, start.table(), property, md, views);
+            return lists == exploded ? landed : new Chain(db, written, joins, refusal, found, end, lists);
+        }
+
+        /** This chain, a line that holds instances of {@code target}: where its last hop explodes a list, the set
+         *  those are of. {@code pin}: the set the line names. */
+        Chain holding(@Nullable String target, @Nullable Pin pin, ResolvedMapping md) {
+            int last = written.size() - 1;
+            if (target == null || exploded == null || exploded.size() <= last) {
+                return this;
+            }
+            Found<ExplodedJoin.Hop> hop = exploded.get(last);
+            ExplodedJoin.Hop found = hop == null ? null : hop.value();
+            if (found == null) {
+                return this;
+            }
+            String of = target;
+            String named = pin == null || com.legend.model.SetId.isDefault(pin.setId(), of) ? null : pin.setId();
+            List<@Nullable Found<ExplodedJoin.Hop>> all = new ArrayList<>(exploded);
+            all.set(last, Found.is(new ExplodedJoin.Hop(found.join(), found.other(),
+                    Found.of(() -> found.join().itsSet(of, named, found.other(), md, md.views())))));
+            return new Chain(db, written, joins, refusal, landings, end, all);
         }
 
         /** This chain, a line of {@code property} from {@code start}, which goes to the class {@code target}. */
@@ -105,7 +137,7 @@ final class ResolvedSet implements Resolved {
             }
             List<Landing> all = new ArrayList<>(landings);
             all.set(last, landed);
-            return new Chain(db, written, joins, refusal, all, end);
+            return new Chain(db, written, joins, refusal, all, end, exploded);
         }
 
         /** This chain from {@code start}, what it ends at found where {@code read} there reads another table's column;
@@ -117,7 +149,7 @@ final class ResolvedSet implements Resolved {
             }
             String in = java.util.Objects.requireNonNull(db(joins.size() - 1), "a chain whose joins are found");
             return new Chain(db, written, joins, refusal, landings,
-                    StoreRelation.of(new LegacyMappingDefinition.TableReference(in, at), model));
+                    StoreRelation.of(new LegacyMappingDefinition.TableReference(in, at), model), exploded);
         }
 
         private static boolean readsAnother(RelationalOperation read, String table) {
@@ -655,7 +687,7 @@ final class ResolvedSet implements Resolved {
             joins[found++] = join;
         }
         Chain chain = new Chain(db, hops, found < joins.length ? java.util.Arrays.asList(joins).subList(0, found)
-                : found == 1 ? List.of(joins[0]) : List.of(joins), refusal, null, null);
+                : found == 1 ? List.of(joins[0]) : List.of(joins), refusal, null, null, null);
         return from == null ? chain : chain.from(from, property, md, model, views);
     }
 
@@ -1018,12 +1050,13 @@ final class ResolvedSet implements Resolved {
          *  class line {@code at}'s property holds. */
         private Chain chain(PropertyMapping.Join j, String property, @Nullable Pin pin, In in, int at) {
             Chain chain = chain(j.joins(), j.database(), property);
-            if (main == null || chain.landings() == null) {
+            if (main == null) {
                 return chain;
             }
             String held = in.declared() == null ? null : in.declared().held(at).cls();
-            return chain.to(held != null && pin != null && pin.landing() != null ? pin.landing() : held, main,
-                    property, md, model);
+            String target = held != null && pin != null && pin.landing() != null ? pin.landing() : held;
+            return (chain.landings() == null ? chain : chain.to(target, main, property, md, model))
+                    .holding(target, pin, md);
         }
 
         private void navigations(RelationalOperation op, List<Chain> into) {

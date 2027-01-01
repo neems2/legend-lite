@@ -198,6 +198,17 @@ final class Anchors {
                 && c.args().get(1) instanceof com.legend.compiler.spec.typed.TypedCInteger;
     }
 
+    /** The place that {@code at}, a static one ({@link #isStaticAt}), names. One past what a list can hold is
+     *  refused: no narrowing of it names the place written. */
+    static int place(TypedNativeCall at) {
+        Number written = ((com.legend.compiler.spec.typed.TypedCInteger) at.args().get(1)).value();
+        if (new java.math.BigInteger(written.toString()).bitLength() > 31) {
+            throw new com.legend.error.NotImplementedException("at(" + written + "): a place past "
+                    + Integer.MAX_VALUE + " is not supported by this platform yet");
+        }
+        return written.intValue();
+    }
+
     /** {@code evaluateAndDeactivate(x)} — a tree-as-value native that is
      * the IDENTITY over metamodel rows (the rows already are the
      * deactivated tree); transparent on the object spine. */

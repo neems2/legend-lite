@@ -1,0 +1,232 @@
+What a class under a held object's own adds, read through "subType": a list of objects (lines), asked as any
+list of the object's own is (its values, its size, whether it is empty, its first, a filter, exists, a sum), directly and
+inside "->map(a|...)", and a value that a class under the list's own adds (lineStreet). Then one item of a list of
+objects, taken by its place with "at": a plain value of the item's own, or one a class under its own adds, in a column
+and in a filter, and a value of an item of a list that the item holds, taken by its place in turn (itemThenItem). Past
+the end of a list Pure's "at" raises, where the value is read: the rows a filter drops are not asked (guarded), the
+others raise (pastTheEnd, itemThenItemPastTheEnd, pastTheEndThenItem, and mapItemPastTheEnd on the address with no
+lines). Refused, by name: a list that the item holds, read whole, and an item of a list read of each object of another
+list, which is one list to Pure and a list an object to legend-engine.
+
+@@seed L
+P|1|Peter|{"legalName":"Firm X","address":{"@type":"s::AddressWithLines","name":"A1","lines":[{"@type":"s::StreetLine","lineno":1,"street":"s1"},{"@type":"s::CityLine","lineno":2,"city":"c1"}]},"addresses":[{"@type":"s::AddressWithLines","name":"B1","lines":[{"lineno":7},{"lineno":8}]},{"name":"B2"}]}
+P|2|John|{"legalName":"Firm Y","address":{"@type":"s::AddressWithLines","name":"A2","lines":[{"@type":"s::CityLine","lineno":3,"city":"c2"}]},"addresses":[{"name":"C1"}]}
+P|3|Ann|{"legalName":"Firm Z","address":{"name":"A3"},"addresses":[]}
+P|4|Zoe|{"legalName":"Firm W","address":{"name":"A4"},"addresses":[{"@type":"s::AddressWithLines","name":"D1","lines":[{"lineno":5}]},{"@type":"s::AddressWithLines","name":"D2","lines":[{"lineno":6},{"lineno":9}]}]}
+@@model L
+###Pure
+Class s::Person { id: Integer[1]; firstName: String[1]; firm: s::Firm[1]; }
+Class s::Firm { legalName: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::AddressWithLines extends s::Address { lines: s::AddressLine[*]; }
+Class s::AddressLine { lineno: Integer[1]; }
+Class s::StreetLine extends s::AddressLine { street: String[1]; }
+Class s::CityLine extends s::AddressLine { city: String[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table P (ID INTEGER PRIMARY KEY, FIRSTNAME VARCHAR(100), FIRM SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *s::Person: Relational { ~mainTable [t::DB]P id: [t::DB]P.ID, firstName: [t::DB]P.FIRSTNAME, firm: Binding s::Json : [t::DB]P.FIRM }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q L lines t::RT
+s::Person.all()->project([x|$x.id, x|$x.firm.address->subType(@s::AddressWithLines).lines.lineno],['k','a'])
+@@a
+[1, 1]
+[1, 2]
+[2, 3]
+[3, null]
+[4, null]
+@@q L listLines t::RT
+s::Person.all()->project([x|$x.id, x|$x.firm.addresses->subType(@s::AddressWithLines).lines.lineno],['k','a'])
+@@a
+[1, 7]
+[1, 8]
+[1, null]
+[2, null]
+[3, null]
+[4, 5]
+[4, 6]
+[4, 9]
+@@q L size t::RT
+s::Person.all()->project([x|$x.id, x|$x.firm.address->subType(@s::AddressWithLines).lines->size()],['k','a'])
+@@a
+[1, 2]
+[2, 1]
+[3, 0]
+[4, 0]
+@@q L isEmpty t::RT
+s::Person.all()->project([x|$x.id, x|$x.firm.address->subType(@s::AddressWithLines).lines->isEmpty()],['k','a'])
+@@a
+[1, false]
+[2, false]
+[3, true]
+[4, true]
+@@q L first t::RT
+s::Person.all()->project([x|$x.id, x|$x.firm.address->subType(@s::AddressWithLines).lines->first().lineno],['k','a'])
+@@a
+[1, 1]
+[2, 3]
+[3, null]
+[4, null]
+@@q L filter t::RT
+s::Person.all()->project([x|$x.id, x|$x.firm.address->subType(@s::AddressWithLines).lines->filter(l|$l.lineno > 1).lineno],['k','a'])
+@@a
+[1, 2]
+[2, 3]
+[3, null]
+[4, null]
+@@q L exists t::RT
+s::Person.all()->filter(x|$x.firm.address->subType(@s::AddressWithLines).lines->exists(l|$l.lineno > 1))->project([x|$x.id],['k'])
+@@a
+[1]
+[2]
+@@q L sum t::RT
+s::Person.all()->project([x|$x.id, x|$x.firm.address->subType(@s::AddressWithLines).lines.lineno->sum()],['k','a'])
+@@a
+[1, 3]
+[2, 3]
+[3, 0]
+[4, 0]
+@@q L lineStreet t::RT
+s::Person.all()->project([x|$x.id, x|$x.firm.address->subType(@s::AddressWithLines).lines->subType(@s::StreetLine).street],['k','a'])
+@@a
+[1, null]
+[1, s1]
+[2, null]
+[3, null]
+[4, null]
+@@q L mapLines t::RT
+s::Person.all()->project([x|$x.id, x|$x.firm.addresses->subType(@s::AddressWithLines)->map(a|$a.lines.lineno)],['k','a'])
+@@a
+[1, 7]
+[1, 8]
+[1, null]
+[2, null]
+[3, null]
+[4, 5]
+[4, 6]
+[4, 9]
+@@q L mapSize t::RT
+s::Person.all()->project([x|$x.id, x|$x.firm.addresses->subType(@s::AddressWithLines)->map(a|$a.lines->size())],['k','a'])
+@@a
+[1, 0]
+[1, 2]
+[2, 0]
+[3, null]
+[4, 1]
+[4, 2]
+@@q L mapFirst t::RT
+s::Person.all()->project([x|$x.id, x|$x.firm.addresses->subType(@s::AddressWithLines)->map(a|$a.lines->first().lineno)],['k','a'])
+@@a
+[1, 7]
+[1, null]
+[2, null]
+[3, null]
+[4, 5]
+[4, 6]
+@@q L mapFilter t::RT
+s::Person.all()->project([x|$x.id, x|$x.firm.addresses->subType(@s::AddressWithLines)->map(a|$a.lines->filter(l|$l.lineno > 7).lineno)],['k','a'])
+@@a
+[1, 8]
+[1, null]
+[2, null]
+[3, null]
+[4, 9]
+[4, null]
+@@q L mapExists t::RT
+s::Person.all()->project([x|$x.id, x|$x.firm.addresses->subType(@s::AddressWithLines)->map(a|$a.lines->exists(l|$l.lineno > 7))],['k','a'])
+@@a
+[1, false]
+[1, true]
+[2, false]
+[3, null]
+[4, false]
+[4, true]
+@@q L item t::RT
+s::Person.all()->filter(x|$x.id != 3)->project([x|$x.id, x|$x.firm.addresses->at(0).name],['k','a'])
+@@a
+[1, B1]
+[2, C1]
+[4, D1]
+@@q L second t::RT
+s::Person.all()->filter(x|$x.id == 1 || $x.id == 4)->project([x|$x.id, x|$x.firm.addresses->at(1).name],['k','a'])
+@@a
+[1, B2]
+[4, D2]
+@@q L pastTheEnd t::RT
+s::Person.all()->project([x|$x.id, x|$x.firm.addresses->at(0).name],['k','a'])
+@@a
+!! DataError: The system is trying to get an element at offset 0 where the collection is of size <computed>
+@@q L guarded t::RT
+s::Person.all()->filter(x|$x.firm.addresses->size() > 1)->project([x|$x.id, x|$x.firm.addresses->at(1).name],['k','a'])
+@@a
+[1, B2]
+[4, D2]
+@@q L subItem t::RT
+s::Person.all()->filter(x|$x.id < 3)->project([x|$x.id, x|$x.firm.address->subType(@s::AddressWithLines).lines->at(0).lineno],['k','a'])
+@@a
+[1, 1]
+[2, 3]
+@@q L subItemStreet t::RT
+s::Person.all()->filter(x|$x.id < 3)->project([x|$x.id, x|$x.firm.address->subType(@s::AddressWithLines).lines->at(0)->subType(@s::StreetLine).street],['k','a'])
+@@a
+[1, s1]
+[2, null]
+@@q L subItemCity t::RT
+s::Person.all()->filter(x|$x.id == 1)->project([x|$x.id, x|$x.firm.address->subType(@s::AddressWithLines).lines->at(1)->subType(@s::CityLine).city],['k','a'])
+@@a
+[1, c1]
+@@q L two t::RT
+s::Person.all()->filter(x|$x.id == 1)->project([x|$x.id, x|$x.firm.addresses->at(0).name, x|$x.firm.addresses->at(1).name, x|$x.firm.addresses.name],['k','a','b','c'])
+@@a
+[1, B1, B2, B1]
+[1, B1, B2, B2]
+@@q L inFilter t::RT
+s::Person.all()->filter(x|$x.id != 3)->filter(x|$x.firm.addresses->at(0).name == 'C1')->project([x|$x.id],['k'])
+@@a
+[2]
+@@q L isEmptyAfter t::RT
+s::Person.all()->filter(x|$x.id < 3)->project([x|$x.id, x|if($x.firm.address->subType(@s::AddressWithLines).lines->at(0)->subType(@s::StreetLine).street->isEmpty(),|'none',|'there')],['k','a'])
+@@a
+[1, there]
+[2, none]
+@@q L mapItem t::RT
+s::Person.all()->filter(x|$x.id == 4)->project([x|$x.id, x|$x.firm.addresses->subType(@s::AddressWithLines)->map(a|$a.lines->at(0).lineno)],['k','a'])
+@@a
+[4, 5]
+[4, 6]
+@@q L mapItemPastTheEnd t::RT
+s::Person.all()->filter(x|$x.id == 1)->project([x|$x.id, x|$x.firm.addresses->subType(@s::AddressWithLines)->map(a|$a.lines->at(0).lineno)],['k','a'])
+@@a
+!! DataError: The system is trying to get an element at offset 0 where the collection is of size <computed>
+@@q L itemThenList t::RT
+s::Person.all()->filter(x|$x.id == 1)->project([x|$x.id, x|$x.firm.addresses->at(0)->subType(@s::AddressWithLines).lines.lineno],['k','a'])
+@@a
+!! NotImplementedException: the item at place 0 of a list of 's::Address' that a record holds is read for a plain value, its own or one of what it holds: any other use of it is not supported yet
+@@q L itemThenItem t::RT
+s::Person.all()->filter(x|$x.id == 1)->project([x|$x.id, x|$x.firm.addresses->at(0)->subType(@s::AddressWithLines).lines->at(1).lineno],['k','a'])
+@@a
+[1, 8]
+@@q L itemThenItemGuarded t::RT
+s::Person.all()->filter(x|$x.id == 4)->project([x|$x.id, x|$x.firm.addresses->at(1)->subType(@s::AddressWithLines).lines->at(1).lineno],['k','a'])
+@@a
+[4, 9]
+@@q L itemThenItemPastTheEnd t::RT
+s::Person.all()->filter(x|$x.id == 1)->project([x|$x.id, x|$x.firm.addresses->at(0)->subType(@s::AddressWithLines).lines->at(2).lineno],['k','a'])
+@@a
+!! DataError: The system is trying to get an element at offset 2 where the collection is of size <computed>
+@@q L pastTheEndThenItem t::RT
+s::Person.all()->filter(x|$x.id == 1)->project([x|$x.id, x|$x.firm.addresses->at(5)->subType(@s::AddressWithLines).lines->at(0).lineno],['k','a'])
+@@a
+!! DataError: The system is trying to get an element at offset 5 where the collection is of size <computed>
+@@q L listThenItem t::RT
+s::Person.all()->filter(x|$x.id == 4)->project([x|$x.id, x|$x.firm.addresses->subType(@s::AddressWithLines).lines->at(0).lineno],['k','a'])
+@@a
+!! NotImplementedException: the item at place 0 of a list of 's::AddressLine' that a record holds, where the list is read of each object of another list, is not supported yet

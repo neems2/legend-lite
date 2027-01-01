@@ -93,6 +93,63 @@ of a table; H2 writes no list of a document yet (29 floor lines).
 | 3 | a value behind two joins (`manager.manager.firm.legalName`) | this step |
 | 14 | one of a kind: three enumerations written as their names, three filtered lists whose rows with no match legend-engine's text writes otherwise, two unions over a column, two `array_size` over values with a null, `array_first`, `parseJson`, one property not mapped, one union flattened behind an association | `FOLLOW-UPS.md`, after the big pieces |
 
+## What is built: the third piece (2026-12-31)
+
+**A list that a class under a held object's own adds, and one item of a list by its place.** Built on step 5's reader
+of a record's class (`"@type"`), which this piece needs for the first half.
+
+| | |
+|---|---|
+| A subclass's list | `firm.address->subType(@AddressWithLines).lines` is a list of the address's record like any other: the step to it is named with its class before any filter or pick is lifted off it (`CorrelatedSubselects.throughSubType`), and the frame reads the key where the record is of the class. Asked as any list is: its values, its size, a filter, `exists`, a sum, directly and inside `->map(a\|…)`. |
+| One item, by its place | `firm.addresses->at(1).name`. The item at place k of a list of objects that a record holds is an object the record holds: a step with a place (`RowReads.Step`), and a frame whose rows are the records, not the list's items. The item is read where a value of it is read, as `at(the list, k)`, so **Pure's rule of `at` holds: past the end it raises, and only for the rows that are asked** (a row a filter drops is not). No join, no subquery, no ordinal column. |
+| What an item holds | An object of the item, a value a class under the item's own adds, and an item of a list that the item holds (`addresses->at(0)->subType(@AWL).lines->at(1).lineno`): each read is composed from the outer item down, so the outer place is checked first and the error names the right list. |
+| In a line of a mapping written in Pure | The same step: `$src.staff->at(0).first` over a JSON source answers, where it was refused. |
+| Refused, by name | A list that an item holds, read whole; `typeName()` of an item; an item of a list read of each object of another list (`addresses.lines->at(0)`: one list to Pure, a list an address to legend-engine's SQL). `FOLLOW-UPS.md`. |
+
+**Measured.** Legend-engine's JSON column tests: 73 with step 5's reader of an object's class -> **85 of 156, none lost**
+(a subclass's lists 3, one item 7, an item under an item 2); with `typeName` (step 5's, built on the same reader) **91**.
+Legend-engine's model to model tests: 88 -> 89 of 231 (`at()` and `first()` of a list of objects in a line). The piece's
+own questions: `worked-answers/held-lists.txt` (32) and `held-type-name.txt` (11), asked on DuckDB and SQLite; H2 writes
+no list of a document yet (floor lines).
+
+**A test whose answer moves,** from a refusal to Pure's answer: `worked-answers/table-column.txt`, `own/at`
+(`$x.doc.orders->at(0).item` over a row whose list is empty) raises as Pure's `at` does, where it was refused.
+
+**What stops the 65 left** (counted from the run of 2026-12-31):
+
+| Tests | What stops them | Whose |
+|---|---|---|
+| 17 | `explodeSemiStructured` in a mapping (one row for each item of a list): 14 of its own family, 2 of a join on a document's value, 1 nested | a step of its own, next |
+| 22 | legend-engine's SQL answers otherwise than Pure: nothing for an item past the end of a list (10, and 2 of `typeName` of such an item), nothing for a `match` that no arm takes (6), the record's `"@type"` as it stands for `typeName` (4) | the user's ruling: whether the `engine` edition keeps them |
+| 5 | a filter or a fold over a document's list, as a value (`TypedFilter`, `TypedFold`) | this step |
+| 3 | a value behind two joins (`manager.manager.firm.legalName`) | this step |
+| 2 | an item of a list read of each object of another list | `FOLLOW-UPS.md` |
+| 16 | one of a kind: four right in their rows and judged wrong (a blank line of the text), three filtered lists whose rows with no match legend-engine's text writes otherwise, two unions over a column, two `array_size` over values with a null, `array_first`, `parseJson`, an enumeration written as its name, one property not mapped, one union flattened behind an association | `FOLLOW-UPS.md`, after the big pieces |
+
+## What is built: the fourth piece (2026-12-31)
+
+**A join through a list** (`explodeSemiStructured` in a store's join). The design, with what it means and what was
+tried first: `docs/designs/2026-12-31-a-join-through-a-list.md`.
+
+| | |
+|---|---|
+| The join | `ExplodedJoin`: the rows of the table that holds the list, exploded (`lateral` and `flatten`, one a nested list), and the join's condition read over them. |
+| A hop | `JoinChainEmission.walkChain`: to the holding table, the exploded rows by the condition; from it, the other table's rows paired with the exploded rows, by the holding table's key. |
+| A class through it | That hop, shared with a value read through the join, then a step to the class's set by the key of the table landed on. |
+| The resolver | `Pipelines.wholes`: what a slot lands on may be made of whole relations, each walked in its own scope as a framed view is. |
+| A filtered read | `OccurrenceBundling.filteredThroughItsHop`: a read that the query filters takes its own rows of the join, the filter inside them, by the bundling a chained hop already has; reads with no filter share the hop. It is taken for the join's own two steps only, and the resolver is told which they are: the normalizer marks the second (`TypedNavigate.sameRowAs`, set by `BodyBuilder.instances`) and writes it only to the plain set over the table or view the join lands on (`ExplodedJoin.itsSet` checks the set and returns its id, which the step is written to: the line's named one, else the one of the class's default id, where that is a set of the class or of one below it, else its root, as the line's mapping sees them; the table by its definition, `StoreRelation.is`; any other set is refused by name, and legend-engine fails on it too). A join that goes on from there is read as after any join, as legend-engine's runner answers it. Three independent looks before any pull request (2026-12-31) found the faults on the way here: a set's own filter left an empty row for each item it dropped; and two forms that had the resolver work the second step out from the shapes of relations took a later join for it, or missed it (a table through an included store, a view). A fourth look found a copy of the step that dropped the mark (`TypedNavigate.withInfo`: no constructor leaves the mark out now) and a check that read the class's relational sets where the step went to an operation, or refused a class for an unrelated second set; a fifth, a check of the root where the step went to the set of the default id, and from that the rule that the step is written to the very set that was checked; a sixth, an id that names another class's set, which the resolver passes over for the class's root. |
+| The tests' text | Legend-engine's helper reads an empty cell and the text `null` alike (`sortCsv`); the harness's expected lines now do (`SemiStructuredTests`). |
+| Refused, by name | See the design's table. |
+
+**Measured.** Legend-engine's JSON column tests: 91 -> **107 of 156**, none lost; its model to model tests unchanged
+(89 of 231). 20,000 blocks against 20,000 orders: 5 seconds (the first form, an `exists` over the list in the join's
+condition: 322). The piece's own questions: `worked-answers/exploded-joins.txt` (52), the same on DuckDB and SQLite;
+H2's dialect places no `UNNEST` in a `FROM` yet (floor lines). The stress corpus's two explode services over DuckDB
+documents and legend-engine's engine model test of the function answer their own expected rows (`parity/`).
+
+**What stops the 49 left:** the table above without its first row, and of that row's 17 the 2 that `FOLLOW-UPS.md`
+names (an empty `[1..*]` list, which joins the 22 of the second row; `parseJson` in a line through a join).
+
 ## The trial: a query's own read takes the reader that a mapping's line takes
 
 Step 2c's reader (`SourceQueries.asHeld`, its column arm) is asked only of a mapping's lines. `trial.patch` (four edits in `SourceQueries`, 57

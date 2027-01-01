@@ -23,6 +23,11 @@ record StoreRelation(LegacyMappingDefinition.TableReference named, String table,
         DatabaseDefinition.@Nullable ViewDefinition view, DatabaseDefinition.@Nullable TableDefinition found,
         @Nullable ModelException missing) {
 
+    /** Whether {@code other} is this table or view itself, by whatever store and spelling each is named. */
+    boolean is(StoreRelation other) {
+        return view != null ? view == other.view : found != null && other.view == null && found == other.found;
+    }
+
     static StoreRelation of(LegacyMappingDefinition.TableReference named, ModelBuilder model) {
         String db = named.database();
         String table = MappingNormalizer.canonicalTable(named.table());

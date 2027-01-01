@@ -69,6 +69,9 @@ final class Pipeline {
     final Map<String, String> groupedColumns = new LinkedHashMap<>();
     /** Whether this is a view's own pipeline: physical hops only, of no mapping. */
     private final boolean ofView;
+    /** Whether its set is distinct over these rows, by what its lines read of them: a {@code ~distinct} set that does
+     *  not group them first. */
+    final boolean distinct;
     /** The lifted view bodies every hop onto a view reads (E.5, LiftedViews). */
     final LiftedViews views;
 
@@ -105,17 +108,18 @@ final class Pipeline {
     /** A pipeline of the rows of {@code main}. {@code parent}: the one of the set its set extends; {@code throughout}:
      *  whether what is made of the rows may be that one's too, or only the rows it starts from. */
     Pipeline(BodyBuilder b, LiftedViews views, SynthesizedNames.Section names, StoreRelation main,
-            @com.legend.base.Nullable Map<String, String> groupKeys, @com.legend.base.Nullable Pipeline parent,
-            boolean throughout) {
-        this(b, null, false, views, names, main, groupKeys, parent, throughout);
+            @com.legend.base.Nullable Map<String, String> groupKeys, boolean distinct,
+            @com.legend.base.Nullable Pipeline parent, boolean throughout) {
+        this(b, null, false, views, names, main, groupKeys, distinct, parent, throughout);
     }
 
     private Pipeline(BodyBuilder b, @com.legend.base.Nullable TypedSpec rows, boolean ofView, LiftedViews views,
             SynthesizedNames.Section names, StoreRelation main,
-            @com.legend.base.Nullable Map<String, String> groupKeys, @com.legend.base.Nullable Pipeline parent,
-            boolean throughout) {
+            @com.legend.base.Nullable Map<String, String> groupKeys, boolean distinct,
+            @com.legend.base.Nullable Pipeline parent, boolean throughout) {
         this.b = b;
         this.groupKeys = groupKeys;
+        this.distinct = distinct;
         this.main = main;
         this.ofView = ofView;
         this.views = java.util.Objects.requireNonNull(views, "views");
@@ -136,7 +140,14 @@ final class Pipeline {
 
     /** A VIEW's relation pipeline. */
     static Pipeline forView(BodyBuilder b, TypedSpec rows, LiftedViews views, StoreRelation root) {
-        return new Pipeline(b, rows, true, views, views.names(root.db()), root, null, null, false);
+        return new Pipeline(b, rows, true, views, views.names(root.db()), root, null, false, null, false);
+    }
+
+    /** Whether a hop that finds a row once for each item of a list may be written into the rows: a view's own; those
+     *  beneath a set's grouping, which a hop {@code toAClass} is not written into; and those of a set that neither
+     *  groups nor is distinct, each of which is one of its objects. */
+    boolean takesEachItem(boolean toAClass) {
+        return ofView || (groupKeys != null ? !toAClass : !distinct);
     }
 
     /** The table or view a set's rows start from. */

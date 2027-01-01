@@ -534,11 +534,15 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStor
 @@q AtZero fetch t::RT
 s::First.all()->graphFetch(#{s::First{name}}#)->serialize(#{s::First{name}}#)
 @@a
-!! NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only the metamodel store's ordered collections carry a row ordinal
+!! DataError: The system is trying to get an element at offset 0 where the collection is of size <computed>
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@q AtZero cols t::RT
 s::First.all()->project([x|$x.name],['name'])
 @@a
-!! NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only the metamodel store's ordered collections carry a row ordinal
+!! DataError: The system is trying to get an element at offset 0 where the collection is of size <computed>
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@model AtOne
 ###Pure
 Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
@@ -558,11 +562,15 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStor
 @@q AtOne fetch t::RT
 s::First.all()->graphFetch(#{s::First{name}}#)->serialize(#{s::First{name}}#)
 @@a
-!! NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only the metamodel store's ordered collections carry a row ordinal
+!! DataError: The system is trying to get an element at offset 1 where the collection is of size <computed>
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@q AtOne cols t::RT
 s::First.all()->project([x|$x.name],['name'])
 @@a
-!! NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only the metamodel store's ordered collections carry a row ordinal
+!! DataError: The system is trying to get an element at offset 1 where the collection is of size <computed>
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@model First
 ###Pure
 Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
@@ -614,11 +622,17 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStor
 @@q AtZeroOfTwo fetch t::RT
 s::First.all()->graphFetch(#{s::First{name}}#)->serialize(#{s::First{name}}#)
 @@a
-!! NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only the metamodel store's ordered collections carry a row ordinal
+[{"name":"Miles"}]
+[{"name":"Roberts"}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@q AtZeroOfTwo cols t::RT
 s::First.all()->project([x|$x.name],['name'])
 @@a
-!! NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only the metamodel store's ordered collections carry a row ordinal
+[Miles]
+[Roberts]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@model AtOneOfTwo
 ###Pure
 Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
@@ -638,11 +652,17 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStor
 @@q AtOneOfTwo fetch t::RT
 s::First.all()->graphFetch(#{s::First{name}}#)->serialize(#{s::First{name}}#)
 @@a
-!! NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only the metamodel store's ordered collections carry a row ordinal
+[{"name":"Johnson"}]
+[{"name":"Lee"}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@q AtOneOfTwo cols t::RT
 s::First.all()->project([x|$x.name],['name'])
 @@a
-!! NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only the metamodel store's ordered collections carry a row ordinal
+[Johnson]
+[Lee]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
 @@model FilteredAtOfTwo
 ###Pure
 Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }

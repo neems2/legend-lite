@@ -707,6 +707,23 @@ final class NavMaterializer {
                         pred)), all.slotPrefixes(), all.stripped(), all.subNavs());
     }
 
+    /** {@code rows}, which the step {@code alias} of {@code t} leads to at {@code chain}, with its own rows of the
+     *  hop the step is one join with inside them, and the condition the step then joins them by: what a filtered
+     *  read of such a step takes ({@link OccurrenceBundling#filteredThroughItsHop}). */
+    CorrelatedSubselects.CompositeChain withItsHop(TemporalFrame temporal, ClassSource t, String alias,
+            com.legend.compiler.spec.typed.TypedNavigate step, TypedSpec rows, String chain, String property,
+            String classFqn) {
+        CorrelatedSubselects.CompositeChain own = corrSubs.compositeChainTarget(t, step.predicate(), rows,
+                JoinDates.between(temporal, t, chain, temporal.behind(chain, t.classFqn()), property, classFqn));
+        if (own == null) {
+            throw new com.legend.error.NotImplementedException("the property '" + SyntheticHeads.realHead(property)
+                    + "' of '" + t.classFqn() + "' is read with a filter through a join that explodes a list, behind"
+                    + " an association, and its rows cannot be joined inside that join's (step '" + alias
+                    + "'); that shape is not supported by this platform yet");
+        }
+        return own;
+    }
+
     /** per-hop temporal filter: the sub-hop's chain-keyed
      * spec or propagated context (parent = THIS target) */
     private static TypedSpec atItsDate(TemporalFrame temporal, ClassSource t, ClassSource subTarget, String cls,
@@ -736,14 +753,15 @@ final class NavMaterializer {
                 && nav.alias().get().equals(alias)) {
             return new com.legend.compiler.spec.typed.TypedNavigate(
                     rewriteNavPredicate(nav.source(), alias, cond),
-                    nav.alias(), nav.target(), cond, nav.form(), nav.info());
+                    nav.alias(), nav.target(), cond, java.util.Optional.empty(), null, nav.form(), nav.info(),
+                    List.of(), nav.sameRowAs());
         }
         if (pipe instanceof com.legend.compiler.spec.typed.TypedNavigate nav) {
             TypedSpec src = rewriteNavPredicate(nav.source(), alias, cond);
             return src == nav.source() ? pipe
                     : new com.legend.compiler.spec.typed.TypedNavigate(src,
-                            nav.alias(), nav.target(), nav.predicate(),
-                            nav.form(), nav.info());
+                            nav.alias(), nav.target(), nav.predicate(), java.util.Optional.empty(), null,
+                            nav.form(), nav.info(), List.of(), nav.sameRowAs());
         }
         if (pipe instanceof com.legend.compiler.spec.typed.TypedJoinSlot js) {
             TypedSpec src = rewriteNavPredicate(js.source(), alias, cond);

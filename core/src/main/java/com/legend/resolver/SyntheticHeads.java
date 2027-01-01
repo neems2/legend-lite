@@ -255,7 +255,8 @@ final class SyntheticHeads {
                 applied.apply(p, planned.over(pred, rows, dates, null, dates));
         Integer k = positional.get(head);
         if (k != null) {
-            return positionalRows(pipe, k);
+            // one item of a list that a JSON record holds is a row of its record already
+            return JsonSourceFrame.isPlaced(rows.setId()) ? pipe : positionalRows(pipe, k);
         }
         TypedLambda single = preds.get(head);
         if (single != null) {
@@ -978,13 +979,18 @@ final class SyntheticHeads {
         }
         if (!(src instanceof com.legend.compiler.spec.typed.TypedNativeCall at)
                 || !Anchors.isStaticAt(at)
-                || !(at.args().get(0) instanceof TypedPropertyAccess nav)
-                || !isLiftableNav(nav)
+                || !(at.args().get(0) instanceof TypedPropertyAccess list)) {
+            return null;
+        }
+        // a list of an item that is picked in its turn: the pick below is a head first, and this one a step from it
+        TypedPropertyAccess nav = !isLiftableNav(list) && liftPositionalRead(list) instanceof TypedPropertyAccess below
+                ? below : list;
+        if (!isLiftableNav(nav)
                 || !(Type.asClassType(nav.info().type()) instanceof Type.ClassType)
                 || !(nav.info().multiplicity() instanceof Multiplicity.Bounded nb) || !nb.isMany()) {
             return null;
         }
-        int k = (int) ((com.legend.compiler.spec.typed.TypedCInteger) at.args().get(1)).value().longValue();
+        int k = Anchors.place(at);
         Type headType = castTo != null && Type.asClassType(castTo) instanceof Type.ClassType
                 ? castTo : nav.info().type();
         TypedSpec renamed = new TypedPropertyAccess(nav.source(),

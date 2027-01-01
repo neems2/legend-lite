@@ -97,8 +97,8 @@ public final class Pipelines {
             TypedSpec s = topFirst.get(i);
             p = s instanceof com.legend.compiler.spec.typed.TypedNavigate nv
                     ? new com.legend.compiler.spec.typed.TypedNavigate(p,
-                            nv.alias(), nv.target(), nv.predicate(),
-                            nv.form(), nv.info())
+                            nv.alias(), nv.target(), nv.predicate(), java.util.Optional.empty(), null,
+                            nv.form(), nv.info(), List.of(), nv.sameRowAs())
                     : new com.legend.compiler.spec.typed.TypedJoinSlot(p,
                             ((com.legend.compiler.spec.typed.TypedJoinSlot) s)
                                     .alias(),
@@ -581,6 +581,61 @@ public final class Pipelines {
                 false /* resolver-synth */);
                 }
 
+    /** Whether {@code n} is a relation's rows exploded: {@code rows->lateral(row | ...)}. */
+    private static boolean exploded(TypedSpec n) {
+        return n instanceof TypedNativeCall call && com.legend.builtin.NativeFn.LowererForm
+                .of(call.callee().id()).orElse(null) == com.legend.builtin.NativeFn.LowererForm.LATERAL;
+    }
+
+    /** Whether {@code n} is what a join that explodes a list lands on: a relation's rows exploded, the pairs of
+     *  another's rows and those, or some columns of either. */
+    static boolean ofExploded(TypedSpec n) {
+        return exploded(n) || n instanceof TypedJoin j && exploded(j.right())
+                || n instanceof TypedSelect s && ofExploded(s.source());
+    }
+
+    /** Whether {@code rows} hold a row once for each item of a list, by a join that explodes it: a grouping or a
+     *  distinct beneath them makes rows that differ of those again. */
+    private static boolean throughExploded(TypedSpec rows) {
+        if (rows instanceof TypedJoin join && ofExploded(join.right())
+                || rows instanceof TypedJoinSlot slot && ofExploded(slot.target())) {
+            return true;
+        }
+        if (rows instanceof TypedGroupBy || rows instanceof TypedDistinct) {
+            return false;
+        }
+        for (TypedSpec part : rows.children()) {
+            if (!(part instanceof TypedLambda) && throughExploded(part)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether the rows that {@code rows} joins under {@code prefix} hold a row once for each item of a list. */
+    private static boolean joinedThroughExploded(TypedSpec rows, String prefix) {
+        if (rows instanceof TypedJoin join && join.prefix().filter(prefix::equals).isPresent()) {
+            return ofExploded(join.right()) || throughExploded(join.right());
+        }
+        for (TypedSpec part : rows.children()) {
+            if (!(part instanceof TypedLambda) && joinedThroughExploded(part, prefix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** {@code n}, made of the rows of whole relations, each that carries slots walked in its own scope, as a framed
+     *  view's rows are where a slot lands on them. */
+    private static TypedSpec wholes(TypedSpec n, @com.legend.base.Nullable TargetResolver targets, String classFqn) {
+        List<TypedSpec> of = new ArrayList<>(n.children().size());
+        for (TypedSpec part : n.children()) {
+            of.add(!containsSlot(part) ? part : ofExploded(part) ? wholes(part, targets, classFqn)
+                    : walk(part, Set.of(), Set.of(), targets, new LinkedHashMap<>(), new LinkedHashSet<>(), classFqn));
+        }
+        return n.withChildren(of);
+    }
+
     /** ENGINE ON-FORM (memory milestoning-onclause-seam): the temporal
      * STAMP layers (STAMP_ROW_VAR-marked filters) on a join target
      * relocate onto the join condition — window in the ON, pipe raw.
@@ -702,6 +757,9 @@ public final class Pipelines {
                                   Set<String> demandedNavs, @com.legend.base.Nullable TargetResolver targets,
                                   Map<String, String> prefixes, Set<String> stripped,
                                   String classFqn) {
+        if (ofExploded(n) && containsSlot(n)) {
+            return wholes(n, targets, classFqn);
+        }
         return switch (n) {
             case TypedJoinSlot js -> walkJoinSlot(js, demanded, demandedNavs,
                     targets, prefixes, stripped, classFqn);
@@ -888,6 +946,14 @@ public final class Pipelines {
                         // are joined for those, and the set is not distinct by them
                         if (prefixesBefore.contains(pfx) || !d.columns().contains(slot.getKey())) {
                             continue;
+                        }
+                        // the rows a line joins are told apart by what they hold, and the items of a list have
+                        // nothing that tells two that are equal apart
+                        if (joinedThroughExploded(src, pfx)) {
+                            throw new NotImplementedException("'" + classFqn + "' is mapped by a set that is distinct,"
+                                    + " and what is read of it is joined, beneath the distinct, through a join that"
+                                    + " explodes a list: an item that a list names twice would be read once; that"
+                                    + " shape is not supported by this platform yet");
                         }
                         for (Type.Column c : row.columns()) {
                             if (c.name().startsWith(pfx) && !cols.contains(c.name())) {
@@ -1471,6 +1537,13 @@ public final class Pipelines {
         }
         if (overAList(n)) {
             return n.mapChildren(c -> prefixColumns(c, rowVar, colPrefix, varRewrite));
+        }
+        if (n instanceof TypedNativeCall at && Anchors.isStaticAt(at)
+                && JsonSourceFrame.listRead(at.args().get(0)) != null) {
+            // one item of the list is one value
+            TypedSpec items = at.args().get(0);
+            return at.mapChildren(c -> c == items
+                    ? items.mapChildren(k -> prefixColumns(k, rowVar, colPrefix, varRewrite)) : c);
         }
         String list = JsonSourceFrame.listRead(n);
         if (list != null) {
