@@ -241,7 +241,7 @@ public final class UserCallInliner {
         if (served == null) {
             return given;
         }
-        TypedSpec deployed = served.served(given);
+        TypedSpec deployed = served.served(given, false);
         if (deployed != null) {
             return deployed;
         }

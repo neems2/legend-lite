@@ -233,8 +233,8 @@ public final class PlanMaker {
                 projectDatabase);
         SqlQuery lowered = DataSources.read(EnumValueTables.apply(l.plan()), dialect);
         Staged staged = stagedShared(dialect, lowered, target, 0);
-        ExecutionPlan.Node answer = deployedFirst(stampedIfRead(typed(l.root(), staged.statement(), dialect, target),
-                st.reads().ownStamp()), AccessPointPlanner.columnMissing(l.ctx(), st.accessPoints(), runtime, dialect));
+        ExecutionPlan.Node answer = stampedIfRead(typed(l.root(), staged.statement(), dialect, target),
+                st.reads().ownStamp());
         if (staged.tables().isEmpty()) {
             if (made.isEmpty()) {
                 // the tree typed() handed the dialect for a relation's rows or a value
@@ -440,17 +440,6 @@ public final class PlanMaker {
             }
             default -> throw new IllegalStateException("a stamped " + step.getClass().getSimpleName()
                     + ": only a query's or a check's statement reads its own stamp");
-        };
-    }
-
-    /** {@code answer}, refused as {@code by} says where a column that it reads is not there; as it is where {@code by} is null. */
-    private static ExecutionPlan.Node deployedFirst(ExecutionPlan.Node answer,
-            AccessPointPlanner.@Nullable ColumnMissing by) {
-        return by == null ? answer : switch (answer) {
-            case ExecutionPlan.TdsResult t -> new ExecutionPlan.TdsResult(t.shape(), t.columns(), by.of(t.sql()));
-            case ExecutionPlan.Keyed k -> new ExecutionPlan.Keyed(by.of(k.keys()), k.keysOf(), k.admitted(), k.keyFields(),
-                    k.outputs(), k.perKeyAt(), by.of(k.body()), k.snapshot(), k.maxColumns(), k.shape());
-            default -> answer;
         };
     }
 
@@ -1348,7 +1337,7 @@ public final class PlanMaker {
      *  the run (stage B's B1, 2026-11-20: no words planned, none recorded). */
     public static List<ExecutionPlan.Site> sites(List<com.legend.sql.dialect.RaiseSite> written) {
         return written.stream().map(w -> new ExecutionPlan.Site(w.n(), w.kind(),
-                w.operands().stream().map(com.legend.executionplan.Operand::of).toList(), w.codes())).toList();
+                com.legend.executionplan.Operand.all(w.operands(), w.among()), w.codes())).toList();
     }
 
     /**
@@ -1497,13 +1486,21 @@ public final class PlanMaker {
      * (A5, 2026-11-10: as legend-engine runs a lambda's {@code ->from(mapping, runtime)} on that runtime when the
      * request names none, and as lite's server already chose it, {@code edge.ExecuteInputs.runtimeOf} (moved from LiteV1Api, J40); until then every door but
      * the server's refused such a query, and a from()'s runtime's test data was refused as a test's seed on the
-     * product's doors). A query naming several runtimes and given none is refused by name; one naming none stays
-     * unplaced ({@code Compiler.executesOn} refuses it, {@code Compiler.NO_RUNTIME}).
+     * product's doors). A query naming several runtimes and given none is refused by name; one naming none runs where the
+     * data products it reads are deployed ({@link DeploymentPlanner#placeOf}), and one that reads none stays unplaced
+     * ({@code Compiler.executesOn} refuses it, {@code Compiler.NO_RUNTIME}).
      */
     public static @Nullable String runtimeOf(TypedQuery query, @Nullable String given) {
         if (given != null) {
             return given;
         }
+        String named = namedBy(query);
+        return named != null ? named
+                : DeploymentPlanner.placeOf(query.context(), () -> ProductStatements.products(query));
+    }
+
+    /** The one runtime {@code query}'s {@code from()}s name; null where they name none, and refused where they name several. */
+    static @Nullable String namedBy(TypedQuery query) {
         Set<String> named = new java.util.TreeSet<>();
         // after G½: a from() inside a function the query calls names its runtime too (the checkpoint tenets audit's 1)
         for (TypedSpec statement : inlined(query)) {
@@ -1524,7 +1521,7 @@ public final class PlanMaker {
      *  what answers it is asked where the statement is planned, on a runtime. */
     static List<TypedSpec> inlined(TypedQuery query) {
         com.legend.compiler.spec.UserCallInliner inliner = new com.legend.compiler.spec.UserCallInliner(query.specs(),
-                null, read -> null);
+                null, (read, dated) -> null);
         List<TypedSpec> body = query.body();
         List<TypedSpec> lets = new java.util.ArrayList<>();
         List<TypedSpec> inlined = new java.util.ArrayList<>();

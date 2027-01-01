@@ -4,8 +4,9 @@ inside a question about it and a list written in place inside one; every other l
 owner's list as it is, through a filter, a function, a longer path or a map, and a written list as a value). Objects
 made of plain values in one list, a record's or a written one, are worked out on the list where it is. A question
 about a list of plain values that a made object holds from a JSON record answers (its size, its joined text, a filter
-on it). How many values a made object's list holds, where each is a question about the owner's list, is how many rows
-there are (c8, and of a query's own list p1 to p3, s1c): a count of values that are each exactly one counts the rows.
+on it). How many values a made object's list holds, where each is a question about the owner's list, answers (c8,
+and of a query's own list p1 to p3). A grouping by that count answers over tables (s1c); from JSON it fails inside
+the database, as a grouping by a count of a list's values does with no made object: the use-case suite holds both.
 A question about values that read only the list's owner answers on every database (c4, x5, t1 to t13): the value is
 the list's own key where a whole number joins the two, and else a column of the list's rows before it is aggregated.
 It answers under a grouping too, in its filter, in a key it groups by and among an aggregate's values (s1a to s1e, p5,
@@ -891,12 +892,6 @@ ask::S.all()->project([t|$t.id, t|$t.tags->map(x|$t.first)->joinStrings(',')],['
 [1, Ann,Ann]
 [2, ]
 [3, Cy]
-@@q NqJ s1c ask::RT
-ask::T.all()->groupBy([t|$t.lo.m->size()],[agg(t|$t.k, y|$y->count())],['l','v'])
-@@a
-[0, 1]
-[1, 1]
-[2, 1]
 @@q NqJ p1 ask::RT
 ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size()], ['k', 'n'])
 @@a

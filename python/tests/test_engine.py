@@ -584,12 +584,12 @@ class QueryRunRoute(Served):
             self.assertEqual((status, json.loads(body)["kind"]), (400, "parameters"), params)
 
     def test_a_projects_query_runs_on_its_own_rows(self):
-        status, _, body = self.ask(
-            model=PARTY, query=ll.parse(PARTY_QUERY), runtime="demo::party::Runtime", format="arrow"
-        )
-        self.assertEqual(status, 200, body[:300])
-        rows = pyarrow.ipc.open_stream(pa.py_buffer(body)).read_all()
-        self.assertEqual(rows.column("name").to_pylist(), ["Halberd Securities", "Meridian Capital"])
+        # the second says where it runs itself
+        for place in ({"runtime": "demo::party::Runtime"}, {}):
+            status, _, body = self.ask(model=PARTY, query=ll.parse(PARTY_QUERY), format="arrow", **place)
+            self.assertEqual(status, 200, body[:300])
+            rows = pyarrow.ipc.open_stream(pa.py_buffer(body)).read_all()
+            self.assertEqual(rows.column("name").to_pylist(), ["Halberd Securities", "Meridian Capital"])
 
     def test_json_is_the_servers_typed_rows_its_cells_as_the_server_writes_them(self):
         # ONE contract (the orchestrator's ruling of 2026-11-17): json in the server's shape and cells
@@ -657,7 +657,8 @@ class QueryRunRoute(Served):
             # no default format (the orchestrator's ruling of 2026-11-17, 23:08)
             ({k: v for k, v in good.items() if k != "format"}, 400, "request"),
             ({**good, "extra": 1}, 400, "request"),
-            ({k: v for k, v in good.items() if k != "runtime"}, 400, "request"),
+            # it says no place itself, and reads no data product, whose deployment would be one
+            ({k: v for k, v in good.items() if k != "runtime"}, 400, "compile"),
             ({**good, "query": ll.parse("|" + self.table.accessor + "->select(~[nope])")}, 400, "compile"),
             ({**good, "model": good["model"] + "\n###Pure\nClass a::B {"}, 400, "parse"),
             # a project's model with no Data rows, over tables this engine does not serve (F28)

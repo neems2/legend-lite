@@ -436,10 +436,11 @@ abstract class HistorySnapshots {
         String some = none + "2026-12-21,1\n2026-12-22,1\n";
         List<String> kept = List.of();
         for (int landed = 0; landed <= 1; landed++) {
-            assertTrue(HistoryLoads.refused("all", () -> p.load(null, "ALL_OF", none, "PARTS", some)).contains(
-                    "the snapshot of ALL_OF is empty: say that it may be (--may-be-empty ALL_OF)"));
+            String all = HistoryLoads.refused("all", () -> p.load(null, "ALL_OF", none, "PARTS", some));
+            assertTrue(all.contains("the file 'ALL_OF-") && all.contains(
+                    ".csv' is empty: say that it may be (\"mayBeEmpty\": [\"ALL_OF\"])"), all);
             assertTrue(HistoryLoads.refused("parts", () -> p.load(null, "ALL_OF", some, "PARTS", none)).contains(
-                    "the snapshot of PARTS is empty"));
+                    ".csv' is empty: say that it may be (\"mayBeEmpty\": [\"PARTS\"])"));
             assertEquals(kept, p.everything());
             p.load("day", "ALL_OF", some, "PARTS", some);
             kept = p.everything();
@@ -471,15 +472,15 @@ abstract class HistorySnapshots {
         String partsOne = none + "2026-12-21,1\n";
         // a first one has no rows to keep, and an empty one is refused as one is where no share is said
         assertTrue(HistoryLoads.refused("empty", () -> p.load(null, "ALL_OF", none, "OVER", six, "PARTS", six, "PARTS_OVER",
-                six, "FEW", none)).contains("the snapshot of ALL_OF is empty: say that it may be (--may-be-empty ALL_OF)"));
+                six, "FEW", none)).contains(".csv' is empty: say that it may be (\"mayBeEmpty\": [\"ALL_OF\"])"));
         p.load("first", "ALL_OF", six, "OVER", six, "PARTS", six, "PARTS_OVER", six, "FEW", six);
         List<String> kept = p.everything();
         Map<String, String> enough = Map.of("ALL_OF", three, "OVER", three, "PARTS", partsTwo, "PARTS_OVER", partsTwo, "FEW",
                 none);
-        String may = ", and its ingest keeps at least 50%: say that it may (--may-be-empty ";
+        String may = ", and its ingest keeps at least 50%: say that it may (\"mayBeEmpty\": [\"";
         Map<String, List<String>> refused = Map.of(
-                "ALL_OF", List.of(two, "would leave 2 of the 6 rows it has now", none, "would leave 0 of the 6 rows it has now"),
-                "OVER", List.of(two, "would leave 2 of the 6 rows it has now", none, "would leave 0 of the 6 rows it has now"),
+                "ALL_OF", List.of(two, "would leave 2 of the 6 rows it has now"),
+                "OVER", List.of(two, "would leave 2 of the 6 rows it has now"),
                 "PARTS", List.of(partsOne, "would leave 1 of the 3 rows that the partitions it replaces (by DAY) have now"),
                 "PARTS_OVER", List.of(partsOne, "would leave 1 of the 3 rows that the partitions it replaces (by DAY) have"
                         + " now"));
@@ -489,9 +490,12 @@ abstract class HistorySnapshots {
                 files.put(of.getKey(), of.getValue().get(i));
                 String said = HistoryLoads.refused(of.getKey(), () -> p.load(null, delivery(files)));
                 assertTrue(said.contains("the snapshot of " + of.getKey() + " " + of.getValue().get(i + 1) + may + of.getKey()
-                        + ")"), said);
+                        + "\"])"), said);
             }
         }
+        // one with no row at all is told as one is where no share is said
+        assertTrue(HistoryLoads.refused("none", () -> p.load(null, "ALL_OF", none, "OVER", three, "PARTS", partsTwo,
+                "PARTS_OVER", partsTwo, "FEW", none)).contains(".csv' is empty: say that it may be (\"mayBeEmpty\": [\"ALL_OF\"])"));
         assertEquals(kept, p.everything());
         // incoming, inserted, updated, terminated: half of a table's rows, and more than half of one partition's
         assertEquals(List.of("ALL_OF,2,false,3,1,0,4", "FEW,2,false,0,0,0,6", "OVER,2,false,3,1,2,4",
@@ -515,9 +519,9 @@ abstract class HistorySnapshots {
         p.load("day", "PLAIN", "ID\n1\n", "ORDERED", "ID\n1\n");
         List<String> kept = p.everything();
         assertTrue(HistoryLoads.refused("plain", () -> p.load(null, "PLAIN", "ID\n", "ORDERED", "ID\n2\n")).contains(
-                "the snapshot of PLAIN is empty"));
+                ".csv' is empty: say that it may be (\"mayBeEmpty\": [\"PLAIN\"])"));
         assertTrue(HistoryLoads.refused("ordered", () -> p.load(null, "PLAIN", "ID\n2\n", "ORDERED", "ID\n")).contains(
-                "the snapshot of ORDERED is empty"));
+                ".csv' is empty: say that it may be (\"mayBeEmpty\": [\"ORDERED\"])"));
         assertEquals(kept, p.everything());
     }
 
@@ -605,7 +609,7 @@ abstract class HistorySnapshots {
         List<String> landed = p.everything();
         assertTrue(HistoryLoads.refused(dataset, () -> p.loadMaybeEmpty(null, delivery)).contains("the file for " + dataset
                 + " landed before, and its rows or how it is read have changed since: to land it again, give it an id of its"
-                + " own (--request)"));
+                + " own (\"request\")"));
         assertEquals(landed, p.everything());
     }
 
@@ -672,7 +676,7 @@ abstract class HistorySnapshots {
         String first = "ID,N\na,1\nb,1\n";
         p.load(null, "FIRST", first, "SECOND", first);
         List<String> landed = p.everything();
-        for (String second : List.of("ID,N\n", "ID,N\na,1\na,2\n", "ID,N\n,1\n", "ID,N\na,x\n", "N,ID\n1,a\n", "")) {
+        for (String second : List.of("ID,N\n", "ID,N\na,1\na,2\n", "ID,N\n,1\n", "ID,N\na,x\n", "N\n1\n", "")) {
             HistoryLoads.refused(second, () -> p.load(null, "FIRST", "ID,N\na,2\nc,1\n", "SECOND", second));
             assertEquals(landed, p.everything(), second);
         }

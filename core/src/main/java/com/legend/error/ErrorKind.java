@@ -163,23 +163,34 @@ public enum ErrorKind implements ErrorCode {
     FILE_HEADER_DIFFERS(Form.of(2, "the file '%1$s': its header is not the columns the model declares, in order: %2$s")),
     /** [the file, the column, what it holds]: lite's own. */
     FILE_NOT_AS_DECLARED(Form.of(3, "the file '%1$s' has no column %2$s that holds %3$s, which the model declares")),
+    /** [the file]: lite's own. */
+    FILE_NOT_WHOLE(Form.of(1, "the file '%1$s' is not a whole Parquet file")),
+    /** [the file]: lite's own, of a database whose reader finds no end of such a header. */
+    FILE_HEADER_BREAKS_OTHERWISE(Form.of(1, "the file '%1$s' has a line break in the name of a column, and its lines end in another"
+            + " kind of line break, which its database cannot read: write the names of its columns on one line")),
     /** [the file, the column]: lite's own. */
     FILE_COLUMN_TWICE(Form.of(2, "the file '%1$s' has two columns named %2$s")),
-    /** [the file]: lite's own. */
-    FILE_ROW_WIDTH_DIFFERS(Form.of(1, "the file '%1$s': one of its rows has more values than its header, or fewer")),
-    /** [the file]: lite's own. */
-    FILE_LINE_NOT_AN_OBJECT(Form.of(1, "the file '%1$s': one of its lines is not one JSON object, or has a name twice")),
-    /** [the file, the column]: lite's own. */
-    FILE_VALUE_MISSING(Form.of(2, "the file '%1$s': one of its lines has no value in its column %2$s, which must have one")),
-    /** [the file, the column]: lite's own. */
-    FILE_NUMBER_NOT_WHOLE(Form.of(2, "the file '%1$s': a value in its column %2$s is not a whole number the column holds")),
-    /** [the file, the column, the format]: lite's own. */
-    FILE_DATE_WRITTEN_OTHERWISE(Form.of(3, "the file '%1$s': a value in its column %2$s is not written as %3$s")),
-    /** [the file, the column, the characters]: lite's own. */
-    FILE_TEXT_TOO_LONG(Form.of(3, "the file '%1$s': a text in its column %2$s has more than %3$s characters")),
-    /** [the file, the column]: lite's own. */
-    FILE_DOCUMENT_NOT_KEPT(Form.of(2, "the file '%1$s': a value in its column %2$s is not JSON, or has a number of more"
-            + " digits than a double keeps")),
+    /** [the file]; of a row whose place is known, the forms of {@link #ofARow} too: lite's own, as of the six after it. */
+    FILE_ROW_WIDTH_DIFFERS(ofARow(1, "one of its rows has more values than its header, or fewer",
+            "it has more values than the header, or fewer")),
+    /** [the file]. */
+    FILE_LINE_NOT_AN_OBJECT(ofARow(1, "one of its lines is not one JSON object, or has a name twice",
+            "it is not one JSON object, or has a name twice")),
+    /** [the file, the column]. */
+    FILE_VALUE_MISSING(ofARow(2, "one of its lines has no value in its column %2$s, which must have one",
+            "it has no value in its column %2$s, which must have one")),
+    /** [the file, the column]. */
+    FILE_NUMBER_NOT_WHOLE(ofARow(2, "a value in its column %2$s is not a whole number the column holds",
+            "its column %2$s is not a whole number the column holds")),
+    /** [the file, the column, the format]. */
+    FILE_DATE_WRITTEN_OTHERWISE(ofARow(3, "a value in its column %2$s is not written as %3$s",
+            "its column %2$s is not written as %3$s")),
+    /** [the file, the column, the characters]. */
+    FILE_TEXT_TOO_LONG(ofARow(3, "a text in its column %2$s has more than %3$s characters",
+            "the text in its column %2$s has more than %3$s characters")),
+    /** [the file, the column]. */
+    FILE_DOCUMENT_NOT_KEPT(ofARow(2, "a value in its column %2$s is not JSON, or has a number of more digits than a double keeps",
+            "its column %2$s is not JSON, or has a number of more digits than a double keeps")),
     /** [the file, the key's columns]: lite's own. */
     FILE_KEY_TWICE(Form.of(2, "the file '%1$s': two of its rows have the same %2$s")),
     /** [the file, the key's columns]: lite's own. */
@@ -206,23 +217,45 @@ public enum ErrorKind implements ErrorCode {
             + " its own")),
     /** [the request's id]: lite's own. */
     REQUEST_LANDED_WITH_OTHER_ATTRIBUTES(Form.of(1, "the request %1$s has landed with other batch attributes, and a batch's"
-            + " record is never changed: a delivery that is new needs an id of its own (--request)")),
+            + " record is never changed: a delivery that is new needs an id of its own (%2$s)").by(Way.REQUEST, 0)),
     /** [the ingest, those its views read]: lite's own. */
     BARRIER_DOES_NOT_HOLD(Form.of(2, "the views of %1$s wait, and none is refreshed: their barrier does not hold over the"
-            + " last batches of %2$s (--ignore-barrier refreshes them all the same)")),
+            + " last batches of %2$s (%3$s refreshes them all the same)").by(Way.IGNORE_BARRIER, 0)),
+    /** [the file, the dataset]: lite's own. */
+    FILE_EMPTY(Form.of(2, "the file '%1$s' is empty: say that it may be (%3$s)").by(Way.MAY_BE_EMPTY, 1)),
+    /** [the file, the other, the dataset]: lite's own. */
+    FILE_GIVEN_TWICE(Form.of(3, "the files '%1$s' and '%2$s' of %3$s are the same file: give it once")),
+    /** [the file, the other, the key's columns]: lite's own. */
+    FILES_KEY_TWICE(Form.of(3, "the files '%1$s' and '%2$s' have rows with the same %3$s")),
+    /** [the dataset, the rows sent, the rows there are]: lite's own. */
+    FILES_ROWS_DIFFER(Form.of(3, "the files of %1$s have %3$s rows, and %2$s were sent")),
+    /** [the file, the columns]: lite's own. */
+    FILE_COLUMN_MISSING(Form.of(2, "the file '%1$s' has no column %2$s: say that it may be missing (%3$s)").by(
+            Way.MAY_BE_MISSING, 1)),
+    /** [the files, each in quotes, the columns]: lite's own. */
+    FILES_COLUMN_MISSING(Form.of(2, "the files %1$s have no column %2$s: say that it may be missing (%3$s)").by(
+            Way.MAY_BE_MISSING, 1)),
+    /** [the file, the columns]: lite's own. */
+    FILE_COLUMN_NEEDED(Form.of(2, "the file '%1$s' has no column %2$s, which the model says every row has")),
+    /** [the request's id]: lite's own. */
+    REQUEST_READ_OTHERWISE(Form.of(1, "the request %1$s has landed, and the model reads more of its files' columns now: to land"
+            + " them again, give them an id of their own (%2$s)").by(Way.REQUEST, 0)),
+    /** [the file, the dataset]: lite's own. */
+    FILE_LANDED_ALREADY(Form.of(2, "the file '%1$s' landed before, and %2$s only grows, so its rows would be there twice: to"
+            + " land it again, give it an id of its own (%3$s)").by(Way.REQUEST, 1)),
     /** [the dataset]: lite's own. */
-    SNAPSHOT_EMPTY(Form.of(1, "the snapshot of %1$s is empty: say that it may be (--may-be-empty %1$s)"),
+    SNAPSHOT_EMPTY(Form.of(1, "the snapshot of %1$s is empty: say that it may be (%2$s)").by(Way.MAY_BE_EMPTY, 0),
             Form.of(2, "the snapshot of %1$s is empty, and only its rows say its day (%2$s): a day with nothing in it lands"
                     + " where the delivery says the day (batchAttributesType)")),
     /** [the dataset, the share its ingest keeps, the rows it would leave, those it has], or, of a partitioned one, [the
      *  dataset, the share, its partitions' columns, the rows it would leave, those its partitions have]: lite's own. */
     SNAPSHOT_TOO_SMALL(Form.of(4, "the snapshot of %1$s would leave %3$s of the %4$s rows it has now, and its ingest keeps at"
-            + " least %2$s: say that it may (--may-be-empty %1$s)"),
+            + " least %2$s: say that it may (%5$s)").by(Way.MAY_BE_EMPTY, 0),
             Form.of(5, "the snapshot of %1$s would leave %4$s of the %5$s rows that the partitions it replaces (by %3$s)"
-                    + " have now, and its ingest keeps at least %2$s: say that it may (--may-be-empty %1$s)")),
+                    + " have now, and its ingest keeps at least %2$s: say that it may (%6$s)").by(Way.MAY_BE_EMPTY, 0)),
     /** [the dataset]: lite's own. */
     FILE_LANDED_BEFORE(Form.of(1, "the file for %1$s landed before, and its rows or how it is read have changed since: to land"
-            + " it again, give it an id of its own (--request)")),
+            + " it again, give it an id of its own (%2$s)").by(Way.REQUEST, 0)),
     /** [the access point, the name]: lite's own. */
     DEPLOYED_NAME_TAKEN(Form.of(2, "the access point %1$s is deployed as %2$s, and something of that name is there that"
             + " legend-lite did not deploy for it: it is left as it was")),
@@ -328,9 +361,11 @@ public enum ErrorKind implements ErrorCode {
      * One of a kind's sentences: chosen by the number of values (any, where {@code arity} is negative) and, where
      * {@code emptySlot} is not negative, by that value being empty; the first form of the kind that takes the values
      * says them. {@code template} is a format over the values, positional ({@code %1$s}, ...); {@code slots} how each is
-     * printed ({@link Slot#TEXT} past the last).
+     * printed ({@link Slot#TEXT} past the last). {@code way}: what goes on in spite of it, or null, which the template says
+     * past its values, of the value {@code of}, from 0.
      */
-    public record Form(int arity, int emptySlot, String template, java.util.List<Slot> slots, Shape shape) {
+    public record Form(int arity, int emptySlot, String template, java.util.List<Slot> slots, Shape shape,
+            @com.legend.base.Nullable Way way, int of) {
 
         /** How a form says its values. */
         public enum Shape {
@@ -345,7 +380,7 @@ public enum ErrorKind implements ErrorCode {
         }
 
         static Form of(int arity, String template, Slot... slots) {
-            return new Form(arity, -1, template, java.util.List.of(slots), Shape.TEMPLATE);
+            return new Form(arity, -1, template, java.util.List.of(slots), Shape.TEMPLATE, null, 0);
         }
 
         static Form any(String template, Slot... slots) {
@@ -353,12 +388,16 @@ public enum ErrorKind implements ErrorCode {
         }
 
         static Form whenEmpty(int slot, String template, Slot... slots) {
-            return new Form(-1, slot, template, java.util.List.of(slots), Shape.TEMPLATE);
+            return new Form(-1, slot, template, java.util.List.of(slots), Shape.TEMPLATE, null, 0);
         }
 
         static Form fileSize() {
             return new Form(4, -1, "Unable to read the CSV file '%1$s' Execution error at ??, \"File is too large, file"
-                    + " was %2$s Mb, limit is %3$s Mb\"", java.util.List.of(), Shape.FILE_SIZE);
+                    + " was %2$s Mb, limit is %3$s Mb\"", java.util.List.of(), Shape.FILE_SIZE, null, 0);
+        }
+
+        Form by(Way way, int of) {
+            return new Form(arity, emptySlot, template, slots, shape, way, of);
         }
 
         /** How value {@code i} is printed. */
@@ -367,7 +406,7 @@ public enum ErrorKind implements ErrorCode {
         }
 
         boolean takes(int size, java.util.function.IntPredicate empty) {
-            return (arity < 0 || arity == size) && size >= named()
+            return (arity < 0 || arity == size) && size + (way == null ? 0 : 1) >= named()
                     && (emptySlot < 0 || emptySlot < size && empty.test(emptySlot));
         }
 
@@ -384,7 +423,9 @@ public enum ErrorKind implements ErrorCode {
 
         String say(java.util.List<String> values) {
             return switch (shape) {
-                case TEMPLATE -> String.format(java.util.Locale.ROOT, template, values.toArray());
+                case TEMPLATE -> String.format(java.util.Locale.ROOT, template, (way == null ? values : java.util.stream.Stream
+                        .concat(values.stream(), java.util.stream.Stream.of(way.member(values.get(of)))).toList())
+                                .toArray());
                 case FILE_SIZE -> String.format(java.util.Locale.ROOT, template, values.get(0),
                         String.format(java.util.Locale.ROOT, "%.2f",
                                 Long.parseLong(values.get(2)) * 1.0 / (1024 * 1024L)), values.get(3));
@@ -418,6 +459,19 @@ public enum ErrorKind implements ErrorCode {
 
     /** A value the database computed and no plan holds, as every audience prints it (D1, register S389). */
     public static final String COMPUTED = "<computed>";
+
+    /** The forms of a refusal of one row of a file, of {@code facts} values, the file first: {@code some}, where its place is not
+     *  known; and {@code its} with the place after them. The place is the line of the file it begins on, the first 1; or, where a
+     *  line is not known, how many lines the file's header is, nothing where it has none, and then which row it is, the header
+     *  counted. */
+    private static Form[] ofARow(int facts, String some, String its) {
+        String file = "the file '%1$s'";
+        return new Form[] {Form.of(facts, file + ": " + some),
+                Form.of(facts + 1, file + ", line %" + (facts + 1) + "$s: " + its),
+                new Form(facts + 2, facts, file + ", row %" + (facts + 2) + "$s: " + its, java.util.List.of(), Form.Shape.TEMPLATE,
+                        null, 0),
+                Form.of(facts + 2, file + ", row %" + (facts + 2) + "$s, its header counted: " + its)};
+    }
 
     private final java.util.List<Form> forms;
 

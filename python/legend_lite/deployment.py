@@ -24,20 +24,24 @@ Given lite's server (server.py), a command is planned and run there instead, as 
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
+import re
 import warnings
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from . import compiler
-from ._runs import command_connection, run_command
+from ._planned import PlanText
+from ._runs import LoadRefused, command_connection, run_command
 from ._sessions import one_road, session
 from .server import LiteServer
 
 Rows = list[dict[str, Any]]
 Unjoined = list[tuple[str, str]]
+OneOrMore = str | os.PathLike[str] | Sequence[str | os.PathLike[str]]
 
 
 class NotRefreshed(RuntimeError):
@@ -55,22 +59,29 @@ def load(
     model: str,
     deployment: str,
     ingest: str,
-    files: Mapping[str, str | os.PathLike[str]] | None = None,
+    files: Mapping[str, OneOrMore] | None = None,
     *,
-    addresses: Mapping[str, str] | None = None,
+    addresses: Mapping[str, str | Sequence[str]] | None = None,
+    rows: Mapping[str, int] | None = None,
     request: str | None = None,
     may_be_empty: Iterable[str] = (),
+    may_be_missing: Iterable[str] = (),
     attributes: Mapping[str, Any] | None = None,
     opens: Callable[[], Any] | None = None,
     server: LiteServer | None = None,
 ) -> Rows:
-    """A delivery of ``ingest`` landed as its next batch: ``files``, each of its datasets' file by its path, or in its place
-    ``addresses``, by the address Snowflake reads one at itself, such as ``@LANDING/2026-12-22/fills.csv``. A row for each
+    """A delivery of ``ingest`` landed as its next batch, whole or not at all: ``files``, each of its datasets' file by its
+    path, or a list of them, or in their place ``addresses``, by the address Snowflake reads one at itself, such as
+    ``@LANDING/2026-12-22/fills.csv``. ``rows``: how many rows a dataset's files were sent with, all together; with any other
+    number the load is refused. A row for each
     dataset: the batch it is, whether it had landed already, how many rows came and how many were added, changed or ended.
 
     ``request`` is the delivery's id: one that has landed lands nothing again, and is refused with other files. It is made
     of the files' SHA-256 unless said, and must be said where one is named by its address. ``may_be_empty``: the datasets
-    whose snapshot may have no rows, or fewer than their ingest keeps. ``attributes``: what the batch says of itself,
+    whose file may have no rows, which is refused of any other, or whose snapshot may have fewer than their ingest keeps; a
+    model says it for good by its tag, ``lake::landing.keepAtLeast = 'PRICE 0%'``. A file is read by its columns' names: one
+    that its dataset has not is not read, and the row says so in ``not_read``; one that the file has not is refused, but of
+    ``may_be_missing``, which is then empty in each of its rows. ``attributes``: what the batch says of itself,
     ``{"businessDate": "2026-12-24"}`` say, a document of the class its ingest names (``batchAttributesType``), kept in its
     record; refused where it does not fit, and where the delivery has landed with another. ``opens`` opens a session, a
     connection of its own to the deployment's database as whoever loads, for the load and for each refresh that follows
@@ -79,15 +90,20 @@ def load(
 
     Tables in a catalog are reached by DuckDB, signed in to it with the id and the secret in the environment variables that
     the model names. Once a load has landed, a warning says of a table whose small files could not be compacted, and why."""
-    held = {dataset: Path(path) for dataset, path in (files or {}).items()}
-    said = [{"dataset": dataset, "name": path.name, **_measured(path)} for dataset, path in held.items()]
-    there = [{"dataset": dataset, "address": address} for dataset, address in (addresses or {}).items()]
+    held = [(dataset, Path(path)) for dataset, given in (files or {}).items() for path in _each(given)]
+    names = _names([path for _, path in held])
+    said = [{"dataset": dataset, "name": names[path], **_measured(path)} for dataset, path in held]
+    there = [{"dataset": dataset, "address": at} for dataset, given in (addresses or {}).items() for at in _each(given)]
     asked: dict[str, Any] = {"ingest": ingest, "files": [*said, *there], "mayBeEmpty": list(may_be_empty)}
+    if missing := list(may_be_missing):
+        asked["mayBeMissing"] = missing
+    if rows:
+        asked["rows"] = dict(rows)
     if request is not None:
         asked["request"] = request
     if attributes is not None:
         asked["attributes"] = dict(attributes)
-    by_digest = {file["digest"]: held[file["dataset"]] for file in said}
+    by_digest = {file["digest"]: path for file, (_, path) in zip(said, held, strict=True)}
     return _run(model, deployment, {"load": asked}, by_digest, opens, server)
 
 
@@ -203,16 +219,88 @@ def _landed(
     opens: Callable[[], Any] | None,
 ) -> tuple[Rows, dict[str, Any], Unjoined]:
     """One command planned and run on a session of its own: its rows, what follows it, and each table whose small files are
-    not joined, though it has landed, and why."""
+    not joined, though it has landed, and why. A load refused for what its files hold is run again, read by its rows, and
+    the refusal then says which row it is of."""
     plan, following = compiler.command_plan(model, deployment, command)
-    connection = command_connection(plan)
-    with session(connection, opens) as database:
-        rows, unjoined = run_command(plan, database, files, compiler.file_lines(connection["databaseType"]))
+    try:
+        rows, unjoined = _run_plan(plan, files, opens)
+    except Exception as refused:
+        by_row = following.get("byRow", ())
+        # what the database says of a file in its own words may be of a row too
+        of_a_file = isinstance(refused, LoadRefused) and str(refused).startswith("the file '")
+        if not by_row or not of_a_file and _raised(refused) not in by_row:
+            raise
+        again, _ = compiler.command_plan(model, deployment, {"load": {**command["load"], "byRow": True}})
+        try:
+            rows, unjoined = _run_plan(again, files, opens)
+        except Exception as told:
+            if _raised(told) in by_row:
+                raise told from told.__cause__
+            raise refused from refused.__cause__
     return rows, following, unjoined
 
 
+def _raised(refused: Exception) -> str | None:
+    return getattr(refused.__cause__, "raise_kind", None)
+
+
+def _run_plan(plan: PlanText, files: Mapping[str, Path], opens: Callable[[], Any] | None) -> tuple[Rows, Unjoined]:
+    connection = command_connection(plan)
+    with session(connection, opens) as database:
+        return run_command(plan, database, files, compiler.file_lines(connection["databaseType"]))
+
+
+def _each(given: OneOrMore) -> Sequence[str | os.PathLike[str]]:
+    """``given``, one path or address, or several."""
+    return [given] if isinstance(given, str | os.PathLike) else given
+
+
+def _names(paths: list[Path]) -> dict[Path, str]:
+    """What each of ``paths`` is told by: its own name, or, where another of them has that name, as much of its path as tells
+    the two apart. No more of it leaves this program."""
+
+    def last(path: Path, parts: int) -> str:
+        return "/".join(path.parts[-parts:])
+
+    def told(path: Path) -> str:
+        for parts in range(1, len(path.parts) + 1):
+            its = last(path, parts)
+            if path.parts[-parts] in ("..", path.anchor):
+                break
+            if all(last(other, parts) != its for other in paths if other != path):
+                return its
+        # a folder that is no name tells nothing: the load then tells them by their places
+        return path.name
+
+    return {path: told(path) for path in paths}
+
+
 def _measured(path: Path) -> dict[str, Any]:
-    """A file's size and SHA-256, which its plan names it by."""
+    """A file's size and SHA-256, which its plan names it by, and its first line, by which a CSV one is read."""
     with path.open("rb") as given:
+        top = given.read(_FIRST_LINE)
+        given.seek(0)
         digest = hashlib.file_digest(given, "sha256").hexdigest()
-        return {"size": given.tell(), "digest": digest}
+        measured: dict[str, Any] = {"size": given.tell(), "digest": digest}
+    line = top[: _line_end(top)]
+    if len(line) < _FIRST_LINE:
+        with contextlib.suppress(UnicodeDecodeError):
+            measured["firstLine"] = line.decode("utf-8")
+    return measured
+
+
+def _line_end(top: bytes) -> int:
+    """Where the first line ends that leaves no quote open, of either kind; or the last one, where each leaves one. Whoever
+    knows the file's format ends its header."""
+    last, ones, twos = -1, 0, 0
+    for end in (found.start() for found in re.finditer(b"[\r\n]", top)):
+        ones += top.count(b"'", last + 1, end)
+        twos += top.count(b'"', last + 1, end)
+        if ones % 2 == 0 and twos % 2 == 0:
+            return end
+        last = end
+    return len(top) if last < 0 else last
+
+
+# how much of a file its first line is looked for in
+_FIRST_LINE = 1 << 16

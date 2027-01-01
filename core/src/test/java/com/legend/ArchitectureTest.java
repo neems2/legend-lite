@@ -1195,8 +1195,10 @@ final class ArchitectureTest {
                     + "java.lang.String)", "com.legend.Compiler",
             // the same road's data product access points, each served on the runtime or refused by name (2026-12-22, step
             // 1 of docs/designs/2026-12-22-lakehouse-end-to-end.md)
+            // 2026-12-30 (docs/designs/2026-12-29-teams-use-each-others-models.md, step 1): and whether the rows are of a class
+            // with dates, whose date is asked of the tables where a database keeps nobody from them
             "planner.DataProducts#served(com.legend.compiler.element.ModelContext, "
-                    + "com.legend.compiler.spec.typed.TypedAccessPointRead, java.lang.String)", "com.legend.Compiler",
+                    + "com.legend.compiler.spec.typed.TypedAccessPointRead, boolean, java.lang.String)", "com.legend.Compiler",
             // where a query runs, a deployment or a runtime, as the road's refusals name it (2026-12-22, step 1 of the same
             // page)
             "planner.DeploymentPlanner#place(com.legend.compiler.element.ModelContext, java.lang.String)",
@@ -1224,19 +1226,35 @@ final class ArchitectureTest {
             // 2026-12-25: and by the reader of deployment/plan's request, for a caller that runs the plan itself
             // 2026-12-25 (docs/designs/2026-12-24-materialized-views-and-availability.md, step 4): and what its batch says of
             // itself, which a refresh takes too, and which the answer's refreshes carry
-            "planner.DeploymentCommand$Load#<init>(java.lang.String, java.util.Map, java.util.Set, java.lang.String, "
-                    + "com.legend.json.Json$Obj)",
-            "com.legend.server.CommandRequest com.legend.server.LoadCommand",
+            // 2026-12-30 (docs/designs/2026-12-29-getting-data-in.md, steps 2 to 4): and how many rows a dataset's files were
+            // sent with, the columns a file may lack, and, from the request's reader alone, whether its files are read by row
+            "planner.DeploymentCommand$Load#<init>(java.lang.String, java.util.Map, java.util.Map, java.util.Set, "
+                    + "java.util.Set, java.lang.String, com.legend.json.Json$Obj)", "com.legend.server.LoadCommand",
+            "planner.DeploymentCommand$Load#<init>(java.lang.String, java.util.Map, java.util.Map, java.util.Set, "
+                    + "java.util.Set, java.lang.String, com.legend.json.Json$Obj, boolean)",
+            "com.legend.server.CommandRequest",
+            // 2026-12-30, step 4 of the same page: what a refused load is read again by its rows for, asked by the server
+            // program's runner of one and by deployment/plan; and that load, which the first makes
+            "planner.DeploymentCommand#toldByRow(com.legend.compiler.element.ModelContext, java.lang.String, "
+                    + "com.legend.planner.DeploymentCommand)",
+            "com.legend.server.CommandRun com.legend.server.LiteV1Planning",
+            "planner.DeploymentCommand$Load#readByRow()", "com.legend.server.CommandRun",
             // 2026-12-25, step 5 of the same page: a load's file as data, one the run is handed, by the same two readers
-            "planner.DeploymentCommand$DatasetFile$Handed#<init>(com.legend.executionplan.DataRef)",
+            // 2026-12-30 (docs/designs/2026-12-29-getting-data-in.md, step 3): and its first line, which names its columns
+            "planner.DeploymentCommand$DatasetFile$Handed#<init>(com.legend.executionplan.DataRef, java.lang.String)",
             "com.legend.server.CommandRequest com.legend.server.LoadCommand",
             // 2026-12-25, the same step: or one its database reads where it is, by its address, by the same two readers
             // 2026-12-26, step 8 of the same page: and whether its caller sent it there for this load alone
+            // 2026-12-30: and its first line, where the reader of deployment/plan's request is given it
             "planner.DeploymentCommand$DatasetFile$Located#of(java.lang.String, java.lang.String, boolean)",
-            "com.legend.server.CommandRequest com.legend.server.LoadCommand",
+            "com.legend.server.LoadCommand",
+            "planner.DeploymentCommand$DatasetFile$Located#of(java.lang.String, java.lang.String, boolean, "
+                    + "java.lang.String)", "com.legend.server.CommandRequest",
             // 2026-12-26 (docs/designs/2026-12-26-query-from-anywhere.md, step 2): or one that a page sends as a statement's
             // text, by the reader of deployment/plan's request alone
-            "planner.DeploymentCommand$DatasetFile$AsText#<init>(com.legend.executionplan.DataRef, java.lang.String)",
+            // 2026-12-30: and its first line
+            "planner.DeploymentCommand$DatasetFile$AsText#<init>(com.legend.executionplan.DataRef, java.lang.String, "
+                    + "java.lang.String)",
             "com.legend.server.CommandRequest",
             // 2026-12-24, the same step: a deploy as data, made by the server program's reader of its command line
             // 2026-12-25: and by the reader of deployment/plan's request, as a load

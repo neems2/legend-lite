@@ -300,6 +300,13 @@ public interface ModelContext extends StoreLookups {
      *  data products are read as the tables behind them. */
     boolean isOnHistoryOf(String deployment);
 
+    /** This context, where {@code accessPoint}, by its path, is being worked out as it is deployed. A view, as {@link
+     *  #onHistoryOf}: what is planned in it finds the whole way there, however it goes. */
+    ModelContext workingOut(String accessPoint);
+
+    /** The access points being worked out here, each for the one before it. */
+    java.util.List<String> workingOut();
+
     /** Whether {@code fqn} names a MODEL-store connection (Json/Xml/
      *  ModelChain) — defined, but carrying no database type, so dialect
      *  selection skips rather than refuses it. No default: a context that

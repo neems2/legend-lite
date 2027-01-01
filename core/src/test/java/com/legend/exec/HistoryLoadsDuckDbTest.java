@@ -21,6 +21,11 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
     private int databases;
 
     @Override
+    boolean readsAnyHeader() {
+        return false;
+    }
+
+    @Override
     DatabaseType type() {
         return DatabaseType.DuckDB;
     }
@@ -144,12 +149,12 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
             } else {
                 String said = String.valueOf(assertThrows(DataError.class, () -> jsonReadersOwn(file.getKey()), file.getKey())
                         .getMessage());
-                assertTrue(said.startsWith("the file 'T-") && said.contains(": one of its lines is not one JSON object"), said);
+                assertTrue(said.startsWith("the file 'T-") && withoutItsRow(said).contains(": one of its lines is not one JSON object"), said);
             }
         }
         for (String file : JSON_NAMES_TWICE) {
             String said = String.valueOf(assertThrows(DataError.class, () -> jsonReadersOwn(file), file).getMessage());
-            assertTrue(said.startsWith("the file 'T-") && said.contains(": one of its lines is not one JSON object, or has a"
+            assertTrue(said.startsWith("the file 'T-") && withoutItsRow(said).contains(": one of its lines is not one JSON object, or has a"
                     + " name twice"), said);
         }
         assertEquals(List.of("a,1"), jsonReadersOwn(JSON_NAME_TWICE_WITHIN));
@@ -165,6 +170,72 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
             assertEquals(List.of(file.getValue()), jsonDecimals(file.getKey()), file.getKey());
         }
         assertEquals(1, jsonReadersOwn(JSON_NOTHING_IN_A_TEXT).size());
+    }
+
+    /** Its reader of CSV passes by an empty line without a word: the line of a row of such a file is not known, so its row is
+     *  told, and called that. */
+    @Test
+    void aRowOfAFileWithAnEmptyLineIsToldByItsRow() throws Exception {
+        for (String headed : List.of("CSV(parseHeader=true)", "CSV")) {
+            Project p = new Project(database(), "t::One", "Delta<" + headed + "> writeMode=AppendOnly", "[ T( ID: Varchar(3)[1], N:"
+                    + " BigInt ); ]", "");
+            String said = refused("after an empty line", () -> p.load(null, "T", (headed.equals("CSV") ? "" : "ID,N\n")
+                    + "a,1\n\nb,x\n"));
+            assertTrue(said.contains(headed.equals("CSV") ? ".csv', row 2: its column N" : ".csv', row 3, its header counted: its"
+                    + " column N"), said);
+        }
+    }
+
+    /** A row that its reader cannot read is told by its line after empty lines too, whichever way lines end. */
+    @Test
+    void aRowOfAnotherWidthAfterEmptyLinesIsToldByItsLine() throws Exception {
+        Project p = new Project(database(), "t::One", "[ T( ID: BigInt[1], N: BigInt ); ]");
+        for (String end : List.of("\n", "\r\n", "\r")) {
+            for (int empty = 0; empty < 4; empty++) {
+                String file = "ID,N\n1,1\n" + "\n".repeat(empty) + "3\n4,4\n";
+                int line = 3 + empty;
+                String said = refused("a short row", () -> p.load(null, "T", file.replace("\n", end)));
+                assertTrue(said.contains(".csv', line " + line + ": it has more values than the header"), end.length() + ", " + said);
+            }
+        }
+        String said = refused("no number", () -> p.load(null, "T", "ID,N\r1,1\r2,x\r"));
+        assertTrue(said.contains(".csv', line 3: its column N"), said);
+        // a line break inside a value ends a line where it is a line feed, and not where it is a carriage return alone
+        Project texts = new Project(database(), "t::One", "[ T( ID: BigInt[1], NAME: String, N: BigInt ); ]");
+        for (String within : List.of("\n", "\r", "\r\n")) {
+            for (String end : List.of("\n", "\r\n", "\r")) {
+                String top = "ID,NAME,N\n1,\"p|q \"\"r\"\"\",1\n".replace("\n", end).replace("|", within);
+                String at = ".csv', line " + (within.contains("\n") ? 4 : 3) + ": ";
+                String width = refused("a short row", () -> texts.load(null, "T", top + "3" + end));
+                assertTrue(width.contains(at + "it has more values than the header"), width);
+                String wrong = refused("no number", () -> texts.load(null, "T", top + "3,x,y" + end));
+                assertTrue(wrong.contains(at + "its column N"), wrong);
+            }
+        }
+    }
+
+    /** Its reader finds no rows, without an error, in a file whose header has a line break of another kind than its lines end in:
+     *  lite's reading of the header refuses it, where a file may be empty too. */
+    @Test
+    void aHeaderWhoseLineBreakIsOfAnotherKindIsRefused() throws Exception {
+        Project p = new Project(database(), "t::One", "Snapshot<" + HEADED + "> writeMode=BatchMilestoned", "[ T( ID: BigInt[1], N: BigInt )"
+                + " pk=[ ID ]; ]", "");
+        p.load(null, "T", "ID,N\n1,1\n");
+        List<String> kinds = List.of("\n", "\r\n", "\r");
+        for (String end : kinds) {
+            for (String within : kinds) {
+                String file = "ID,N,\"a|b\"\n1,2,\"x\"\n".replace("\n", end).replace("|", within);
+                if (end.equals(within)) {
+                    p.load("breaks " + kinds.indexOf(end), "T", file);
+                    assertEquals(List.of("1,2"), p.rows("SELECT id, n FROM t WHERE lake_out_id = 999999999"));
+                    p.load("again " + kinds.indexOf(end), "T", "ID,N\n1,1\n");
+                    continue;
+                }
+                String said = refused(file, () -> p.loadMaybeEmpty(null, "T", file));
+                assertTrue(said.contains(".csv' has a line break in the name of a column, and its lines end in another kind"), said);
+            }
+        }
+        assertEquals(List.of("1,1"), p.rows("SELECT id, n FROM t WHERE lake_out_id = 999999999"));
     }
 
     /** Its reader of Parquet files takes two columns whose names differ only in their case for one name, and gives the
@@ -187,8 +258,7 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
         said = refused("a name twice", () -> aColumnsNameTwice(database(), 1, "Parquet", "twice-nested"));
         assertTrue(said.contains("the file 'twice-nested.parquet' has two columns named N"), said);
         said = refused("a name its reader gives", this::aColumnNamedAsAReaderNamesAnother);
-        assertTrue(said.contains("the file 'renamed.parquet' has no column n_1 that holds a whole number, which the model"
-                + " declares"), said);
+        assertTrue(said.contains("the file 'renamed.parquet' has no column n_1: say that it may be missing"), said);
     }
 
     @Nested
@@ -196,6 +266,14 @@ class HistoryLoadsDuckDbTest extends HistoryLoads {
     class BusinessDates extends HistoryBusinessDates {
         BusinessDates() {
             super(HistoryLoadsDuckDbTest.this);
+        }
+    }
+
+    @Nested
+    @Tag("made-up")
+    class MadeUp extends HistoryMadeUp {
+        MadeUp() {
+            super(HistoryLoadsDuckDbTest.this, 40);
         }
     }
 

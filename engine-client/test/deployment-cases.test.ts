@@ -141,7 +141,7 @@ describe("a deployment's commands on the page's own DuckDB", () => {
 describe("the histories a page's own DuckDB keeps", () => {
   const FILE = (name: string, path: string): string =>
     `RelationalDatabaseConnection feed::${name} { store: feed::DB; type: DuckDB; specification: DuckDB { path: '${path}'; }; auth: Test; }\n`;
-  const TWIN = `${MODEL}\n###Lakehouse\nDeployment feed::Twin { deploys: [ feed::Trades, feed::Views ]; history: feed::Elsewhere; }\nDeployment feed::Again { deploys: [ feed::Trades ]; history: feed::Same; }\n###Connection\n${FILE('Elsewhere', 'elsewhere.duckdb')}${FILE('Same', './history.duckdb')}`;
+  const TWIN = `${MODEL}\n###Lakehouse\nDeployment feed::Twin { deploys: [ feed::Trades, feed::Views, feed::desk ]; history: feed::Elsewhere; }\nDeployment feed::Again { deploys: [ feed::Trades ]; history: feed::Same; }\n###Connection\n${FILE('Elsewhere', 'elsewhere.duckdb')}${FILE('Same', './history.duckdb')}`;
   const trade = (id: string): ReturnType<typeof trades> => trades(`ID,SYMBOL,QTY,PX,AT\n${id},AAPL,10,190.25,\n`);
 
   it('with what a batch says of itself, which a query on the deployment reads', async () => {
@@ -186,14 +186,20 @@ describe("the histories a page's own DuckDB keeps", () => {
     assert.deepEqual(await read('feed::Deployed', '|#I{feed::Views.BY_SYMBOL}#'), [], 'deployed, and nothing has landed in it');
     // the other is not deployed yet, and neither a view, an access point nor the record of its batches answers DuckDB's words
     for (const [on, query, table] of [['feed::Twin', '|#I{feed::Trades.TRADE}#', 'feed::Trades.TRADE'], ['feed::Twin', '|#I{feed::Views.BY_SYMBOL}#', 'feed::Views.BY_SYMBOL'],
-      ['feed::Twin', "|#P{feed::desk.trades}#", 'feed::Trades.TRADE'], ['feed::Twin', '|#I{feed::Trades.TRADE|metadata}#', 'feed::Twin']] as const) {
+      ['feed::Twin', '|#I{feed::Trades.TRADE|metadata}#', 'feed::Twin']] as const) {
       await assert.rejects(read(on, query), (e: Error) => {
         assert.equal(e.message, `${table} has no table yet: deploy ${on} first. This history is in this tab's memory: it is gone when the tab is closed or reloaded.`);
         return true;
       });
     }
+    await assert.rejects(read('feed::Twin', '|#P{feed::desk.trades}#'), (e: Error) => {
+      assert.match(e.message, /^feed::desk\.trades \(feed__desk\.trades\) is not there as this model has it: deploy feed::Twin first\. The database says: /);
+      assert.ok(e.message.endsWith("This history is in this tab's memory: it is gone when the tab is closed or reloaded."), e.message);
+      return true;
+    });
     await twin.deploymentRun(TWIN, 'feed::Twin', DEPLOY);
     await twin.deploymentRun(TWIN, 'feed::Twin', trade('b'));
+    assert.deepEqual(await read('feed::Twin', '|#P{feed::desk.trades}#->select(~[ID])'), [['b']]);
     assert.deepEqual(await read('feed::Twin', '|#I{feed::Trades.TRADE}#->select(~[ID])'), [['b']]);
     assert.deepEqual(await read('feed::Deployed', '|#I{feed::Trades.TRADE}#->select(~[ID])'), [['a']]);
     assert.deepEqual(await rows(tab, "SELECT table_name FROM information_schema.tables WHERE table_schema = 'main' AND table_catalog = current_database()"), []);

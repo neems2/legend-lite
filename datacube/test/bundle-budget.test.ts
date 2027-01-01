@@ -662,8 +662,12 @@ function startup(bundle = join(DEMO, 'bundle.js'), outputs: ReadonlyMap<string, 
  *  kinds more). Measured 456,081 on Linux x86-64; the rest is room for Linux arm64's 13 more.
  *  456,100 -> 456,800 (2026-12-29, docs/designs/2026-12-28-who-makes-and-who-loads.md, points 3 to 5 and what a deploy does
  *  to a table that holds rows, on the same standing word): the raise table says why a deploy refuses to change what is
- *  there, and what to do (ten kinds more). Measured 456,712 on Linux x86-64; the rest is room for Linux arm64's 13 more. */
-const BUDGET = 456_800;
+ *  there, and what to do (ten kinds more). Measured 456,712 on Linux x86-64; the rest is room for Linux arm64's 13 more.
+ *  456,800 -> 457,700 (2026-12-30, docs/designs/2026-12-29-getting-data-in.md, steps 2 to 4, on the same standing word): the
+ *  raise table says why a delivery of several files is refused, and which line of which file a refusal is of (nine kinds
+ *  more, and three forms more of each of seven). Measured 457,616 on Linux x86-64; the rest is room for Linux arm64's 13
+ *  more. */
+const BUDGET = 457_700;
 
 /** THE TRADING DESK's offer (demo/market-sim/local-host.ts, with deephaven/market/desk.ts and model.ts), a chunk of its
  *  own that the grid page fetches beside DuckDB's start (demo/boot.ts), outside BUDGET, which walks the page's static

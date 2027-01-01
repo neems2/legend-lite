@@ -67,13 +67,13 @@ public final class Boundary {
         MODELS.release(handle);
     }
 
-    /** {@code query/plan} over a model held ({@code {query, runtime}}; §7a: a held model is the binding's cache): what
+    /** {@code query/plan} over a model held ({@code {query, runtime?}}; §7a: a held model is the binding's cache): what
      *  {@link #queryPlan} answers, the model compiled no more. */
     public static String queryPlanHeld(int handle, String request) {
         com.legend.server.LiteV1Api.Request in = com.legend.server.LiteV1Api.read(request, "a query/plan request",
-                java.util.Set.of(), "query", "runtime");
+                java.util.Set.of("runtime"), "query");
         com.legend.protocol.spec.LambdaFunction query = com.legend.server.LiteV1Api.lambda(in, "query");
-        String runtime = com.legend.server.LiteV1Api.text(in, "runtime");
+        String runtime = in.has("runtime") ? com.legend.server.LiteV1Api.text(in, "runtime") : null;
         return MODELS.with(handle, ctx -> com.legend.server.LiteV1Planning.queryPlan(ctx, query, runtime,
                 com.legend.TypedQuery::executionPlan));
     }
@@ -133,7 +133,7 @@ public final class Boundary {
         return operate("query/type", request);
     }
 
-    /** {@code query/plan {model, query, runtime}}: {@code {plan}}, lite's execution plan (PlanJson), which is data. */
+    /** {@code query/plan {model, query, runtime?}}: {@code {plan}}, lite's execution plan (PlanJson), which is data. */
     public static String queryPlan(String request) {
         return operate("query/plan", request);
     }

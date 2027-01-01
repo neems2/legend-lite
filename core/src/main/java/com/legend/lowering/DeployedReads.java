@@ -32,8 +32,13 @@ final class DeployedReads {
                     return found.expr();
                 }
             }
-            throw new IllegalStateException("a value of " + read.accessPoint() + " reads the column " + name
-                    + ", which no row around it has");
+            if (outer.isEmpty()) {
+                throw new IllegalStateException("a value of " + read.accessPoint() + " reads the column " + name
+                        + ", which no row around it has");
+            }
+            // a row around it may hold the column where its select cannot write it in place (a group's, a window's):
+            // the boundary that made the row isolates its select and asks again, and refuses by name where none has it
+            throw new Resolvers.UnfoldableRef(name == null ? "<whole variable>" : name, true);
         };
         List<SqlSource.Deployed.Argument> arguments = new ArrayList<>();
         for (int i = 0; i < read.values().size(); i++) {

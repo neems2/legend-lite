@@ -418,6 +418,9 @@ class Database:
     # how a load's file reaches this database (PlanJson's deliveries): it reads the file by its path, or is sent its bytes,
     # or reads it where it is
     deliveries: ClassVar[tuple[str, ...]] = ("reads",)
+    # how many files of at most `small` bytes it is sent at a time
+    at_once: ClassVar[int] = 1
+    small: ClassVar[int] = 0
 
     # whether its driver is handed each value of a statement once, by its number, and not one for every ``?``
     numbered: ClassVar[bool] = False
@@ -618,6 +621,10 @@ class Postgres(Database):
                 copy.write(part)
 
 
+# what Snowflake puts before the words of a statement that failed in a script, or in one that a script runs
+_CALLED = re.compile(r"^(?:Uncaught exception of type 'STATEMENT_ERROR' on line \d+ at position \d+ : )+")
+
+
 class SnowflakeRefused(RuntimeError):
     """What Snowflake refuses a statement with, in its own words, and its number of it; the connector's error is its cause."""
 
@@ -635,7 +642,9 @@ class Snowflake(Database):
     __slots__ = ("_cut",)
 
     deliveries: ClassVar[tuple[str, ...]] = ("copies", "located")
-    _AT_ONCE = 8
+    at_once = 8
+    # a file of so many bytes is not cut (CsvParts)
+    small = 16_000_000
 
     def __init__(
         self, connection: Any, cut: Callable[[Mapping[str, Any], str], tuple[int, list[tuple[int, int, int]]]]
@@ -672,13 +681,13 @@ class Snowflake(Database):
         try:
             cursor.execute(sql, *([params] if params else []))
         except Error as refused:
-            raise SnowflakeRefused(refused.raw_msg, refused.errno) from refused
+            raise SnowflakeRefused(_CALLED.sub("", refused.raw_msg or ""), refused.errno) from refused
         return cursor
 
     def copy_in(self, statement: Any, ref: Mapping[str, Any], path: str) -> None:
         """The file sent to the stage that ``statement`` is, a CSV file compressed as the plan says the stage holds one, any
-        other as it is. Each part is named by the file and by the line it comes after, which Snowflake says of a refused
-        line."""
+        other as it is. Each part is named by the file and by the line it comes after, from which its load tells the line of
+        one it refuses."""
         stage = require(statement, "the database")
         _framed("a file sent")
         if not hasattr(self._con.cursor(), "upload_stream"):
@@ -692,7 +701,7 @@ class Snowflake(Database):
                 self._con.cursor().upload_stream(whole, f"{stage}/{name}")
             return
         top, parts = self._cut(ref["format"], path)
-        with ThreadPoolExecutor(self._AT_ONCE) as threads:
+        with ThreadPoolExecutor(self.at_once) as threads:
             sent = []
             for start, stop, after in parts:
                 to = f"{stage}/{name}-after-line-{after}" if after else f"{stage}/{name}"

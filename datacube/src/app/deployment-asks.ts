@@ -28,7 +28,9 @@ export function deploymentAsks(model: string, deployment: string, elements: read
       try {
         const answer = await runs.deploymentRun(model, deployment, await given(command, document));
         landed();
-        return { lines: commandSaid(answer) };
+        // lite's server says no columns of an answer that has no rows: what was asked for says whose it is
+        const made = 'deploy' in command && answer.rows.length === 0 ? [{ text: 'Its tables are made.' }] : [];
+        return { lines: [...made, ...commandSaid(answer)] };
       } catch (e) {
         if ((e as { readonly kind?: string }).kind === 'OUTCOME_UNKNOWN') {
           landed();
@@ -56,9 +58,13 @@ async function given(command: AskedCommand, document: DeploymentAsks['document']
 function allTheSame(command: AskedCommand, e: unknown): SaidLine['anyway'] {
   if ('deploy' in command) return undefined;
   const { kind, operands = [] } = e as { readonly kind?: string; readonly operands?: readonly { readonly string?: string }[] };
-  const [of] = operands;
+  if ((kind === 'FILE_COLUMN_MISSING' || kind === 'FILES_COLUMN_MISSING') && 'load' in command && operands[1]?.string !== undefined) {
+    const mayBeMissing = [...command.load.mayBeMissing ?? [], ...operands[1].string.split(', ')];
+    return { label: 'Load it anyway', command: { ...command, load: { ...command.load, mayBeMissing } } };
+  }
   // an empty file whose rows alone say its day says nothing of any, whatever its load says
-  if ((kind === 'SNAPSHOT_EMPTY' && operands.length === 1 || kind === 'SNAPSHOT_TOO_SMALL') && of?.string !== undefined) {
+  const of = kind === 'FILE_EMPTY' ? operands[1] : kind === 'SNAPSHOT_EMPTY' && operands.length === 1 || kind === 'SNAPSHOT_TOO_SMALL' ? operands[0] : undefined;
+  if (of?.string !== undefined) {
     const tables = (was: readonly string[] = []): { readonly mayBeEmpty: readonly string[] } => ({ mayBeEmpty: [...was, of.string!] });
     if ('load' in command) return { label: 'Load it anyway', command: { ...command, load: { ...command.load, ...tables(command.load.mayBeEmpty) } } };
     const { barrier, ...refresh } = command.refresh;
@@ -73,7 +79,7 @@ const ignored = (command: Extract<AskedCommand, { readonly refresh: unknown }>):
 /** Why `e` refused: without how a command line says to go on, where the window's own button does. */
 function words(e: unknown, anyway: SaidLine['anyway']): string {
   const said = e instanceof Error ? e.message : String(e);
-  return anyway ? said.replace(/(: say that it may( be)?)? \(--[^)]*\)$/, '') : said;
+  return anyway ? said.replace(/(: say that it may( be( missing)?)?)? \("[^)]*\)$/, '') : said;
 }
 
 /** What a command and all that followed it did, a line each. */
@@ -101,7 +107,6 @@ function waiting({ name, command, answer: { columns, rows } }: Extract<Answer['n
 
 function rowsSaid({ columns, rows }: Rows): SaidLine[] {
   const deployed = columns.some((c) => c.name === 'access_point');
-  if (deployed && rows.length === 0) return [{ text: 'Its tables are made.' }];
   return rows.map((row) => {
     const of = Object.fromEntries(columns.map((c, i) => [c.name, row[i]]));
     if (deployed) {
@@ -110,6 +115,6 @@ function rowsSaid({ columns, rows }: Rows): SaidLine[] {
     }
     if (of['already_landed'] === true) return { text: `${of['dataset']} ${'read' in of ? 'was up to date' : 'had landed already'}, as batch ${of['batch']}: nothing changed.` };
     const counts = `${of['incoming']} read, ${of['inserted']} added, ${of['updated']} changed, ${of['terminated']} ended`;
-    return { text: `${of['dataset']}: batch ${of['batch']} landed. Rows: ${counts}.` };
+    return { text: `${of['dataset']}: batch ${of['batch']} landed. Rows: ${counts}.${of['not_read'] ? ` Not read: ${of['not_read']}.` : ''}${of['no_deletes'] ? ` No row is deleted: ${of['no_deletes']}.` : ''}` };
   });
 }

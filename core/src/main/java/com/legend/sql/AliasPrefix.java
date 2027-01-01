@@ -35,6 +35,11 @@ public final class AliasPrefix extends SqlRewriter {
         return new AliasPrefix(name).rewriteRoot(q);
     }
 
+    /** {@code e}, a value read among those sources, alike. */
+    public static SqlExpr renamed(SqlExpr e, UnaryOperator<String> name) {
+        return new AliasPrefix(name).rewriteExpr(e);
+    }
+
     private String p(String alias) {
         return name.apply(alias);
     }

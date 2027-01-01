@@ -91,11 +91,21 @@ public interface Statements {
 
     /** A file's load statement whose database, on another machine, reads the file's bytes from this session
      *  ({@code ExecutionPlan.LoadStep.Delivery.Copies}): {@code statement} sent once, then {@code file}'s {@code bytes}
-     *  to their end. Refused by name where the database has no such reader. */
-    default void copies(PlannedSql statement, com.legend.executionplan.DataRef file, java.io.InputStream bytes)
+     *  to their end. Refused by name where the database has no such reader. A small one may be on its way yet. */
+    default Underway copies(PlannedSql statement, com.legend.executionplan.DataRef file, java.io.InputStream bytes)
             throws IOException {
         throw new com.legend.error.NotImplementedException("a file's bytes sent to a session whose database reads none"
                 + " from it");
+    }
+
+    /** A file on its way. */
+    interface Underway {
+
+        /** It is there, or what kept it from there is thrown. */
+        void ended() throws IOException;
+
+        /** It is wanted no more. */
+        void dropped();
     }
 
     @FunctionalInterface
@@ -231,9 +241,9 @@ public interface Statements {
         }
 
         @Override
-        public void copies(PlannedSql statement, com.legend.executionplan.DataRef file, java.io.InputStream bytes)
+        public Underway copies(PlannedSql statement, com.legend.executionplan.DataRef file, java.io.InputStream bytes)
                 throws IOException {
-            inner.copies(statement, file, bytes);
+            return inner.copies(statement, file, bytes);
         }
 
         @Override

@@ -71,6 +71,8 @@ public final class PureModelContext implements ModelContext {
     /** A door's connection data, every connection of this view carries it ({@link #withConnectionData}); null on
      *  ordinary contexts, each connection carrying its own. */
     private final com.legend.model.@com.legend.base.Nullable ConnectionData connectionData;
+    /** {@link #workingOut()}; none on any other context. */
+    private final java.util.List<String> workingOut;
     /** The deployment this view reads as keeping history alone ({@link #onHistoryOf}); null on any other context. */
     private final @com.legend.base.Nullable String onHistory;
     /** What this view's {@link #withAssociations} finds; null on any other context. */
@@ -109,6 +111,7 @@ public final class PureModelContext implements ModelContext {
         this.overlayRuntime = null;
         this.overlayConnection = null;
         this.connectionData = null;
+        this.workingOut = java.util.List.of();
         this.onHistory = null;
         this.associations = null;
         // F.a + F.b: THE eager reference-safety pass — every reference every
@@ -648,14 +651,25 @@ public final class PureModelContext implements ModelContext {
     @Override
     public PureModelContext onHistoryOf(String deployment) {
         return new PureModelContext(this, overlayRuntime, overlayConnection, connectionData,
-                Objects.requireNonNull(deployment, "deployment"), associations);
+                Objects.requireNonNull(deployment, "deployment"), associations, workingOut);
+    }
+
+    @Override
+    public PureModelContext workingOut(String accessPoint) {
+        return new PureModelContext(this, overlayRuntime, overlayConnection, connectionData, onHistory, associations,
+                java.util.stream.Stream.concat(workingOut.stream(), java.util.stream.Stream.of(accessPoint)).toList());
+    }
+
+    @Override
+    public java.util.List<String> workingOut() {
+        return workingOut;
     }
 
     @Override
     public PureModelContext withAssociations(java.util.function.BiFunction<String, String,
             java.util.Optional<com.legend.model.AssociationDefinition>> more) {
         return new PureModelContext(this, overlayRuntime, overlayConnection, connectionData, onHistory,
-                associations == null ? more : (c, p) -> associations.apply(c, p).or(() -> more.apply(c, p)));
+                associations == null ? more : (c, p) -> associations.apply(c, p).or(() -> more.apply(c, p)), workingOut);
     }
 
     @Override
@@ -692,7 +706,7 @@ public final class PureModelContext implements ModelContext {
             com.legend.model.@com.legend.base.Nullable RuntimeDefinition runtime,
             com.legend.model.@com.legend.base.Nullable ConnectionDefinition connection,
             com.legend.model.@com.legend.base.Nullable ConnectionData connectionData) {
-        this(base, runtime, connection, connectionData, base.onHistory, base.associations);
+        this(base, runtime, connection, connectionData, base.onHistory, base.associations, base.workingOut);
     }
 
     private PureModelContext(PureModelContext base,
@@ -701,7 +715,9 @@ public final class PureModelContext implements ModelContext {
             com.legend.model.@com.legend.base.Nullable ConnectionData connectionData,
             @com.legend.base.Nullable String onHistory,
             java.util.function.@com.legend.base.Nullable BiFunction<String, String,
-                    java.util.Optional<com.legend.model.AssociationDefinition>> associations) {
+                    java.util.Optional<com.legend.model.AssociationDefinition>> associations,
+            java.util.List<String> workingOut) {
+        this.workingOut = workingOut;
         this.onHistory = onHistory;
         this.associations = associations;
         this.model = base.model;

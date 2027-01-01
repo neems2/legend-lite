@@ -178,6 +178,15 @@ class NeededRightsTest {
         assertEquals(List.of(), rights("", "", SERVER).accounts().get(2).notes());
     }
 
+    /** Whichever files a feed takes, a load of one that has rows needs the same of its tables. */
+    @Test
+    void theKindOfItsFilesChangesNothing() {
+        for (String format : List.of("Parquet", "JSON")) {
+            assertEquals(listed(rights("", "", ACCOUNT)), listed(NeededRights.of(Compiler.compileModel(DESK.replace(
+                    "CSV(parseHeader=true)", format).formatted("", "", ACCOUNT)), "desk::On")), format);
+        }
+    }
+
     /** A file's address is no part of the model, so what reading it there takes is said and is no line. */
     @Test
     void whoeverLoadsIsToldWhatAFileOnAStageTakes() {
@@ -223,7 +232,7 @@ class NeededRightsTest {
                 .DEFAULT));
         for (String on : List.of(SERVER, ACCOUNT)) {
             ModelContext model = model("", "", on);
-            for (DeploymentCommand command : List.of(new DeploymentCommand.Load("desk::Trades", Map.of("TRADE", file), Set.of(), null,
+            for (DeploymentCommand command : List.of(new DeploymentCommand.Load("desk::Trades", Map.of("TRADE", List.of(file)), Map.of(), Set.of(), null,
                     null), new DeploymentCommand.Refresh("desk::Views", Set.of(), null, DeploymentCommand.AtItsBarrier.REFUSED))) {
                 String plan = PlanJson.write(DeploymentCommand.plan(model, "desk::On", command));
                 assertFalse(Pattern.compile("(?i)\\b(GRANT|REVOKE|DEFAULT PRIVILEGES|OWNERSHIP|OWNER TO)\\b").matcher(plan).find(),

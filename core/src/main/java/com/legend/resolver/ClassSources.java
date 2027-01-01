@@ -271,16 +271,16 @@ public final class ClassSources {
                     + " function '" + fqn + "' has " + fns.size()
                     + " overloads; synthesized FQNs are unique");
         }
-        return broughtIn(fns.get(0));
+        return broughtIn(fns.get(0), false);
     }
 
     /** {@code fn}, a mapping's or a class's, compiled and brought into the statement: each data product's access point
      *  it reads as it is answered, and each call that picks the one value of a table answered by the table, as the
-     *  statement's own are, before anything reads its shape. */
-    private CompiledFunction broughtIn(TypedFunction fn) {
+     *  statement's own are, before anything reads its shape. {@code dated}: it gives the rows of a class with dates. */
+    private CompiledFunction broughtIn(TypedFunction fn, boolean dated) {
         CompiledFunction cf = specs.compile(fn);
         return new CompiledFunction(cf.signature(), cf.body().stream()
-                .map(n -> served == null ? n : accessPointsInlined(n))
+                .map(n -> served == null ? n : accessPointsInlined(n, dated))
                 .map(com.legend.compiler.spec.UserCallInliner::tablesPicked).toList());
     }
 
@@ -289,14 +289,22 @@ public final class ClassSources {
                 .map(com.legend.compiler.spec.UserCallInliner::rowsAsTheirTables).toList());
     }
 
-    private TypedSpec accessPointsInlined(TypedSpec n) {
-        return n instanceof TypedAccessPointRead ? inlined(n) : n.mapChildren(this::accessPointsInlined);
+    private boolean dated(String classFqn) {
+        return com.legend.compiler.element.Temporal.strategyOf(ctx, classFqn) != null;
+    }
+
+    private TypedSpec accessPointsInlined(TypedSpec n, boolean dated) {
+        return n instanceof TypedAccessPointRead ? inlined(n, dated) : n.mapChildren(child -> accessPointsInlined(child, dated));
     }
 
     /** {@code n}, a call to a function or an access point's read, inlined as the statement's own are. */
     private TypedSpec inlined(TypedSpec n) {
+        return inlined(n, false);
+    }
+
+    private TypedSpec inlined(TypedSpec n, boolean dated) {
         return (served == null ? new com.legend.compiler.spec.UserCallInliner(specs)
-                : new com.legend.compiler.spec.UserCallInliner(specs, null, served))
+                : new com.legend.compiler.spec.UserCallInliner(specs, null, (read, any) -> served.served(read, dated)))
                 .inlineBody(new ArrayList<>(List.of(n))).get(0);
     }
 
@@ -1306,7 +1314,7 @@ public final class ClassSources {
             return null;
         }
         composedClasses.add(classFqn);
-        CompiledFunction cf = broughtIn(realizing(set));
+        CompiledFunction cf = broughtIn(realizing(set), dated(classFqn));
         TypedMap map = (TypedMap) cf.body().get(cf.body().size() - 1);
         TypedNewInstance ctor = (TypedNewInstance) map.mapper().body().get(map.mapper().body().size() - 1);
         TypedSpec extent = map.source();
@@ -1692,7 +1700,7 @@ public final class ClassSources {
             return stacks.build(mappingFqn, classFqn, mapping, op, context);
         }
 
-        CompiledFunction cf = rowsAsTheirTables(broughtIn(realizing(binding)));
+        CompiledFunction cf = rowsAsTheirTables(broughtIn(realizing(binding), dated(classFqn)));
 
         // The terminal contract: a single-statement body whose last statement
         // is map(pipeline, row | ^Class(...)). Anything else is a normalizer

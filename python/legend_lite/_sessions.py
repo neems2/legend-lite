@@ -29,17 +29,26 @@ def one_road(opens: Callable[[], Any] | None) -> None:
 
 @contextlib.contextmanager
 def session(connection: dict[str, Any], opens: Callable[[], Any] | None, *, query: bool = False) -> Iterator[Database]:
-    """A session on ``connection``, as a plan names it, for a deployment's command or for a ``query``, and closed after it."""
+    """A session on ``connection``, as a plan names it, for a deployment's command or for a ``query``, and closed after it.
+    What lite refuses in it is a :class:`LegendError`, on every database the same and through lite's server too: its
+    ``raise_`` says which refusal, and its cause is the driver's own error. What the database refuses is the driver's."""
     kind, at = connection["databaseType"], connection["specification"]
     catalogs = connection.get("catalogs", [])
     if catalogs and kind != "DuckDB":
         raise LoadRefused(f"tables in a catalog are reached from Python on DuckDB, and not on {kind}")
-    if catalogs:
-        with _in_catalogs(at, catalogs, opens, query) as database:
+    opened = (
+        _in_catalogs(at, catalogs, opens, query) if catalogs else contextlib.closing(_opened(kind, at, opens, query))
+    )
+    try:
+        with opened as database:
             yield database
-        return
-    with contextlib.closing(_opened(kind, at, opens, query)) as database:
-        yield database
+    except Exception as refused:
+        raised = getattr(refused, "raise_kind", None)
+        if raised is None:
+            raise
+        first, *rest = raised.lower().split("_")
+        said = first + "".join(word.capitalize() for word in rest)
+        raise compiler.LegendError(str(refused), compiler.error_kind("DATA"), raise_=said or None) from refused
 
 
 def _opened(kind: str, at: dict[str, Any], opens: Callable[[], Any] | None, query: bool) -> Database:

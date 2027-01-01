@@ -938,15 +938,6 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
             return new Sql(statement, slots, target, tree, regions, name, content, sites, request, null, null, before);
         }
 
-        /** This statement, the database's refusal of it by one of {@code codes} told as {@code kind} of {@code operands} and of
-         *  its words. */
-        public Sql refused(com.legend.sql.RaiseKind kind, List<Operand> operands, List<String> codes) {
-            List<Site> all = new java.util.ArrayList<>(sites);
-            all.add(new Site(all.size() + 1, kind, java.util.stream.Stream.concat(operands.stream(), java.util.stream.Stream.of(
-                    Operand.Computed.IT)).toList(), codes));
-            return new Sql(statement, slots, target, tree, regions, stamp, content, all, request, alone, named, before);
-        }
-
         /** This statement, {@code asked} just before it. */
         public Sql after(List<String> asked) {
             return new Sql(statement, slots, target, tree, regions, stamp, content, sites, request, null, named, asked);
@@ -1114,9 +1105,21 @@ public record ExecutionPlan(List<Parameter> parameters, Node root, boolean write
             this(n, kind, operands, List.of());
         }
 
-        /** This site as a raise of it said it, its last operands the {@code counts} the raise sent. */
-        public Site counted(List<Long> counts) {
-            return ending(counts.stream().<Operand>map(Operand.Int::new).toList());
+        /** How many numbers a raise of this site sends: the place of each operand that is one of several, in their order, and
+         *  then its kind's counts. */
+        public int sends() {
+            return (int) operands.stream().filter(Operand.OneOf.class::isInstance).count() + kind.counts(operands.size());
+        }
+
+        /** This site as a raise of it said it, with the {@code numbers} it sent ({@link #sends}): what is at each place, and
+         *  the counts, its last operands. */
+        public Site told(List<Long> numbers) {
+            java.util.Iterator<Long> next = numbers.iterator();
+            List<Operand> told = operands.stream().map(o -> o instanceof Operand.OneOf one ? new Operand.Text(one.names().get(
+                    Math.toIntExact(next.next()) - 1)) : o).toList();
+            return new Site(n, kind, told, codes).ending(java.util.stream.Stream.generate(next::next).limit(kind.counts(
+                    operands.size()))
+                    .<Operand>map(Operand.Int::new).toList());
         }
 
         /** This site as the database's refusal of its statement told it, in {@code words} of its own. */

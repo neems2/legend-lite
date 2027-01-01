@@ -47,8 +47,8 @@ public final class LiteV1Planning {
      */
     @FunctionalInterface
     public interface Runner {
-        void run(com.legend.TypedQuery query, String runtime, Map<String, ?> values, com.legend.result.Output output)
-                throws java.io.IOException;
+        void run(com.legend.TypedQuery query, @com.legend.base.Nullable String runtime, Map<String, ?> values,
+                com.legend.result.Output output) throws java.io.IOException;
     }
 
     // ---- the operations, each a product function every binding calls ------------------------------------------------
@@ -131,12 +131,14 @@ public final class LiteV1Planning {
         return Json.toCompact(Map.of("columns", columns));
     }
 
-    /** {@code query/plan}: {@code {plan}}, lite's plan of the query on {@code runtime} -- data: its SQL, its parameters'
+    /** {@code query/plan}: {@code {plan}}, lite's plan of the query on {@code given}, or where the query says when none is
+     *  ({@code TypedQuery.runtime}) -- data: its SQL, its parameters'
      *  slots and its columns ({@code PlanJson}) -- planned by {@code plans}, the plan the binding's run runs (the
      *  server's {@code query/run} its project plan), as a host that runs it itself takes it ({@code planner.HostPlans}). */
     public static String queryPlan(com.legend.compiler.element.ModelContext ctx,
-            com.legend.protocol.spec.LambdaFunction query, String runtime, LiteV1Api.Plans plans) {
+            com.legend.protocol.spec.LambdaFunction query, @com.legend.base.Nullable String given, LiteV1Api.Plans plans) {
         com.legend.TypedQuery typed = com.legend.Compiler.query(ctx, query);
+        String runtime = typed.runtime(given);
         return "{\"plan\":" + com.legend.executionplan.PlanJson.write(com.legend.planner.HostPlans.of(plans.plan(typed, runtime),
                 typed, runtime)) + "}";
     }
@@ -151,7 +153,8 @@ public final class LiteV1Planning {
         try {
             return "{\"plan\":" + com.legend.executionplan.PlanJson.write(
                     com.legend.planner.DeploymentCommand.plan(ctx, deployment, command)) + ",\"next\":"
-                    + CommandRequest.write(com.legend.planner.DeploymentCommand.next(ctx, deployment, command)) + "}";
+                    + CommandRequest.write(com.legend.planner.DeploymentCommand.next(ctx, deployment, command),
+                            com.legend.planner.DeploymentCommand.toldByRow(ctx, deployment, command)) + "}";
         } catch (IllegalArgumentException e) {
             throw new LiteV1Api.MalformedRequest(String.valueOf(e.getMessage()), e);
         }
@@ -207,8 +210,8 @@ public final class LiteV1Planning {
     }
 
     /**
-     * {@code query/run}: {@code {model, query, runtime, format, params?}}, the query planned and run by {@code runner},
-     * its parameters' values read by their declared types ({@link #values}) and bound at run. {@code format} is {@code
+     * {@code query/run}: {@code {model, query, runtime?, format, params?}}, the query planned and run by {@code runner}
+     * on {@code runtime}, or where the query says when none is given, its parameters' values read by their declared types ({@link #values}) and bound at run. {@code format} is {@code
      * json} ({@code {shape, columns, rows}}, {@code result.TypedRowsWriter}) or {@code arrow} (one Arrow IPC stream of
      * typed columns, {@code result.ArrowWriter}): the caller's ask, never a guess -- required, a request without it
      * refused by name, kind {@code request} (spec §4; the orchestrator's ruling of 2026-11-17: until then it defaulted
@@ -224,10 +227,10 @@ public final class LiteV1Planning {
     public static Answer queryRun(String body, Runner runner, Models models, LiteV1Api.Response response) {
         var streamed = new java.util.concurrent.atomic.AtomicReference<Told>();
         Answer answered = LiteV1Api.answer(() -> {
-            LiteV1Api.Request request = LiteV1Api.read(body, "a query/run request", Set.of("params"),
-                    "model", "query", "runtime", "format");
+            LiteV1Api.Request request = LiteV1Api.read(body, "a query/run request", Set.of("params", "runtime"),
+                    "model", "query", "format");
             com.legend.protocol.spec.LambdaFunction query = LiteV1Api.lambda(request, "query");
-            String runtime = LiteV1Api.text(request, "runtime");
+            String given = request.has("runtime") ? LiteV1Api.text(request, "runtime") : null;
             Map<String, Object> values = values(query,
                     request.has("params") ? LiteV1Api.object(request, "params") : new Json.Obj(new java.util.LinkedHashMap<>()));
             Format format = spelled(Format.class, LiteV1Api.text(request, "format"),
@@ -240,7 +243,7 @@ public final class LiteV1Planning {
                 };
                 streamed.set(told);
                 try {
-                    runner.run(typed, runtime, values, new com.legend.result.Output.Rows(told));
+                    runner.run(typed, typed.runtime(given), values, new com.legend.result.Output.Rows(told));
                     java.util.Objects.requireNonNull(told.execution(), "the run told its answer no execution");
                     // the run ended, every statement of it: the answer said whole (step 7)
                     told.whole();

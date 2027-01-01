@@ -545,6 +545,24 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
 - **A list's filter that reads an object of the row which may not be there:** `$t.orders->exists(o|$t.firm->map(
   f|$o.item) == 'pen')`, with `firm` `[0..1]`. Refused: that the firm is there cannot be read from inside the list's
   filter yet. `main` answered it, keeping an order whose owner has no firm. With `firm` `[1]` it answers.
+- **A list of the row read inside a question about another:** `$t.orders->map(o|$t.orders.item)->size()`, and the
+  same with a sum, a joined text, a first; the list read may be the one asked about or another of the row's. A
+  value a question reads of its row gets a place the row fills, and a list with rows of its own is filled a row
+  each, so the question is answered once for each (`[1, 2] [1, 2]` for `[1, 4]`). Refused by name where the
+  question is planned (`QuestionPlanner.answered`); on `main` the database refuses most and a few from JSON answer
+  wrongly. A list the row holds itself (a JSON record's values, what a made object's value holds of its owner) is
+  one value and answers; whether one is there (`->isEmpty()`, `->exists(…)`) answers, here and on `main`. The lists
+  sheet judges every spelling against
+  Pure (`AgainItems`, `AgainNums`, `AgainFiltered`, `AgainAfterFilter`). To answer a sum, a count, a greatest or a
+  least, the question is asked of each item's values first (`l->map(o|v)->sum()` is `l->map(o|v->sum())->sum()`), as
+  whether one is there already is (`Questions.asClassQuery`): a question inside a question's function answers today.
+  For the rest (a joined text in its order, an average, a first) the read is planned inside the question's own
+  query, a second list joined to the first there, and not as a value of the row.
+  Two shapes beside it, found by the made objects' last review: one item of the row's list read inside a question's
+  function (`$t.orders->map(o|$t.orders->first().item)->size()`, and the same with `filter(…)->toOne()`) is one
+  value an item and is refused with the rest; and a list of the outermost row read two questions down
+  (`$t.orders->map(o|$o.maker.made->map(z|$t.orders.qty)->sum())->sum()`) stops with an internal error, as on
+  `main`. Neither answers on `main`.
 - **A checked fetch of a made object:** its rules, with the rules' own piece.
 
 ### What is left of a JSON column's lists and their items (step 2d's third piece)
@@ -583,7 +601,8 @@ JSON column holds, taken by a class's line, a value's line, a chain and a filter
   Lean would be a navigation that lands on the set's rows paired with another relation, which every reader of a
   navigation in the resolver would have to learn.
 - **Refused, by name:** the join in an association's mapping, to a class of several routes, to a class read through
-  a view that renames its table's columns, between a table and itself; from a `~distinct` set, to a class from a
+  a view that renames its table's columns, between a table and itself; from a `~distinct` set, read as rows
+  through a `~distinct` set one of whose lines joins rows made through it, to a class from a
   set that groups, and anywhere in a set whose rows are stacked with another's (a member of a union or an
   inheritance of several sets, a set a property goes to by several routes); a condition that
   explodes two lists side by side (legend-engine refuses that too); a table with no primary key where the hop needs
@@ -602,9 +621,13 @@ JSON column holds, taken by a class's line, a value's line, a chain and a filter
   `X.all()->project([x|$x.id, x|$x.blocks.ids], ...)` answers x1 with o1 and o2, where `$x.blocks.ids->size()`
   answers 3. A limit counts the joined rows for the same reason, with any join: `X.all()->sortBy(x|$x.id)->take(1)
   ->project([x|$x.id, x|$x.blocks.ids], ...)` answers one row where a plain `X` answers x1's three (`main`, with
-  `@BI | I.O` and a key on `I`; the same through a join that explodes a list). The DISTINCT belongs on the set's own
-  rows, beneath those joins. A join that explodes a list does not lose an item this way: each exploded row carries
-  its item's place.
+  `@BI | I.O` and a key on `I`). The DISTINCT belongs on the set's own rows, beneath those joins. Legend-engine's
+  generator, read and not run, gives a distinct set a select of its own, DISTINCT over its lines' columns and the
+  columns its joins start from (`pureToSQLQuery.pure`, `collectAdditionalJoinColumnsForSource`), and a join to such
+  a set lands on that select (`replaceJoinTableWithSelectQuery`). Placed there, the refusal above of a join that
+  explodes a list read through a `~distinct` set is no longer needed, and comes out with that fix. A value's line that finds several rows shows the fault at its plainest: `X` is `~distinct` with
+  `tag: @XC | C.COLOUR`, two rows of `C` for x1's key, and `blocks: @XB` to three blocks: `X.all()->size()` answers
+  3 for 2, `$x.blocks.name` six rows for x1's three, a grouped sum of the blocks 240 for 120.
 - **A count over a plain view with a to-many column, on `main`** (the third review's note; not fixed here):
   `$x.g->size()` answers 1 where reading the values gives 3 rows, and `G.all()->size()` 3 for 5, the view's join
   dropped from the count; with an ordinary join too, and a view over a join that explodes a list inherits it.
@@ -657,8 +680,10 @@ edition question on what a missing object answers.
 
 **Found on the way, a wrong answer on `main` for a plain join:** a to-many join read by a value's line
 (`account: @Block_Order | Blocks.ACCOUNT`) and by a class's line (`block: @Block_Order`) in one projection answers
-their product, where legend-engine reads both from one row of the join. An exploded join does not have it (the two
-share the hop). The cure for a plain join is the same sharing.
+their product, where legend-engine reads both from one row of the join. An exploded join does not have it where its
+class is the one asked or is reached by an association (the two share the hop); behind another class's property it
+has it too (`$x.blocks.one.q` beside `$x.blocks.ids`: nine rows for three, as an ordinary chain of two joins gives
+on `main`). The cure for a plain join is the same sharing.
 
 ### What is left of subtypes (step 5)
 
@@ -705,6 +730,20 @@ The step's own list is in the plan ("Step 5"). Found with its first piece:
   of a table, and of a source object that tables with an inheritance map
   (`object-space use of the instance variable … other than property access`). On a JSON column legend-engine's SQL
   writes the record's `"@type"` as it stands: the pending row `json-column-type-name`, on which four of its tests ride.
+- **Where mappings follow each other,** a checked source shows what was read of a record's object as a class under
+  its own at every layer that hands the object on as it is (`raw: $src.owns`). Still refused by name there, checked
+  and not, as on `main`: the class asked of an object that an earlier mapping's line made (`^Sub(…)`), and a
+  to-one object that an earlier mapping took out of a document in a column. A checked fetch through a list taken out
+  of a column's document is refused whatever it reads (`a graph child whose objects its owner's own record holds`):
+  that one is the JSON column piece's.
+- **A property of one name in two classes under one class, with different classes behind it,** read of one object as
+  both: what is read below it is kept under the property's name alone (`ConstraintReads`), so the second read is
+  judged by the first's class. Nothing reaches it today, since an object that a subclass holds is not read; the
+  piece that reads those has to keep the two apart.
+- **A refusal that names what lite wrote:** the class asked of a JSON column's object, in a line of a set written in
+  Pure that reaches the column's class across stores (`$src.rows->map(r|$r.doc->toOne()->cast(@s::Sub).sub)`), is
+  refused as `property 'stc_s__Sub___$member' of embedded 'doc' … is not mapped`. It answers nothing wrongly; the
+  refusal should name the shape (`reviews-780-chains`, XJC).
 - **H2:** a list of a record's objects kept by their class is the known limit of its JSON lists
   (`lanes/h2.txt`).
 

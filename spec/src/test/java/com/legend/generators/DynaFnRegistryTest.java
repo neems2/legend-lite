@@ -124,8 +124,9 @@ class DynaFnRegistryTest {
      *  the service and data space extensions' execution-environment getters, the JSON schema helpers, ...
      *  45 -> 42 (2026-12-24, #532): the service extension's get, by key and by master key, and its from. 42 -> 27
      *  (2026-12-26, #699, docs/designs/2026-12-24-data-quality-rules.md): the 15 functions a data quality rule is written
-     *  with, declared and typed. */
-    static final int UNDECLARED_EXTENSION_IDS_MAX = 27;
+     *  with, declared and typed. 27 -> 25 (2026-12-31, #774, docs/designs/2026-12-29-teams-use-each-others-models.md):
+     *  the data space extension's get, by its context's name, and its from, declared with upstream's DataSpace. */
+    static final int UNDECLARED_EXTENSION_IDS_MAX = 25;
 
     @Test
     @DisplayName("the engine handler ids the platform declares nowhere only shrink; the residue is still needed")

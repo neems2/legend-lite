@@ -489,6 +489,17 @@
       "op": "query/plan",
       "request": {
         "model": "###Pure\nClass t::P { name: String[1]; age: Integer[1]; }\nEnum t::Side { BUY, SELL }\n###Relational\nDatabase t::DB ( Table PERSON ( NAME VARCHAR(200), AGE INTEGER ) )\n###Mapping\nMapping t::M ( t::P: Relational { ~mainTable [t::DB] PERSON name: [t::DB] PERSON.NAME, age: [t::DB] PERSON.AGE } )\n###Connection\nRelationalDatabaseConnection t::C { type: DuckDB; specification: DuckDB { }; auth: Test; }\n###Runtime\nRuntime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }\n",
+        "runtime": "t::RT"
+      },
+      "refusal": {
+        "kind": "request"
+      }
+    },
+    {
+      "name": "a query that says no place to run, and is given none, is refused, kind compile",
+      "op": "query/plan",
+      "request": {
+        "model": "###Pure\nClass t::P { name: String[1]; age: Integer[1]; }\nEnum t::Side { BUY, SELL }\n###Relational\nDatabase t::DB ( Table PERSON ( NAME VARCHAR(200), AGE INTEGER ) )\n###Mapping\nMapping t::M ( t::P: Relational { ~mainTable [t::DB] PERSON name: [t::DB] PERSON.NAME, age: [t::DB] PERSON.AGE } )\n###Connection\nRelationalDatabaseConnection t::C { type: DuckDB; specification: DuckDB { }; auth: Test; }\n###Runtime\nRuntime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ] ]; }\n",
         "query": {
           "_type": "lambda",
           "body": [
@@ -569,7 +580,7 @@
         }
       },
       "refusal": {
-        "kind": "request"
+        "kind": "compile"
       }
     },
     {

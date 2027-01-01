@@ -28,6 +28,9 @@ export interface RaiseForm {
   readonly template: string;
   readonly slots: readonly string[];
   readonly shape: 'TEMPLATE' | 'FILE_SIZE';
+  /** What goes on in spite of it, which the template says past its values, of the value `of`, from 0. */
+  readonly way?: 'MAY_BE_EMPTY' | 'MAY_BE_MISSING' | 'REQUEST' | 'IGNORE_BARRIER';
+  readonly of?: number;
 }
 
 export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
@@ -178,29 +181,56 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
   FILE_NOT_AS_DECLARED: [
     { arity: 3, emptySlot: -1, template: 'the file \'%1$s\' has no column %2$s that holds %3$s, which the model declares', slots: [], shape: 'TEMPLATE' },
   ],
+  FILE_NOT_WHOLE: [
+    { arity: 1, emptySlot: -1, template: 'the file \'%1$s\' is not a whole Parquet file', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_HEADER_BREAKS_OTHERWISE: [
+    { arity: 1, emptySlot: -1, template: 'the file \'%1$s\' has a line break in the name of a column, and its lines end in another kind of line break, which its database cannot read: write the names of its columns on one line', slots: [], shape: 'TEMPLATE' },
+  ],
   FILE_COLUMN_TWICE: [
     { arity: 2, emptySlot: -1, template: 'the file \'%1$s\' has two columns named %2$s', slots: [], shape: 'TEMPLATE' },
   ],
   FILE_ROW_WIDTH_DIFFERS: [
     { arity: 1, emptySlot: -1, template: 'the file \'%1$s\': one of its rows has more values than its header, or fewer', slots: [], shape: 'TEMPLATE' },
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\', line %2$s: it has more values than the header, or fewer', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: 1, template: 'the file \'%1$s\', row %3$s: it has more values than the header, or fewer', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: -1, template: 'the file \'%1$s\', row %3$s, its header counted: it has more values than the header, or fewer', slots: [], shape: 'TEMPLATE' },
   ],
   FILE_LINE_NOT_AN_OBJECT: [
     { arity: 1, emptySlot: -1, template: 'the file \'%1$s\': one of its lines is not one JSON object, or has a name twice', slots: [], shape: 'TEMPLATE' },
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\', line %2$s: it is not one JSON object, or has a name twice', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: 1, template: 'the file \'%1$s\', row %3$s: it is not one JSON object, or has a name twice', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: -1, template: 'the file \'%1$s\', row %3$s, its header counted: it is not one JSON object, or has a name twice', slots: [], shape: 'TEMPLATE' },
   ],
   FILE_VALUE_MISSING: [
     { arity: 2, emptySlot: -1, template: 'the file \'%1$s\': one of its lines has no value in its column %2$s, which must have one', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: -1, template: 'the file \'%1$s\', line %3$s: it has no value in its column %2$s, which must have one', slots: [], shape: 'TEMPLATE' },
+    { arity: 4, emptySlot: 2, template: 'the file \'%1$s\', row %4$s: it has no value in its column %2$s, which must have one', slots: [], shape: 'TEMPLATE' },
+    { arity: 4, emptySlot: -1, template: 'the file \'%1$s\', row %4$s, its header counted: it has no value in its column %2$s, which must have one', slots: [], shape: 'TEMPLATE' },
   ],
   FILE_NUMBER_NOT_WHOLE: [
     { arity: 2, emptySlot: -1, template: 'the file \'%1$s\': a value in its column %2$s is not a whole number the column holds', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: -1, template: 'the file \'%1$s\', line %3$s: its column %2$s is not a whole number the column holds', slots: [], shape: 'TEMPLATE' },
+    { arity: 4, emptySlot: 2, template: 'the file \'%1$s\', row %4$s: its column %2$s is not a whole number the column holds', slots: [], shape: 'TEMPLATE' },
+    { arity: 4, emptySlot: -1, template: 'the file \'%1$s\', row %4$s, its header counted: its column %2$s is not a whole number the column holds', slots: [], shape: 'TEMPLATE' },
   ],
   FILE_DATE_WRITTEN_OTHERWISE: [
     { arity: 3, emptySlot: -1, template: 'the file \'%1$s\': a value in its column %2$s is not written as %3$s', slots: [], shape: 'TEMPLATE' },
+    { arity: 4, emptySlot: -1, template: 'the file \'%1$s\', line %4$s: its column %2$s is not written as %3$s', slots: [], shape: 'TEMPLATE' },
+    { arity: 5, emptySlot: 3, template: 'the file \'%1$s\', row %5$s: its column %2$s is not written as %3$s', slots: [], shape: 'TEMPLATE' },
+    { arity: 5, emptySlot: -1, template: 'the file \'%1$s\', row %5$s, its header counted: its column %2$s is not written as %3$s', slots: [], shape: 'TEMPLATE' },
   ],
   FILE_TEXT_TOO_LONG: [
     { arity: 3, emptySlot: -1, template: 'the file \'%1$s\': a text in its column %2$s has more than %3$s characters', slots: [], shape: 'TEMPLATE' },
+    { arity: 4, emptySlot: -1, template: 'the file \'%1$s\', line %4$s: the text in its column %2$s has more than %3$s characters', slots: [], shape: 'TEMPLATE' },
+    { arity: 5, emptySlot: 3, template: 'the file \'%1$s\', row %5$s: the text in its column %2$s has more than %3$s characters', slots: [], shape: 'TEMPLATE' },
+    { arity: 5, emptySlot: -1, template: 'the file \'%1$s\', row %5$s, its header counted: the text in its column %2$s has more than %3$s characters', slots: [], shape: 'TEMPLATE' },
   ],
   FILE_DOCUMENT_NOT_KEPT: [
     { arity: 2, emptySlot: -1, template: 'the file \'%1$s\': a value in its column %2$s is not JSON, or has a number of more digits than a double keeps', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: -1, template: 'the file \'%1$s\', line %3$s: its column %2$s is not JSON, or has a number of more digits than a double keeps', slots: [], shape: 'TEMPLATE' },
+    { arity: 4, emptySlot: 2, template: 'the file \'%1$s\', row %4$s: its column %2$s is not JSON, or has a number of more digits than a double keeps', slots: [], shape: 'TEMPLATE' },
+    { arity: 4, emptySlot: -1, template: 'the file \'%1$s\', row %4$s, its header counted: its column %2$s is not JSON, or has a number of more digits than a double keeps', slots: [], shape: 'TEMPLATE' },
   ],
   FILE_KEY_TWICE: [
     { arity: 2, emptySlot: -1, template: 'the file \'%1$s\': two of its rows have the same %2$s', slots: [], shape: 'TEMPLATE' },
@@ -231,21 +261,48 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
     { arity: 1, emptySlot: -1, template: 'the request %1$s has landed with other files: another delivery needs an id of its own', slots: [], shape: 'TEMPLATE' },
   ],
   REQUEST_LANDED_WITH_OTHER_ATTRIBUTES: [
-    { arity: 1, emptySlot: -1, template: 'the request %1$s has landed with other batch attributes, and a batch\'s record is never changed: a delivery that is new needs an id of its own (--request)', slots: [], shape: 'TEMPLATE' },
+    { arity: 1, emptySlot: -1, template: 'the request %1$s has landed with other batch attributes, and a batch\'s record is never changed: a delivery that is new needs an id of its own (%2$s)', slots: [], shape: 'TEMPLATE', way: 'REQUEST', of: 0 },
   ],
   BARRIER_DOES_NOT_HOLD: [
-    { arity: 2, emptySlot: -1, template: 'the views of %1$s wait, and none is refreshed: their barrier does not hold over the last batches of %2$s (--ignore-barrier refreshes them all the same)', slots: [], shape: 'TEMPLATE' },
+    { arity: 2, emptySlot: -1, template: 'the views of %1$s wait, and none is refreshed: their barrier does not hold over the last batches of %2$s (%3$s refreshes them all the same)', slots: [], shape: 'TEMPLATE', way: 'IGNORE_BARRIER', of: 0 },
+  ],
+  FILE_EMPTY: [
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\' is empty: say that it may be (%3$s)', slots: [], shape: 'TEMPLATE', way: 'MAY_BE_EMPTY', of: 1 },
+  ],
+  FILE_GIVEN_TWICE: [
+    { arity: 3, emptySlot: -1, template: 'the files \'%1$s\' and \'%2$s\' of %3$s are the same file: give it once', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILES_KEY_TWICE: [
+    { arity: 3, emptySlot: -1, template: 'the files \'%1$s\' and \'%2$s\' have rows with the same %3$s', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILES_ROWS_DIFFER: [
+    { arity: 3, emptySlot: -1, template: 'the files of %1$s have %3$s rows, and %2$s were sent', slots: [], shape: 'TEMPLATE' },
+  ],
+  FILE_COLUMN_MISSING: [
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\' has no column %2$s: say that it may be missing (%3$s)', slots: [], shape: 'TEMPLATE', way: 'MAY_BE_MISSING', of: 1 },
+  ],
+  FILES_COLUMN_MISSING: [
+    { arity: 2, emptySlot: -1, template: 'the files %1$s have no column %2$s: say that it may be missing (%3$s)', slots: [], shape: 'TEMPLATE', way: 'MAY_BE_MISSING', of: 1 },
+  ],
+  FILE_COLUMN_NEEDED: [
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\' has no column %2$s, which the model says every row has', slots: [], shape: 'TEMPLATE' },
+  ],
+  REQUEST_READ_OTHERWISE: [
+    { arity: 1, emptySlot: -1, template: 'the request %1$s has landed, and the model reads more of its files\' columns now: to land them again, give them an id of their own (%2$s)', slots: [], shape: 'TEMPLATE', way: 'REQUEST', of: 0 },
+  ],
+  FILE_LANDED_ALREADY: [
+    { arity: 2, emptySlot: -1, template: 'the file \'%1$s\' landed before, and %2$s only grows, so its rows would be there twice: to land it again, give it an id of its own (%3$s)', slots: [], shape: 'TEMPLATE', way: 'REQUEST', of: 1 },
   ],
   SNAPSHOT_EMPTY: [
-    { arity: 1, emptySlot: -1, template: 'the snapshot of %1$s is empty: say that it may be (--may-be-empty %1$s)', slots: [], shape: 'TEMPLATE' },
+    { arity: 1, emptySlot: -1, template: 'the snapshot of %1$s is empty: say that it may be (%2$s)', slots: [], shape: 'TEMPLATE', way: 'MAY_BE_EMPTY', of: 0 },
     { arity: 2, emptySlot: -1, template: 'the snapshot of %1$s is empty, and only its rows say its day (%2$s): a day with nothing in it lands where the delivery says the day (batchAttributesType)', slots: [], shape: 'TEMPLATE' },
   ],
   SNAPSHOT_TOO_SMALL: [
-    { arity: 4, emptySlot: -1, template: 'the snapshot of %1$s would leave %3$s of the %4$s rows it has now, and its ingest keeps at least %2$s: say that it may (--may-be-empty %1$s)', slots: [], shape: 'TEMPLATE' },
-    { arity: 5, emptySlot: -1, template: 'the snapshot of %1$s would leave %4$s of the %5$s rows that the partitions it replaces (by %3$s) have now, and its ingest keeps at least %2$s: say that it may (--may-be-empty %1$s)', slots: [], shape: 'TEMPLATE' },
+    { arity: 4, emptySlot: -1, template: 'the snapshot of %1$s would leave %3$s of the %4$s rows it has now, and its ingest keeps at least %2$s: say that it may (%5$s)', slots: [], shape: 'TEMPLATE', way: 'MAY_BE_EMPTY', of: 0 },
+    { arity: 5, emptySlot: -1, template: 'the snapshot of %1$s would leave %4$s of the %5$s rows that the partitions it replaces (by %3$s) have now, and its ingest keeps at least %2$s: say that it may (%6$s)', slots: [], shape: 'TEMPLATE', way: 'MAY_BE_EMPTY', of: 0 },
   ],
   FILE_LANDED_BEFORE: [
-    { arity: 1, emptySlot: -1, template: 'the file for %1$s landed before, and its rows or how it is read have changed since: to land it again, give it an id of its own (--request)', slots: [], shape: 'TEMPLATE' },
+    { arity: 1, emptySlot: -1, template: 'the file for %1$s landed before, and its rows or how it is read have changed since: to land it again, give it an id of its own (%2$s)', slots: [], shape: 'TEMPLATE', way: 'REQUEST', of: 0 },
   ],
   DEPLOYED_NAME_TAKEN: [
     { arity: 2, emptySlot: -1, template: 'the access point %1$s is deployed as %2$s, and something of that name is there that legend-lite did not deploy for it: it is left as it was', slots: [], shape: 'TEMPLATE' },
@@ -310,5 +367,5 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
 };
 
 /** How many whole numbers a raise of a kind sends behind its site's token, after a comma each: its site's
- *  last operands (sql.RaiseKind.counts). A kind that is not here sends none. */
-export const RAISE_COUNTS: Readonly<Record<string, number>> = { SNAPSHOT_TOO_SMALL: 2 };
+ *  last operands, by how many it has (sql.RaiseKind.counts). A kind that is not here sends none. */
+export const RAISE_COUNTS: Readonly<Record<string, Readonly<Record<number, number>>>> = { FILE_ROW_WIDTH_DIFFERS: {2: 1, 3: 1}, FILE_LINE_NOT_AN_OBJECT: {2: 1, 3: 1}, FILE_VALUE_MISSING: {3: 1, 4: 1}, FILE_NUMBER_NOT_WHOLE: {3: 1, 4: 1}, FILE_DATE_WRITTEN_OTHERWISE: {4: 1, 5: 1}, FILE_TEXT_TOO_LONG: {4: 1, 5: 1}, FILE_DOCUMENT_NOT_KEPT: {3: 1, 4: 1}, FILES_ROWS_DIFFER: {3: 1}, SNAPSHOT_TOO_SMALL: {4: 2, 5: 2} };

@@ -1432,6 +1432,9 @@ public final class Pipelines {
                     rewriteRowReads(cast.source(), rowVar, prefixes, stripped, varRewrite)));
             case com.legend.compiler.spec.typed.TypedRunTimeComparison kept -> kept.mapChildren(k ->
                     rewriteRowReads(k, rowVar, prefixes, stripped, varRewrite));
+            // a question the condition asks: the row computes what the question reads of it, and no more
+            case com.legend.compiler.spec.typed.TypedSubQuery asked -> asked.mapChildren(r ->
+                    rewriteRowReads(r, rowVar, prefixes, stripped, varRewrite));
             default -> throw new IllegalStateException(
                     "resolver bug: row-read rewrite hit "
                             + n.getClass().getSimpleName()

@@ -18,7 +18,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.function.Predicate;
 
 /** The properties a class's constraints read of an object, as a tree: {@code $this.lines->exists(l|$l.qty > 0)} reads
  *  {@code lines {qty}} (legend-engine's {@code scanProperties}). */
@@ -27,27 +26,40 @@ public final class ConstraintReads {
     private final TreeMap<String, ConstraintReads> children = new TreeMap<>();
     private final Set<String> dated = new TreeSet<>();
     private final TreeMap<String, Set<String>> readAs = new TreeMap<>();
-    private final boolean ofARecord;
-    private final Predicate<String> records;
+    private final Held held;
+
+    /** What holds an object that is read. Of a JSON record's object, what an arm of a {@code match} reads of the
+     *  object it is handed is read of it, as its source shows it; a table's row is read without. */
+    public interface Held {
+
+        boolean aRecord();
+
+        /** What holds the objects that {@code property} of this one leads to, read of it as {@code as}: null where
+         *  the read tells no class. */
+        Held behind(String property, @com.legend.base.Nullable String as);
+    }
+
+    private static final Held A_ROW = new Held() {
+        @Override public boolean aRecord() {
+            return false;
+        }
+
+        @Override public Held behind(String property, @com.legend.base.Nullable String as) {
+            return this;
+        }
+    };
 
     public ConstraintReads() {
-        this(false, property -> false);
+        this(A_ROW);
     }
 
-    private ConstraintReads(boolean ofARecord, Predicate<String> records) {
-        this.ofARecord = ofARecord;
-        this.records = records;
+    private ConstraintReads(Held held) {
+        this.held = held;
     }
 
-    /** The reads of a JSON record's object: what an arm of a {@code match} reads of the object it is handed is read of
-     *  it, and of the objects it holds, as its source shows them. A table's row is read without. */
-    public static ConstraintReads ofARecord() {
-        return new ConstraintReads(true, property -> true);
-    }
-
-    /** The reads of a table's row, whose properties that {@code records} tells of lead to JSON records. */
-    public static ConstraintReads ofARow(Predicate<String> records) {
-        return new ConstraintReads(false, records);
+    /** The reads of an object that {@code held} holds. */
+    public static ConstraintReads heldBy(Held held) {
+        return new ConstraintReads(held);
     }
 
     public Map<String, ConstraintReads> children() {
@@ -61,10 +73,13 @@ public final class ConstraintReads {
     }
 
     private ConstraintReads read(String property, Type of) {
-        if (Type.asClassType(of) instanceof Type.ClassType c) {
-            readAs.computeIfAbsent(property, k -> new TreeSet<>()).add(c.fqn());
-        }
-        return child(property);
+        return Type.asClassType(of) instanceof Type.ClassType c ? childAs(property, c.fqn()) : child(property);
+    }
+
+    /** The reads of {@code property}, read of this object as {@code classFqn}. */
+    public ConstraintReads childAs(String property, String classFqn) {
+        readAs.computeIfAbsent(property, k -> new TreeSet<>()).add(classFqn);
+        return children.computeIfAbsent(property, k -> new ConstraintReads(held.behind(k, classFqn)));
     }
 
     /** Whether {@code property} is read at a date of its own: {@code $this.lines(%2024-01-01)}. */
@@ -73,7 +88,7 @@ public final class ConstraintReads {
     }
 
     public ConstraintReads child(String property) {
-        return children.computeIfAbsent(property, k -> records.test(k) ? ofARecord() : new ConstraintReads());
+        return children.computeIfAbsent(property, k -> new ConstraintReads(held.behind(k, null)));
     }
 
     public ConstraintReads childOrNone(String property) {
@@ -98,7 +113,7 @@ public final class ConstraintReads {
         children.forEach((name, below) -> {
             ConstraintReads at = out;
             List<String> path = steps.apply(name);
-            // a name of no step is the object's own: what is read below it is read of the object
+            // the object itself is at no step: no property tells a class of it
             if (!path.isEmpty() && !readAs(name).isEmpty()) {
                 out.readAs.computeIfAbsent(path.get(0), n -> new TreeSet<>()).addAll(readAs(name));
             }
@@ -177,7 +192,7 @@ public final class ConstraintReads {
             case TypedMatchRuntime m -> {
                 List<ConstraintReads> matched = collect(m.input(), env);
                 // of a table's row an arm is read as any other part: what it reads of its object is not asked for
-                if (matched.stream().anyMatch(o -> o.ofARecord)) {
+                if (matched.stream().anyMatch(o -> o.held.aRecord())) {
                     m.dynamicArms().ifPresent(arms -> collect(arms, env));
                     List<ConstraintReads> passed = m.extra().map(x -> collect(x, env)).orElse(List.of());
                     Map<String, List<ConstraintReads>> inner = new HashMap<>(env);

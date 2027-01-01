@@ -313,6 +313,7 @@ final class QuestionPlanner {
      *  the row itself. */
     private TypedSpec answered(TypedSubQuery q, Map<String, Place> row, StoreResolver.Context context) {
         Questions.Places places = Questions.Places.of(q, placesAround);
+        List<TypedSpec> ofTheRows = new ArrayList<>(places.reads());
         TypedSpec over = q.query();
         List<TypedSpec> lists = Questions.sources(Questions.listOf(over));
         boolean ofADocument = false;
@@ -336,6 +337,7 @@ final class QuestionPlanner {
             }
             over = Questions.replaced(over, hop.step(), all(extent.of(), hop.step(), id));
         }
+        int keys = places.reads().size();
         over = questions.asClassQuery(over);
         Map<String, Place> before = new LinkedHashMap<>(enclosing);
         Set<String> placesBefore = new LinkedHashSet<>(placesAround);
@@ -353,11 +355,52 @@ final class QuestionPlanner {
         if (answered instanceof TypedSerializeGraph graph && !q.info().multiplicity().isMany()) {
             answered = graph.ofOne();
         }
-        TypedSpec question = places.question(q.of(), Questions.reduced(questions.closed(Questions.keptAbove(answered),
-                row.keySet(), places)), q.info());
+        TypedSpec closed = questions.closed(Questions.keptAbove(answered), row.keySet(), places);
+        // what ties the question's own list to the row is the row's; what its functions read is asked about here
+        ofTheRows.addAll(places.reads().subList(keys, places.reads().size()));
+        if (q.query() instanceof TypedNativeCall && !Questions.isWhether(q.query())
+                && ofTheRows.stream().anyMatch(r -> isOnceForEach(r, row, context))) {
+            // the question would be answered of each of those rows, and not of the list
+            throw new NotImplementedException(CatalogFeature.FUNCTION_OVER_A_LIST, "a question about a list (its size, a"
+                    + " sum, its values joined) whose function reads a list of the object it is asked of, that one"
+                    + " again or another, is not supported yet");
+        }
+        TypedSpec question = places.question(q.of(), Questions.reduced(closed), q.info());
         // over tables no value, as legend-engine has it
         return ofADocument && q.query() instanceof TypedNativeCall c && !CorrelatedSubselects.isCountFamily(c)
                 ? Questions.orOfNone(question, Questions.ofNoValues(c, ctx), callees) : question;
+    }
+
+    /** Whether the row is there once for each value of a list that {@code n} reads of it: the list has rows of its
+     *  own, joined to the row. A list the row holds itself is one value of the row. */
+    private boolean isOnceForEach(TypedSpec n, Map<String, Place> row, StoreResolver.Context context) {
+        if (n instanceof TypedSubQuery) {
+            return false;
+        }
+        TypedSpec of = Questions.isThroughAList(n) ? n : null;
+        while (of != null && !(of instanceof TypedVariable)) {
+            of = Questions.stepFrom(of);
+        }
+        Place from = of instanceof TypedVariable v ? row.containsKey(v.name()) ? row.get(v.name())
+                : enclosing.get(v.name()) : null;
+        if (!(of instanceof TypedVariable read) || from == null) {
+            return n.children().stream().anyMatch(c -> isOnceForEach(c, row, context));
+        }
+        for (TypedSpec step : Questions.stepsOf(n, read.name())) {
+            if (step instanceof TypedNativeCall c && StoreResolver.isClassToOne(c)) {
+                continue;
+            }
+            Leads leads = Questions.isRead(step) ? leads(from.of(), step, context) : null;
+            if (leads != null && step.info().multiplicity().isMany()) {
+                return true;
+            }
+            from = leads != null ? new Place(step, leads.to(), null, false)
+                    : Questions.isRead(step) ? next(from, step, context) : null;
+            if (from == null) {
+                break;
+            }
+        }
+        return false;
     }
 
     /** {@code graph}, of what the row {@code of} holds itself: an object's nodes are the row's own, each read through
@@ -391,6 +434,11 @@ final class QuestionPlanner {
                     own ? node.children().stream().map(t -> through(t, object, v)).toList() : node.children(),
                     !own || node.rules() == null ? node.rules()
                             : node.rules().stream().map(r -> through(r, object, v)).toList());
+        }
+        if (node.subTypeFqn() != null) {
+            throw new NotImplementedException(CatalogFeature.GRAPH_FETCH, "a graph child whose objects its owner's own"
+                    + " record holds, read as '" + node.subTypeFqn() + "', a class under their own, is not supported"
+                    + " yet");
         }
         String property = node.property();
         var declared = ctx.findProperty(((Type.ClassType) Objects.requireNonNull(Type.asClassType(object.info().type())))

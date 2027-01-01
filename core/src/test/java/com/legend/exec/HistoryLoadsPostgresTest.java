@@ -39,11 +39,16 @@ class HistoryLoadsPostgresTest extends HistoryLoads {
         return DatabaseType.Postgres;
     }
 
+    @Override
+    boolean saysAWidth(String said, int line) {
+        return said.contains("COPY __read, line " + line + ": ");
+    }
+
     /** The connection names no user, so its driver signs in as the account this test runs as: the server's own, which
      *  the target's {@code user.name} says. */
     @Override
     Db database() {
-        databases.add(TestBackends.of(DatabaseType.Postgres).openWorkspaceSession());
+        databases.add(TestBackends.postgresToDeployOn());
         return new Db("type: Postgres; specification: Static { name: '" + server().texts("SELECT current_database()")
                 .getFirst().getFirst() + "'; host: '127.0.0.1'; port: " + EmbeddedPostgres.shared().port()
                 + "; }; auth: Test;", null);
@@ -151,8 +156,12 @@ class HistoryLoadsPostgresTest extends HistoryLoads {
     }
 
     @Test
-    void itsReaderRefusesTheReadersOwn() {
+    void itsReaderRefusesTheReadersOwn() throws Exception {
         for (String file : READERS_OWN.keySet()) {
+            if (file.startsWith("\uFEFF")) {
+                assertEquals(READERS_OWN.get(file), readersOwn(file), "its first line is left out, its mark with it");
+                continue;
+            }
             String said = String.valueOf(assertThrows(DataError.class, () -> readersOwn(file), file).getMessage());
             assertTrue(said.startsWith("the file 'T-"), said);
         }
@@ -171,20 +180,20 @@ class HistoryLoadsPostgresTest extends HistoryLoads {
         }
         for (String file : Stream.concat(JSON_NAMES_TWICE.stream(), Stream.of(JSON_NAME_TWICE_WITHIN)).toList()) {
             String said = String.valueOf(assertThrows(DataError.class, () -> jsonReadersOwn(file), file).getMessage());
-            assertTrue(said.startsWith("the file 'T-") && said.contains(": one of its lines is not one JSON object, or has a"
+            assertTrue(said.startsWith("the file 'T-") && withoutItsRow(said).contains(": one of its lines is not one JSON object, or has a"
                     + " name twice"), said);
         }
         assertEquals(List.of("a,10000000000000000"), jsonReadersOwn(JSON_EXPONENT));
         for (String file : Stream.concat(Stream.of(JSON_FRACTION, JSON_FRACTION_WITH_EXPONENT), JSON_TINY.stream()).toList()) {
             String said = String.valueOf(assertThrows(DataError.class, () -> jsonReadersOwn(file), file).getMessage());
-            assertTrue(said.contains(": a value in its column N is not a whole number the column holds"), said);
+            assertTrue(withoutItsRow(said).contains(": a value in its column N is not a whole number the column holds"), said);
         }
         for (var file : JSON_DECIMALS_NO_DOUBLE_KEEPS.entrySet()) {
             assertEquals(List.of(file.getValue()), jsonDecimals(file.getKey()), file.getKey());
         }
         // no text of its holds the character of code nothing
         String said = String.valueOf(assertThrows(DataError.class, () -> jsonReadersOwn(JSON_NOTHING_IN_A_TEXT)).getMessage());
-        assertTrue(said.startsWith("the file 'T-") && said.contains(": one of its lines is not one JSON object"), said);
+        assertTrue(said.startsWith("the file 'T-") && withoutItsRow(said).contains(": one of its lines is not one JSON object"), said);
     }
 
     /** Its reader always has a quote: of a file that has none it is told a character no text holds, and a file that does
@@ -293,6 +302,14 @@ class HistoryLoadsPostgresTest extends HistoryLoads {
     class BusinessDates extends HistoryBusinessDates {
         BusinessDates() {
             super(HistoryLoadsPostgresTest.this);
+        }
+    }
+
+    @Nested
+    @Tag("made-up")
+    class MadeUp extends HistoryMadeUp {
+        MadeUp() {
+            super(HistoryLoadsPostgresTest.this, 40);
         }
     }
 

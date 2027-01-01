@@ -90,7 +90,9 @@ class RaiseTextTest {
     void aRaisesMessageIsOnlyItsKindAndOperands() {
         // its kind and its operands -- never a value (the D part 1 audit's S3 and its nit, 2026-11-15: the type the
         // constructor discarded went; its words as data went with B2b's S7a, 2026-11-25)
-        assertEquals(List.of("kind", "operands"), Arrays.stream(SqlExpr.RaiseText.class.getRecordComponents())
+        // 2026-12-30 (docs/designs/2026-12-29-getting-data-in.md, step 2): and which of its operands is one of a delivery's
+        // files, whose names the plan holds, so that a statement sends the file's place among them and never its name
+        assertEquals(List.of("kind", "operands", "among"), Arrays.stream(SqlExpr.RaiseText.class.getRecordComponents())
                 .map(java.lang.reflect.RecordComponent::getName).toList());
     }
 

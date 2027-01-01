@@ -131,20 +131,71 @@ final class SourceTrees {
         if (!isOfRecords(queries.rowsOf(of))) {
             return List.of();
         }
-        ConstraintReads reads = ConstraintReads.ofARecord();
+        Holder made = new Holder(queries.madeBy(of), true, of.set().classFqn(), of.set().mappingFqn());
+        ConstraintReads reads = ConstraintReads.heldBy(held(made));
         for (TypedSpec at = objects; !at.children().isEmpty(); at = at.children().get(0)) {
             if (at instanceof TypedFilter f) {
                 ConstraintReads.read(f.predicate().parameters().get(0), f.predicate().body().get(0), List.of(reads));
             }
         }
-        return tree(asked(reads, of.set().classFqn(), true, Set.of()), of, null, null).nodes();
+        return tree(asked(reads, of.set().classFqn(), made), of, null, null).nodes();
     }
 
     /** Whether the objects that {@code rows} hold are, under every set that makes them, records of a JSON
      *  connection. */
     private static boolean isOfRecords(@com.legend.base.Nullable SourceRows rows) {
         return rows instanceof SourceRows.Made made ? isOfRecords(made.from())
+                : rows instanceof SourceRows.Together lists
+                        ? !lists.lists().isEmpty() && lists.lists().stream().allMatch(SourceTrees::isOfRecords)
                 : rows instanceof SourceRows.One one && JsonSourceFrame.ofADocument(one.rows().pipeline());
+    }
+
+    /** An object of a source: the rows that hold it, where they are told; whether a JSON record holds it; its class,
+     *  where that is known; and the mapping it is read in. */
+    private record Holder(@com.legend.base.Nullable SourceRows rows, boolean record,
+            @com.legend.base.Nullable String classFqn, String mapping) {}
+
+    /** What holds the objects that {@code property} leads to from the one {@code of} holds, read of it as
+     *  {@code as}, which tells the class of a property that a class under the object's own adds. They are a JSON
+     *  record's where a document in a column of a table's row holds them, where the rows that hold them are a
+     *  document's, or, of rows that are not told, where their owner is a record that holds the property: not the
+     *  rows a join leads to. The lines of a class do not tell what its rows have of a class under it. */
+    private Holder behind(Holder of, String property, @com.legend.base.Nullable String as) {
+        var ctx = sources.ctx();
+        String own = of.classFqn();
+        boolean ownHas = own != null && ctx.findProperty(own, property).isPresent();
+        String cls = ownHas ? own : as != null && ctx.findProperty(as, property).isPresent() ? as : null;
+        if (cls == null) {
+            return new Holder(null, of.record(), null, of.mapping());
+        }
+        String target = ConstraintReads.targetOf(cls, property, ctx);
+        SourceRows rows = ownHas ? of.rows() : null;
+        SourceRows below = rows == null || target == null ? null : queries.behind(rows, property);
+        boolean told = below != null && !(below instanceof SourceRows.NotTold);
+        boolean record = isInAColumn(rows, property)
+                || (told ? isOfRecords(below) : of.record() && JsonSourceFrame.holds(ctx, of.mapping(), cls, property));
+        return new Holder(told ? below : null, record, target, of.mapping());
+    }
+
+    /** {@code of}, for what is read of its object. A line reads what a record holds along a path as one value of its
+     *  own name. */
+    private ConstraintReads.Held held(Holder of) {
+        return new ConstraintReads.Held() {
+            @Override public boolean aRecord() {
+                return of.record();
+            }
+
+            @Override public ConstraintReads.Held behind(String name, @com.legend.base.Nullable String as) {
+                List<RowReads.Step> path = RowReads.heldAt(name);
+                List<String> steps = path == null || path.isEmpty() ? List.of(name)
+                        : path.stream().map(RowReads.Step::property).toList();
+                Holder at = of;
+                for (int i = 0; i < steps.size(); i++) {
+                    at = SourceTrees.this.behind(at, steps.get(i), i == 0 ? as : null);
+                }
+                return held(at);
+            }
+        };
     }
 
     /** {@code tree}, written over the objects a set makes its own of, with each one's source: the object it was made of,
@@ -154,11 +205,8 @@ final class SourceTrees {
         String from = of.set().from().fqn();
         SourceRows rows = queries.rowsOf(of);
         // a table's row shows its own class's values as they are read outside a match, and a record more
-        boolean records = isOfRecords(rows);
-        ConstraintReads read = records ? ConstraintReads.ofARecord() : ConstraintReads.ofARow(name -> {
-            List<RowReads.Step> path = RowReads.heldAt(name);
-            return isInAColumn(rows, path == null || path.isEmpty() ? name : path.get(0).property());
-        });
+        Holder source = new Holder(rows, isOfRecords(rows), from, of.set().mappingFqn());
+        ConstraintReads read = ConstraintReads.heldBy(held(source));
         read(tree.nodes(), tree.rules(), List.of(read));
         read(more, null, List.of(read));
         for (TypedSpec set = of.set().extent(); set instanceof TypedFilter f; set = f.source()) {
@@ -170,10 +218,8 @@ final class SourceTrees {
             return path == null ? List.of(name) : path.stream().map(RowReads.Step::property).toList();
         });
         TypedVariable v = one(of);
-        Set<String> documents = new TreeSet<>(reads.children().keySet());
-        documents.removeIf(property -> !isInAColumn(rows, property));
         List<TypedGraphTree> nodes = new ArrayList<>(tree.nodes());
-        nodes.add(TypedGraphTree.of("source", over(v, v), null, asked(reads, from, records, documents).stream()
+        nodes.add(TypedGraphTree.of("source", over(v, v), null, asked(reads, from, source).stream()
                 .map(t -> isInAColumn(rows, t.property()) ? ofAColumn(t, of) : t).toList())
                 .written(null, null, Place.SOURCE));
         return new Tree(nodes, tree.rules());
@@ -214,6 +260,14 @@ final class SourceTrees {
         }
         for (TypedGraphTree t : nodes) {
             TypedLambda value = t.value();
+            String as = t.subTypeFqn();
+            if (as != null && value == null) {
+                // a node of a class under its object's own is no step: the same object, read as that class
+                for (TypedGraphTree held : t.children()) {
+                    read(held.children(), held.rules(), of.stream().map(o -> o.childAs(held.property(), as)).toList());
+                }
+                continue;
+            }
             if (t.place() == Place.SOURCE) {
                 continue;
             }
@@ -236,10 +290,8 @@ final class SourceTrees {
     /** What is read of an object of {@code classFqn}, as a tree of the properties it holds: {@code reads}, by their
      *  names. Of {@code records}, a JSON record's object, what the class does not hold, and a class under it that the
      *  object was read as does, is under that class's node, one of a source: a record shows it where it says it is of
-     *  that class, as legend-engine's source does. A table's row has no such node; what {@code documents}, properties
-     *  of it, lead to are records. */
-    private List<TypedGraphTree> asked(ConstraintReads reads, String classFqn, boolean records,
-            Set<String> documents) {
+     *  that class, as legend-engine's source does. A table's row has no such node. {@code of} holds the object. */
+    private List<TypedGraphTree> asked(ConstraintReads reads, String classFqn, Holder of) {
         List<TypedGraphTree> out = new ArrayList<>();
         Map<String, Set<String>> under = new TreeMap<>();
         for (String property : reads.children().keySet()) {
@@ -247,10 +299,16 @@ final class SourceTrees {
                 continue;
             }
             if (sources.ctx().findProperty(classFqn, property).isPresent()) {
-                held(reads, classFqn, property, out, records || documents.contains(property));
+                held(reads, classFqn, property, out, of);
                 continue;
             }
-            for (String as : records ? reads.readAs(property) : Set.<String>of()) {
+            // a record's source that left out what was read of it would not say so
+            if (of.record() && reads.readAs(property).stream()
+                    .noneMatch(as -> sources.ctx().findProperty(as, property).isPresent())) {
+                throw new Cannot("'" + property + "' of an object of '" + classFqn + "' that its checked source cannot"
+                        + " show (no class it was read as has it)");
+            }
+            for (String as : of.record() ? reads.readAs(property) : Set.<String>of()) {
                 if (sources.ctx().subtree(classFqn).contains(as)) {
                     under.computeIfAbsent(as, c -> new TreeSet<>()).add(property);
                 }
@@ -263,7 +321,7 @@ final class SourceTrees {
             List<TypedGraphTree> shown = new ArrayList<>();
             under.forEach((above, properties) -> {
                 if (sources.ctx().isSubtype(as, above)) {
-                    properties.forEach(property -> held(reads, as, property, shown, true));
+                    properties.forEach(property -> held(reads, as, property, shown, of));
                 }
             });
             if (!shown.isEmpty()) {
@@ -274,16 +332,15 @@ final class SourceTrees {
         return out;
     }
 
-    /** Adds to {@code out} the node of {@code property}, one that an object of {@code classFqn} holds and that leads to
-     *  {@code records} or to a table's rows. */
-    private void held(ConstraintReads reads, String classFqn, String property, List<TypedGraphTree> out,
-            boolean records) {
+    /** Adds to {@code out} the node of {@code property}, one that an object of {@code classFqn}, which {@code of}
+     *  holds, holds. */
+    private void held(ConstraintReads reads, String classFqn, String property, List<TypedGraphTree> out, Holder of) {
         if (!(sources.ctx().findProperty(classFqn, property).orElse(null) instanceof Property.Stored)) {
             return;
         }
         String target = ConstraintReads.targetOf(classFqn, property, sources.ctx());
         List<TypedGraphTree> below = target == null ? List.of()
-                : asked(reads.childOrNone(property), target, records, Set.of());
+                : asked(reads.childOrNone(property), target, behind(of, property, classFqn));
         // no fetch writes an object with nothing in it, as legend-engine writes one that nothing is read of
         if ((target == null || !below.isEmpty()) && out.stream().noneMatch(t -> t.property().equals(property))) {
             out.add(new TypedGraphTree(property, below));
@@ -506,14 +563,15 @@ final class SourceTrees {
         if (value instanceof Mapped own) {
             Mapped one = own.seen(made);
             cls = cls != null ? cls : own.set().classFqn();
-            for (TypedGraphTree c : t.children().isEmpty() ? values(own.set()) : t.children()) {
+            for (TypedGraphTree c : t.children().isEmpty() ? values(own.set())
+                    : ofAKnownClass(t.children(), own.set().classFqn())) {
                 List<TypedSpec> at = isStated(c) ? List.of() : queries.passed(own.set(), own.at(), c.property());
                 kids.add(held(c, x, property(c, one, at), own.set().classFqn(), at, null));
             }
         } else {
             String of = ((Type.ClassType) Objects.requireNonNull(Type.asClassType(made.info().type()))).fqn();
             Plain one = new Plain(made);
-            for (TypedGraphTree c : t.children()) {
+            for (TypedGraphTree c : ofAKnownClass(t.children(), of)) {
                 ClassSources.Derived computed = sources.derived(of, c.property(), c.args().size());
                 Property declared = computed != null ? null
                         : sources.ctx().findProperty(of, c.property()).orElseThrow();
@@ -528,6 +586,25 @@ final class SourceTrees {
                     + "' makes of a list of values that are no objects");
         }
         return written(key, v, new Plain(objects), cls, new Tree(kids, null), t.place(), as);
+    }
+
+    /** {@code nodes}, of an object a line makes, which is of {@code classFqn} and no class under it: a node of a class
+     *  it is of holds the object's own nodes, and a node of another class holds nothing of it. */
+    private List<TypedGraphTree> ofAKnownClass(List<TypedGraphTree> nodes, String classFqn) {
+        List<TypedGraphTree> out = new ArrayList<>();
+        for (TypedGraphTree t : nodes) {
+            if (t.subTypeFqn() == null) {
+                out.add(t);
+            } else if (sources.ctx().isSubtype(classFqn, t.subTypeFqn())) {
+                for (TypedGraphTree held : ofAKnownClass(t.children(), classFqn)) {
+                    if (out.stream().noneMatch(o -> o.subTypeFqn() == null && o.property().equals(held.property())
+                            && Objects.equals(o.alias(), held.alias()))) {
+                        out.add(held);
+                    }
+                }
+            }
+        }
+        return out;
     }
 
     /** What the node {@code t} holds, of {@code of}, one object of its set's; where it names no date, at {@code passed},

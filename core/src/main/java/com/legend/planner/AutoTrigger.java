@@ -84,13 +84,13 @@ final class AutoTrigger {
             for (DataProducts.Dataset view : views) {
                 IngestDefinition own = ctx.findIngest(view.ingest()).orElseThrow();
                 var function = new IngestDefinition.View(own, own.dataset(view.name()).orElseThrow());
-                DataProducts.planned(ctx, function).ifPresentOrElse(planned -> planned.datasets().forEach(read -> {
+                DataProducts.planned(ctx, deployment, function).ifPresentOrElse(planned -> planned.datasets().forEach(read -> {
                     add(all.ingests(), view, read);
                     add(all.named(), view, read);
                     if (views.contains(read)) {
                         all.views().computeIfAbsent(view.ingest(), i -> new LinkedHashSet<>()).add(read);
                     }
-                }), () -> DataProducts.named(ctx, function).forEach(read -> add(all.named(), view, read)));
+                }), () -> DataProducts.named(ctx, deployment, function).forEach(read -> add(all.named(), view, read)));
             }
             return all;
         }

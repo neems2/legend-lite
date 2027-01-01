@@ -357,8 +357,10 @@ class PlanJsonTest {
         // nothing of its session says so (docs/designs/2026-12-26-query-from-anywhere.md, step 1); 71 the same day: a
         // delivered file's text is the one value of a statement (the same page's step 2); 74 since 2026-12-28: a sequence's
         // statements sent first, and a connection's catalogs (docs/designs/2026-12-27-iceberg-tables.md); 75 since
-        // 2026-12-29: a site told by its database's codes (docs/designs/2026-12-29-lite-reads-a-product-as-it-is-deployed.md)
-        assertTrue(json.startsWith("{\"format\":\"legend-lite-plan\",\"version\":75,"), json);
+        // 2026-12-29: a site told by its database's codes (docs/designs/2026-12-29-lite-reads-a-product-as-it-is-deployed.md);
+        // 76 since 2026-12-30: a site's operand that is one of several the plan holds, a delivery's files
+        // (docs/designs/2026-12-29-getting-data-in.md, step 2)
+        assertTrue(json.startsWith("{\"format\":\"legend-lite-plan\",\"version\":76,"), json);
     }
 
     /** A target on a database that is sent requests, with nothing else said: found by asking each type, so the test
@@ -513,17 +515,18 @@ class PlanJsonTest {
      *  v66 plan (a JSON array's keys of their own) never read as a v67 one; a v67 plan (no file its database reads where
      *  it is) never read as a v68 one; a v68 plan (no count behind a raise's token) never read as a v69 one; a v69 plan
      *  never read as a v70 one; a v70 plan never read as a v71 one; a v71 plan never read as a v72 one;
-     *  a v73 plan never read as a v74 one; a v74 plan never read as a v75 one. */
+     *  a v73 plan never read as a v74 one; a v74 plan never read as a v75 one; a v75 plan
+     *  never read as a v76 one. */
     @Test
     void aV55PlanIsRefusedByItsVersion() {
         Target t = target(new ConnectionSpecification.InMemory(), new AuthenticationSpec.TestAuth());
         String json = PlanJson.write(ExecutionPlan.reading(List.of(), new TdsResult(TdsResult.Shape.RELATION, List.of(),
                 new Sql("select 1", List.of(), t, null))));
-        for (int old : List.of(55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74)) {
-            String older = json.replace("\"version\":75,", "\"version\":" + old + ",");
+        for (int old : List.of(55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75)) {
+            String older = json.replace("\"version\":76,", "\"version\":" + old + ",");
             assertTrue(!older.equals(json), json);
             var refused = assertThrows(IllegalArgumentException.class, () -> PlanJson.read(older));
-            assertTrue(refused.getMessage().contains("not a legend-lite-plan v75 plan (format legend-lite-plan, version "
+            assertTrue(refused.getMessage().contains("not a legend-lite-plan v76 plan (format legend-lite-plan, version "
                     + old + ")"), refused.getMessage());
         }
     }
@@ -545,7 +548,7 @@ class PlanJsonTest {
     void anotherFormatIsRefusedByName() {
         var refused = assertThrows(IllegalArgumentException.class,
                 () -> PlanJson.read("{\"_type\":\"simple\",\"rootExecutionNode\":{}}"));
-        assertTrue(refused.getMessage().contains("not a legend-lite-plan v75 plan"), refused.getMessage());
+        assertTrue(refused.getMessage().contains("not a legend-lite-plan v76 plan"), refused.getMessage());
     }
 
     /**
