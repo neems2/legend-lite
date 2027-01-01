@@ -557,7 +557,65 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   whether one is there already is (`Questions.asClassQuery`): a question inside a question's function answers today.
   For the rest (a joined text in its order, an average, a first) the read is planned inside the question's own
   query, a second list joined to the first there, and not as a value of the row.
+  Two shapes beside it, found by the made objects' last review: one item of the row's list read inside a question's
+  function (`$t.orders->map(o|$t.orders->first().item)->size()`, and the same with `filter(…)->toOne()`) is one
+  value an item and is refused with the rest; and a list of the outermost row read two questions down
+  (`$t.orders->map(o|$o.maker.made->map(z|$t.orders.qty)->sum())->sum()`) stops with an internal error, as on
+  `main`. Neither answers on `main`.
 - **A checked fetch of a made object:** its rules, with the rules' own piece.
+
+### What is left of subtypes (step 5)
+
+The step's own list is in the plan ("Step 5"). Found with its first piece:
+
+- **A `"@type"` that is no text** (`"@type": 5`, an object): legend-engine fails inside its reader, as it does for
+  `null`. Lite reads it as no `"@type"`, the declared class. The signed row (`json-record-type-null`) names `null`
+  alone: **waits for the user's word** to cover these, or they are to be refused. Found by the first piece's review.
+- **A source's keys, in a checked fetch of a record read as a subclass,** are written the record's own class's first
+  and the subclass's after (`{"zip":"2","street":"High St"}`), where legend-engine writes them by name
+  (`{"street":"High St","zip":"2"}`). The same object; a comparison of JSON does not see it.
+- **An object that a subclass holds, read in a mapping's line** (`$src->cast(@Sub).lead.name`, or a `match` arm's
+  `$s.lead.name`) fails, checked or not, as `property 'lead' of class 's::Sub' is not mapped in mapping …`: a JSON
+  record gives a subclass's values and not yet its objects. It is lite's gap and reads as a fault of the mapping: to
+  be read, or refused by name, with the piece that reads a subclass's objects and lists. Two of legend-engine's tests
+  (one is `simpleSerializeOfOneObjectWithSubTypeWithNestedAssosiationChecked`, which also reads the object through an
+  association).
+- **A checked fetch of a record read as a class and as one under it** shows every value read, where legend-engine
+  shows what was read as one of the two classes, the first by their names (register row
+  `checked-source-of-nested-classes`: **waits for the user's word**).
+- **Over tables a checked source shows the declared class's values,** as on `main`, and nothing of a subclass the
+  mapping read the row as. What legend-engine shows there has to be asked before anything is built: the third
+  review's run of it lacked the model chain connection such a mapping needs. What only a `match` arm or a cast
+  reads of a row is not asked for there either, as on `main`.
+- **A checked fetch of a JSON record read as two classes that one class is under both of** is refused by name: which
+  of the two nodes such a record shows is not asked of legend-engine yet. No test of legend-engine's has it. Over
+  tables the fetch answers as on `main`.
+- **Four of legend-engine's checked tests cannot be judged** (`rootLevel::sourceRoot::*_Checked`, `*_checked`): their
+  expected answer is not JSON (a comma or a quote missing in legend-engine's test). Lite answers their questions as
+  legend-engine's own runner does (`model-to-model/step-5/answers-checked.txt`).
+- **Legend-engine's test of a name alone**
+  (`alloy::simple::simpleSerializeOfOneObjectWithSubTypeNameOnlyTypeReference`) is refused: `multiple class matches`
+  for `_S_PersonB`. Its whole test model has two classes of that name under the record's class
+  (`shared::src::_S_PersonB`, `alloy::simple::objects::src::_S_PersonB`), and legend-engine's harness hands
+  legend-engine only the classes the mapping needs, where the name is one class's. Lite's corpus loads the whole
+  model. On a whole project the two answer alike (`model-to-model/step-5/answers.txt`, `bothsimple`). To pass it the
+  corpus would cut the model as that harness does.
+- **The class asked of an object held in a property, or of one handed to a function:**
+  `$src.lead->instanceOf(Sub)`, `f($src.lead)` whose body matches. Refused by name. A list kept by its class
+  (`$src.staff->filter(x|$x->instanceOf(Sub))`) and one such object handed to the subclass's set answer.
+- **A `match` over a list, and `typeName()`:** refused by name.
+- **Where mappings follow each other,** a checked source shows what was read of a record's object as a class under
+  its own at every layer that hands the object on as it is (`raw: $src.owns`). Still refused by name there, checked
+  and not, as on `main`: the class asked of an object that an earlier mapping's line made (`^Sub(…)`), and a
+  to-one object that an earlier mapping took out of a document in a column. A checked fetch through a list taken out
+  of a column's document is refused whatever it reads (`a graph child whose objects its owner's own record holds`):
+  that one is the JSON column piece's.
+- **A property of one name in two classes under one class, with different classes behind it,** read of one object as
+  both: what is read below it is kept under the property's name alone (`ConstraintReads`), so the second read is
+  judged by the first's class. Nothing reaches it today, since an object that a subclass holds is not read; the
+  piece that reads those has to keep the two apart.
+- **H2:** a list of a record's objects kept by their class is the known limit of its JSON lists
+  (`lanes/h2.txt`).
 
 ## 5. Typed objects in place of JSON text
 

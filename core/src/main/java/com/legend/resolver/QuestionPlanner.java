@@ -435,6 +435,11 @@ final class QuestionPlanner {
                     !own || node.rules() == null ? node.rules()
                             : node.rules().stream().map(r -> through(r, object, v)).toList());
         }
+        if (node.subTypeFqn() != null) {
+            throw new NotImplementedException(CatalogFeature.GRAPH_FETCH, "a graph child whose objects its owner's own"
+                    + " record holds, read as '" + node.subTypeFqn() + "', a class under their own, is not supported"
+                    + " yet");
+        }
         String property = node.property();
         var declared = ctx.findProperty(((Type.ClassType) Objects.requireNonNull(Type.asClassType(object.info().type())))
                 .fqn(), property).orElseThrow();

@@ -184,8 +184,15 @@ public final class AccessPointPlanner {
                     + " access point so far");
         }
         Deployed made = worked(ctx, deployment, path, deployment).as();
-        List<Type.Column> pure = java.util.Objects.requireNonNull(Type.relationSchema(read(ctx, product, point).resultType()
-                .type())).columns();
+        // the columns it is deployed with: its function's own type may say of them only Relation<Any>
+        Type.RelationType told = Type.relationSchema((made.rows() != null ? made.rows() : read(ctx, product, point).resultType())
+                .type());
+        if (told == null) {
+            throw new NotImplementedException(LakehouseFeature.VIEWS_AND_FUNCTIONS, "the access point " + path + " is not"
+                    + " published: its function says of its rows only Relation<Any>, and lite does not tell their columns there"
+                    + " so far. Have that function say them, as in Relation<(ID: Integer[1])>[1]");
+        }
+        List<Type.Column> pure = told.columns();
         List<PublishedTypes.Written> columns = new ArrayList<>();
         for (int i = 0; i < pure.size(); i++) {
             OutputCol held = made.columns().get(i);

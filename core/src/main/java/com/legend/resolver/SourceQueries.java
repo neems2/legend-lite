@@ -789,6 +789,21 @@ final class SourceQueries {
 
     // ---- what is read ------------------------------------------------------
 
+    /** Whether the rows of the objects that {@code v} is one of have {@code property} under its own name: not where the
+     *  objects are read as a class under their rows' own, and that class adds it. */
+    boolean rowsName(TypedVariable v, String property) {
+        for (TypedSpec from = ones.get(v); from != null && !Questions.isRead(from); from = Questions.stepFrom(from)) {
+            TypedSpec read = Questions.stepFrom(from);
+            if (read != null && Type.asClassType(read.info().type()) instanceof Type.ClassType rows
+                    && Type.asClassType(from.info().type()) instanceof Type.ClassType as && !as.equals(rows)
+                    && sources.ctx().isSubtype(as.fqn(), rows.fqn())
+                    && sources.ctx().findProperty(rows.fqn(), property).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Says that {@code v} stands for one of {@code objects}. */
     void isOneOf(TypedVariable v, TypedSpec objects) {
         ones.put(v, objects);
@@ -1373,6 +1388,17 @@ final class SourceQueries {
     /** What holds the objects {@code m} are read from; null where that is not one set's, or a document's. */
     @com.legend.base.Nullable SourceRows rowsOf(Mapped m) {
         return m.rows() != null ? m.rows() : madeIn(m.base()) != null ? null : sources.rowsOf(m.set(), context);
+    }
+
+    /** What holds the objects that {@code m}'s set makes; null where what holds those it makes them of is not told. */
+    @com.legend.base.Nullable SourceRows madeBy(Mapped m) {
+        SourceRows from = rowsOf(m);
+        return from == null ? null : new SourceRows.Made(m.set(), from, context);
+    }
+
+    /** What holds the objects that {@code property} of those {@code rows} hold leads to. */
+    SourceRows behind(SourceRows rows, String property) {
+        return rows.behind(property, sources, joins);
     }
 
     /** What holds the objects that {@code line}, of the set of {@code m}, leads to from those; null where what holds
