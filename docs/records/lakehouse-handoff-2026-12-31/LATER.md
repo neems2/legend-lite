@@ -15,9 +15,14 @@ their totals are wrong. `work/plain-class.md` has what was approved, `work/plain
 Newest first. One line each: the day, what you saw, and how to see it again.
 
 - 1 January (the review of #817, the amendment). A question over two or more Iceberg tables first reads each ingest's `batch_lock` table, so a
-  reader given the tables but not the lock would be refused. It goes into piece 4's first pull request, not later: the reader's list that `rights`
-  prints names each ingest's lock, and a test has a reader over two tables. Its note 1 is wording only: the page says "every read sends" both
-  forms, and the variable form is sent only for a question over two or more Iceberg tables.
+  reader given the tables but not the lock would be refused. Tried in piece 4's first pull request, 1 January: a product over two tables reads
+  each lock in its own text, so whoever was given the product reads it and needs nothing else (a case of the server's test). Only a question over
+  the two tables themselves asks the lock first, and a person not given it is refused by its name. That is an account that reads the desk's own
+  tables, whose list comes with the second pull request: it names each ingest's lock then. A catalog's name inside DuckDB is
+  `<warehouse> at <host:port>`, so a `GRANT` on an Iceberg table names three parts, the first in quotes. Its note 1 is wording only: the page
+  says "every read sends" both forms, and the variable form is sent only for a question over two or more Iceberg tables.
+- 1 January (building piece 4's first pull request). On the server's DuckDB an account's name is kept and compared in lower case, as the
+  warehouse keeps its own: two people of one realm whose names differ only in case would share what either was given.
 - 1 January (writing the first test of people on the one DuckDB). A product's access point over an ingest with no `datasetGroup`, deployed
   `as Iceberg(..., namespace='desk')`: the deploy fails, "Table with name "main.trades" does not exist because schema "main" does not
   exist". The load puts the table in the namespace and the view looks for it under the ingest's own group. It fails loudly, and the week's
