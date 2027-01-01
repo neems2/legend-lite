@@ -581,6 +581,51 @@ junit_test(
     visibility = ["//gates:__pkg__"],
 )
 
+# teams that use each other's data (tests/teams.py) through lite's server on Postgres, each team a person who signed in
+# by Kerberos (//core:kerberos_python starts the company and this program, with every person's tickets). The library is
+# for what a team works out at its own machine: the file it publishes
+py_binary(
+    name = "teams_server_kerberos_program",
+    testonly = True,
+    srcs = [
+        "tests/main.py",
+        "tests/teams.py",
+        "tests/test_teams_server_kerberos.py",
+    ],
+    data = ["//native:compiler"],
+    main = "tests/main.py",
+    target_compatible_with = compatible_with(["linux_x86_64"]),
+    deps = [
+        ":legend_lite",
+        "@kerberos_postgres//:python",
+        "@pypi//psycopg",
+        "@pypi//psycopg_binary",
+        "@rules_python//python/runfiles",
+    ],
+)
+
+junit_test(
+    name = "teams_server_kerberos_test",
+    memory_mb = 768,
+    size = "large",
+    data = [
+        ":teams_server_kerberos_program",
+        "//native:compiler",
+        "@kerberos_postgres//:pg/PG_ROOT",
+        "@kerberos_postgres//:postgres",
+    ],
+    # the program's, which takes this test's environment
+    env = {"LEGEND_LITE_LIBRARY": "$(rlocationpath //native:compiler)"},
+    jvm_flags = [
+        "-Dkerberos.postgres.root=$(rlocationpath @kerberos_postgres//:pg/PG_ROOT)",
+        "-Dpython.program=$(rlocationpath :teams_server_kerberos_program)",
+    ],
+    select = ["--select-class=com.legend.server.KerberosTeamsPostgresTest"],
+    runtime_deps = ["//core:kerberos_python"],
+    target_compatible_with = compatible_with(["linux_x86_64"]),
+    visibility = ["//gates:__pkg__"],
+)
+
 py_test(
     name = "queries_postgres_test",
     size = "medium",
@@ -1630,6 +1675,7 @@ _PYTHON_TARGETS = [
     ":server_kerberos_program",
     ":server_test",
     ":teams_postgres_test",
+    ":teams_server_kerberos_program",
     ":teams_snowflake_live_test",
     ":teams_test",
     ":ts_builder_test",

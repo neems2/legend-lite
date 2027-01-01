@@ -519,6 +519,8 @@ test_suite(
         "//python:server_test",
         # teams that use each other's data through data products, on a DuckDB file and on the embedded Postgres 16
         "//python:teams_postgres_test",
+        # the same through lite's server, each team a person who signed in by Kerberos
+        "//python:teams_server_kerberos_test",
         "//python:teams_test",
         "//python:tools_build_test",
         # #TS's Python builders: gs-quant's names over core's catalog, every Show Python fixture read back (item 13;
