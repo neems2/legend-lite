@@ -1142,6 +1142,11 @@ public final class Lowerer {
         if (spec instanceof TypedFrom from) {
             return scalarRootShape(from.source());
         }
+        return valued(spec);
+    }
+
+    /** Whether a statement of the root {@code spec} answers one value, which no rows are read to list. */
+    static boolean valued(TypedSpec spec) {
         return !(spec instanceof TypedSerializeGraph) && !(spec instanceof TypedConcatenate)
                 && !(Type.schemaView(spec.info().type()) instanceof Type.RelationType)
                 && !(spec instanceof TypedMap m && CollectionRelations.rowSource(m.source()));
@@ -1251,9 +1256,15 @@ public final class Lowerer {
             return Fold.unnestColumn(new SqlSource.Subselect(proj, sub, null),
                     sub, "value", "value", sqlTypeOf(spec.info().type()));
         }
-        return Fold.conformValueEgress(
-                Fold.declaredKindEnvelope(scalarRoot(spec), spec.info().type()),
-                LiteralSpelling.ValueLane.SCALAR_ROOT);
+        // the table queries inside the value are plans that the statement's plan holds
+        Plan was = writing(plan);
+        try {
+            return Fold.conformValueEgress(
+                    Fold.declaredKindEnvelope(scalarRoot(spec), spec.info().type()),
+                    LiteralSpelling.ValueLane.SCALAR_ROOT);
+        } finally {
+            writing(was);
+        }
     }
 
     /** The names a statement's writing takes and notes, to write the statement again from where it started. */
@@ -1634,11 +1645,29 @@ public final class Lowerer {
         }
     }
 
+    /** The table query the plan being written made of {@code value}, which the value code writes as one: its rows
+     *  are then the plan's to write. Null where no plan is written, or the plan made none of it. */
+    private @com.legend.base.Nullable TypedSpec said(TypedSpec value) {
+        return writing == null ? null : writing.said(value);
+    }
+
+    /** {@code read}, one column of {@code rows} asked for as a value, as the table query of that column alone. */
+    static TypedSelect columnRead(TypedPropertyAccess read, Type.RelationType rows) {
+        Type.RelationType.Column column = Fold.scalarReadColumn(rows, read.property());
+        return new TypedSelect(read.source(), List.of(read.property()),
+                new ExprType(Type.relation(new Type.RelationType(List.of(column))), read.info().multiplicity()));
+    }
+
     SqlSelect relation(TypedSpec spec) {
         if (writing != null) {
             Plan plan = writing.inside(spec);
             if (plan != null) {
                 return PlanWriter.write(this, plan);
+            }
+            // the fold rules write no rows of a statement a plan writes: every lane that compares the roads holds it
+            if (BothRoads.COMPARED) {
+                throw new IllegalStateException("a plan's value asks for the rows of a "
+                        + spec.getClass().getSimpleName() + ", which the plan holds no plan of");
             }
         }
         // a relation the statement reads more than once: written once, read by name (SharedRelations)
@@ -2022,7 +2051,7 @@ public final class Lowerer {
      *  the order asked of them apart. */
     private Sorts.Apart objects(TypedSerializeGraph g, List<TypedFuncCol> shown, List<OutputCol> beside) {
         // the rows of the objects inside these are plans that the plan of these rows holds
-        Plan rows = writing == null ? null : writing.inside(g.source());
+        Plan rows = writing == null ? null : writing.inside(g);
         if (rows == null) {
             return objects(g, shown, beside, relation(g.source()));
         }
@@ -5030,9 +5059,11 @@ public final class Lowerer {
             // rewrite to RELATION space (ValueCollectionOps — list-space
             // rules would re-embed the list subquery in a SQL lambda)
             case TypedNativeCall n
-                    when ValueCollectionOps.relationSpaceRewrite(n) != null ->
-                    scalar(Objects.requireNonNull(
-                            ValueCollectionOps.relationSpaceRewrite(n)), columns);
+                    when ValueCollectionOps.relationSpaceRewrite(n) != null -> {
+                TypedSpec said = said(n);
+                yield scalar(said != null ? said
+                        : Objects.requireNonNull(ValueCollectionOps.relationSpaceRewrite(n)), columns);
+            }
             // the relational helper's toCSV: lite's own CSV, computed by the database (stage B's B2b S5b, 2026-11-25: the
             // user's ruling of 2026-11-19 ~20:05) -- every plan style alike, its cells the product's nodes (ProductRelationText;
             // under the edge's style its value passes re-spell a Float and a DateTime cell until S6);
@@ -5153,12 +5184,8 @@ public final class Lowerer {
             case TypedPropertyAccess pa
                     when Type.schemaView(pa.source().info().type())
                             instanceof Type.RelationType prt -> {
-                Type.RelationType.Column c = Fold.scalarReadColumn(prt, pa.property());
-                yield scalar(new TypedSelect(pa.source(),
-                        List.of(pa.property()),
-                        new ExprType(
-                                Type.relation(new Type.RelationType(List.of(c))),
-                                pa.info().multiplicity())), columns);
+                TypedSpec said = said(pa);
+                yield scalar(said != null ? said : columnRead(pa, prt), columns);
             }
             // A single-column RELATION consumed in SCALAR position. A
             // TO-ONE read is the correlated scalar subquery (value-position

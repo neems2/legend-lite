@@ -511,13 +511,20 @@ final class Plan {
     private final BitSet picked;
     /** The rows' type as the last step that lists their columns gives it: what each column of the answer carries. */
     final ExprType type;
-    /** The table queries inside this plan's values, and for each the plan of it: none for most plans. */
+    /** The table queries inside this plan's values, and the graphs that write objects of rows, and for each the plan
+     *  of it or of its rows: none for most plans. */
     private final List<TypedSpec> queries;
     private final List<Plan> inside;
+    /** The values of this plan that the value code writes as a table query of its own making, and for each the
+     *  query, one of {@link #queries}: the value code reads it here in place of making it again. */
+    private final List<TypedSpec> values;
+    private final List<TypedSpec> said;
 
     private Plan(List<TypedSpec> queries, List<Plan> inside, ExprType type) {
         this.queries = queries;
         this.inside = inside;
+        this.values = List.of();
+        this.said = List.of();
         this.steps = List.of();
         this.names = new String[0];
         this.from = new int[0];
@@ -532,6 +539,8 @@ final class Plan {
     private Plan(Draft draft, ExprType type, int[] answer, int whole, BitSet picked) {
         this.queries = draft.queries == null ? List.of() : draft.queries;
         this.inside = draft.inside == null ? List.of() : draft.inside;
+        this.values = draft.values == null ? List.of() : draft.values;
+        this.said = draft.said == null ? List.of() : draft.said;
         this.steps = List.copyOf(draft.steps);
         this.names = Arrays.copyOf(draft.names, draft.columns);
         this.from = Arrays.copyOf(draft.from, draft.columns);
@@ -548,11 +557,23 @@ final class Plan {
         return !queries.isEmpty();
     }
 
-    /** The plan of {@code query}, a table query inside one of this plan's values; null where it is none of them. */
+    /** The plan of {@code query}, a table query inside one of this plan's values, or of the rows of {@code query},
+     *  a graph that writes objects of them; null where it holds none of it. */
     @com.legend.base.Nullable Plan inside(TypedSpec query) {
         for (int i = 0; i < queries.size(); i++) {
             if (queries.get(i) == query) {
                 return inside.get(i);
+            }
+        }
+        return null;
+    }
+
+    /** The table query this plan made of {@code value}, which the value code writes as one; null where it made
+     *  none. */
+    @com.legend.base.Nullable TypedSpec said(TypedSpec value) {
+        for (int i = 0; i < values.size(); i++) {
+            if (values.get(i) == value) {
+                return said.get(i);
             }
         }
         return null;
@@ -617,7 +638,22 @@ final class Plan {
         while (root instanceof TypedFrom from) {
             root = from.source();
         }
-        return root instanceof TypedSerializeGraph graph ? objects(lowerer, graph) : of(lowerer, query, null, null);
+        if (root instanceof TypedSerializeGraph graph) {
+            return objects(lowerer, graph);
+        }
+        return Lowerer.valued(root) ? value(lowerer, root) : of(lowerer, query, null, null);
+    }
+
+    /**
+     * The plan of a statement that answers one {@code value}: it has no rows of its own, and holds the plan of each
+     * table query inside the value. The value itself is not the plan's yet.
+     */
+    private static @com.legend.base.Nullable Plan value(Lowerer lowerer, TypedSpec value) {
+        Draft draft = new Draft(lowerer, List.of(), null);
+        if (!new Reads(draft, List.of(), List.of()).of(value)) {
+            return null;
+        }
+        return new Plan(draft, value.info(), new int[0], 0, new BitSet());
     }
 
     /**
@@ -635,7 +671,8 @@ final class Plan {
             if (plan == null) {
                 return null;
             }
-            queries.add(writer.source());
+            // held by the graph that writes them: two may write objects of the same rows
+            queries.add(writer);
             rows.add(plan);
         }
         return new Plan(queries, rows, graph.info());
@@ -870,13 +907,17 @@ final class Plan {
         return false;
     }
 
+    private static final String[] NO_NAMES = new String[0];
+    private static final int[] NO_NUMBERS = new int[0];
+
     /** A plan while it is made: its steps so far, and the columns numbered so far. */
     private static final class Draft {
         private final Lowerer lowerer;
         final ArrayList<Step> steps = new ArrayList<>();
-        String[] names = new String[16];
-        int[] from = new int[16];
-        int[] slots = new int[16];
+        // no room is made for columns until one is numbered: a statement that is one value numbers none
+        String[] names = NO_NAMES;
+        int[] from = NO_NUMBERS;
+        int[] slots = NO_NUMBERS;
         int columns;
         int reads;
         /** The made columns that are another column under a new name: a value that is one read of its row. */
@@ -889,6 +930,8 @@ final class Plan {
         private final @com.legend.base.Nullable Reads outer;
         @com.legend.base.Nullable ArrayList<TypedSpec> queries;
         @com.legend.base.Nullable ArrayList<Plan> inside;
+        @com.legend.base.Nullable ArrayList<TypedSpec> values;
+        @com.legend.base.Nullable ArrayList<TypedSpec> said;
 
         Draft(Lowerer lowerer, List<TypedSort.TypedSortKey> had, @com.legend.base.Nullable Reads outer) {
             this(lowerer, had, outer, false);
@@ -910,6 +953,16 @@ final class Plan {
             }
             queries.add(query);
             inside.add(plan);
+        }
+
+        /** {@code value}, which the value code writes as a table query of its own making, is {@code query}. */
+        void says(TypedSpec value, TypedSpec query) {
+            if (values == null || said == null) {
+                values = new ArrayList<>(2);
+                said = new ArrayList<>(2);
+            }
+            values.add(value);
+            said.add(query);
         }
 
         /**
@@ -1059,7 +1112,7 @@ final class Plan {
             if (plan == null) {
                 return false;
             }
-            holds(node.source(), plan);
+            holds(node, plan);
             return true;
         }
 
@@ -1206,9 +1259,10 @@ final class Plan {
         /** A new column's number: {@code name}, at {@code slot} of the row of read {@code read}, or made (-1, -1). */
         int column(String name, int read, int slot) {
             if (columns == names.length) {
-                names = Arrays.copyOf(names, columns * 2);
-                from = Arrays.copyOf(from, columns * 2);
-                slots = Arrays.copyOf(slots, columns * 2);
+                int room = Math.max(16, columns * 2);
+                names = Arrays.copyOf(names, room);
+                from = Arrays.copyOf(from, room);
+                slots = Arrays.copyOf(slots, room);
             }
             names[columns] = name;
             from[columns] = read;
@@ -1526,10 +1580,18 @@ final class Plan {
                 case TypedPropertyAccess p when draft.outer != null && p.source() instanceof TypedVariable var
                         && !inner.contains(var.name()) && draft.outer.binds(var.name()) ->
                         any == null && draft.outer.outside(var.name(), p);
+                // a property that is no column of the rows (a TDS's csv) is read of its source, as any other
+                case TypedPropertyAccess p when !(p.source() instanceof TypedVariable)
+                        && Type.schemaView(p.source().info().type()) instanceof Type.RelationType rows
+                        && (rows.column(p.property()) != null || rows.isLateBound()) ->
+                        said(p, Lowerer.columnRead(p, rows));
                 case TypedPropertyAccess p -> of(p.source());
+                case TypedNativeCall c when ValueCollectionOps.relationSpaceRewrite(c) instanceof TypedSpec query ->
+                        said(c, query);
                 // a total with no rule of its own as a value is its group's to write, and a calendar's total likewise
                 case TypedNativeCall c -> (totals || Scalars.ruled(c) || Aggregates.reducerOrNull(c.callee()) == null)
-                        && CalendarAgg.calendarCallOf(c) == null && all(c.children());
+                        && CalendarAgg.calendarCallOf(c) == null
+                        && (RelationPredicates.applies(c) ? rows(c) : all(c.children()));
                 case TypedIf i -> all(i.children());
                 case TypedCollection c -> all(c.children());
                 case TypedCast c -> all(c.children());
@@ -1558,6 +1620,29 @@ final class Plan {
             }
             // nor does a plan inside a field of an object read a row outside by name
             return any == null && draft.outer != null && draft.outer.outside(name, p);
+        }
+
+        /** {@code c}, a native that reads one argument as rows: a plan hands it them, so that argument is a table
+         *  query, and nothing the value code would write as one. Its other arguments are values. */
+        private boolean rows(TypedNativeCall c) {
+            int searched = RelationPredicates.searched(c);
+            for (int i = 0; i < c.args().size(); i++) {
+                TypedSpec argument = c.args().get(i);
+                if (i == searched ? !inside(argument) : !of(argument)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /** {@code value}, which the value code writes as the table query {@code query} of its own making: the plan
+         *  makes the query, and the value code reads it of the plan. */
+        private boolean said(TypedSpec value, TypedSpec query) {
+            if (!inside(query)) {
+                return false;
+            }
+            draft.says(value, query);
+            return true;
         }
 
         /** A table query inside the value: a plan of its own, which reads this value's rows where it reads outside
