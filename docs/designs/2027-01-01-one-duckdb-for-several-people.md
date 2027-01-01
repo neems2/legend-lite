@@ -14,7 +14,9 @@ deployable duckdb server with lite that can enforce permissions". And the same d
 And later that day, shown the page as changed to those: "I mean if it simplifies let's only do kerberos I'm fine with that";
 "Why can't something that wants odbc/jdbc connect? P() is just a postgres table function?"; "Why can't we do the grants and
 revokes in #sql?"; "So lite is going to feel like database server as much as possible right?"; and, of the two things that
-would make it so, "Put those two as follow ups of our plan for this".
+would make it so, "Put those two as follow ups of our plan for this". And on how a statement that writes is checked: "Is
+there a trick to somehow make the write statement minimal changes to basically make it a read get duckdb to tell us then swap
+in just the write part like a SELECT that turns into a insert as select".
 
 And before, 2026-12-26: "I guess it doesn't even need to be single tenant lite server if we have user identity - we use the
 identity in the current user filter?", then "that is exactly right we don't want to two hops (lite and warehouse) for this
@@ -134,11 +136,14 @@ prints a list for "the account that deploys", and the entitlements account gives
      given to the person, read from DuckDB's own parse of the text. So what is checked is what runs, whatever the planner
      did. This is the warehouse's check. It moves into a library that both programs use, never a copy. A query that
      writes rows is refused by name here: rows come in by a load.
-   - **A statement of a deploy, a load or a refresh:** which tables it reads, adds to and changes, and what it makes, is read
-     from the statement's own tree, the one its text is written from, so here too what is checked is what runs. Lite does
-     that today to make `rights`' lists (`TableUses`). Each statement is checked against the account's grants before
-     anything runs. SQL text that a model carries inside one is no tree of lite's: it is checked by DuckDB's parse where it
-     is a `SELECT`, and refused by name otherwise. This check is the new part, and the one a mistake would hide in.
+   - **A statement that writes** (a deploy's, a load's, a refresh's) **is a short head and one read.** The head says what is
+     made, or which one table rows are added to, changed in or taken from: `INSERT INTO desk.trade`, `CREATE VIEW ... AS`,
+     `UPDATE desk.trade ... FROM ( ) ...`. The read says which rows, and is an ordinary `SELECT`. The read is checked as a
+     query's statement is, by DuckDB's parse of its text, and that same text, letter for letter, is what runs inside the
+     head. The head has a fixed form that names one thing, and the check holds it to that form and looks up the right on
+     that thing. So here too what is checked is what runs, and lite's own word on a statement decides nothing. A statement
+     with no read (an empty table, a new column) is a head alone. One in no such form is refused by name, SQL text that a
+     model carries among them unless it is a `SELECT`.
 
    Behind both, DuckDB itself is closed off: it opens no file, address or database but the folder a load is read from and the
    server's catalogs.
@@ -186,6 +191,8 @@ grants.
 - **Kerberos alone.** Whoever wants to try the server needs a login server. The tests start one of their own (Apache
   Kerby), which is test code. So the week through this server is played by the repository's test, and not by
   `story/play.sh` from a laptop.
+- **A load's statements have to be of that form,** a head and one read. Those of lite's that are not so today are written
+  so, on every DuckDB, or the server refuses them. How many there are is not counted yet.
 - **One machine for all:** its memory and its processors. As many queries run at once as the server is told; the rest wait.
 - **A reader gets what was last deployed,** not what the model in front of them says.
 - **While the server runs, no other program opens its file.** Every load goes through the server.
@@ -219,6 +226,10 @@ grants.
   that names another team's schema. Each is refused, or gets the deployed rows and no more.
 - Two people, one query, each their own rows: by a view, by a function with a parameter, by a class over it.
 - The warehouse's own tests of the check pass on the library as they pass today, its list of DuckDB's functions among them.
+- Tried on DuckDB 2.0.1 on 1 January: its parse refuses a write as a whole ("Only SELECT statements can be serialized"),
+  lists every table of the read alone, a sub-query's too, and a file read as the function that reads it, and counts two
+  statements as two. Each kind of write runs when built as a head and that read: rows added, changed, taken away, all three
+  in one `MERGE`, a table, a view and a function made.
 - Tried on 26 and 27 December for the old page, not tried again: eight people at once on one statement got no row of
   another's; a reader's statement is checked in 1.5 ms; a connection of one's own opens in under 1 ms; loads into Iceberg
   tables land from a DuckDB closed off as in point 5, and it refuses another catalog's address, another folder of the bucket
