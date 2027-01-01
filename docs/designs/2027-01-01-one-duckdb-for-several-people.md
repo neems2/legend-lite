@@ -13,7 +13,8 @@ deployable duckdb server with lite that can enforce permissions". And the same d
 
 And later that day, shown the page as changed to those: "I mean if it simplifies let's only do kerberos I'm fine with that";
 "Why can't something that wants odbc/jdbc connect? P() is just a postgres table function?"; "Why can't we do the grants and
-revokes in #sql?"
+revokes in #sql?"; "So lite is going to feel like database server as much as possible right?"; and, of the two things that
+would make it so, "Put those two as follow ups of our plan for this".
 
 And before, 2026-12-26: "I guess it doesn't even need to be single tenant lite server if we have user identity - we use the
 identity in the current user filter?", then "that is exactly right we don't want to two hops (lite and warehouse) for this
@@ -177,8 +178,10 @@ grants.
 - **No SQL tool of a person's own connects yet.** The SQL is ready for one: it is Postgres's, and `p( )` is written as a
   table function. What is missing is the protocol. Lite's server speaks HTTP, and a tool's driver (JDBC, ODBC) speaks a
   database's own. A door on lite's server that speaks Postgres's protocol would let any Postgres driver in; the study of
-  lite's SQL decided on one (`docs/LEGEND_SQL_STUDY_2026_10_11.md`, 3.5) and nobody built it. It turns none of the 55 steps,
-  so it is in `LATER.md`. Until then SQL goes to the query call, from Python, a page or a program that speaks HTTP.
+  lite's SQL decided on one (`docs/LEGEND_SQL_STUDY_2026_10_11.md`, 3.5) and nobody built it. It is the second follow-up
+  below. Until then SQL goes to the query call, from Python, a page or a program that speaks HTTP.
+- **Two ways of naming, until the first follow-up.** A query names things as the model does (`p('desk::Book.positions')`),
+  and a `GRANT` as the database does (`trades__desk.positions`).
 - **Kerberos alone.** Whoever wants to try the server needs a login server. The tests start one of their own (Apache
   Kerby), which is test code. So the week through this server is played by the repository's test, and not by
   `story/play.sh` from a laptop.
@@ -189,7 +192,7 @@ grants.
 
 ## What it will not do
 
-- Postgres's protocol on lite's server (above), or the warehouse's SQL calls there.
+- The warehouse's SQL calls on lite's server. Postgres's protocol there is a follow-up with a page of its own (below).
 - Signing in by a password.
 - `GRANT` and `REVOKE` through lite on Postgres or Snowflake: refused by name there, where the database's own tools give
   rights.
@@ -232,6 +235,20 @@ Tier 2. Four pull requests, each useful alone; none needs `run-cloud`.
    played there.
 3. **The week as a test** on every pull request, through the server, over Iceberg tables, with Kerberos.
 4. **The same week over the server's own file.**
+
+**Two follow-ups, so that lite's server feels like a database's as far as it can.** Neither turns a step of the 55; they
+come after the four above, on the user's word.
+
+5. **A query names what is deployed as the database does:** `SELECT ... FROM trades__desk.positions`, `FROM desk.trade`,
+   `FROM trades__desk.trades_at('XLON')`, beside `p( )` and `tb( )`, on every database. So a query and a `GRANT` name a thing
+   alike, and the week's SQL is sent as it is written for Postgres. The place is there: lite's SQL reader asks its dialect
+   what a plain table name is, which the IQ dialect answers from the model's tables today and Postgres's refuses. New is the
+   list of each product's deployed names, which one place makes from the product's own. A name that two things of the model
+   share is refused by name. Read in the code, not tried. One pull request, and a register row.
+6. **A door on lite's server that speaks Postgres's protocol,** so that a driver of Postgres's (JDBC, ODBC, `psql`, a BI
+   tool) connects, signs in by Kerberos and sends the same SQL. A page of its own first. The study sized it at 6 to 9
+   thousand lines: the protocol, a catalog made from the model that tools list tables and columns from, and a test for each
+   tool.
 
 Two new register rows (on this database the server checks every statement, and `#P{ }` takes values alone; `GRANT` and
 `REVOKE` in `#SQL{ }#`, which are lite's own), and three amended:
