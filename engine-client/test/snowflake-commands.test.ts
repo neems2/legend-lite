@@ -286,7 +286,7 @@ describe("a page's query on Snowflake", () => {
     assert.deepEqual(values, [{ _type: 'parameter', name: 'least' }, { _type: 'keys', cell: 0 }]);
     assert.deepEqual(sent.map((s) => s.statement), [root.keys.named.statement, `${statement.slice(0, each!.start)}, ${copy(0)}, ${copy(1)}${statement.slice(each!.end)}`]);
     // what fails in it is said without the words of the procedure that ran it
-    const failed = inTurn([422, { code: '100038', message: `Uncaught exception of type 'STATEMENT_ERROR' on line 4 at position 24 : Numeric value 'x' is not recognized` }]);
+    const failed = inTurn([422, { code: '100038', message: `Uncaught exception of type 'STATEMENT_ERROR' on line 4 at position 24 : Uncaught exception of type 'STATEMENT_ERROR' on line 1 at position 6 : Numeric value 'x' is not recognized` }]);
     await assert.rejects(query(failed.on, '{n: Integer[1]|$n + 1}', undefined, { n: 1 }), { message: "Numeric value 'x' is not recognized" });
   });
 
@@ -681,6 +681,34 @@ describe("a file chosen on the person's computer, for Snowflake, by a page that 
     await runsOnSnowflake(on, planner).deploymentRun(two, FIXTURE.deployment, { load: { ingest: 'feed::Moves', files: [{ dataset: 'SAME', name: 'a.csv', bytes: same }, { dataset: 'MOVE', name: 'b.csv', bytes: same }] } });
     assert.deepEqual(asked().slice(0, 3), ['COPY INTO', 'COPY INTO', 'the load']);
     assert.equal(new Set(sent.slice(0, 2).map(({ statement }) => statement)).size, 2);
+  });
+
+  it('goes beside the others of its load, for which the person is asked once, and the first that failed is told', async () => {
+    const files = ['a', 'b', 'c'].map((n) => ({ dataset: 'TRADE', name: `${n}.csv`, bytes: bytes(`ID,SYMBOL,QTY,PX,AT\n${n},AAPL,10,,\n`) }));
+    const three: SnowflakeCommand = { load: { ingest: 'feed::Trades', files } };
+    const { on, asked } = storing();
+    let asking = 0;
+    let all = (): void => {};
+    const begun = new Promise<void>((done) => { all = done; });
+    await run({
+      signIn: async (of) => {
+        assert.equal(++asking, 1);
+        await new Promise((done) => setTimeout(done, 5));
+        asking--;
+        return on.signIn(of);
+      },
+      fetch: async (to, init) => {
+        const said = await on.fetch!(to, init);
+        if (asked().length === 3) all();
+        // none is done until each has begun
+        await begun;
+        return said;
+      },
+    }, three);
+    assert.deepEqual(asked(), ['COPY INTO', 'COPY INTO', 'COPY INTO', 'the load']);
+    const short = storing(undefined, (text) => (text.includes('\na,') ? Buffer.byteLength(text) : 7));
+    await assert.rejects(run(short.on, three), /^Error: the file 'b\.csv' was not loaded: Snowflake wrote 7 of its \d+ bytes/);
+    assert.deepEqual([short.own.size, short.asked().includes('the load')], [0, false]);
   });
 
   it('is not sent where it has no bytes: its load alone is, which says whether that may be', async () => {

@@ -227,8 +227,11 @@ public final class PlanJson {
      *  it, whose answers its connection keeps.
      *  75 since 2026-12-29 (docs/designs/2026-12-29-lite-reads-a-product-as-it-is-deployed.md): a statement's site may be told
      *  by the database's own {@code codes}, not by a token the statement raises, its last operand then the database's words;
-     *  and a source in the typed SQL tree may be what is {@code deployed} for an access point. */
-    public static final int VERSION = 75;
+     *  and a source in the typed SQL tree may be what is {@code deployed} for an access point.
+     *  76 since 2026-12-29 (docs/designs/2026-12-29-getting-data-in.md, signed by the user that day): a site's operand may be
+     *  {@code oneOf} the names its plan holds, a delivery's files, and the raise then sends, behind the site's token, the
+     *  place of the one it means, before any count: a v75 reader would refuse the raise as one of too many counts. */
+    public static final int VERSION = 76;
 
     private PlanJson() {
     }
@@ -1741,6 +1744,7 @@ public final class PlanJson {
             case Operand.Bool b -> b.value();
             case Operand.Day d -> d.iso();
             case Operand.Instant t -> t.iso();
+            case Operand.OneOf one -> new ArrayList<Object>(one.names());
             case Operand.Computed c -> true;
         };
         return Map.of(o.key(), value);
@@ -1760,6 +1764,8 @@ public final class PlanJson {
         m.put(new Operand.Bool(false).key(), v -> new Operand.Bool(((Json.Bool) v).value()));
         m.put(new Operand.Day("").key(), v -> new Operand.Day(((Json.Str) v).value()));
         m.put(new Operand.Instant("").key(), v -> new Operand.Instant(((Json.Str) v).value()));
+        m.put(new Operand.OneOf(List.of()).key(), v -> new Operand.OneOf(((Json.Arr) v).items().stream().map(name ->
+                ((Json.Str) name).value()).toList()));
         m.put(Operand.Computed.IT.key(), v -> {
             if (!(v instanceof Json.Bool b) || !b.value()) {
                 throw new IllegalArgumentException("a computed operand's value is true: " + v);

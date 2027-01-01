@@ -59,6 +59,11 @@ class HistoryLoadsDatabricksTest extends HistoryLoads {
     }
 
     @Override
+    boolean tellsARow() {
+        return false;
+    }
+
+    @Override
     Db database() {
         String own = OWN + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
         made.add(own);
@@ -284,7 +289,7 @@ class HistoryLoadsDatabricksTest extends HistoryLoads {
         Project p = new Project(database(), "t::One", "[ T( ID: BigInt ); ]");
         DatasetFile file = DatasetFile.Located.of("dbfs:/FileStore/none/t.csv", null, false);
         String said = refused("a load", () -> DeploymentCommand.plan(p.ctx, "t::Deployed", new DeploymentCommand.Load("t::One",
-                Map.of("T", file), Set.of(), "one", null)));
+                Map.of("T", List.of(file)), Map.of(), Set.of(), "one", null)));
         assertEquals("the deployment t::Deployed cannot be landed: the deployment t::Deployed's history target t::History is a Databricks connection, on which lite keeps no"
                 + " history yet: a load there cannot yet be undone when it breaks halfway", said);
         assertEquals(List.of(), p.everything());

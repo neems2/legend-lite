@@ -103,7 +103,7 @@ final class RefreshCommand {
         } catch (IOException | UncheckedIOException e) {
             why = e.toString();
         } catch (LegendCompileException | DataError | NotImplementedException | IllegalArgumentException e) {
-            why = String.valueOf(e.getMessage());
+            why = CommandRun.said(e);
         }
         err.println("ERROR: " + why + (code == NOT_UNDERSTOOD ? " (legend-lite refresh --help)" : ""));
         return code;

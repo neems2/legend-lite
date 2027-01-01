@@ -61,6 +61,43 @@ public record DataStores(Map<DataRef.Namespace, Path> roots, Map<String, Path> f
         }
     }
 
+    /** How much of a file its first line is looked for in. */
+    private static final int FIRST_LINE = 1 << 16;
+
+    /** {@code file}'s first line without its end, which a load names its CSV file's columns by ({@code
+     *  planner.DeploymentCommand.DatasetFile#firstLine}); null where it is no text of UTF-8 or has no end in 64 KiB. A quote
+     *  that is open where a line ends takes in the line after it: whoever knows the file's format ends its header. */
+    public static @com.legend.base.Nullable String firstLine(Path file) {
+        try (InputStream bytes = Files.newInputStream(file)) {
+            byte[] top = bytes.readNBytes(FIRST_LINE);
+            int end = end(top);
+            return end == FIRST_LINE ? null : java.nio.charset.StandardCharsets.UTF_8.newDecoder().decode(
+                    java.nio.ByteBuffer.wrap(top, 0, end)).toString();
+        } catch (java.nio.charset.CharacterCodingException e) {
+            return null;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Where the first line ends that leaves no quote open, of either kind; or the last one, where each leaves one. */
+    private static int end(byte[] top) {
+        int last = -1;
+        boolean one = false;
+        boolean two = false;
+        for (int i = 0; i < top.length; i++) {
+            one ^= top[i] == '\'';
+            two ^= top[i] == '"';
+            if (top[i] == '\n' || top[i] == '\r') {
+                if (!one && !two) {
+                    return i;
+                }
+                last = i;
+            }
+        }
+        return last < 0 ? top.length : last;
+    }
+
     /**
      * The bytes {@code name} names in {@code namespace}: refused by name where these stores have no store for the
      * namespace ({@link IllegalStateException}) or no file of that name ({@link java.io.FileNotFoundException}, in

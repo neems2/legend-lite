@@ -276,6 +276,9 @@ class PlanTypesAreDataTest {
                     "ExecutionPlan$LoadStep$Bind$Value.text", "ExecutionPlan$Parameter.enumValues",
                     "ExecutionPlan$Sql.content", "HostJudgment$AssertError.expected",
                     "HostJudgment$RowArg$Literal.text", "Operand$Day.iso", "Operand$Instant.iso",
+                    // 2026-12-30 (docs/designs/2026-12-29-getting-data-in.md, step 2): the names of a delivery's files, one of
+                    // which the statement refuses by its place among them
+                    "Operand$OneOf.names", "SqlExpr$RaiseText.among",
                     "Operand$Text.value", "RefereeLoad.content", "RootLoop.fragments", "SqlExpr$DateLit.iso",
                     "SqlExpr$StringLit.value", "SqlExpr$TimeLit.iso", "SqlExpr$TimestampLit.iso",
                     "TestPlan$Side$Constant.cells")),

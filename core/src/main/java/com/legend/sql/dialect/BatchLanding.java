@@ -17,7 +17,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
@@ -120,26 +122,149 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
     /** A delivered file, by its name, and the whitespace its texts are read without. */
     public sealed interface Delivered {
 
-        String name();
+        Named name();
 
         Trim trim();
 
-        /** A CSV file: how it is laid out, and how it writes each date and time column, by the column's name. */
-        record Csv(String name, Layout layout, Map<String, Written> dates, Trim trim) implements Delivered {
+        /** This, called {@code otherwise} in a refusal. */
+        default Delivered named(Named otherwise) {
+            return switch (this) {
+                case Csv csv -> new Csv(otherwise, csv.layout(), csv.header(), csv.dates(), csv.trim());
+                case Parquet parquet -> new Parquet(otherwise, parquet.vectorized(), parquet.mayBeMissing(), parquet.unread(),
+                        parquet.trim());
+                case Json json -> new Json(otherwise, json.dates(), json.mayBeMissing(), json.deleted(), json.trim());
+            };
+        }
+
+        /** A CSV file: how it is laid out, and how it writes each date and time column, by the column's name. {@code header}:
+         *  the names its first line gives its cells, in their order, where whoever sends it has read them: a cell of no
+         *  column's name is not read, and a column that no cell has is null in every row. Null where nobody has: its cells are
+         *  then its dataset's columns in their order, and its header must say so where it has one. */
+        record Csv(Named name, Layout layout, @Nullable List<String> header, Map<String, Written> dates, Trim trim)
+                implements Delivered {
+            public Csv {
+                header = header == null ? null : List.copyOf(header);
+            }
+
+            /** What its header must say, of a file of {@code columns}. */
+            List<String> names(List<SqlDdl.Column> columns) {
+                return header != null ? header : columns.stream().map(SqlDdl.Column::name).toList();
+            }
+
+            /** The place of {@code column}'s cell on a line, from 0, or -1 where it has none. */
+            int cell(SqlDdl.Column column, List<SqlDdl.Column> columns) {
+                return names(columns).indexOf(column.name());
+            }
+
+            /** What a table that its lines are read into calls each cell: its column, or a name of no column. */
+            List<String> cells(List<SqlDdl.Column> columns) {
+                List<String> names = names(columns);
+                return IntStream.range(0, names.size()).mapToObj(i -> columns.stream().anyMatch(c -> c.name().equals(names
+                        .get(i))) ? names.get(i) : "__cell_" + (i + 1)).toList();
+            }
         }
 
         /** A Parquet file: its dataset's columns are among its own by their names, in any order, each holding values
-         *  of its column's own kind; a column of any other name is not read. Its ingest may say which of a database's
+         *  of its column's own kind; a column of any other name is not read, and is told in {@code unread}. One it lacks is refused, but of {@code mayBeMissing}, which is then null in every row. Its ingest may say which of a database's
          *  two readers of such files reads it ({@code vectorized}; null where it does not): a database with one reader
          *  has nothing to choose. */
-        record Parquet(String name, @Nullable Boolean vectorized, Trim trim) implements Delivered {
+        record Parquet(Named name, @Nullable Boolean vectorized, Set<String> mayBeMissing, Unread unread, Trim trim)
+                implements Delivered {
         }
 
         /** A JSON file: one object a line. A member of a column's name is that column's value, in any order, and a
          *  member of any other name is not read. Each value is of its column's kind, or, in a column of numbers or of
-         *  booleans, a text that writes one; a date and a time is a text, written as {@code dates} says of its column. */
-        record Json(String name, Map<String, Written> dates, Trim trim) implements Delivered {
+         *  booleans, a text that writes one; a date and a time is a text, written as {@code dates} says of its column. A
+         *  column that none of its lines names is refused, but of {@code mayBeMissing}; a line that is marked {@code deleted}
+         *  need name no more than its key. */
+        record Json(Named name, Map<String, Written> dates, Set<String> mayBeMissing, @Nullable Deleted deleted, Trim trim)
+                implements Delivered {
         }
+    }
+
+    /** What marks a file's row deleted: one of {@code values} in its {@code field}. {@code unnamed}: where a JSON file that names
+     *  the field on no line is told, which deletes nothing and is no fault of the file; null where the field is a column too. */
+    public record Deleted(String field, List<String> values, @Nullable Unread unnamed) {
+        public Deleted {
+            values = List.copyOf(values);
+        }
+    }
+
+    /** The {@code table}, of {@link #UNREAD}, that the columns of a file that are not read are told in, as the file's at
+     *  {@code place}, from 1. */
+    public record Unread(SqlDdl.CreateTable table, int place) {
+    }
+
+    /** What a table of a dataset's columns that are not read has: a column's name, its file's place and its own in it. */
+    public static final List<SqlDdl.Column> UNREAD = List.of(new SqlDdl.Column("name", false, new SqlDdl.ColumnType.Plain(
+            SqlDdl.ColumnType.Kind.VARCHAR), false, false), new SqlDdl.Column("place", false, new SqlDdl.ColumnType.Plain(
+                    SqlDdl.ColumnType.Kind.INTEGER), false, false), new SqlDdl.Column("i", false, new SqlDdl.ColumnType.Plain(
+                            SqlDdl.ColumnType.Kind.INTEGER), false, false));
+
+    /** What a file is called in a refusal of it: its one name; or, of rows read of several files at once, the name of
+     *  {@code names} at the {@code place}, from 1, that each row says it came from. {@code row}: how
+     *  what reads the file says where in it a row is, or null where that is not asked. */
+    public record Named(List<String> names, @Nullable SqlExpr place, @Nullable At row) {
+        public Named {
+            names = List.copyOf(names);
+        }
+
+        public Named(List<String> names, @Nullable SqlExpr place) {
+            this(names, place, null);
+        }
+
+        public static Named of(String name) {
+            return new Named(List.of(name), null);
+        }
+
+        /** This, in a refusal of a row that says where it is. */
+        Named at(At row) {
+            return new Named(names, place, row);
+        }
+
+        /** The name of a file read by itself. */
+        public String only() {
+            if (place != null) {
+                throw new IllegalStateException("one of several files: " + names);
+            }
+            return names.getFirst();
+        }
+
+    }
+
+    /** The line of its file that a row begins on, the first 1, in what reads it there. */
+    static final String LINE = "__line_number";
+
+    /** Which of its file's rows a row is, its header counted, in what reads it there. */
+    static final String ROW = "__row_number";
+
+    /** How a refusal of a row says where it is: by its {@link #LINE}, by its {@link #ROW}, or by its line where that is known. */
+    enum Told { LINE, ROW, EITHER }
+
+    /** That, of a file whose header is {@code header} lines. */
+    public record At(Told told, int header) {
+    }
+
+    /** {@code file}, read so that a refusal of one of its rows says where it is ({@link #told}). */
+    public final Delivered byRow(Delivered file) {
+        return file.named(file.name().at(new At(told(file), file instanceof Delivered.Csv csv ? csv.layout().header()
+                : 0)));
+    }
+
+    /** What is known of where a row of {@code file} is as it is read so: a Parquet file has no lines. */
+    Told told(Delivered file) {
+        return file instanceof Delivered.Parquet ? Told.ROW : Told.LINE;
+    }
+
+    /** How many lines the header of {@code file} is, whose cells are {@code names}: a name may have a line's end in it. */
+    static long headerLines(Delivered.Csv file, List<String> names) {
+        return file.layout().header() + (file.layout().named() ? names.stream().flatMapToInt(String::chars).filter(c -> c == '\n')
+                .count() : 0);
+    }
+
+    /** Whether {@code file} is read so. */
+    static boolean isByRow(Delivered file) {
+        return file.name().row() != null;
     }
 
     /** How a JSON file's lines are read where the database's reader of text reads them: each whole, as one value. A
@@ -230,6 +355,12 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
      *  the database; or null where it does. None does until its landing says so. */
     public @Nullable String notRead(String address) {
         return "a load reads no file by its address yet: it is given the file";
+    }
+
+    /** Whether a CSV file is read by its columns' names, whatever their order, where its first line is known: on none until
+     *  its landing says that it is. */
+    public boolean readsByName() {
+        return false;
     }
 
     /** Whether a delivery is cleaned as its dataset's preprocessors say where it lands on the database: on none until
@@ -382,8 +513,69 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
 
     /** A raise of {@code kind}, its {@code facts} the model's own words. */
     final String raise(RaiseKind kind, String... facts) {
-        return dialect.newWriter().expr(SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(kind,
-                Arrays.stream(facts).<SqlExpr>map(SqlExpr.StringLit::new).toList())), 0).text();
+        return raise(kind, Stream.empty(), Map.of(), Stream.empty(), facts);
+    }
+
+    /** {@link #raise(RaiseKind, String...)} of {@code file}, its first fact. */
+    final String raise(RaiseKind kind, Named file, String... facts) {
+        At where = kind.ofARow() ? file.row() : null;
+        if (where == null) {
+            return raise(kind, file, Stream.empty(), facts);
+        }
+        Told told = where.told();
+        String line = told == Told.ROW ? "" : raise(kind, file, Stream.of(at(LINE)), facts);
+        String row = told == Told.LINE ? "" : raise(kind, file, Stream.of(new SqlExpr.StringLit(where.header() == 0 ? "" : String.valueOf(where.header())), at(ROW)), facts);
+        return told == Told.LINE ? line : told == Told.ROW ? row : "CASE WHEN " + dialect.ddlIdentifier(LINE, true)
+                + " IS NOT NULL THEN " + line + " ELSE " + row + " END";
+    }
+
+    private static SqlExpr at(String column) {
+        return SqlExpr.Column.physical(null, column, true);
+    }
+
+    private String raise(RaiseKind kind, Named file, Stream<SqlExpr> last, String... facts) {
+        return raise(kind, Stream.of(file.place() == null ? new SqlExpr.StringLit(file.only()) : file.place()),
+                file.place() == null ? Map.of() : Map.of(0, file.names()), last, facts);
+    }
+
+    private String raise(RaiseKind kind, Stream<SqlExpr> first, Map<Integer, List<String>> among, Stream<SqlExpr> last,
+            String... facts) {
+        return dialect.newWriter().expr(SqlExpr.Call.of(SqlFn.ERROR, new SqlExpr.RaiseText(kind, Stream.<Stream<? extends
+                SqlExpr>>of(first, Arrays.stream(facts).map(SqlExpr.StringLit::new), last).<SqlExpr>flatMap(s -> s).toList(),
+                among)), 0).text();
+    }
+
+    /** What {@code file}, which has no column {@code c}, is refused by; null where it may lack it. */
+    final @Nullable String lacks(Delivered file, SqlDdl.Column c) {
+        Set<String> mayBeMissing = switch (file) {
+            case Delivered.Csv csv -> throw new IllegalStateException("a CSV file's columns are known as it is planned");
+            case Delivered.Parquet parquet -> parquet.mayBeMissing();
+            case Delivered.Json json -> json.mayBeMissing();
+        };
+        return c.notNull() || c.primaryKey() ? raise(RaiseKind.FILE_COLUMN_NEEDED, file.name(), c.name())
+                : mayBeMissing.contains(c.name()) ? null : raise(RaiseKind.FILE_COLUMN_MISSING, file.name(), c.name());
+    }
+
+    /** {@code value}, {@code c}'s of {@code file}'s {@code cell}, refused where that is none and the column must have one: a
+     *  database's own words for it name neither the file nor the row. */
+    final String must(SqlDdl.Column c, String cell, String value, Delivered file) {
+        return c.primaryKey() || c.notNull() ? either(cell + " IS NOT NULL", value, c, file, RaiseKind.FILE_VALUE_MISSING) : value;
+    }
+
+    /** Whether {@code c}'s value is a text as its file writes it, a document's too. */
+    static boolean isText(SqlDdl.Column c) {
+        return c.type() instanceof SqlDdl.ColumnType.Sized || c.type() instanceof SqlDdl.ColumnType.Plain p
+                && (p.kind() == SqlDdl.ColumnType.Kind.VARCHAR || p.kind() == SqlDdl.ColumnType.Kind.JSON);
+    }
+
+    /** What a value of {@code c}, a column of numbers or of truths, is refused for not being. */
+    static String words(SqlDdl.Column c) {
+        return c.type() instanceof SqlDdl.ColumnType.Plain p && p.kind() == SqlDdl.ColumnType.Kind.BIT ? TRUTH : NUMBER;
+    }
+
+    /** The value of {@code c} in a file that has no such column. */
+    final String none(SqlDdl.Column c) {
+        return typed("NULL", c) + " AS " + name(c);
     }
 
     /** The kind of table that {@code kept} is, as a right on it names the kind. */
@@ -458,9 +650,9 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
         if (written.format() == null) {
             asWritten = matches(text, "^" + ISO_DAY + (day ? "" : "(" + isoTime() + (zone == null ? ISO_OFFSET : "")
                     + ")?") + "$");
-            value = iso(text, day, zone == null);
+            value = iso(text, day, zone == null, file);
         } else {
-            String read = read(text, written.format());
+            String read = read(text, written.format(), file);
             String back = write(read, written.format());
             // a month's name, or the half of the day, in capitals or not
             boolean named = written.format().stream().anyMatch(f -> f.part() == DateFmt.Part.MONTH_ABBREV
@@ -472,7 +664,9 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
             value = inUtc(value, literal(zone));
         }
         String within = day ? value + " BETWEEN DATE '0001-01-01' AND DATE '9999-12-31'" : holdsTime(c, value);
-        return either("CASE WHEN " + text + " IS NULL THEN true WHEN " + asWritten + " THEN " + within + " ELSE false END",
+        String converts = converts(text, day, written.format(), file);
+        return either("CASE WHEN " + text + " IS NULL THEN true" + (converts == null ? "" : " WHEN NOT (" + converts
+                + ") THEN false") + " WHEN " + asWritten + " THEN " + within + " ELSE false END",
                 value, c, file, RaiseKind.FILE_DATE_WRITTEN_OTHERWISE, written.words());
     }
 
@@ -621,7 +815,7 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
 
     /** {@code value} where {@code holds}, else the refusal by {@code kind} of what {@code file} holds in {@code c}. */
     final String either(String holds, String value, SqlDdl.Column c, Delivered file, RaiseKind kind, String... facts) {
-        return either(holds, value, c, raise(kind, Stream.concat(Stream.of(file.name(), c.name()), Arrays.stream(facts))
+        return either(holds, value, c, raise(kind, file.name(), Stream.concat(Stream.of(c.name()), Arrays.stream(facts))
                 .toArray(String[]::new)));
     }
 
@@ -656,9 +850,21 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
     abstract String matches(String text, String pattern);
 
     /** {@code text}, a date or a time in ISO 8601's form, as one of its column's type; where it {@code tells} an offset, or
-     *  may, in UTC. */
-    String iso(String text, boolean day, boolean tells) {
-        return "CAST(" + text + (day ? " AS DATE)" : tells ? " AS TIMESTAMPTZ) AT TIME ZONE 'UTC'" : " AS TIMESTAMP)");
+     *  may, in UTC. One no calendar has is NULL or an error; never an error where {@code file} is read by its rows and
+     *  {@link #converts} does not ask: the database's own words do not tell the row. */
+    String iso(String text, boolean day, boolean tells, Delivered file) {
+        return cast(file) + "(" + text + (day ? " AS DATE)" : tells ? " AS TIMESTAMPTZ) AT TIME ZONE 'UTC'" : " AS TIMESTAMP)");
+    }
+
+    /** The conversion of a value of {@code file} written as a text. */
+    String cast(Delivered file) {
+        return "CAST";
+    }
+
+    /** Whether {@code text}, a date or a time in {@code format}, or in ISO 8601's form where that is null, is one the database
+     *  can convert, where that is asked before it does, since it has no conversion that is NULL where it cannot be. */
+    @Nullable String converts(String text, boolean day, @Nullable List<Field> format, Delivered file) {
+        return null;
     }
 
     /** The time {@code value} by the clock of {@code zone}, a literal, in UTC: of an hour that clock shows twice, the
@@ -667,8 +873,9 @@ public abstract sealed class BatchLanding permits LandingInSteps, LandingInOneTe
         return value + " AT TIME ZONE " + zone + " AT TIME ZONE 'UTC'";
     }
 
-    /** {@code text} read by a file's own {@code format}, a time of no zone: NULL or an error where it cannot be. */
-    abstract String read(String text, List<Field> format);
+    /** {@code text} read by its {@code file}'s own {@code format}, a time of no zone: NULL or an error where it cannot be, as
+     *  {@link #iso} has it. */
+    abstract String read(String text, List<Field> format, Delivered file);
 
     /** {@code value} written by a file's own {@code format}. */
     abstract String write(String value, List<Field> format);

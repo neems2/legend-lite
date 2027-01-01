@@ -14,6 +14,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * A COMMAND ON A DEPLOYMENT, as {@code deployment/plan} is asked for it: an object of one key, the command's name, over
@@ -50,11 +51,18 @@ final class CommandRequest {
     }
 
     /** What follows a command, as {@code deployment/plan} answers it: {@code {commands}}, each its name, the command a
-     *  runner sends back as it stands ({@link #read}) and the names it is after; or {@code {refused}}, why none does. */
-    static String write(DeploymentCommand.Next next) {
+     *  runner sends back as it stands ({@link #read}) and the names it is after; or {@code {refused}}, why none does. Beside
+     *  either is {@code byRow} where it is not empty, the refusals {@code toldByRow}: a load refused by one of these, or in the
+     *  database's own words of a file, is asked again with {@code "byRow": true}, and what that says tells the row. */
+    static String write(DeploymentCommand.Next next, Set<String> toldByRow) {
+        Map<String, Object> all = new TreeMap<>();
+        if (!toldByRow.isEmpty()) {
+            all.put("byRow", List.copyOf(toldByRow));
+        }
         String refused = next.refused();
         if (refused != null) {
-            return Json.toCompact(Map.of("refused", refused));
+            all.put("refused", refused);
+            return Json.toCompact(all);
         }
         List<Object> commands = new ArrayList<>();
         for (DeploymentCommand.Follower f : next.commands()) {
@@ -72,32 +80,55 @@ final class CommandRequest {
             follower.put("after", f.after());
             commands.add(follower);
         }
-        return Json.toCompact(Map.of("commands", commands));
+        all.put("commands", commands);
+        return Json.toCompact(all);
     }
 
     private static DeploymentCommand load(Json.Obj load) {
-        only(load, "a load", "ingest", "files", "mayBeEmpty", "request", "attributes");
-        Map<String, DeploymentCommand.DatasetFile> files = new LinkedHashMap<>();
+        only(load, "a load", "ingest", "files", "rows", "mayBeEmpty", "mayBeMissing", "request",
+                "attributes", "byRow");
+        Map<String, List<DeploymentCommand.DatasetFile>> files = new LinkedHashMap<>();
         for (Json.Node each : list(load, "a load", "files")) {
             Json.Obj file = object(each, "a load's file");
-            String dataset = text(file, "a load's file", "dataset");
-            if (files.put(dataset, file.has("address") ? located(file) : handed(file)) != null) {
-                throw new LiteV1Api.MalformedRequest("a load names two files for " + dataset);
+            files.computeIfAbsent(text(file, "a load's file", "dataset"), dataset -> new ArrayList<>()).add(file.has("address")
+                    ? located(file) : handed(file));
+        }
+        return new DeploymentCommand.Load(text(load, "a load", "ingest"), files, rows(load), mayBeEmpty(load, "a load"),
+                named(load, "a load", "mayBeMissing", "columns'"),
+                load.has("request") ? text(load, "a load", "request") : null, attributes(load, "a load"), byRow(load));
+    }
+
+    private static boolean byRow(Json.Obj load) {
+        if (load.has("byRow") && !(load.get("byRow") instanceof Json.Bool)) {
+            throw new LiteV1Api.MalformedRequest("a load says whether it is read by its rows by true or false");
+        }
+        return load.getOr("byRow", null) instanceof Json.Bool said && said.value();
+    }
+
+    /** How many rows each dataset's files were sent with, where {@code load} says it. */
+    private static Map<String, Long> rows(Json.Obj load) {
+        Map<String, Long> rows = new LinkedHashMap<>();
+        if (load.has("rows")) {
+            Json.Obj said = object(load.get("rows"), "a load's rows");
+            for (String dataset : said.fields().keySet()) {
+                if (!(said.get(dataset) instanceof Json.Num n) || !n.isInteger() || n.longValue() < 0) {
+                    throw new LiteV1Api.MalformedRequest("a load's rows of " + dataset + " are no whole number of rows");
+                }
+                rows.put(dataset, n.longValue());
             }
         }
-        return new DeploymentCommand.Load(text(load, "a load", "ingest"), files, mayBeEmpty(load, "a load"),
-                load.has("request") ? text(load, "a load", "request") : null, attributes(load, "a load"));
+        return rows;
     }
 
     private static DeploymentCommand.DatasetFile located(Json.Obj file) {
-        only(file, "a load's file at its address", "dataset", "address", "digest", "sent");
+        only(file, "a load's file at its address", "dataset", "address", "digest", "sent", "firstLine");
         if (file.has("sent") && !(file.get("sent") instanceof Json.Bool)) {
             throw new LiteV1Api.MalformedRequest("a load's file says whether it was sent for this load alone by true or false");
         }
         try {
             return DeploymentCommand.DatasetFile.Located.of(text(file, "a load's file", "address"), file.has("digest")
                     ? text(file, "a load's file", "digest") : null, file.getOr("sent", null) instanceof Json.Bool sent
-                            && sent.value());
+                            && sent.value(), firstLine(file));
         } catch (IllegalArgumentException e) {
             throw new LiteV1Api.MalformedRequest(String.valueOf(e.getMessage()), e);
         }
@@ -105,7 +136,7 @@ final class CommandRequest {
 
     /** {@code file} as a plan names it. Its format is the one that says nothing: its ingest's stands. */
     private static DeploymentCommand.DatasetFile handed(Json.Obj file) {
-        only(file, "a load's file", "dataset", "name", "size", "digest", "folder");
+        only(file, "a load's file", "dataset", "name", "size", "digest", "folder", "firstLine");
         String name = text(file, "a load's file", "name");
         String digest = text(file, "a load's file", "digest");
         if (!(file.getOr("size", null) instanceof Json.Num size) || !size.isInteger()) {
@@ -113,11 +144,16 @@ final class CommandRequest {
         }
         try {
             DataRef ref = new DataRef(DataRef.Namespace.HOST, name, digest, size.longValue(), DataRef.Csv.DEFAULT);
-            return file.has("folder") ? new DeploymentCommand.DatasetFile.AsText(ref, text(file, "a load's file", "folder"))
-                    : new DeploymentCommand.DatasetFile.Handed(ref);
+            return file.has("folder") ? new DeploymentCommand.DatasetFile.AsText(ref, text(file, "a load's file", "folder"),
+                    firstLine(file))
+                    : new DeploymentCommand.DatasetFile.Handed(ref, firstLine(file));
         } catch (IllegalArgumentException e) {
             throw new LiteV1Api.MalformedRequest(String.valueOf(e.getMessage()), e);
         }
+    }
+
+    private static @Nullable String firstLine(Json.Obj file) {
+        return file.has("firstLine") ? text(file, "a load's file", "firstLine") : null;
     }
 
     /** What a refresh does at a barrier that does not hold, where it is not refused. */
@@ -138,16 +174,20 @@ final class CommandRequest {
     }
 
     private static Set<String> mayBeEmpty(Json.Obj command, String what) {
-        Set<String> datasets = new LinkedHashSet<>();
-        if (command.has("mayBeEmpty")) {
-            for (Json.Node dataset : list(command, what, "mayBeEmpty")) {
-                if (!(dataset instanceof Json.Str name)) {
-                    throw new LiteV1Api.MalformedRequest(what + "'s mayBeEmpty is not a list of datasets' names");
+        return named(command, what, "mayBeEmpty", "datasets'");
+    }
+
+    private static Set<String> named(Json.Obj command, String what, String key, String whose) {
+        Set<String> names = new LinkedHashSet<>();
+        if (command.has(key)) {
+            for (Json.Node each : list(command, what, key)) {
+                if (!(each instanceof Json.Str name)) {
+                    throw new LiteV1Api.MalformedRequest(what + "'s " + key + " is not a list of " + whose + " names");
                 }
-                datasets.add(name.value());
+                names.add(name.value());
             }
         }
-        return datasets;
+        return names;
     }
 
     private static Json.Obj object(Json.Node value, String what) {

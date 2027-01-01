@@ -929,7 +929,11 @@ class PlannerSurfaceTest {
                     // 2026-12-25, the same step: what a refresh does where its ingest's barrier does not hold
                     "barrier", OPTION, "attributes", VALUE, "dataset", NAME, "name",
                     DATA_REFERENCE, "size", DATA_REFERENCE, "digest", DATA_REFERENCE, "address", DATA_REFERENCE, "sent",
-                    OPTION, "folder", DATA_REFERENCE)),
+                    OPTION, "folder", DATA_REFERENCE,
+                    // 2026-12-30 (docs/designs/2026-12-29-getting-data-in.md, steps 2 to 4): how many rows a dataset's files
+                    // were sent with, the columns a file may lack, a file's first line, which names its columns, and whether
+                    // the files are read by row
+                    "rows", VALUE, "mayBeMissing", NAME, "firstLine", NAME, "byRow", OPTION)),
             // 2026-12-26, step 10 of the same page: deployment/run's request, deployment/plan's own
             "CommandRun.java", new TreeMap<>(fields("model", MODEL_TEXT, "deployment", NAME, "command", OBJECT)),
             // 2026-12-26, the same step: a file by its name, its size and its SHA-256, which no plan holds
@@ -1282,21 +1286,42 @@ class PlannerSurfaceTest {
             Map.entry("DeploymentCommand#plan(ModelContext, String, DeploymentCommand)", List.of(MODEL, NAME, OBJECT)),
             // 2026-12-25 (docs/designs/2026-12-24-materialized-views-and-availability.md, step 4): and what its batch says
             // of itself, values of the class its ingest names
-            Map.entry("DeploymentCommand.Load#new(String, Map<String, DeploymentCommand.DatasetFile>, Set<String>, String, Json.Obj)",
-                    List.of(NAME, DATA_REFERENCE, NAME, VALUE, VALUE)),
+            // 2026-12-30 (docs/designs/2026-12-29-getting-data-in.md, steps 2 to 4): several files of a dataset, how many rows
+            // they were sent with, the columns that a file may lack by name, and whether they are read by row, which a refused
+            // load is asked again for
+            Map.entry("DeploymentCommand.Load#new(String, Map<String, List<DeploymentCommand.DatasetFile>>, Map<String, Long>, Set<String>, String, Json.Obj)",
+                    List.of(NAME, DATA_REFERENCE, VALUE, NAME, VALUE, VALUE)),
+            Map.entry("DeploymentCommand.Load#new(String, Map<String, List<DeploymentCommand.DatasetFile>>, Map<String, Long>, Set<String>, Set<String>, String, Json.Obj)",
+                    List.of(NAME, DATA_REFERENCE, VALUE, NAME, NAME, VALUE, VALUE)),
+            Map.entry("DeploymentCommand.Load#new(String, Map<String, List<DeploymentCommand.DatasetFile>>, Map<String, Long>, Set<String>, Set<String>, String, Json.Obj, boolean)",
+                    List.of(NAME, DATA_REFERENCE, VALUE, NAME, NAME, VALUE, VALUE, OPTION)),
+            Map.entry("DeploymentCommand.Load#rows()", List.of()),
+            Map.entry("DeploymentCommand.Load#mayBeMissing()", List.of()),
+            Map.entry("DeploymentCommand.Load#byRow()", List.of()),
+            Map.entry("DeploymentCommand.Load#readByRow()", List.of()),
+            Map.entry("DeploymentCommand#toldByRow(ModelContext, String, DeploymentCommand)", List.of(MODEL, NAME, OBJECT)),
             Map.entry("DeploymentCommand.Load#attributes()", List.of()),
             // a load's file (2026-12-25, step 5 of docs/designs/2026-12-25-load-and-refresh-from-anywhere.md): by its
             // digest, or by the address its database reads it at, an address that carries no token
             Map.entry("DeploymentCommand.DatasetFile.Handed#new(DataRef)", List.of(DATA_REFERENCE)),
+            // 2026-12-30, step 3 of the same page: and its first line, which names its columns, as of each file below
+            Map.entry("DeploymentCommand.DatasetFile#firstLine()", List.of()),
+            Map.entry("DeploymentCommand.DatasetFile.Handed#new(DataRef, String)", List.of(DATA_REFERENCE, NAME)),
+            Map.entry("DeploymentCommand.DatasetFile.Handed#firstLine()", List.of()),
             Map.entry("DeploymentCommand.DatasetFile.Handed#ref()", List.of()),
             // (2026-12-26, docs/designs/2026-12-26-query-from-anywhere.md, step 2: or by its digest and the name of the folder
             // it is written into, where it is sent as a statement's text)
-            Map.entry("DeploymentCommand.DatasetFile.AsText#new(DataRef, String)", List.of(DATA_REFERENCE, DATA_REFERENCE)),
+            Map.entry("DeploymentCommand.DatasetFile.AsText#new(DataRef, String, String)",
+                    List.of(DATA_REFERENCE, DATA_REFERENCE, NAME)),
+            Map.entry("DeploymentCommand.DatasetFile.AsText#firstLine()", List.of()),
             Map.entry("DeploymentCommand.DatasetFile.AsText#ref()", List.of()),
             Map.entry("DeploymentCommand.DatasetFile.AsText#folder()", List.of()),
             // (2026-12-26, step 8 of the same page: and whether its caller sent it there for this load alone)
-            Map.entry("DeploymentCommand.DatasetFile.Located#new(LoadPlanner.PlainLocation, String, boolean)",
-                    List.of(DATA_REFERENCE, DATA_REFERENCE, OPTION)),
+            Map.entry("DeploymentCommand.DatasetFile.Located#new(LoadPlanner.PlainLocation, String, boolean, String)",
+                    List.of(DATA_REFERENCE, DATA_REFERENCE, OPTION, NAME)),
+            Map.entry("DeploymentCommand.DatasetFile.Located#of(String, String, boolean, String)",
+                    List.of(DATA_REFERENCE, DATA_REFERENCE, OPTION, NAME)),
+            Map.entry("DeploymentCommand.DatasetFile.Located#firstLine()", List.of()),
             Map.entry("DeploymentCommand.DatasetFile.Located#of(String, String, boolean)",
                     List.of(DATA_REFERENCE, DATA_REFERENCE, OPTION)),
             Map.entry("DeploymentCommand.DatasetFile.Located#at()", List.of()),
