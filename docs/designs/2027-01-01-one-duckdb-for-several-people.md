@@ -11,6 +11,10 @@ deployable duckdb server with lite that can enforce permissions". And the same d
 - on where the tables stand: "I would prioritize iceberg over duckdb own file";
 - on other databases inside a shared server: "Yes that's fine to refuse only with duckdb server flag".
 
+And later that day, shown the page as changed to those: "I mean if it simplifies let's only do kerberos I'm fine with that";
+"Why can't something that wants odbc/jdbc connect? P() is just a postgres table function?"; "Why can't we do the grants and
+revokes in #sql?"
+
 And before, 2026-12-26: "I guess it doesn't even need to be single tenant lite server if we have user identity - we use the
 identity in the current user filter?", then "that is exactly right we don't want to two hops (lite and warehouse) for this
 specific usecase".
@@ -47,11 +51,9 @@ java -jar server_deploy.jar --duckdb /data/lake.duckdb \
     --entitlements security --kerberos-keytab /etc/lite.keytab
 ```
 
-To try it with no login server, `--user security:... --user desk_deploy:...` in place of the key.
-
 The model says what any model says. The DuckDB connection opens as the person who asks, written as it is on Postgres with no
-new grammar; the word says Kerberos, and here it means whoever signed in, by either way. The deployment names the catalog, as
-the page on Iceberg tables has it:
+new grammar. Here the ticket is handed on to nobody: the server reads the person's name from it. The deployment names the
+catalog, as the page on Iceberg tables has it:
 
 ```
 RelationalDatabaseConnection desk::Lake
@@ -63,7 +65,8 @@ Deployment desk::OnTheLake
 
 Then the week goes as it does on Postgres, each person signed in as themselves:
 
-1. `legend-lite rights` prints each account's list for this database, and `security` sends it to the server.
+1. `legend-lite rights` prints each account's list for this database, and `security` sends it to the server
+   (`#SQL{ GRANT SELECT ON trades__desk.positions TO risk_bob }#`).
 2. `desk_deploy` deploys; `desk_load` loads and refreshes; `desk_ann` reads.
 3. `risk_bob` asks the desk's product in Pure or in SQL (`#SQL{ select ... from p('desk::Book.positions') }#`), and is refused
    the desk's tables in both.
@@ -76,7 +79,7 @@ Then the week goes as it does on Postgres, each person signed in as themselves:
 - `2026-12-27-iceberg-tables.md`, signed for DuckDB on 2026-12-28: the tables, the catalog and its connection.
 - `2026-12-29-lite-reads-a-product-as-it-is-deployed.md`: `#P{ }` reads the deployed view or function. On this DuckDB too.
 - The user, 2026-12-24, on the sign-in: "what's the dumbest most simple we can do ... but with some interface/abstraction to
-  plug in real".
+  plug in real". Kerberos is the real one and is there; the name comes from one place, where another way would plug in.
 - `docs/SERVER_PROGRAM_2026_09_26.md`: always the person's own identity; the server allows or refuses a statement and never
   rewrites one. **Two of its rulings change for this DuckDB.** "Entitlements live in the warehouse. Not in legend-lite": here
   they live in lite's server, because it is the database. And "no service accounts": the server signs in to the catalog with
@@ -106,21 +109,22 @@ As signed on 28 December. Here the first four are names that sign in, and lite's
    functions stand in the server's DuckDB file and read them, all as the page on Iceberg tables has it. The server signs in to
    the catalog with its own key, and nobody else needs one. A deployment with no `as Iceberg` keeps its tables in the
    server's own file, by the same rules; that is proven after (the last step below).
-3. **Everybody is themselves, by a password or by Kerberos.** The two give one thing, the person's name, at one place. A name
-   and a password as the server starts, then a token, is the warehouse's way and moves into a library that both use. A
-   Kerberos ticket the server checks already. Each request has a connection of its own, and who is asking is fixed on it as
-   it opens. Nobody signed in, no answer. So a load records who ran it (9.12), and a product filtered by `currentUserId()`
+3. **Everybody is themselves, by Kerberos.** The server checks a request's ticket today (`--kerberos-keytab`), and the name
+   in it is the person. Nothing new signs anybody in. Each request has a connection of its own, and who is asking is fixed
+   on it as it opens. No ticket, no answer. So a load records who ran it (9.12), and a product filtered by `currentUserId()`
    gives each reader their own rows.
 4. **The accounts above, by grants, and no owner who may do everything.** The server keeps who may read, add to and change
    each table, read each view, call each function, and make things in each schema. `rights` prints each account's list for
-   this database, as it does for Postgres and Snowflake. The entitlements account sends such a list (`GRANT ... TO ...`,
-   `REVOKE ...`, in Postgres's spelling) to the server's command call, a fourth command beside deploy, load and refresh; from
-   anyone else it is refused. The grants stand in a small DuckDB file of their own beside the server's, which no model, load
-   or deploy can name.
+   this database, as it does for Postgres and Snowflake: `GRANT ... TO ...` and `REVOKE ...` in Postgres's spelling, which
+   name each thing as the database does. The entitlements account sends them in `#SQL{ }#` to the server's query call, and
+   from anyone else they are refused. `#SQL{ }#` reads `INSERT`, `UPDATE` and `DELETE` beside `SELECT` today; these are two
+   more statements for the same reader, and no new call. The grants stand in a small DuckDB file of their own beside the
+   server's, which no model, load or deploy can name.
 5. **Every statement is lite's own, and each is checked before it runs.** No text that a person wrote reaches DuckDB.
    - **A query's statement,** whether asked in Pure or in SQL: it is a `SELECT`, and every table, view and function in it was
      given to the person, read from DuckDB's own parse of the text. So what is checked is what runs, whatever the planner
-     did. This is the warehouse's check. It moves into the same library, never a copy.
+     did. This is the warehouse's check. It moves into a library that both programs use, never a copy. A query that
+     writes rows is refused by name here: rows come in by a load.
    - **A statement of a deploy, a load or a refresh:** lite already tells from those statements which tables each reads, adds
      to and changes, and what a deploy makes: that is how `rights` makes its lists. Each is checked against the account's
      grants before anything runs. SQL text that a model carries inside one is checked by DuckDB's parse where it is a
@@ -132,10 +136,11 @@ As signed on 28 December. Here the first four are names that sign in, and lite's
    function's own text, so a column named there would be read from the function's own tables, hidden rows too. The check
    refuses it, and the compiler refuses a `#P{ }` whose value comes from each row on this database.
 7. **A person's own SQL is `#SQL{ }#`, which the server's query call takes today.** Lite reads it, plans it like any query,
-   and point 5 checks it. It names things as the model does: `p('desk::Book.positions')`, `tb('desk::Store.TRADE')`. Nothing
-   new is served, and the warehouse's SQL calls are not put on lite's server. It is read as Postgres's SQL, whichever database
-   runs it. A dialect that reads DuckDB's own spellings would stand beside Postgres's and IQ's, in the place that is there;
-   this page builds it only where a step of the week cannot be said without it.
+   and point 5 checks it. It is Postgres's SQL, whichever database runs it, and names things as the model does:
+   `p('desk::Book.positions')`, written as a table function, and `tb('desk::Store.TRADE')`. Nothing new is served, and the
+   warehouse's SQL calls are not put on lite's server. A dialect that reads DuckDB's own spellings would stand beside
+   Postgres's and IQ's, in the place that is there; this page builds it only where a step of the week cannot be said without
+   it.
 
 **Why the existing mechanisms cannot do it.** A DuckDB file and an Iceberg table cannot say no. The warehouse can, for
 readers, and holds no compiler; lite's server in front of it would be the two hops the user ruled out. Postgres's own grants
@@ -161,11 +166,14 @@ grants.
 - **Somebody runs a catalog server.** With DuckDB's own file there is none. And DuckDB is slower on Iceberg tables than on
   its own file, nothing removes old files, and two ingests that land one right after the other can be seen out of order for
   a moment: the downsides of the page on Iceberg tables hold here.
-- **No SQL tool of a person's own connects.** SQL goes to lite's query call, from Python, a page or a program that speaks
-  HTTP. A tool that wants JDBC, ODBC or Postgres's protocol has nothing to connect to, and SQL names things as the model
-  does, never as the database does (`trades__desk.positions`).
-- **Passwords as the server starts are for trying it and for a small team,** not for a company. A name must mean the same
-  person by both ways of signing in. The model's word for it stays `DelegatedKerberos`.
+- **No SQL tool of a person's own connects yet.** The SQL is ready for one: it is Postgres's, and `p( )` is written as a
+  table function. What is missing is the protocol. Lite's server speaks HTTP, and a tool's driver (JDBC, ODBC) speaks a
+  database's own. A door on lite's server that speaks Postgres's protocol would let any Postgres driver in; the study of
+  lite's SQL decided on one (`docs/LEGEND_SQL_STUDY_2026_10_11.md`, 3.5) and nobody built it. It turns none of the 55 steps,
+  so it is in `LATER.md`. Until then SQL goes to the query call, from Python, a page or a program that speaks HTTP.
+- **Kerberos alone.** Whoever wants to try the server needs a login server. The tests start one of their own (Apache
+  Kerby), which is test code. So the week through this server is played by the repository's test, and not by
+  `story/play.sh` from a laptop.
 - **One machine for all:** its memory and its processors. As many queries run at once as the server is told; the rest wait.
 - **A reader gets what was last deployed,** not what the model in front of them says.
 - **While the server runs, no other program opens its file.** Every load goes through the server.
@@ -173,7 +181,11 @@ grants.
 
 ## What it will not do
 
-- JDBC, ODBC or Postgres's protocol on lite's server, or the warehouse's SQL calls there.
+- Postgres's protocol on lite's server (above), or the warehouse's SQL calls there.
+- Signing in by a password.
+- `GRANT` and `REVOKE` through lite on Postgres or Snowflake: refused by name there, where the database's own tools give
+  rights.
+- Rows written by a query (`#SQL{ insert ... }#`, Pure's `write`) on this DuckDB.
 - Tables that lite did not load itself, Iceberg or not: refused by name, as on every deployment.
 - A server for each person, limits for each person, or two servers on one file.
 - Change Postgres or Snowflake, or a server started without `--duckdb`.
@@ -187,8 +199,9 @@ grants.
   tests start. Its people sign in by Kerberos, with the test company that the Postgres tests use (`EmbeddedKerberos`, Apache
   Kerby): the same realm, the same tickets.
 - **The teams' story through lite's server with Kerberos** (`KerberosTeamsPostgresTest`) a second time, on this DuckDB.
-- **By password:** signing in, a wrong password, a token that ran out, and the same two people getting the same rows by both
-  ways.
+- **No ticket, a ticket of another realm, and a ticket that ran out:** no answer.
+- **Rights given and taken away in `#SQL{ }#`:** by the entitlements account they hold at once; by anyone else they are
+  refused, a deploy account and a loading account among them.
 - **No right too many:** each right of `rights`' lists taken away in turn makes something fail (`story/no_right_too_many.py`).
 - **A model that lies:** another file, H2, another catalog, another `auth`, the product with its filter taken out, an ingest
   that names another team's schema. Each is refused, or gets the deployed rows and no more.
@@ -203,14 +216,16 @@ grants.
 
 Tier 2. Four pull requests, each useful alone; none needs `run-cloud`.
 
-1. **People and reading, over Iceberg tables.** `--duckdb` and `--iceberg`, both ways of signing in, the check as a library,
-   grants by the entitlements account, `rights` for this database, products read as deployed, `#SQL{ }#` checked like any
-   query. Turns 9.1, 9.16, 9.17 and 9.26 on DuckDB through the server, over tables that the command line loaded.
+1. **People and reading, over Iceberg tables.** `--duckdb` and `--iceberg`, the ticket's name on a connection of one's own,
+   the check as a library, `GRANT` and `REVOKE` in `#SQL{ }#` by the entitlements account, `rights` for this database,
+   products read as deployed, `#SQL{ }#` checked like any query. Turns 9.1, 9.16, 9.17 and 9.26 on DuckDB through the
+   server, over tables that the command line loaded.
 2. **Deploy, load and refresh as the person,** each statement checked. Turns 9.3 and 9.12, and lets the rest of the week be
    played there.
 3. **The week as a test** on every pull request, through the server, over Iceberg tables, with Kerberos.
-4. **The same week over the server's own file,** and from a laptop by password (`story/play.sh`).
+4. **The same week over the server's own file.**
 
-One new register row (on this database the server checks every statement, and `#P{ }` takes values alone), and three amended:
+Two new register rows (on this database the server checks every statement, and `#P{ }` takes values alone; `GRANT` and
+`REVOKE` in `#SQL{ }#`, which are lite's own), and three amended:
 `deployment-element`, `access-points-as-views`, and the page on Iceberg tables' line for lite's server. No test's answer
 moves. Any that would goes to the user first.
