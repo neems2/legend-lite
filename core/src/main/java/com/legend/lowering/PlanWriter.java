@@ -93,7 +93,8 @@ final class PlanWriter {
                 List<SqlSelect.SortKey> keys = new ArrayList<>(order.reads.length);
                 for (int i = 0; i < order.reads.length; i++) {
                     com.legend.compiler.spec.typed.TypedSort.TypedSortKey k = order.keys.get(i);
-                    keys.add(new SqlSelect.SortKey(at(order.reads[i]), k.ascending(), Sorts.nullsOf(k, true), k.column()));
+                    keys.add(new SqlSelect.SortKey(at(order.reads[i]), k.ascending(), Sorts.nullsOf(k, true),
+                            order.named ? k.column() : null));
                 }
                 out = out.withOrderBy(keys);
             } else if (step instanceof Plan.OrderBy by) {
@@ -138,6 +139,15 @@ final class PlanWriter {
                 case Plan.Join j -> {
                     select = joined(where(select, held), ((Plan.Source) steps.get(0)).number(), j);
                     held.clear();
+                }
+                case Plan.Group g -> {
+                    select = lowerer.grouped(where(select, held), reader(g), g.keys, g.totals, g.type,
+                            java.util.Map.of());
+                    held.clear();
+                    // a key is read, where the groups are put in its order, as the select wrote it
+                    for (int i = 0; i < g.keys.size(); i++) {
+                        placed[g.makes[i]] = select.projections().get(i).expr();
+                    }
                 }
                 case Plan.Compute c -> {
                     for (int i = 0; i < c.makes.length; i++) {
@@ -245,7 +255,7 @@ final class PlanWriter {
     private SqlSelect listed(SqlSelect select) {
         int[] answer = plan.answer();
         int whole = plan.whole();
-        if (whole == answer.length) {
+        if (whole == answer.length || grouped()) {
             return select;
         }
         List<OutputCol> asked = carried(plan.type);
@@ -272,6 +282,17 @@ final class PlanWriter {
         return select.withProjections(columns);
     }
 
+    /** Whether the plan's rows are groups: their select lists their keys and totals, the answer's columns as they
+     *  stand. */
+    private boolean grouped() {
+        for (Plan.Step step : plan.steps) {
+            if (step instanceof Plan.Group) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** A value's reads of its rows: each a column its step said it reads, as the statement has it. A variable that is
      *  not one of the value's rows is a scope's outside this plan to answer, and one that none has is signalled. */
     private ColumnResolver reader(Plan.Value value) {
@@ -289,6 +310,25 @@ final class PlanWriter {
                 }
             }
             throw new IllegalStateException("a plan's value read " + (var == null ? "" : "$" + var)
+                    + (name == null ? "" : "." + name) + ", which its step does not say it reads");
+        };
+    }
+
+    /** A group's reads of the rows it is made of: each a column its step said it reads, found by its name alone, as
+     *  the rules that write totals read their rows. The whole of a variable, and a column of one a let holds, are a
+     *  scope's outside this plan to answer. */
+    private ColumnResolver reader(Plan.Group group) {
+        return (var, name) -> {
+            if (var != null && (name == null || (!group.through.contains(var) && lowerer.letBound(var)))) {
+                return lowerer.readOutside(outside, var, name);
+            }
+            int id = name == null ? -1 : group.row.find(name);
+            for (int read : group.reads) {
+                if (read == id) {
+                    return at(id);
+                }
+            }
+            throw new IllegalStateException("a plan's group read " + (var == null ? "" : "$" + var)
                     + (name == null ? "" : "." + name) + ", which its step does not say it reads");
         };
     }
