@@ -335,7 +335,16 @@ export const RAISE_FORMS: Readonly<Record<string, readonly RaiseForm[]>> = {
     { arity: 3, emptySlot: -1, template: '%1$s is not there as this model has it, or this account may not read it: deploy %2$s first, or ask for access to it. The database says: %3$s', slots: [], shape: 'TEMPLATE' },
   ],
   PRODUCT_AMONG_OTHERS: [
-    { arity: 3, emptySlot: -1, template: 'the database refused a statement that reads %1$s and something else: one of them is not there as this model has it (deploy %2$s first), or this account may not use it (ask for access to it). The database says: %3$s', slots: [], shape: 'TEMPLATE' },
+    { arity: 3, emptySlot: -1, template: 'the database refused a statement that reads %1$s and something else: one of them is not there as this model has it (deploy %2$s first, and read what its answer says of it), or this account may not use it (ask for access to it). The database says: %3$s', slots: [], shape: 'TEMPLATE' },
+  ],
+  PRODUCT_MOVED: [
+    { arity: 2, emptySlot: -1, template: '%1$s changed while %2$s was refreshed: refresh it again', slots: [], shape: 'TEMPLATE' },
+  ],
+  PRODUCT_STANDS_ON: [
+    { arity: 3, emptySlot: -1, template: '%1$s stands on %2$s as it is deployed, and this model does not say so: refresh %3$s by a model that has %1$s as it is deployed', slots: [], shape: 'TEMPLATE' },
+  ],
+  PRODUCT_CIRCLE: [
+    { arity: 2, emptySlot: -1, template: '%1$s reads %2$s, which stands on %1$s', slots: [], shape: 'TEMPLATE' },
   ],
   READER_UNKNOWN: [
     { arity: 1, emptySlot: -1, template: 'the database tells a view no user here, so an access point that asks who reads it would answer nobody\'s rows (%1$s): none is deployed', slots: [], shape: 'TEMPLATE' },

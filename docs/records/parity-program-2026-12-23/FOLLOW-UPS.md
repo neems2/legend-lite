@@ -457,6 +457,47 @@ it says otherwise. `x` is an order with lists of objects (`firms`, each with a `
   for a `+` of texts that may be absent; `ORDER BY 1` for `sortBy(x|1)`.
 - At a root, what a step after a sort or a cut leads to comes in no stated order.
 
+- **Functions in a mapping's line, what the first batch of step 6 left** (found 2027-01-01; each is recorded in
+  `use-cases/functions-in-a-line`):
+  - **A reader of an `if`, or of a `defaultIfEmpty`, of a list that a filter keeps is asked of each joined row: wrong
+    answers, on `main` too.** `$src.employees->filter(e|$e.firstName == 'John').lastName->defaultIfEmpty('Unknown')->first()`
+    answers `J`, `U`, `U` where Pure answers Johnson, Unknown, Unknown, and an object for each John where a firm has two;
+    with `at(0)` it is a database's own error (legend-engine's `testDefaultIfEmptyFunctionUsageInMapping`); and the same
+    line written `if(L->isEmpty(), |'Unknown', |L)->first()` answers the same wrong way. The planner knows a reader over
+    the steps of a list (`L->first()` is one question of the list, and right); an `if` or a `defaultIfEmpty` between the
+    list and its reader is no step, so the list becomes joined rows and the reader a function of each. Written with the
+    reader inside (`if(L->isEmpty(), |'Unknown', |L->first())`) it is right, which is the plan to give: a reader handed
+    into the sides of an `if`, and `defaultIfEmpty(L, d)` read as the `if` it means. The planner's piece, in the part
+    that writes a query over a mapping's source. Making `defaultIfEmpty` a list of one for each joined row turns the
+    test green and is wrong for two Johns: tried and dropped.
+  - `extractEnumValue(E, $src.s)`, the name a row's value: refused ("no scalar lowering registered"). A name written in the
+    line answers, for the type-checker reads it. For a row's name the SQL has to hold the enumeration's names, which the
+    typed tree does not hand to the lowering (an enumeration's type holds its name alone, and the lowering reads no model),
+    and a name that is none of them has to raise as Pure does. Both are a contract to decide before it is built. Three of
+    legend-engine's tests.
+  - `isNoShorterThan`: refused by name, a function the platform does not declare. Two of legend-engine's tests.
+  - **`defaultIfEmpty` where its list is a list: a database's own error, as on `main`. Built, and taken out after two
+    reviews (2027-01-01).** `names: $src.tags->defaultIfEmpty('none')` writes the one default as one value beside the
+    list, two kinds in one `CASE` (H2 and SQLite give a bare value for one value with a list as its default). The rule
+    that made the side of one value a list of one has to know whether a value stamped one or more is carried as a list
+    or as one value, and the typed tree does not say: a `defaultIfEmpty` of one value is one value under that stamp, and
+    an `if`, a `cast`, a `toOneMany()`, a function's body pass it on. Each review found the mismatch in a new place (one
+    inside another; then through an `if` or a `cast`), each time a regression: `main` answers those, as one `COALESCE`
+    in another. So the rule is `main`'s again, and this waits for the lists' own piece, which says what carries a list.
+    Every question of the two reviews is recorded (`DefNested`, `DefThrough`, `DefSecond` and the lines beside them), so that piece
+    starts from them.
+  - `$src.name->defaultIfEmpty('Unknown')->toOne()` answers, in a line and over tables (a database's own error on
+    `main`): `toOne()` reads at most one value with its one default as that value (`CollectionLanes.oneOrItsDefault`,
+    beside the `if` it already reads so). With a default that is itself such a call, or read by another function of a
+    list (`size()`, `first()`, `at(0)`, `toOneMany()`), it is the database's error it was.
+  - `E->enumValues()->map(d|$d.name)->joinStrings($src.name)`, the separator a row's value: DuckDB's own error (its
+    `string_agg` takes a constant separator); H2 and SQLite answer. Refused by name on `main`.
+  - `at(k)` of a list that is NULL in the database answers no value where Pure raises: a list that a subquery collects
+    is NULL where it has no row (`$src.employees->filter(e|$e.firstName == 'X').lastName->at(0)` of a firm with no such
+    employee). `size()` counts such a list as a list of nothing and `at()` does not. Counting it so in `at()` grows two
+    families of the SQL size pins (`at`, and a sort over a Variant's list: 13 characters a call), measured 2027-01-01:
+    the user's word. The root is the collected list being NULL and not a list of nothing, which is the lists' own piece.
+
 **The tests.** The 5,713 copied stress services (a Pure mapping put in front of each) and the 5,100 random questions are not
 in the repository. They found most of this page, and are worth keeping as tests.
 `MODEL-TO-MODEL-WORKING.md` says how to make the first again and where the second are kept.
@@ -557,7 +598,65 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   whether one is there already is (`Questions.asClassQuery`): a question inside a question's function answers today.
   For the rest (a joined text in its order, an average, a first) the read is planned inside the question's own
   query, a second list joined to the first there, and not as a value of the row.
+  Two shapes beside it, found by the made objects' last review: one item of the row's list read inside a question's
+  function (`$t.orders->map(o|$t.orders->first().item)->size()`, and the same with `filter(…)->toOne()`) is one
+  value an item and is refused with the rest; and a list of the outermost row read two questions down
+  (`$t.orders->map(o|$o.maker.made->map(z|$t.orders.qty)->sum())->sum()`) stops with an internal error, as on
+  `main`. Neither answers on `main`.
 - **A checked fetch of a made object:** its rules, with the rules' own piece.
+
+### What is left of subtypes (step 5)
+
+The step's own list is in the plan ("Step 5"). Found with its first piece:
+
+- **A `"@type"` that is no text** (`"@type": 5`, an object): legend-engine fails inside its reader, as it does for
+  `null`. Lite reads it as no `"@type"`, the declared class. The signed row (`json-record-type-null`) names `null`
+  alone: **waits for the user's word** to cover these, or they are to be refused. Found by the first piece's review.
+- **A source's keys, in a checked fetch of a record read as a subclass,** are written the record's own class's first
+  and the subclass's after (`{"zip":"2","street":"High St"}`), where legend-engine writes them by name
+  (`{"street":"High St","zip":"2"}`). The same object; a comparison of JSON does not see it.
+- **An object that a subclass holds, read in a mapping's line** (`$src->cast(@Sub).lead.name`, or a `match` arm's
+  `$s.lead.name`) fails, checked or not, as `property 'lead' of class 's::Sub' is not mapped in mapping …`: a JSON
+  record gives a subclass's values and not yet its objects. It is lite's gap and reads as a fault of the mapping: to
+  be read, or refused by name, with the piece that reads a subclass's objects and lists. Two of legend-engine's tests
+  (one is `simpleSerializeOfOneObjectWithSubTypeWithNestedAssosiationChecked`, which also reads the object through an
+  association).
+- **A checked fetch of a record read as a class and as one under it** shows every value read, where legend-engine
+  shows what was read as one of the two classes, the first by their names (register row
+  `checked-source-of-nested-classes`: **waits for the user's word**).
+- **Over tables a checked source shows the declared class's values,** as on `main`, and nothing of a subclass the
+  mapping read the row as. What legend-engine shows there has to be asked before anything is built: the third
+  review's run of it lacked the model chain connection such a mapping needs. What only a `match` arm or a cast
+  reads of a row is not asked for there either, as on `main`.
+- **A checked fetch of a JSON record read as two classes that one class is under both of** is refused by name: which
+  of the two nodes such a record shows is not asked of legend-engine yet. No test of legend-engine's has it. Over
+  tables the fetch answers as on `main`.
+- **Four of legend-engine's checked tests cannot be judged** (`rootLevel::sourceRoot::*_Checked`, `*_checked`): their
+  expected answer is not JSON (a comma or a quote missing in legend-engine's test). Lite answers their questions as
+  legend-engine's own runner does (`model-to-model/step-5/answers-checked.txt`).
+- **Legend-engine's test of a name alone**
+  (`alloy::simple::simpleSerializeOfOneObjectWithSubTypeNameOnlyTypeReference`) is refused: `multiple class matches`
+  for `_S_PersonB`. Its whole test model has two classes of that name under the record's class
+  (`shared::src::_S_PersonB`, `alloy::simple::objects::src::_S_PersonB`), and legend-engine's harness hands
+  legend-engine only the classes the mapping needs, where the name is one class's. Lite's corpus loads the whole
+  model. On a whole project the two answer alike (`model-to-model/step-5/answers.txt`, `bothsimple`). To pass it the
+  corpus would cut the model as that harness does.
+- **The class asked of an object held in a property, or of one handed to a function:**
+  `$src.lead->instanceOf(Sub)`, `f($src.lead)` whose body matches. Refused by name. A list kept by its class
+  (`$src.staff->filter(x|$x->instanceOf(Sub))`) and one such object handed to the subclass's set answer.
+- **A `match` over a list, and `typeName()`:** refused by name.
+- **Where mappings follow each other,** a checked source shows what was read of a record's object as a class under
+  its own at every layer that hands the object on as it is (`raw: $src.owns`). Still refused by name there, checked
+  and not, as on `main`: the class asked of an object that an earlier mapping's line made (`^Sub(…)`), and a
+  to-one object that an earlier mapping took out of a document in a column. A checked fetch through a list taken out
+  of a column's document is refused whatever it reads (`a graph child whose objects its owner's own record holds`):
+  that one is the JSON column piece's.
+- **A property of one name in two classes under one class, with different classes behind it,** read of one object as
+  both: what is read below it is kept under the property's name alone (`ConstraintReads`), so the second read is
+  judged by the first's class. Nothing reaches it today, since an object that a subclass holds is not read; the
+  piece that reads those has to keep the two apart.
+- **H2:** a list of a record's objects kept by their class is the known limit of its JSON lists
+  (`lanes/h2.txt`).
 
 ## 5. Typed objects in place of JSON text
 

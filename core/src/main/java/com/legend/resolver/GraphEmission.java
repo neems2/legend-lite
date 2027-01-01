@@ -356,8 +356,13 @@ final class GraphEmission {
             }
             // ->subType(@X){...}: the subtype VIEW — extracted builder
             if (node.subTypeFqn() != null) {
-                subTypePatches.add(subTypePatch(cs, node, context, rowVar,
-                        rowType, toRow, checks));
+                // a source's is no view of a class: it shows what was read of a record that says its class
+                if (node.place() == TypedGraphTree.Place.SOURCE) {
+                    readAs(cs, node, rowVar, rowType, subTypePatches);
+                } else {
+                    subTypePatches.add(subTypePatch(cs, node, context, rowVar,
+                            rowType, toRow, checks));
+                }
                 continue;
             }
             if (!node.children().isEmpty()
@@ -3187,6 +3192,11 @@ final class GraphEmission {
             Type.RelationType rowType,
             java.util.function.Function<@com.legend.base.Nullable TypedSpec, TypedSpec> toRow,
             CheckedObject.@com.legend.base.Nullable Checks checks) {
+        String asked = java.util.Objects.requireNonNull(node.subTypeFqn(), "subtype node without a class");
+        if (JsonSourceFrame.as(ctx, cs, asked, com.legend.model.ClassMapping.memberWitness())
+                instanceof Map<String, TypedSpec> said) {
+            return ofARecord(node, asked, said, cs.rowVar(), rowVar, rowType);
+        }
         List<TypedFuncCol> patch = new ArrayList<>();
         List<TypedSerializeGraph.Child> patchChildren = new ArrayList<>();
         for (TypedGraphTree sub : node.children()) {
@@ -3280,6 +3290,51 @@ final class GraphEmission {
         return new TypedSerializeGraph.SubTypePatch(
                 java.util.Objects.requireNonNull(node.subTypeFqn(), "node.subTypeFqn()"),
                 patch, member, patchChildren);
+    }
+
+    /** What a source shows of its object as {@code node}'s class, one under its own: what a JSON record holds as the
+     *  class, where it says it is of the class. A source's tree has such a node of a record's object alone
+     *  ({@code SourceTrees.asked}). */
+    private void readAs(ClassSource cs, TypedGraphTree node, String rowVar, Type.RelationType rowType,
+            List<TypedSerializeGraph.SubTypePatch> patches) {
+        String as = java.util.Objects.requireNonNull(node.subTypeFqn(), "subtype node without a class");
+        if (!(JsonSourceFrame.as(ctx, cs, as, com.legend.model.ClassMapping.memberWitness())
+                instanceof Map<String, TypedSpec> said)) {
+            throw new IllegalStateException("resolver bug: the source of an object has a node of '" + as
+                    + "', a class under its own, over rows that say no class");
+        }
+        for (TypedSerializeGraph.SubTypePatch other : patches) {
+            String o = other.subTypeFqn();
+            // a record of a class under both is of both, and the first node a record is of says all it shows
+            if (!ctx.isSubtype(as, o) && !ctx.isSubtype(o, as)
+                    && ctx.subtree(as).stream().anyMatch(ctx.subtree(o)::contains)) {
+                throw new NotImplementedException(CatalogFeature.M2M_TRANSFORM, "the source of an object read as two"
+                        + " classes that one class is under both of ('" + o + "' and '" + as + "'), in a checked"
+                        + " fetch, is not supported yet");
+            }
+        }
+        patches.add(ofARecord(node, as, said, cs.rowVar(), rowVar, rowType));
+    }
+
+    /** {@code node}, the node of {@code asked}, a class under its record's own, over a JSON record: the values in
+     *  {@code said}, what the record holds as the class, where it says it is of the class. They are read of
+     *  {@code saidOf}, the record's row. */
+    private TypedSerializeGraph.SubTypePatch ofARecord(TypedGraphTree node, String asked,
+            Map<String, TypedSpec> said, String saidOf, String rowVar, Type.RelationType rowType) {
+        List<TypedFuncCol> leaves = new ArrayList<>();
+        for (TypedGraphTree sub : node.children()) {
+            TypedSpec value = sub.children().isEmpty() && sub.args().isEmpty() ? said.get(sub.property()) : null;
+            if (value == null) {
+                throw new NotImplementedException(CatalogFeature.GRAPH_FETCH, "'" + sub.property() + "' of a JSON"
+                        + " record read as '" + asked + "', a class under its own, in a fetch's tree is not supported"
+                        + " yet");
+            }
+            leaves.add(rowFnCol(keyOf(sub), renamed(value, saidOf, rowVar), rowVar, rowType));
+        }
+        String witness = com.legend.model.ClassMapping.memberWitness();
+        return new TypedSerializeGraph.SubTypePatch(asked, leaves, rowFnCol(witness,
+                renamed(java.util.Objects.requireNonNull(said.get(witness)), saidOf, rowVar), rowVar, rowType),
+                List.of());
     }
 
     /** The supported serialize-config surface: includeType (+ typeKeyName,

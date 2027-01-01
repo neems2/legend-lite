@@ -119,6 +119,8 @@ class DeployCommandTest {
     void aDeploySaysWhatItMade() throws Exception {
         String said = "access_point,name,kind\r\ndesk::Desk.trades,desk__Desk.trades,view\r\n"
                 + "desk::Desk.trades_at,desk__Desk.trades_at,function\r\n"
+                + "desk::Desk.refreshed,desk__Desk.refreshed,view\r\n"
+                + "desk::Desk.refreshed_from,desk__Desk.refreshed_from,view\r\n"
                 + "desk::Desk.ticking,,left out: its target is Deephaven\r\n";
         assertEquals(new Answer(DeployCommand.DEPLOYED, said, ""), deploy(Map.of(), args("desk::OnFile")));
         Path trades = file("trades.csv", "ID,VENUE,QTY\na,XLON,1\nb,XNYS,2\n");

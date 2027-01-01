@@ -61,16 +61,23 @@ public final class DataProducts {
      *  {@code through}: the classes, the stores' own views and the queries in another language that a text reads, whose
      *  tables the text does not name, and each name it calls that more than one function has, one of which reads a table
      *  no ingest makes; none in what is known {@link #whole}. {@code refused}: why lite does not plan the
-     *  one function this is of, and {@code datasets} is then what its text names. */
-    public record Read(Set<Dataset> datasets, List<String> unlanded, Set<String> through, @Nullable String refused) {
+     *  one function this is of, and {@code datasets} is then what its text names. {@code products}: each access point read of
+     *  another team's product, by its path. */
+    public record Read(Set<Dataset> datasets, List<String> unlanded, Set<String> through, @Nullable String refused,
+            Set<String> products) {
         Read() {
             this(new LinkedHashSet<>(), new ArrayList<>(), new LinkedHashSet<>(), null);
+        }
+
+        Read(Set<Dataset> datasets, List<String> unlanded, Set<String> through, @Nullable String refused) {
+            this(datasets, unlanded, through, refused, new LinkedHashSet<>());
         }
 
         private void add(Read other) {
             datasets.addAll(other.datasets());
             other.unlanded().stream().filter(u -> !unlanded.contains(u)).forEach(unlanded::add);
             through.addAll(other.through());
+            products.addAll(other.products());
         }
     }
 
@@ -152,12 +159,18 @@ public final class DataProducts {
         Read planned = known.get(deployment + " " + name);
         if (planned == null) {
             try {
-                planned = new Read();
+                Read reads = new Read();
                 for (TypedTableReference t : CrossStoreGuard.tables(ProductStatements.resolved(Compiler.queryResolved(
-                        ctx, function), (read, dated) -> enters(ctx, deployment).test(read.product()) ? null
-                                : AccessPointReads.elsewhere(read)))) {
-                    land(ctx, t.connectedStore(), t.historyOf() != null ? t.historyOf() : t.table(), planned);
+                        ctx, function), (read, dated) -> {
+                            if (enters(ctx, deployment).test(read.product())) {
+                                return null;
+                            }
+                            reads.products().add(read.product() + "." + read.accessPoint());
+                            return AccessPointReads.elsewhere(read);
+                        }))) {
+                    land(ctx, t.connectedStore(), t.historyOf() != null ? t.historyOf() : t.table(), reads);
                 }
+                planned = reads;
             } catch (RuntimeException | StackOverflowError refused) {
                 planned = new Read(Set.of(), List.of(), Set.of(), refused.getMessage() != null ? refused.getMessage()
                         : refused.getClass().getSimpleName());
@@ -168,7 +181,8 @@ public final class DataProducts {
     }
 
     /** Why no rows can be computed for {@code view}: it, or a view it reads, reads itself, by the functions and the classes
-     *  of the views between, which the typing of a view's function does not enter; null where none does. */
+     *  of the views between, which the typing of a view's function does not enter, and by other teams' products; null where
+     *  none does. */
     static @Nullable String loop(ModelContext ctx, String deployment, IngestDefinition.View view) {
         return loop(ctx, deployment, view, List.of(), new HashSet<>());
     }
@@ -180,13 +194,66 @@ public final class DataProducts {
         if (path.contains(view.name())) {
             return AccessPointReads.itself("view", view.name(), on.subList(path.indexOf(view.name()), on.size()));
         }
-        if (entered.add(view.name())) {
-            for (Dataset read : planned(ctx, deployment, view).map(Read::datasets).orElse(Set.of())) {
-                String loop = ctx.findIngestView(read.ingest(), read.name()).map(v -> loop(ctx, deployment, v, on, entered))
-                        .orElse(null);
-                if (loop != null) {
-                    return loop;
-                }
+        return entered.add(view.name()) ? planned(ctx, deployment, view).map(read -> loop(ctx, deployment, read, on, entered))
+                .orElse(null) : null;
+    }
+
+    /** The views of {@code view}'s own ingest that it stands on through other teams' products, by their datasets' names. */
+    static Set<String> throughOthers(ModelContext ctx, String deployment, IngestDefinition.View view) {
+        Set<String> found = new LinkedHashSet<>();
+        throughOthers(ctx, deployment, whole(ctx, deployment, view), view.ingest().qualifiedName(), false, found, new HashSet<>());
+        return found;
+    }
+
+    private static void throughOthers(ModelContext ctx, String deployment, Read read, String ingest, boolean through,
+            Set<String> found, Set<String> entered) {
+        for (Dataset dataset : read.datasets()) {
+            IngestDefinition.View its = ctx.findIngestView(dataset.ingest(), dataset.name()).orElse(null);
+            if (its == null) {
+                continue;
+            }
+            if (through && dataset.ingest().equals(ingest)) {
+                found.add(dataset.name());
+            }
+            if (entered.add(through + its.name())) {
+                throughOthers(ctx, deployment, whole(ctx, deployment, its), ingest, through, found, entered);
+            }
+        }
+        for (String other : read.products()) {
+            int at = other.lastIndexOf('.');
+            String by = DeploymentPlanner.deployerOf(ctx, other.substring(0, at), deployment);
+            if (by != null && entered.add(other)) {
+                DataProductDefinition product = ctx.findDataProduct(other.substring(0, at)).orElseThrow();
+                throughOthers(ctx, by, whole(ctx, by, product, product.dataProduct().accessPointGroups().stream().flatMap(g ->
+                        g.accessPoints().stream()).filter(ap -> ap.id().equals(other.substring(at + 1))).findFirst().orElseThrow()),
+                        ingest, true, found, entered);
+            }
+        }
+    }
+
+    /** {@link #loop} of what {@code read}, by the last of {@code path} on {@code deployment}, stands on. */
+    private static @Nullable String loop(ModelContext ctx, String deployment, Read read, List<String> path, Set<String> entered) {
+        for (Dataset dataset : read.datasets()) {
+            String loop = ctx.findIngestView(dataset.ingest(), dataset.name()).map(v -> loop(ctx, deployment, v, path, entered))
+                    .orElse(null);
+            if (loop != null) {
+                return loop;
+            }
+        }
+        for (String other : read.products()) {
+            int at = other.lastIndexOf('.');
+            String by = DeploymentPlanner.deployerOf(ctx, other.substring(0, at), deployment);
+            if (by == null || !entered.add(other)) {
+                continue;
+            }
+            DataProductDefinition product = ctx.findDataProduct(other.substring(0, at)).orElseThrow();
+            Protocol.PLakehouseAccessPoint point = product.dataProduct().accessPointGroups().stream().flatMap(g ->
+                    g.accessPoints().stream()).filter(ap -> ap.id().equals(other.substring(at + 1))).findFirst().orElseThrow();
+            List<String> on = new ArrayList<>(path);
+            on.add(other);
+            String loop = loop(ctx, by, whole(ctx, by, product, point), on, entered);
+            if (loop != null) {
+                return loop;
             }
         }
         return null;
@@ -318,7 +385,9 @@ public final class DataProducts {
                 if (!into.unlanded().contains(what)) {
                     into.unlanded().add(what);
                 }
-            } else if (walk.enters().test(read.product()) && walk.entered().add(name)) {
+            } else if (!walk.enters().test(read.product())) {
+                into.products().add(read.product() + "." + point.id());
+            } else if (walk.entered().add(name)) {
                 scan(ctx, point.func(), out, walk, into);
             }
         } else if (v instanceof IngestAccessor read) {

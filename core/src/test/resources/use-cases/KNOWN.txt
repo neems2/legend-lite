@@ -1443,20 +1443,8 @@ reviews-780: X/AChecked	refused	NotImplementedException: match arm 's::Lane' ove
 reviews-780: X/A	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
 reviews-780: X_2/AChecked	refused	NotImplementedException: match arm 's::Cul' over a row of s::Loc: the row carries no columns of 's::Cul' (not 
 reviews-780: X_2/A	refused	NotImplementedException: match arm 's::Cul' over a row of s::Loc: the row carries no columns of 's::Cul' (not 
-reviews-780: D/AChecked	refused	NotImplementedException: match arm 's::Cul' over a row of s::Loc: the row carries no columns of 's::Cul' (not 
-reviews-780: D/FChecked	refused	NotImplementedException: instanceOf(s::Lane) over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: D/FChecked_2	refused	NotImplementedException: instanceOf(s::Street) over a row of s::Loc: the row carries no columns of 's::Street'
-reviews-780: D/RChecked	refused	NotImplementedException: match arm 's::Cul' over a row of s::Loc: the row carries no columns of 's::Cul' (not 
-reviews-780: D/WChecked	refused	NotImplementedException: instanceOf(s::Lane) over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: D/W	refused	NotImplementedException: instanceOf(s::Lane) over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: D/A	refused	NotImplementedException: match arm 's::Cul' over a row of s::Loc: the row carries no columns of 's::Cul' (not 
-reviews-780: E/TChecked	refused	NotImplementedException: match arm 's::Cul' over a row of s::Loc: the row carries no columns of 's::Cul' (not 
-reviews-780: E/TChecked_2	refused	NotImplementedException: match arm 's::Cul' over a row of s::Loc: the row carries no columns of 's::Cul' (not 
-reviews-780: N/NestedChecked	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: N/NestedIfsChecked	refused	NotImplementedException: instanceOf(s::Lane) over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: N/UpperFirstChecked	refused	NotImplementedException: instanceOf(s::Street) over a row of s::Loc: the row carries no columns of 's::Street'
-reviews-780: N/LowerAskedChecked	refused	NotImplementedException: instanceOf(s::Street) over a row of s::Loc: the row carries no columns of 's::Street'
-reviews-780: N/ByNamesChecked	refused	NotImplementedException: match arm 's::Zed' over a row of s::Loc: the row carries no columns of 's::Zed' (not 
+reviews-780: D/RChecked on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-780: E/TChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-780: One/AChecked	refused	NotImplementedException: cast(@s::Street) over a row of s::Loc: the row carries no columns of 's::Street' (not
 reviews-780: One/A	refused	NotImplementedException: cast(@s::Street) over a row of s::Loc: the row carries no columns of 's::Street' (not
 reviews-780: One/EChecked	refused	NotImplementedException: match arm 's::Street' over a row of s::Loc: the row carries no columns of 's::Street'
@@ -1590,13 +1578,13 @@ reviews-780: Top/AChecked	refused	NotImplementedException: object-space expressi
 reviews-780: Top/A	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-780: Top/BChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-780: Top/B	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780: Top/CChecked	refused	NotImplementedException: instanceOf(s::Sub) over a row of s::Own: the row carries no columns of 's::Sub' (not 
-reviews-780: Top/C	refused	NotImplementedException: instanceOf(s::Sub) over a row of s::Own: the row carries no columns of 's::Sub' (not 
-reviews-780: Top/DChecked	refused	NotImplementedException: match arm 's::Sub' over a row of s::Own: the row carries no columns of 's::Sub' (not 
-reviews-780: Top/D	refused	NotImplementedException: match arm 's::Sub' over a row of s::Own: the row carries no columns of 's::Sub' (not 
+reviews-780: Top/CChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780: Top/C on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780: Top/DChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780: Top/D on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-780: Top/EChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-780: Top/E	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780: Top/FChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-780: Top/FChecked	refused	NotImplementedException: 'lown' of a JSON record read as 's::Lane', a class under its own, in a fetch's tree i
 reviews-780: Top/F	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-780: Top/GChecked	refused	NotImplementedException: class-typed property '$_s1.$held:loc' used as a whole value is graph output (Phase H4
 reviews-780: Top/G	refused	NotImplementedException: class-typed property '$_s1.$held:loc' used as a whole value is graph output (Phase H4
@@ -1614,22 +1602,16 @@ reviews-780: Deep/FChecked	refused	NotImplementedException: object-space express
 reviews-780: Deep/F	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-780: Deep/GChecked	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
 reviews-780: Deep/G	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
-reviews-780: Js/AChecked	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: Js/A	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: Js/BChecked	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: Js/B	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: Js/CChecked	refused	NotImplementedException: instanceOf(s::Sub) over a row of s::Own: the row carries no columns of 's::Sub' (not 
-reviews-780: Js/C	refused	NotImplementedException: instanceOf(s::Sub) over a row of s::Own: the row carries no columns of 's::Sub' (not 
-reviews-780: Js/DChecked	refused	NotImplementedException: match arm 's::Sub' over a row of s::Own: the row carries no columns of 's::Sub' (not 
-reviews-780: Js/D	refused	NotImplementedException: match arm 's::Sub' over a row of s::Own: the row carries no columns of 's::Sub' (not 
+reviews-780: Js/BChecked	refused	NotImplementedException: navigation through class-typed slot property 'own' is not supported yet [assocs=[subT
+reviews-780: Js/B	refused	NotImplementedException: navigation through class-typed slot property 'own' is not supported yet [assocs=[subT
+reviews-780: Js/CChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780: Js/C on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780: Js/DChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780: Js/D on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-780: Js/EChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-780: Js/E	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-780: Js/FChecked	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: Js/F	refused	NotImplementedException: match arm 's::Lane' over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: Js/GChecked	refused	NotImplementedException: instanceOf(s::Lane) over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: Js/G	refused	NotImplementedException: instanceOf(s::Lane) over a row of s::Loc: the row carries no columns of 's::Lane' (no
-reviews-780: Y/AChecked	refused	NotImplementedException: match arm 's::Lane' over a row of s::Rec: the row carries no columns of 's::Lane' (no
-reviews-780: Y/A	refused	NotImplementedException: match arm 's::Lane' over a row of s::Rec: the row carries no columns of 's::Lane' (no
+reviews-780: Js/FChecked	refused	MappingResolutionException: property 'lown' of class 's::Lane' is not mapped in mapping 't::M'
+reviews-780: Js/F	refused	MappingResolutionException: property 'lown' of class 's::Lane' is not mapped in mapping 't::M'
 reviews-789: A/one	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
 reviews-789: A/both	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
 reviews-789: A/size	refused	NotImplementedException: the class mapping 's::Block' of t::M is not supported: in function 't::M$class$s::Blo
@@ -1660,7 +1642,7 @@ reviews-789: H/atFilterList	refused	NotImplementedException: object-space expres
 reviews-789: H/atInstance	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
 reviews-789: H/mapInstance	refused	NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
 reviews-789: H/mapMatch	refused	NotImplementedException: auto-map mapper body node TypedMatchRuntime is not inlinable yet
-reviews-789: H/existsCast	refused	NotImplementedException: instanceOf(s::Both) over a row of s::Address: the row carries no columns of 's::Both'
+reviews-789: H/existsCast on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-789: H/atTwo	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
 reviews-789: H/sortAt	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
 reviews-789: H/groupAt	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
@@ -2784,6 +2766,295 @@ reviews-791: TU5/f_2	refused	NotImplementedException: a query over a class mappe
 reviews-791: TU7/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
 reviews-791: TU8/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
 reviews-791: TStar/f	refused	MappingResolutionException: class 'ask::L' set 'ask_L' is not mapped in mapping 'ask::M' (M2M explosion 'i*' i
+reviews-780-chains: P/A on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P/AChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P/B on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P/BChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P/C on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P/CChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P/L on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P/LChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P3/AChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P3/A on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P3/CChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P3/C on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P3/DChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P3/D on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+reviews-780-chains: P3/OChecked	refused	NotImplementedException: class-typed property '$_s12.$held:one' used as a whole value is graph output (Phase 
+reviews-780-chains: P3/O	refused	NotImplementedException: class-typed property '$_s7.$held:one' used as a whole value is graph output (Phase H
+reviews-780-chains: PM/AChecked	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+reviews-780-chains: PM/A	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+reviews-780-chains: PM/CChecked	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+reviews-780-chains: PM/C	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+reviews-780-chains: PM/DChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: PM/D on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+reviews-780-chains: PM/OChecked	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
+reviews-780-chains: PM/O	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
+reviews-780-chains: PC/AChecked	refused	NotImplementedException: a graph child whose objects its owner's own record holds is not supported yet
+reviews-780-chains: PC/A on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: PC/CChecked	refused	NotImplementedException: a graph child whose objects its owner's own record holds is not supported yet
+reviews-780-chains: PC/C on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: PC/DChecked	refused	NotImplementedException: a graph child whose objects its owner's own record holds is not supported yet
+reviews-780-chains: PC/D on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+reviews-780-chains: PC/OChecked	refused	NotImplementedException: a graph child whose objects its owner's own record holds, read as 's::Sub', a class u
+reviews-780-chains: PC/O	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
+reviews-780-chains: PU/AChecked	refused	NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
+reviews-780-chains: PU/A	refused	NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
+reviews-780-chains: PU/CChecked	refused	NotImplementedException: reducer 'meta::pure::functions::string::joinStrings' over an unregistered computed ->
+reviews-780-chains: PU/C	refused	NotImplementedException: reducer 'meta::pure::functions::string::joinStrings' over an unregistered computed ->
+reviews-780-chains: PU/DChecked	refused	NotImplementedException: multi-hop navigation loc.owns.name through an embedded/slot head is not supported yet
+reviews-780-chains: PU/D	refused	NotImplementedException: multi-hop navigation loc.owns.name through an embedded/slot head is not supported yet
+reviews-780-chains: XJC/AChecked	refused	NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, 
+reviews-780-chains: XJC/BChecked	refused	NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, 
+reviews-780-chains: XJC/B	refused	NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, 
+reviews-780-chains: XJC/CChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-780-chains: XJC/C	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-780-chains: XJC/DChecked	refused	NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, 
+reviews-780-chains: XJC/D	refused	NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, 
+reviews-780-chains: XJC/EChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-780-chains: XJC/E	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-780-chains: XU/BChecked	fails inside	DataError: Cast exception: <computed> cannot be cast to Sub
+reviews-780-chains: XU/B	fails inside	DataError: Cast exception: <computed> cannot be cast to Sub
+reviews-780-chains: XN/AChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: XN/A on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: XN/BChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: XN/B on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: XN/CChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: XN/C on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: XN/DChecked	refused	NotImplementedException: navigation through class-typed slot property 'in' is not supported yet [assocs=[subTy
+reviews-780-chains: XN/D	refused	NotImplementedException: navigation through class-typed slot property 'in' is not supported yet [assocs=[subTy
+reviews-780-chains: XN/EChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-780-chains: XN/E	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-780-chains: XN/FChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: XN/F on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: V/A	refused	MappingResolutionException: property 'owns' of class 's::Loc' is not mapped in mapping 't::M'
+reviews-780-chains: V/AChecked	refused	MappingResolutionException: property 'owns' of class 's::Loc' is not mapped in mapping 't::M'
+reviews-780-chains: V/B	refused	MappingResolutionException: property 'owns' of class 's::Loc' is not mapped in mapping 't::M'
+reviews-780-chains: V/BChecked	refused	MappingResolutionException: property 'owns' of class 's::Loc' is not mapped in mapping 't::M'
+reviews-780-chains: V/E	refused	NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads an object of m::Own given to met
+reviews-780-chains: V/EChecked	refused	NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads an object of m::Own given to met
+reviews-780-chains: V/F on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: V/FChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: V/H	refused	NotImplementedException: reducer 'meta::pure::functions::string::joinStrings' over an unregistered computed ->
+reviews-780-chains: V/HChecked	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'owns' and of a value of its o
+reviews-780-chains: Z/A	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/AChecked	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/B	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/BChecked	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/C	refused	NotImplementedException: property 'addr' of 't::C' is not supported: its transform in 't::M' reads a list of a
+reviews-780-chains: Z/CChecked	refused	NotImplementedException: property 'addr' of 't::C' is not supported: its transform in 't::M' reads a list of a
+reviews-780-chains: Z/D	refused	NotImplementedException: property 'addr' of 't::D' is not supported: its transform in 't::M' reads a list of a
+reviews-780-chains: Z/DChecked	refused	NotImplementedException: property 'addr' of 't::D' is not supported: its transform in 't::M' reads a list of a
+reviews-780-chains: Z/E	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/EChecked	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/F	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/FChecked	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/G	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/GChecked	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/H	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/HChecked	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/I on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: Z/IChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: L/A	refused	NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads a whole object of m::Loc in Type
+reviews-780-chains: L/AChecked	refused	NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads a whole object of m::Loc in Type
+reviews-780-chains: L/B on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: L/BChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: L/C on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: L/CChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: L/D	refused	NotImplementedException: instanceOf(s::Sub) over a row of s::R: the row carries no columns of 's::Sub' (not a 
+reviews-780-chains: L/DChecked	refused	NotImplementedException: instanceOf(s::Sub) over a row of s::R: the row carries no columns of 's::Sub' (not a 
+reviews-780-chains: L/E	refused	NotImplementedException: navigation through class-typed slot property 'rows' is not supported yet [assocs=[sub
+reviews-780-chains: L/EChecked	refused	NotImplementedException: navigation through class-typed slot property 'rows' is not supported yet [assocs=[sub
+reviews-780-chains: K/B on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+reviews-780-chains: K/BChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: K/E on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: K/EChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: K/F on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: K/FChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: K/W	refused	NotImplementedException: a question about the objects of several lists joined into one, told apart, sorted or 
+reviews-780-chains: K/WChecked	refused	NotImplementedException: a question about the objects of several lists joined into one, told apart, sorted or 
+reviews-780-chains: K/V	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'owns' and of a value of its o
+reviews-780-chains: K/VChecked	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'owns' and of a value of its o
+reviews-780-chains: K/projB on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+reviews-780-chains: K/own	refused	ParseException: ->subType() is supported only at root level
+reviews-780-chains: K/ownChecked	refused	ParseException: ->subType() is supported only at root level
+reviews-780-chains: N/B	refused	NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
+reviews-780-chains: N/BChecked	refused	NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
+reviews-780-chains: N/D	refused	NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads a whole object of s::RecJ in Typ
+reviews-780-chains: N/DChecked	refused	NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads a whole object of s::RecJ in Typ
+reviews-780-chains: N/F on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: N/FChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: N/G on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: N/GChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: N/ownDer	refused	NotImplementedException: 'label' of a JSON record read as 's::Lane', a class under its own, in a fetch's tree 
+reviews-780-chains: N/ownP	refused	MappingResolutionException: property 'stc_s__Lane___lane' of class 's::Loc' has no binding in mapping 't::M' (
+reviews-780-chains: C/A	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
+reviews-780-chains: C/AChecked	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
+reviews-780-chains: C/B	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
+reviews-780-chains: C/B on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: C/BChecked	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
+reviews-780-chains: C/BChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: C/C on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: C/CChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: C/D on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: C/DChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: C/G	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
+reviews-780-chains: C/G on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: C/GChecked	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
+reviews-780-chains: C/GChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: C/H	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
+reviews-780-chains: C/HChecked	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
+reviews-780-chains: C/pC on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: C/pG	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
+reviews-780-chains: C/pG on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: C/pH	refused	NotImplementedException: class-typed property '$x.lead' used as a whole value is graph output (Phase H4)
+reviews-780-chains: C/sz	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
+reviews-780-chains: C/sz on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: I/plain on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-780-chains: I/sub on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefEngine/fetch	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: Invalid LIST argument during lam
+functions-in-a-line: DefEngine/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefEngine/fetch on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefEngine/cols	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: Invalid LIST argument during lam
+functions-in-a-line: DefEngine/cols on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefEngine/cols on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefEngine/filter	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: Invalid LIST argument during lam
+functions-in-a-line: DefEngine/filter on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefEngine/filter on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefFirst/fetch	wrong	the reader is asked of each joined row, and of one value as if it were a list: legend-pure answers Johnson, Un
+functions-in-a-line: DefFirst/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+functions-in-a-line: DefFirst/fetch on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefFirst/cols	wrong	the reader is asked of each joined row, and of one value as if it were a list: legend-pure answers Johnson, Un
+functions-in-a-line: DefFirst/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+functions-in-a-line: DefFirst/cols on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefToOne/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+functions-in-a-line: DefToOne/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+functions-in-a-line: DefList/fetch	fails inside	DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'non
+functions-in-a-line: DefList/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefListOfTwo/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefSize/fetch	fails inside	DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'non
+functions-in-a-line: DefSize/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefSize/fetch on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefSize/cols	fails inside	DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'non
+functions-in-a-line: DefSize/cols on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefSize/cols on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefJoined/fetch	fails inside	DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'non
+functions-in-a-line: DefJoined/fetch on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+functions-in-a-line: DefJoined/fetch on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefJoined/cols	fails inside	DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'non
+functions-in-a-line: DefJoined/cols on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+functions-in-a-line: DefJoined/cols on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefHeld/fetch	fails inside	DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'non
+functions-in-a-line: DefHeld/fetch on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+functions-in-a-line: IfOutTwo/fetch	wrong	the reader is asked of each joined row, and of one value as if it were a list: legend-pure answers Johnson, Un
+functions-in-a-line: IfOutTwo/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+functions-in-a-line: IfOutTwo/fetch on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: IfInTwo/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+functions-in-a-line: IfFirstTwo/fetch	wrong	the reader is asked of each joined row, and of one value as if it were a list: legend-pure answers Johnson, Un
+functions-in-a-line: IfFirstTwo/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+functions-in-a-line: IfFirstTwo/fetch on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: IfSizeTwo/fetch	refused	NotImplementedException: aggregate 'meta::pure::functions::collection::size' over an expression containing a t
+functions-in-a-line: IfJoinTwo/fetch	refused	NotImplementedException: aggregate 'meta::pure::functions::string::joinStrings' over an expression containing 
+functions-in-a-line: IfNamesTwo/fetch	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'employees#f0' and of a value 
+functions-in-a-line: DefAtTwo/fetch	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: Invalid LIST argument during lam
+functions-in-a-line: DefAtTwo/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefAtTwo/fetch on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefFirstTwo/fetch	wrong	the reader is asked of each joined row, and of one value as if it were a list: legend-pure answers Johnson, Un
+functions-in-a-line: DefFirstTwo/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+functions-in-a-line: DefFirstTwo/fetch on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefNamesTwo/fetch	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'employees#f0' and of a value 
+functions-in-a-line: AtZero/fetch	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
+functions-in-a-line: AtZero/cols	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
+functions-in-a-line: AtOne/fetch	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
+functions-in-a-line: AtOne/cols	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
+functions-in-a-line: First/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+functions-in-a-line: First/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+functions-in-a-line: AtZeroOfTwo/fetch	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
+functions-in-a-line: AtZeroOfTwo/cols	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
+functions-in-a-line: AtOneOfTwo/fetch	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
+functions-in-a-line: AtOneOfTwo/cols	refused	NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only t
+functions-in-a-line: FilteredAtOfTwo/fetch	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+functions-in-a-line: FilteredAtOfTwo/cols	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+functions-in-a-line: ValuesAtZero/fetch	fails inside	DataError: The system is trying to get an element at offset 0 where the collection is of size <computed>
+functions-in-a-line: ValuesAtZero/fetch on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+functions-in-a-line: ValuesAtZero/cols	fails inside	DataError: The system is trying to get an element at offset 0 where the collection is of size <computed>
+functions-in-a-line: ValuesAtZero/cols on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+functions-in-a-line: ValuesFirst/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+functions-in-a-line: ValuesFirst/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+functions-in-a-line: FilteredAt/fetch	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+functions-in-a-line: FilteredAt/cols	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+functions-in-a-line: FilteredFirst/fetch on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+functions-in-a-line: FilteredFirst/cols on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+functions-in-a-line: EnumValuesSize/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: EnumValuesSize/cols on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: EnumByRowName/fetch	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
+functions-in-a-line: EnumByRowName/cols	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
+functions-in-a-line: EnumByNoName/fetch	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
+functions-in-a-line: EnumByNoName/cols	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
+functions-in-a-line: NoShorter/fetch	refused	NotImplementedException: property 'name' of 's::First' is not supported: 'isNoShorterThan' with 2 argument(s) 
+functions-in-a-line: DefTables/joined	fails inside	DataError: Binder Error: No function matches the given name and argument types 'list_aggregate(VARCHAR, STRING
+functions-in-a-line: DefTables/joined on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+functions-in-a-line: DefTables/joined on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefTables/size	fails inside	DataError: Binder Error: Invalid LIST argument during lambda function binding!
+functions-in-a-line: DefTables/size on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefTables/size on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefTables/filter	fails inside	DataError: Binder Error: No function matches the given name and argument types 'list_contains(VARCHAR, STRING_
+functions-in-a-line: DefTables/filter on h2	refused	DialectCapability: collection membership reached a dialect without a list encoding [collection: Call COALESCE]
+functions-in-a-line: DefTables/filter on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefNested/chained	wrong	not what legend-pure answers: an empty string is a value, and keeps it
+functions-in-a-line: DefNested/chained on h2	fails inside	DataError: Invalid value "'x1'" for parameter "array" [90008-252]
+functions-in-a-line: DefNested/chained on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefNested/chainOne	fails inside	DataError: Binder Error: Invalid LIST argument during lambda function binding!
+functions-in-a-line: DefNested/chainOne on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefNested/chainOne on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefNested/defMany	fails inside	DataError: Binder Error: Cannot mix values of type VARCHAR and VARCHAR[] in COALESCE operator - an explicit ca
+functions-in-a-line: DefNested/gr	fails inside	DataError: Binder Error: Cannot mix values of type INTEGER[] and INTEGER_LITERAL in CASE expression - an expli
+functions-in-a-line: DefNested/gr on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
+functions-in-a-line: DefNested/twoDef	fails inside	DataError: Binder Error: Cannot mix values of type VARCHAR and VARCHAR[] in COALESCE operator - an explicit ca
+functions-in-a-line: DefListNestedLine/f	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: Cannot mix values of type VARCHA
+functions-in-a-line: DefListNestedLine/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefChainedLine/f	fails inside	DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'p' 
+functions-in-a-line: DefChainedLine/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefChainedLine/f on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: EnumValuesJoinedByRow/f	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: The "arg" argument in function "
+functions-in-a-line: DefThrough/chainedNull	wrong	not what legend-pure answers: an empty string is a value, and keeps it
+functions-in-a-line: DefThrough/chainedNull on h2	fails inside	DataError: Invalid value "'x1'" for parameter "array" [90008-252]
+functions-in-a-line: DefThrough/chainedNull on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefThrough/throughToOneMany	fails inside	DataError: Binder Error: Invalid LIST argument during lambda function binding!
+functions-in-a-line: DefThrough/throughToOneMany on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefThrough/throughToOneMany on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefThrough/toOneManyAsSource	fails inside	DataError: Binder Error: Invalid LIST argument during lambda function binding!
+functions-in-a-line: DefThrough/toOneManyAsSource on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefThrough/toOneManyAsSource on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefThrough/ifAsSource on h2	fails inside	DataError: Invalid value "'c'" for parameter "array" [90008-252]
+functions-in-a-line: DefThrough/ifAsSource on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefSecond/defMany	fails inside	DataError: Binder Error: Cannot mix values of type VARCHAR and VARCHAR[] in COALESCE operator - an explicit ca
+functions-in-a-line: DefSecond/isE	wrong	not what legend-pure answers: an empty string is a value, and is not empty
+functions-in-a-line: DefSecond/isE on h2	fails inside	DataError: Invalid value "'x1'" for parameter "array" [90008-252]
+functions-in-a-line: DefSecond/isE on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefSecond/isNE	wrong	not what legend-pure answers: an empty string is a value, and is not empty
+functions-in-a-line: DefSecond/isNE on h2	fails inside	DataError: Invalid value "'x1'" for parameter "array" [90008-252]
+functions-in-a-line: DefSecond/isNE on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefSecond/conc	fails inside	DataError: Binder Error: No function matches the given name and argument types 'list_concat(VARCHAR, VARCHAR[]
+functions-in-a-line: DefSecond/conc on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+functions-in-a-line: DefSecond/conc on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefSecond/mp2	fails inside	DataError: Binder Error: Invalid LIST argument during lambda function binding!
+functions-in-a-line: DefSecond/mp2 on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+functions-in-a-line: DefSecond/mp2 on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefSecond/lst	fails inside	DataError: Binder Error: Cannot mix values of type VARCHAR and VARCHAR[] in COALESCE operator - an explicit ca
+functions-in-a-line: DefSecond/lst2	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+functions-in-a-line: DefSecond/szl	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+functions-in-a-line: DefSecond/fst	wrong	not what legend-pure answers: the first of one value is the value, x1 of x1
+functions-in-a-line: DefSecond/fst on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+functions-in-a-line: DefSecond/fst on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefSecond/inn	fails inside	DataError: Binder Error: No function matches the given name and argument types 'list_contains(VARCHAR, STRING_
+functions-in-a-line: DefSecond/inn on h2	refused	DialectCapability: collection membership reached a dialect without a list encoding [collection: Call COALESCE]
+functions-in-a-line: DefSecond/inn on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefSecond/navFilt2	fails inside	DataError: Binder Error: Cannot mix values of type VARCHAR and VARCHAR[] in COALESCE operator - an explicit ca
+functions-in-a-line: DefSecond/navDef	wrong	the default's list is joined to each row: legend-pure answers x1 its three names once
+functions-in-a-line: DefSecond/intD	fails inside	DataError: Binder Error: No function matches the given name and argument types 'len(INTEGER)'. You might need 
+functions-in-a-line: DefSecond/intD on h2	fails inside	DataError: Invalid value "10" for parameter "array" [90008-252]
+functions-in-a-line: DefIfInALine/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 serializer-options: SO/all_plain on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 serializer-options: SO/all_callN on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 serializer-options: SO/all_callE on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 

@@ -172,7 +172,9 @@ try {
   const KEPT = "This history is in this tab's memory: it is gone when the tab is closed or reloaded.";
   const refused = await load('ID,SYMBOL,QTY\na,AAPL,10\nb,MSFT,5\n', 'eod-1');
   same('nothing lands before a deploy', refused, ['Nothing landed: desk::Trades has no table TRADE yet: deploy desk::Kept first']);
-  same('a deploy makes its tables and its data product', await deploy(), ['desk::Desk.current is deployed as the view desk__Desk.current.', KEPT]);
+  same('a deploy makes its tables and its data product', await deploy(), [
+    ...['current', 'refreshed', 'refreshed_from'].map((name) => `desk::Desk.${name} is deployed as the view desk__Desk.${name}.`), KEPT,
+  ]);
   same('file 1 lands, said in the window', await load('ID,SYMBOL,QTY\na,AAPL,10\nb,MSFT,5\n', 'eod-1'), ['TRADE: batch 1 landed. Rows: 2 read, 2 added, 0 changed, 0 ended.', KEPT]);
   same('the grid open on the table shows its rows', await filled(empty, EVERY), [`a 10 1 ${OPEN}`, `b 5 1 ${OPEN}`]);
   same('the same delivery again', await load('ID,SYMBOL,QTY\na,AAPL,10\nb,MSFT,5\n', 'eod-1'), ['TRADE had landed already, as batch 1: nothing changed.', KEPT]);

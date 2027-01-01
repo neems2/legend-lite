@@ -288,8 +288,15 @@ public enum ErrorKind implements ErrorCode {
             + " first, or ask for access to it. The database says: %3$s")),
     /** As {@link #PRODUCT_NOT_DEPLOYED}'s. */
     PRODUCT_AMONG_OTHERS(Form.of(3, "the database refused a statement that reads %1$s and something else: one of them is not"
-            + " there as this model has it (deploy %2$s first), or this account may not use it (ask for access to it). The database"
-            + " says: %3$s")),
+            + " there as this model has it (deploy %2$s first, and read what its answer says of it), or this account may not use it"
+            + " (ask for access to it). The database says: %3$s")),
+    /** [the access point, the ingest]: lite's own. */
+    PRODUCT_MOVED(Form.of(2, "%1$s changed while %2$s was refreshed: refresh it again")),
+    /** [the access point, this team's own that it stands on, the ingest]: lite's own. */
+    PRODUCT_STANDS_ON(Form.of(3, "%1$s stands on %2$s as it is deployed, and this model does not say so: refresh %3$s by a model that"
+            + " has %1$s as it is deployed")),
+    /** [the access point, the one of another team it reads]: lite's own. */
+    PRODUCT_CIRCLE(Form.of(2, "%1$s reads %2$s, which stands on %1$s")),
     /** [the access points]: lite's own. */
     READER_UNKNOWN(Form.of(1, "the database tells a view no user here, so an access point that asks who reads it would"
             + " answer nobody's rows (%1$s): none is deployed")),

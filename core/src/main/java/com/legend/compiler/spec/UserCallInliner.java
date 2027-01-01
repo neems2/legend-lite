@@ -532,6 +532,13 @@ public final class UserCallInliner {
         return code.rewriteNodes(c -> true, CallNodes::picked);
     }
 
+    /** {@code code}, a mapping's or a class's code brought into a statement, with each call that only the literal
+     *  unroll answers (an enumeration's values, as written) unrolled as the statement's own are. */
+    public static TypedSpec literalFormsUnrolled(TypedSpec code, com.legend.compiler.element.ModelContext ctx) {
+        return code.rewriteNodes(c -> true, n -> n instanceof TypedNativeCall call
+                && com.legend.builtin.NativeFn.LiteralForm.of(call.callee().id()).isPresent() ? LiteralUnroll.fold(n, ctx) : n);
+    }
+
     /** {@code code}, which nothing more is inlined into, with the view of a table's rows read as the table
      *  ({@link CallNodes#rowsAsTheirTable}): the store resolver's first step, on a statement and on the code of a mapping
      *  or a class it brings in. */
