@@ -447,10 +447,6 @@ final class SourceTrees {
         TypedSpec made = each.made();
         TypedSpec where = each.where();
         if (each.objects() != null) {
-            String gives = where == null ? null : ownerListForEach(where, v.name());
-            if (gives != null) {
-                throw readOfEachItem(t, gives);
-            }
             objects = each.objects();
             x = new TypedVariable(Objects.requireNonNull(each.x()), ExprType.one(objects.info().type()));
         } else if (where != null) {
@@ -493,90 +489,7 @@ final class SourceTrees {
             throw new Cannot(CatalogFeature.M2M_TARGET_INSTANTIATION, "the objects that the line of '" + t.property()
                     + "' makes of a list of values that are no objects");
         }
-        // what each object holds once its sets are read through: the object's own text does not say it
-        if (each.objects() != null) {
-            for (TypedGraphTree k : kids) {
-                String gives = ownerListForEach(k, v.name());
-                if (gives != null) {
-                    throw readOfEachItem(t, gives);
-                }
-            }
-        }
         return written(key, v, new Plain(objects), cls, new Tree(kids, null), t.place(), as);
-    }
-
-    private static Cannot readOfEachItem(TypedGraphTree t, String gives) {
-        return new Cannot(CatalogFeature.M2M_TARGET_INSTANTIATION, "the objects that the line of '" + t.property()
-                + "' makes of a list, where a function inside one gives " + gives);
-    }
-
-    /** What such a function of {@code owner} gives, in a value that {@code node} or a node below it holds; null where
-     *  none has one. */
-    private static @com.legend.base.Nullable String ownerListForEach(TypedGraphTree node, String owner) {
-        TypedLambda value = node.value();
-        if (value != null && !value.parameters().contains(owner)) {
-            for (TypedSpec b : value.body()) {
-                String gives = ownerListForEach(b, owner);
-                if (gives != null) {
-                    return gives;
-                }
-            }
-            TypedSpec held = value.body().get(value.body().size() - 1);
-            if (held instanceof TypedSerialize written && written.tree().isEmpty()) {
-                held = written.source();
-            }
-            // a list of objects, mapped, is written off the objects' own rows, which hold no list of the owner's
-            if (Pipelines.unwrapToOne(held) instanceof com.legend.compiler.spec.typed.TypedMap each
-                    && Type.asClassType(each.source().info().type()) instanceof Type.ClassType
-                    && !each.mapper().parameters().contains(owner) && readsListOf(each.mapper(), owner)) {
-                return "each object of a list a value read of a list of the list's owner";
-            }
-        }
-        for (TypedGraphTree c : node.children()) {
-            String gives = ownerListForEach(c, owner);
-            if (gives != null) {
-                return gives;
-            }
-        }
-        return null;
-    }
-
-    /** What a function of each item of some list gives, in {@code n}, a value of an object made for each item of a
-     *  list, that a table's rows answer once for each joined row: a list read of {@code owner}, the list's owner.
-     *  Null where {@code n} has no such function. */
-    private static @com.legend.base.Nullable String ownerListForEach(TypedSpec n, String owner) {
-        if (n instanceof TypedGraphFetch fetch) {
-            for (TypedGraphTree k : fetch.tree()) {
-                String gives = ownerListForEach(k, owner);
-                if (gives != null) {
-                    return gives;
-                }
-            }
-        }
-        for (TypedSpec c : n.children()) {
-            if (c instanceof TypedLambda f && f.parameters().contains(owner)) {
-                continue;
-            }
-            if (c instanceof TypedLambda f && !f.parameters().isEmpty()) {
-                TypedSpec last = f.body().get(f.body().size() - 1);
-                if (last.info().multiplicity().isMany() && VarUse.reads(last, owner)) {
-                    return "a list read of the list's owner";
-                }
-            }
-            String gives = ownerListForEach(c, owner);
-            if (gives != null) {
-                return gives;
-            }
-        }
-        return null;
-    }
-
-    private static boolean readsListOf(TypedSpec n, String owner) {
-        if (n instanceof TypedLambda f && f.parameters().contains(owner)) {
-            return false;
-        }
-        return n instanceof TypedPropertyAccess read && read.info().multiplicity().isMany() && VarUse.reads(read, owner)
-                || n.children().stream().anyMatch(c -> readsListOf(c, owner));
     }
 
     /** What the node {@code t} holds, of {@code of}, one object of its set's; where it names no date, at {@code passed},

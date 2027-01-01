@@ -1840,14 +1840,20 @@ public final class Lowerer {
      *  constraints share the rule ({@link #ownRowThenAround}); a miss of its own row is loud naming the site. */
     private SqlExpr envelopeScalar(TypedFuncCol cc, SqlSelect base,
             String what) {
-        switch (attempt(() -> scalar(LambdaBinding.last(cc.fn()), ownRowThenAround(cc.fn(), base)))) {
-            case Resolution.Resolved r -> {
-                return r.expr();
-            }
+        return inPlace(envelopeRead(cc, base), cc, what);
+    }
+
+    private Resolution envelopeRead(TypedFuncCol cc, SqlSelect base) {
+        return attempt(() -> scalar(LambdaBinding.last(cc.fn()), ownRowThenAround(cc.fn(), base)));
+    }
+
+    private static SqlExpr inPlace(Resolution read, TypedFuncCol cc, String what) {
+        return switch (read) {
+            case Resolution.Resolved r -> r.expr();
             case Resolution.Unfoldable u -> throw new IllegalStateException(
                     what + " '" + cc.name() + "' references column '"
                     + u.column() + "', unresolvable in the envelope source");
-        }
+        };
     }
 
     /** THE JSON EGRESS CONFORM (§4bZ-V B4): serialized-graph values
@@ -1885,6 +1891,15 @@ public final class Lowerer {
             SqlSelect rows = objects.rows().withProjections(resultColumn(object));
             return g.arrayWrap() ? rows.withOrderBy(objects.order()) : rows;
         }
+        if (!(objects.rows().from() instanceof SqlSource.Dual)
+                && RelationPredicates.readsOutside(object, objects.rows())) {
+            // an aggregate reads its own rows alone: an object that reads a row around them is their column first
+            Sorts.Apart shown = Sorts.apart(this,
+                    objects.rows().withProjections(resultColumn(object)).withOrderBy(objects.order()), true);
+            SqlExpr.Column column = Objects.requireNonNull(Fold.sourceColumn(shown.rows().from(), "result"));
+            return shown.rows().withProjections(resultColumn(
+                    new SqlExpr.JsonArrayAgg(column, Sorts.placingNulls(shown.order()))));
+        }
         return objects.rows().withProjections(resultColumn(
                 new SqlExpr.JsonArrayAgg(object, Sorts.placingNulls(objects.order()))));
     }
@@ -1907,16 +1922,30 @@ public final class Lowerer {
     /** The objects {@code g} writes of its own rows, one a row, {@code beside} each what the row holds of {@code shown},
      *  the order asked of them apart. */
     private Sorts.Apart objects(TypedSerializeGraph g, List<TypedFuncCol> shown, List<OutputCol> beside) {
-        Sorts.Apart asked = Sorts.apart(this, relation(g.source()));
+        SqlSelect rows = relation(g.source());
+        Sorts.Apart inPlace = objects(g, shown, beside, Sorts.apart(this, rows), true);
+        // a value the rows show that cannot be written in its place is read by its name, off the rows isolated
+        return inPlace != null ? inPlace
+                : Objects.requireNonNull(objects(g, shown, beside, Sorts.apart(this, rows, true), false));
+    }
+
+    /** {@code orIsolated}: null where a value of {@code g}'s own cannot be written in the place of what
+     *  {@code asked}'s rows show. */
+    private Sorts.@com.legend.base.Nullable Apart objects(TypedSerializeGraph g, List<TypedFuncCol> shown,
+            List<OutputCol> beside, Sorts.Apart asked, boolean orIsolated) {
         SqlSelect base0 = asked.rows();
         SqlSelect[] fr = {base0};
         // no fold pass's resolver (its reads have no isolate-and-retry behind them): the budget refuses nothing
         ColumnResolver own = scopedResolver(base0, g.rowVar(), Fold.Budget.unbounded());
         List<SqlExpr> kv = new ArrayList<>(2 * (g.leaves().size() + g.nested().size()));
         for (TypedFuncCol leaf : g.leaves()) {
+            Resolution read = envelopeRead(leaf, fr[0]);
+            if (orIsolated && read instanceof Resolution.Unfoldable) {
+                return null;
+            }
             kv.add(new SqlExpr.StringLit(leaf.name()));
-            kv.add(GraphAggDecorrelate.apply(fr, Fold.jsonLeaf(
-                    envelopeScalar(leaf, fr[0], "serialize leaf"), leaf), this::nextAlias));
+            kv.add(GraphAggDecorrelate.apply(fr, Fold.jsonLeaf(inPlace(read, leaf, "serialize leaf"), leaf),
+                    this::nextAlias));
         }
         List<SqlExpr.CheckedDefects.Hoist> hoists = new ArrayList<>();
         nested(fr, g, own, hoists, List.of(), kv);

@@ -3528,4 +3528,4 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(z|$t.orders.item)->joinStrings(
 @@q YT_3 b1f ask::RT
 ask::T.all()->graphFetch(#{ask::T{k,b1{item,m}}}#)->serialize(#{ask::T{k,b1{item,m}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'b1' makes of a list, where a function inside one gives a list read of the list's owner, which is not supported yet
+!! NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the object or of one around it, that one again or another, is not supported yet

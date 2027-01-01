@@ -34,7 +34,7 @@ and the tags x and y, Bob the pet rex and the tag x.
 | h | `$x.boss.nxt->filter(z\|$z.nxt.name == 'b').name`, a column | refused; before #665 the filter was dropped | an answer |
 | i | `S.all().nxts->filter(y\|$y.boss.k > 1).nxts->project(~[k: x\|$x.k])`, and `$x.nxts.nxts->filter(y\|$y.boss.k > 1).nxts->size()`, a column; `boss` is an association's end | asks the boss of the object the step was made from | the boss of the object it leads to |
 | j | `$x.nxts->drop(1).boss.reports.name->joinStrings(',')`, a column | drops one of the reports | drops one of `nxts` |
-| k | `S.all()->project([s\|$s.id, s\|$s.orders->map(o\|$s.orders.item)],['k','a'])`; `$s.orders->map(o\|$s.orders->map(z\|$o.item + $z.item))` too | refused by name since the made objects' pull request; `main` answered one value an item, `[1, pen] [1, ink]` | every item's whole list: four rows for an owner of two |
+| k | `S.all()->project([s\|$s.id, s\|$s.orders->map(o\|$s.orders.item)],['k','a'])`; `$s.orders->map(o\|$s.orders->map(z\|$o.item + $z.item))` too | refused by name since the made objects' pull request; `main` answered one value an item, `[1, pen] [1, ink]`. Fetched (`a: $src.orders->map(z\|$src.tags)` over tables) `main` answered an object for each joined row; refused by name by the planner's guard since 2027-01-01 (`reviews-791`, `RootTRA`) | every item's whole list: four rows for an owner of two; fetched, one object with the whole list |
 | l | `S.all().orders->project([o\|$o.item, o\|$o.qty],['i','q'])` | a row of nothing for an owner with no orders | Pure: no row for it. Not a fault of the code: `main` keeps legend-engine's left join on purpose (`StoreResolver`, "the engine's null rows are asserted by the corpus"); over records it has no such row. Kept by the signed design of 2026-12-25 (`a-question-is-a-query-of-its-own`) and the register's `function-of-a-missing-object`; the user, 2026-12-31: "Yes make all the engine quirks on engine door/edition", so legend-engine's edition keeps the row and lite's and Pure's have none (its design page is next) |
 
 - a to c: a cut after a step counts the rows of the joins above it. `StoreResolver.cutFirst` puts a cut beneath them, but
@@ -510,31 +510,26 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
 - **One for each of a list, from values of the list's owner too, fetched:** `l: $src.orders->map(x|^O(n = $src.first +
   ':' + $x.item))`. **Answers since 2027-01-01** (the design's last section): a value of a fetched object reads the
   rows around its own by the variable. What is left of it, each recorded (`use-cases/reviews-791`):
-  - refused by name: a function of each item of some list that gives a list read of the owner, in a value a made
-    object holds (`a = $src.orders->map(z|$src.tags)`, `m = $src.orders->map(z|$src.orders.qty)->sum()`). The refusal
-    reads the values the objects finally hold, the sets that map their class read through, at every depth
-    (`SourceTrees.ownerListForEach`): a set's line (`a: $src.ps->map(z|$src.all)` over `^W(all = $src.tags, ps =
-    $o.parts)`), a derived property and an object built in a set's line reach the same value (`ThruTA1` to `ThruTD4`).
-    Over tables the owner's rows came out multiplied, which is row k above met in a fetch: **`main` gives the same
-    wrong rows with no object made** (`a: $src.orders->map(z|$src.tags)`, fetched over tables: an object for each
-    joined row, where Pure gives one with the whole list; as columns it is refused by name). Over records it was
-    right, and is refused with it. A value that is not fetched is not read, and refuses nothing;
-  - refused by name: a list of objects that a made object's value maps by a function that reads a list of the owner
-    (`a = $src.orders->map(z|$src.tags->joinStrings(','))`). Over tables it is an internal error, "serialize leaf
-    'value' references column 'u_map__value'", which **`main` has with no object made** (`a: $src.orders->map(z|
-    $src.tags->joinStrings(','))`, fetched): the planner's piece. Over records it was right, and is refused with it. A
-    list of values mapped so answers (`$o.tags->map(t|$t + $src.tags->joinStrings('-'))`), and so does the list joined
-    to one value (`...->joinStrings('|')`);
-  - a database's own error on DuckDB (6 of the reviews' questions, all over records): an object made inside the made
-    object from the owner's one object, that reads a list of a row around it or two rows around it at once (`m =
-    $src.firm->map(f|^X(a = $o.tags, b = $f.name + $o.item))`): DuckDB does not nest the aggregates. The parked pull
-    request #791 wrote the select's values first for it (`ArrowsInAggregates`);
-  - a database's own error over tables: `a = $src.tags->sort()->reverse()`, a list of the owner's that a join brings
-    read by a function of a list (at the root `main` refuses it by name, in the planner);
+  - refused by name, by the planner: a value where a function over a list reads a list that is joined to the row
+    the function is asked of, that one again or another (`a = $src.orders->map(z|$src.tags)` over tables; an `if`
+    whose branch is such a list; `a = $src.tags->map(z|$o.parts->map(q|$q.p + $z))`). It is row k above met in a
+    fetch: `main` answers it with the owner's rows multiplied with no object made, and refuses it now too
+    (`RootTRA`). The guard reads the planned query (`QuestionPlanner.requireAskedLists`: what a question reads of the
+    row it is asked of), so a set's line, a derived property and an object built in a set's line are refused alike
+    (`ThruTA1` to `ThruTD4`, `SndTA1` to `SndTK1`). Over records, where the list is the row's own value, 7 of the
+    second review's 21 such forms answer and 14 are refused with their twins. To answer over tables the list is
+    asked once for each row, as a question of its own inside the function: the lists' piece. A value that is not
+    fetched is not read, and refuses nothing;
   - refused by name: a read of the owner where the owner's rows are records and the list's are a table's;
-  - the order inside a list that a join brings is the database's (`a = $o.tags->map(t|$t + $src.tags->joinStrings('-'))`
-    is in another order on SQLite): the lists' own piece. One question whose list's order changed between two runs is
-    left out of the suite (`TConcOwn`, `$src.tags->concatenate($src.alt)`);
+  - the order inside a list, on DuckDB, where SQLite's and H2's is Pure's (each marked wrong in the suite; the
+    lists' own piece):
+    - a list that a join brings, inside a function that reads a row two rows around it (`TLitL`, `SndTB7`,
+      `SndTB11`, `SndTC1`, `SndTG1`, `SndTH3`): the statement states no order for a table's rows;
+    - a list read once for each value of another, over records (`SndJC3`, `SndJK1`; at the root too, on `main`:
+      `RootJRA`, `SrcJ/rawj`): the order key is the outer list's place alone;
+    - values of equal sort keys (`SndJD3`, `sortBy` by a key every value shares), DuckDB and SQLite alike.
+    One question whose list's order changed between two runs is left out of the suite (`TConcOwn`,
+    `$src.tags->concatenate($src.alt)`);
   - a checked fetch shows, in an object's source, what its made objects read of the owner (no oracle: legend-engine
     does not make the objects).
 - **One for each of a list of values that are no objects, fetched:** `l: $src.orders.item->map(i|^O(n = $i))`. As

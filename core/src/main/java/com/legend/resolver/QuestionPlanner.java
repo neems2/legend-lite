@@ -139,7 +139,13 @@ final class QuestionPlanner {
      *  read as that value. */
     private void requireAskedLists(TypedSpec n, Map<String, Place> row, boolean ofItsRows,
             StoreResolver.Context context) {
-        if (n instanceof TypedSubQuery) {
+        if (n instanceof TypedSubQuery asked) {
+            // the row works out what a question reads of it: a list joined to the row is read once for each value
+            if (asked.reads().stream().anyMatch(r -> isOnceForEach(r, row, context))) {
+                throw new NotImplementedException(CatalogFeature.FUNCTION_OVER_A_LIST, "a value a fetched object holds,"
+                        + " where a function over a list reads a list of the object or of one around it, that one"
+                        + " again or another, is not supported yet");
+            }
             return;
         }
         if (ofItsRows && Questions.isRead(n) && n.info().multiplicity().isMany()
