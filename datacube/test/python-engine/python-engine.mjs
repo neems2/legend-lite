@@ -87,6 +87,13 @@ const nextLine = () => Promise.race([
   queued.length > 0 ? Promise.resolve(queued.shift()) : new Promise((done) => { waiting.push(done); }),
   exited,
 ]);
+/** The snaps' copies Python's engine holds, by table. */
+const copiesHeld = async () => {
+  engine.stdin.write('copies-held\n');
+  const line = await nextLine();
+  if (!line.startsWith('done copies-held ')) throw new Error(`the engine did not say its copies: ${line}`);
+  return JSON.parse(line.slice('done copies-held '.length));
+};
 // (show() says its link first, "DataCube: <url>", as it does for a person)
 let first = await nextLine();
 while (first !== undefined && !first.startsWith('{')) first = await nextLine();
@@ -524,6 +531,15 @@ try {
     console.log(`  the grid said: ${JSON.stringify(snapped)}`);
     failed = true;
   }
+  // LEFT AND COME BACK TO, as Safari keeps a page: Python still holds the copy the grid reads (a release is sent as the
+  // page goes: one is given time to arrive)
+  const copied = await copiesHeld();
+  await cube.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+  await cube.waitForTimeout(3000);
+  const copiedStill = await copiesHeld();
+  const copyKept = copied.length > 0 && JSON.stringify(copiedStill) === JSON.stringify(copied);
+  console.log(`${copyKept ? 'ok  ' : 'FAIL'} a page left and come back to keeps the copy its grid reads (${copied.join(', ')} -> ${copiedStill.join(', ')})`);
+  if (!copyKept) failed = true;
   await moveTo('Go Live');
   const back = await until((p) => p.text === 'Live' && /the warehouse/.test(p.receipt));
   const backOk = back.text === 'Live' && /the warehouse/.test(back.receipt) && back.rows;
@@ -938,19 +954,13 @@ try {
   }
   // the tab gone (navigated away): the copy stays -- Python's page of one grid reads it (P12), and a copy a page the
   // keeper keeps reads is the keeper's (Z17): the tab's release of it is answered "kept"
-  const held = async () => {
-    engine.stdin.write('copies-held\n');
-    const line = await nextLine();
-    if (!line.startsWith('done copies-held ')) throw new Error(`the engine did not say its copies: ${line}`);
-    return JSON.parse(line.slice('done copies-held '.length));
-  };
-  const heldBefore = await held();
+  const heldBefore = await copiesHeld();
   await snappedTab.goto('about:blank');
   // its release, sent as it goes (keepalive), given the time a let-go copy took to go before (P12): held throughout
   let heldAfter = heldBefore;
   for (let tries = 0; tries < 6 && JSON.stringify(heldAfter) === JSON.stringify(heldBefore); tries += 1) {
     await new Promise((done) => { setTimeout(done, 500); });
-    heldAfter = await held();
+    heldAfter = await copiesHeld();
   }
   const stayed = heldBefore.length > 0 && JSON.stringify(heldAfter) === JSON.stringify(heldBefore);
   console.log(`${stayed ? 'ok  ' : 'FAIL'} a tab gone keeps the copy Python's page reads (${heldBefore.join(', ')} -> ${heldAfter.join(', ')})`);

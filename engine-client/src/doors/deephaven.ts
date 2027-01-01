@@ -18,6 +18,16 @@ export function openDeephaven(server: DeephavenServer, options: Omit<DeephavenEn
 }
 
 /**
+ * `engine` closed as its page goes (closed, reloaded, navigated away), so its session's tables are never left kept current
+ * on the server. A page the browser keeps (`persisted`: Safari's) may never be come back to, so its session ends too; come
+ * back to, it signs in again.
+ */
+export function endWithPage(engine: DeephavenEngine): void {
+  addEventListener('pagehide', () => { engine.close().catch(() => { /* the page is gone */ }); });
+  addEventListener('pageshow', (e) => { if (e.persisted) engine.returned(); });
+}
+
+/**
  * THE CHECK ON CONNECT (docs/DEPLOYMENT_DESIGN_2026_11_14.md §9, step 3): `holds`, the planner's answer to what the
  * server must hold (its `deephaven` request, op `holds`), asked first and outside any run; then every table it names read
  * on `engine` and checked, or the whole refused naming each table missing or held otherwise (DeephavenNotHeld).

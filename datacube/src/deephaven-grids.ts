@@ -23,7 +23,7 @@
 // (docs/designs/2026-12-18-deephaven-landing-phase-4.md).
 
 import type { PlannedSql } from '../../engine-client/src/planned-sql.ts';
-import { checkOnConnect, openDeephaven } from '../../engine-client/src/doors/deephaven.ts';
+import { checkOnConnect, endWithPage, openDeephaven } from '../../engine-client/src/doors/deephaven.ts';
 import type { QueryEngine, RawTable, ResultWindow, WindowedResult } from '../../engine-client/src/query-engine.ts';
 import type { Plan } from '../../engine-client/src/relation-type.ts';
 import type { ResultTable } from '../../engine-client/src/result.ts';
@@ -132,7 +132,9 @@ class Server {
       } catch (e) {
         throw new Error(`the Deephaven server at ${url} is not answering: ${e instanceof Error ? e.message : String(e)}`);
       }
-      addEventListener('pagehide', () => { engine.close().catch(() => { /* the page is gone */ }); });
+      endWithPage(engine);
+      // signed in again whatever its grids are doing: one not shown yet reads on this engine later
+      engine.onLive((e) => { if (e.ended !== null) void this.#reconnected(); });
       return engine;
     })();
     opening.catch(() => { if (this.#engine === opening) this.#engine = undefined; });
