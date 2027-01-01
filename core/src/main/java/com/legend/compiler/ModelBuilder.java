@@ -113,6 +113,18 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
 
     private final SymbolTable symbols = new SymbolTable();
 
+    private OtherTeams otherTeams = OtherTeams.NONE;
+
+    /** What of this model was handed over beside the project's own text. */
+    public OtherTeams otherTeams() {
+        return otherTeams;
+    }
+
+    /** Said once, before anything reads the model. */
+    public void otherTeams(OtherTeams theirs) {
+        this.otherTeams = theirs;
+    }
+
     /** Element ids in REGISTRATION order across every {@link #add} batch
      * &mdash; the iteration order the accessors publish ("ingest order"),
      * independent of when a name was first interned as a reference. */

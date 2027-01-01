@@ -125,6 +125,12 @@ public final class TabExports {
         return Folded.of(() -> Boundary.ruleQuery(request));
     }
 
+    /** {@code model/publish} ({@link Boundary#modelPublish}). */
+    @JSExport
+    public static String modelPublishOrError(String request) {
+        return Folded.of(() -> Boundary.modelPublish(request));
+    }
+
     /** {@code model/createClass} ({@link Boundary#modelCreateClass}). */
     @JSExport
     public static String modelCreateClassOrError(String request) {

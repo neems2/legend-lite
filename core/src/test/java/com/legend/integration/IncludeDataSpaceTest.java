@@ -393,7 +393,7 @@ class IncludeDataSpaceTest {
                 .map(c -> new com.legend.model.DataSpaceDefinition.ExecutionContext(c.name(), c.title(),
                         c.description(), null, null, c.defaultRuntime(), c.testDataSource()))
                 .toList(), ds.defaultExecutionContext(), ds.title(), ds.description(), ds.executables(),
-                ds.diagrams(), ds.supportInfoSource(), ds.elements(), ds.stereotypes());
+                ds.diagrams(), ds.supportInfoSource(), ds.elements(), ds.stereotypes(), ds.taggedValues());
     }
 
     @Test

@@ -3,7 +3,6 @@
 
 package com.legend.server;
 
-import com.legend.Compiler;
 import com.legend.base.Nullable;
 import com.legend.error.DataError;
 import com.legend.error.LegendCompileException;
@@ -16,8 +15,6 @@ import com.legend.planner.DeploymentCommand;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.UncheckedIOException;
-import java.nio.charset.CharacterCodingException;
-import java.nio.file.FileVisitOption;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -26,7 +23,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Stream;
 
 /**
  * The server program's {@code load}: one delivery's files, landed as an ingest's next batch on a deployment's history
@@ -41,11 +37,13 @@ final class LoadCommand {
     static final int NOT_UNDERSTOOD = 2;
 
     static final String USAGE = """
-            legend-lite load --model PATH... --deployment NAME --ingest NAME --file DATASET=PATH...
+            legend-lite load --model PATH... [--dependency PATH]... --deployment NAME --ingest NAME
+                             --file DATASET=PATH...
                              [--address DATASET=ADDRESS]... [--rows DATASET=NUMBER]... [--may-be-empty DATASET]...
                              [--may-be-missing COLUMN]...
                              [--request ID] [--attributes JSON] [--duckdb-library FILE] [--help]
               --model PATH         the model: a .pure file, or a folder with every .pure file under it; repeatable
+            """ + ModelFiles.DEPENDENCY_USAGE + """
               --deployment NAME    the deployment whose history target the delivery lands on
               --ingest NAME        the ingest it is a delivery of, one the deployment deploys
               --file DATASET=PATH  a dataset's file, CSV, Parquet or JSON as the ingest's format says; one or more for
@@ -167,7 +165,7 @@ final class LoadCommand {
 
     /** {@code args} read, or null where they ask for help. */
     private static @Nullable Asked read(String[] args) {
-        List<String> models = new ArrayList<>();
+        ModelFiles model = new ModelFiles();
         Map<String, List<Path>> files = new LinkedHashMap<>();
         Map<String, List<DeploymentCommand.DatasetFile>> addresses = new LinkedHashMap<>();
         Map<String, Long> rows = new LinkedHashMap<>();
@@ -183,18 +181,19 @@ final class LoadCommand {
             if (option.equals("--help") || option.equals("-h")) {
                 return null;
             }
-            if (!List.of("--model", "--deployment", "--ingest", "--file", "--address", "--rows", "--may-be-empty",
+            if (!List.of("--deployment", "--ingest", "--file", "--address", "--rows", "--may-be-empty",
                     "--may-be-missing", "--request",
-                    "--attributes", "--duckdb-library").contains(option)) {
+                    "--attributes", "--duckdb-library").contains(option) && !ModelFiles.names(option)) {
                 throw new IllegalArgumentException("load takes no " + option);
             }
             if (++i == args.length) {
                 throw new IllegalArgumentException(option + " names nothing");
             }
             String value = args[i];
-            if (option.equals("--model")) {
-                models.add(value);
-            } else if (option.equals("--may-be-empty")) {
+            if (model.take(option, value)) {
+                continue;
+            }
+            if (option.equals("--may-be-empty")) {
                 mayBeEmpty.add(value);
             } else if (option.equals("--may-be-missing")) {
                 mayBeMissing.add(value);
@@ -228,13 +227,11 @@ final class LoadCommand {
         if (library != null) {
             LegendHttpServer.useLibrary(library);
         }
-        if (models.isEmpty()) {
-            throw new IllegalArgumentException("load needs a --model");
-        }
+        model.neededBy("load");
         if (files.isEmpty() && addresses.isEmpty()) {
             throw new IllegalArgumentException("load needs a --file");
         }
-        return new Asked(models, needed(once, "--deployment"), needed(once, "--ingest"), files, addresses, rows,
+        return new Asked(model, needed(once, "--deployment"), needed(once, "--ingest"), files, addresses, rows,
                 mayBeEmpty, mayBeMissing, once.get("--request"), attributes(once.get("--attributes")));
     }
 
@@ -288,7 +285,7 @@ final class LoadCommand {
     private static final java.util.regex.Pattern ROWS = java.util.regex.Pattern.compile("(.+)=([0-9]{1,18})");
 
     /** A command line, read. */
-    private record Asked(List<String> models, String deployment, String ingest, Map<String, List<Path>> files,
+    private record Asked(ModelFiles model, String deployment, String ingest, Map<String, List<Path>> files,
             Map<String, List<DeploymentCommand.DatasetFile>> addresses, Map<String, Long> rows, Set<String> mayBeEmpty, Set<String> mayBeMissing,
             @Nullable String request,            Json.@Nullable Obj attributes) {
 
@@ -310,38 +307,10 @@ final class LoadCommand {
                     stored.put(ref.digest(), file);
                 }
             }
-            return CommandRun.run(Compiler.compileModel(sources(models)), deployment,
+            return CommandRun.run(model.compiled(), deployment,
                     new DeploymentCommand.Load(ingest, delivered, rows, mayBeEmpty, mayBeMissing, request, attributes),
                     DataStores.files(stored),
                     environment, out, err);
         }
-    }
-
-    /** The files of {@code models}, each a .pure file or a folder of them, in the order their paths are named and
-     *  sorted under each. */
-    static List<Compiler.ModelSource> sources(List<String> models) throws IOException {
-        List<Compiler.ModelSource> sources = new ArrayList<>();
-        for (String model : models) {
-            Path at = Path.of(model);
-            if (!Files.exists(at)) {
-                throw new IllegalArgumentException("--model " + model + ": no such file or folder");
-            }
-            List<Path> files;
-            try (Stream<Path> under = Files.walk(at, FileVisitOption.FOLLOW_LINKS)) {
-                files = under.filter(f -> Files.isRegularFile(f) && (f.equals(at) || f.toString().endsWith(".pure")))
-                        .sorted().toList();
-            }
-            if (files.isEmpty()) {
-                throw new IllegalArgumentException("--model " + model + ": no .pure file is under it");
-            }
-            for (Path file : files) {
-                try {
-                    sources.add(new Compiler.ModelSource(file.toString(), Files.readString(file)));
-                } catch (CharacterCodingException e) {
-                    throw new IllegalArgumentException("the model file " + file + " is no UTF-8 text", e);
-                }
-            }
-        }
-        return sources;
     }
 }

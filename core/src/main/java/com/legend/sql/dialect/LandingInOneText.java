@@ -119,7 +119,7 @@ public abstract non-sealed class LandingInOneText extends BatchLanding {
     }
 
     /** What a batch does one thing after another, and beside its other lanes: it needs nothing of them but of the first
-     *  {@code after}, and writes no table that another of them does. */
+     *  {@code after}, and writes no table that another of them does, but one that it follows or that follows it. */
     public record Lane(List<Act> acts, int after) {
         public Lane {
             acts = List.copyOf(acts);

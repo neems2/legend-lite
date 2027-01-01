@@ -1,0 +1,2 @@
+typename: [{"zip": "1", "type": "Loc"}, {"zip": "2", "type": "Street"}, {"zip": "3", "type": "Road"}, {"zip": "4", "type": "Lane"}, {"zip": "5", "type": "Loc"}, {"zip": "6", "type": "Lane"}]
+typenameinner: [{"zip": "2", "type": "Street"}, {"zip": "3", "type": "Loc"}]

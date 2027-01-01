@@ -151,7 +151,12 @@ class OnAnAccount(unittest.TestCase):
         desk = f"{OWN.upper()}__DESK"
         self.assertEqual(
             self.landed(ll.deploy(MODEL, AT, opens=opens_otherwise)),
-            [[f"{OWN}::Desk.symbols", f"{desk}.SYMBOLS", "view"], [f"{OWN}::Desk.held", f"{desk}.HELD", "function"]],
+            [
+                [f"{OWN}::Desk.symbols", f"{desk}.SYMBOLS", "view"],
+                [f"{OWN}::Desk.held", f"{desk}.HELD", "function"],
+                [f"{OWN}::Desk.refreshed", f"{desk}.REFRESHED", "view"],
+                [f"{OWN}::Desk.refreshed_from", f"{desk}.REFRESHED_FROM", "view"],
+            ],
         )
         self.assertEqual(asked(f"SELECT QTY FROM TABLE({desk}.HELD('S9'))"), [(7,)])
         held = f"|#P{{{OWN}::Desk.symbols}}#->filter(r|$r.SYMBOL == 'S9')->select(~[SYMBOL, QTY])"

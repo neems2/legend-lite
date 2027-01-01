@@ -338,6 +338,23 @@ public final class Compiler {
             duplicateElements = List.copyOf(duplicateElements);
             sourceTexts = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(sourceTexts));
         }
+
+        /** This, and {@code theirs}, which defines nothing that this does. */
+        ParsedModule beside(ParsedModule theirs) {
+            com.legend.compiler.OtherTeams.requireOnce(model, theirs.model);
+            List<com.legend.model.PackageableElement> elements = new java.util.ArrayList<>(model.elements());
+            elements.addAll(theirs.model.elements());
+            return new ParsedModule(new ParsedModel(elements, com.legend.model.ImportScope.empty(), null,
+                    both(model.elementOffsets(), theirs.model.elementOffsets()), both(model.elementImports(),
+                            theirs.model.elementImports()), both(model.elementSources(), theirs.model.elementSources())),
+                    List.of(), both(sourceTexts, theirs.sourceTexts));
+        }
+
+        private static <T> java.util.Map<String, T> both(java.util.Map<String, T> these, java.util.Map<String, T> those) {
+            java.util.Map<String, T> both = new java.util.LinkedHashMap<>(these);
+            both.putAll(those);
+            return both;
+        }
     }
 
     /**
@@ -458,8 +475,12 @@ public final class Compiler {
     public static ModelContext buildModel(ParsedModel parsed) {
         // the system metamodel store rides EVERY build (charter §4: one
         // owner, parsed elements, no parallel lane)
-        Layer layer = normalizeWithSystem(NameResolver.resolveAlongside(parsed,
-                bootFqns(), null), null);
+        return buildResolved(NameResolver.resolveAlongside(parsed, bootFqns(), null), com.legend.compiler.OtherTeams.NONE);
+    }
+
+    private static ModelContext buildResolved(ParsedModel resolved, com.legend.compiler.OtherTeams others) {
+        Layer layer = normalizeWithSystem(resolved, null);
+        layer.index().otherTeams(others);
         return PureModelContext.from(layer.model(), layer.index(), null, boot().checked().without(layer.adopted()),
                 com.legend.lowering.PlatformRegistrations.current());
     }
@@ -830,12 +851,50 @@ public final class Compiler {
      * define is refused, as in one text.
      */
     public static ModelContext compileModel(List<ModelSource> sources) {
-        ParsedModule module = parsed(sources, (source, e) -> {
+        return compileModel(sources, List.of());
+    }
+
+    /** {@link #compileModel(String)} of a project's text that depends on other teams' models, {@code dependencies}, each
+     *  one's text. */
+    public static ModelContext compileModel(String project, List<String> dependencies) {
+        return dependencies.isEmpty() ? compileModel(project) : compileModel(List.of(new ModelSource("the model", project)),
+                sources(dependencies));
+    }
+
+    /** {@code dependencies}, texts, named as an error names each. */
+    public static List<ModelSource> sources(List<String> dependencies) {
+        return java.util.stream.IntStream.range(0, dependencies.size()).mapToObj(i -> new ModelSource("dependency " + (i + 1),
+                dependencies.get(i))).toList();
+    }
+
+    /**
+     * {@link #compileModel(List)} of a project that depends on other teams' models: {@code dependencies}, a file each
+     * ({@code planner.PublicFile} writes one). It names of theirs what they give it ({@link com.legend.compiler.OtherTeams}).
+     */
+    public static ModelContext compileModel(List<ModelSource> project, List<ModelSource> dependencies) {
+        java.util.function.BiConsumer<String, com.legend.error.LegendCompileException> unparsed = (source, e) -> {
             throw com.legend.error.ModelException.placed(e, e.record() == null || e.position() == null ? source
                     : source + " " + e.position());
-        }, com.legend.parser.GrammarLevel.LEGEND_LITE, false);
+        };
+        com.legend.parser.GrammarLevel lite = com.legend.parser.GrammarLevel.LEGEND_LITE;
+        ParsedModule module = parsed(project, unparsed, lite, false);
         try {
-            return buildModel(module.model());
+            if (dependencies.isEmpty()) {
+                return buildModel(module.model());
+            }
+            ParsedModel own = module.model();
+            for (ModelSource dependency : dependencies) {
+                module = module.beside(parsed(List.of(dependency), unparsed, lite, false));
+            }
+            java.util.Set<String> keys = own.elements().stream().map(ParsedModel::keyOf).collect(
+                    java.util.stream.Collectors.toSet());
+            java.util.Map<Boolean, List<com.legend.model.PackageableElement>> byTeam = new java.util.HashMap<>();
+            ParsedModel resolved = NameResolver.resolveAlongside(module.model(), bootFqns(), null);
+            resolved.elements().forEach(el -> byTeam.computeIfAbsent(keys.contains(ParsedModel.keyOf(el)), k ->
+                    new java.util.ArrayList<>()).add(el));
+            com.legend.compiler.OtherTeams others = com.legend.compiler.OtherTeams.of(byTeam.getOrDefault(false, List.of()));
+            others.check(byTeam.getOrDefault(true, List.of()));
+            return buildResolved(resolved, others);
         } catch (com.legend.error.ModelException e) {
             String fqn = e.element();
             String srcName = fqn == null ? null
@@ -1172,6 +1231,13 @@ public final class Compiler {
     public static java.util.List<RuntimeException> compileFailures(String model,
             com.legend.compiler.spec.edition.Edition edition) {
         return compileFailures(model, com.legend.parser.GrammarLevel.LEGEND_LITE, edition);
+    }
+
+    /** {@link #compileFailures(String, com.legend.compiler.spec.edition.Edition)} of a project's text that depends on other
+     *  teams' models ({@link #compileModel(String, List)}). */
+    public static java.util.List<RuntimeException> compileFailures(String project, List<String> dependencies,
+            com.legend.compiler.spec.edition.Edition edition) {
+        return failuresOf(() -> compileModel(project, dependencies), edition);
     }
 
     /** {@link #compileFailures(String, com.legend.compiler.spec.edition.Edition)} with {@code model} read in

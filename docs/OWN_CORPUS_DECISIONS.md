@@ -399,6 +399,7 @@ read modes and its `LatestByKey` write mode are retired, each refused by name wi
 | (per the census, 2026-12-28) | planner/HistoryPlannerTest | lite's own `Iceberg` connection, the catalog a `Deployment`'s history keeps its tables in (history-target); the engine refuses it in its own words ("Unknown database type 'Iceberg'") |
 | (per the census, 2026-12-28) | server/LoadIntoACatalogDuckDbTest | an ingest and the `Deployment` that lands it in such a catalog |
 | (per the census, 2026-12-22) | parser/IngestAccessorTest | two ingests whose datasets are read by name, `#I{ingest.DATASET}#` (ingest-accessor) |
+| (per the census, 2026-12-29) | planner/PublicFileTest (2), planner/OtherTeamsTest, server/PublishCommandTest (2) | the file a team publishes for others: its data product by its columns and the `Deployment` that has it (published-access-point); classes over an access point read by name, `#P{product.accessPoint}#` (data-product-shape), which the engine refuses in its own words ("Can't find an embedded Pure parser for the type 'P'") |
 
 - **Surfaces:** LEGEND_LITE and LEGEND_PLATFORM read the section (the registry's `LakehouseSectionGrammar`);
   LEGEND_ENGINE refuses it as an unknown section, in the engine's own words ("'Lakehouse' is not a known section

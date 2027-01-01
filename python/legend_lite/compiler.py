@@ -8,8 +8,8 @@ compiled once and planned against many times, for as long as it is open.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
-from typing import Any, Self
+from collections.abc import Callable, Iterable, Mapping
+from typing import Any, NamedTuple, Self
 
 from . import _json
 from ._library import library
@@ -131,12 +131,22 @@ OPERATIONS = {
     "deployment/plan": "lite_deployment_plan",
     "deployment/rights": "lite_deployment_rights",
     "rule/query": "lite_rule_query",
+    "model/publish": "lite_model_publish",
     "model/createClass": "lite_model_create_class",
     "model/createAssociation": "lite_model_create_association",
     "model/createDataSpace": "lite_model_create_data_space",
     "ts/item": "lite_ts_item",
     "ts/statement": "lite_ts_statement",
 }
+
+
+def on_model(model: str, dependencies: Iterable[str] = ()) -> dict[str, Any]:
+    """``model`` as an operation is asked of one, and the models that it depends on: what other teams published
+    (``publish``), each its text."""
+    if isinstance(dependencies, str):
+        raise TypeError("dependencies are the texts of models, in a list, not one text")
+    others = list(dependencies)
+    return {"model": model, "dependencies": others} if others else {"model": model}
 
 
 def user(request: dict[str, Any] | None = None) -> dict[str, str]:
@@ -196,16 +206,28 @@ def print_tree(tree: Tree, style: str = "pretty") -> str:
     return operation("query/print", {"query": tree, "style": style})["text"]
 
 
-def relation_type(model: str, tree: Tree) -> tuple[Column, ...]:
+def relation_type(model: str, tree: Tree, *, dependencies: Iterable[str] = ()) -> tuple[Column, ...]:
     """The columns a relation query returns, each its name and Pure type, compile-only (``query/type``)."""
     return tuple(
-        Column(c["name"], c["type"], c) for c in operation("query/type", {"model": model, "query": tree})["columns"]
+        Column(c["name"], c["type"], c)
+        for c in operation("query/type", {**on_model(model, dependencies), "query": tree})["columns"]
     )
 
 
-def check(model: str) -> list[dict[str, Any]]:
-    """A model's every error, each its kind and message, empty when it compiles (``model/check``)."""
-    return operation("model/check", {"model": model})["errors"]
+def check(model: str, *, dependencies: Iterable[str] = ()) -> list[dict[str, Any]]:
+    """A model's every error, each its kind and message, empty when it compiles (``model/check``). ``dependencies``: what
+    other teams published (``publish``), each its text."""
+    return operation("model/check", on_model(model, dependencies))["errors"]
+
+
+def publish(model: str, data_spaces: Iterable[str] = (), *, dependencies: Iterable[str] = ()) -> str:
+    """The file that gives ``model``'s ``data_spaces`` to other teams, or its one data space where none is named
+    (``model/publish``): the classes they reach, the mappings that fill those from its data products, each product by its
+    columns alone, and where it is deployed, with no user and no password. Another team hands it on as one of the
+    ``dependencies`` of its own model."""
+    named = [data_spaces] if isinstance(data_spaces, str) else list(data_spaces)
+    asked = on_model(model, dependencies)
+    return operation("model/publish", {**asked, "dataSpaces": named} if named else asked)["text"]
 
 
 def create_class(request: dict[str, Any]) -> dict[str, Any]:
@@ -223,9 +245,42 @@ def create_data_space(request: dict[str, Any]) -> dict[str, Any]:
     return operation("model/createDataSpace", request)
 
 
-def ts_statement(model: str, tree: Tree) -> Any:
+class FirstDataSpace(NamedTuple):
+    """``first_data_space``'s answer."""
+
+    #: The new classes, their mapping and the data space: a Pure file of the model's, to edit.
+    text: str
+    #: The model as it was given, with the group put in its data product that names the mapping, and nothing else changed.
+    model: str
+    #: What was put in the data product, and what was left out, each a line.
+    notes: list[str]
+
+
+def first_data_space(model: str, product: str, data_space: str, *, dependencies: Iterable[str] = ()) -> FirstDataSpace:
+    """The first classes of a data product that has none yet: one for each of its access points that takes no parameters,
+    each column a property, the mapping that fills them from the product, and ``data_space``, a new one on the product, which
+    ``publish`` gives to other teams once this is part of the model (``model/createDataSpace``)."""
+    package, _, name = data_space.rpartition("::")
+    asked = on_model(model, dependencies)
+    made = create_data_space(
+        {
+            "project": {"_type": "text", "code": asked.pop("model")},
+            "package": package,
+            "dataSpace": {"name": name, "product": product},
+            **asked,
+        }
+    )
+    changed = [change["path"] for change in made["changes"] if change["type"] != "CREATE" and change["path"] != product]
+    if changed:
+        raise ValueError(f"{changed[0]} is already in the model: name the data space in a package of its own")
+    files = [change["pureCode"] for change in made["changes"] if change["type"] == "CREATE"]
+    text = "\n".join(file if file.startswith("###") else "###Pure\n" + file for file in files)
+    return FirstDataSpace(text, made.get("project", model), made["notes"])
+
+
+def ts_statement(model: str, tree: Tree, *, dependencies: Iterable[str] = ()) -> Any:
     """A #TS query as its one statement (``ts/statement``)."""
-    return operation("ts/statement", {"model": model, "query": tree})
+    return operation("ts/statement", {**on_model(model, dependencies), "query": tree})
 
 
 def ts_item(text: str) -> Any:
@@ -240,15 +295,16 @@ def read_planned(answer: str) -> Plan:
     return read_plan_data(_json.loads(_answer(answer))["plan"])
 
 
-def plan(model: str, tree: Tree, runtime: str | None = None) -> Plan:
+def plan(model: str, tree: Tree, runtime: str | None = None, *, dependencies: Iterable[str] = ()) -> Plan:
     """A relation query planned against ``model`` through ``runtime``, or where the query says when none is given
-    (``query/plan``): lite's plan, which is data -- its SQL, its parameters' slots and its columns (``read_plan_data``)."""
-    return read_plan_data(query_plan(model, tree, runtime))
+    (``query/plan``): lite's plan, which is data -- its SQL, its parameters' slots and its columns (``read_plan_data``).
+    ``dependencies``: what other teams published (``publish``), each its text."""
+    return read_plan_data(query_plan(model, tree, runtime, dependencies))
 
 
-def query_plan(model: str, tree: Tree, runtime: str | None) -> dict[str, Any]:
+def query_plan(model: str, tree: Tree, runtime: str | None, dependencies: Iterable[str]) -> dict[str, Any]:
     """``query/plan``'s answer: the plan as it stands."""
-    return operation("query/plan", on({"model": model, "query": tree}, runtime))["plan"]
+    return operation("query/plan", on({**on_model(model, dependencies), "query": tree}, runtime))["plan"]
 
 
 def on(asked: dict[str, Any], runtime: str | None) -> dict[str, Any]:
@@ -257,19 +313,23 @@ def on(asked: dict[str, Any], runtime: str | None) -> dict[str, Any]:
     return asked if runtime is None else asked | {"runtime": runtime}
 
 
-def deployment_plan(model: str, deployment: str, command: dict[str, Any]) -> dict[str, Any]:
+def deployment_plan(
+    model: str, deployment: str, command: dict[str, Any], *, dependencies: Iterable[str] = ()
+) -> dict[str, Any]:
     """``deployment/plan``'s answer: ``plan``, the one the command line runs to do ``command`` on ``deployment``, as data;
     and ``next``, what a run goes on to once it has landed: ``commands``, each ``{"name", "command", "after"}``, or
     ``refused``, why it goes on to none.
     ``command`` is ``{"load": {"ingest", "files", "mayBeEmpty"?, "request"?}}``, each file ``{"dataset", "name", "size",
     "digest"}``, its digest the SHA-256 of its bytes in lowercase hex; ``{"refresh": {"ingest", "mayBeEmpty"?}}``; or
     ``{"deploy": {}}``."""
-    return operation("deployment/plan", {"model": model, "deployment": deployment, "command": command})
+    return operation("deployment/plan", {**on_model(model, dependencies), "deployment": deployment, "command": command})
 
 
-def command_plan(model: str, deployment: str, command: dict[str, Any]) -> tuple[PlanText, dict[str, Any]]:
+def command_plan(
+    model: str, deployment: str, command: dict[str, Any], dependencies: Iterable[str] = ()
+) -> tuple[PlanText, dict[str, Any]]:
     """``deployment_plan``'s answer as a runner takes it: the plan (``_runs.run_command``), and what its run goes on to."""
-    answer = deployment_plan(model, deployment, command)
+    answer = deployment_plan(model, deployment, command, dependencies=dependencies)
     return plan_from_answer(_json.dumps(answer["plan"])), answer["next"]
 
 
@@ -325,9 +385,9 @@ def read_plan_data(plan: dict[str, Any]) -> Plan:
     return Plan(from_plan(statement["statement"]), columns, payloads, parameters, slots)
 
 
-def plan_text(model: str, text: str, runtime: str | None = None) -> Plan:
+def plan_text(model: str, text: str, runtime: str | None = None, *, dependencies: Iterable[str] = ()) -> Plan:
     """The same, from Pure text: ``query/parse`` then ``query/plan`` (the lite API spec's §7)."""
-    return plan(model, parse(text), runtime)
+    return plan(model, parse(text), runtime, dependencies=dependencies)
 
 
 class HeldModel:

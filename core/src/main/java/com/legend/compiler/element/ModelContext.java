@@ -63,6 +63,11 @@ public interface ModelContext extends StoreLookups {
      * ({@code NameResolver.decide}). */
     boolean isFunction(String fqn);
 
+    /** What of this model the project depends on, another team's: none in a model compiled of one text. */
+    default com.legend.compiler.OtherTeams otherTeams() {
+        return index().map(com.legend.compiler.ModelBuilder::otherTeams).orElse(com.legend.compiler.OtherTeams.NONE);
+    }
+
     /**
      * The raw parsed class declaration (stereotypes, tagged values) —
      * {@link TypedClass} deliberately drops annotations, but the store

@@ -610,16 +610,12 @@ final class TailReader {
         String targetEnvironment = null;
         String classification = null;
         com.legend.protocol.spec.LambdaFunction func = null;
+        List<Protocol.PStereotype> stereotypes = null;
         boolean reproducible = false;
         for (String k; (k = a.next()) != null; ) {
             switch (k) {
                 case "title" -> throw Fields.refuse("an access point's 'title': lite does not carry it yet");
-                case "stereotypes" -> {
-                    if (a.kind() != JsonCursor.ARRAY || a.count() > 0) {
-                        throw Fields.refuse("an access point's stereotypes: lite does not carry them yet");
-                    }
-                    a.skip();
-                }
+                case "stereotypes" -> stereotypes = DomainReader.stereotypes(a);
                 case "reproducible" -> reproducible = a.bool();
                 case "id" -> id = a.str();
                 case "description" -> description = a.str();
@@ -629,8 +625,8 @@ final class TailReader {
                 default -> throw a.unknown();
             }
         }
-        return new Protocol.PLakehouseAccessPoint(a.need(id, "id"), description, targetEnvironment, classification,
-                a.need(func, "func"), reproducible);
+        return new Protocol.PLakehouseAccessPoint(a.need(id, "id"), DomainReader.orEmpty(stereotypes), description,
+                targetEnvironment, classification, a.need(func, "func"), reproducible);
     }
 
     private static Protocol.PDeploymentTarget deploymentTarget(Fields t) {

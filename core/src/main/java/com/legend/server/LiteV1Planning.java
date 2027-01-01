@@ -55,9 +55,9 @@ public final class LiteV1Planning {
 
     /** {@code model/check}: {@code {errors: [{kind, message, where?}]}}, every error the model has, empty when it
      *  compiles ({@code Compiler.compileFailures} in lite's edition: the first element error alone, else every body's,
-     *  each worded as lite's refusal record). */
-    public static String modelCheck(String model) {
-        List<Json.Node> errors = com.legend.Compiler.compileFailures(model, com.legend.compiler.spec.edition.Edition.LITE)
+     *  each worded as lite's refusal record). {@code dependencies}: the models it depends on. */
+    public static String modelCheck(String model, List<String> dependencies) {
+        List<Json.Node> errors = com.legend.Compiler.compileFailures(model, dependencies, com.legend.compiler.spec.edition.Edition.LITE)
                 .stream().map(e -> Json.parse(LiteV1Api.refusal(e).json())).toList();
         return Json.toCompact(Map.of("errors", errors));
     }
@@ -74,6 +74,18 @@ public final class LiteV1Planning {
             }
         }
         return "{\"elements\":" + com.legend.door.Parse.elementsJson(model, kinds) + "}";
+    }
+
+    /** {@code model/publish}: {@code {text}}, the file that gives {@code dataSpaces} of {@code model}, or its one data space
+     *  where none is named, to other teams ({@code planner.PublicFile}). A data space that the project has not, or does not
+     *  say which of, is the request's fault. */
+    public static String modelPublish(String model, List<String> dependencies, List<String> dataSpaces) {
+        try {
+            return Json.toCompact(Map.of("text", com.legend.planner.PublicFile.of(List.of(new com.legend.Compiler.ModelSource(
+                    "the model", model)), com.legend.Compiler.sources(dependencies), dataSpaces)));
+        } catch (IllegalArgumentException e) {
+            throw new LiteV1Api.MalformedRequest(String.valueOf(e.getMessage()), e);
+        }
     }
 
     /** {@code query/parse}: {@code {query}}, the lambda's tree, its numbers as written. Text without a leading {@code |}
@@ -227,7 +239,7 @@ public final class LiteV1Planning {
     public static Answer queryRun(String body, Runner runner, Models models, LiteV1Api.Response response) {
         var streamed = new java.util.concurrent.atomic.AtomicReference<Told>();
         Answer answered = LiteV1Api.answer(() -> {
-            LiteV1Api.Request request = LiteV1Api.read(body, "a query/run request", Set.of("params", "runtime"),
+            LiteV1Api.Request request = LiteV1Api.read(body, "a query/run request", Set.of("params", "runtime", "dependencies"),
                     "model", "query", "format");
             com.legend.protocol.spec.LambdaFunction query = LiteV1Api.lambda(request, "query");
             String given = request.has("runtime") ? LiteV1Api.text(request, "runtime") : null;
@@ -235,7 +247,7 @@ public final class LiteV1Planning {
                     request.has("params") ? LiteV1Api.object(request, "params") : new Json.Obj(new java.util.LinkedHashMap<>()));
             Format format = spelled(Format.class, LiteV1Api.text(request, "format"),
                     "a query runs in the format json or arrow");
-            return models.with(LiteV1Api.text(request, "model"), ctx -> {
+            java.util.function.Function<com.legend.compiler.element.ModelContext, String> run = ctx -> {
                 com.legend.TypedQuery typed = com.legend.Compiler.query(ctx, query);
                 Told told = switch (format) {
                     case JSON -> new TypedRows(response);
@@ -251,7 +263,11 @@ public final class LiteV1Planning {
                     throw response.unwritten(e);
                 }
                 return "";
-            });
+            };
+            String model = LiteV1Api.text(request, "model");
+            List<String> dependencies = LiteV1Api.dependencies(request);
+            return dependencies.isEmpty() ? models.with(model, run)
+                    : run.apply(com.legend.Compiler.compileModel(model, dependencies));
         });
         if (answered.status() != 200) {
             Told told = streamed.get();

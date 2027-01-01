@@ -506,6 +506,14 @@ final class JdbcStatements implements Statements {
         return connector.takesTransactions();
     }
 
+    /** A deadlock's SQLSTATE: the database took one of those that waited for each other back whole. */
+    private static final String DEADLOCK = "40P01";
+
+    @Override
+    public boolean clashed(com.legend.error.DataError failure) {
+        return DEADLOCK.equals(failure.sqlState());
+    }
+
     @Override
     public boolean ownsTransaction() {
         com.legend.base.RunScope.opening("a transaction bracket");   // the owner's act: refused while planning

@@ -1,0 +1,108 @@
+# A held object's arms and places: an arm of match is taken only where its bounds admit the one value there is; a
+# list that is JSON's null holds no item; a place past what a list can hold is refused.
+@@seed H
+O|1|{"id":"c1","address":{"@type":"s::Billing","name":"A1","bill":"B1"},"pay":{"@type":"s::Cash","pid":"P1","due":200}}
+O|2|{"id":"c2","address":{"@type":"Shipping","name":"A2","ship":"S2"},"pay":{"@type":"s::Prepaid","pid":"P2","paid":150}}
+O|3|{"id":"c3","address":{"name":"A3"},"pay":{"@type":"s::Wallet","pid":"P3","paid":180,"wallet":20}}
+O|4|{"id":"c4","address":{"@type":"s::Address","name":"A4","dflt":"D4"},"pay":{"@type":"Prepaid","pid":"P4","paid":150}}
+@@model H
+###Pure
+Class s::Order { id: Integer[1]; customer: s::Customer[1]; }
+Class s::Customer { id: String[1]; address: s::Address[1]; pay: s::Pay[1]; }
+Class s::Address { name: String[1]; dflt: String[0..1]; }
+Class s::Billing extends s::Address { bill: String[1]; }
+Class s::Shipping extends s::Address { ship: String[1]; }
+Class s::Pay { pid: String[1]; }
+Class s::Cash extends s::Pay { due: Integer[1]; }
+Class s::Prepaid extends s::Pay { paid: Integer[1]; }
+Class s::Wallet extends s::Prepaid { wallet: Integer[1]; }
+Class t::T { k: Integer[1]; a: String[0..1]; }
+Class t::U { k: Integer[1]; a: Boolean[1]; }
+Class t::V { k: Integer[1]; a: String[0..1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table O (ID INTEGER PRIMARY KEY, CUSTOMER SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *s::Order: Relational { ~mainTable [t::DB]O id: [t::DB]O.ID, customer: Binding s::Json : [t::DB]O.CUSTOMER }
+  *t::T: Pure { ~src s::Order k: $src.id, a: $src.customer.address->match([b: s::Billing[1]|$b.bill, s: s::Shipping[1]|$s.ship, a: Any[1]|'none']) }
+  *t::U: Pure { ~src s::Order k: $src.id, a: $src.customer.address->instanceOf(s::Billing) }
+  *t::V: Pure { ~src s::Order k: $src.id, a: if($src.customer.address->instanceOf(s::Billing), |$src.customer.address->cast(@s::Billing).bill, |[]) }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q H armOfNone t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->match([e: Any[0]|'empty', b: s::Billing[1]|$b.bill, a: Any[1]|'none'])],['k','a'])
+@@a
+[1, B1]
+[2, none]
+[3, none]
+[4, none]
+@@q H armOfTwo t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address->match([b: s::Billing[2]|'two', a: Any[1]|'none'])],['k','a'])
+@@a
+[1, none]
+[2, none]
+[3, none]
+[4, none]
+@@q H armOfTwoOverAnOptional t::RT
+s::Order.all()->project([x|$x.id, x|$x.customer.address.dflt->match([b: String[2]|'two', a: String[0..1]|'n'])],['k','a'])
+@@a
+[1, n]
+[2, n]
+[3, n]
+[4, n]
+@@q H armOfTwoOverAColumn t::RT
+s::Order.all()->project([x|$x.id, x|$x.id->match([b: Integer[2]|'two', e: Integer[0]|'empty', a: Integer[1]|'one'])],['k','a'])
+@@a
+[1, one]
+[2, one]
+[3, one]
+[4, one]
+
+@@seed N
+P|1|Nul|{"legalName":"Firm N","address":{"name":"A1"},"addresses":null}
+P|2|One|{"legalName":"Firm O","address":{"name":"A2"},"addresses":[{"name":"C1"}]}
+@@model N
+###Pure
+Class s::Person { id: Integer[1]; firstName: String[1]; firm: s::Firm[1]; }
+Class s::Firm { legalName: String[1]; address: s::Address[1]; addresses: s::Address[*]; }
+Class s::Address { name: String[1]; }
+Class s::AddressWithLines extends s::Address { lines: s::AddressLine[*]; }
+Class s::AddressLine { lineno: Integer[1]; }
+Class s::StreetLine extends s::AddressLine { street: String[1]; }
+Class s::CityLine extends s::AddressLine { city: String[1]; }
+###ExternalFormat
+Binding s::Json { contentType: 'application/json'; modelIncludes: [ s ]; }
+###Relational
+Database t::DB ( Table P (ID INTEGER PRIMARY KEY, FIRSTNAME VARCHAR(100), FIRM SEMISTRUCTURED) )
+###Mapping
+Mapping t::M
+(
+  *s::Person: Relational { ~mainTable [t::DB]P id: [t::DB]P.ID, firstName: [t::DB]P.FIRSTNAME, firm: Binding s::Json : [t::DB]P.FIRM }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q N sizeOfANullList t::RT
+s::Person.all()->project([x|$x.id, x|$x.firm.addresses->size()],['k','a'])
+@@a
+[1, 0]
+[2, 1]
+@@q N itemOfANullList t::RT
+s::Person.all()->filter(x|$x.id == 1)->project([x|$x.id, x|$x.firm.addresses->at(0).name],['k','a'])
+@@a
+!! DataError: The system is trying to get an element at offset 0 where the collection is of size <computed>
+@@q N itemBesideANullList t::RT
+s::Person.all()->filter(x|$x.id == 2)->project([x|$x.id, x|$x.firm.addresses->at(0).name],['k','a'])
+@@a
+[2, C1]
+@@q N placePastAnInt t::RT
+s::Person.all()->project([x|$x.id, x|$x.firm.addresses->at(4294967296).name],['k','a'])
+@@a
+!! NotImplementedException: at(4294967296): a place past 2147483647 is not supported by this platform yet

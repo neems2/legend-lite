@@ -60,6 +60,11 @@ public sealed interface ConnectionSpecification
         return null;
     }
 
+    /** Whether its database is one that opening the connection makes: two connections that say the same then read two. */
+    default boolean madeForItsConnection() {
+        return false;
+    }
+
     /** A specification's test data: CSV blocks to seed, and SQL statements written in the database its connection
      *  declares; either may be absent. */
     record TestData(@com.legend.base.Nullable String csv, java.util.@com.legend.base.Nullable List<String> sqls) {
@@ -81,7 +86,12 @@ public sealed interface ConnectionSpecification
      * In-memory database connection (DuckDB / SQLite / H2). No configuration.
      * Pure: {@code specification: InMemory {};}.
      */
-    record InMemory() implements ConnectionSpecification {}
+    record InMemory() implements ConnectionSpecification {
+        @Override
+        public boolean madeForItsConnection() {
+            return true;
+        }
+    }
 
     /**
      * Local file-based database connection (e.g. DuckDB pointed at a file path).
@@ -120,6 +130,11 @@ public sealed interface ConnectionSpecification
         @Override
         public TestData testData() {
             return new TestData(testDataSetupCsv, testDataSetupSqls);
+        }
+
+        @Override
+        public boolean madeForItsConnection() {
+            return true;
         }
     }
 

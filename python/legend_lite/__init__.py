@@ -15,7 +15,9 @@ Python -- its grids, charts, sheets and stacks -- is ``Page``, in ``legend_lite.
 ``load``, ``refresh`` and ``deploy`` (``legend_lite.deployment``) run a deployment's commands on its database, ``rights``
 lists the rights that each of its accounts needs there, ``run_query`` (``legend_lite.queries``) runs a query on its
 runtime's, and ``check_rule`` (``legend_lite.rules``) says what breaks a data quality rule; given a ``LiteServer``
-(``legend_lite.server``), through lite's server.
+(``legend_lite.server``), through lite's server. ``publish`` writes the file that gives a
+model's data spaces to other teams, one of the ``dependencies`` of theirs, and ``first_data_space`` a data product's first
+classes, for one that has none.
 ``home()`` says where legend-lite keeps this user's things (the pages DataCube saves), and ``home(path)`` points it
 elsewhere.
 """
@@ -32,11 +34,13 @@ from .compiler import (
     create_data_space,
     database_from_catalog,
     deployment_plan,
+    first_data_space,
     model_elements,
     parse,
     plan,
     plan_text,
     print_tree,
+    publish,
     relation_type,
     session_setup,
     table_model,
@@ -60,11 +64,13 @@ __all__ = [
     "create_data_space",
     "database_from_catalog",
     "deployment_plan",
+    "first_data_space",
     "model_elements",
     "parse",
     "plan",
     "plan_text",
     "print_tree",
+    "publish",
     "relation_type",
     "session_setup",
     "table_model",

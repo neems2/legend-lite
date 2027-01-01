@@ -4,6 +4,7 @@ import com.legend.builtin.Pure;
 import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.element.TypedFunction;
 import com.legend.compiler.element.type.ExprType;
+import com.legend.compiler.element.type.Multiplicity;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.SpecCompiler;
 import com.legend.compiler.spec.typed.TypedAggCol;
@@ -2041,6 +2042,11 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
                     || assocs.containsKey(Substitution.SUBTYPE_KEY + fqn)) {
                 continue;
             }
+            if (sources != null && JsonSourceFrame.as(sources.ctx(), cs, fqn,
+                    com.legend.model.ClassMapping.memberWitness()) instanceof Map<String, TypedSpec> held) {
+                assocs.put(Substitution.SUBTYPE_KEY + fqn, new Substitution.AssocSub("", cs.rowVar(), held, fqn, Set.of()));
+                continue;
+            }
             // UNION/INHERITANCE parent: the synthesis carries each member
             // subclass's mapped properties as class-qualified thread-local
             // columns (NULL in other threads) — the cast's binding table
@@ -2170,6 +2176,13 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
 
     private TypedSpec subTypeNavCastCanon(TypedSpec n, StoreResolver.Context context,
             Function<String, String> mappingOf, TypedFunction isNotEmpty) {
+        if (ofANavigation(n, context, mappingOf, isNotEmpty) instanceof TypedSpec asked) {
+            return asked;
+        }
+        onlyValuesOfAnItem(n, context, mappingOf);
+        if (throughSubType(n, context, mappingOf) instanceof TypedSpec read) {
+            return read;
+        }
         // FLATTENED-EMBEDDED leaf (ledger cluster 45): union synthesis
         // publishes an embedded subtype property ONLY as flat per-leaf
         // columns (stc_..._prop__leaf, addStcEmbeddedLeaf) — no plain
@@ -2293,6 +2306,317 @@ static void scanLambda(TypedLambda lambda, Set<List<String>> out) {
                 new TypedFilter(nav, witnessPred(navCt, wKey, isNotEmpty),
                         nav.info(), TypedFilter.Stamp.NONE /* witness predicate */),
                 read, pa.info());
+    }
+
+    /** A class asked of the one object a navigation leads to, by {@code instanceOf}, by a cast that a value is read
+     *  through, or by {@code match}: the reads of what the object's rows say of a class under their own, by the
+     *  names a subtype's values and its witness go by ({@code ClassMapping.subTypeColumn}). Of an object that another's
+     *  rows hold, as a JSON record's are: one whose class a set of its own maps is left as it is. Null where
+     *  {@code n} asks no such thing, and where the answer would not begin by a read of an object that
+     *  {@code toOne()} holds to one: that raises where there is no object, and only a read of the object does. */
+    private @com.legend.base.Nullable TypedSpec ofANavigation(TypedSpec n, StoreResolver.Context context,
+            Function<String, String> mappingOf, TypedFunction isNotEmpty) {
+        TypedSpec answer = classAsked(n, context, mappingOf, isNotEmpty);
+        if (answer == null) {
+            return null;
+        }
+        TypedSpec object = n instanceof TypedNativeCall asked ? asked.args().get(0)
+                : n instanceof com.legend.compiler.spec.typed.TypedMatchRuntime match ? match.input()
+                : n instanceof TypedPropertyAccess read && read.source() instanceof TypedCast cast ? cast.source() : null;
+        if (object == null) {
+            throw new IllegalStateException("a class asked of no object: " + n);
+        }
+        return declaredOne(object) || asksItsRowsFirst(answer, object) ? answer : null;
+    }
+
+    /** Whether {@code answer} begins by asking {@code object}'s rows of a class ({@code isOf}): a read of the object
+     *  on every row, whatever the answer then is. A read further in may be one that a row never reaches. */
+    private static boolean asksItsRowsFirst(TypedSpec answer, TypedSpec object) {
+        return answer instanceof TypedIf choice ? asksItsRowsFirst(choice.condition(), object)
+                : answer instanceof TypedNativeCall test && test.args().size() == 1
+                        && test.args().get(0) instanceof TypedPropertyAccess said && said.source().equals(object)
+                        && com.legend.model.ClassMapping.witnessPrefixOf(said.property()) != null;
+    }
+
+    /** {@code ofANavigation}'s answer, before it is asked whether it begins by a read of the object. */
+    private @com.legend.base.Nullable TypedSpec classAsked(TypedSpec n, StoreResolver.Context context,
+            Function<String, String> mappingOf, TypedFunction isNotEmpty) {
+        if (n instanceof TypedNativeCall name && name.args().size() == 1
+                && com.legend.builtin.NativeFn.SubtypeForm.of(name.callee().id()).orElse(null)
+                        == com.legend.builtin.NativeFn.SubtypeForm.TYPE_NAME
+                && object(name.args().get(0)) instanceof Type.ClassType rows
+                && castTarget(context, mappingOf, rows) == null) {
+            return nameOfItsClass(name, rows, isNotEmpty);
+        }
+        Type.ClassType held = n instanceof TypedNativeCall test && !test.args().isEmpty() ? navigated(test.args().get(0))
+                : n instanceof TypedPropertyAccess read && read.source() instanceof TypedCast cast ? navigated(cast.source())
+                : n instanceof com.legend.compiler.spec.typed.TypedMatchRuntime match ? navigated(match.input()) : null;
+        if (held == null || castTarget(context, mappingOf, held) != null) {
+            return null;
+        }
+        if (n instanceof TypedNativeCall test && test.args().size() == 2
+                && com.legend.builtin.NativeFn.SubtypeForm.of(test.callee().id()).orElse(null)
+                        == com.legend.builtin.NativeFn.SubtypeForm.INSTANCE_OF
+                && navigated(test.args().get(0)) instanceof Type.ClassType rows
+                && Substitution.typeTargetFqn(test.args().get(1)) instanceof String asked) {
+            return isEvery(rows, asked) ? new TypedCBoolean(true, test.info())
+                    : sources.ctx().subtree(rows.fqn()).contains(asked) ? isOf(test.args().get(0), asked, isNotEmpty)
+                    : null;
+        }
+        if (n instanceof TypedPropertyAccess read && read.source() instanceof TypedCast cast
+                && navigated(cast.source()) instanceof Type.ClassType rows
+                && Type.asClassType(cast.target()) instanceof Type.ClassType asked
+                && sources.ctx().subtree(rows.fqn()).contains(asked.fqn())) {
+            return new TypedIf(isOf(cast.source(), asked.fqn(), isNotEmpty),
+                    asOne(read, cast.source(), rows, asked.fqn()),
+                    Optional.of(ChainDispatch.typeRaise(com.legend.sql.RaiseKind.CAST_IMPOSSIBLE,
+                            com.legend.error.ErrorKind.COMPUTED, ChainDispatch.nameOf(asked.fqn()),
+                            new ExprType(read.info().type(), Multiplicity.Bounded.ONE))), read.info());
+        }
+        if (!(n instanceof com.legend.compiler.spec.typed.TypedMatchRuntime match) || match.extra().isPresent()
+                || match.dynamicArms().isPresent() || !(navigated(match.input()) instanceof Type.ClassType rows)) {
+            return null;
+        }
+        List<TypedSpec> tests = new ArrayList<>();
+        List<TypedSpec> values = new ArrayList<>();
+        TypedSpec otherwise = null;
+        for (var arm : match.arms()) {
+            if (Type.asClassType(arm.body().info().type()) != null || Type.isRelation(arm.body().info().type())) {
+                return null;
+            }
+            if (isEvery(rows, arm.typeFqn())) {
+                otherwise = Substitution.inlineParam(arm.body(), arm.param(), match.input());
+                break;
+            }
+            if (!sources.ctx().subtree(rows.fqn()).contains(arm.typeFqn())) {
+                return null;
+            }
+            tests.add(isOf(match.input(), arm.typeFqn(), isNotEmpty));
+            values.add(ofOne(arm.body(), arm.param(), match.input(), rows, arm.typeFqn()));
+        }
+        TypedSpec out = otherwise != null ? otherwise : ChainDispatch.typeRaise(com.legend.sql.RaiseKind.MATCH_FAILURE,
+                "row", match.arms().stream().map(a -> a.typeFqn()).collect(java.util.stream.Collectors.joining(", ")), match.info());
+        for (int i = tests.size() - 1; i >= 0; i--) {
+            out = new TypedIf(tests.get(i), values.get(i), Optional.of(out),
+                    match.info());
+        }
+        return out;
+    }
+
+    /** What is read through {@code subType} of the objects a navigation leads to, where another's rows hold them, as
+     *  a JSON record's are: read of the navigation itself, what a class under theirs adds by the name its values go by
+     *  ({@code asOne}). {@code subType} only casts, and such rows say under those names what an object of that class
+     *  has, so the read is one of the rows' own steps and is planned as any other of theirs is. Null where {@code n}
+     *  reads no such thing. */
+    private @com.legend.base.Nullable TypedSpec throughSubType(TypedSpec n, StoreResolver.Context context,
+            Function<String, String> mappingOf) {
+        TypedSpec cast = n instanceof TypedPropertyAccess read ? read.source() : n instanceof TypedMap map ? map.source()
+                : null;
+        if (!(cast instanceof TypedNativeCall of) || of.args().isEmpty()
+                || com.legend.builtin.NativeFn.SubtypeForm.of(of.callee().id()).orElse(null)
+                        != com.legend.builtin.NativeFn.SubtypeForm.SUB_TYPE
+                || !(led(of.args().get(0)) instanceof Type.ClassType rows)
+                || castTarget(context, mappingOf, rows) != null
+                || !(Type.asClassType(of.info().type()) instanceof Type.ClassType asked)
+                || !sources.ctx().subtree(rows.fqn()).contains(asked.fqn())) {
+            return null;
+        }
+        if (n instanceof TypedPropertyAccess read) {
+            return asOne(read, of.args().get(0), rows, asked.fqn());
+        }
+        TypedMap map = (TypedMap) n;
+        String each = map.mapper().parameters().get(0);
+        TypedVariable one = new TypedVariable(each, new ExprType(asked, Multiplicity.Bounded.ONE));
+        return new TypedMap(of.args().get(0), new TypedLambda(map.mapper().parameters(), map.mapper().body().stream()
+                .map(b -> ofOne(b, each, one, rows, asked.fqn())).toList(), map.mapper().info()), map.info());
+    }
+
+    /** Refuses what {@code n} asks through one item of a held list that {@code at} takes by its place, but a plain
+     *  value at the end of the way: of the item, of an object it holds, or of an item of a list it holds, taken by
+     *  its place in turn. Such a value is read of the list where it is read, and Pure's {@code at} raises there past
+     *  the end. A list read whole, and whether an object is there, would be asked of rows that are there only where
+     *  the item is, and would answer nothing where Pure raises. A list read of each object of another list is one list
+     *  to Pure, and its items are found here an object at a time: an item of it is refused too. A question about a
+     *  whole list is left to the reader of such questions. */
+    private void onlyValuesOfAnItem(TypedSpec n, StoreResolver.Context context, Function<String, String> mappingOf) {
+        if (through(n) != n || Questions.asks(n)) {
+            return;
+        }
+        if (n instanceof TypedNativeCall at && item(at, context, mappingOf) instanceof String item
+                && through(at.args().get(0)) instanceof TypedPropertyAccess list
+                && list.source().info().multiplicity().isMany()) {
+            throw new NotImplementedException(com.legend.error.CatalogFeature.BINDING, item
+                    + ", where the list is read of each object of another list, is not supported yet");
+        }
+        for (TypedSpec asked : n.children()) {
+            String item = Type.asClassType(asked.info().type()) == null ? null : throughAnItem(asked, context, mappingOf);
+            if (item == null) {
+                continue;
+            }
+            boolean list = asked.info().multiplicity().isMany();
+            boolean value = n instanceof TypedPropertyAccess read && read.source() == asked && !list
+                    && (Type.asClassType(read.info().type()) != null || !read.info().multiplicity().isMany());
+            boolean itsItem = n instanceof TypedNativeCall at && Anchors.isStaticAt(at) && at.args().get(0) == asked;
+            if (!value && !itsItem) {
+                throw new NotImplementedException(com.legend.error.CatalogFeature.BINDING, item + " is read for a plain"
+                        + " value, its own or one of what it holds: any other use of it is not supported yet");
+            }
+        }
+    }
+
+    /** What to call the item that {@code at} takes, where it takes one of a list of objects that a record holds; else
+     *  null. */
+    private @com.legend.base.Nullable String item(TypedNativeCall at, StoreResolver.Context context,
+            Function<String, String> mappingOf) {
+        return Anchors.isStaticAt(at) && led(at.args().get(0)) instanceof Type.ClassType rows
+                && castTarget(context, mappingOf, rows) == null ? "the item at place "
+                        + ((com.legend.compiler.spec.typed.TypedCInteger) at.args().get(1)).value() + " of a list of '"
+                        + rows.fqn() + "' that a record holds" : null;
+    }
+
+    /** The item that {@code n} leads through, where it is a way of properties from one ({@code item}); else null. */
+    private @com.legend.base.Nullable String throughAnItem(TypedSpec n, StoreResolver.Context context,
+            Function<String, String> mappingOf) {
+        TypedSpec way = through(n);
+        while (true) {
+            if (way instanceof TypedNativeCall at && item(at, context, mappingOf) instanceof String item) {
+                return item;
+            }
+            if (way instanceof TypedNativeCall at && Anchors.isStaticAt(at)) {
+                way = through(at.args().get(0));
+            } else if (way instanceof TypedPropertyAccess step) {
+                way = through(step.source());
+            } else {
+                return null;
+            }
+        }
+    }
+
+    /** {@code n} without the casts and the {@code toOne()} around it. */
+    private static TypedSpec through(TypedSpec n) {
+        TypedSpec in = Pipelines.unwrapToOne(n);
+        while (in != n || in instanceof TypedNativeCall c && !c.args().isEmpty() && com.legend.builtin.NativeFn
+                .SubtypeForm.of(c.callee().id()).orElse(null) == com.legend.builtin.NativeFn.SubtypeForm.SUB_TYPE) {
+            n = in instanceof TypedNativeCall c && in == n ? c.args().get(0) : in;
+            in = Pipelines.unwrapToOne(n);
+        }
+        return n;
+    }
+
+    /** The class of the objects {@code n} leads to, where it is a way of properties from a variable, each maybe cast
+     *  by {@code subType} or cut to one of its objects; else null. */
+    private static Type.@com.legend.base.Nullable ClassType led(TypedSpec n) {
+        TypedSpec way = n;
+        boolean stepped = false;
+        while (true) {
+            way = Pipelines.unwrapToOne(way);
+            if (way instanceof TypedPropertyAccess step) {
+                stepped = true;
+                way = step.source();
+            } else if (way instanceof TypedNativeCall c && !c.args().isEmpty() && (Anchors.isStaticAt(c)
+                    || ClassSorts.isFirstLike(c) || com.legend.builtin.NativeFn.SubtypeForm.of(c.callee().id())
+                            .orElse(null) == com.legend.builtin.NativeFn.SubtypeForm.SUB_TYPE)) {
+                way = c.args().get(0);
+            } else {
+                return stepped && way instanceof TypedVariable ? Type.asClassType(n.info().type()) : null;
+            }
+        }
+    }
+
+    /** The name of the class of the object that {@code asked} asks it of, one of {@code rows}: of the lowest class
+     *  under theirs that its rows say it is of, else of their own, as Pure's {@code typeName} names an object's
+     *  class. A class is asked before any above it: its rows say it of every class it is under. */
+    private TypedSpec nameOfItsClass(TypedNativeCall asked, Type.ClassType rows, TypedFunction isNotEmpty) {
+        List<String> below = new ArrayList<>(sources.ctx().subtree(rows.fqn()));
+        below.sort(java.util.Comparator.<String>comparingInt(c -> -sources.ctx().subtree(c).size())
+                .thenComparing(java.util.Comparator.reverseOrder()));
+        TypedSpec name = new TypedCString(ChainDispatch.nameOf(rows.fqn()), asked.info());
+        for (String c : below) {
+            name = new TypedIf(isOf(asked.args().get(0), c, isNotEmpty),
+                    new TypedCString(ChainDispatch.nameOf(c), asked.info()), Optional.of(name), asked.info());
+        }
+        return name;
+    }
+
+    /** The class of the one object {@code n} is, where another's rows may hold it: one a way of properties leads to,
+     *  or a variable's; else null. One that {@code toOne()} holds to one is none: it raises where there is none, and
+     *  the rows of an object that is not there say no class. */
+    private static Type.@com.legend.base.Nullable ClassType object(TypedSpec n) {
+        return n instanceof TypedVariable ? Type.asClassType(n.info().type())
+                : Pipelines.unwrapToOne(n) == n ? navigated(n) : null;
+    }
+
+    /** The class of the one object {@code n} leads to, where it is a way of properties from a variable; else null. */
+    private static Type.@com.legend.base.Nullable ClassType navigated(TypedSpec n) {
+        TypedSpec way = Pipelines.unwrapToOne(n);
+        if (!n.info().multiplicity().equals(Multiplicity.Bounded.ONE) || !(way instanceof TypedPropertyAccess)) {
+            return null;
+        }
+        while (way instanceof TypedPropertyAccess step) {
+            way = Pipelines.unwrapToOne(step.source());
+        }
+        return way instanceof TypedVariable ? Type.asClassType(n.info().type()) : null;
+    }
+
+    /** Whether the object {@code n} leads to is there by its classes' own word: a variable's, or one that every step
+     *  to it is declared of one, none held to one by {@code toOne()}. */
+    private boolean declaredOne(TypedSpec n) {
+        if (n instanceof TypedVariable) {
+            return true;
+        }
+        if (!(n instanceof TypedPropertyAccess step) || !declaredOne(step.source())
+                || !(Type.asClassType(step.source().info().type()) instanceof Type.ClassType owner)) {
+            return false;
+        }
+        List<RowReads.Step> held = RowReads.heldAt(step.property());
+        String of = owner.fqn();
+        for (RowReads.Step s : held != null ? held : List.of(new RowReads.Step(step.property(), false))) {
+            var declared = sources.ctx().findProperty(of, s.property()).orElse(null);
+            if (s.one() || s.at() != null || declared == null
+                    || !declared.multiplicity().equals(Multiplicity.Bounded.ONE)
+                    || !(Type.asClassType(declared.type()) instanceof Type.ClassType next)) {
+                return false;
+            }
+            of = next.fqn();
+        }
+        return true;
+    }
+
+    /** Whether every object of {@code rows} is of {@code asked}. */
+    private boolean isEvery(Type.ClassType rows, String asked) {
+        return asked.equals(com.legend.compiler.element.type.PlatformTypes.ANY) || asked.equals(rows.fqn())
+                || sources.ctx().isSubtype(rows.fqn(), asked);
+    }
+
+    /** Whether the object {@code navigation} leads to is of {@code asked}, a class under its own. */
+    private static TypedSpec isOf(TypedSpec navigation, String asked, TypedFunction isNotEmpty) {
+        return new TypedNativeCall(isNotEmpty, List.of(new TypedPropertyAccess(navigation,
+                com.legend.model.ClassMapping.subTypeColumn(asked, com.legend.model.ClassMapping.memberWitness()),
+                new ExprType(Type.Primitive.BOOLEAN, Multiplicity.Bounded.ZERO_ONE))),
+                new ExprType(Type.Primitive.BOOLEAN, Multiplicity.Bounded.ONE));
+    }
+
+    /** {@code read}, of an object that is of {@code asked}, read of {@code navigation}, which leads to it as one of
+     *  {@code rows}: under its own name where the class of those holds the property, else as the subtype's. */
+    private TypedSpec asOne(TypedPropertyAccess read, TypedSpec navigation, Type.ClassType rows, String asked) {
+        return new TypedPropertyAccess(navigation, sources.ctx().findProperty(rows.fqn(), read.property()).isPresent()
+                ? read.property() : com.legend.model.ClassMapping.subTypeColumn(asked, read.property()), read.info());
+    }
+
+    /** {@code body}, an arm's, whose {@code param} is the object {@code navigation} leads to, known to be of
+     *  {@code asked}. */
+    private TypedSpec ofOne(TypedSpec body, String param, TypedSpec navigation, Type.ClassType rows, String asked) {
+        if (body instanceof TypedPropertyAccess read && read.source() instanceof TypedVariable v
+                && v.name().equals(param)) {
+            return asOne(read, navigation, rows, asked);
+        }
+        if (body instanceof TypedVariable v && v.name().equals(param)) {
+            return navigation;
+        }
+        if (body instanceof TypedLambda l && l.parameters().contains(param)) {
+            return body;
+        }
+        return body.mapChildren(k -> ofOne(k, param, navigation, rows, asked));
     }
 
     /** {@code whenSubType(@Sub)} answers an object where it is a {@code Sub}. Where a source binds {@code Sub}'s

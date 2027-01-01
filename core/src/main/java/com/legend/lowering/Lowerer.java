@@ -1956,40 +1956,7 @@ public final class Lowerer {
         // removeEmptySets maps an empty list to NULL first.
         SqlExpr obj = g.bareValue() ? kv.get(1)
                 : SnapshotEnvelope.object(g, SnapshotEnvelope.typed(g, kv));
-        // ->subType views: DISJOINT members -> ONE CASE over the witnesses;
-        // a member's branch serializes fr[0] + subtype fields IN FULL (engine
-        // keeps "coordinate":null on member rows); non-members fall through
-        if (!g.subTypePatches().isEmpty() && !g.bareValue()) {
-            List<SqlExpr.Case.When> whens = new ArrayList<>();
-            for (var p : g.subTypePatches()) {
-                List<SqlExpr> pkv = new ArrayList<>();
-                if (g.typeKeyName() != null) {
-                    pkv.add(new SqlExpr.StringLit(g.typeKeyName()));
-                    pkv.add(new SqlExpr.StringLit(
-                            SnapshotEnvelope.typeName(p.subTypeFqn(), g.fqTypePath())));
-                }
-                pkv.addAll(kv);
-                for (TypedFuncCol leaf : p.leaves()) {
-                    pkv.add(new SqlExpr.StringLit(leaf.name()));
-                    pkv.add(Fold.jsonLeaf(envelopeScalar(leaf, fr[0], "subType patch leaf"), leaf));
-                }
-                for (var child : p.children()) {
-                    pkv.add(new SqlExpr.StringLit(child.property()));
-                    enclosing.push(own);
-                    try {
-                        pkv.add(CheckedEnvelope.childTerm(fr, serializeGraph(child.node(), false),
-                                child, hoists, this::nextAlias, List.of()));
-                    } finally {
-                        enclosing.pop();
-                    }
-                }
-                SqlExpr member = envelopeScalar(p.member(), fr[0],
-                        "subType membership witness");
-                whens.add(new SqlExpr.Case.When(member,
-                        new SqlExpr.JsonObject(pkv)));
-            }
-            obj = new SqlExpr.Case(whens, obj, SqlExpr.Reason.CARRIER);
-        }
+        obj = ofItsClass(fr, g, kv, obj, own, hoists, List.of());
         // CHECKED envelope: {defects: [...], value: obj} — extracted rule
         if (g.checkedConstraints() != null) {
             obj = CheckedEnvelope.wrap(g, obj,
@@ -2058,8 +2025,48 @@ public final class Lowerer {
                                 + "', unresolvable in the parent envelope");
             }
         }
-        nested(fr, g, scopedResolver(base, g.rowVar(), Fold.Budget.unbounded()), hoists, prefix, kv);
-        return SnapshotEnvelope.object(g, SnapshotEnvelope.typed(g, kv));
+        ColumnResolver own = scopedResolver(base, g.rowVar(), Fold.Budget.unbounded());
+        nested(fr, g, own, hoists, prefix, kv);
+        return ofItsClass(fr, g, kv, SnapshotEnvelope.object(g, SnapshotEnvelope.typed(g, kv)), own, hoists, prefix);
+    }
+
+    /** {@code obj}, the object {@code g} writes of {@code kv}; of a row that is of a class under its own which the
+     *  tree has a node for, the object with what that node adds. The first node a row is of says all it shows: one
+     *  CASE over their witnesses, and a row of none is written as it was. */
+    private SqlExpr ofItsClass(SqlSelect[] fr, TypedSerializeGraph g, List<SqlExpr> kv, SqlExpr obj, ColumnResolver own,
+            List<SqlExpr.CheckedDefects.Hoist> hoists, List<String> prefix) {
+        if (g.subTypePatches().isEmpty() || g.bareValue()) {
+            return obj;
+        }
+        List<SqlExpr.Case.When> whens = new ArrayList<>();
+        for (var p : g.subTypePatches()) {
+            List<SqlExpr> pkv = new ArrayList<>();
+            if (g.typeKeyName() != null) {
+                pkv.add(new SqlExpr.StringLit(g.typeKeyName()));
+                pkv.add(new SqlExpr.StringLit(
+                        SnapshotEnvelope.typeName(p.subTypeFqn(), g.fqTypePath())));
+            }
+            pkv.addAll(kv);
+            for (TypedFuncCol leaf : p.leaves()) {
+                pkv.add(new SqlExpr.StringLit(leaf.name()));
+                pkv.add(Fold.jsonLeaf(envelopeScalar(leaf, fr[0], "subType patch leaf"), leaf));
+            }
+            for (var child : p.children()) {
+                pkv.add(new SqlExpr.StringLit(child.property()));
+                enclosing.push(own);
+                try {
+                    pkv.add(CheckedEnvelope.childTerm(fr, serializeGraph(child.node(), false),
+                            child, hoists, this::nextAlias, prefix));
+                } finally {
+                    enclosing.pop();
+                }
+            }
+            SqlExpr member = envelopeScalar(p.member(), fr[0],
+                    "subType membership witness");
+            whens.add(new SqlExpr.Case.When(member,
+                    new SqlExpr.JsonObject(pkv)));
+        }
+        return new SqlExpr.Case(whens, obj, SqlExpr.Reason.CARRIER);
     }
 
     /** The objects an object of {@code g} holds, each under its name: one of its own row inline, the others a subquery
@@ -4896,6 +4903,8 @@ public final class Lowerer {
             case TypedNativeCall n
                     when isFamily(n, Pure.AT_META_INSTANCE_OF) && n.args().size() == 2 ->
                     Scalars.instanceOfFold(n);
+            case TypedNativeCall n when isFamily(n, Pure.AT_META_TYPE_NAME) ->
+                    throw Scalars.typeNameUnasked(n);
             // removeDuplicates/sort over a single-column RELATION read
             // rewrite to RELATION space (ValueCollectionOps — list-space
             // rules would re-embed the list subquery in a SQL lambda)

@@ -1256,6 +1256,14 @@ public class LegendHttpServer {
             System.exit(CheckCommand.run(args, System.getenv(), System.out, System.err));
             return;
         }
+        if (CreateDataSpaceCommand.asked(args)) {
+            System.exit(CreateDataSpaceCommand.run(args, System.out, System.err));
+            return;
+        }
+        if (PublishCommand.asked(args)) {
+            System.exit(PublishCommand.run(args, System.out, System.err));
+            return;
+        }
         Mount mount;
         try {
             mount = configured(engineOf(args));

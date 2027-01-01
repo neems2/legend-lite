@@ -501,6 +501,14 @@ final class CollectionLanes {
                         && bb.upper() != null && bb.upper() <= 1);
     }
 
+    /** Whether {@code spec} is a {@code defaultIfEmpty} of at most one value with one default: one value, a bare
+     *  COALESCE, which its stamp of one or more does not say. */
+    static boolean oneOrItsDefault(TypedSpec spec) {
+        return spec instanceof TypedNativeCall c
+                && com.legend.builtin.Pure.AT_COLLECTION_DEFAULT_IF_EMPTY.contains(c.callee().id())
+                && c.args().stream().noneMatch(a -> a.info().multiplicity().isMany());
+    }
+
     /** NULL-cell membership: the list has at least one NULL element
      * (list_contains(NULL) is never true under three-valued equality —
      * both the ^TDSNull() needle and its wire sentinel route here). */

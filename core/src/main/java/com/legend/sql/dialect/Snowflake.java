@@ -326,6 +326,18 @@ public class Snowflake extends AnsiSqlRenderer {
         return standardUpdate(u);
     }
 
+    /** {@inheritDoc} The standard spelling. */
+    @Override
+    protected SqlWriter deleteWhere(com.legend.sql.SqlDml.DeleteWhere dw) {
+        return standardDeleteWhere(dw);
+    }
+
+    /** {@inheritDoc} One left by a run that was refused is made anew: a transaction taken back leaves it there. */
+    @Override
+    protected String ddlMakesTemporary() {
+        return "Create or replace Temporary Table ";
+    }
+
     /** A dynamic pivot is discovered first: the static form is emulated (PivotAsGroupBy). */
     // the probe plan's facts (2026-10-20): Snowflake: READ COMMITTED only, each statement its own snapshot; no result column limit documented
     @Override

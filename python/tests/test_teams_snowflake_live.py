@@ -40,12 +40,19 @@ class OnAnAccount(teams.Teams):
     def setUp(self):
         super().setUp()
         self.own = f"lite_teams_{uuid.uuid4().hex[:8]}_"
-        self.schemas = {"d": f"{self.own}desk_tables", "r": f"{self.own}risk_tables"}
+        self.schemas = {"d": f"{self.own}desk_tables", "r": f"{self.own}risk_tables", "f": f"{self.own}fin_tables"}
         self.addCleanup(self.dropped)
         with contextlib.closing(opens()) as c:
             asked(c, f"CREATE SCHEMA {self.schemas['d']}")
             # what an administrator makes for a team whose role may make no schema
-            for schema in (self.schemas["r"], f"{self.own}risk__Product"):
+            for schema in (
+                self.schemas["r"],
+                self.schemas["f"],
+                *(
+                    f"{self.own}{its}"
+                    for its in ("risk__Product", "risk__Over", "risk__Bare", "fin__Seen", "risk__Out", "fin__Out")
+                ),
+            ):
                 asked(c, f"CREATE SCHEMA {schema}")
                 asked(c, f'GRANT ALL ON SCHEMA {schema} TO ROLE "{self.theirs[0]}"')
 
@@ -67,6 +74,10 @@ class OnAnAccount(teams.Teams):
 
     def session(self, team):
         return {"opens": opens if team == "desk" else functools.partial(self.other)}
+
+    def sql(self, team, statement):
+        with contextlib.closing(self.session(team)["opens"]()) as c:
+            return asked(c, statement)
 
     def give(self, team, product, views, functions, to):
         if team != "desk":

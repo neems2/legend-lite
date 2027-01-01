@@ -68,12 +68,53 @@ Each deploy records which products it reads, beside the team's own product, from
 - **"Who uses my product?"** needs an account that may read every team's record: RISK cannot write into the desk's area.
 - The drawn picture comes later.
 
+### As built (step 2, 2026-12-29)
+
+A deploy makes a view beside each access point, `positions_refreshed` beside `positions`. A team that gives an access point to
+one that builds on it gives this with it; a deploy gives no right by itself. A row for the access point, then one for each
+other team's access point behind it:
+
+| Column | Of the access point itself | Of one behind it |
+|---|---|---|
+| `access_point` | its path | that one's path |
+| `direct` | empty | whether it is read by the access point itself, or by a view of its team's |
+| `number` | the sum of the last batch that changed a row of each dataset it reads and of the number of each other team's access point | the one it is of; empty where that is not known, or no refresh has read it yet |
+| `digest` | of its logic, with that of theirs, and of `batch_attributes` | the one it is of |
+| `refreshed_at` | its last batch | when a view read it; empty where it is read as it is asked |
+| `batch_attributes` | what the batches it is worked out from say of themselves, where all say the same (rule 4 of `2026-12-29-data-products-are-the-public-interface.md`) | empty |
+
+`<product>.refreshed` and `<product>.refreshed_from` say the same of the whole product, for people; no other team's plan reads
+them. The first build had those two alone. Two teams that read each other, with no circle between their access points, then had
+two views that read each other, which every database refuses: tests/graphs.py found it.
+
+- **Behind** is a number or a digest that differs, not one that is lower: a change of the desk's logic that loads nothing
+  counts too. A batch that changed no row does not: the views of one ingest land together, so two teams whose views read each
+  other's would each have been behind for ever. A view that says `OverwriteOnSnapshot` compares nothing, so each of its
+  batches counts: where one of two such views overwrites, both land again at every refresh, with the same rows.
+- **A refresh reads the state in the statement that reads the rows**, and each view's statement asks again for what the views
+  before it read, so that the whole refresh is of one state of the others. Where one has moved nothing lands, and the
+  refresh runs again by itself, a few times; so does a command that Postgres takes back for a deadlock.
+  What moved it can be this refresh, where the desk has deployed since that it reads a view of RISK's and RISK's model does not
+  say so. The views that read no other team land first, so that such a model mostly goes on working; where one cannot, the
+  refusal says what the desk's product stands on, and that a newer model is needed.
+- **What the state views cost** grows as the products' own do: each names another team's once, whatever it says of it.
+- **What a kept view stands on further back is named without a number**: only its state now is known, not the one RISK read.
+- **A circle** is refused by the deploy that would close it, by what the other products say they stand on, from their deploy on
+  and before any refresh: no model has to have it whole. A refresh asks the same, of a text that is not deployed. On Postgres
+  deploys wait for one another, and a DuckDB file is one writer's at a time. On Snowflake two at one moment can still close
+  one between them; it then refuses to read the state views of either.
+- **What is not there, or may not be read, is refused by the deploy and by the refresh** before anything is made: each access
+  point with the columns that are read, then its state. A column that the desk has not deployed is refused so too.
+- **Refused of a kept view:** another team's access point that asks for the time, for its reader or for a random value.
+- `refreshed`, `refreshed_from` and `refreshes` are names no access point may have. Nor is `x_refreshed`
+  beside an access point `x`. Where that name is longer than the database keeps, the deploy says that nobody can build on `x`.
+
 ## What is refused, each naming the way through
 
 | Refused | The way it names |
 |---|---|
 | Including or naming another team's mapping | its data space |
-| Reading another team's ingest, view or table | its product |
+| Reading another team's ingest, view or table, in a `#SQL{}#` text too | its product |
 | Building on another team's runtime, connection or deployment | your own deployment |
 | Another team's product in your `deploys` | leave it out |
 | A view or a product built on another team's product that no data space publishes | ask its owner for a data space |

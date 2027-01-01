@@ -13,6 +13,7 @@ import com.legend.compiler.spec.typed.TypedSort;
 import com.legend.compiler.spec.typed.TypedSpec;
 import com.legend.error.TypeInferenceException;
 import com.legend.model.DataProductDefinition;
+import com.legend.model.PublishedColumns;
 import com.legend.protocol.Protocol;
 import com.legend.protocol.spec.DataProductAccessor;
 import com.legend.protocol.spec.Variable;
@@ -50,14 +51,20 @@ public final class AccessPointReads {
      * @param asKnownNow    whether its rows are those its datasets have as they are known now
      * @param taken         {@link TypedDeployedRead#taken}
      * @param order         the columns it shows that its function sorts by; none where it sorts by none of them
-     * @param rows          its rows' type, with the columns its function's own type may leave unsaid; null where nothing is
-     *                      planned over it
+     * @param rows          its rows' type, with the columns its function's own type may leave unsaid; null where the read's own
+     *                      says them, or nothing is planned over it
      */
     public record Deployed(String schema, String name, boolean asksItsReader, boolean asKnownNow, List<SqlType> taken,
             List<OutputCol> columns, List<TypedSort.TypedSortKey> order, @com.legend.base.Nullable ExprType rows) {
     }
 
     private AccessPointReads() {
+    }
+
+    /** The order that the rows of {@code its} come in. */
+    public static List<TypedSort.TypedSortKey> order(com.legend.model.PublishedColumns its) {
+        return its.order().stream().map(s -> new TypedSort.TypedSortKey(s.column(), s.ascending(), s.nullOrder() == null ? null
+                : com.legend.compiler.spec.typed.TypedSortInfo.NullOrder.valueOf(s.nullOrder()))).toList();
     }
 
     /** {@code read} answered by what {@code deployment} makes for its access point. */
@@ -158,11 +165,34 @@ public final class AccessPointReads {
                 new Type.Param(body.info().type(), body.info().multiplicity()))));
     }
 
+    /** The names of what a deploy makes beside a product's access points: when each was refreshed, from what, and each time. */
+    private static final List<String> OF_LITES_OWN = List.of("refreshed", "refreshed_from", "refreshes");
+
+    /** The names of the access points beside {@code path}, its own among them. */
+    private static java.util.stream.Stream<String> ids(ModelContext ctx, String path) {
+        return ctx.findDataProduct(path.substring(0, path.lastIndexOf('.'))).orElseThrow().dataProduct().accessPointGroups().stream()
+                .flatMap(g -> g.accessPoints().stream()).map(Protocol.PLakehouseAccessPoint::id);
+    }
+
+    /** How the name ends of the view that a deploy makes beside an access point, which says which state it is in: the access
+     *  point's own name before it. */
+    public static final String STATE = "_refreshed";
+
     /** Holds {@code read}, the access point {@code path}'s as typed, to what {@code deployment} can deploy: people read its
      *  columns by name, so each is known before its rows are, and no two are one name to a database, which reads a name in
      *  any case. One whose columns lite does not tell ({@link #tellsColumns}) is a deploy's to refuse. */
     public static void deployed(SpecCompiler specs, String path, String deployment, TypedSpec read) {
         String deploys = ", and the deployment " + deployment + " deploys it: ";
+        String id = path.substring(path.lastIndexOf('.') + 1);
+        if (OF_LITES_OWN.contains(id.toLowerCase(java.util.Locale.ROOT))) {
+            throw new TypeInferenceException("the access point " + path + " has the name of a view that legend-lite makes beside a"
+                    + " product's access points (" + String.join(", ", OF_LITES_OWN) + ")" + deploys + "give it another name");
+        }
+        String beside = id.toLowerCase(java.util.Locale.ROOT).endsWith(STATE) ? id.substring(0, id.length() - STATE.length()) : "";
+        ids(specs.ctx(), path).filter(beside::equalsIgnoreCase).findFirst().ifPresent(other -> {
+            throw new TypeInferenceException("the access point " + path + " has the name of the view that legend-lite makes beside "
+                    + other + ", to say which state that is in" + deploys + "give it another name");
+        });
         Type.RelationType rows = columns(specs, read);
         if (rows == null) {
             return;
@@ -207,6 +237,23 @@ public final class AccessPointReads {
     static TypedSpec read(DataProductAccessor read, Protocol.PLakehouseAccessPoint point, TypedLambda function,
             List<TypedSpec> values) {
         return new TypedAccessPointRead(read.product(), read.accessPoint(), point.targetEnvironment(), function,
-                values, function.body().get(0).info());
+                values, digits(PublishedColumns.of(read.product(), point), function.body().get(0).info()));
+    }
+
+    /** {@code read}, with the digits that {@code published}, where the access point is here by its columns alone, gives a
+     *  column's type: {@code Numeric(18,4)}, as a table's column has them. */
+    private static ExprType digits(@com.legend.base.Nullable PublishedColumns published, ExprType read) {
+        Type.RelationType rows = published == null ? null : Type.relationSchema(read.type());
+        if (published == null || rows == null) {
+            return read;
+        }
+        List<Type.Column> columns = new java.util.ArrayList<>();
+        for (int i = 0; i < rows.columns().size(); i++) {
+            Type.Column c = rows.columns().get(i);
+            List<Integer> its = c.type() == Type.Primitive.DECIMAL ? published.columns().get(i).digits() : List.of();
+            columns.add(its.isEmpty() ? c : new Type.Column(c.name(), new Type.PrecisionDecimal(its.get(0), its.get(1)),
+                    c.multiplicity()));
+        }
+        return new ExprType(Type.relation(new Type.RelationType(columns)), read.multiplicity());
     }
 }

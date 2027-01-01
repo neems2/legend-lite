@@ -15,8 +15,9 @@ its tables in a catalog too, on Postgres and Snowflake by a connection the calle
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from decimal import Decimal
+from functools import partial
 from typing import Any
 
 from . import compiler
@@ -30,6 +31,7 @@ def check_rule(
     deployment: str | None = None,
     *,
     rows: int = 0,
+    dependencies: Iterable[str] = (),
     opens: Callable[[], Any] | None = None,
     server: LiteServer | None = None,
 ) -> list[dict[str, Any]]:
@@ -47,8 +49,9 @@ def check_rule(
     names no constraint is refused.
 
     ``deployment`` is the one that holds what the rule's query reads. A rule that says where it runs (``->from(...)``, or a
-    class's mapping and runtime) is given none. ``opens`` and ``server`` are ``run_query``'s."""
-    asked: dict[str, Any] = {"model": model, "rule": rule, "rows": rows}
+    class's mapping and runtime) is given none. ``dependencies``, ``opens`` and ``server`` are ``run_query``'s."""
+    of_model = compiler.on_model(model, dependencies)
+    asked: dict[str, Any] = {**of_model, "rule": rule, "rows": rows}
     if deployment is not None:
         asked["deployment"] = deployment
     said = compiler.operation("rule/query", asked) if server is None else server.rule_query(asked)
@@ -56,13 +59,14 @@ def check_rule(
         raise ValueError(f"the data quality rule {rule} names no constraint, so nothing breaks it")
     found: dict[str, dict[str, Any]] = {name: {"rule": name, "breaks": 0, "rows": []} for name in said["rules"]}
     of_a_class = "counts" in said
-    for row in run_query(model, said["counts" if of_a_class else "query"], said["runtime"], opens=opens, server=server):
+    runs = partial(run_query, dependencies=of_model.get("dependencies", ()), opens=opens, server=server)
+    for row in runs(model, said["counts" if of_a_class else "query"], said["runtime"]):
         its = found[row["DQ_RULE_NAME"]]
         its["breaks"] = row.pop("DEFECT_COUNT")
         if rows and not of_a_class:
             its["rows"].append(row)
     if of_a_class:
-        for row in run_query(model, said["query"], said["runtime"], opens=opens, server=server):
+        for row in runs(model, said["query"], said["runtime"]):
             broken = json.loads(*row.values(), parse_float=Decimal)
             for name in {d["id"] for d in broken["defects"] if not d["path"]} & found.keys():
                 found[name]["rows"].append(broken)

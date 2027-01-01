@@ -391,6 +391,9 @@ class KerberosDataCubePostgresTest {
                 "now is deployed");
     }
 
+    private static final String DEPLOYED = "[\"now is deployed\",\"desk::StockDesk.refreshed is deployed as the view"
+            + " desk__stockdesk.refreshed.\",\"desk::StockDesk.refreshed_from is deployed as the view desk__stockdesk.refreshed_from.\"]";
+
     @Test
     void aFileIsLoadedItsViewsRefreshedAndItsProductDeployed() throws Exception {
         String fresh = "desk::Fresh (Postgres, through lite's server)";
@@ -401,13 +404,13 @@ class KerberosDataCubePostgresTest {
             String none = does(hers, "open", "tables", fresh, "desk::StockDesk::now", List.of("ID"));
             assertTrue(none.contains("desk::StockDesk.now (desk__stockdesk.now) is not there as this model has it: deploy"
                     + " desk::Fresh first. The database says: "), none);
-            assertEquals("[\"now is deployed\"]", deploys(hers, fresh));
+            assertEquals(DEPLOYED, deploys(hers, fresh));
             assertEquals("[\"STOCK: batch 1 landed. Rows: 4 read, 4 added, 0 changed, 0 ended.\",\"HELD: batch 1 landed. Rows: 4 read,"
                     + " 4 added, 0 changed, 0 ended.\"]", does(hers, "asks", fresh, "Load a file\u2026",
                             "ID,N\na,1\nb,2\nc,3\nd,4\n", "Load"));
             assertEquals("[\"a 1\",\"b 2\",\"c 3\",\"d 4\"]", does(hers, "waits", List.of("ID", "N"),
                     "[\"a 1\",\"b 2\",\"c 3\",\"d 4\"]"));
-            assertEquals("[\"now is deployed\"]", deploys(hers, fresh));
+            assertEquals(DEPLOYED, deploys(hers, fresh));
             String few = "\"Nothing landed: the snapshot of STOCK would leave 1 of the 4 rows it has now, and its ingest keeps at"
                     + " least 50%\"";
             assertEquals("[" + few + "]", does(hers, "asks", fresh, "Load a file\u2026", "ID,N\na,1\n", "Load"));

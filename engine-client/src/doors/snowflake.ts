@@ -101,8 +101,14 @@ async function commanded(on: PageSnowflake, planner: PagePlanner, model: string,
           sent.push(as.away);
           await write(by, { name, size, as, text }, plan.connection, signal);
         });
-        const rows = await whole(by, plan, (why, cause) =>
-          outcomeUnknown(`How the command ended is not known (${why}): it may still be running, or have landed. The same command again lands nothing twice.`, cause), signal);
+        // where what it read of another team moved nothing landed, and it may pass at once
+        const run = (left: number): Promise<Scalar[][]> => whole(by, plan, (why, cause) =>
+          outcomeUnknown(`How the command ended is not known (${why}): it may still be running, or have landed. The same command again lands nothing twice.`, cause), signal)
+          .catch((e) => {
+            if (left && e.kind === 'PRODUCT_MOVED') return run(left - 1);
+            throw e;
+          });
+        const rows = await run(5);
         return { columns: plan.columns, rows };
       } catch (e) {
         // a load that may be running reads them; and nobody is asked to sign in for this

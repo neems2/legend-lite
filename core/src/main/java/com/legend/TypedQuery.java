@@ -34,6 +34,7 @@ public final class TypedQuery {
     private final boolean bodyRewritten;
 
     TypedQuery(ModelContext ctx, com.legend.protocol.spec.ValueSpecification resolved) {
+        ctx.otherTeams().refuse(resolved);
         this.ctx = ctx;
         this.resolved = resolved;
         this.specs = new SpecCompiler(ctx);

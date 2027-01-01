@@ -278,10 +278,13 @@ class AccountRightsPostgresTest {
 
     private static final String GIVER = "gives rights on t::On";
 
-    /** What the readers of each product ask, in SQL and of lite. */
+    /** What the readers of each product ask, in SQL and of lite, and what whoever builds on it does. */
     private static final Map<String, List<String>> READS = Map.of("t::Desk", List.of("SELECT * FROM t__desk.\"all\"",
-            "SELECT * FROM t__desk.of('a')", "SELECT * FROM t__desk.mine", "|#P{t::Desk.all}#", "|#P{t::Desk.of('a')}#"), "t::Side",
-            List.of("SELECT * FROM t__side.dated", "|#P{t::Side.dated}#->filter(r|$r.QTY > 1)"));
+            "SELECT * FROM t__desk.of('a')", "SELECT * FROM t__desk.mine", "|#P{t::Desk.all}#", "|#P{t::Desk.of('a')}#",
+            "SELECT * FROM t__desk.all_refreshed", "SELECT * FROM t__desk.of_refreshed", "SELECT * FROM t__desk.mine_refreshed",
+            "SELECT * FROM t__desk.refreshed", "SELECT * FROM t__desk.refreshed_from"), "t::Side", List.of(
+                    "SELECT * FROM t__side.dated", "|#P{t::Side.dated}#->filter(r|$r.QTY > 1)", "SELECT * FROM t__side.dated_refreshed",
+                    "SELECT * FROM t__side.refreshed", "SELECT * FROM t__side.refreshed_from"));
 
     /** Everything that the accounts of the desk are for, each done by its own. */
     private static void everything(World w) {
@@ -506,7 +509,8 @@ class AccountRightsPostgresTest {
                     "GRANT SELECT, INSERT ON more.t TO <loads t::More>", "GRANT SELECT, INSERT, UPDATE ON more.batch_lock TO"
                             + " <loads t::More>", "GRANT SELECT, INSERT ON more.batch_metadata TO <loads t::More>",
                     "GRANT SELECT ON t__desk.none TO <reads t::Desk>", "GRANT EXECUTE ON FUNCTION t__desk.of(VARCHAR) TO"
-                            + " <reads t::Desk>"), List.copyOf(news));
+                            + " <reads t::Desk>", "GRANT SELECT ON t__desk.none_refreshed TO <reads t::Desk>",
+                    "GRANT SELECT ON t__desk.of_refreshed TO <reads t::Desk>"), List.copyOf(news));
             w.given(AccountRights.ADMINISTRATOR, r -> news.contains(r.statement()) ? r.statement() : "");
             w.deploy();
             w.given(GIVER, r -> news.contains(r.statement()) ? r.statement() : "");

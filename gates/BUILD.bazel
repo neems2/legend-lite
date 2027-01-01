@@ -497,6 +497,9 @@ test_suite(
         "//python:edge_test",
         "//python:engine_test",
         "//python:frames_test",
+        # the views and products of the graph that teams make together, on a DuckDB file and on the embedded Postgres 16
+        "//python:graphs_postgres_test",
+        "//python:graphs_test",
         # a page's grid run by DataCube's own code in V8: its view, its relation, its rows as pandas
         "//python:headless_test",
         # the markets example over the trading model's classes on Python: its saved queries, tiles and marks (Phase 6, D6)

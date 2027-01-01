@@ -435,7 +435,8 @@ final class TailEmitter {
                 ProtocolEmitter.lambda(b, ap.func());
                 b.append(",\"id\":");
                 ProtocolEmitter.str(b, ap.id());
-                b.append(",\"reproducible\":").append(ap.reproducible()).append(",\"stereotypes\":[]");
+                b.append(",\"reproducible\":").append(ap.reproducible()).append(",\"stereotypes\":");
+                ProtocolEmitter.stereotypes(b, ap.stereotypes());
                 optional(b, "targetEnvironment", ap.targetEnvironment());
                 b.append('}');
             }

@@ -311,7 +311,7 @@ it says otherwise. `x` is an order with lists of objects (`firms`, each with a `
 - The first of a list of a source's objects, in a line (`$src.orders->filter(o|…)->first()`): a value that each object has is answered
   (2026-12-29), and a fetch of the object. A `toOne()` around the first changes nothing of it (2026-12-30). Refused in a column or a
   filter, the reader of rows having no cut over a list that a row leads to: a `map` or a `filter` of the first, a property an object
-  may lack, an object the first holds, and `at(n)`.
+  may lack, and an object the first holds. (`at(n)` of a JSON source's list answers since step 2d's third piece.)
   Over tables the first is any one, their rows having no order. In a query's own code over tables, `first()` of such a list is still
   passed over (difference 46, the parity program's). Two of the refused shapes had an answer before the fix (the review of pull
   request 760, 2026-12-30): a fetch of `$src.orders->first()->filter(o|…).item` as a list, which was right, and a property the
@@ -374,7 +374,8 @@ it says otherwise. `x` is an order with lists of objects (`firms`, each with a `
 - `at(n)` of a list of a document's values (`$x.doc.tags->at(0)`), answered since step 2d's first piece: past the end of a list that
   has values it raises Pure's error on every database; of an empty list, or with no document, DuckDB answers no value where Pure and
   SQLite raise. The check compares the place with the list's length, and DuckDB's length of no list is no value (`Scalars`, the rule of
-  `at`). Out of the worked answers until it is settled, with step 2d's "one item by its place".
+  `at`). Out of the worked answers until it is settled. An item of a list of objects is read otherwise since step 2d's third piece
+  (its list is always a list, empty where the record has none), and raises on every database.
 - One of legend-engine's JSON column tests, right in its rows and "wrong" in the list of its tests (`pure-rows.tsv`,
   `simple::testIfElseLogicOnEnumProperties`, and since step 2d's second piece its twin over a relation function, refused
   before): a result of one column whose row has no value is a blank line of the text, and the
@@ -456,6 +457,47 @@ it says otherwise. `x` is an order with lists of objects (`firms`, each with a `
 - SQL that is right but more than it needs to be: `7 IS NOT NULL` for a constant; `coalesce(x IN (…), FALSE)`; DuckDB lists
   for a `+` of texts that may be absent; `ORDER BY 1` for `sortBy(x|1)`.
 - At a root, what a step after a sort or a cut leads to comes in no stated order.
+
+- **Functions in a mapping's line, what the first batch of step 6 left** (found 2027-01-01; each is recorded in
+  `use-cases/functions-in-a-line`):
+  - **A reader of an `if`, or of a `defaultIfEmpty`, of a list that a filter keeps is asked of each joined row: wrong
+    answers, on `main` too.** `$src.employees->filter(e|$e.firstName == 'John').lastName->defaultIfEmpty('Unknown')->first()`
+    answers `J`, `U`, `U` where Pure answers Johnson, Unknown, Unknown, and an object for each John where a firm has two;
+    with `at(0)` it is a database's own error (legend-engine's `testDefaultIfEmptyFunctionUsageInMapping`); and the same
+    line written `if(L->isEmpty(), |'Unknown', |L)->first()` answers the same wrong way. The planner knows a reader over
+    the steps of a list (`L->first()` is one question of the list, and right); an `if` or a `defaultIfEmpty` between the
+    list and its reader is no step, so the list becomes joined rows and the reader a function of each. Written with the
+    reader inside (`if(L->isEmpty(), |'Unknown', |L->first())`) it is right, which is the plan to give: a reader handed
+    into the sides of an `if`, and `defaultIfEmpty(L, d)` read as the `if` it means. The planner's piece, in the part
+    that writes a query over a mapping's source. Making `defaultIfEmpty` a list of one for each joined row turns the
+    test green and is wrong for two Johns: tried and dropped.
+  - `extractEnumValue(E, $src.s)`, the name a row's value: refused ("no scalar lowering registered"). A name written in the
+    line answers, for the type-checker reads it. For a row's name the SQL has to hold the enumeration's names, which the
+    typed tree does not hand to the lowering (an enumeration's type holds its name alone, and the lowering reads no model),
+    and a name that is none of them has to raise as Pure does. Both are a contract to decide before it is built. Three of
+    legend-engine's tests.
+  - `isNoShorterThan`: refused by name, a function the platform does not declare. Two of legend-engine's tests.
+  - **`defaultIfEmpty` where its list is a list: a database's own error, as on `main`. Built, and taken out after two
+    reviews (2027-01-01).** `names: $src.tags->defaultIfEmpty('none')` writes the one default as one value beside the
+    list, two kinds in one `CASE` (H2 and SQLite give a bare value for one value with a list as its default). The rule
+    that made the side of one value a list of one has to know whether a value stamped one or more is carried as a list
+    or as one value, and the typed tree does not say: a `defaultIfEmpty` of one value is one value under that stamp, and
+    an `if`, a `cast`, a `toOneMany()`, a function's body pass it on. Each review found the mismatch in a new place (one
+    inside another; then through an `if` or a `cast`), each time a regression: `main` answers those, as one `COALESCE`
+    in another. So the rule is `main`'s again, and this waits for the lists' own piece, which says what carries a list.
+    Every question of the two reviews is recorded (`DefNested`, `DefThrough`, `DefSecond` and the lines beside them), so that piece
+    starts from them.
+  - `$src.name->defaultIfEmpty('Unknown')->toOne()` answers, in a line and over tables (a database's own error on
+    `main`): `toOne()` reads at most one value with its one default as that value (`CollectionLanes.oneOrItsDefault`,
+    beside the `if` it already reads so). With a default that is itself such a call, or read by another function of a
+    list (`size()`, `first()`, `at(0)`, `toOneMany()`), it is the database's error it was.
+  - `E->enumValues()->map(d|$d.name)->joinStrings($src.name)`, the separator a row's value: DuckDB's own error (its
+    `string_agg` takes a constant separator); H2 and SQLite answer. Refused by name on `main`.
+  - `at(k)` of a list that is NULL in the database answers no value where Pure raises: a list that a subquery collects
+    is NULL where it has no row (`$src.employees->filter(e|$e.firstName == 'X').lastName->at(0)` of a firm with no such
+    employee). `size()` counts such a list as a list of nothing and `at()` does not. Counting it so in `at()` grows two
+    families of the SQL size pins (`at`, and a sort over a Variant's list: 13 characters a call), measured 2027-01-01:
+    the user's word. The root is the collected list being NULL and not a list of nothing, which is the lists' own piece.
 
 **The tests.** The 5,713 copied stress services (a Pure mapping put in front of each) and the 5,100 random questions are not
 in the repository. They found most of this page, and are worth keeping as tests.
@@ -593,7 +635,261 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   whether one is there already is (`Questions.asClassQuery`): a question inside a question's function answers today.
   For the rest (a joined text in its order, an average, a first) the read is planned inside the question's own
   query, a second list joined to the first there, and not as a value of the row.
+  Two shapes beside it, found by the made objects' last review: one item of the row's list read inside a question's
+  function (`$t.orders->map(o|$t.orders->first().item)->size()`, and the same with `filter(…)->toOne()`) is one
+  value an item and is refused with the rest; and a list of the outermost row read two questions down
+  (`$t.orders->map(o|$o.maker.made->map(z|$t.orders.qty)->sum())->sum()`) stops with an internal error, as on
+  `main`. Neither answers on `main`.
 - **A checked fetch of a made object:** its rules, with the rules' own piece.
+
+### What is left of a JSON column's lists and their items (step 2d's third piece)
+
+Built: a list that a class under a held object's own adds; one item of a list of objects by its place (`at(k)`), a
+plain value of it and of what it holds, an item of a list that the item holds in turn. What is left:
+
+- **Past the end of a list, and a `match` that no arm takes.** Pure raises, and so does lite, where the value is
+  read. Legend-engine's SQL for a JSON column answers nothing there, and sixteen of its tests expect that (ten for an
+  item past the end, six for a match). Whether its `engine` edition keeps that answer is the user's to rule, with a
+  design: the edition is read where code is typed, and what is a JSON column is known where a mapping is resolved.
+- **An item of a list read of each object of another list** (`addresses->subType(@AWL).lines->at(0).lineno`, two of
+  legend-engine's tests): refused by name. To Pure the lines of every address are one list, and the item is one of
+  it; legend-engine's SQL takes one item an address. The fix is a holder that names a way of steps and a place in the
+  list they flatten to.
+- **A list that a picked item holds, read whole** (`addresses->at(0).lines.lineno`, `->size()`, `->first()`), a list
+  of plain values of an item, and `typeName()` of an item: refused by name. Whether a value of the item is there
+  (`isEmpty`, `isNotEmpty`, `size` of one value) answers.
+- **An item under an item is not lean.** `addresses->at(0)->subType(@AWL).lines->at(1).lineno` writes the outer
+  item's read once for each use of it (`at` reads its list twice, a list's values are read three times, and the
+  inner item nests them). One item writes a column's name and no more. The cure is a column of the frame for the
+  item, read once.
+- **`first()` of a held list** could be the same step as `at(0)` with nothing past the end; it is answered today by
+  the reader of a filtered list's first.
+- **In a line of a mapping written in Pure** over a JSON source, an item answers the same way
+  (`$src.staff->at(0).first`, `$src.staff->at(1).pets->at(0).name`), and raises past the end as Pure's `at` does.
+  What legend-engine's reader answers past the end is not asked of it yet.
+- **H2** writes no list of a JSON column yet: every question of this piece is its known limit (`lanes/h2.txt`).
+- **A class asked of an object that `toOne()` holds, where the answer would not begin by a read of the object:**
+  refused by name, as on `main`. `toOne()` raises where there is no object, and only a read of the object does, so
+  such an answer would be given for an object that is not there. Three questions have one: the object's own class or
+  one above it (`$src.inner->toOne()->instanceOf(s::Loc)`), a `match` whose first arm is that class (whatever the arm
+  reads: a row may never reach it), and `typeName()` of a class with none under it (asked of the object itself:
+  through a `map` it still answers, the next entry); the same at the end of a longer
+  way that `toOne()` holds a step of. Where the classes declare every step to the object of one (`customer:
+  Customer[1]`) they answer. A question that begins by asking the object's rows of a class (a class under its own,
+  `typeName()` of a class with one under it, a value read through a cast) answers over a JSON source, and raises where
+  there is no object. To answer the refused ones, `toOne()` needs a raise of its own. Recorded in
+  `use-cases/reviews-789` (models `Gone`, `GoneHeld`, `Deep`, `DeepHeld`, `Bare`, `BareHeld`, `Cond`). Found by the
+  review of the whole change, in two looks.
+- **`toOne()` of an object a record holds has no raise of its own: the next piece, to be looked at closely** (the
+  user, 2027-01-01: "Let's land this and add for the next session to look closely and carefully"). Pure's `toOne()`
+  raises where there is no object, in its own Java runtime. Legend-engine's SQL generator writes nothing for it
+  (`pureToSQLQuery.pure`: `toOne_T_MANY__T_1_` is `processNoOp`). Lite raises in SQL, and only where the object is
+  read over a JSON source (over a JSON column never: the next entry), so an answer that reads nothing of the object is
+  given for an object that is not there. Known wrong, recorded in `use-cases/reviews-789` (models `Mapped` and
+  `MappedHeld`). On `main` too: a constant through a `map` of such an object (`$src.inner->toOne()->map(k|'x')` gives
+  `x`), and a `map` before the `toOne()` (`$src.inner->map(i|$i.zip)->toOne()` gives null). New with the JSON column
+  pieces (#789), five questions that the user accepted as recorded wrong: the class's name through a `map`
+  (`$src.inner->toOne()->map(i|$i->typeName())` gives `Mid`, over a JSON source and over a JSON column), found by the
+  third look. **The guard in `CorrelatedSubselects` (the last line of `ofANavigation`, `asksItsRowsFirst`,
+  `declaredOne`) is temporary:** it refuses the class questions that would answer without a read of the object, it
+  takes a `map`'s variable as an object that is there, and it goes when `toOne()` raises by itself. To look at: what
+  Pure, legend-engine's in-memory run and its SQL each answer (ask the runner, on a JSON source and on a JSON column);
+  which edition keeps which answer (the user's to rule); where the raise belongs, so that it is there whether or not
+  the object is read (a new mechanism: a design page first); then the guard and these marks go.
+- **A value read through a cast after `toOne()` breaks inside** (`$src.inner->toOne()->cast(@s::SubMid).leaf.code`:
+  `IsolationWall`), where `main` refuses by name. Recorded (`use-cases/reviews-789`, `Cond/castThenPast`). Found by
+  the third look.
+- **`toOne()` of an object a JSON column holds does not raise where there is none,** on `main` too: a value read
+  through it is null (`customer.address->toOne().name`), and a `match` of only the object's own class gives its arm
+  (the type-checker folds a `match` that one arm always takes, and the `toOne()` goes with it). Pure raises. Both
+  are recorded as wrong in `use-cases/reviews-789` (`GoneHeld/value`, `GoneHeld/onlyOwnArm`,
+  `DeepHeld/heldThenValue`, `BareHeld/ownArmReadsIt`); what legend-engine's SQL answers there is not asked of it yet.
+
+### What is left of a join through a list (`explodeSemiStructured`, step 2d's fourth piece)
+
+Built (`docs/designs/2026-12-31-a-join-through-a-list.md`): a store's join whose condition explodes a list that a
+JSON column holds, taken by a class's line, a value's line, a chain and a filter, over tables and views. What is left:
+
+- **A class read through the join joins the far table twice**: once inside the pairing, once to its set by its key.
+  Lean would be a navigation that lands on the set's rows paired with another relation, which every reader of a
+  navigation in the resolver would have to learn.
+- **Refused, by name:** the join in an association's mapping, to a class of several routes, to a class read through
+  a view that renames its table's columns, between a table and itself; from a `~distinct` set, read as rows
+  through a `~distinct` set one of whose lines joins rows made through it, to a class from a
+  set that groups, and anywhere in a set whose rows are stacked with another's (a member of a union or an
+  inheritance of several sets, a set a property goes to by several routes); a condition that
+  explodes two lists side by side (legend-engine refuses that too); a table with no primary key where the hop needs
+  one; the function anywhere but a join's condition; a filter of the property that reads the row the property is
+  read from.
+- **The same fault with an ordinary join, on `main`** (found by the review of this piece; not fixed with it): a line
+  through a chain of two joins (`one: @BI > @IO`), or a value's line through a join that finds several rows
+  (`ids: @BI | I.O`), in a member of a union or in a `~distinct` set, makes an object of each row its first join
+  finds. Three blocks in each of two sets: `Block.all()->size()` answers 10 for 6; in a `~distinct` set, 5 for 3;
+  the property is never read. A stack joins every slot its arms keep, and a distinct set is distinct by its lines'
+  slots. A class's line through one join is right in both.
+- **A `~distinct` set and the joins of what is read through it, on `main`** (found by the second review of this
+  piece; not fixed with it). Lite puts the joins of a class the set goes to beneath the set's DISTINCT, and tells
+  the rows a line joins apart by all their columns. So two joined rows that differ in nothing are read once: `X` is
+  `~distinct` and goes to `Block` by one join; `Block` has `ids: @BI | I.O`; the table `I` has no key and holds the
+  row `(2, 1, 'o2')` twice: `X.all()->project([x|$x.id, x|$x.blocks.ids], ...)` answers x1 with o1 and o2, where
+  `$x.blocks.ids->size()` answers 3. A limit counts the joined rows for the same reason, with any join:
+  `X.all()->sortBy(x|$x.id)->take(1)->project([x|$x.id, x|$x.blocks.ids], ...)` answers one row where a plain `X`
+  answers x1's three.
+
+  **What legend-engine answers was run** (its runner, 2027-01-01; the questions and both sides' answers are
+  `model-to-model/step-2d/distinct-set-engine.pure` and `distinct-set-answers.txt`). `X` is `~distinct` with
+  `tag: @XC | C.COLOUR` and `blocks: @XB`; x1 has three blocks (a, a, b; 10, 10, 100) and its key finds two rows
+  of `C`:
+
+  | Read of the `~distinct` `X` | legend-engine, the two rows of `C` one colour | lite | legend-engine, two colours | lite |
+  |---|---|---|---|---|
+  | its objects (`$x.id`) | x1, x2 | x1, x1, x2 | x1, x1, x2 | the same |
+  | `$x.blocks.name`, rows of x1 | a, a, b | a, a, b twice | a, a, b twice | the same |
+  | `$x.tag`, rows of x1 | red, red | the same | red, green, red, green | red, green |
+  | the blocks' `q` summed by `id`, x1 | 240 | the same | 480 | 240 |
+  | `filter(x\|$x.blocks.q->exists(q\|$q > 50))` | x1 | x1, x1 | x1, x1 | the same |
+
+  A plain `X` answers x1 once, its three blocks and 120 on both. Legend-engine's generator gives a distinct set a
+  select of its own (`pureToSQLQuery.pure`, `collectAdditionalJoinColumnsForSource`,
+  `replaceJoinTableWithSelectQuery`): DISTINCT over its lines' values and the columns its joins start from. An
+  object is a row of that select; a class's line is joined above it, so its rows are never folded; a value's line
+  is read by joining again, so it multiplies with the objects, and a grouped sum multiplies with it (240 and 480
+  where the blocks sum to 120). Lite is distinct by the rows its lines join, keys and all: the two agree on the
+  set's objects where the joined rows differ in their values (the two colours), and lite makes an object too many
+  where two joined rows hold the same values (the one colour: x1 twice). The refusal above, of a class's line
+  through a join that explodes a list, is where lite would fold rows that legend-engine keeps. One piece of its
+  own, with a design: the set's DISTINCT over its lines' values, a class's lines joined above it. Whether
+  legend-engine's multiplied rows and sums are followed there is the user's to rule then.
+- **A count over a plain view with a to-many column, on `main`** (the third review's note; not fixed here):
+  `$x.g->size()` answers 1 where reading the values gives 3 rows, and `G.all()->size()` 3 for 5, the view's join
+  dropped from the count; with an ordinary join too, and a view over a join that explodes a list inherits it.
+- **A class behind another join and then this one** (`blocks[Block]: @Order_Product > @Block_Order`): refused, by
+  the resolver ("deep composite chains are not built here"): the step to the class reads the exploded hop, which
+  reads the hop before it. A value behind the same two joins answers.
+- **`parseJson` in a `Binding` line through a join** (`join::testJoinOnSemiStructuredPropertyWithQPFilter`): the
+  line is not read as a mapped property.
+- **A list declared `[1..*]` that is empty** raises in lite, as Pure does; legend-engine's SQL answers nothing
+  (`explode::testComplexProjectFlattenedAndExplodedPropertiesInProject`). One more of the family the user is to rule.
+- **H2** places no `UNNEST` in a `FROM` yet: every question of the piece is its known limit (`lanes/h2.txt`).
+
+**Found on the way, a raw error on `main` for a plain chain:** a fetched tree that reads a list of values mapped
+through two joins (`names: @A > @B | T.NAME`) fails with `UnfoldableRef: <a column>`, lite's own unworded error. A
+chain that begins with an exploded join fails the same way; it is not of this piece.
+
+**A class whose set is not the plain set over what an exploded join lands on is refused** (a `~filter` in its
+mapping, `~distinct`, `~groupBy`, a set that extends another, a set over another view of the table, an operation):
+legend-engine fails on each that its runner was asked. A set that leaves nothing out could share the hop as a plain
+one does; one that filters could take its own rows of the join, as a query's filter does. Neither is built: nothing
+of legend-engine's reads one. A class whose set is only in a mapping that includes the line's is refused too: the
+line is written in its own mapping, where the set it will go to cannot be checked; to answer it, the check would
+move to where the queried mapping is known.
+
+**Found on the way, a raise on `main` that a guard should stop, in a filter over two joins:** `&&` and `||` are
+left an AND or an OR where they are a test (the design of 2026-12-30: a database stops at the deciding side in a
+filter). DuckDB does stop there, but only while the sides stay in one filter: it moves a side that reads one
+joined relation below the join, and works it out for rows the guard refuses. So
+`filter(x|$x.customer.list->size() > 1 && $x.customer.list->at(1).name == 'L2')` over a JSON column raises ("get an
+element at offset 1") for a record with one item: the guard reads a counted join, the guarded side another
+(`WHERE coalesce(t9.agg, 0) > 1 AND CASE WHEN 1 >= len(...) THEN error(...)`); `$x.customer.list.name->at(1)`
+raises the same way on `main`. The likely fix is the design's own CASE for a filter's AND too, where a later side
+can raise and the select joins; it changes the signed design, so it goes to the user first.
+
+**Found on the way, `match` over many values on `main`:** an arm is taken by its type and by whether it can hold
+many, never by how many values there are, so `$x.list->match([e:Any[0]|'empty', b:Address[1]|'one',
+a:Any[*]|'many'])` answers `many` for a list of none or one, where Pure counts the values. An input of exactly one
+value is read right since the held-object pieces (`MatchChecker.admitsTheOne`), in any query: `5->match([b:
+Integer[2]|'two', a:Integer[1]|'one'])` answered `two` and answers `one`. An optional value is counted only where
+the `[1]` arm is written first (`optionalRuntimeDispatch`): with a `[0]` or a `[1..*]` arm first, `$x.opt->match([e:
+Address[0]|'empty', a:Address[1]|'one'])` answers `empty` on every row; an arm that needs two is passed over since
+the same pieces.
+
+**The held-object pieces' refusals that say too little** (found by a look before any pull request, 2026-12-31): a
+cast and then a list or a held object, and a chain of casts, are refused with the resolver's own words ("is not
+substitutable yet"); `match` after `toOne()` of a held object with those of an emptiness check; a cast of an
+ordinary embedded relational class is taken for a held record's and refused as a mapping fault; `typeName()` of a
+`[1]` object that is absent answers the declared class's name. None answers wrongly but the last, which joins the
+edition question on what a missing object answers.
+
+**Found on the way, a wrong answer on `main` for a plain join:** a to-many join read by a value's line
+(`account: @Block_Order | Blocks.ACCOUNT`) and by a class's line (`block: @Block_Order`) in one projection answers
+their product, where legend-engine reads both from one row of the join. An exploded join does not have it where its
+class is the one asked or is reached by an association (the two share the hop); behind another class's property it
+has it too (`$x.blocks.one.q` beside `$x.blocks.ids`: nine rows for three, as an ordinary chain of two joins gives
+on `main`). The cure for a plain join is the same sharing.
+
+**A list fetched over a `~distinct` view or set comes in no order that holds,** on `main` too: its items are the rows
+of a `DISTINCT`, which DuckDB gives in one order or another from one run to the next (`"g":[o2,o1]`, then
+`"g":[o1,o2]`, seen in one answer's two rows and on CI). Every database gives the same items. The suite's fetches
+over such a view leave the owner of several items out (`exploded-owners` VD and VDD `hf`, `reviews-789` ED `hf`),
+as its first fetch does for the order of a plain join; one question of `main`'s still records such an order
+(`reviews-789` OD `hf`, over ordinary joins) and is left as `main` has it. An order of its own for a fetched list is
+the lists' piece's question, not this one's.
+
+### What is left of subtypes (step 5)
+
+The step's own list is in the plan ("Step 5"). Found with its first piece:
+
+- **A `"@type"` that is no text** (`"@type": 5`, an object): legend-engine fails inside its reader, as it does for
+  `null`. Lite reads it as no `"@type"`, the declared class. The signed row (`json-record-type-null`) names `null`
+  alone: **waits for the user's word** to cover these, or they are to be refused. Found by the first piece's review.
+- **A source's keys, in a checked fetch of a record read as a subclass,** are written the record's own class's first
+  and the subclass's after (`{"zip":"2","street":"High St"}`), where legend-engine writes them by name
+  (`{"street":"High St","zip":"2"}`). The same object; a comparison of JSON does not see it.
+- **An object that a subclass holds, read in a mapping's line** (`$src->cast(@Sub).lead.name`, or a `match` arm's
+  `$s.lead.name`) fails, checked or not, as `property 'lead' of class 's::Sub' is not mapped in mapping …`: a JSON
+  record gives a subclass's values and not yet its objects. It is lite's gap and reads as a fault of the mapping: to
+  be read, or refused by name, with the piece that reads a subclass's objects and lists. Two of legend-engine's tests
+  (one is `simpleSerializeOfOneObjectWithSubTypeWithNestedAssosiationChecked`, which also reads the object through an
+  association).
+- **A checked fetch of a record read as a class and as one under it** shows every value read, where legend-engine
+  shows what was read as one of the two classes, the first by their names (register row
+  `checked-source-of-nested-classes`: **waits for the user's word**).
+- **Over tables a checked source shows the declared class's values,** as on `main`, and nothing of a subclass the
+  mapping read the row as. What legend-engine shows there has to be asked before anything is built: the third
+  review's run of it lacked the model chain connection such a mapping needs. What only a `match` arm or a cast
+  reads of a row is not asked for there either, as on `main`.
+- **A checked fetch of a JSON record read as two classes that one class is under both of** is refused by name: which
+  of the two nodes such a record shows is not asked of legend-engine yet. No test of legend-engine's has it. Over
+  tables the fetch answers as on `main`.
+- **Four of legend-engine's checked tests cannot be judged** (`rootLevel::sourceRoot::*_Checked`, `*_checked`): their
+  expected answer is not JSON (a comma or a quote missing in legend-engine's test). Lite answers their questions as
+  legend-engine's own runner does (`model-to-model/step-5/answers-checked.txt`).
+- **Legend-engine's test of a name alone**
+  (`alloy::simple::simpleSerializeOfOneObjectWithSubTypeNameOnlyTypeReference`) is refused: `multiple class matches`
+  for `_S_PersonB`. Its whole test model has two classes of that name under the record's class
+  (`shared::src::_S_PersonB`, `alloy::simple::objects::src::_S_PersonB`), and legend-engine's harness hands
+  legend-engine only the classes the mapping needs, where the name is one class's. Lite's corpus loads the whole
+  model. On a whole project the two answer alike (`model-to-model/step-5/answers.txt`, `bothsimple`). To pass it the
+  corpus would cut the model as that harness does.
+- **The class asked of an object held in a property, or of one handed to a function:**
+  `$src.lead->instanceOf(Sub)`, `f($src.lead)` whose body matches. Refused by name. A list kept by its class
+  (`$src.staff->filter(x|$x->instanceOf(Sub))`) and one such object handed to the subclass's set answer.
+- **A `match` over a list:** refused by name.
+- **`typeName()`** names the class an object is read as, of an object that a JSON record holds (a JSON column's, or a
+  record that a mapping written in Pure reads). Refused by name: of one item of a list taken by its place, of a row
+  of a table, and of a source object that tables with an inheritance map
+  (`object-space use of the instance variable … other than property access`). On a JSON column legend-engine's SQL
+  writes the record's `"@type"` as it stands: the pending row `json-column-type-name`, on which four of its tests ride.
+- **Where mappings follow each other,** a checked source shows what was read of a record's object as a class under
+  its own at every layer that hands the object on as it is (`raw: $src.owns`). Still refused by name there, checked
+  and not, as on `main`: the class asked of an object that an earlier mapping's line made (`^Sub(…)`), and a
+  to-one object that an earlier mapping took out of a document in a column. A checked fetch through a list taken out
+  of a column's document is refused whatever it reads (`a graph child whose objects its owner's own record holds`):
+  that one is the JSON column piece's.
+- **A property of one name in two classes under one class, with different classes behind it,** read of one object as
+  both: what is read below it is kept under the property's name alone (`ConstraintReads`), so the second read is
+  judged by the first's class. Nothing reaches it today, since an object that a subclass holds is not read; the
+  piece that reads those has to keep the two apart.
+- **The fold of a class's node for a made object is not yet seen in an answer** (the note of the subtypes piece's
+  second review): `SourceTrees.made` no longer stops on such a node, but every question that reaches it is refused
+  by name at a later step, so no recorded question shows the values it gives. The piece that makes those questions
+  answer records them.
+- **A refusal that names what lite wrote:** the class asked of a JSON column's object, in a line of a set written in
+  Pure that reaches the column's class across stores (`$src.rows->map(r|$r.doc->toOne()->cast(@s::Sub).sub)`), is
+  refused as `property 'stc_s__Sub___$member' of embedded 'doc' … is not mapped`. It answers nothing wrongly; the
+  refusal should name the shape (`reviews-780-chains`, XJC).
+- **H2:** a list of a record's objects kept by their class is the known limit of its JSON lists
+  (`lanes/h2.txt`).
 
 ## 5. Typed objects in place of JSON text
 
