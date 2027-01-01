@@ -258,16 +258,12 @@ final class PlanWriter {
     private void again(SqlSelect base, Plan.Value condition) {
         try {
             lowerer.predicate(condition.body, true, (var, name) -> {
-                boolean its = var != null && condition.through.contains(var);
-                if (name != null && (var == null || its)) {
+                if (name != null && (var == null || condition.through.contains(var))) {
                     for (SqlSelect.Projection p : base.projections()) {
                         if (name.equals(p.outputName())) {
                             return p.expr();
                         }
                     }
-                }
-                if (its) {
-                    throw Resolvers.UnfoldableRef.ofItsRow(name);
                 }
                 throw new Resolvers.UnfoldableRef(name == null ? "<whole variable>" : name);
             });
@@ -534,14 +530,18 @@ final class PlanWriter {
             if (var != null && (name == null || (!own && lowerer.letBound(var)))) {
                 return lowerer.readOutside(outside, var, name);
             }
+            if (!own) {
+                // another row's variable, which a query inside a total asks the rows around it for
+                throw new Resolvers.UnfoldableRef(name == null ? "<whole variable>" : name);
+            }
             int id = name == null ? -1 : group.row.find(name);
             for (int read : group.reads) {
                 if (read == id) {
-                    return inPlace && name != null ? again(name, at(id), false) : at(id);
+                    return inPlace && name != null ? again(name, at(id), var != null) : at(id);
                 }
             }
-            if (!own || lowerer.forAnother()) {
-                throw new Resolvers.UnfoldableRef(name == null ? "<whole variable>" : name);
+            if (lowerer.forAnother()) {
+                throw Resolvers.UnfoldableRef.ofItsRow(name);
             }
             throw new IllegalStateException("a plan's group read " + (var == null ? "" : "$" + var)
                     + (name == null ? "" : "." + name) + ", which its step does not say it reads");

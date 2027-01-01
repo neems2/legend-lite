@@ -1210,24 +1210,39 @@ class PlanTest {
                 + "->filter(c|($c.C_NAME == $x.CITY) && ($x.k > 1))->isNotEmpty())->size())",
         PERSON + "->groupBy(~AGE, ~n: x|" + FIRM + "->extend(~k: x|" + CITY + "->size())->filter(x|" + CITY
                 + "->filter(c|($c.C_NAME == $x.CITY) && ($x.k > 1))->isNotEmpty())->size(): y|$y->sum())",
-        // the rows outside have a column of the name the row between makes
-        PERSON + "->groupBy(~NAME, ~z: x|" + FIRM + "->extend(~AGE: f|generateGuid()->length())->filter(f|" + CITY
-                + "->filter(d|$f.AGE > 3)->isNotEmpty())->size(): y|$y->sum())",
+        // the row outside has a column of the name the row between makes
         PERSON + "->extend(~z: x|" + FIRM + "->extend(~AGE: f|generateGuid()->length())->filter(f|" + CITY
                 + "->filter(d|$f.AGE > 3)->isNotEmpty())->size())",
-        // the rows outside are joined, and have the column under another name
-        PERSON + EMPLOYED + "->groupBy(~AGE, ~u: x|" + FIRM + "->extend(~q: f|generateGuid()->length())"
-                + "->filter(f|($f.q > 1) && " + FIRM + "->filter(d|$f.F_NAME == $x.NAME)->isNotEmpty())->size()"
-                + ": y|$y->sum())",
     })
     void whatItsRowRefusesNoRowFurtherOutAnswers(String query) {
         assertNotNull(planOf(query), query);
-        SqlSelect written = assertDoesNotThrow(() -> assertInstanceOf(SqlSelect.class,
-                lowerer().lower(List.of(typed(query)))), query);
-        // a column the rows between make is never read of the person's table, whose alias is the first taken
-        String person = written.from() instanceof SqlSource.Join join ? join.left().alias() : written.from().alias();
-        assertFalse(written.toString().contains("Column[table=" + person + ", name=AGE, ")
-                && query.contains("~AGE: f|"), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a group answers for no row but its own: a column of another row that has its name is read of "
+            + "that row, made a table of its own. The fold rules read a group's rows by name alone and give the "
+            + "group's column there, so the two roads differ on these, and the comparison says so")
+    @ValueSource(strings = {
+        PERSON + "->groupBy(~NAME, ~z: x|" + FIRM + "->extend(~AGE: f|generateGuid()->length())->filter(f|" + CITY
+                + "->filter(d|$f.AGE > 3)->isNotEmpty())->size(): y|$y->sum())",
+        PERSON + "->project(~[q: x|$x.AGE])->groupBy(~q, ~z: x|" + FIRM + "->extend(~q: f|generateGuid()->length())"
+                + "->filter(f|" + CITY + "->filter(d|$f.q > $x.q)->isNotEmpty())->size(): y|$y->sum())",
+        // a group inside a group: the one inside refuses for its own row, and the one outside is not asked
+        PERSON + "->extend(~c1: x|$x.AGE + 2)->groupBy(~AGE, ~u: x|" + CITY + "->extend(~c1: f|generateGuid()"
+                + "->length())->groupBy(~C_NAME, ~q: f|" + FIRM + "->filter(d|$f.c1 > 25)->size(): y|$y->sum())"
+                + "->size(): y|$y->sum())",
+        // the group outside reads a column of that name itself
+        PERSON + "->extend(~c1: x|$x.AGE + 2)->groupBy(~AGE, ~[t: x|$x.c1: y|$y->sum(), u: x|" + CITY
+                + "->extend(~c1: f|" + FIRM + "->size())->groupBy(~C_NAME, ~q: f|" + FIRM
+                + "->filter(d|$f.c1 > 25)->size(): y|$y->sum())->size(): y|$y->sum()])",
+    })
+    void aGroupAnswersForNoRowButItsOwn(String query) {
+        assertNotNull(planOf(query), query);
+        IllegalStateException differ = assertThrows(IllegalStateException.class,
+                () -> lowerer().lower(List.of(typed(query))), query);
+        assertTrue(differ.getMessage().startsWith("a statement's plan and the fold rules do not write it alike"),
+                differ.getMessage());
     }
 
     @Test

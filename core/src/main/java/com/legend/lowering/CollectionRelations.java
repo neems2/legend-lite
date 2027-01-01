@@ -50,9 +50,11 @@ public final class CollectionRelations {
     static SqlSelect flatten(Lowerer lo, TypedCollectionRelation cr,
             List<ColumnResolver> outerScopes) {
         SqlExpr value = lo.scalar(cr.value(), (v, name) -> {
-            SqlExpr outer = lo.askOutside(outerScopes, v, name);
-            if (outer != null) {
-                return outer;
+            for (var outer : outerScopes) {
+                if (Resolvers.Resolution.attempt(() -> lo.correlated(() -> outer.resolve(v, name)))
+                        instanceof Resolvers.Resolution.Resolved o) {
+                    return o.expr();
+                }
             }
             throw new IllegalStateException("collection-relation value must"
                     + " be self-contained, referenced column: " + name);
