@@ -488,7 +488,7 @@ abstract class HistoryViews {
         }
         DataError empty = assertThrows(DataError.class, () -> p.refresh("t::Views"));
         assertTrue(HistoryLoads.said(String.valueOf(empty.getMessage())).contains("the snapshot of PAIRS is empty: say"
-                + " that it may be (--may-be-empty PAIRS)"), empty.getMessage());
+                + " that it may be (\"mayBeEmpty\": [\"PAIRS\"])"), empty.getMessage());
         assertEquals(List.of("ONE,1,false,0,0,0,0,t::Feed 0", "PAIRS,1,false,0,0,0,0,t::Feed 0"), p.refresh("t::Views",
                 "PAIRS", "ONE"));
         // ONE's key is in two of its function's rows: the refresh lands nothing, PAIRS's rows among them
@@ -527,7 +527,7 @@ abstract class HistoryViews {
         assertEquals(List.of(), goesOn(p, "t::Views"));
         String said = HistoryLoads.refused("a view that loses most of its rows", () -> p.refresh("t::Views"));
         assertTrue(said.contains("the snapshot of COPY would leave 1 of the 3 rows it has now, and its ingest keeps at least"
-                + " 50%: say that it may (--may-be-empty COPY)"), said);
+                + " 50%: say that it may (\"mayBeEmpty\": [\"COPY\"])"), said);
         assertEquals(kept, p.everything());
         assertEquals(List.of("BREACHES,2,false,1,1,0,0,t::Feed 2", "COPY,2,false,1,0,1,2,t::Feed 2",
                 "NEW,2,false,1,0,1,0,t::Feed 2"), p.refresh("t::Views", "COPY"));
@@ -733,7 +733,7 @@ abstract class HistoryViews {
     static List<String> followed(HistoryLoads.Project p, String ingest) throws Exception {
         List<String> said = new ArrayList<>();
         for (DeploymentCommand.Follower f : DeploymentCommand.next(p.ctx, "t::Deployed", new DeploymentCommand.Load(ingest,
-                Map.of(), Set.of(), null, null)).commands()) {
+                Map.of(), Map.of(), Set.of(), null, null)).commands()) {
             p.run(f.command()).forEach(line -> said.add(f.name() + ": " + line.replace("\"", "").replaceFirst("^,{8}", "")));
         }
         return said.stream().sorted().toList();
@@ -849,7 +849,7 @@ abstract class HistoryViews {
         List<String> said = new ArrayList<>();
         List<String> failed = new ArrayList<>();
         DeploymentCommand.Next next = DeploymentCommand.next(p.ctx, "t::Deployed", new DeploymentCommand.Load("t::Feed",
-                Map.of(), Set.of(), null, null));
+                Map.of(), Map.of(), Set.of(), null, null));
         boolean landed = CommandRun.goOn(next.commands().stream().map(f -> new CommandRun.Follower(f.name(), f.after(),
                 () -> p.refresh(f.command().ingest()).forEach(line -> said.add(f.name() + ": " + line)))).toList(),
                 (name, why) -> {

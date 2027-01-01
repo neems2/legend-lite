@@ -109,7 +109,7 @@ record IngestBarrier(String ingest, DeploymentCommand.AtItsBarrier atItsBarrier,
         }
         HistoryPlanner.asksNothingElse(condition, asks -> "the barrier of " + ingest + " " + asks.asks + ": it is asked of the"
                 + " batches alone, and answers the same whenever it is asked of the same ones. A day it waits for is one"
-                + " they say (--attributes)");
+                + " they say (attributes)");
         return condition;
     }
 

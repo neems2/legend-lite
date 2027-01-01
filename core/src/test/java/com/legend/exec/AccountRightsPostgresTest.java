@@ -249,7 +249,7 @@ class AccountRightsPostgresTest {
                         : "ID,N\na," + n + "\nb" + n + ",1\n");
                 DataRef ref = DataStores.reference(file, DataRef.Csv.DEFAULT);
                 run((ingest.equals("Both") ? "loads and refreshes t::" : "loads t::") + ingest, new DeploymentCommand.Load("t::"
-                        + ingest, Map.of(dataset, new DatasetFile.Handed(ref)), Set.of(), null, Set.of("Marks", "OfADay")
+                        + ingest, Map.of(dataset, List.of(new DatasetFile.Handed(ref))), Map.of(), Set.of(), null, Set.of("Marks", "OfADay")
                                 .contains(ingest) ? Json.parseObject("{\"businessDate\": \"2026-12-24\"}") : null), Map.of(ref
                                         .digest(), file));
             } catch (IOException e) {

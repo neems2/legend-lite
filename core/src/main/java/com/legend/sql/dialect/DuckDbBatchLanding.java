@@ -8,9 +8,11 @@ import com.legend.sql.RaiseKind;
 import com.legend.sql.SqlDdl;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /** DuckDB's {@link BatchLanding}: it reads the file itself. */
 class DuckDbBatchLanding extends LandingInSteps {
@@ -138,6 +140,11 @@ class DuckDbBatchLanding extends LandingInSteps {
     }
 
     @Override
+    public boolean readsByName() {
+        return true;
+    }
+
+    @Override
     String whitespace() {
         return "E' \\t\\n\\r'";
     }
@@ -179,6 +186,74 @@ class DuckDbBatchLanding extends LandingInSteps {
         };
     }
 
+    /** {@inheritDoc} Its reader of CSV passes by an empty line without a word, so that a file with one has rows whose lines are
+     *  not known. */
+    @Override
+    Told told(Delivered file) {
+        return file instanceof Delivered.Csv ? Told.EITHER : super.told(file);
+    }
+
+    /** {@code rows}, those of {@code file}, whose every row is one of a line or has none; each with its place among them where
+     *  that is told: numbered, they are read by one thread. */
+    private static String numbered(String rows, Delivered file) {
+        return isByRow(file) ? "(SELECT *, row_number() OVER () AS " + (file instanceof Delivered.Parquet ? ROW : LINE) + " FROM "
+                + rows + ")" : rows;
+    }
+
+    /** How many lines of a file laid out as {@code layout} end in {@code text}, its top: a line ends where a row does, whichever
+     *  character ends it, or at a line feed inside a value. */
+    private String lineEnds(String text, Layout layout) {
+        String returns = "replace(" + outsideQuotes(text, layout) + ", chr(13) || chr(10), '')";
+        return "length(" + text + ") - length(replace(" + text + ", chr(10), '')) + length(" + returns + ") - length(replace(" + returns
+                + ", chr(13), ''))";
+    }
+
+    private String outsideQuotes(String text, Layout layout) {
+        if (layout.quote() == null) {
+            return text;
+        }
+        String quote = "\\x" + String.format(java.util.Locale.ROOT, "%02x", (int) layout.quote());
+        String escape = layout.escape() == null || layout.escape().equals(layout.quote()) ? null
+                : "\\x" + String.format(java.util.Locale.ROOT, "%02x", (int) layout.escape());
+        return "regexp_replace(" + text + ", " + literal(escape == null ? quote + "[^" + quote + "]*" + quote
+                : quote + "(?:[^" + quote + escape + "]|" + escape + "[\\s\\S])*" + quote) + ", '', 'g')";
+    }
+
+    /** The variable of the session's that says how many lines a file has. */
+    private static final String LINES_THERE = "lite_lines";
+
+    /** The table its reader writes the rows of a file it cannot read to. A load with any is refused, and the table undone with
+     *  its transaction: it holds no other file's. */
+    private static final String NOT_READ = "lite_not_read";
+
+    /** The most bytes of a file that are held at once to count its lines. Of a larger one a row it cannot read is told in its
+     *  reader's words, and any other that is wrong by which row it is. */
+    private static final long MOST_BYTES_HELD = 1_000_000_000;
+
+    /** {@code text}, of control characters, as SQL says it. */
+    private static String characters(String text) {
+        return text.chars().mapToObj(c -> "chr(" + c + ")").collect(Collectors.joining(" || "));
+    }
+
+    private static int headerRows(Layout layout) {
+        return layout.named() ? 1 : layout.header();
+    }
+
+    /** {@code rows}, those of a CSV {@code file} whose cells are {@code cells}, texts, each with the line it begins on where
+     *  the file has as many lines as its rows take. */
+    private String numbered(String rows, Delivered.Csv file, List<String> names, List<String> cells) {
+        if (!isByRow(file)) {
+            return rows;
+        }
+        String breaks = cells.stream().map(c -> dialect.delimited(c)).map(c -> "coalesce(length(" + c + ") - length(replace(" + c
+                + ", chr(10), '')), 0)").collect(Collectors.joining(" + "));
+        long header = headerLines(file, names);
+        return "(SELECT *, CASE WHEN getvariable('" + LINES_THERE + "') = " + header + " + count(*) OVER () + sum(__breaks) OVER ()"
+                + " THEN CAST(" + header + " + row_number() OVER () + coalesce(sum(__breaks) OVER (ROWS BETWEEN UNBOUNDED"
+                + " PRECEDING AND 1 PRECEDING), 0) AS BIGINT) END AS " + LINE + ", " + file.layout().header()
+                + " + row_number() OVER () AS " + ROW + " FROM (SELECT *, " + breaks + " AS __breaks FROM " + rows + "))";
+    }
+
     /** What checks that a Parquet {@code file} has each of {@code staged}'s columns, by its name and by what it holds,
      *  and has it once, and then the query of those columns' rows, each value as its column holds it. Its reader gives
      *  the second of two columns of one name another name, and takes names that differ only in their case for one: so
@@ -192,24 +267,33 @@ class DuckDbBatchLanding extends LandingInSteps {
                 + " SELECT * FROM read_parquet(?))) SELECT CASE");
         for (SqlDdl.Column c : columns) {
             Held held = Held.of(c);
-            check.append(" WHEN NOT EXISTS (SELECT 1 FROM f WHERE name = ").append(literal(c.name()))
-                    .append(" AND regexp_full_match(type, ").append(literal(types(held))).append(")) THEN ")
-                    .append(raise(RaiseKind.FILE_NOT_AS_DECLARED, file.name(), c.name(), held.words));
+            boolean mayLack = lacks(file, c) == null;
+            check.append(mayLack ? " WHEN EXISTS (" : " WHEN NOT EXISTS (").append("SELECT 1 FROM f WHERE name = ").append(
+                    literal(c.name())).append(mayLack ? " AND NOT" : " AND").append(" regexp_full_match(type, ").append(
+                            literal(types(held))).append(")) THEN ").append(raise(RaiseKind.FILE_NOT_AS_DECLARED, file.name(), c.name(), held.words));
         }
         check.append(" ELSE NULL END");
         // the schema's elements come each before what it holds, with how many it holds: a column of the file itself is
         // one that nothing before it is still waiting for, so the count of those waited for is lower than it ever was
-        StringBuilder own = new StringBuilder("WITH s AS (SELECT name, column_id AS i, coalesce(num_children, 0) - 1 AS d FROM"
+        String itsOwn = "WITH s AS (SELECT name, column_id AS i, coalesce(num_children, 0) - 1 AS d FROM"
                 + " parquet_schema(?) WHERE column_id > 0), p AS (SELECT name, i, coalesce(sum(d) OVER (ORDER BY i ROWS BETWEEN"
-                + " UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS waited FROM s), f AS (SELECT name, count(*) AS n FROM (SELECT"
-                + " name, waited, min(waited) OVER (ORDER BY i ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS least FROM"
-                + " p) WHERE least IS NULL OR waited < least GROUP BY name) SELECT CASE");
+                + " UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS waited FROM s), f AS (SELECT name, count(*) AS n, min(i) AS i FROM (SELECT"
+                + " name, i, waited, min(waited) OVER (ORDER BY i ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS least FROM"
+                + " p) WHERE least IS NULL OR waited < least GROUP BY name) SELECT ";
+        StringBuilder own = new StringBuilder(itsOwn).append("CASE");
         for (SqlDdl.Column c : columns) {
             String named = "(SELECT n FROM f WHERE name = " + literal(c.name()) + ")";
             own.append(" WHEN ").append(named).append(" > 1 THEN ")
-                    .append(raise(RaiseKind.FILE_COLUMN_TWICE, file.name(), c.name()))
-                    .append(" WHEN ").append(named).append(" IS NULL THEN ")
-                    .append(raise(RaiseKind.FILE_NOT_AS_DECLARED, file.name(), c.name(), Held.of(c).words));
+                    .append(raise(RaiseKind.FILE_COLUMN_TWICE, file.name(), c.name()));
+            String lacks = lacks(file, c);
+            if (lacks != null) {
+                own.append(" WHEN ").append(named).append(" IS NULL THEN ").append(lacks);
+            } else {
+                // its reader has another name for it then, and would find none
+                own.append(" WHEN EXISTS (SELECT 1 FROM f AS its JOIN f AS other ON lower(other.name) = lower(its.name) AND other.i"
+                        + " < its.i WHERE its.name = ").append(literal(c.name())).append(") THEN ").append(raise(
+                                RaiseKind.FILE_NOT_AS_DECLARED, file.name(), c.name(), Held.of(c).words));
+            }
         }
         own.append(" ELSE NULL END");
         List<String> values = new ArrayList<>();
@@ -241,10 +325,34 @@ class DuckDbBatchLanding extends LandingInSteps {
                 value = either(name(c) + " IS NULL OR json_valid(CAST(" + name(c) + " AS VARCHAR))", value, c, file,
                         RaiseKind.FILE_DATE_WRITTEN_OTHERWISE, DOCUMENT);
             }
-            values.add(value + " AS " + name(c));
+            values.add((isByRow(file) ? must(c, text.equals(whole) ? name(c) : text, value, file) : value) + " AS " + name(c));
         }
-        return new ArrayList<>(List.of(check.toString(), own.toString(), "SELECT " + String.join(", ", values)
-                + " FROM read_parquet(?)"));
+        String unread = "INSERT INTO " + named(file.unread().table()) + " " + itsOwn + "name, " + file.unread().place()
+                + ", i FROM f WHERE name NOT IN (" + columns.stream().map(c -> literal(c.name())).collect(Collectors.joining(
+                        ", ")) + ")";
+        List<SqlDdl.Column> absent = columns.stream().filter(c -> lacks(file, c) == null).toList();
+        // a column that is not there reads as one that has no value, of a type that leaves the file's own as it is
+        String rows = numbered("read_parquet(?)", file);
+        // to its reader a name in another case is the same name: one of an absent column's is left out, as it is not read
+        String from = absent.isEmpty() ? rows : "(SELECT COLUMNS(lambda c: NOT (" + absent.stream().map(c -> "(lower(c) = lower("
+                + literal(c.name()) + ") AND c <> " + literal(c.name()) + ")").collect(Collectors.joining(" OR "))
+                + ")) FROM (SELECT *, NULL AS __any FROM " + rows + ") UNION ALL BY NAME SELECT "
+                + absent.stream().map(c -> "CAST(NULL AS " + narrowest(Held.of(c)) + ") AS " + name(c)).collect(
+                        Collectors.joining(", ")) + " WHERE false)";
+        return new ArrayList<>(List.of(own.toString(), check.toString(), unread, "SELECT " + String.join(", ", values)
+                + " FROM " + from));
+    }
+
+    /** The type that any of a kind takes in and stays what it is. */
+    private static String narrowest(Held held) {
+        return switch (held) {
+            case WHOLE, DECIMAL -> "TINYINT";
+            case FLOATING -> "FLOAT";
+            case TRUTH -> "BOOLEAN";
+            case DAY -> "DATE";
+            case TIME -> "TIMESTAMP";
+            case TEXT -> "VARCHAR";
+        };
     }
 
     /** The kinds its JSON functions find a number to be: a whole one that 64 bits hold, and any other. */
@@ -351,16 +459,38 @@ class DuckDbBatchLanding extends LandingInSteps {
             values.add(value + " AS " + name(c));
             shape.add(quoted(c.name()) + ":" + quoted(type));
         }
+        String row = isByRow(file) ? LINE + ", " : "";
         String paths = columns.stream().map(c -> literal("$." + quoted(c.name()))).collect(Collectors.joining(", "));
-        return new ArrayList<>(List.of("SELECT " + String.join(", ", values) + " FROM (SELECT __line, json_type(__line) AS"
+        String lines = " FROM read_csv(?, header = false" + options(LINES) + "'line': 'VARCHAR'})";
+        StringBuilder named = new StringBuilder("SELECT CASE WHEN count(*) = 0 THEN NULL");
+        for (int i = 0; i < columns.size(); i++) {
+            String lacks = lacks(file, columns.get(i));
+            if (lacks != null) {
+                named.append(" WHEN NOT bool_or(t[").append(i + 1).append("] IS NOT NULL) THEN ").append(lacks);
+            }
+        }
+        Deleted deleted = file.deleted();
+        named.append(" END FROM (SELECT json_type(line, [").append(paths).append("]) AS t").append(lines).append(
+                " WHERE json_valid(line) AND json_type(line) = 'OBJECT'").append(deleted == null ? "" : " AND coalesce(json_extract_string(line, " + literal(
+                        "$." + quoted(deleted.field())) + ") NOT IN (" + deleted.values().stream().map(this::literal).collect(
+                                Collectors.joining(", ")) + "), true)").append(")");
+        List<String> statements = new ArrayList<>(List.of(named.toString()));
+        if (deleted != null && deleted.unnamed() != null) {
+            statements.add("INSERT INTO " + named(deleted.unnamed().table()) + " SELECT " + literal(deleted.field()) + ", "
+                    + deleted.unnamed().place() + ", 0 FROM (SELECT json_type(line, " + literal("$." + quoted(deleted.field()))
+                    + ") AS t" + lines + " WHERE json_valid(line) AND json_type(line) = 'OBJECT') HAVING count(*) > 0 AND count(t)"
+                    + " = 0");
+        }
+        statements.add("SELECT " + String.join(", ", values) + " FROM (SELECT __line, " + row + "json_type(__line) AS"
                 + " __kind, json_type(__line, [" + paths + "]) AS __t, json_transform(__line, " + literal("{"
                         + String.join(",", shape) + "}") + ") AS __v, len(json_keys(__line)) <> list_unique(json_keys("
                 + "__line)) AS __twice"
                 + (whole.isEmpty() ? "" : ", json_extract_string(__line, [" + String.join(", ", whole) + "]) AS __w")
                 + (documents.isEmpty() ? "" : ", json_extract(" + tagged("__line") + ", [" + String.join(", ", documents)
                         + "]) AS __d")
-                + " FROM (SELECT CASE WHEN json_valid(line) THEN line END AS __line FROM read_csv(?, header = false"
-                + options(LINES) + "'line': 'VARCHAR'}) WHERE regexp_matches(line, '[^ \\t\\r\\n]')))"));
+                + " FROM (SELECT CASE WHEN json_valid(line) THEN line END AS __line" + (row.isEmpty() ? "" : ", " + LINE) + " FROM "
+                + numbered("read_csv(?, header = false" + options(LINES) + "'line': 'VARCHAR'})", file) + " WHERE regexp_matches(line, '[^ \\t\\r\\n]')))");
+        return statements;
     }
 
     /** {@code text} as JSON writes a text. */
@@ -384,36 +514,84 @@ class DuckDbBatchLanding extends LandingInSteps {
         List<SqlDdl.Column> columns = staged.columns();
         Layout layout = file.layout();
         String options = options(layout);
+        List<String> names = file.names(columns);
         List<String> statements = new ArrayList<>();
+        String all = String.join("", names);
+        String alone = all.replace("\r\n", "");
+        List<String> breaks = Stream.of("\r\n", "\r", "\n").filter(b -> (b.length() > 1 ? all : alone).contains(b)).toList();
+        if (layout.named() && !breaks.isEmpty()) {
+            String ends = "regexp_extract(" + outsideQuotes("decode(content)", layout) + ", '\\r\\n|\\r|\\n')";
+            statements.add("SELECT CASE WHEN " + ends + (breaks.size() > 1 ? " <> ''" : " NOT IN ('', " + characters(breaks.getFirst()) + ")")
+                    + " THEN " + raise(RaiseKind.FILE_HEADER_BREAKS_OTHERWISE, file.name()) + " ELSE NULL END FROM read_blob(?) WHERE size < "
+                    + MOST_BYTES_HELD);
+        }
+        if (isByRow(file)) {
+            // counted, so that every row is read
+            statements.add("SET VARIABLE " + LINES_THERE + " = (SELECT count(*) FROM read_csv(?, header = false, skip = "
+                    + headerRows(layout)
+                    + ", store_rejects = true, rejects_table = " + literal(NOT_READ) + ", rejects_scan = " + literal(NOT_READ + "_of")
+                    + options + IntStream.range(0, names.size()).mapToObj(i -> "'c" + i + "': 'VARCHAR'").collect(Collectors.joining(
+                            ", ")) + "}))");
+            statements.add("SELECT CASE WHEN " + LINE + " IS NULL THEN NULL ELSE " + raise(RaiseKind.FILE_ROW_WIDTH_DIFFERS, file.name())
+                    + " END FROM (SELECT 1 + " + lineEnds("before", layout) + " AS " + LINE + ", CAST(NULL AS BIGINT) AS " + ROW + " FROM (SELECT decode("
+                    // it says where the empty lines before a row begin, or the second character of the end of the line before it
+                    + "content[1:__at - 1 + length(regexp_extract(decode(content[__at:]), '^[\\r\\n]*'))]) AS before FROM (SELECT"
+                    + " content, (SELECT min(line_byte_position) FROM temp." + NOT_READ + " WHERE error_type IN ('MISSING COLUMNS',"
+                    + " 'TOO MANY COLUMNS')) AS __at FROM read_blob(?) WHERE size < " + MOST_BYTES_HELD + ")))");
+            // of its bytes: its reader of text reads no file whose lines end in two ways
+            statements.add("SET VARIABLE " + LINES_THERE + " = (SELECT " + lineEnds("t", layout) + " + CASE WHEN t = '' OR right(t, 1) IN"
+                    + " (chr(10), chr(13)) THEN 0 ELSE 1 END FROM (SELECT decode(content) AS t FROM read_blob(?) WHERE size < "
+                    + MOST_BYTES_HELD + "))");
+        }
+        // where the file is too large to be asked how its lines end, this reading of its header fails, and the one of its rows does not
         if (layout.named()) {
-            statements.add("SELECT CASE WHEN bool_and(" + IntStream.range(0, columns.size())
-                    .mapToObj(i -> "c" + i + " IS NOT DISTINCT FROM " + literal(columns.get(i).name()))
+            statements.add("SELECT CASE WHEN bool_and(" + IntStream.range(0, names.size())
+                    // its reader has nothing for an empty name
+                    .mapToObj(i -> "coalesce(c" + i + ", '') = " + literal(names.get(i)))
                     .collect(Collectors.joining(" AND ")) + ") THEN NULL ELSE "
-                    + raise(RaiseKind.FILE_HEADER_DIFFERS, file.name(), columns.stream().map(SqlDdl.Column::name)
-                            .collect(Collectors.joining(", ")))
-                    + " END FROM (SELECT * FROM read_csv(?, header = false" + options + IntStream.range(0, columns.size())
+                    + raise(RaiseKind.FILE_HEADER_DIFFERS, file.name(), String.join(", ", names))
+                    + " END FROM (SELECT * FROM read_csv(?, header = false" + options + IntStream.range(0, names.size())
                             .mapToObj(i -> "'c" + i + "': 'VARCHAR'").collect(Collectors.joining(", ")) + "}) LIMIT 1)");
         }
         List<String> values = new ArrayList<>();
-        List<String> types = new ArrayList<>();
+        List<String> types = new ArrayList<>(Collections.nCopies(names.size(), "VARCHAR"));
         for (SqlDdl.Column c : columns) {
+            int its = file.cell(c, columns);
+            if (its < 0) {
+                values.add(none(c));
+                continue;
+            }
             String cell = trimmed(c, name(c), file);
             String value = fromText(c, cell, file);
+            // its reader refuses what it cannot read as a type in words of its own, which tell neither the file nor the row: read
+            // by its rows, a file's cells are texts, and what each is refused for is lite's to say
             String type = "VARCHAR";
             if (value == null && wholeNumber(c)) {
                 // nineteen digits before the point hold every 64-bit number
-                type = "DECIMAL(38,19)";
-                value = either(name(c) + " IS NULL OR " + name(c) + " = trunc(" + name(c) + ")", "CAST(" + name(c)
-                        + " AS " + dialect.ddlType(c.type()) + ")", c, file, RaiseKind.FILE_NUMBER_NOT_WHOLE);
+                String number = name(c);
+                if (isByRow(file)) {
+                    number = "TRY_CAST(" + name(c) + " AS DECIMAL(38,19))";
+                } else {
+                    type = "DECIMAL(38,19)";
+                }
+                value = either(name(c) + " IS NULL OR " + number + " = trunc(" + number + ")" + (isByRow(file) ? " AND " + number
+                        + " BETWEEN " + (-most(c) - 1) + " AND " + most(c) : ""), "CAST(" + number + " AS " + dialect.ddlType(
+                                c.type()) + ")", c, file, RaiseKind.FILE_NUMBER_NOT_WHOLE);
+            } else if (value == null && isByRow(file) && !isText(c)) {
+                String as = name(c) + " AS " + dialect.ddlType(c.type()) + ")";
+                value = either(name(c) + " IS NULL OR TRY_CAST(" + as + " IS NOT NULL", "CAST(" + as, c, file,
+                        RaiseKind.FILE_DATE_WRITTEN_OTHERWISE, words(c));
             } else if (value == null) {
                 type = dialect.ddlType(c.type());
                 value = cell;
             }
-            values.add(value + " AS " + name(c));
-            types.add(literal(c.name()) + ": " + literal(type));
+            values.add((isByRow(file) ? must(c, cell, value, file) : value) + " AS " + name(c));
+            types.set(its, type);
         }
-        statements.add("SELECT " + String.join(", ", values) + " FROM read_csv(?, " + (layout.named() ? "header = true"
-                : "header = false, skip = " + layout.header()) + options + String.join(", ", types) + "})");
+        List<String> cells = file.cells(columns);
+        statements.add("SELECT " + String.join(", ", values) + " FROM " + numbered("read_csv(?, " + (layout.named() ? "header = true"
+                : "header = false, skip = " + layout.header()) + options + IntStream.range(0, cells.size()).mapToObj(i -> literal(cells.get(i)) + ": "
+                        + literal(types.get(i))).collect(Collectors.joining(", ")) + "})", file, names, cells));
         return statements;
     }
 
@@ -465,7 +643,12 @@ class DuckDbBatchLanding extends LandingInSteps {
     }
 
     @Override
-    String read(String text, List<Field> format) {
+    String cast(Delivered file) {
+        return isByRow(file) ? "TRY_CAST" : "CAST";
+    }
+
+    @Override
+    String read(String text, List<Field> format, Delivered file) {
         return "try_strptime(" + text + ", " + words(format) + ")";
     }
 

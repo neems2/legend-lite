@@ -149,19 +149,25 @@ export function commandButtons(p: Pick<PickerParts<unknown>, 'doc' | 'button' | 
 
   if (asks.loads.length > 0) {
     offer('Load a file…', () => {
-      let files: { readonly dataset: string; readonly input: HTMLInputElement }[] = [];
+      let files: { readonly dataset: string; readonly input: HTMLInputElement; readonly sent: HTMLInputElement }[] = [];
       let request: HTMLInputElement;
       form('Load a file', asks.loads.map((l) => l.ingest), (host, ingest) => {
         files = asks.loads.find((l) => l.ingest === ingest)!.datasets.map((dataset) => {
           const input = p.field(host, `File for ${dataset}`, 'file');
           input.required = true;
-          return { dataset, input };
+          input.multiple = true;
+          const sent = p.field(host, `Rows sent for ${dataset}`, 'number');
+          sent.placeholder = 'blank: not checked';
+          sent.min = '0';
+          return { dataset, input, sent };
         });
         request = p.field(host, 'Delivery id');
         request.placeholder = 'blank: made from the files';
       }, (ingest, f, typed) => {
         const id = request.value.trim();
-        void run({ load: { ingest, files: files.map(({ dataset, input }) => ({ dataset, file: input.files![0]! })), ...(id === '' ? {} : { request: id }) }, typed },
+        const rows = files.filter(({ sent }) => sent.value.trim() !== '').map(({ dataset, sent }) => [dataset, Number(sent.value)] as const);
+        const chosen = files.flatMap(({ dataset, input }) => [...input.files!].map((file) => ({ dataset, file })));
+        void run({ load: { ingest, files: chosen, ...(rows.length > 0 && { rows: Object.fromEntries(rows) }), ...(id === '' ? {} : { request: id }) }, typed },
           `Loading into ${ingest}…`, f);
       });
     });

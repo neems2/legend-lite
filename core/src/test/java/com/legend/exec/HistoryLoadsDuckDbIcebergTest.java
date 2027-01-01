@@ -305,10 +305,10 @@ class HistoryLoadsDuckDbIcebergTest extends HistoryLoads {
     @Test
     void aWholeNumberPastItsColumnsRangeIsRefused() throws Exception {
         Project p = new Project(database(), "t::One", "[ T( ID: BigInt, S: SmallInt, B: TinyInt ); ]");
-        for (String past : List.of("1,32768,1", "1,1,128")) {
+        Map.of("S", "1,32768,1", "B", "1,1,128").forEach((column, past) -> {
             String why = refused(past, () -> p.load(null, "T", "ID,S,B\n" + past + "\n"));
-            assertTrue(why.contains("128") || why.contains("32768"), why);
-        }
+            assertTrue(why.contains("line 2: its column " + column + " is not a whole number the column holds"), why);
+        });
         assertEquals(List.of("T,1,false,1,1,0,0"), p.load(null, "T", "ID,S,B\n1,32767,-128\n"));
         assertEquals(List.of("ID,S,B", "1,32767,-128"), p.query("|#I{t::One.T}#"));
     }

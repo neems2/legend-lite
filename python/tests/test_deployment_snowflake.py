@@ -2,6 +2,7 @@
 connector's: what is sent, in order, what comes back, and what is refused. On an account itself:
 test_deployment_snowflake_live.py."""
 
+import threading
 import unittest
 import zlib
 from decimal import Decimal
@@ -14,8 +15,11 @@ from test_deployment import DEPLOYMENT, TWO
 
 import legend_lite as ll
 from legend_lite import compiler
+from legend_lite._planned import SnowflakeRefused
 from legend_lite._type_facts import RAISE_SENTINEL, RAISE_TOKEN
 
+# as much of a Parquet file as says that it is a whole one
+WHOLE_PARQUET = b"PAR1" + bytes(4) + b"PAR1"
 LANDED = [("TRADE", 1, False, 2, 2, 0, 0)]
 
 
@@ -130,11 +134,37 @@ class OnSnowflake(test_deployment.OnAFile):
         self.assertTrue(all(part.startswith(top) for part in parts.values()))
         self.assertEqual("".join(parts[after][len(top) :] for after in sorted(parts)), "".join(rows))
 
+    def test_small_files_go_side_by_side_and_the_first_that_failed_is_told(self):
+        together = threading.Barrier(3, timeout=60)
+
+        class Meeting(Cursor):
+            def upload_stream(self, stream, to):
+                together.wait()
+                super().upload_stream(stream, to)
+
+        class Refusing(Cursor):
+            def upload_stream(self, stream, to):
+                if "a.csv" not in to:
+                    raise OSError(f"no room for {to}")
+
+        files = [self.delivered(name, TWO.replace("a,", f"{name[0]},")) for name in ("a.csv", "b.csv", "c.csv")]
+        on = StandIn(cursor=Meeting)
+        ll.load(self.model(), DEPLOYMENT, "feed::Trades", {"TRADE": files}, opens=lambda: on)
+        self.assertEqual(sorted(on.files), [f'@"__LANDED_1"/{i}/{n}.csv' for i, n in enumerate("abc", 1)])
+        with self.assertRaisesRegex(Exception, "^the file 'b.csv': no room for "):
+            ll.load(
+                self.model(),
+                DEPLOYMENT,
+                "feed::Trades",
+                {"TRADE": files},
+                opens=lambda: StandIn(cursor=Refusing),
+            )
+
     def test_a_parquet_file_is_sent_as_it_is(self):
-        on = StandIn([("MARK", 1, False, 2, 2, 0, 0)])
-        marks = {"MARK": self.delivered("marks.parquet", b"PAR1 and more")}
+        on = StandIn([("MARK", 1, False, 2, 2, 0, 0, None)])
+        marks = {"MARK": self.delivered("marks.parquet", WHOLE_PARQUET)}
         ll.load(self.model(), "feed::OfParquet", "feed::Marks", marks, opens=lambda: on)
-        self.assertEqual(on.files, {'@"__LANDED_1"/marks.parquet': b"PAR1 and more"})
+        self.assertEqual(on.files, {'@"__LANDED_1"/marks.parquet': WHOLE_PARQUET})
 
     def test_a_file_named_by_its_address_is_read_where_it_is(self):
         on = StandIn()
@@ -155,10 +185,13 @@ class OnSnowflake(test_deployment.OnAFile):
         raised = f"Numeric value '{RAISE_SENTINEL}{RAISE_TOKEN}{site}{RAISE_SENTINEL}' is not recognized"
         ours = StandIn(refuses=lambda sql: raised if sql.startswith("DECLARE") else None)
         with self.assertRaisesRegex(
-            RuntimeError, "^the file 'trades.csv': its header is not the columns the model declares"
-        ):
+            ll.LegendError, "^the file 'trades.csv': its header is not the columns the model declares"
+        ) as refused:
             self.load(ours, ("TRADE", "trades.csv", TWO))
-        theirs = StandIn(refuses=lambda sql: "Insufficient privileges" if "CREATE" in sql else None)
+        self.assertEqual((refused.exception.kind, refused.exception.raise_), ("data", "fileHeaderDiffers"))
+        self.assertIsInstance(refused.exception.__cause__, SnowflakeRefused)
+        around = "Uncaught exception of type 'STATEMENT_ERROR' on line 1 at position 9 : "
+        theirs = StandIn(refuses=lambda sql: f"{around * 2}Insufficient privileges" if "CREATE" in sql else None)
         with self.assertRaisesRegex(RuntimeError, "^Insufficient privileges$"):
             self.load(theirs, ("TRADE", "trades.csv", TWO))
         self.assertTrue(ours.closed and theirs.closed)

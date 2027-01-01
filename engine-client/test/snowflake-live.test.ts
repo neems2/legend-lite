@@ -236,7 +236,7 @@ describe("a page's commands on a Snowflake account", () => {
     assert.deepEqual(await there(), others, 'landed, it is gone, and no file that is called nearly as it is');
     assert.deepEqual((await load('ID,SAID\na,"say \\"hi\\""\nb,\n')).rows, [['NOTE', 1, true, 2, 2, 0, 0]]);
     assert.deepEqual(await there(), others, 'landed before, it is gone');
-    await assert.rejects(load('ID,SAID\nc,longer than twelve\n'), /too long .*\n {2}File 'lite\/notes \(1\)\.csv', line 2/);
+    await assert.rejects(load('ID,SAID\nc,longer than twelve\n'), /the file '@LANDING\/lite\/notes \(1\)\.csv', line 2: the text in its column SAID has more than 12 characters/);
     assert.deepEqual(await there(), others, 'refused, it is gone');
   });
 
@@ -256,7 +256,7 @@ describe("a page's commands on a Snowflake account", () => {
       [[name, createHash('sha256').update(text).digest('hex')]], 'the batch is known by the file that the person chose');
     assert.deepEqual(await there(), [left, theirs], 'landed, it is gone; what is not a day old stays');
     assert.deepEqual((await load('Lines', 'LINE', text)).rows, [['LINE', 1, true, 2, 2, 0, 0]]);
-    await assert.rejects(load('Lines', 'LINE', `ID,SAID,N\nc,${'x'.repeat(41)},1\n`), (e: Error) => /too long/.test(e.message) && e.message.includes(`/${OWN} the day_s (1) na_ve_.csv', line 2`));
+    await assert.rejects(load('Lines', 'LINE', `ID,SAID,N\nc,${'x'.repeat(41)},1\n`), (e: Error) => e.message === `the file '${name}', line 2: the text in its column SAID has more than 40 characters`);
     assert.deepEqual((await load('Things', 'THING', '{"ID": "a", "SAID": "é", "N": 9007199254740993}\n{"ID": "b"}\n', `${OWN}.json`)).rows, [['THING', 1, false, 2, 2, 0, 0]]);
     assert.deepEqual(await asked(`SELECT ID, SAID, N FROM ${OWN}.THING ORDER BY 1`), [['a', 'é', '9007199254740993'], ['b', null, null]]);
     // stopped while its load runs, which then takes nothing away: the load's plan, with a wait before its rows are read
@@ -289,7 +289,7 @@ describe("a page's commands on a Snowflake account", () => {
     planner).deploymentRun(MODEL, `${OWN}::OnSnowflake`, { load: { ingest: `${OWN}::Notes`, files: [{ dataset: 'NOTE', name, bytes: new TextEncoder().encode(body) }] } });
     const landed = (await load('kept.csv', text)).rows[0]!;
     assert.deepEqual([landed[0], landed[2], landed[3]], ['NOTE', false, 1]);
-    await assert.rejects(load('longer.csv', longer), /too long .*\n {2}File 'longer\.csv', line 2/);
+    await assert.rejects(load('longer.csv', longer), /the file '@KEPT\/longer\.csv', line 2: the text in its column SAID has more than 12 characters/);
     assert.deepEqual((await asked(`LIST '@${OWN}.KEPT'`)).map(([name]) => name), ['kept/kept.csv', 'kept/longer.csv']);
   });
 });

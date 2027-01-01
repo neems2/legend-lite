@@ -112,6 +112,9 @@ class TestsHoldSessionsCensusTest {
             // 2026-12-26 (docs/designs/2026-12-26-query-from-anywhere.md, step 6): what Snowflake's driver is given to sign a
             // person in with, heard by a stand-in for that driver
             "core/src/test/java/com/legend/server/SnowflakeTokenTest.java",
+            // 2026-12-30 (docs/designs/2026-12-29-getting-data-in.md; the review of PR #770): a file's upload by
+            // Snowflake's own driver, ended where its run stops, on a stand-in for that driver
+            "core/src/test/java/com/legend/exec/SnowflakeUploadTest.java",
             "core/src/test/java/com/legend/sql/dialect/CatalogGridTest.java",
             "core/src/test/java/com/legend/sql/dialect/H2SettingsReadBackTest.java");
 

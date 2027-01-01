@@ -27,6 +27,9 @@ import java.io.InputStream;
  * stops reading at a line that is only {@code \.}: that line. For one that is told a quote of a file that has none:
  * that character. And for one that makes every line's end a line feed: a carriage return inside a value in quotes,
  * which it lands as a line feed, and one that no line feed follows, which it takes for a line's end.
+ *
+ * <p>The reader that stops at such a line refuses a row of another width itself, and counts its line otherwise than an editor
+ * does where a value has a line's end of another kind: such a row of a file with a header is refused here, by its line.
  */
 public final class CsvAsWritten extends FilterInputStream {
 
@@ -74,6 +77,13 @@ public final class CsvAsWritten extends FilterInputStream {
     private int mark;
     /** Whether this byte is of the first value after a byte-order mark, in a line left out, and that value in quotes. */
     private boolean marked;
+    /** Of a reader that stops: how many values the header has, once it is read. */
+    private int width;
+    /** How many of this row's values have ended, and the line it begins on, or 0 before its first byte. */
+    private int values;
+    private long began;
+    /** Whether the byte before this one was a carriage return that ended a row: a line feed after it is of the same end. */
+    private boolean ended;
 
     private CsvAsWritten(String name, DataRef.Csv csv, InputStream bytes, boolean strict, boolean stops,
             boolean lineFeeds, int noQuote) {
@@ -93,15 +103,18 @@ public final class CsvAsWritten extends FilterInputStream {
 
     /** {@code bytes}, those of the file {@code name} in {@code format}, refused where {@code database}'s own reader takes a
      *  line, without an error, for another than it is: as they are where it reads every line as the other databases do, and
-     *  of a file that is no CSV. */
+     *  of a JSON file; and those of a Parquet file refused where they are not a whole one. */
     public static InputStream readBy(DatabaseType database, String name, DataRef.Format format, InputStream bytes) {
-        if (!(format instanceof DataRef.Csv csv)) {
-            return bytes;
-        }
-        return switch (database.csvReader) {
-            case ENDS_AT_A_DOT -> strict(name, csv, noQuote(csv.delimiter()), bytes);
-            case LINE_FEEDS -> lineFeeds(name, csv, bytes);
-            case AS_THE_REST -> escapes(name, csv, bytes);
+        return switch (format) {
+            case DataRef.Csv csv -> switch (database.csvReader) {
+                case ENDS_AT_A_DOT -> strict(name, csv, noQuote(csv.delimiter()), bytes);
+                case LINE_FEEDS -> lineFeeds(name, csv, bytes);
+                case AS_THE_REST -> escapes(name, csv, bytes);
+            };
+            case DataRef.Json json -> bytes;
+            case DataRef.DetectedCsv detected -> bytes;
+            case DataRef.Statements statements -> bytes;
+            case DataRef.Parquet parquet -> new WholeParquet(name, bytes);
         };
     }
 
@@ -143,6 +156,9 @@ public final class CsvAsWritten extends FilterInputStream {
         if (read < 0 && lineFeeds && returned && top == 0) {
             returned = false;
             throw alone();
+        }
+        if (read < 0 && began > 0 && in != In.QUOTES && in != In.ESCAPED) {
+            ends();
         }
         int to = from + read;
         int i = from;
@@ -269,7 +285,36 @@ public final class CsvAsWritten extends FilterInputStream {
                 + " database's reader takes for a quote, in a file whose format names none");
     }
 
+    /** A byte of a row, to a reader that stops: whether the row has as many values as the header, where the byte ends it.
+     *  {@code inside}: whether it is inside quotes; {@code its}: its line. */
+    private void counted(byte b, boolean inside, long its) {
+        if (began == 0) {
+            values = 0;
+            began = its;
+        }
+        if (inside) {
+            return;
+        }
+        if (b == '\n' || b == '\r') {
+            ends();
+        } else if (b == delimiter) {
+            values++;
+        }
+    }
+
+    private void ends() {
+        int its = values + 1;
+        if (width == 0) {
+            width = its;
+        } else if (its != width) {
+            throw new DataError("the file '" + name + "', line " + began + ": it has more values than the header, or fewer");
+        }
+        began = 0;
+    }
+
     private void pass(byte b) {
+        In was = in;
+        long its = line;
         if (lineFeeds) {
             if (returned && b != '\n') {
                 throw alone();
@@ -309,8 +354,18 @@ public final class CsvAsWritten extends FilterInputStream {
             in = b == delimiter ? In.START : In.BARE;
             end = end == 0 && b == '\\' ? 1 : end == 1 && b == '.' ? 2 : -1;
         }
-        if (b == '\n') {
+        boolean inside = was == In.QUOTES || was == In.ESCAPED;
+        boolean fed = ended && b == '\n';
+        ended = b == '\r' && !inside && !lineFeeds;
+        if (fed) {
+            return;
+        }
+        // a line ends where a row does, whichever character ends it, or at a line feed inside a value
+        if (b == '\n' || ended) {
             line++;
+        }
+        if (stops && headed) {
+            counted(b, inside, its);
         }
     }
 

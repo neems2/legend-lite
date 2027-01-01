@@ -165,7 +165,7 @@ class RefreshCommandTest {
                 + "read\r\nSEEN,1,false,1,1,0,0,desk::Trades 1\r\n", ""), refresh(Map.of(), held));
         List<String> none = args("desk::OnFile", "desk::Views");
         none.add("--ignore-barrier");
-        refused(RefreshCommand.REFUSED, "was told to ignore its barrier (--ignore-barrier), and it has none", Map.of(), none);
+        refused(RefreshCommand.REFUSED, "was told to ignore its barrier, and it has none", Map.of(), none);
     }
 
     @Test

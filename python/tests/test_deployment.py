@@ -125,13 +125,16 @@ class TheSharedCases(OnAFile):
                 ignore_barrier=asked.get("barrier") == "ignore",
             )
         else:
-            files = {
-                f["dataset"]: self.delivered(f["name"], f.get("text") or base64.b64decode(f["base64"]))
-                for f in asked["files"]
-            }
+            files = {}
+            for f in asked["files"]:
+                path = self.delivered(f["name"], f["text"] if "text" in f else base64.b64decode(f["base64"]))
+                files.setdefault(f["dataset"], []).append(path)
             handed = {f["dataset"]: f["handed"] for f in asked["files"] if "handed" in f}
             more = {"request": asked.get("request"), "may_be_empty": asked.get("mayBeEmpty", [])}
-            more["attributes"] = asked.get("attributes")
+            more |= {"attributes": asked.get("attributes"), "rows": asked.get("rows")}
+            more |= {"may_be_missing": asked.get("mayBeMissing", [])}
+            # a dataset's one file is given as itself
+            files = {dataset: its if len(its) > 1 else its[0] for dataset, its in files.items()}
             rows = (
                 self.handed(model, deployment, asked, files, handed)
                 if handed
@@ -384,6 +387,21 @@ class AClash(OnAFile):
                 self.assertEqual(len(tries), 0 if joins else run["tries"])
                 after = self.held("SELECT id FROM trade ORDER BY id")
                 self.assertEqual(after, sorted([*before, *([[f"n{n}"]] if run["lands"] else [])]))
+
+    def test_files_of_one_name_are_told_by_as_much_of_their_paths_as_it_takes(self):
+        from legend_lite.deployment import _names
+
+        for paths, names in (
+            (
+                ["/home/me/emea/trades.csv", "/home/me/amer/trades.csv", "/home/me/prices.csv"],
+                ["emea/trades.csv", "amer/trades.csv", "prices.csv"],
+            ),
+            (["1/emea/t.csv", "2/emea/t.csv", "t.csv"], ["1/emea/t.csv", "2/emea/t.csv", "t.csv"]),
+            (["../t.csv", "t.csv"], ["t.csv", "t.csv"]),
+            (["t.csv", "t.csv"], ["t.csv", "t.csv"]),
+        ):
+            told = _names([Path(p) for p in paths])
+            self.assertEqual([told[Path(p)] for p in paths], names)
 
 
 if __name__ == "__main__":

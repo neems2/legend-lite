@@ -87,7 +87,12 @@ final class TableUses extends SqlRewriter {
         of(batch.number());
         batch.asked().forEach(this::of);
         batch.landed().forEach(this::of);
+        batch.recorded().forEach(this::of);
         of(batch.answer());
+    }
+
+    private void of(LandingInOneText.Lane lane) {
+        lane.acts().forEach(this::of);
     }
 
     private void of(LandingInOneText.Act act) {
@@ -105,6 +110,7 @@ final class TableUses extends SqlRewriter {
             case LandingInOneText.Act.Found f -> { }
             case LandingInOneText.Act.Header h -> { }
             case LandingInOneText.Act.Staged s -> { }
+            case LandingInOneText.Act.Together t -> { }
             case LandingInOneText.Act.There t -> { }
             case LandingInOneText.Act.Own o -> { }
             case LandingInOneText.Act.Waiting w -> { }
