@@ -14,6 +14,9 @@ their totals are wrong. `work/plain-class.md` has what was approved, `work/plain
 
 Newest first. One line each: the day, what you saw, and how to see it again.
 
+- 1 January (step 3's review, a should-fix, from the reviewer's search; there before step 3). A flatten's value that reads a column of the row around
+  it turns every miss into "collection-relation value must be self-contained", also where the row has the column and its select cannot write it in
+  place (a group's, a window's): the same catch that step 3's review had mended for a deployed function. See it: `CollectionRelations.flatten`.
 - 1 January (step 2's review, its must-fix; left for later on the owner's word, "Okay let's try it and see"). On a feed whose rows carry dates (a
   Snapshot of days, a Delta cleaned by version, a TemporalSnapshot), an unchanged file sent again with no id beside a corrected one is refused, in words
   that say its rows changed. Nothing wrong lands, and the delivery lands with an id of its own. See it: the tests in the reverted commit 4559aaa297
