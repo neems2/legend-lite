@@ -236,8 +236,8 @@ export class LiveDuckDb {
 
   /**
    * ONE EMIT: each stream bounded (trimmed back to its `keep` once it has grown past it by a tenth), then each reader's
-   * stale followed results run again, and the reader told when one changed. One at a time: an emit asked for while one
-   * runs is that one.
+   * stale followed results run again, and the reader told when one changed. One that cannot be read fails the emit, with
+   * why, once every reader has had its turn. One at a time: an emit asked for while one runs is that one.
    */
   emit(): Promise<void> {
     if (this.#closed) return Promise.resolve();
@@ -247,8 +247,10 @@ export class LiveDuckDb {
       await this.#write(() => this.#bound());
       const since = this.#firstChange ?? started;
       this.#firstChange = null;
-      for (const reader of [...this.#readers]) await reader.refresh(since, this.counts);
+      const failed: unknown[] = [];
+      for (const reader of [...this.#readers]) await reader.refresh(since, this.counts).catch((e: unknown) => { failed.push(e); });
       this.counts.lastEmitMs = performance.now() - started;
+      if (failed.length > 0) throw failed[0];
     })().finally(() => { this.#emitting = null; });
     return this.#emitting;
   }
@@ -501,8 +503,8 @@ export class DuckDbLiveReader implements LiveReader {
 
   /**
    * THE EMIT, for this reader: its followed results that are stale run again in one transaction (one snapshot), each
-   * kept; the reader told, with `since`, when any came back different. One that fails is let go (the grid's next run
-   * runs it), and said.
+   * kept; the reader told, with `since`, when any came back different. One that cannot be read ends it, and is thrown:
+   * the database refuses the rest of that snapshot, so what is left stays stale, and runs again at the next emit.
    */
   async refresh(since: number, counts: LiveCounts): Promise<void> {
     const floor = this.#floor;
@@ -512,7 +514,6 @@ export class DuckDbLiveReader implements LiveReader {
     // each one's versions read before the snapshot is: a write after them is seen again at the next emit
     const versions = stale.map((k) => this.#live.versions(k.tables));
     let changed = false;
-    const failed: string[] = [];
     // an emit's reruns are a run of their own (C5-T: on Node every statement is a run's), in one snapshot
     await inRun('a live emit', async () => {
       for (const sql of this.#snapshot.begin) await this.#conn.run(sql, 0);
@@ -520,14 +521,7 @@ export class DuckDbLiveReader implements LiveReader {
         for (const [i, kept] of stale.entries()) {
           // its grid gone meanwhile (`close`): no one is left to tell
           if (this.#closed) return;
-          let result: ResultTable;
-          try {
-            result = await this.#conn.execute(kept.plan, kept.epoch);
-          } catch (e) {
-            this.#kept.delete(kept.plan.sql);
-            failed.push(e instanceof Error ? e.message : String(e));
-            continue;
-          }
+          const result = await this.#conn.execute(kept.plan, kept.epoch);
           const next = digest(result);
           counts.reruns++;
           if (next === kept.digest) counts.unchanged++;
@@ -540,12 +534,14 @@ export class DuckDbLiveReader implements LiveReader {
         // a connection that closes ends its snapshot with it
         if (!this.#closed) for (const sql of this.#snapshot.commit) await this.#conn.run(sql, 0);
       }
+    }).finally(() => {
+      if (!changed || this.#closed) return;
+      counts.told++;
+      for (const listener of [...this.#listeners]) listener({ since, ended: null });
+    }).catch((e: unknown) => {
+      // its grid gone meanwhile: nothing failed
+      if (!this.#closed) throw e;
     });
-    if (this.#closed) return;
-    for (const why of failed) for (const listener of [...this.#listeners]) listener({ since, ended: null, failed: why });
-    if (!changed) return;
-    counts.told++;
-    for (const listener of [...this.#listeners]) listener({ since, ended: null });
   }
 
   async close(): Promise<void> {

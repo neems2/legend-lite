@@ -210,10 +210,6 @@ async function main(): Promise<void> {
     let failures = 0;
     for (const r of readers) {
       r.reader.onLive((e) => {
-        if (e.failed !== undefined) {
-          failures++;
-          return;
-        }
         if (measuring) tick.push(performance.now() - e.since);
         // the grid's run at its tick: its queries again, a new epoch, then its view followed
         void (async () => {
@@ -254,7 +250,7 @@ async function main(): Promise<void> {
             const e = performance.now();
             if (measuring) flush.push(e - t);
             return live.emit().then(() => { if (measuring) emit.push(performance.now() - e); });
-          }).finally(() => { flushing = false; });
+          }).catch(() => { failures++; }).finally(() => { flushing = false; });
         }, 250),
       ] : [
         setInterval(() => {
@@ -267,7 +263,8 @@ async function main(): Promise<void> {
           if (emitting) return;
           emitting = true;
           const t = performance.now();
-          void live.emit().then(() => { if (measuring) emit.push(performance.now() - t); }).finally(() => { emitting = false; });
+          void live.emit().then(() => { if (measuring) emit.push(performance.now() - t); }).catch(() => { failures++; })
+            .finally(() => { emitting = false; });
         }, 250),
       ]),
       setInterval(() => {

@@ -8,7 +8,7 @@ export interface RunningDesk {
   /** Whether any grid on the page follows it. */
   readonly live: { readonly followed: boolean };
   readonly counts: {
-    /** How many runs ended, the screens told. */
+    /** How many runs ended, every grid on the screen read again. */
     readonly ended: number;
     /** Why the last did not; null since one that did. */
     readonly lastFailure: string | null;
@@ -19,7 +19,8 @@ export interface RunningDesk {
  *  longest a run takes on a slow machine. A run that fails is tried again meanwhile, and one that gets no answer never ends. */
 const STOPPED = 20;
 
-/** Says that `what` has stopped, above the app, for as long as it has. */
+/** Says that `what` has stopped, above the app, for as long as it has: the whole of it, or a grid that cannot be read
+ *  while the others go on. */
 export function sayWhenStopped(what: string, desk: RunningDesk): void {
   const box = document.createElement('p');
   box.className = 'warn';
@@ -43,9 +44,9 @@ export function sayWhenStopped(what: string, desk: RunningDesk): void {
     }
     if (box.isConnected) return;
     const said = document.createElement('strong');
-    said.textContent = `${what} has stopped.`;
+    said.textContent = `${what} has stopped on at least part of this page.`;
     const why = desk.counts.lastFailure?.split('\n', 1)[0];
-    box.replaceChildren(said, ` The figures below are from ${at.toLocaleTimeString(UI_LOCALE)}. If it does not start again by itself, reload the page.`
+    box.replaceChildren(said, ` The last full update was at ${at.toLocaleTimeString(UI_LOCALE)}. If this message stays, reload the page.`
       + (why ? ` What went wrong: ${why}` : ''));
     document.body.prepend(box);
   }, 1000);

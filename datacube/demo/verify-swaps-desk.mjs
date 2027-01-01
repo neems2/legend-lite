@@ -71,7 +71,7 @@ try {
     const said = await warning.textContent();
     const [box, app] = await page.evaluate(() => ['.warn', '#app'].map((at) => document.querySelector(`body > ${at}`).getBoundingClientRect().toJSON()));
     const whole = box.top >= 0 && box.right <= phone.width && box.bottom <= app.top && Math.round(app.bottom) === phone.height;
-    if (said.startsWith(`${what} has stopped.`) && said.includes('refused by the harness') === refused && whole) ok(`stopped, and said so: ${said}`);
+    if (said.startsWith(`${what} has stopped on at least part of this page.`) && said.includes('refused by the harness') === refused && whole) ok(`stopped, and said so: ${said}`);
     else fail(`stopped, and the page says ${JSON.stringify({ said, box, app })}`);
     await page.setViewportSize(screen);
     if (refused) return;

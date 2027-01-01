@@ -280,6 +280,25 @@ describe('the live DuckDB', () => {
     await live.close();
   });
 
+  it('a result that cannot be read fails the emit, saying why, the other readers told; still followed, it runs again at the next', async () => {
+    live = await opened();
+    // a database out of sorts for a while, whatever is written in it
+    await look('CREATE OR REPLACE TABLE ILL (N INTEGER)');
+    const asked = plan("SELECT CASE WHEN (SELECT count(*) FROM ILL) > 0 THEN error('out of memory') ELSE count(*) END AS n FROM PRINTS", ['n', 'Integer']);
+    const readers = [await following(live, COUNT, asked), await following(live, asked, COUNT), await following(live, COUNT)];
+    const told = (): number[] => readers.map((r) => r.told.length);
+    await look('INSERT INTO ILL VALUES (1)');
+    await live.write('PRINTS', ...prints(0, 3));
+    await assert.rejects(live.emit(), /out of memory/);
+    assert.deepEqual(told(), [1, 0, 1], 'told of what was read before the failure, and the readers after it told of theirs');
+    assert.deepEqual(readers.map((r) => r.reader.following), [2, 2, 1], 'nothing let go');
+    await look('DELETE FROM ILL');
+    await live.emit();
+    assert.deepEqual(told(), [2, 1, 1], 'well again, each told of the rest, with nothing more written');
+    for (const { reader } of readers) assert.equal(value(await reader.execute(COUNT, 2)), 3);
+    await live.close();
+  });
+
   it('a keyed table holds the latest row a key: a batch\'s last row of a key wins, a later batch replaces it', async () => {
     live = await opened();
     const quotes = (rows: [number, number, number][]): [number, LiveRows] => [rows.length, {
