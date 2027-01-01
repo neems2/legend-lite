@@ -5019,7 +5019,8 @@ public final class Lowerer {
         enclosing.push(enclosingOf(columns));
         SqlSelect proj;
         try {
-            proj = relation(ValueCollections.valueColumnProject(
+            TypedSpec said = said(m2);
+            proj = relation(said != null ? said : ValueCollections.valueColumnProject(
                     m2.source(), ml2, m2.info().type(), colMult2));
         } finally {
             enclosing.pop();
