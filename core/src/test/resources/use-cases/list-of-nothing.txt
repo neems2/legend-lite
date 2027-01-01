@@ -43,14 +43,14 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
 [{"k":1,"p":3}]
-[{"k":2,"p":null}]
+[{"k":2,"p":0}]
 [{"k":3,"p":30}]
 [{"k":4,"p":5}]
 @@q SumT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
 @@a
 [1, 3]
-[2, null]
+[2, 0]
 [3, 30]
 [4, 5]
 @@seed SumPlusT
@@ -97,14 +97,14 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
 [{"k":1,"p":4}]
-[{"k":2,"p":null}]
+[{"k":2,"p":1}]
 [{"k":3,"p":31}]
 [{"k":4,"p":6}]
 @@q SumPlusT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
 @@a
 [1, 4]
-[2, null]
+[2, 1]
 [3, 31]
 [4, 6]
 @@seed PlusT
@@ -151,14 +151,14 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
 [{"k":1,"p":3}]
-[{"k":2,"p":null}]
+[{"k":2,"p":0}]
 [{"k":3,"p":30}]
 [{"k":4,"p":5}]
 @@q PlusT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
 @@a
 [1, 3]
-[2, null]
+[2, 0]
 [3, 30]
 [4, 5]
 @@seed TimesT
@@ -205,7 +205,7 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
 [{"k":1,"p":2}]
-[{"k":2,"p":null}]
+[{"k":2,"p":1}]
 [{"k":3,"p":30}]
 [{"k":4,"p":5}]
 @@on h2
@@ -214,7 +214,7 @@ ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
 @@a
 [1, 2]
-[2, null]
+[2, 1]
 [3, 30]
 [4, 5]
 @@on h2
@@ -270,7 +270,7 @@ ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
 @@a
 [1, pen,ink]
-[2, null]
+[2, ]
 [3, cup]
 [4, box]
 @@seed JoinPreT
@@ -378,7 +378,7 @@ ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
 @@a
 [1, 7]
-[2, null]
+[2, 0]
 [3, 3]
 [4, 3]
 @@seed MaxT
@@ -594,7 +594,7 @@ ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
 @@a
 [1, false]
-[2, null]
+[2, true]
 [3, true]
 [4, true]
 @@seed OrT
@@ -648,7 +648,7 @@ ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
 @@a
 [1, true]
-[2, null]
+[2, false]
 [3, true]
 [4, true]
 @@model SumJ
@@ -1139,21 +1139,21 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 ask::S.all()->project([s|$s.id, s|$s.orders.qty->sum()], ['k','p'])
 @@a
 [1, 3]
-[2, null]
+[2, 0]
 [3, 30]
 [4, 5]
 @@q Own sumPlus ask::RT
 ask::S.all()->project([s|$s.id, s|$s.orders.qty->sum() + 1], ['k','p'])
 @@a
 [1, 4]
-[2, null]
+[2, 1]
 [3, 31]
 [4, 6]
 @@q Own join ask::RT
 ask::S.all()->project([s|$s.id, s|$s.orders.item->joinStrings(',')], ['k','p'])
 @@a
 [1, pen,ink]
-[2, null]
+[2, ]
 [3, cup]
 [4, box]
 @@q Own joinPre ask::RT
@@ -1181,7 +1181,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders.qty->max()], ['k','p'])
 ask::S.all()->project([s|$s.id, s|$s.orders.qty->times()], ['k','p'])
 @@a
 [1, 2]
-[2, null]
+[2, 1]
 [3, 30]
 [4, 5]
 @@on h2
@@ -1189,6 +1189,7 @@ ask::S.all()->project([s|$s.id, s|$s.orders.qty->times()], ['k','p'])
 @@q Own filterSum ask::RT
 ask::S.all()->filter(s|$s.orders.qty->sum() == 0)->project([s|$s.id], ['k'])
 @@a
+[2]
 @@q Own stepProject ask::RT
 ask::S.all().orders->project([o|$o.item], ['p'])
 @@a
@@ -1202,6 +1203,7 @@ ask::SO.all()->groupBy([o|$o.qty > 1], [agg(o|$o.note, y|$y->joinStrings(','))],
 @@a
 [false, null]
 [true, red,big]
+@@wrong a group's joined text whose every value is absent is no value, where legend-pure answers the empty text
 @@q Own groupCount ask::RT
 ask::SO.all()->groupBy([o|$o.qty > 1], [agg(o|$o.note, y|$y->count())], ['g','p'])
 @@a
@@ -1214,6 +1216,87 @@ ask::S.all()->graphFetch(#{ask::S{id, orders{item}}}#)->serialize(#{ask::S{id, o
 [{"id":2,"orders":[]}]
 [{"id":3,"orders":[{"item":"cup"}]}]
 [{"id":4,"orders":[{"item":"box"}]}]
+@@q Own allEmpty ask::RT
+ask::S.all()->filter(s|$s.orders->forAll(o|$o.parts.name->joinStrings(',')->length() == 0))->project([s|$s.id],['k'])
+@@a
+[2]
+[4]
+@@q Own allSome ask::RT
+ask::S.all()->filter(s|$s.orders->forAll(o|$o.parts.name->joinStrings(',')->length() > 0))->project([s|$s.id],['k'])
+@@a
+[2]
+[3]
+@@q Own anyEmpty ask::RT
+ask::S.all()->filter(s|$s.orders->exists(o|$o.parts.name->joinStrings(',') == ''))->project([s|$s.id],['k'])
+@@a
+[1]
+[4]
+@@q Own allSum ask::RT
+ask::S.all()->filter(s|$s.orders->forAll(o|$o.parts.name->map(n|$n->length())->sum() < 4))->project([s|$s.id],['k'])
+@@a
+[2]
+[3]
+[4]
+@@q Own noneSum ask::RT
+ask::S.all()->filter(s|!$s.orders->exists(o|$o.parts.name->map(n|$n->length())->sum() < 4))->project([s|$s.id],['k'])
+@@a
+[2]
+@@q Own itemsSum0 ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.parts.name->map(n|$n->length())->sum() == 0).item->joinStrings(',')],['k','v'])
+@@a
+[1, ink]
+[2, ]
+[3, ]
+[4, box]
+@@q Own sumOfSums ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$o.parts.name->map(n|$n->length())->sum())->sum()],['k','v'])
+@@a
+[1, 6]
+[2, 0]
+[3, 3]
+[4, 0]
+@@q Own sumIn ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.qty->sum() + 1, s|$s.orders.item->joinStrings(',') + '!'],['k','v','w'])
+@@a
+[1, 4, pen,ink!]
+[2, 1, !]
+[3, 31, cup!]
+[4, 6, box!]
+@@q Own sortSum ask::RT
+ask::S.all()->sortBy(s|$s.orders.qty->sum())->project([s|$s.id],['k'])
+@@a
+[1]
+[2]
+[3]
+[4]
+@@q Own ifSum ask::RT
+ask::S.all()->project([s|$s.id, s|if($s.orders.qty->sum() > 0, |'some', |'none')],['k','v'])
+@@a
+[1, some]
+[2, none]
+[3, some]
+[4, some]
+@@q Own textPlus ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->plus()],['k','v'])
+@@a
+[1, penink]
+[2, ]
+[3, cup]
+[4, box]
+@@q Own plus ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.qty->plus()],['k','v'])
+@@a
+[1, 3]
+[2, 0]
+[3, 30]
+[4, 5]
+@@q Own joinBare ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders.item->joinStrings()],['k','v'])
+@@a
+[1, penink]
+[2, ]
+[3, cup]
+[4, box]
 @@seed Grp
 EM|1|A|5
 EM|2|A|null
@@ -1238,11 +1321,13 @@ g::E.all()->groupBy([e|$e.dept], [agg(e|$e.bonus, y|$y->sum())], ['d','p'])
 @@a
 [A, 5]
 [B, null]
+@@wrong a group's total whose every value is absent is no value, where legend-pure answers 0
 @@q Grp sumPlus g::RT
 g::E.all()->groupBy([e|$e.dept], [agg(e|$e.bonus, y|$y->sum() + 1)], ['d','p'])
 @@a
 [A, 6]
 [B, null]
+@@wrong a group's total whose every value is absent is no value, where legend-pure answers 1
 @@q Grp max g::RT
 g::E.all()->groupBy([e|$e.dept], [agg(e|$e.bonus, y|$y->max())], ['d','p'])
 @@a
@@ -1263,11 +1348,13 @@ g::E.all()->groupBy([e|$e.dept], [agg(e|$e.bonus->map(b|$b->toString()), y|$y->j
 @@a
 [A, 5]
 [B, null]
+@@wrong a group's joined text whose every value is absent is no value, where legend-pure answers the empty text
 @@q Grp relSum g::RT
 g::E.all()->project(~[d:e|$e.dept, b:e|$e.bonus])->groupBy(~d, ~p:x|$x.b:y|$y->sum())
 @@a
 [A, 5]
 [B, null]
+@@wrong a group's total whose every value is absent is no value, where legend-pure answers 0
 @@seed JoinBareT
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null
@@ -1319,7 +1406,7 @@ ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
 @@a
 [1, penink]
-[2, null]
+[2, ]
 [3, cup]
 [4, box]
 @@seed TextPlusT
@@ -1365,25 +1452,17 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 @@q TextPlusT fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, p}}#)->serialize(#{ask::T{k, p}}#)
 @@a
-!! DataError: Binder Error: No function matches the given name and argument types 'sum(VARCHAR)'. You might need to add explicit type casts. Candidate functions: sum(arg DECIMAL) -> DECIMAL sum(arg BOOLEAN, /) -> HUGEINT sum(arg SMALLINT, /) -> HUGEINT sum(arg INTEGER, /) -> HUGEINT sum(arg BIGINT, /) -> HUGEINT sum(arg HUGEINT, /) -> HUGEINT sum(arg DOUBLE, /) -> DOUBLE sum(arg BIGNUM, /) -> BIGNUM
-@@on h2
-!! DataError: SUM or AVG on wrong data type for "SUM(t1.ITEM)"
-@@on sqlite
-[{"k":1,"p":0.0}]
+[{"k":1,"p":"penink"}]
 [{"k":2,"p":""}]
-[{"k":3,"p":0.0}]
-[{"k":4,"p":0.0}]
+[{"k":3,"p":"cup"}]
+[{"k":4,"p":"box"}]
 @@q TextPlusT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p], ['k','p'])
 @@a
-!! DataError: Binder Error: No function matches the given name and argument types 'sum(VARCHAR)'. You might need to add explicit type casts. Candidate functions: sum(arg DECIMAL) -> DECIMAL sum(arg BOOLEAN, /) -> HUGEINT sum(arg SMALLINT, /) -> HUGEINT sum(arg INTEGER, /) -> HUGEINT sum(arg BIGINT, /) -> HUGEINT sum(arg HUGEINT, /) -> HUGEINT sum(arg DOUBLE, /) -> DOUBLE sum(arg BIGNUM, /) -> BIGNUM
-@@on h2
-!! DataError: SUM or AVG on wrong data type for "SUM(t1.ITEM)"
-@@on sqlite
-[1, 0.0]
-[2, null]
-[3, 0.0]
-[4, 0.0]
+[1, penink]
+[2, ]
+[3, cup]
+[4, box]
 @@model JoinBareJ
 ###Pure
 Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }

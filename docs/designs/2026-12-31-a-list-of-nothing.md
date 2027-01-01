@@ -4,7 +4,9 @@
 engine door/edition", and on 2027-01-01 put it first in the order of what is left of model to model ("We need to write
 this down so we don't stray, then do it"). Amended that day, after an independent read of the page and a run of
 legend-engine itself on each question (`docs/records/parity-program-2026-12-23/model-to-model/list-of-nothing/`):
-what changed is under "Amended". Nothing of it is built but a trial (see "The trial").
+what changed is under "Amended". Its first part is built and waits for this sign-off: the totals and the joined
+texts (see "As built, 2027-01-01", which also changes two things this page said). The rows after a step are the
+second part.
 
 ## The problem
 
@@ -14,7 +16,7 @@ Java, which runs a mapping written in Pure when its objects are fetched, answers
 mix, by where the data lives and by how the query is written.
 
 One mapping, `total: $src.orders.qty->sum()` and the like, over the same tables, a person with no orders (asked of
-legend-engine 4.145.0 and of `main`, 2027-01-01; the 67 questions are `use-cases/list-of-nothing`):
+legend-engine 4.145.0 and of `main`, 2027-01-01; the questions are among `use-cases/list-of-nothing`'s):
 
 | Of a list of nothing | Pure | legend-engine, fetched (its Java) | legend-engine, as columns (its SQL) | `main`, fetched | `main`, as columns | `main` from JSON |
 |---|---|---|---|---|---|---|
@@ -52,8 +54,8 @@ runs the code.**
 |---|---|---|
 | `sum`, `plus` of numbers, `joinStrings` with no separator or one, a text's `plus`, of nothing | Pure's: `0`, `''` | inside a store query no value, as its SQL answers, unchanged; where legend-engine's own Java runs the code (a mapping in Pure whose objects are fetched, over tables as over JSON), Pure's. **The fetch over tables changes: it is no value on `main`** |
 | `times`, `and`, `or`, `joinStrings` with a prefix and a suffix, of nothing | Pure's: `1`, `true`, `false`, the prefix and the suffix | **Pure's too** (see "The four that legend-engine's SQL gets wrong") |
-| a group's total whose every value is absent | Pure's: `0`, `''` | no value, as its SQL answers, unchanged |
-| the rows after a step from the query's root (`Firm.all().employees->project(...)`, `->groupBy(...)`) | a row for each object reached: none for an owner with none | a row for an owner with none too, its values empty, unchanged |
+| a group's total whose every value is absent | **no value, unchanged, where Pure answers `0`** (see "A group's total") | no value, as its SQL answers, unchanged |
+| the rows after a step from the query's root (`Firm.all().employees->project(...)`, `->groupBy(...)`): the second part | a row for each object reached: none for an owner with none | a row for an owner with none too, its values empty, unchanged |
 | `count`, `size` of nothing | `0` (unchanged: S22) | `0` (unchanged: S22, legend-engine's defect, not copied) |
 | a `project` column that reads a list (`f \| $f.employees.name`) | the owner kept once, the value empty (unchanged: S153, Pure's own `project`) | the same |
 | `max`, `min` of nothing | no value (Pure's own answer: they are declared `[0..1]`) | the same |
@@ -81,10 +83,14 @@ edition; it costs four more functions of the edition and keeps an answer that no
 
 ### A group's total
 
-`groupBy` with `agg(e|$e.bonus, y|$y->sum())`, a group where no row has a bonus: Pure's `0`, by the same rule, in
-lite's and Pure's editions. It is written as one `coalesce` around the total, and only where the value that is totalled
-may be absent (its multiplicity is not `[1]`): a total of a value every row has cannot be of nothing, since a group
-has a row. A joined text of a group follows the same way. Legend-engine's edition keeps its SQL's no value.
+`groupBy` with `agg(e|$e.bonus, y|$y->sum())`, a group where no row has a bonus: Pure answers `0`, and lite answers no
+value in every edition, as on `main`. **This page leaves it so.** The first draft gave it Pure's `0` in lite's and
+Pure's editions, as one `coalesce` around the total. Building it showed why not yet: the SQL door writes Pure's `sum`
+for SQL's `SUM`, and Pure's `joinStrings` for its `string_agg`, in lite's edition, and SQL's own answer for such a
+group is `NULL`. The `coalesce` would change what SQL queries answer. The way there is for the SQL door to write the
+function that answers as the database does, which this page's build makes; then the aggregate can mean Pure's for
+Pure's code. It is a step of its own, and it is recorded as a difference until then (register:
+`group-total-of-nothing`).
 
 ## How: the edition's existing way, and three tests deleted
 
@@ -94,18 +100,23 @@ answers" (`divideAsTheDatabase`), the type-checker writes that function in place
 into Pure's own wherever legend-engine's own Java runs the code (`OutsideAStoreQuery`). Nothing after the type-checker
 sees an edition.
 
-1. **The core's functions mean Pure's.** The planner's three tests of where the data lives go
-   (`QuestionPlanner.answered`, `StoreResolver`'s aggregate reads, `SourceTrees.ofNone`): what a function answers of no
-   values is one table (`Questions.ofNoValues`), read by all three. The third of them is no edition's matter: a
+1. **The core's functions mean Pure's.** What Pure's function answers of no values no longer depends on where the
+   data lives: the planner's three places (`QuestionPlanner.answered`, `StoreResolver`'s aggregate reads,
+   `SourceTrees.ofNone`) read one table of it (`Questions.ofNoValues`). The third of them is no edition's matter: a
    fetched line of a mapping in Pure is where legend-engine's own Java runs, so every edition gets Pure's answer there.
 2. **Legend-engine's edition gets a row for each function whose SQL answer it means:** `sumAsTheDatabase`,
-   `plusAsTheDatabase`, `joinStringsAsTheDatabase`, each declared beside its Pure function, each turned back outside a
-   store query. The planner reads which function it is; it no longer asks where the data lives.
-3. **A step's rows.** In legend-engine's edition the type-checker writes the `project` or `groupBy` that follows a step
-   as legend-engine's own (it keeps a row for an owner with none), the way `slice` is held today (`TypedSlice.function`).
-   The planner reads which function it is, where it decides today by the query's shape (`aRowForNone`).
-4. **A group's total** is the aggregate's own lowering: Pure's function writes the `coalesce` where its value may be
-   absent, the edition's function does not.
+   `plusAsTheDatabase`, `textPlusAsTheDatabase`, `joinStringsAsTheDatabase` (ten signatures), each declared beside its
+   Pure function, each lowered exactly as its Pure function is, each turned back outside a store query. They are chosen
+   by one fact of the call's types: its list is read from data, never written out by the code, so `a + b` and
+   `[1, 2]->sum()` are Pure's own in every edition. The planner reads which function it is. For the edition's
+   function alone it still reads whether the list is of a JSON document (records, or a table's JSON column): there it
+   answers Pure's, as legend-engine's edition does on `main`, and over tables no value. So legend-engine's edition
+   answers inside a store query exactly as on `main`.
+3. **A step's rows: the second part.** In legend-engine's edition the `project` or `groupBy` that follows a step keeps
+   a row for an owner with none. A step's `project` is a node, not a call, so the node has to hold the edition's
+   choice, the way a slice holds its function (`TypedSlice.function`); the planner then reads it, where it decides
+   today by the query's shape (`aRowForNone`). It touches two typed nodes and every place that makes one, and moves 46
+   answers of its own: a pull request of its own, after the first.
 
 No new mechanism: more rows of the kind the edition has, and one by-source rule deleted from the planner.
 
@@ -118,12 +129,14 @@ No new mechanism: more rows of the kind the edition has, and one by-source rule 
   are for the same reason. Two things can move a test of legend-engine's, and both are measured when it is built: a
   fetched line of a mapping in Pure over tables (no value becomes `0`, which is legend-engine's own answer), and the
   four functions above.
-- **Lite's own recorded answers move to Pure's: 187 of the suite's 4,922** (the trial on `main` of 2027-01-01, on
-  DuckDB; 169 on H2 and 188 on SQLite): 69 a joined text of nothing that was no value and is `''`, 67 a total that was
-  no value and is `0` (a product, `1`), 2 both, 46 a row of nothing gone after a step, 2 an `and` or an `or`, 1 a
-  filter by a total that now finds the owner with none. 62 answers that the suite records as wrong become right (49 of
-  the lists sheet's, 13 of the model to model sheets'), and none becomes wrong. A group's total and a text's `plus()`
-  are not in the trial; their answers are counted when they are built.
+- **Lite's own recorded answers move to Pure's: 187 of the suite's 4,922 in all** (the trial on `main` of 2027-01-01,
+  on DuckDB; 169 on H2 and 188 on SQLite), 62 of them answers the suite records as wrong that become right, none
+  becoming wrong. **The first part moves 124 of `main`'s recorded answers** (as built, on DuckDB and on SQLite; 109 on
+  H2): 64 a joined text of nothing that was no value and is `''`, 52 a total that was no value and is `0`, 8 both; 38
+  of them are answers the suite records as wrong that become right, and none becomes wrong. The products, the `and`s
+  and `or`s and the filter by a total are among `use-cases/list-of-nothing`'s 88 questions, new with it. The other
+  46, a row of nothing gone after a step, move with the second part. And a text's `plus()` of a list over tables,
+  which failed inside the database, answers.
 - **SQL size**: one `coalesce` a value where such a function is asked of a list that may be empty. The size pins are
   measured when it is built; none of the queries the product's pins hold asks such a question, by a scan. A pin that
   rises is the user's to allow.
@@ -142,6 +155,26 @@ switched off): everyone gets Pure's answer, which is what lite's and Pure's edit
 measurement above, and it shows the change is small: the answers were already written (`Questions.ofNoValues`), and
 only the choice of when to use them changes. Legend-engine's edition's functions, its row and the group's total are
 the part still to build.
+
+## As built, 2027-01-01
+
+The first part is built: the ten functions of legend-engine's edition, the planner's three tests of where the data
+lives deleted, and a text's `plus()` of a list over tables answering. Building it changed two things this page said,
+both above now: **a group's total is left as it is** (the SQL door), and **the rows after a step are a second pull
+request** (a node, not a call). Asked in legend-engine's edition, what it answers:
+
+| A line of a mapping in Pure, or a query's own code | `main`, legend-engine's edition | built, legend-engine's edition |
+|---|---|---|
+| a query's own total or joined text of nothing over tables, in a column, a filter, a sort, under another function | no value | no value, unchanged |
+| the same over JSON records or a table's JSON column | Pure's | Pure's, unchanged |
+| a mapping's line through a chain of mappings, as columns | no value | no value, unchanged (legend-engine's SQL) |
+| a mapping's line, its objects fetched | **no value** for a number, `''` for a text | `0`, `''` (legend-engine's own Java) |
+| `times`, `and`, `or` of nothing, as columns | no value | Pure's: `1`, `true`, `false` |
+
+One shape answers otherwise than on `main` and has no answer of legend-engine's to compare with: a class mapped in
+Pure over classes of the same mapping, with no chain of mappings named in the runtime, read as columns. Legend-engine
+cannot run it (it needs the connection of a chain). Lite places such a mapping's code where legend-engine's own Java
+would run it, so it answers Pure's `0` there in every edition.
 
 ## Amended, 2027-01-01
 
@@ -168,9 +201,11 @@ the sheet as their test.
 Sign-off of the rule and the way above, with three choices in it, each with the page's recommendation:
 
 1. **The four that legend-engine's SQL gets wrong** (`times`, `and`, `or`, a `joinStrings` with a prefix and a
-   suffix), of nothing, in legend-engine's edition: Pure's answer (recommended), or no value as on `main`.
-2. **A group's total whose every value is absent:** Pure's `0` in lite's and Pure's editions (recommended), or left as
-   it is.
+   suffix), of nothing, in legend-engine's edition: Pure's answer (recommended, and as built), or no value as on
+   `main`.
+2. **A group's total whose every value is absent:** left as it is, no value, until the SQL door writes its own
+   function (recommended now: the recommendation changed when it was built), or Pure's `0` in lite's and Pure's
+   editions together with that change of the SQL door.
 3. **`average` of nothing:** left as it is, no value (recommended), or looked at now.
 
 It replaces one line of a design signed on 2026-12-25 and part of a register row ruled the same day, on the user's

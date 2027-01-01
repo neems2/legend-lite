@@ -658,7 +658,7 @@ t::Own.all()->graphFetch(#{t::Own{id,tsCount}}#)->serialize(#{t::Own{id,tsCount}
 t::Own.all()->graphFetch(#{t::Own{id,tsSum}}#)->serialize(#{t::Own{id,tsSum}}#)
 @@a
 [{"id":1,"tsSum()":8}]
-[{"id":2,"tsSum()":null}]
+[{"id":2,"tsSum()":0}]
 [{"id":5,"tsSum()":8}]
 @@q A ts_max_fetched t::RT
 t::Own.all()->graphFetch(#{t::Own{id,tsMax}}#)->serialize(#{t::Own{id,tsMax}}#)
@@ -688,7 +688,7 @@ t::Own.all()->graphFetch(#{t::Own{id,tsCount}}#)->serialize(#{t::Own{id,tsCount}
 t::Own.all()->graphFetch(#{t::Own{id,tsSum}}#)->serialize(#{t::Own{id,tsSum}}#)
 @@a
 [{"id":1,"tsSum()":10}]
-[{"id":2,"tsSum()":null}]
+[{"id":2,"tsSum()":0}]
 [{"id":5,"tsSum()":9}]
 @@q L ts_max_fetched t::RT
 t::Own.all()->graphFetch(#{t::Own{id,tsMax}}#)->serialize(#{t::Own{id,tsMax}}#)

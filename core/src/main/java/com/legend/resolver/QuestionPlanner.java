@@ -372,9 +372,8 @@ final class QuestionPlanner {
                     + " again or another, is not supported yet");
         }
         TypedSpec question = places.question(q.of(), Questions.reduced(closed), q.info());
-        // over tables no value, as legend-engine has it
         return q.query() instanceof TypedNativeCall c && !CorrelatedSubselects.isCountFamily(c)
-                ? Questions.orOfNone(question, Questions.ofNoValues(c, ctx), callees) : question;
+                ? Questions.orOfNone(question, Questions.ofNoValues(c, ctx, ofADocument), callees) : question;
     }
 
     /** Whether the row is there once for each value of a list that {@code n} reads of it: the list has rows of its

@@ -1060,13 +1060,13 @@ ask::S.all()->groupBy([t|$t.last],[agg(t|$t.orders->map(x|$t.id)->sum(), y|$y->s
 @@a
 [Fox, 3]
 [Lee, 2]
-[Ray, null]
+[Ray, 0]
 @@q XT g2 ask::RT
 ask::S.all()->groupBy([t|$t.orders->map(x|$t.id)->sum()],[agg(t|$t.id, y|$y->count())],['l','v'])
 @@a
+[0, 1]
 [2, 1]
 [3, 1]
-[null, 1]
 @@q XT g2b ask::RT
 ask::S.all()->groupBy([t|$t.orders->map(x|$t.id)->max()],[agg(t|$t.id, y|$y->count())],['l','v'])
 @@a
@@ -1077,14 +1077,14 @@ ask::S.all()->groupBy([t|$t.orders->map(x|$t.id)->max()],[agg(t|$t.id, y|$y->cou
 ask::T.all()->groupBy([t|$t.k],[agg(t|$t.lo.m->sum(), y|$y->sum())],['l','v'])
 @@a
 [1, 2]
-[2, null]
+[2, 0]
 [3, 3]
 @@q XT g3b ask::RT
 ask::T.all()->groupBy([t|$t.lo.m->sum()],[agg(t|$t.k, y|$y->count())],['l','v'])
 @@a
+[0, 1]
 [2, 1]
 [3, 1]
-[null, 1]
 @@q XT g3c ask::RT
 ask::T.all()->groupBy([t|$t.lo.m->size()],[agg(t|$t.k, y|$y->count())],['l','v'])
 @@a
@@ -1094,9 +1094,9 @@ ask::T.all()->groupBy([t|$t.lo.m->size()],[agg(t|$t.k, y|$y->count())],['l','v']
 @@q XT g3d ask::RT
 ask::T.all()->groupBy([t|$t.lo.all->joinStrings(',')],[agg(t|$t.k, y|$y->count())],['l','v'])
 @@a
+[, 1]
 [Ann,Ann, 1]
 [Cy, 1]
-[null, 1]
 @@q XT g3e ask::RT
 ask::T.all()->filter(t|$t.lo.m->sum()>2)->groupBy([t|$t.k],[agg(t|$t.k, y|$y->count())],['l','v'])
 @@a
@@ -1104,20 +1104,20 @@ ask::T.all()->filter(t|$t.lo.m->sum()>2)->groupBy([t|$t.k],[agg(t|$t.k, y|$y->co
 @@q XT g4 ask::RT
 ask::S.all()->project(~[k:t|$t.id, v:t|$t.orders->map(x|$t.id)->sum()])->groupBy(~[v], ~[c:x|$x.k:y|$y->sum()])
 @@a
+[0, 2]
 [2, 1]
 [3, 3]
-[null, 2]
 @@q XT g4b ask::RT
 ask::T.all()->project(~[k:t|$t.k, v:t|$t.lo.m->sum()])->groupBy(~[v], ~[c:x|$x.k:y|$y->sum()])
 @@a
+[0, 2]
 [2, 1]
 [3, 3]
-[null, 2]
 @@q XT g4c ask::RT
 ask::T.all()->project(~[k:t|$t.k, v:t|$t.lo.m->sum()])->groupBy(~[k], ~[c:x|$x.v:y|$y->sum()])
 @@a
 [1, 2]
-[2, null]
+[2, 0]
 [3, 3]
 @@q XT g5 ask::RT
 ask::S.all()->groupBy([],[agg(t|$t.orders->map(x|$t.id)->sum(), y|$y->sum())],['v'])
@@ -1387,13 +1387,13 @@ ask::T.all()->project([t|$t.k,t|$t.lo.item->size()],['k','v'])
 ask::T.all()->project([t|$t.k,t|$t.lo.item->joinStrings(',')],['k','v'])
 @@a
 [1, pen,ink]
-[2, null]
+[2, ]
 [3, cup]
 @@q XT lom0 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.lo.m->sum()],['k','v'])
 @@a
 [1, 2]
-[2, null]
+[2, 0]
 [3, 3]
 @@q XT lom1 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.lo.m->max()],['k','v'])
@@ -1411,7 +1411,7 @@ ask::T.all()->project([t|$t.k,t|$t.lo.all->size()],['k','v'])
 ask::T.all()->project([t|$t.k,t|$t.lo.all->joinStrings(',')],['k','v'])
 @@a
 [1, Ann,Ann]
-[2, null]
+[2, ]
 [3, Cy]
 @@q XT loall2 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.lo.all->contains('11')],['k','v'])
@@ -1429,13 +1429,13 @@ ask::T.all()->project([t|$t.k,t|$t.l1.item->size()],['k','v'])
 ask::T.all()->project([t|$t.k,t|$t.l1.item->joinStrings(',')],['k','v'])
 @@a
 [1, pen,ink]
-[2, null]
+[2, ]
 [3, cup]
 @@q XT l1m0 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l1.m->sum()],['k','v'])
 @@a
 [1, 3]
-[2, null]
+[2, 0]
 [3, 30]
 @@q XT l1m1 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l1.m->max()],['k','v'])
@@ -1465,13 +1465,13 @@ ask::T.all()->project([t|$t.k,t|$t.l2.item->size()],['k','v'])
 ask::T.all()->project([t|$t.k,t|$t.l2.item->joinStrings(',')],['k','v'])
 @@a
 [1, pen,ink]
-[2, null]
+[2, ]
 [3, cup]
 @@q XT l2m0 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l2.m->sum()],['k','v'])
 @@a
 [1, 3]
-[2, null]
+[2, 0]
 [3, 30]
 @@q XT l2m1 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l2.m->max()],['k','v'])
@@ -1501,13 +1501,13 @@ ask::T.all()->project([t|$t.k,t|$t.l6.item->size()],['k','v'])
 ask::T.all()->project([t|$t.k,t|$t.l6.item->joinStrings(',')],['k','v'])
 @@a
 [1, pen,ink]
-[2, null]
+[2, ]
 [3, cup]
 @@q XT l6m0 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l6.m->sum()],['k','v'])
 @@a
 [1, 2]
-[2, null]
+[2, 0]
 [3, 1]
 @@q XT l6m1 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l6.m->max()],['k','v'])
@@ -1537,13 +1537,13 @@ ask::T.all()->project([t|$t.k,t|$t.l4.item->size()],['k','v'])
 ask::T.all()->project([t|$t.k,t|$t.l4.item->joinStrings(',')],['k','v'])
 @@a
 [1, pen,ink]
-[2, null]
+[2, ]
 [3, cup]
 @@q XT l4m0 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l4.m->sum()],['k','v'])
 @@a
 [1, 6]
-[2, null]
+[2, 0]
 [3, 30]
 @@q XT l4m1 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l4.m->max()],['k','v'])
@@ -1561,7 +1561,7 @@ ask::T.all()->project([t|$t.k,t|$t.l4.all->size()],['k','v'])
 ask::T.all()->project([t|$t.k,t|$t.l4.all->joinStrings(',')],['k','v'])
 @@a
 [1, pen,ink,pen,ink]
-[2, null]
+[2, ]
 [3, cup]
 @@q XT l4all2 ask::RT
 ask::T.all()->project([t|$t.k,t|$t.l4.all->contains('11')],['k','v'])
@@ -2361,16 +2361,16 @@ ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|$t.first)->size()],['k'
 ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|$t.first)->joinStrings(',')],['k','v'])
 @@a
 [1, Ann,Ann]
-[2, null]
+[2, ]
 [3, Cy]
 [4, Di]
 @@q YT q14 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.maker->map(m|$t.age)->sum()],['k','v'])
 @@a
 [1, 60]
-[2, null]
+[2, 0]
 [3, 12]
-[4, null]
+[4, 0]
 @@q YT q15 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.age)->size()],['k','v'])
 @@a
@@ -2391,7 +2391,7 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.first)->distinct()->size()
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.first)->distinct()->joinStrings(',')],['k','v'])
 @@a
 [1, Ann]
-[2, null]
+[2, ]
 [3, Cy]
 [4, Di]
 @@on h2
@@ -2400,7 +2400,7 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.first)->distinct()->joinSt
 ask::S.all()->project([t|$t.id, t|$t.orders->sortBy(o|$o.qty)->map(o|$t.first+$o.item)->joinStrings(',')],['k','v'])
 @@a
 [1, Annink,Annpen,Anncap]
-[2, null]
+[2, ]
 [3, Cycup]
 [4, Di,Dimug]
 @@q YT q19 ask::RT
@@ -2414,14 +2414,14 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.age)->average()],['k','v']
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->size())->sum()],['k','v'])
 @@a
 [1, 9]
-[2, null]
+[2, 0]
 [3, 1]
 [4, 4]
 @@q YT q21 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders->limit(1)->map(o|$t.id)->sum()],['k','v'])
 @@a
 [1, 1]
-[2, null]
+[2, 0]
 [3, 3]
 [4, 4]
 @@on h2
@@ -2437,8 +2437,8 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$t.orders->filter(z|$z.qty>$o
 ask::S.all()->project([t|$t.id, t|$t.orders->filter(z|$z.maker.name=='Bic')->map(o|$t.id)->sum()],['k','v'])
 @@a
 [1, 1]
-[2, null]
-[3, null]
+[2, 0]
+[3, 0]
 [4, 4]
 @@q YT q24 ask::RT
 ask::S.all()->project([t|$t.id, t|$t.orders.item->concatenate($t.first)->size()],['k','v'])
@@ -2457,9 +2457,9 @@ ask::S.all()->filter(t|$t.orders->map(o|$t.age)->sum()>30)->project([t|$t.id],['
 @@q YT w3 ask::RT
 ask::S.all()->groupBy([t|$t.orders->map(o|$t.age)->sum()],[agg(t|$t.orders->map(o|$t.age)->sum(),y|$y->sum())],['a','b'])
 @@a
+[0, 0]
 [12, 12]
 [90, 90]
-[null, null]
 @@q YT w4 ask::RT
 ask::S.all()->groupBy([t|$t.firm.city],[agg(t|$t.orders->map(o|$t.firm.city)->size(),y|$y->sum())],['a','b'])
 @@a
@@ -2484,7 +2484,7 @@ ask::T.all()->project([t|$t.k,t|$t.a1.m->size(),t|$t.a1.m->sum(),t|$t.a1.item->j
 ask::T.all()->project([t|$t.k,t|$t.a1.m->size(),t|$t.a1.m->sum(),t|$t.a1.item->joinStrings(',')],['k','s','m','j'])
 @@a
 [1, 3, 3, pen,ink,cap]
-[2, 0, null, null]
+[2, 0, 0, ]
 [3, 1, 0, cup]
 [4, 2, 1, mug]
 @@q YT a2b ask::RT
@@ -2505,9 +2505,9 @@ ask::T.all()->project([t|$t.k,t|$t.a2.m->size(),t|$t.a2.m->sum(),t|$t.a2.item->j
 ask::T.all()->project([t|$t.k,t|$t.a2.m->size(),t|$t.a2.m->sum(),t|$t.a2.item->joinStrings(',')],['k','s','m','j'])
 @@a
 [1, 3, 90, pen,ink,cap]
-[2, 0, null, null]
+[2, 0, 0, ]
 [3, 1, 12, cup]
-[4, 0, null, mug]
+[4, 0, 0, mug]
 @@q YT a3b ask::RT
 ask::T.all()->project([t|$t.k,t|$t.a3.item,t|$t.a3.m],['k','i','m'])
 @@a
@@ -2526,7 +2526,7 @@ ask::T.all()->project([t|$t.k,t|$t.a3.m->size(),t|$t.a3.m->sum(),t|$t.a3.item->j
 ask::T.all()->project([t|$t.k,t|$t.a3.m->size(),t|$t.a3.m->sum(),t|$t.a3.item->joinStrings(',')],['k','s','m','j'])
 @@a
 [1, 3, 3, pen,ink,cap]
-[2, 0, null, null]
+[2, 0, 0, ]
 [3, 1, 3, cup]
 [4, 2, 8, mug]
 @@q YT a4b ask::RT
@@ -2546,10 +2546,10 @@ ask::T.all()->project([t|$t.k,t|$t.a4.m->size(),t|$t.a4.m->sum(),t|$t.a4.item->j
 @@q YT a4t ask::RT
 ask::T.all()->project([t|$t.k,t|$t.a4.m->size(),t|$t.a4.m->sum(),t|$t.a4.item->joinStrings(',')],['k','s','m','j'])
 @@a
-[1, 0, null, Bic,Pel]
-[2, 0, null, null]
-[3, 0, null, Ikea]
-[4, 0, null, Bic]
+[1, 0, 0.0, Bic,Pel]
+[2, 0, 0.0, ]
+[3, 0, 0.0, Ikea]
+[4, 0, 0.0, Bic]
 @@on h2
 !! DataError: SUM or AVG on wrong data type for "SUM(NULL)"
 @@q YT a5b ask::RT
@@ -2570,7 +2570,7 @@ ask::T.all()->project([t|$t.k,t|$t.a5.m->size(),t|$t.a5.m->sum(),t|$t.a5.item->j
 ask::T.all()->project([t|$t.k,t|$t.a5.m->size(),t|$t.a5.m->sum(),t|$t.a5.item->joinStrings(',')],['k','s','m','j'])
 @@a
 [1, 3, 64, pen,ink,cap]
-[2, 0, null, null]
+[2, 0, 0, ]
 [3, 1, 900, cup]
 [4, 2, 225, mug]
 @@q YT a6b ask::RT
@@ -2590,7 +2590,7 @@ ask::T.all()->project([t|$t.k,t|$t.a6.m->size(),t|$t.a6.m->sum(),t|$t.a6.item->j
 ask::T.all()->project([t|$t.k,t|$t.a6.m->size(),t|$t.a6.m->sum(),t|$t.a6.item->joinStrings(',')],['k','s','m','j'])
 @@a
 [1, 2, 16, Ann,Ann]
-[2, 0, null, null]
+[2, 0, 0, ]
 [3, 1, 30, Cy]
 [4, 2, 30, Di,Di]
 @@q YT a7b ask::RT
@@ -2605,7 +2605,7 @@ ask::T.all()->project([t|$t.k,t|$t.a7.m->size(),t|$t.a7.m->sum(),t|$t.a7.item->j
 ask::T.all()->project([t|$t.k,t|$t.a7.m->size(),t|$t.a7.m->sum(),t|$t.a7.item->joinStrings(',')],['k','s','m','j'])
 @@a
 [1, 2, 6, ink,cap]
-[2, 0, null, null]
+[2, 0, 0, ]
 [3, 1, 1, cup]
 [4, 1, 2, mug]
 @@q YT a8b ask::RT
@@ -2626,9 +2626,9 @@ ask::T.all()->project([t|$t.k,t|$t.a8.m->size(),t|$t.a8.m->sum(),t|$t.a8.item->j
 ask::T.all()->project([t|$t.k,t|$t.a8.m->size(),t|$t.a8.m->sum(),t|$t.a8.item->joinStrings(',')],['k','s','m','j'])
 @@a
 [1, 3, 90, Rome,Rome,Rome]
-[2, 0, null, null]
+[2, 0, 0, ]
 [3, 1, 12, Oslo]
-[4, 0, null, null]
+[4, 0, 0, ]
 @@q YT a9b ask::RT
 ask::T.all()->project([t|$t.k,t|$t.a9.item,t|$t.a9.m],['k','i','m'])
 @@a
@@ -2825,7 +2825,7 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)->size()],['k','v'])
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.item)->joinStrings(',')],['k','v'])
 @@a
 [1, pen,ink,cap]
-[2, null]
+[2, ]
 [3, cup]
 [4, mug]
 @@q YT_2 a3 ask::RT
@@ -2873,7 +2873,7 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker.name->toOne())],['k'
 ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.maker.name->toOne())->joinStrings(',')],['k','v'])
 @@a
 [1, Bic,Pel]
-[2, null]
+[2, ]
 [3, Ikea]
 [4, Bic]
 @@q YT_2 b3 ask::RT
@@ -2904,7 +2904,7 @@ ask::S.all()->project([t|$t.id, t|$t.orders->map(o|$o.qty/0)->size()],['k','v'])
 ask::T.all()->project([t|$t.k,t|$t.a1.item->size(),t|$t.a1.item->joinStrings(',')],['k','s','j'])
 @@a
 [1, 3, pen,ink,cap]
-[2, 0, null]
+[2, 0, ]
 [3, 1, cup]
 [4, 1, mug]
 @@model YJ_3
@@ -3362,7 +3362,7 @@ ask::T.all()->project([t|$t.k,t|$t.b4.m],['k','m'])
 ask::T.all()->project([t|$t.k,t|$t.b4.m->sum()],['k','s'])
 @@a
 [1, 9]
-[2, null]
+[2, 0]
 [3, 3]
 [4, 16]
 @@q YT_3 b4g ask::RT
@@ -3394,7 +3394,7 @@ ask::T.all()->project([t|$t.k,t|$t.b5.m],['k','m'])
 ask::T.all()->project([t|$t.k,t|$t.b5.m->sum()],['k','s'])
 @@a
 [1, 108]
-[2, null]
+[2, 0]
 [3, 31]
 [4, 166]
 @@q YT_3 b5g ask::RT
@@ -3411,8 +3411,8 @@ ask::T.all()->project([t|$t.k,t|$t.b6.item,t|$t.b6.m],['k','i','m'])
 [1, Ann, 90]
 [2, null, null]
 [3, Cy, 12]
-[4, Di, null]
-[4, null, null]
+[4, Di, 0]
+[4, null, 0]
 @@q YT_3 b6m ask::RT
 ask::T.all()->project([t|$t.k,t|$t.b6.m],['k','m'])
 @@a
@@ -3421,15 +3421,15 @@ ask::T.all()->project([t|$t.k,t|$t.b6.m],['k','m'])
 [1, 90]
 [2, null]
 [3, 12]
-[4, null]
-[4, null]
+[4, 0]
+[4, 0]
 @@q YT_3 b6t ask::RT
 ask::T.all()->project([t|$t.k,t|$t.b6.m->sum()],['k','s'])
 @@a
 [1, 270]
-[2, null]
+[2, 0]
 [3, 12]
-[4, null]
+[4, 0]
 @@q YT_3 b6g ask::RT
 ask::T.all()->filter(t|$t.b6.m->sum()>3)->groupBy([t|$t.b6.m->max()],[agg(t|$t.b6.m->sum(),y|$y->sum())],['a','b'])
 @@a
@@ -3475,7 +3475,7 @@ ask::T.all()->project([t|$t.k,t|$t.b8.m],['k','m'])
 ask::T.all()->project([t|$t.k,t|$t.b8.m->sum()],['k','s'])
 @@a
 [1, 96]
-[2, null]
+[2, 0]
 [3, 60]
 [4, 90]
 @@q YT_3 b8g ask::RT
@@ -3496,7 +3496,7 @@ ask::T.all()->project([t|$t.k,t|$t.b9.m],['k','m'])
 ask::T.all()->project([t|$t.k,t|$t.b9.m->sum()],['k','s'])
 @@a
 [1, 98]
-[2, null]
+[2, 0]
 [3, 42]
 [4, 15]
 @@q YT_3 b9g ask::RT

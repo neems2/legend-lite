@@ -971,6 +971,27 @@ on each question of a fetch in `use-cases/serializer-options` that it can be ask
   four on, the value's own digits. Not ruled, and no test asks for it.
 - **`includeObjectReference`** is read of both forms, and answers as before.
 
+### What is left of a total and a joined text of a list of nothing (the order's second table, row 1)
+
+The page: `docs/designs/2026-12-31-a-list-of-nothing.md`. Its first part is built (2027-01-01); what it leaves:
+
+- **The rows after a step**, the page's second part: `Firm.all().employees->project(...)` and `->groupBy(...)` keep a
+  row for an owner with none in every edition, where Pure has none. The edition's choice has to be held by the node
+  (`TypedProject`, `TypedGroupBy`), as a slice holds its function; 46 of the suite's answers move.
+- **A group's total whose every value is absent** is no value in every edition, where Pure answers `0` (register
+  `group-total-of-nothing`; `use-cases/list-of-nothing`: `Grp/sum`, `Grp/sumPlus`, `Grp/join`, `Grp/relSum`,
+  `Own/groupNote`, each marked wrong). The SQL door writes Pure's `sum` and `joinStrings` for SQL's own (`SqlToPure`),
+  in lite's edition, so the aggregate cannot mean Pure's yet. The way: that door writes `sumAsTheDatabase` and
+  `joinStringsAsTheDatabase`, which exist now; then the aggregate's lowering gives Pure's functions Pure's answer
+  where the value totalled may be absent. The user's to ask for.
+- **`average` of nothing** is no value (register S19), where Pure raises and legend-engine's own Java answers `0.0`.
+- **A class mapped in Pure over classes of the same mapping, no chain named in the runtime, read as columns,** answers
+  Pure's `0` in legend-engine's edition too: lite places such a mapping's code where legend-engine's own Java would
+  run it (`planner.Placement`), and legend-engine cannot run the shape at all.
+- **A comparison with a total, turned round** (`forAll`, a `!` over `exists`): `Questions.notSo` still writes a `CASE`
+  for a total that could be no value. Pure's total never is now, so a `NOT` would do there: the answers are right
+  (`Own/allSum`, `Own/noneSum`), the SQL could be smaller.
+
 ## 5. Typed objects in place of JSON text
 
 The user, 2026-12-24: "we want to see if makes sense to return typed objects from the database like structs instead of

@@ -562,10 +562,10 @@ t::T.all()->project(~[n: t|$t.n, v: t|$t.d4])->sort([~n->ascending(), ~v->ascend
 t::T.all()->sortBy(t|$t.n)->graphFetch(#{t::T{n, g1}}#)->serialize(#{t::T{n, g1}}#)
 @@a
 [{"n":1,"g1":14}]
-[{"n":2,"g1":null}]
+[{"n":2,"g1":0}]
 [{"n":3,"g1":14}]
 [{"n":4,"g1":10}]
-[{"n":5,"g1":null}]
+[{"n":5,"g1":0}]
 @@model R
 ###Pure
 Class t::S { k: Integer[1]; name: String[1]; o: t::O[0..1]; os: t::O[*]; }

@@ -3060,7 +3060,7 @@ ask::T.all()->graphFetch(#{ask::T{k, l{q}}}#)->serialize(#{ask::T{k, l{q}}}#)
 ask::T.all()->project([t|$t.k, t|$t.l.q->sum(), t|$t.l.q->size()], ['k', 'total', 'count'])
 @@a
 [1, 3, 2]
-[2, null, 0]
+[2, 0, 0]
 [3, 30, 1]
 @@model EachOwnersValueAskedJ
 ###Pure
@@ -3132,7 +3132,7 @@ ask::T.all()->graphFetch(#{ask::T{k, l{n}}}#)->serialize(#{ask::T{k, l{n}}}#)
 ask::T.all()->project([t|$t.k, t|$t.l.n->joinStrings(',')], ['k', 'names'])
 @@a
 [1, Ann,Ann]
-[2, null]
+[2, ]
 [3, Cy]
 @@model OwnersValueOfEachAskedJ
 ###Pure
@@ -3196,13 +3196,13 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ];
 ask::T.all()->graphFetch(#{ask::T{k, v}}#)->serialize(#{ask::T{k, v}}#)
 @@a
 [{"k":1,"v":2}]
-[{"k":2,"v":null}]
+[{"k":2,"v":0}]
 [{"k":3,"v":3}]
 @@q OwnersValueOfEachAskedT cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.v], ['k', 'v'])
 @@a
 [1, 2]
-[2, null]
+[2, 0]
 [3, 3]
 @@model OwnersValueOfAnObjectJ
 ###Pure

@@ -39,9 +39,9 @@ Runtime t::RT { mappings: [t::M]; connections: [ t::DB: [ c: t::C ] ]; }
 s::S.all()->project(~[k: x|$x.k, none: x|$x.o->map(e|$e.nm + '!')->isEmpty(), size: x|$x.o->map(e|$e.nm + '!')->size(), join: x|$x.o->map(e|$e.nm + '!')->sort()->joinStrings(',')])
 @@a
 [1, false, 1, r!]
-[2, true, 0, null]
+[2, true, 0, ]
 [3, false, 1, r!]
-[4, true, 0, null]
+[4, true, 0, ]
 @@q T S.o.tag.each t::RT
 s::S.all()->project(~[k: x|$x.k, v: x|$x.o->map(e|$e.nm + '!')])
 @@a
@@ -68,9 +68,9 @@ s::S.all()->groupBy([x|$x.o->map(e|$e.nm + '!')], [agg(x|$x.k, y|$y->sum())], ['
 s::S.all()->project(~[k: x|$x.k, none: x|$x.o->map(e|$e.id + $e.n)->isEmpty(), size: x|$x.o->map(e|$e.id + $e.n)->size(), total: x|$x.o->map(e|$e.id + $e.n)->sum(), most: x|$x.o->map(e|$e.id + $e.n)->max()])
 @@a
 [1, false, 1, 10, 10]
-[2, true, 0, null, null]
+[2, true, 0, 0, null]
 [3, false, 1, 10, 10]
-[4, true, 0, null, null]
+[4, true, 0, 0, null]
 @@q T S.o.sum.each t::RT
 s::S.all()->project(~[k: x|$x.k, v: x|$x.o->map(e|$e.id + $e.n)])
 @@a
@@ -97,9 +97,9 @@ s::S.all()->groupBy([x|$x.o->map(e|$e.id + $e.n)], [agg(x|$x.k, y|$y->sum())], [
 s::S.all()->project(~[k: x|$x.k, none: x|$x.o->map(e|0.5 * $e.amt)->isEmpty(), size: x|$x.o->map(e|0.5 * $e.amt)->size(), total: x|$x.o->map(e|0.5 * $e.amt)->sum(), most: x|$x.o->map(e|0.5 * $e.amt)->max()])
 @@a
 [1, false, 1, 1.75, 1.75]
-[2, true, 0, null, null]
+[2, true, 0, 0.0, null]
 [3, false, 1, 1.75, 1.75]
-[4, true, 0, null, null]
+[4, true, 0, 0.0, null]
 @@q T S.o.fee.each t::RT
 s::S.all()->project(~[k: x|$x.k, v: x|$x.o->map(e|0.5 * $e.amt)])
 @@a
@@ -155,9 +155,9 @@ s::S.all()->groupBy([x|$x.o->map(e|$e.id > 3)], [agg(x|$x.k, y|$y->sum())], ['v'
 s::S.all()->project(~[k: x|$x.k, none: x|$x.o->map(e|if($e.id > 3, |'big', |'small'))->isEmpty(), size: x|$x.o->map(e|if($e.id > 3, |'big', |'small'))->size(), join: x|$x.o->map(e|if($e.id > 3, |'big', |'small'))->sort()->joinStrings(',')])
 @@a
 [1, false, 1, big]
-[2, true, 0, null]
+[2, true, 0, ]
 [3, false, 1, big]
-[4, true, 0, null]
+[4, true, 0, ]
 @@q T S.o.pick.each t::RT
 s::S.all()->project(~[k: x|$x.k, v: x|$x.o->map(e|if($e.id > 3, |'big', |'small'))])
 @@a
@@ -183,9 +183,9 @@ s::S.all()->groupBy([x|$x.o->map(e|if($e.id > 3, |'big', |'small'))], [agg(x|$x.
 s::S.all()->project(~[k: x|$x.k, none: x|$x.o->map(e|'k')->isEmpty(), size: x|$x.o->map(e|'k')->size(), join: x|$x.o->map(e|'k')->sort()->joinStrings(',')])
 @@a
 [1, false, 1, k]
-[2, true, 0, null]
+[2, true, 0, ]
 [3, false, 1, k]
-[4, true, 0, null]
+[4, true, 0, ]
 @@q T S.o.kon.each t::RT
 s::S.all()->project(~[k: x|$x.k, v: x|$x.o->map(e|'k')])
 @@a
@@ -268,7 +268,7 @@ s::S.all()->groupBy([x|$x.o->map(e|$e.made)], [agg(x|$x.k, y|$y->sum())], ['v', 
 s::S.all()->project(~[k: x|$x.k, none: x|$x.os->map(e|$e.nm + '!')->isEmpty(), size: x|$x.os->map(e|$e.nm + '!')->size(), join: x|$x.os->map(e|$e.nm + '!')->sort()->joinStrings(',')])
 @@a
 [1, false, 2, p!,w!]
-[2, true, 0, null]
+[2, true, 0, ]
 [3, false, 2, p!,w!]
 [4, false, 1, r!]
 @@q T S.os.tag.each t::RT
@@ -299,7 +299,7 @@ s::S.all()->groupBy([x|$x.os->map(e|$e.nm + '!')], [agg(x|$x.k, y|$y->sum())], [
 s::S.all()->project(~[k: x|$x.k, none: x|$x.os->map(e|$e.id + $e.n)->isEmpty(), size: x|$x.os->map(e|$e.id + $e.n)->size(), total: x|$x.os->map(e|$e.id + $e.n)->sum(), most: x|$x.os->map(e|$e.id + $e.n)->max()])
 @@a
 [1, false, 2, 16, 12]
-[2, true, 0, null, null]
+[2, true, 0, 0, null]
 [3, false, 2, 16, 12]
 [4, false, 1, 10, 10]
 @@q T S.os.sum.each t::RT
@@ -330,7 +330,7 @@ s::S.all()->groupBy([x|$x.os->map(e|$e.id + $e.n)], [agg(x|$x.k, y|$y->sum())], 
 s::S.all()->project(~[k: x|$x.k, none: x|$x.os->map(e|0.5 * $e.amt)->isEmpty(), size: x|$x.os->map(e|0.5 * $e.amt)->size(), total: x|$x.os->map(e|0.5 * $e.amt)->sum(), most: x|$x.os->map(e|0.5 * $e.amt)->max()])
 @@a
 [1, false, 2, 3.0, 2.25]
-[2, true, 0, null, null]
+[2, true, 0, 0.0, null]
 [3, false, 2, 3.0, 2.25]
 [4, false, 1, 1.75, 1.75]
 @@q T S.os.fee.each t::RT
@@ -393,7 +393,7 @@ s::S.all()->groupBy([x|$x.os->map(e|$e.id > 3)], [agg(x|$x.k, y|$y->sum())], ['v
 s::S.all()->project(~[k: x|$x.k, none: x|$x.os->map(e|if($e.id > 3, |'big', |'small'))->isEmpty(), size: x|$x.os->map(e|if($e.id > 3, |'big', |'small'))->size(), join: x|$x.os->map(e|if($e.id > 3, |'big', |'small'))->sort()->joinStrings(',')])
 @@a
 [1, false, 2, big,small]
-[2, true, 0, null]
+[2, true, 0, ]
 [3, false, 2, big,small]
 [4, false, 1, big]
 @@q T S.os.pick.each t::RT
@@ -423,7 +423,7 @@ s::S.all()->groupBy([x|$x.os->map(e|if($e.id > 3, |'big', |'small'))], [agg(x|$x
 s::S.all()->project(~[k: x|$x.k, none: x|$x.os->map(e|'k')->isEmpty(), size: x|$x.os->map(e|'k')->size(), join: x|$x.os->map(e|'k')->sort()->joinStrings(',')])
 @@a
 [1, false, 2, k,k]
-[2, true, 0, null]
+[2, true, 0, ]
 [3, false, 2, k,k]
 [4, false, 1, k]
 @@q T S.os.kon.each t::RT
@@ -452,7 +452,7 @@ s::S.all()->groupBy([x|$x.os->map(e|'k')], [agg(x|$x.k, y|$y->sum())], ['v', 'k'
 s::S.all()->project(~[k: x|$x.k, none: x|$x.os->map(e|$e.opt)->isEmpty(), size: x|$x.os->map(e|$e.opt)->size(), join: x|$x.os->map(e|$e.opt)->sort()->joinStrings(',')])
 @@a
 [1, false, 1, a]
-[2, true, 0, null]
+[2, true, 0, ]
 [3, false, 1, a]
 [4, false, 1, b]
 @@q T S.os.opt.each t::RT
@@ -513,9 +513,9 @@ s::S.all()->groupBy([x|$x.os->map(e|$e.made)], [agg(x|$x.k, y|$y->sum())], ['v',
 s::L.all()->project(~[k: x|$x.l, none: x|$x.s.o->map(e|$e.nm + '!')->isEmpty(), size: x|$x.s.o->map(e|$e.nm + '!')->size(), join: x|$x.s.o->map(e|$e.nm + '!')->sort()->joinStrings(',')])
 @@a
 [1, false, 1, r!]
-[2, true, 0, null]
-[3, true, 0, null]
-[4, true, 0, null]
+[2, true, 0, ]
+[3, true, 0, ]
+[4, true, 0, ]
 @@q T L.so.tag.each t::RT
 s::L.all()->project(~[k: x|$x.l, v: x|$x.s.o->map(e|$e.nm + '!')])
 @@a
@@ -542,9 +542,9 @@ s::L.all()->groupBy([x|$x.s.o->map(e|$e.nm + '!')], [agg(x|$x.l, y|$y->sum())], 
 s::L.all()->project(~[k: x|$x.l, none: x|$x.s.o->map(e|$e.id + $e.n)->isEmpty(), size: x|$x.s.o->map(e|$e.id + $e.n)->size(), total: x|$x.s.o->map(e|$e.id + $e.n)->sum(), most: x|$x.s.o->map(e|$e.id + $e.n)->max()])
 @@a
 [1, false, 1, 10, 10]
-[2, true, 0, null, null]
-[3, true, 0, null, null]
-[4, true, 0, null, null]
+[2, true, 0, 0, null]
+[3, true, 0, 0, null]
+[4, true, 0, 0, null]
 @@q T L.so.sum.each t::RT
 s::L.all()->project(~[k: x|$x.l, v: x|$x.s.o->map(e|$e.id + $e.n)])
 @@a
@@ -571,9 +571,9 @@ s::L.all()->groupBy([x|$x.s.o->map(e|$e.id + $e.n)], [agg(x|$x.l, y|$y->sum())],
 s::L.all()->project(~[k: x|$x.l, none: x|$x.s.o->map(e|0.5 * $e.amt)->isEmpty(), size: x|$x.s.o->map(e|0.5 * $e.amt)->size(), total: x|$x.s.o->map(e|0.5 * $e.amt)->sum(), most: x|$x.s.o->map(e|0.5 * $e.amt)->max()])
 @@a
 [1, false, 1, 1.75, 1.75]
-[2, true, 0, null, null]
-[3, true, 0, null, null]
-[4, true, 0, null, null]
+[2, true, 0, 0.0, null]
+[3, true, 0, 0.0, null]
+[4, true, 0, 0.0, null]
 @@q T L.so.fee.each t::RT
 s::L.all()->project(~[k: x|$x.l, v: x|$x.s.o->map(e|0.5 * $e.amt)])
 @@a
@@ -629,9 +629,9 @@ s::L.all()->groupBy([x|$x.s.o->map(e|$e.id > 3)], [agg(x|$x.l, y|$y->sum())], ['
 s::L.all()->project(~[k: x|$x.l, none: x|$x.s.o->map(e|if($e.id > 3, |'big', |'small'))->isEmpty(), size: x|$x.s.o->map(e|if($e.id > 3, |'big', |'small'))->size(), join: x|$x.s.o->map(e|if($e.id > 3, |'big', |'small'))->sort()->joinStrings(',')])
 @@a
 [1, false, 1, big]
-[2, true, 0, null]
-[3, true, 0, null]
-[4, true, 0, null]
+[2, true, 0, ]
+[3, true, 0, ]
+[4, true, 0, ]
 @@q T L.so.pick.each t::RT
 s::L.all()->project(~[k: x|$x.l, v: x|$x.s.o->map(e|if($e.id > 3, |'big', |'small'))])
 @@a
@@ -658,9 +658,9 @@ s::L.all()->groupBy([x|$x.s.o->map(e|if($e.id > 3, |'big', |'small'))], [agg(x|$
 s::L.all()->project(~[k: x|$x.l, none: x|$x.s.o->map(e|'k')->isEmpty(), size: x|$x.s.o->map(e|'k')->size(), join: x|$x.s.o->map(e|'k')->sort()->joinStrings(',')])
 @@a
 [1, false, 1, k]
-[2, true, 0, null]
-[3, true, 0, null]
-[4, true, 0, null]
+[2, true, 0, ]
+[3, true, 0, ]
+[4, true, 0, ]
 @@q T L.so.kon.each t::RT
 s::L.all()->project(~[k: x|$x.l, v: x|$x.s.o->map(e|'k')])
 @@a
@@ -745,8 +745,8 @@ s::L.all()->groupBy([x|$x.s.o->map(e|$e.made)], [agg(x|$x.l, y|$y->sum())], ['v'
 s::L.all()->project(~[k: x|$x.l, none: x|$x.s.os->map(e|$e.nm + '!')->isEmpty(), size: x|$x.s.os->map(e|$e.nm + '!')->size(), join: x|$x.s.os->map(e|$e.nm + '!')->sort()->joinStrings(',')])
 @@a
 [1, false, 2, p!,w!]
-[2, true, 0, null]
-[3, true, 0, null]
+[2, true, 0, ]
+[3, true, 0, ]
 [4, false, 1, r!]
 @@q T L.sos.tag.each t::RT
 s::L.all()->project(~[k: x|$x.l, v: x|$x.s.os->map(e|$e.nm + '!')])
@@ -776,8 +776,8 @@ s::L.all()->groupBy([x|$x.s.os->map(e|$e.nm + '!')], [agg(x|$x.l, y|$y->sum())],
 s::L.all()->project(~[k: x|$x.l, none: x|$x.s.os->map(e|$e.id + $e.n)->isEmpty(), size: x|$x.s.os->map(e|$e.id + $e.n)->size(), total: x|$x.s.os->map(e|$e.id + $e.n)->sum(), most: x|$x.s.os->map(e|$e.id + $e.n)->max()])
 @@a
 [1, false, 2, 16, 12]
-[2, true, 0, null, null]
-[3, true, 0, null, null]
+[2, true, 0, 0, null]
+[3, true, 0, 0, null]
 [4, false, 1, 10, 10]
 @@q T L.sos.sum.each t::RT
 s::L.all()->project(~[k: x|$x.l, v: x|$x.s.os->map(e|$e.id + $e.n)])
@@ -807,8 +807,8 @@ s::L.all()->groupBy([x|$x.s.os->map(e|$e.id + $e.n)], [agg(x|$x.l, y|$y->sum())]
 s::L.all()->project(~[k: x|$x.l, none: x|$x.s.os->map(e|0.5 * $e.amt)->isEmpty(), size: x|$x.s.os->map(e|0.5 * $e.amt)->size(), total: x|$x.s.os->map(e|0.5 * $e.amt)->sum(), most: x|$x.s.os->map(e|0.5 * $e.amt)->max()])
 @@a
 [1, false, 2, 3.0, 2.25]
-[2, true, 0, null, null]
-[3, true, 0, null, null]
+[2, true, 0, 0.0, null]
+[3, true, 0, 0.0, null]
 [4, false, 1, 1.75, 1.75]
 @@q T L.sos.fee.each t::RT
 s::L.all()->project(~[k: x|$x.l, v: x|$x.s.os->map(e|0.5 * $e.amt)])
@@ -869,8 +869,8 @@ s::L.all()->groupBy([x|$x.s.os->map(e|$e.id > 3)], [agg(x|$x.l, y|$y->sum())], [
 s::L.all()->project(~[k: x|$x.l, none: x|$x.s.os->map(e|if($e.id > 3, |'big', |'small'))->isEmpty(), size: x|$x.s.os->map(e|if($e.id > 3, |'big', |'small'))->size(), join: x|$x.s.os->map(e|if($e.id > 3, |'big', |'small'))->sort()->joinStrings(',')])
 @@a
 [1, false, 2, big,small]
-[2, true, 0, null]
-[3, true, 0, null]
+[2, true, 0, ]
+[3, true, 0, ]
 [4, false, 1, big]
 @@q T L.sos.pick.each t::RT
 s::L.all()->project(~[k: x|$x.l, v: x|$x.s.os->map(e|if($e.id > 3, |'big', |'small'))])
@@ -899,8 +899,8 @@ s::L.all()->groupBy([x|$x.s.os->map(e|if($e.id > 3, |'big', |'small'))], [agg(x|
 s::L.all()->project(~[k: x|$x.l, none: x|$x.s.os->map(e|'k')->isEmpty(), size: x|$x.s.os->map(e|'k')->size(), join: x|$x.s.os->map(e|'k')->sort()->joinStrings(',')])
 @@a
 [1, false, 2, k,k]
-[2, true, 0, null]
-[3, true, 0, null]
+[2, true, 0, ]
+[3, true, 0, ]
 [4, false, 1, k]
 @@q T L.sos.kon.each t::RT
 s::L.all()->project(~[k: x|$x.l, v: x|$x.s.os->map(e|'k')])
@@ -928,8 +928,8 @@ s::L.all()->groupBy([x|$x.s.os->map(e|'k')], [agg(x|$x.l, y|$y->sum())], ['v', '
 s::L.all()->project(~[k: x|$x.l, none: x|$x.s.os->map(e|$e.opt)->isEmpty(), size: x|$x.s.os->map(e|$e.opt)->size(), join: x|$x.s.os->map(e|$e.opt)->sort()->joinStrings(',')])
 @@a
 [1, false, 1, a]
-[2, true, 0, null]
-[3, true, 0, null]
+[2, true, 0, ]
+[3, true, 0, ]
 [4, false, 1, b]
 @@q T L.sos.opt.each t::RT
 s::L.all()->project(~[k: x|$x.l, v: x|$x.s.os->map(e|$e.opt)])

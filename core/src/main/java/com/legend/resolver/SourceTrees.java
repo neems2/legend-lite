@@ -674,14 +674,14 @@ final class SourceTrees {
     }
 
     /** {@code n}, a value a fetched object holds: what a call answers of no values, where the database answers no
-     *  value, is what Pure answers, but for a number, which is none, as legend-engine has it over tables. */
+     *  value, is what its function answers. */
     private TypedSpec ofNone(TypedSpec n) {
         TypedSpec now = n.mapChildren(this::ofNone);
         if (!(now instanceof TypedNativeCall c) || c.args().isEmpty() || !(c.args().get(0).info().multiplicity()
                 instanceof Multiplicity.Bounded given) || given.lower() > 0) {
             return now;
         }
-        TypedSpec none = Questions.ofNoValues(c, sources.ctx());
+        TypedSpec none = Questions.ofNoValues(c, sources.ctx(), false);
         return none == null ? now
                 : Questions.orOfNone(now, none, new Callees(sources.ctx()));
     }

@@ -299,7 +299,7 @@ public final class EngineEditionRows implements EditionRows {
         pairs(m, Pure.AT_STRING_PLUS, Pure.AT_LEGEND_LITE_TEXT_PLUS_AS_THE_DATABASE);
         // with a prefix and a suffix legend-engine's SQL loses both for every list: Pure's, not copied
         pairs(m, Pure.AT_STRING_JOIN_STRINGS.subList(0, 2), Pure.AT_LEGEND_LITE_JOIN_STRINGS_AS_THE_DATABASE);
-        return m;
+        return java.util.Collections.unmodifiableMap(m);
     }
 
     @Override
@@ -332,8 +332,9 @@ public final class EngineEditionRows implements EditionRows {
         return java.util.Collections.unmodifiableMap(m);
     }
 
-    /** Outside a store query: Pure's own text and {@code toOne}, and {@code max} and {@code min} of two keeping a tie's
-     *  own element (legend-pure's answer, {@link UpstreamTies}); legend-engine's {@code executeInDb} itself. */
+    /** Outside a store query: Pure's own text and {@code toOne}, {@code max} and {@code min} of two keeping a tie's
+     *  own element (legend-pure's answer, {@link UpstreamTies}), and Pure's own total and joined text of a list;
+     *  legend-engine's {@code executeInDb} itself. */
     @Override
     public Map<FunctionId, FunctionId> outsideFunctions() {
         return OUTSIDE;
