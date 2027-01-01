@@ -2900,3 +2900,30 @@ functions-in-a-line: DefThrough/toOneManyAsSource on h2	refused	DialectCapabilit
 functions-in-a-line: DefThrough/toOneManyAsSource on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
 functions-in-a-line: DefThrough/ifAsSource on h2	fails inside	DataError: Invalid value "'c'" for parameter "array" [90008-252]
 functions-in-a-line: DefThrough/ifAsSource on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefSecond/defMany	fails inside	DataError: Binder Error: Cannot mix values of type VARCHAR and VARCHAR[] in COALESCE operator - an explicit ca
+functions-in-a-line: DefSecond/isE	wrong	not what legend-pure answers: an empty string is a value, and is not empty
+functions-in-a-line: DefSecond/isE on h2	fails inside	DataError: Invalid value "'x1'" for parameter "array" [90008-252]
+functions-in-a-line: DefSecond/isE on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefSecond/isNE	wrong	not what legend-pure answers: an empty string is a value, and is not empty
+functions-in-a-line: DefSecond/isNE on h2	fails inside	DataError: Invalid value "'x1'" for parameter "array" [90008-252]
+functions-in-a-line: DefSecond/isNE on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefSecond/conc	fails inside	DataError: Binder Error: No function matches the given name and argument types 'list_concat(VARCHAR, VARCHAR[]
+functions-in-a-line: DefSecond/conc on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+functions-in-a-line: DefSecond/conc on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefSecond/mp2	fails inside	DataError: Binder Error: Invalid LIST argument during lambda function binding!
+functions-in-a-line: DefSecond/mp2 on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+functions-in-a-line: DefSecond/mp2 on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefSecond/lst	fails inside	DataError: Binder Error: Cannot mix values of type VARCHAR and VARCHAR[] in COALESCE operator - an explicit ca
+functions-in-a-line: DefSecond/lst2	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+functions-in-a-line: DefSecond/szl	refused	NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+functions-in-a-line: DefSecond/fst	wrong	not what legend-pure answers: the first of one value is the value, x1 of x1
+functions-in-a-line: DefSecond/fst on h2	refused	DialectCapability: LIST_GET reached a dialect without a list encoding
+functions-in-a-line: DefSecond/fst on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefSecond/inn	fails inside	DataError: Binder Error: No function matches the given name and argument types 'list_contains(VARCHAR, STRING_
+functions-in-a-line: DefSecond/inn on h2	refused	DialectCapability: collection membership reached a dialect without a list encoding [collection: Call COALESCE]
+functions-in-a-line: DefSecond/inn on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefSecond/navFilt2	fails inside	DataError: Binder Error: Cannot mix values of type VARCHAR and VARCHAR[] in COALESCE operator - an explicit ca
+functions-in-a-line: DefSecond/navDef	wrong	the default's list is joined to each row: legend-pure answers x1 its three names once
+functions-in-a-line: DefSecond/intD	fails inside	DataError: Binder Error: No function matches the given name and argument types 'len(INTEGER)'. You might need 
+functions-in-a-line: DefSecond/intD on h2	fails inside	DataError: Invalid value "10" for parameter "array" [90008-252]
+functions-in-a-line: DefIfInALine/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding

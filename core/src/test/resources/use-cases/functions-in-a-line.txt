@@ -1415,3 +1415,294 @@ s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x.id->defaultIfEmpty('z')
 [x1, x1]
 [x2, x2]
 [x3, x3]
+@@seed DefSecond
+X|1|x1|k1
+X|2|x2|k2
+X|3|x3|k9
+X|4||k1
+X|5|null|k2
+B|1|x1|a|10
+B|2|x1|a|10
+B|3|x1|b|100
+B|4|x2|c|5
+C|1|k1|red
+C|2|k1|red
+C|3|k2|blue
+@@model DefSecond
+###Pure
+Class s::X { id: String[0..1]; tag: String[*]; blocks: s::B[*]; }
+Class s::B { name: String[1]; q: Integer[1]; }
+function s::nm(x:s::X[1]):String[1..*] { if($x.id->isEmpty(), |$x.id->defaultIfEmpty('b'), |'c') }
+function s::nf(x:s::X[1]):String[1..*] { $x.id->defaultIfEmpty('b') }
+###Relational
+Database t::DB ( Table X (PK INTEGER PRIMARY KEY, ID VARCHAR(20), K VARCHAR(20)) Table B (PK INTEGER PRIMARY KEY, XID VARCHAR(20), NAME VARCHAR(20), Q INTEGER) Table C (PK INTEGER PRIMARY KEY, K VARCHAR(20), COLOUR VARCHAR(20)) Join XB(X.ID = B.XID) Join XC(X.K = C.K) )
+###Mapping
+Mapping t::M
+(
+  *s::X: Relational { ~mainTable [t::DB]X id: [t::DB]X.ID, tag: [t::DB]@XC | C.COLOUR, blocks: [t::DB]@XB }
+  *s::B: Relational { ~mainTable [t::DB]B name: [t::DB]B.NAME, q: [t::DB]B.Q }
+)
+###Connection
+RelationalDatabaseConnection t::C1 { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C1 ] ]; }
+@@q DefSecond three t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x.id->defaultIfEmpty($x.id->defaultIfEmpty('z')))],['i','a'])
+@@a
+[, ]
+[null, z]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefSecond defMany t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x.tag->toOneMany())],['i','a'])
+@@a
+!! DataError: Binder Error: Cannot mix values of type VARCHAR and VARCHAR[] in COALESCE operator - an explicit cast is required
+@@on h2
+[, ""]
+[, ""]
+[null, ["blue"]]
+[x1, "x1"]
+[x1, "x1"]
+[x2, "x2"]
+[x3, "x3"]
+@@on sqlite
+[, ]
+[, ]
+[null, ["blue"]]
+[x1, x1]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefSecond isE t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x.id->defaultIfEmpty('z'))->isEmpty()],['i','a'])
+@@a
+[, true]
+[null, false]
+[x1, false]
+[x2, false]
+[x3, false]
+@@wrong not what legend-pure answers: an empty string is a value, and is not empty
+@@on h2
+!! DataError: Invalid value "'x1'" for parameter "array" [90008-252]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefSecond isNE t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty('z')->isNotEmpty()],['i','a'])
+@@a
+[, false]
+[null, true]
+[x1, true]
+[x2, true]
+[x3, true]
+@@wrong not what legend-pure answers: an empty string is a value, and is not empty
+@@on h2
+!! DataError: Invalid value "'x1'" for parameter "array" [90008-252]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefSecond eqNone t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty('z') == []],['i','a'])
+@@a
+[, false]
+[null, false]
+[x1, false]
+[x2, false]
+[x3, false]
+@@q DefSecond eqOne t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x.id->defaultIfEmpty('z')) == 'z'],['i','a'])
+@@a
+[, false]
+[null, true]
+[x1, false]
+[x2, false]
+[x3, false]
+@@q DefSecond eqEach t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty('z') == $x.id->defaultIfEmpty($x.id->defaultIfEmpty('z'))],['i','a'])
+@@a
+[, true]
+[null, true]
+[x1, true]
+[x2, true]
+[x3, true]
+@@q DefSecond conc t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty('z')->concatenate('q')->joinStrings(',')],['i','a'])
+@@a
+!! DataError: Binder Error: No function matches the given name and argument types 'list_concat(VARCHAR, VARCHAR[])'. You might need to add explicit type casts. Candidate functions: list_concat(*args ANY[]) -> ANY[]
+@@on h2
+!! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefSecond mp t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x.id->map(i|$i+'!')->defaultIfEmpty('z'))],['i','a'])
+@@a
+[, ]
+[null, z]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefSecond mp2 t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty('z')->map(i|$i+'!')->defaultIfEmpty('y')],['i','a'])
+@@a
+!! DataError: Binder Error: Invalid LIST argument during lambda function binding!
+@@on h2
+!! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefSecond lst t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty(['a','b']->defaultIfEmpty('z'))],['i','a'])
+@@a
+!! DataError: Binder Error: Cannot mix values of type VARCHAR and VARCHAR[] in COALESCE operator - an explicit cast is required
+@@on h2
+[, ""]
+[null, ["a","b"]]
+[x1, "x1"]
+[x2, "x2"]
+[x3, "x3"]
+@@on sqlite
+[, ]
+[null, ["a","b"]]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefSecond lst2 t::RT
+s::X.all()->project([x|$x.id, x|['a','b']->filter(s|$s==$x.id)->defaultIfEmpty($x.id->defaultIfEmpty('z'))],['i','a'])
+@@a
+!! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+@@q DefSecond szl t::RT
+s::X.all()->project([x|$x.id, x|['a','b']->filter(s|$s==$x.id)->defaultIfEmpty($x.id->defaultIfEmpty('z'))->size()],['i','a'])
+@@a
+!! NotImplementedException: object-space expression node TypedFilter is not substitutable yet (H2 vocabulary)
+@@q DefSecond fst t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x.id->defaultIfEmpty('z'))->first()],['i','a'])
+@@a
+[, ]
+[null, z]
+[x1, x]
+[x2, x]
+[x3, x]
+@@wrong not what legend-pure answers: the first of one value is the value, x1 of x1
+@@on h2
+!! DialectCapability: LIST_GET reached a dialect without a list encoding
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefSecond inn t::RT
+s::X.all()->project([x|$x.id, x|'x1'->in($x.id->defaultIfEmpty($x.id->defaultIfEmpty('z')))],['i','a'])
+@@a
+!! DataError: Binder Error: No function matches the given name and argument types 'list_contains(VARCHAR, STRING_LITERAL)'. You might need to add explicit type casts. Candidate functions: list_contains(list T[], element T) -> BOOLEAN
+@@on h2
+!! DialectCapability: collection membership reached a dialect without a list encoding [collection: Call COALESCE]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefSecond letf t::RT
+s::X.all()->project([x|$x.id, x|{|let a=$x.id->defaultIfEmpty('z'); $x.id->defaultIfEmpty($a);}->eval()],['i','a'])
+@@a
+[, ]
+[null, z]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefSecond ifPlain t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty(if($x.id->isEmpty(),|'b',|'c'))],['i','a'])
+@@a
+[, ]
+[null, b]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefSecond fnIf t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x->s::nm())],['i','a'])
+@@a
+[, ]
+[null, b]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefSecond fn t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x->s::nf())],['i','a'])
+@@a
+[, ]
+[null, b]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefSecond filtIf t::RT
+s::X.all()->filter(x|$x.id->defaultIfEmpty(if($x.id->isEmpty(),|$x.id->defaultIfEmpty('b'),|'c')) == 'b')->project([x|$x.id],['i'])
+@@a
+[null]
+@@q DefSecond ifOuter t::RT
+s::X.all()->project([x|$x.id, x|if($x.id->isEmpty(),|$x.id->defaultIfEmpty('b'),|'c')],['i','a'])
+@@a
+[, c]
+[null, b]
+[x1, c]
+[x2, c]
+[x3, c]
+@@q DefSecond navFilt t::RT
+s::X.all()->filter(x|$x.blocks.name->defaultIfEmpty('none') == 'none')->project([x|$x.id],['i'])
+@@a
+[]
+[null]
+[x3]
+@@q DefSecond navFilt2 t::RT
+s::X.all()->filter(x|$x.id->defaultIfEmpty($x.tag->toOneMany()) == 'blue')->project([x|$x.id],['i'])
+@@a
+!! DataError: Binder Error: Cannot mix values of type VARCHAR and VARCHAR[] in COALESCE operator - an explicit cast is required
+@@on h2
+@@on sqlite
+@@q DefSecond navEx t::RT
+s::X.all()->filter(x|$x.blocks->exists(b|$b.name->defaultIfEmpty($x.id->defaultIfEmpty('z')) == 'a'))->project([x|$x.id],['i'])
+@@a
+[x1]
+@@q DefSecond navDef t::RT
+s::X.all()->project([x|$x.id, x|$x.blocks.name->defaultIfEmpty($x.tag->defaultIfEmpty('none'))],['i','a'])
+@@a
+[, red]
+[, red]
+[null, blue]
+[x1, a]
+[x1, a]
+[x1, a]
+[x1, a]
+[x1, b]
+[x1, b]
+[x2, c]
+[x3, none]
+@@wrong the default's list is joined to each row: legend-pure answers x1 its three names once
+@@q DefSecond intD t::RT
+s::X.all()->project([x|$x.id, x|$x.blocks.q->defaultIfEmpty(0)->defaultIfEmpty(1)],['i','a'])
+@@a
+!! DataError: Binder Error: No function matches the given name and argument types 'len(INTEGER)'. You might need to add explicit type casts. Candidate functions: len(string VARCHAR) -> BIGINT len("bit" BIT) -> BIGINT len(list ANY[]) -> BIGINT
+@@on h2
+!! DataError: Invalid value "10" for parameter "array" [90008-252]
+@@on sqlite
+[, 1]
+[null, 1]
+[x1, 1]
+[x1, 1]
+[x1, 1]
+[x2, 1]
+[x3, 1]
+@@model DefIfInALine
+###Pure
+Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
+Class s::Person { firstName: String[1]; lastName: String[1]; }
+Class s::First { name: String[0..1]; names: String[*]; }
+###Mapping
+Mapping t::M
+(
+  *s::First: Pure { ~src s::Firm names: $src.name->defaultIfEmpty(if($src.tags->isEmpty(), |$src.name->defaultIfEmpty('U'), |'T')) }
+)
+###Connection
+RelationalDatabaseConnection t::C { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Relational
+Database t::DB ()
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStore: [ json: #{ JsonModelConnection { class: s::Firm; url: 'data:application/json,[{"name":"F1","tags":["a","b"],"employees":[{"firstName":"Dave","lastName":"Miles"},{"firstName":"John","lastName":"Johnson"}]},{"tags":[],"employees":[{"firstName":"Fab","lastName":"Roberts"}]},{"name":"F3","employees":[]}]'; } }# ] ]; }
+@@q DefIfInALine f t::RT
+s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
+@@a
+[{"name":"F1","names":["F1"]}]
+[{"name":"F3","names":["F3"]}]
+[{"name":null,"names":["U"]}]
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding

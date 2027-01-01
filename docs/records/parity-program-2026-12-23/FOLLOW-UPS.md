@@ -484,7 +484,7 @@ it says otherwise. `x` is an order with lists of objects (`firms`, each with a `
     an `if`, a `cast`, a `toOneMany()`, a function's body pass it on. Each review found the mismatch in a new place (one
     inside another; then through an `if` or a `cast`), each time a regression: `main` answers those, as one `COALESCE`
     in another. So the rule is `main`'s again, and this waits for the lists' own piece, which says what carries a list.
-    Every question of the two reviews is recorded (`DefNested`, `DefThrough` and the lines beside them), so that piece
+    Every question of the two reviews is recorded (`DefNested`, `DefThrough`, `DefSecond` and the lines beside them), so that piece
     starts from them.
   - `$src.name->defaultIfEmpty('Unknown')->toOne()` answers, in a line and over tables (a database's own error on
     `main`): `toOne()` reads at most one value with its one default as that value (`CollectionLanes.oneOrItsDefault`,
