@@ -229,6 +229,12 @@ public class DuckDb extends AnsiSqlRenderer {
         return false;
     }
 
+    /** {@inheritDoc} Those of a DuckDB that lite's server keeps for several people: a file alone has none. */
+    @Override
+    public AccountRights accountRights() {
+        return new DuckDbAccountRights(new DuckDb());
+    }
+
     @Override
     protected SqlWriter deployed(SqlWriter writer, com.legend.sql.SqlSource.Deployed d) {
         return called(writer, d);

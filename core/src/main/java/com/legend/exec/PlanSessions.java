@@ -135,11 +135,70 @@ public final class PlanSessions {
     /** The session of a connection that signs in, as {@code signIn} says, for this use alone; null for any other. */
     private static Sessions.@com.legend.base.Nullable Session signedIn(ExecutionPlan.Target target,
             com.legend.caller.@com.legend.base.Nullable SignIn signIn) {
+        com.legend.caller.Shared shared = com.legend.caller.Shared.started();
+        if (shared != null) {
+            Sessions.Session theirs = onTheShared(shared, target, signIn instanceof com.legend.caller.SignIn.Asking a
+                    ? a.who() : null);
+            if (theirs != null) {
+                return theirs;
+            }
+        }
         return switch (signIn) {
             case null -> asCaller(target, null);
             case com.legend.caller.SignIn.Asking a -> asCaller(target, a.who());
             case com.legend.caller.SignIn.Environment e -> byItsSecrets(target, e.values());
         };
+    }
+
+    /** On a server that keeps one DuckDB for several people ({@code shared}): the session of a target whose database is
+     *  inside the process. It is the server's file, opened as {@code caller} (its connection says {@code auth:
+     *  DelegatedKerberos}; the ticket is handed on to nobody, so one that was not handed on serves: the name that the
+     *  server's key read in it is who asks, where it is of the server's own realm), on a connection of this use
+     *  alone, and told of no catalog but the server's own, which the server's key signs in to. Any other database
+     *  inside the process is a way into the server: refused by name, before anything is opened. Null for a database
+     *  that is reached elsewhere, which opens as on any server. */
+    private static Sessions.@com.legend.base.Nullable Session onTheShared(com.legend.caller.Shared shared,
+            ExecutionPlan.Target target, com.legend.caller.@com.legend.base.Nullable Caller caller) {
+        String only = ": this server answers several people, each as themselves, on the one DuckDB it was started with"
+                + " (--duckdb), and on no other database inside it";
+        if (target.database() instanceof ExecutionPlan.Database.Platform p) {
+            throw new IllegalArgumentException("a model that names no database runs on one of lite's own inside the"
+                    + " server (" + p.type() + ")" + only);
+        }
+        if (!(target.database() instanceof ExecutionPlan.Database.Declared d)) {
+            return null;
+        }
+        DatabaseConnector connector = Connectors.of(d.connection().databaseType());
+        if (!connector.inProcess()) {
+            return null;
+        }
+        String named = "connection '" + d.connection().qualifiedName() + "'";
+        if (!connector.keepsFiles() || !(connector.opening(d.connection()) instanceof Sessions.Opening.Url file)
+                || !shared.isItsFile(file.url())) {
+            throw new IllegalArgumentException(named + " names a " + connector.type() + " database inside the server"
+                    + " that is not its own" + only);
+        }
+        if (!(d.connection().authentication() instanceof com.legend.executionplan.AuthenticationSpec.DelegatedKerberos)) {
+            throw new IllegalArgumentException(named + " opens the server's DuckDB as somebody other than the person"
+                    + " asking: here it says auth: DelegatedKerberos" + only);
+        }
+        String opens = named + " opens as the person asking (auth: DelegatedKerberos), and ";
+        String stranger = caller == null ? com.legend.caller.Caller.NO_TICKET : caller.strangerTo(shared.realm());
+        if (caller == null || stranger != null) {
+            throw new com.legend.error.NotSignedIn(opens + stranger, caller != null && caller.known());
+        }
+        refuseLoads(target, d, "the server's DuckDB, which a load fills");
+        d.connection().catalogs().forEach(c -> {
+            if (!shared.has(c.uri(), c.warehouse())) {
+                throw new IllegalArgumentException(named + " has its tables in the catalog " + c.connection() + " ("
+                        + c.warehouse() + " at " + c.uri() + "), which this server was not started with (--iceberg): its"
+                        + " key goes to no address that a model names");
+            }
+        });
+        Sessions.Session theirs = Sessions.open(file, connector, target.settings(), false, target.plannedSession(),
+                catalogs(d, shared.environment()));
+        Sessions.root(theirs).asks(shared, caller.user());
+        return theirs;
     }
 
     /** The session of a connection that signs in as the person asking ({@code auth: DelegatedKerberos}, or a database
@@ -251,17 +310,27 @@ public final class PlanSessions {
      *  where whoever runs the plan has none: what a file is told of, every session on it reads. */
     private static java.util.List<DatabaseConnector.Catalog> catalogs(ExecutionPlan.Database.Declared d,
             com.legend.caller.@com.legend.base.Nullable SignIn signIn) {
+        if (signIn instanceof com.legend.caller.SignIn.Environment e) {
+            return catalogs(d, e.values());
+        }
+        d.connection().catalogs().forEach(c -> {
+            throw new com.legend.error.NotImplementedException("connection '" + d.connection().qualifiedName() + "' has its"
+                    + " tables in the catalog " + c.connection() + ", which is signed in to by whoever runs a command"
+                    + " by hand, or by a server started with its one DuckDB and that catalog (--duckdb, --iceberg)");
+        });
+        return java.util.List.of();
+    }
+
+    /** {@link #catalogs(ExecutionPlan.Database.Declared, com.legend.caller.SignIn)} with the values that {@code environment}
+     *  holds: its runner's own, or those of a server that signs in to its catalogs itself. */
+    private static java.util.List<DatabaseConnector.Catalog> catalogs(ExecutionPlan.Database.Declared d,
+            java.util.Map<String, String> environment) {
         return d.connection().catalogs().stream().map(c -> {
-            if (!(signIn instanceof com.legend.caller.SignIn.Environment e)) {
-                throw new com.legend.error.NotImplementedException("connection '" + d.connection().qualifiedName() + "' has its"
-                        + " tables in the catalog " + c.connection() + ", which is signed in to by whoever runs a command"
-                        + " by hand: lite's server does not yet, for one who asks it");
-            }
             if (!(c.authentication() instanceof com.legend.executionplan.AuthenticationSpec.VaultUserNamePassword names)) {
                 throw new IllegalStateException("the catalog " + c.connection() + " is signed in to by no id and secret: a"
                         + " planner defect");
             }
-            var secret = secrets(c.connection(), e.values());
+            var secret = secrets(c.connection(), environment);
             String base = names.baseVaultReference() == null ? "" : names.baseVaultReference();
             com.legend.executionplan.Connection.SignIn way = c.signsIn().stream().filter(s -> !s.values().contains(
                     com.legend.executionplan.Connection.SignIn.Value.token)).findFirst().orElseThrow(() ->

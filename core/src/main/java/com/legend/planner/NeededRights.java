@@ -8,7 +8,9 @@ import com.legend.base.RunScope;
 import com.legend.compiler.element.ModelContext;
 import com.legend.database.Databases;
 import com.legend.error.ErrorKind;
+import com.legend.model.AuthenticationSpec;
 import com.legend.model.ConnectionDefinition;
+import com.legend.model.ConnectionSpecification;
 import com.legend.sql.dialect.AccountRights;
 import com.legend.sql.dialect.BatchLanding;
 import com.legend.sql.dialect.DeployedViews;
@@ -63,7 +65,10 @@ public record NeededRights(String says, List<Account> accounts) {
         ConnectionDefinition connection = DeploymentPlanner.history(ctx, deployment);
         SqlDialect dialect = Databases.dialect(connection.databaseType());
         BatchLanding on = HistoryPlanner.landing(ctx, deployment);
-        if (!dialect.hasAccounts()) {
+        // a database with no accounts that a connection opens as the person asking is one that lite's server keeps them for
+        String servers = !dialect.hasAccounts() && connection.authentication() instanceof AuthenticationSpec.DelegatedKerberos
+                && connection.specification() instanceof ConnectionSpecification.LocalFile file ? file.path() : null;
+        if (!dialect.hasAccounts() && servers == null) {
             return new NeededRights(connection.databaseType() + " has no accounts: whoever may open its file may deploy, load and"
                     + " read, and there is no right to give." + (on.catalog() == null ? "" : " The catalog that its Iceberg tables"
                             + " are in has rights of its own, which legend-lite does not list yet."), List.of());
@@ -80,7 +85,7 @@ public record NeededRights(String says, List<Account> accounts) {
             String ingest = t.kept().getFirst().ingest();
             landed.put(ingest, HistoryPlanner.uses(ctx, deployment, ingest));
         }
-        String database = connection.specification().database();
+        String database = servers != null ? servers : connection.specification().database();
         if (database == null) {
             throw new IllegalArgumentException("the connection " + connection.qualifiedName() + " does not say which database it"
                     + " is of, so no right on it can be written");

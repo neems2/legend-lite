@@ -280,6 +280,31 @@ public final class LiteV1Planning {
         return Answer.written();
     }
 
+    /** What a {@code GRANT} or a {@code REVOKE} answers: no rows. */
+    public static final String NO_ROWS = "{\"shape\":\"RELATION\",\"columns\":[],\"rows\":[]}";
+
+    /**
+     * The {@code GRANT} or the {@code REVOKE} that a {@code query/run} request's query is, or null where it is a query:
+     * a lambda whose whole body is one {@code #SQL{ }#} that begins with either word. It is sent to the call a query
+     * is sent to, and answers no rows ({@link #NO_ROWS}), in {@code json} alone. The host that keeps rights gives or
+     * takes it; this reads it and does neither.
+     */
+    public static com.legend.protocol.sql.SqlAst.@com.legend.base.Nullable Access access(String body) {
+        LiteV1Api.Request request = LiteV1Api.read(body, "a query/run request", Set.of("params", "runtime", "dependencies"),
+                "model", "query", "format");
+        com.legend.protocol.spec.LambdaFunction query = LiteV1Api.lambda(request, "query");
+        if (query.body().size() != 1 || !(query.body().get(0) instanceof com.legend.protocol.spec.SqlIsland island)
+                || island.language() != com.legend.protocol.spec.IslandLanguage.SQL) {
+            return null;
+        }
+        com.legend.protocol.sql.SqlAst.Access access = com.legend.door.Parse.sqlAccess(island.sql());
+        if (access != null && spelled(Format.class, LiteV1Api.text(request, "format"),
+                "a query runs in the format json or arrow") != Format.JSON) {
+            throw new LiteV1Api.MalformedRequest("a GRANT or a REVOKE answers no rows: ask it in the format json");
+        }
+        return access;
+    }
+
     /**
      * The run's parameter values ({@code params}, by name) read by the query's own declaration of each -- its type, the
      * declarations its plan carries -- as its Pure type's Java value, the form {@code exec.PlanParameters} checks and

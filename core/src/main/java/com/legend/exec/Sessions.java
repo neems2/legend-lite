@@ -57,6 +57,14 @@ public final class Sessions {
         Session() {
         }
 
+        /** This session is {@code person}'s from now on, on the database that a server keeps for several people
+         *  ({@code shared}): each statement it sends is checked first against what they were given. Said before it
+         *  has sent any, to a session of a database that holds its people's rights so. */
+        void asks(com.legend.caller.Shared shared, String person) {
+            throw new IllegalStateException("this session's statements are checked for nobody: a server keeps no"
+                    + " database of its kind for several people");
+        }
+
         /** The token of the session this one is: its own, or the owner's for a view. */
         Object identity() {
             return token;

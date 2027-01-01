@@ -95,6 +95,10 @@ public final class DuckDbSessions {
         private final boolean owning;
         private final Sessions.@Nullable FileFolder folder;
         private final SessionState state = new SessionState();
+        /** Who its statements are checked for, on a server's one DuckDB; none on any other. Said once, before the
+         *  session sends a statement. */
+        private final java.util.concurrent.atomic.AtomicReference<DuckDbStatements.@Nullable Asks> asks =
+                new java.util.concurrent.atomic.AtomicReference<>();
 
         Native(DuckConnection c, boolean owning, Sessions.@Nullable FileFolder folder) {
             this.c = c;
@@ -113,8 +117,13 @@ public final class DuckDbSessions {
         }
 
         @Override
+        void asks(com.legend.caller.Shared shared, String person) {
+            asks.set(new DuckDbStatements.Asks(shared, person));
+        }
+
+        @Override
         Statements statementsWith(SessionState state) {
-            return new DuckDbStatements(c, state);
+            return new DuckDbStatements(c, state, asks.get());
         }
 
         @Override

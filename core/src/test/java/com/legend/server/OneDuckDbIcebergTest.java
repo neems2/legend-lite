@@ -1,0 +1,183 @@
+// Copyright 2026 Legend Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+package com.legend.server;
+
+import com.legend.Compiler;
+import com.legend.Execution;
+import com.legend.base.RunControl;
+import com.legend.caller.Caller;
+import com.legend.caller.Shared;
+import com.legend.caller.SignIn;
+import com.legend.compiler.element.ModelContext;
+import com.legend.error.DataError;
+import com.legend.error.NotSignedIn;
+import com.legend.exec.DuckDbExtensions;
+import com.legend.exec.Polaris;
+import com.legend.result.Output;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** A server's one DuckDB, its tables Iceberg tables of a catalog, which the command line deployed and loaded: several
+ *  people ask it, each as themselves, and each is answered what they were given and nothing else. */
+class OneDuckDbIcebergTest {
+
+    static {
+        DuckDbExtensions.given();
+    }
+
+    private static final Map<String, String> SIGNS_IN = Map.of("LAKE_ID", Polaris.ID, "LAKE_SECRET", Polaris.SECRET);
+    private static final String LIVE = "desk::Live";
+    private static final String PRODUCT = "|#P{desk::Book.ids}#";
+    private static final String TABLE = "|#I{desk::Trades.TRADES}#->select(~[ID])";
+
+    @TempDir
+    Path dir;
+
+    private String warehouse;
+    private Path file;
+    private Shared one;
+
+    /** The desk's model, its DuckDB opened as {@code auth} says, its tables in {@code warehouse} at {@code uri}. */
+    private String model(String auth, String uri, String warehouse) {
+        return """
+                ###Lakehouse
+                Ingest desk::Trades Delta<CSV(parseHeader=true)> writeMode=AppendOnly datasetGroup=desk
+                [ TRADES( ID: BigInt, DESK: Varchar(8) ); ]
+                Deployment desk::Live
+                {
+                  deploys: [ desk::Trades, desk::Book ]; history: desk::Duck as Iceberg(catalog=desk::Lake, namespace='desk');
+                }
+                ###DataProduct
+                DataProduct desk::Book
+                {
+                  title: 'Book'
+                  accessPoints: [ tables ('Its tables') [ ids: LH(|#I{desk::Trades.TRADES}#->select(~[ID])) ] ]
+                }
+                ###Relational
+                Database desk::DB ( )
+                ###Connection
+                RelationalDatabaseConnection desk::Duck
+                {
+                  store: desk::DB; type: DuckDB; specification: DuckDB { path: '%s'; }; auth: %s;
+                }
+                RelationalDatabaseConnection desk::Lake
+                {
+                  store: desk::DB; type: Iceberg; specification: Iceberg { uri: '%s'; warehouse: '%s'; };
+                  auth: UserNamePassword { userNameVaultReference: 'LAKE_ID'; passwordVaultReference: 'LAKE_SECRET'; };
+                }
+                """.formatted(file.toString().replace('\\', '/'), auth, uri, warehouse);
+    }
+
+    private String model(String auth) {
+        return model(auth, Polaris.uri(), warehouse);
+    }
+
+    /** The platform's part, by the command line: the desk's tables and its product made, and three trades loaded. Then
+     *  the server starts, with that file and that catalog. */
+    @BeforeEach
+    void deployedLoadedAndStarted() throws Exception {
+        file = dir.resolve("lake.duckdb");
+        warehouse = Polaris.warehouse(dir.resolve("lake"));
+        Path text = Files.writeString(dir.resolve("model.pure"), model("Test"));
+        ByteArrayOutputStream said = new ByteArrayOutputStream();
+        PrintStream out = new PrintStream(said, true, StandardCharsets.UTF_8);
+        assertEquals(DeployCommand.DEPLOYED, DeployCommand.run(new String[] { "deploy", "--model", text.toString(),
+            "--deployment", LIVE }, SIGNS_IN, out, out), said.toString(StandardCharsets.UTF_8));
+        assertEquals(LoadCommand.LANDED, LoadCommand.run(new String[] { "load", "--model", text.toString(), "--deployment",
+            LIVE, "--ingest", "desk::Trades", "--file", "TRADES=" + Files.writeString(dir.resolve("trades.csv"),
+                    "ID,DESK\n1,A\n2,A\n3,B\n") }, SIGNS_IN, out, out), said.toString(StandardCharsets.UTF_8));
+        one = Shared.start(file, List.of(java.util.Map.entry(Polaris.uri(), warehouse)), "LITE.TEST", "security",
+                SIGNS_IN);
+    }
+
+    @AfterEach
+    void stopped() {
+        if (one != null) {
+            one.close();
+        }
+    }
+
+    private static SignIn as(String principal) {
+        return new SignIn.Asking(Caller.unproven(principal, "the ticket of " + principal + " was not handed on"));
+    }
+
+    /** What {@code query} of {@code model} answers {@code signIn} on the desk's deployment: its lines. */
+    private static List<String> asked(String model, String query, SignIn signIn) throws Exception {
+        ModelContext ctx = Compiler.compileModel(model);
+        StringWriter answer = new StringWriter();
+        Execution.runOnProjectDatabases(Compiler.query(ctx, query), LIVE, null, Map.of(), signIn, new Output.Csv(answer),
+                new RunControl());
+        return answer.toString().lines().toList();
+    }
+
+    private List<String> asked(String query, String principal) throws Exception {
+        return asked(model("DelegatedKerberos"), query, as(principal));
+    }
+
+    /** A person reads the product they were given and is refused the one they were not, and the desk's own tables
+     *  until those are given too. Taken away, it is refused again. */
+    @Test
+    void eachPersonReadsWhatTheyWereGiven() throws Exception {
+        DataError nothingYet = assertThrows(DataError.class, () -> asked(PRODUCT, "risk_bob@LITE.TEST"));
+        assertTrue(nothingYet.getMessage().contains("permission denied: risk_bob"), nothingYet.getMessage());
+
+        one.change(true, "risk_bob", "", "desk__book", "ids");
+        assertEquals(List.of("ID", "1", "2", "3"), asked(PRODUCT, "risk_bob@LITE.TEST"));
+
+        DataError notTheirs = assertThrows(DataError.class, () -> asked(PRODUCT, "fin_cat@LITE.TEST"));
+        assertTrue(notTheirs.getMessage().contains("permission denied: fin_cat"), notTheirs.getMessage());
+        DataError notTheTable = assertThrows(DataError.class, () -> asked(TABLE, "risk_bob@LITE.TEST"));
+        assertTrue(notTheTable.getMessage().contains("permission denied: risk_bob"), notTheTable.getMessage());
+
+        one.change(false, "risk_bob", "", "desk__book", "ids");
+        assertThrows(DataError.class, () -> asked(PRODUCT, "risk_bob@LITE.TEST"));
+    }
+
+    /** Nobody is answered who did not show who they are: no ticket, one this server does not take, a name of another
+     *  realm. */
+    @Test
+    void nobodyIsAnsweredWhoDidNotSignIn() {
+        String model = model("DelegatedKerberos");
+        one.change(true, "risk_bob", "", "desk__book", "ids");
+        assertThrows(NotSignedIn.class, () -> asked(model, PRODUCT, null));
+        assertThrows(NotSignedIn.class, () -> asked(model, PRODUCT, new SignIn.Asking(Caller.unproven("", "forged"))));
+        NotSignedIn elsewhere = assertThrows(NotSignedIn.class, () -> asked(PRODUCT, "risk_bob@OTHER.TEST"));
+        assertTrue(elsewhere.getMessage().contains("another realm"), elsewhere.getMessage());
+    }
+
+    /** A model names no database inside the server but its one, as the person who asks, and no catalog but the
+     *  server's. */
+    @Test
+    void noOtherDatabaseInsideTheServer() {
+        IllegalArgumentException asSomebodyElse = assertThrows(IllegalArgumentException.class,
+                () -> asked(model("Test"), PRODUCT, as("risk_bob@LITE.TEST")));
+        assertTrue(asSomebodyElse.getMessage().contains("auth: DelegatedKerberos"), asSomebodyElse.getMessage());
+
+        String elsewhere = model("DelegatedKerberos").replace(file.toString().replace('\\', '/'),
+                dir.resolve("another.duckdb").toString().replace('\\', '/'));
+        IllegalArgumentException anotherFile = assertThrows(IllegalArgumentException.class,
+                () -> asked(elsewhere, PRODUCT, as("risk_bob@LITE.TEST")));
+        assertTrue(anotherFile.getMessage().contains("that is not its own"), anotherFile.getMessage());
+
+        String anotherCatalog = model("DelegatedKerberos", "http://127.0.0.1:9/catalog", warehouse);
+        IllegalArgumentException itsKeyStays = assertThrows(IllegalArgumentException.class,
+                () -> asked(anotherCatalog, PRODUCT, as("risk_bob@LITE.TEST")));
+        assertTrue(itsKeyStays.getMessage().contains("was not started with"), itsKeyStays.getMessage());
+    }
+}

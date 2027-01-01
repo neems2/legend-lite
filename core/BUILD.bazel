@@ -273,7 +273,7 @@ legend_java_library(
     # says it at the class level; tools/deps/core-layers.txt pins this list.
     # //duckdb: DuckDB read through its C library, the binding's sessions (the serving path's step 8, D16, 2026-12-14):
     # a runtime library of the product's own, reaching //base alone, never a planning one
-    deps = ["//base", "//duckdb", "//json", ":cache", ":caller", ":diagnostics", ":error", ":execution_plan", ":result",
+    deps = ["//base", "//duckdb", "//duckdb:duckdb_check", "//json", ":cache", ":caller", ":diagnostics", ":error", ":execution_plan", ":result",
             ":sql", ":values",
             # the pool exec keeps things in (docs/designs/2026-12-20-commons-pool.md)
             "@commons_pool2//jar"],
@@ -835,6 +835,10 @@ legend_java_library(
             "src/test/java/com/legend/server/SilentNetworkPostgresTest.java",
             # a load into a catalog's tables is :history_loads_iceberg_test's alone: it reads the catalog
             "src/test/java/com/legend/server/LoadIntoACatalogDuckDbTest.java",
+            # and so are the people of a server's one DuckDB, whose tables are in a catalog
+            "src/test/java/com/legend/server/OneDuckDbIcebergTest.java",
+            # a server's one DuckDB, with its people's tickets, is :one_duckdb_server_test's alone
+            "src/test/java/com/legend/server/OneDuckDbServerTest.java",
             # a query run as the person who sent it is :kerberos_postgres_test's alone
             "src/test/java/com/legend/server/Firefox.java",
             "src/test/java/com/legend/server/KerberosCallersPostgresTest.java",
@@ -2058,6 +2062,45 @@ junit_test(
     visibility = ["//gates:__pkg__"],
 )
 
+# LITE'S SERVER WITH ONE DUCKDB INSIDE IT, FOR SEVERAL PEOPLE (docs/designs/2027-01-01-one-duckdb-for-several-people.md):
+# the shipped server's routes and transport, a Kerberos server in the test's process (Apache Kerby), and a catalog of
+# Iceberg tables (Polaris) that the command line deployed and loaded
+junit_test(
+    name = "one_duckdb_server_test",
+    tags = ["block-network", "manual"],
+    memory_mb = 1536,
+    size = "medium",
+    srcs = [
+        "src/test/java/com/legend/exec/DuckDbExtensions.java",
+        "src/test/java/com/legend/exec/Polaris.java",
+        "src/test/java/com/legend/server/OneDuckDbServerTest.java",
+        "src/test/java/com/legend/server/Served.java",
+    ],
+    data = [
+        # DuckDB's own extensions for such tables, as Python's package carries them
+        "//python:wheel_duckdb",
+        "@embedded_polaris//:polaris",
+        "@embedded_polaris//:polaris/POLARIS_ROOT",
+    ],
+    jvm_flags = [
+        "-Dduckdb.extensions.root=$(rlocationpath //python:wheel_duckdb)",
+        "-Dembedded.polaris.root=$(rlocationpath @embedded_polaris//:polaris/POLARIS_ROOT)",
+    ],
+    select = ["--select-class=com.legend.server.OneDuckDbServerTest"],
+    runtime_deps = [":drivers"],
+    target_compatible_with = compatible_with(["linux_x86_64"]),
+    deps = [
+        ":core",
+        ":jetty_transport",
+        "//base",
+        "//json",
+        "//testing",
+        "//testing:kerberos",
+        "@maven_test//:org_junit_jupiter_junit_jupiter_api",
+    ],
+    visibility = ["//gates:__pkg__"],
+)
+
 # A LOAD, A REFRESH AND A DEPLOY ASKED OF THE SERVER, run as the person who asks
 # (docs/designs/2026-12-25-load-and-refresh-from-anywhere.md, step 10): the runners' shared cases, on the same Kerberos
 # server and Postgres
@@ -2475,6 +2518,7 @@ junit_test(
         "src/test/java/com/legend/exec/KeptQuestions.java",
         "src/test/java/com/legend/exec/Polaris.java",
         "src/test/java/com/legend/server/LoadIntoACatalogDuckDbTest.java",
+        "src/test/java/com/legend/server/OneDuckDbIcebergTest.java",
     ],
     data = _HISTORY_LOADS_DATA + [
         # DuckDB's own extensions for such tables, as Python's package carries them
@@ -2498,6 +2542,7 @@ junit_test(
         "--select-class=com.legend.exec.DeployedAccessPointsDuckDbIcebergTest",
         "--select-class=com.legend.exec.HistoryLoadsDuckDbIcebergTest",
         "--select-class=com.legend.server.LoadIntoACatalogDuckDbTest",
+        "--select-class=com.legend.server.OneDuckDbIcebergTest",
     ],
     runtime_deps = [":drivers"],
     deps = [
