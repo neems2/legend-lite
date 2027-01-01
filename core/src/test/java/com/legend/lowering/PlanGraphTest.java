@@ -299,6 +299,16 @@ class PlanGraphTest {
         "g::Person.all()->sortBy(p|$p.name)->filter(p|$p.age > 30)->sortBy(p|$p.age)->filter(p|$p.name == 'a')"
                 + "->project(~[name: p|$p.name])",
         "g::Person.all()->sortBy(p|$p.name)->project(~[name: p|$p.name, age: p|$p.age])->filter(x|$x.age > 30)",
+        // a key that asks of other rows takes its names before the steps after it take theirs
+        "g::Person.all()->sortBy(p|$p.addresses->exists(a|$a.street == 'a'))"
+                + "->project(~[n: p|$p.addresses->exists(a|$a.street == 'b')])",
+        "g::Person.all()->sortBy(p|$p.addresses->exists(a|$a.street == 'a'))"
+                + "->filter(p|$p.addresses->exists(a|$a.street == 'b'))->project(~[n: p|$p.name])",
+        "g::Person.all()->sortBy(p|$p.atHome())->project(~[n: p|$p.atHome()])",
+        "g::Person.all()->sortBy(p|$p.addresses.street->joinStrings(','))"
+                + "->project(~[n: p|$p.addresses->exists(a|$a.street == 'b')])",
+        "g::Person.all()->sortBy(p|$p.atHome())->sortBy(p|$p.addresses->exists(a|$a.street == 'a'))"
+                + "->filter(p|$p.atHome())->project(~[n: p|$p.atHome()])",
     })
     void inAnOrderThenTheirColumns(String query) {
         Plan plan = Plan.of(lowerer(), rows("|" + query));
@@ -307,6 +317,20 @@ class PlanGraphTest {
         assertTrue(steps.indexOf(Plan.OrderBy.class) >= 0, query);
         assertTrue(steps.indexOf(Plan.Compute.class) > steps.indexOf(Plan.OrderBy.class), query);
         assertEquals(1, steps.stream().filter(step -> Plan.Source.class.isAssignableFrom(step)).count(), query);
+    }
+
+    @Test
+    @DisplayName("a graph's objects in the order of a value that asks of other rows, then kept by one that does")
+    void aGraphsObjectsInTheOrderOfAValueOfOtherRows() {
+        TypedSerializeGraph graph = graph("|g::Person.all()->sortBy(p|$p.addresses->exists(a|$a.street == 'a'))"
+                + "->filter(p|$p.addresses->exists(a|$a.street == 'b'))"
+                + "->graphFetch(" + PEOPLE + ")->serialize(" + PEOPLE + ")");
+        Plan plan = Plan.of(lowerer(), graph);
+        assertNotNull(plan);
+        Plan rows = plan.inside(graph);
+        assertNotNull(rows);
+        List<Class<?>> steps = steps(rows);
+        assertTrue(steps.indexOf(Plan.Filter.class) > steps.indexOf(Plan.OrderBy.class), steps.toString());
     }
 
     @ParameterizedTest
