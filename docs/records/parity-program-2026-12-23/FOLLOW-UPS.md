@@ -532,6 +532,19 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
     `$src.tags->concatenate($src.alt)`);
   - a checked fetch shows, in an object's source, what its made objects read of the owner (no oracle: legend-engine
     does not make the objects).
+  - an owner mapped by a union of tables whose sets each map a list of values (`tags: [DB]@PT | TG.V` in both): the
+    root's object comes once for each value, a fetch of `T{k}` alone too, on `main` as well. A made object that reads
+    the owner now reaches it, where `main` refused the made object by name (`{"k":1,"l":[…]}` twice; with
+    `$src.tags->joinStrings(',')` DuckDB refuses the statement and SQLite says "malformed JSON"). The list of values
+    is to be gathered, or asked as a question, before the sets are put together (the third review's S1);
+  - an internal error (`UnfoldableRef: $row:…`): a function inside a function whose inner test reads a list of the
+    made object's item, `a = $src.orders->filter(z|$z.parts->exists(p|$p.p->in($o.parts.p))).item`, over records and
+    tables. `main` fails the same way at the root with no object made (`->in($src.tags)`), and refused the made one
+    by name. It is a question two rows away from the list it reads (the third review's S2);
+  - a function that gives a list written in place (`$o.parts->map(z|[$z.p, $src.first])`) fails inside
+    ("MULTIPLICITY-STAMP INVARIANT VIOLATED"), as `[$z.p, 'x']` does on `main`, at the root and in a made object;
+  - DuckDB's order of a list read once for each value of another shows in a joined text too
+    (`$o.parts->map(z|$src.tags)->joinStrings(',')`: `y0,x0,y0,x0`, where SQLite's is `x0,y0,x0,y0`).
 - **One for each of a list of values that are no objects, fetched:** `l: $src.orders.item->map(i|^O(n = $i))`. As
   columns it answers a row for each. A fetch writes a list of such values as they are, so a graph of objects made of
   them has no rows to be read off yet.

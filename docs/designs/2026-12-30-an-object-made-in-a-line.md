@@ -210,6 +210,10 @@ before they refused the shapes found wrong.
 
 ## Built, 2027-01-01: the objects made of a list read the list's owner
 
+**Signed off:** the user, 2027-01-01: "Okay I'll take all your recommendations" (asked to accept this section added to
+the signed page, the five answers that `main` multiplies becoming refusals by name, and the ten new answers recorded
+as wrong in list order on DuckDB).
+
 One of the three shapes left to part 2, tried and then built: `l: $src.orders->map(o|^L(owner = $src.first, item =
 $o.item))`, fetched. Nothing new was needed. The refusal stood because a value of a fetched object was lowered against
 its own row alone, whichever variable it read: the lowering has a stack of the rows around a query and resolves a
