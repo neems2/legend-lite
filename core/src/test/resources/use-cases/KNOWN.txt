@@ -2766,3 +2766,149 @@ reviews-791: TU5/f_2	refused	NotImplementedException: a query over a class mappe
 reviews-791: TU7/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
 reviews-791: TU8/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
 reviews-791: TStar/f	refused	MappingResolutionException: class 'ask::L' set 'ask_L' is not mapped in mapping 'ask::M' (M2M explosion 'i*' i
+reviews-780-chains: P/A on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P/AChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P/B on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P/BChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P/C on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P/CChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P/L on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P/LChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P3/AChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P3/A on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P3/CChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P3/C on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P3/DChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: P3/D on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+reviews-780-chains: P3/OChecked	refused	NotImplementedException: class-typed property '$_s12.$held:one' used as a whole value is graph output (Phase 
+reviews-780-chains: P3/O	refused	NotImplementedException: class-typed property '$_s7.$held:one' used as a whole value is graph output (Phase H
+reviews-780-chains: PM/AChecked	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+reviews-780-chains: PM/A	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+reviews-780-chains: PM/CChecked	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+reviews-780-chains: PM/C	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+reviews-780-chains: PM/DChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: PM/D on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+reviews-780-chains: PM/OChecked	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
+reviews-780-chains: PM/O	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
+reviews-780-chains: PC/AChecked	refused	NotImplementedException: a graph child whose objects its owner's own record holds is not supported yet
+reviews-780-chains: PC/A on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: PC/CChecked	refused	NotImplementedException: a graph child whose objects its owner's own record holds is not supported yet
+reviews-780-chains: PC/C on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: PC/DChecked	refused	NotImplementedException: a graph child whose objects its owner's own record holds is not supported yet
+reviews-780-chains: PC/D on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+reviews-780-chains: PC/OChecked	refused	NotImplementedException: a graph child whose objects its owner's own record holds, read as 's::Sub', a class u
+reviews-780-chains: PC/O	refused	NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabul
+reviews-780-chains: PU/AChecked	refused	NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
+reviews-780-chains: PU/A	refused	NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
+reviews-780-chains: PU/CChecked	refused	NotImplementedException: reducer 'meta::pure::functions::string::joinStrings' over an unregistered computed ->
+reviews-780-chains: PU/C	refused	NotImplementedException: reducer 'meta::pure::functions::string::joinStrings' over an unregistered computed ->
+reviews-780-chains: PU/DChecked	refused	NotImplementedException: multi-hop navigation loc.owns.name through an embedded/slot head is not supported yet
+reviews-780-chains: PU/D	refused	NotImplementedException: multi-hop navigation loc.owns.name through an embedded/slot head is not supported yet
+reviews-780-chains: XJC/AChecked	refused	NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, 
+reviews-780-chains: XJC/BChecked	refused	NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, 
+reviews-780-chains: XJC/B	refused	NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, 
+reviews-780-chains: XJC/CChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-780-chains: XJC/C	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-780-chains: XJC/DChecked	refused	NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, 
+reviews-780-chains: XJC/D	refused	NotImplementedException: 'doc' used as a whole value is read through a Binding: that, or whether it is there, 
+reviews-780-chains: XJC/EChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-780-chains: XJC/E	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-780-chains: XU/BChecked	fails inside	DataError: Cast exception: <computed> cannot be cast to Sub
+reviews-780-chains: XU/B	fails inside	DataError: Cast exception: <computed> cannot be cast to Sub
+reviews-780-chains: XN/AChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: XN/A on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: XN/BChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: XN/B on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: XN/CChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: XN/C on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: XN/DChecked	refused	NotImplementedException: navigation through class-typed slot property 'in' is not supported yet [assocs=[subTy
+reviews-780-chains: XN/D	refused	NotImplementedException: navigation through class-typed slot property 'in' is not supported yet [assocs=[subTy
+reviews-780-chains: XN/EChecked	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-780-chains: XN/E	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+reviews-780-chains: XN/FChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: XN/F on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: V/A	refused	MappingResolutionException: property 'owns' of class 's::Loc' is not mapped in mapping 't::M'
+reviews-780-chains: V/AChecked	refused	MappingResolutionException: property 'owns' of class 's::Loc' is not mapped in mapping 't::M'
+reviews-780-chains: V/B	refused	MappingResolutionException: property 'owns' of class 's::Loc' is not mapped in mapping 't::M'
+reviews-780-chains: V/BChecked	refused	MappingResolutionException: property 'owns' of class 's::Loc' is not mapped in mapping 't::M'
+reviews-780-chains: V/E	refused	NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads an object of m::Own given to met
+reviews-780-chains: V/EChecked	refused	NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads an object of m::Own given to met
+reviews-780-chains: V/F on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: V/FChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: V/H	refused	NotImplementedException: reducer 'meta::pure::functions::string::joinStrings' over an unregistered computed ->
+reviews-780-chains: V/HChecked	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'owns' and of a value of its o
+reviews-780-chains: Z/A	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/AChecked	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/B	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/BChecked	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/C	refused	NotImplementedException: property 'addr' of 't::C' is not supported: its transform in 't::M' reads a list of a
+reviews-780-chains: Z/CChecked	refused	NotImplementedException: property 'addr' of 't::C' is not supported: its transform in 't::M' reads a list of a
+reviews-780-chains: Z/D	refused	NotImplementedException: property 'addr' of 't::D' is not supported: its transform in 't::M' reads a list of a
+reviews-780-chains: Z/DChecked	refused	NotImplementedException: property 'addr' of 't::D' is not supported: its transform in 't::M' reads a list of a
+reviews-780-chains: Z/E	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/EChecked	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/F	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/FChecked	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/G	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/GChecked	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/H	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/HChecked	refused	ModelException: Error in class mapping 't::M' for property 'mk' - Type error: 'm::Own' is not in the class hie
+reviews-780-chains: Z/I on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: Z/IChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: L/A	refused	NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads a whole object of m::Loc in Type
+reviews-780-chains: L/AChecked	refused	NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads a whole object of m::Loc in Type
+reviews-780-chains: L/B on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: L/BChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: L/C on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: L/CChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: L/D	refused	NotImplementedException: instanceOf(s::Sub) over a row of s::R: the row carries no columns of 's::Sub' (not a 
+reviews-780-chains: L/DChecked	refused	NotImplementedException: instanceOf(s::Sub) over a row of s::R: the row carries no columns of 's::Sub' (not a 
+reviews-780-chains: L/E	refused	NotImplementedException: navigation through class-typed slot property 'rows' is not supported yet [assocs=[sub
+reviews-780-chains: L/EChecked	refused	NotImplementedException: navigation through class-typed slot property 'rows' is not supported yet [assocs=[sub
+reviews-780-chains: K/B on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+reviews-780-chains: K/BChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: K/E on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: K/EChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: K/F on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: K/FChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: K/W	refused	NotImplementedException: a question about the objects of several lists joined into one, told apart, sorted or 
+reviews-780-chains: K/WChecked	refused	NotImplementedException: a question about the objects of several lists joined into one, told apart, sorted or 
+reviews-780-chains: K/V	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'owns' and of a value of its o
+reviews-780-chains: K/VChecked	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'owns' and of a value of its o
+reviews-780-chains: K/projB on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+reviews-780-chains: K/own	refused	ParseException: ->subType() is supported only at root level
+reviews-780-chains: K/ownChecked	refused	ParseException: ->subType() is supported only at root level
+reviews-780-chains: N/B	refused	NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
+reviews-780-chains: N/BChecked	refused	NotImplementedException: auto-map mapper body node TypedPackageableRef is not inlinable yet
+reviews-780-chains: N/D	refused	NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads a whole object of s::RecJ in Typ
+reviews-780-chains: N/DChecked	refused	NotImplementedException: a query over a class mapped in Pure, 'm::Loc', reads a whole object of s::RecJ in Typ
+reviews-780-chains: N/F on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: N/FChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: N/G on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: N/GChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: N/ownDer	refused	NotImplementedException: 'label' of a JSON record read as 's::Lane', a class under its own, in a fetch's tree 
+reviews-780-chains: N/ownP	refused	MappingResolutionException: property 'stc_s__Lane___lane' of class 's::Loc' has no binding in mapping 't::M' (
+reviews-780-chains: C/A	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
+reviews-780-chains: C/AChecked	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
+reviews-780-chains: C/B	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
+reviews-780-chains: C/B on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: C/BChecked	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
+reviews-780-chains: C/BChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: C/C on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: C/CChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: C/D on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: C/DChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: C/G	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
+reviews-780-chains: C/G on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: C/GChecked	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
+reviews-780-chains: C/GChecked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: C/H	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
+reviews-780-chains: C/HChecked	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
+reviews-780-chains: C/pC on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: C/pG	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
+reviews-780-chains: C/pG on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: C/pH	refused	NotImplementedException: class-typed property '$x.lead' used as a whole value is graph output (Phase H4)
+reviews-780-chains: C/sz	fails inside	DataError: Cast exception: <computed> cannot be cast to PA
+reviews-780-chains: C/sz on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-780-chains: I/plain on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-780-chains: I/sub on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
