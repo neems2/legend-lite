@@ -207,3 +207,47 @@ is there (`Substitution.readOf`), and refused by name where it cannot be yet (th
 "What is left of an object made in a line", has three shapes still wrong on `main` and here). Since the fourth
 review the made objects say what a value of one made for each item may read, and refuse every other value, where
 before they refused the shapes found wrong.
+
+## Built, 2027-01-01: the objects made of a list read the list's owner
+
+**Signed off:** the user, 2027-01-01: "Okay I'll take all your recommendations" (asked to accept this section added to
+the signed page, the five answers that `main` multiplies becoming refusals by name, and the ten new answers recorded
+as wrong in list order on DuckDB).
+
+One of the three shapes left to part 2, tried and then built: `l: $src.orders->map(o|^L(owner = $src.first, item =
+$o.item))`, fetched. Nothing new was needed. The refusal stood because a value of a fetched object was lowered against
+its own row alone, whichever variable it read: the lowering has a stack of the rows around a query and resolves a
+variable by its name in it (`scopedResolver`), and a fetched object's values did not use it. They do now
+(`Lowerer.ownRowThenAround`): a read of the value's own object is its row's, strictly as before, and a read of another
+variable is the row around that holds it. The made objects' statement reads the owner's row beside the item's as any
+correlated query does; no join, no second statement, nothing in Java. One kind of value read its own row by another
+name than its function's, which only a lowering that did not look at the name allowed: a derived property's, fetched
+over a table. The resolver gives it the function's name now (`GraphEmission.derivedLeaf`).
+
+A value that reads a row around it met three rules that the planner and the lowering keep everywhere else and did not
+keep for a fetched object's values. Each is kept now where it lives. None is a rule about made objects and none reads
+the mapping's text, so each holds at the root, inside a made object, through a set's line, a derived property or an
+`if`, at any depth:
+
+- **A list is asked once for each row, or the value is refused.** The planner's guard for a fetched object's values
+  (`QuestionPlanner.requireAskedLists`) stopped at a question and did not look at what the question reads of the row
+  it is asked of. A list joined to that row was then read once for each of its values, and the row came out once for
+  each: `a: $src.orders->map(z|$src.tags)` over tables, which `main` answers with the owner's rows multiplied with no
+  object made (`FOLLOW-UPS.md`, row k). The guard reads a question's reads and refuses by name.
+- **A value the rows show is read by its name where it cannot be written in its place.** Every other boundary of the
+  lowering isolates its rows once and tries again; a fetch's objects did not, and a list mapped by a function that
+  joins a list (`a: $src.orders->map(z|$z.tags->joinStrings(','))`, the item's list or the owner's) failed inside, on
+  `main` too, over records and over tables ("serialize leaf 'value' references column 'u_map__value'"). It answers:
+  `Lowerer.objects` isolates once.
+- **An array's aggregate reads its own rows alone.** An object that reads a row around its rows is a column of the
+  rows first, and the array is of the column (`Lowerer.serializeGraph`). DuckDB refused the statement otherwise, where
+  the object's own reads are JSON arrows.
+
+Measured on every question the reviews asked of this shape (`use-cases/reviews-791`, `reviews-777` and the sheets).
+Of the 244 recorded answers that `main` refuses by name, on DuckDB 192 answer, 51 are refused by another name and one
+answers with a list in another order than Pure's; none fails inside and none is a database's error, on DuckDB, SQLite
+or H2. None of `main`'s other recorded answers moves. The two reviews' own forms are recorded beside them, over
+records and over tables, with the same values at the root with no object made (111 questions): 57 answer, 45 are
+refused by name, 9 answer with a list in another order than Pure's, none fails. Every answer over tables is its
+twin's over records, the order inside a list aside. What is refused and what the order is are in `FOLLOW-UPS.md`,
+"What is left of an object made in a line".

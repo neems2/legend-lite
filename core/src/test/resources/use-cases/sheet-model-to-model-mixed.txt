@@ -1673,15 +1673,15 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q MadeEachOwnerX fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a value of a fetched object that reads 'first' of an object around it which its statement does not hold is not supported yet
 @@q MadeEachOwnerX checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a value of a fetched object that reads 'first' of an object around it which its statement does not hold is not supported yet
 @@q MadeEachOwnerX first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'p' makes of a list and of the list's owner together, which is not supported yet
+!! NotImplementedException: a value of a fetched object that reads 'first' of an object around it which its statement does not hold is not supported yet
 @@q MadeEachOwnerX cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.owner], ['k', 'v'])
 @@a

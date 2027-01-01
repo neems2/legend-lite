@@ -96,7 +96,7 @@ final class RelationPredicates {
             scopeAliases(j.right(), scope);
             return;
         }
-        if (src.alias() != null) {
+        if (!(src instanceof com.legend.sql.SqlSource.Dual) && src.alias() != null) {
             scope.add(src.alias());
         }
     }
@@ -114,6 +114,11 @@ final class RelationPredicates {
             return readsUnbound(sub.inner(), scope);
         }
         return false;
+    }
+
+    /** Whether {@code e}, written over {@code rows}, reads a row that is not one of theirs. */
+    static boolean readsOutside(SqlExpr e, SqlSelect rows) {
+        return exprUnbound(e, frameAliases(rows));
     }
 
     private static boolean exprUnbound(SqlExpr e,
