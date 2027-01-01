@@ -14,6 +14,18 @@ their totals are wrong. `work/plain-class.md` has what was approved, `work/plain
 
 Newest first. One line each: the day, what you saw, and how to see it again.
 
+- 1 January (step 6's review, three should-fix; each a refusal or a silence, no row wrong or lost; none run, all read from the code). The
+  whole report is on #782.
+  1. An ingest with no barrier whose refresh follows another ingest that may wait (`first`), and one of whose views reads another team's
+     product: that product is treated as read by a barrier that asked nothing of it, so a refresh by a model older than the other team's
+     deploy may be refused (`PRODUCT_STANDS_ON`) where the same refresh with no waiting feed lands. The place: `HistoryPlanner`, about lines
+     707 to 713; the reviewer's fix: add `Theirs` there only when the ingest declares a barrier.
+  2. State views deployed by a `main` of before step 6 have no `batch_attributes` column: a team that upgrades before the other redeploys
+     gets the database's own missing-column error. The place: `OthersRead.asked()`, which should name the columns it needs and refuse in
+     lite's words ("the owner must redeploy").
+  3. Another team's product that can never say a day (its ingest names no class) silences what is built over it, where the same feed inside
+     the team is skipped. The register's words cover the answer; #782's description says otherwise. The place: `RefreshedView.now`,
+     `HistoryPlanner.said`, `FeedsSay.may`.
 - 1 January (step 5's review, a should-fix; refused, in the wrong words; nothing leaks). A `#SQL{}#` text in a class's derived property that reads
   the team's own store is refused when the file is published as "the public file does not compile by itself ... Can't find database", where a
   function with the same text is told the way through ("... is not published: it reaches ... the store ..., which is this team's own"). By the
