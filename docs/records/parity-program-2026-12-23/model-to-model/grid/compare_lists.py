@@ -96,7 +96,7 @@ for r in rows:
         t = verdict.get('T/%s%s' % (r, w)); j = verdict.get('J/%s%s' % (r, w))
         line.append('%-7s' % ('' if t is None else MARK[t] + MARK[j]))
     print('%-15s %s' % (r, ' '.join(line)))
-print('(each cell: tables, records.  . right   X wrong   r refused by name   E fails otherwise   ~ a row of nothing more than Pure, the join rule)')
+print('(each cell: tables, records.  . right   X wrong   r refused by name   E fails otherwise   ~ a row of nothing more than Pure, the join rule   - left out)')
 if '-v' in sys.argv:
     for key, v, q, lv, pv in detail:
         print('\n  %s [%s]\n    %s\n    lite: %s\n    Pure: %s' % (key, v, q, lv, pv))

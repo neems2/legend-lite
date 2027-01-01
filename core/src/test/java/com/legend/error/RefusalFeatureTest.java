@@ -29,7 +29,7 @@ class RefusalFeatureTest {
               id: Integer[1]; loud: String[*]; each: String[*]; any: Boolean[1]; alone: Boolean[1];
               routed: f::Named[0..1]; passed: f::Part[0..1];
             }
-            Class f::Calls { kept: String[1]; loud: String[*]; all: String[1]; made: f::Part[1]; derived: Integer[1]; called: Integer[1]; }
+            Class f::Calls { kept: String[1]; loud: String[*]; all: String[1]; made: f::Part[1]; pair: f::Part[*]; derived: Integer[1]; called: Integer[1]; }
             function f::twice(s: f::Src[1]): Integer[1] { $s.id * 2 }
             Class f::Named { name: String[1]; }
             Class f::Row { id: Integer[1]; best: Integer[0..1]; }
@@ -56,7 +56,7 @@ class RefusalFeatureTest {
               }
               *f::Row: Relational { ~mainTable [f::DB] T id: [f::DB] T.ID, best: array_max([f::DB] T.NAME) }
             )
-            Mapping f::Chained ( *f::Calls: Pure { ~src f::Src kept: $src.names->filter(n|$n != 'x')->joinStrings(','), loud: $src.names->map(n|$n->toUpper()), all: $src.all(), made: ^f::Part(name = $src.id->toString()), derived: $src.first, called: f::twice($src) } )
+            Mapping f::Chained ( *f::Calls: Pure { ~src f::Src kept: $src.names->filter(n|$n != 'x')->joinStrings(','), loud: $src.names->map(n|$n->toUpper()), all: $src.all(), made: ^f::Part(name = $src.id->toString()), pair: [^f::Part(name = 'a'), ^f::Part(name = 'b')], derived: $src.first, called: f::twice($src) } )
             ###Connection
             ModelChainConnection f::Chain { mappings: [ f::M ]; }
             RelationalDatabaseConnection f::C { store: f::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
@@ -124,7 +124,7 @@ class RefusalFeatureTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"f::View, each, f::R, FUNCTION_OVER_A_LIST", "f::Calls, made{name}, f::Over, M2M_TARGET_INSTANTIATION"})
+    @CsvSource({"f::View, each, f::R, FUNCTION_OVER_A_LIST", "f::Calls, pair{name}, f::Over, M2M_TARGET_INSTANTIATION"})
     void aPropertyRefusedAtUseNamesIt(String classFqn, String read, String runtime, CatalogFeature feature) {
         assertEquals(feature, of(fetch(classFqn, read), runtime));
     }
@@ -132,7 +132,7 @@ class RefusalFeatureTest {
     /** A graph's value is the line's question of the source; their answers are in worked-answers/mapped-fetched.txt. */
     @ParameterizedTest
     @CsvSource({"f::View, loud, f::R", "f::View, any, f::R", "f::View, alone, f::R", "f::Calls, kept, f::Over",
-            "f::Calls, loud, f::Over"})
+            "f::Calls, loud, f::Over", "f::Calls, made{name}, f::Over"})
     void aFetchedValueWorkedOutOfTheSourceIsPlanned(String classFqn, String read, String runtime) {
         assertDoesNotThrow(() -> Compiler.query(Compiler.compileModel(MODEL), fetch(classFqn, read))
                 .executionPlan(runtime));

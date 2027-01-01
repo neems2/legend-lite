@@ -25,7 +25,6 @@
 4	a property led to several sets	alloy::simple::testMultiLevelUnion
 4	a property led to several sets	alloy::simple::testSimpleUnionAtProperty
 4	an object of its owner that may be left out, fetched	alloy::simple::canHandleComplexPropertyMappedToNil
-4	an object of its owner that may be left out, fetched	alloy::simple::canHandleNilInNewInComplexProperty
 4	one object for each item of a list	alloy::explosion::testBasicExplosion
 4	one object for each item of a list	alloy::explosion::testExplosionAtPropertyLevel
 4	one object for each item of a list	alloy::explosion::testExplosionAtPropertyLevelNotUsingAllProperties

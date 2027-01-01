@@ -1236,8 +1236,6 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size()], 
 [3, 1]
 [4, 1]
 [5, 1]
-@@on sqlite
-[1, 5]
 @@q T Againsum ask::RT
 ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->sum()], ['k', 'v'])
 @@a
@@ -1246,8 +1244,6 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->sum()], [
 [3, 1]
 [4, 1]
 [5, 1]
-@@on h2
-!! DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query does not read the row around it
 @@q T Againnone ask::RT
 ask::S.all()->filter(s|$s.orders->map(o|$s.orders->size())->isEmpty())->project([s|$s.id], ['k'])
 @@a
@@ -1259,8 +1255,6 @@ ask::S.all()->filter(s|$s.orders->map(o|$s.orders->size())->exists(v|$v == 2))->
 ask::S.all()->filter(s|$s.orders->map(o|$s.orders->size())->size() > 1)->project([s|$s.id], ['k'])
 @@a
 [1]
-@@on sqlite
-!! DataError: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: COUNT())
 @@q T Againtwice ask::RT
 ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size(), s|$s.orders->map(o|$s.orders->size())->isEmpty()], ['k', 'n', 'e'])
 @@a
@@ -1269,16 +1263,212 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size(), s
 [3, 1, false]
 [4, 1, false]
 [5, 1, false]
-@@on sqlite
-[1, 5, false]
 @@q T Againgrouped ask::RT
 ask::S.all()->groupBy([s|$s.orders->map(o|$s.orders->size())->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
 @@a
 [0, 1]
 [1, 3]
 [3, 1]
-@@on sqlite
-!! DataError: [SQLITE_ERROR] SQL error or missing database (aggregate functions are not allowed in the GROUP BY clause)
+@@q T AgainItemscol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.item)], ['k', 'v'])
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@q T AgainItemssize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.item)->size()], ['k', 'n'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainItemsjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.item)->joinStrings(',')], ['k', 'v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainItemsnone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.item)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@q T AgainItemsholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.item)->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T AgainItemsseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.item)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainItemstwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.item)->size(), s|$s.orders->map(o|$s.orders.item)->isEmpty()], ['k', 'n', 'e'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainItemsgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$s.orders.item)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainNumscol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.qty)], ['k', 'v'])
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@q T AgainNumssize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.qty)->size()], ['k', 'n'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainNumssum ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.qty)->sum()], ['k', 'v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainNumsnone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.qty)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@q T AgainNumsholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.qty)->exists(v|$v == 30))->project([s|$s.id], ['k'])
+@@a
+@@q T AgainNumsseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.qty)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainNumstwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.qty)->size(), s|$s.orders->map(o|$s.orders.qty)->isEmpty()], ['k', 'n', 'e'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainNumsgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$s.orders.qty)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainFilteredcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)], ['k', 'v'])
+@@a
+[1, pen]
+[1, pen]
+[1, pen]
+[1, pen]
+[1, pen]
+[1, pen]
+[2, null]
+[3, null]
+[4, box]
+[5, null]
+@@q T AgainFilteredsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->size()], ['k', 'n'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainFilteredjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->joinStrings(',')], ['k', 'v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainFilterednone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[3]
+[5]
+@@q T AgainFilteredholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T AgainFilteredseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainFilteredtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->size(), s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->isEmpty()], ['k', 'n', 'e'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainFilteredgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainKeptcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item], ['k', 'v'])
+@@a
+[1, pen]
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+[5, ink]
+@@q T AgainKeptsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+[5, 1]
+@@q T AgainKeptjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen,pen]
+[2, null]
+[3, cup]
+[4, box]
+[5, ink]
+@@q T AgainKeptnone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@q T AgainKeptholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T AgainKeptseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T AgainKepttwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->size(), s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+[5, 1, false]
+@@q T AgainKeptgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 3]
+[2, 1]
+@@q T AgainAfterFiltercol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)], ['k', 'v'])
+@@a
+[1, null]
+[1, null]
+[1, pen]
+[1, pen]
+[1, pen]
+[1, pen]
+[2, null]
+[3, null]
+[4, box]
+[5, null]
+@@q T AgainAfterFiltersize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->size()], ['k', 'n'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainAfterFilterjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->joinStrings(',')], ['k', 'v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainAfterFilternone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[3]
+[5]
+@@q T AgainAfterFilterholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@q T AgainAfterFilterseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainAfterFiltertwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->size(), s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->isEmpty()], ['k', 'n', 'e'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q T AgainAfterFiltergrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q T Undercol ask::RT
 ask::S.all()->project([s|$s.id, s|if($s.id > 2, |$s.orders.item, |[])], ['k', 'v'])
 @@a
@@ -3353,8 +3543,6 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size()], 
 [5, 1]
 @@on h2
 !! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
-@@on sqlite
-[1, 5]
 @@q J Againsum ask::RT
 ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->sum()], ['k', 'v'])
 @@a
@@ -3382,8 +3570,6 @@ ask::S.all()->filter(s|$s.orders->map(o|$s.orders->size())->size() > 1)->project
 [1]
 @@on h2
 !! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
-@@on sqlite
-!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (misuse of aggregate: COUNT())
 @@q J Againtwice ask::RT
 ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size(), s|$s.orders->map(o|$s.orders->size())->isEmpty()], ['k', 'n', 'e'])
 @@a
@@ -3394,8 +3580,6 @@ ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->size())->size(), s
 [5, 1, false]
 @@on h2
 !! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
-@@on sqlite
-[1, 5, false]
 @@q J Againgrouped ask::RT
 ask::S.all()->groupBy([s|$s.orders->map(o|$s.orders->size())->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
 @@a
@@ -3404,8 +3588,242 @@ ask::S.all()->groupBy([s|$s.orders->map(o|$s.orders->size())->size()], [agg(s|$s
 [3, 1]
 @@on h2
 !! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
-@@on sqlite
-!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (aggregate functions are not allowed in the GROUP BY clause)
+@@q J AgainItemscol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.item)], ['k', 'v'])
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@q J AgainItemssize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.item)->size()], ['k', 'n'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainItemsjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.item)->joinStrings(',')], ['k', 'v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainItemsnone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.item)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainItemsholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.item)->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainItemsseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.item)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainItemstwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.item)->size(), s|$s.orders->map(o|$s.orders.item)->isEmpty()], ['k', 'n', 'e'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainItemsgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$s.orders.item)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainNumscol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.qty)], ['k', 'v'])
+@@a
+!! NotImplementedException: a list read again inside a function of each of its items, other than in a question about it (its size, a sum, whether one is there), is not supported yet
+@@q J AgainNumssize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.qty)->size()], ['k', 'n'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainNumssum ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.qty)->sum()], ['k', 'v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainNumsnone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.qty)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainNumsholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.qty)->exists(v|$v == 30))->project([s|$s.id], ['k'])
+@@a
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainNumsseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders.qty)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainNumstwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders.qty)->size(), s|$s.orders->map(o|$s.orders.qty)->isEmpty()], ['k', 'n', 'e'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainNumsgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$s.orders.qty)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainFilteredcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)], ['k', 'v'])
+@@a
+[1, pen]
+[1, pen]
+[1, pen]
+[1, pen]
+[1, pen]
+[1, pen]
+[2, null]
+[3, null]
+[4, box]
+[5, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainFilteredsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->size()], ['k', 'n'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainFilteredjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->joinStrings(',')], ['k', 'v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainFilterednone ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[3]
+[5]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainFilteredholds ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainFilteredseveral ask::RT
+ask::S.all()->filter(s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainFilteredtwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->size(), s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->isEmpty()], ['k', 'n', 'e'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainFilteredgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainKeptcol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item], ['k', 'v'])
+@@a
+[1, pen]
+[1, pen]
+[2, null]
+[3, cup]
+[4, box]
+[5, ink]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainKeptsize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->size()], ['k', 'n'])
+@@a
+[1, 2]
+[2, 0]
+[3, 1]
+[4, 1]
+[5, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainKeptjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->joinStrings(',')], ['k', 'v'])
+@@a
+[1, pen,pen]
+[2, ]
+[3, cup]
+[4, box]
+[5, ink]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainKeptnone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainKeptholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainKeptseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->size() > 1)->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainKepttwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->size(), s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->isEmpty()], ['k', 'n', 'e'])
+@@a
+[1, 2, false]
+[2, 0, true]
+[3, 1, false]
+[4, 1, false]
+[5, 1, false]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainKeptgrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+[0, 1]
+[1, 3]
+[2, 1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainAfterFiltercol ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)], ['k', 'v'])
+@@a
+[1, null]
+[1, null]
+[1, pen]
+[1, pen]
+[1, pen]
+[1, pen]
+[2, null]
+[3, null]
+[4, box]
+[5, null]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainAfterFiltersize ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->size()], ['k', 'n'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainAfterFilterjoined ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->joinStrings(',')], ['k', 'v'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainAfterFilternone ask::RT
+ask::S.all()->filter(s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->isEmpty())->project([s|$s.id], ['k'])
+@@a
+[2]
+[3]
+[5]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainAfterFilterholds ask::RT
+ask::S.all()->filter(s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->exists(v|$v == 'pen'))->project([s|$s.id], ['k'])
+@@a
+[1]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
+@@q J AgainAfterFilterseveral ask::RT
+ask::S.all()->filter(s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->size() > 1)->project([s|$s.id], ['k'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainAfterFiltertwice ask::RT
+ask::S.all()->project([s|$s.id, s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->size(), s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->isEmpty()], ['k', 'n', 'e'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
+@@q J AgainAfterFiltergrouped ask::RT
+ask::S.all()->groupBy([s|$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)->size()], [agg(s|$s.id, y|$y->count())], ['n', 'c'])
+@@a
+!! NotImplementedException: a question about a list (its size, a sum, its values joined) whose function reads a list of the object it is asked of, that one again or another, is not supported yet
 @@q J Undercol ask::RT
 ask::S.all()->project([s|$s.id, s|if($s.id > 2, |$s.orders.item, |[])], ['k', 'v'])
 @@a
