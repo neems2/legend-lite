@@ -1261,6 +1261,10 @@ class UserFunctionIntegrationTest {
                     {
                         $data->select(~[AGE_VAL])->sort(~AGE_VAL->ascending())
                     }
+                    function test::spread(data: Relation<(AGE_VAL:Number)>[1]):Relation<Any>[1]
+                    {
+                        $data->lateral(x | [1, 2]->flatten(~n))
+                    }
                     function test::kept(data: Relation<(AGE_VAL:Number)>[1]):Relation<(AGE_VAL:Number)>[1]
                     {
                         $data->project(~[AGE_VAL: x|$x.AGE_VAL])
@@ -1280,7 +1284,7 @@ class UserFunctionIntegrationTest {
             String cut = listed + "->limit(2)";
             String joined = table + "->join(" + table + ", JoinKind.LEFT, {a, b|$a.ID == $b.ID}, 'b_')";
             // a statement is written both ways in this lane, and one the two write differently is refused
-            for (String f : List.of("older", "byAge", "firstTwo", "once", "twice", "again", "listed")) {
+            for (String f : List.of("older", "byAge", "firstTwo", "once", "twice", "again", "listed", "spread")) {
                 for (String rows : List.of(table, listed, cut, joined)) {
                     String query = "|test::" + f + "(" + rows + ")";
                     assertDoesNotThrow(() -> plan(model, query), query);
@@ -1295,6 +1299,24 @@ class UserFunctionIntegrationTest {
         }
 
         @Test
+        @DisplayName("Typed Relation: a list's column named as a column of the rows given is never read as theirs")
+        void testTypedRelationParamListColumnNamedAsTheRows() {
+            String model = modelWith("""
+                    function test::numbered(data: Relation<(FIRST_NAME:String)>[1]):Relation<(FIRST_NAME:String, AGE_VAL:Integer)>[1]
+                    {
+                        $data->lateral(x | [1, 2]->flatten(~AGE_VAL))
+                    }
+                    """);
+            String table = "#>{store::PersonDatabase.T_PERSON}#";
+            assertDoesNotThrow(() -> plan(model, "|test::numbered(" + table + "->select(~[FIRST_NAME]))"));
+            // the table has an AGE_VAL of its own, which is not the list's value: the statement is refused, and a
+            // statement written both ways in this lane is refused by both alike
+            RuntimeException refused = assertThrows(RuntimeException.class,
+                    () -> exec(model, "|test::numbered(" + table + ")"));
+            assertTrue(!String.valueOf(refused.getMessage()).contains("do not write it alike"), refused.getMessage());
+        }
+
+        @Test
         @DisplayName("Typed Relation: made queries of steps in functions and around them are planned alike both ways")
         void testTypedRelationParamMadeSteps() {
             var model = com.legend.Compiler.compileModel(modelWith(STEPS_IN_FUNCTIONS));
@@ -1306,7 +1328,7 @@ class UserFunctionIntegrationTest {
                     table + "->project(~[AGE_VAL: x|$x.AGE_VAL, ID: x|$x.ID])");
             // the functions that give rows of the one declared column, which a step after them may read
             List<String> declared = List.of("older", "byAge", "firstTwo", "once", "kept", "picked");
-            List<String> any = List.of("twice", "again", "listed");
+            List<String> any = List.of("twice", "again", "listed", "spread");
             List<String> after = List.of("->select(~[AGE_VAL])", "->filter(x|$x.AGE_VAL > 29)",
                     "->sort(~AGE_VAL->descending())", "->limit(2)", "->drop(1)", "->distinct()",
                     "->distinct(~[AGE_VAL])", "->project(~[AGE_VAL: x|$x.AGE_VAL])");

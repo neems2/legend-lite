@@ -958,7 +958,9 @@ final class Plan {
             int adds = node instanceof TypedJoin j ? width(j.right().info())
                     : node instanceof TypedExtend e ? e.columns().size()
                     : node instanceof TypedExtendWindow w ? w.columns().size() + w.aggs().size()
-                    : node instanceof TypedExtendAgg a ? a.aggs().size() : -1;
+                    : node instanceof TypedExtendAgg a ? a.aggs().size()
+                    : node instanceof TypedNativeCall nc ? width(java.util.Objects.requireNonNull(spread(nc)).info())
+                    : -1;
             if (adds >= 0 && !addsTo(type, node.info(), adds)) {
                 return null;
             }
