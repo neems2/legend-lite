@@ -40,6 +40,8 @@ export interface LiveMarket {
   readonly live: LiveDuckDb;
   readonly world: MarketWorld;
   readonly started: { readonly ddl: number; readonly tables: number; readonly world: number };
+  /** The cycles that ended, and why the last did not; null since one that did. */
+  readonly counts: { ended: number; lastFailure: string | null };
   /** The cycle stopped, the world and the engine closed. */
   close(): Promise<void>;
 }
@@ -63,17 +65,23 @@ export async function openLiveMarket(o: LiveMarketOptions): Promise<LiveMarket> 
   const timer = o.timer !== false;
   const world = await MarketWorld.open({ ...o.settings, timer, flushes: false },
     (table, count, rows) => live.write(table.name, count, rows));
+  const counts: LiveMarket['counts'] = { ended: 0, lastFailure: null };
   // ONE CYCLE: the world's rows since the last written, then every reader's stale results run again over them -- a tick
   // waits one cycle, never a write's timer and then a refresh's
   let cycling = false;
   const cycle = timer ? setInterval(() => {
     if (cycling) return;
     cycling = true;
-    void world.flush().then(() => live.emit()).catch(() => { /* said in each one's counts */ }).finally(() => { cycling = false; });
+    world.flush().then(() => live.emit()).then(() => {
+      counts.ended++;
+      counts.lastFailure = null;
+    }, (e: unknown) => { counts.lastFailure = e instanceof Error ? e.message : String(e); })
+      .finally(() => { cycling = false; });
   }, o.cycleMs ?? 250) : undefined;
   return {
     live,
     world,
+    counts,
     started: { ddl: askedMs, tables: madeMs, world: performance.now() - t1 },
     close: async () => {
       if (cycle !== undefined) clearInterval(cycle);

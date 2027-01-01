@@ -56,8 +56,11 @@ export interface LiveSwapsOptions {
   readonly timer?: boolean;
 }
 
-/** What the desk did, for a page's harness and a test: its moves, what the last took, and why one failed. */
+/** What the desk did, for the page that says when it stops (desk-stopped.ts), its harness and a test: its moves, what the
+ *  last took, and why one failed. */
 export interface SwapsCounts {
+  /** The runs that ended, a move or a stress run each, every screen told. */
+  ended: number;
   moves: number;
   deals: number;
   /** The last move, ms: the pricing run, then every screen's queries. */
@@ -127,7 +130,7 @@ export async function openLiveSwaps(o: LiveSwapsOptions): Promise<LiveSwaps> {
   await live.fill('PR_CALENDAR_DAY', await days);
   const landed = since();
   await live.fill('SWAP_RESULT', await every);
-  const counts: SwapsCounts = { moves: 0, deals: 0, pricedMs: 0, shownMs: 0, stresses: 0, stressedMs: 0, lastFailure: null };
+  const counts: SwapsCounts = { ended: 0, moves: 0, deals: 0, pricedMs: 0, shownMs: 0, stresses: 0, stressedMs: 0, lastFailure: null };
   const started = { asked: askedMs, made: madeMs, landed, priced: since() };
 
   let stressed: ReturnType<typeof planned> | undefined;
@@ -174,7 +177,10 @@ export async function openLiveSwaps(o: LiveSwapsOptions): Promise<LiveSwaps> {
       : clock() - moved >= (o.everyMs ?? 3000) ? move : undefined;
     if (due === undefined) return;
     busy = true;
-    due().then(() => { counts.lastFailure = null; }, (e: unknown) => {
+    due().then(() => {
+      counts.ended++;
+      counts.lastFailure = null;
+    }, (e: unknown) => {
       // the screens keep the values of the last run that ended, so one that did not is said
       counts.lastFailure = e instanceof Error ? e.message : String(e);
       console.error(`the swaps desk was not priced: ${counts.lastFailure}`);

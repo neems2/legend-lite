@@ -4,8 +4,9 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { DEFAULT_CONFIGURATION } from '../src/config.ts';
-import { SNAPSHOT, app, dom, engine, menu, remount, root, settle, setUp, statuses, tearDown } from './cube-fixture.ts';
+import type { OpenedCube } from '../src/cube-document.ts';
+import type { CubeState } from '../src/cube-state.ts';
+import { app, dom, engine, menu, remount, root, settle, setUp, statuses, tearDown } from './cube-fixture.ts';
 
 beforeEach(setUp);
 afterEach(tearDown);
@@ -94,6 +95,13 @@ describe('lifecycle (B3)', () => {
 // live rows, typed when its grid first reads them (app/sources.ts reopenedSavedQuery) -- a grid on a sheet not shown,
 // when its sheet is (opensWhen).
 describe('a grid that checks before its first view (prepares)', () => {
+  /** What a check answers where the saved query reads otherwise now: the grid as it is by then, grouped by desk. */
+  const byDesk = (...notes: string[]) => (held: CubeState): OpenedCube =>
+    ({ ...held, snapshot: { ...held.snapshot, rows: ['desk'] }, notes, changed: false });
+  const titled = () => app.edit([{ kind: 'configure', patch: { reportTitle: 'Mine' } }], 'settings');
+  /** Its title, its grouping, whether it is unread still, and whether there is a step to undo. */
+  const held = () => [app.configuration.reportTitle, app.snapshot.rows, app.unread, app.canUndo];
+
   it('nothing answered: checked once its first view is due, before its rows are read; it reads them as it was made', async () => {
     let due!: () => void;
     const opensWhen = new Promise<void>((resolve) => { due = resolve; });
@@ -112,14 +120,48 @@ describe('a grid that checks before its first view (prepares)', () => {
 
   it('a start answered: the grid starts there, its notes on its status bar, as no step of its history', async () => {
     const before = engine.queries;
-    await remount({ prepares: async () => ({
-      start: { snapshot: { ...SNAPSHOT, rows: ['desk'] }, configuration: DEFAULT_CONFIGURATION },
-      notes: ['its column trader is gone'],
-    }) });
+    await remount({ prepares: async () => byDesk('its column trader is gone') });
     assert.equal(engine.queries, before + 1, 'one first view, from the start answered');
     assert.deepEqual(app.snapshot.rows, ['desk']);
     assert.equal(app.canUndo, false);
     assert.equal(root.querySelector('.dc-status-note-text')?.textContent, 'its column trader is gone');
+  });
+
+  it('a start answered and its rows refused: run again, it is checked again and starts there, what was set on it meanwhile kept', async () => {
+    let checked = 0;
+    engine.gate.fail = 'out of memory';
+    await remount({ prepares: async () => { checked += 1; return byDesk(); } });
+    await titled();
+    assert.deepEqual([checked, app.unread], [1, true]);
+    engine.gate.fail = null;
+    await app.refresh();
+    assert.deepEqual([checked, ...held()], [2, 'Mine', ['desk'], false, false]);
+    await app.refresh();
+    assert.equal(checked, 2, 'its first view landed: run again as it is');
+  });
+
+  it('what is set on it while it is checked stays on it', async () => {
+    let answer!: () => void;
+    const asked = new Promise<void>((resolve) => { answer = resolve; });
+    const opening = remount({ prepares: async () => { await asked; return byDesk(); } });
+    await settle();
+    await titled();
+    answer();
+    await opening;
+    assert.deepEqual(held(), ['Mine', ['desk'], false, false]);
+  });
+
+  it('its check refused: run again, it is checked again, what was set on it meanwhile kept', async () => {
+    let well = false;
+    await remount({ prepares: async () => {
+      if (!well) throw new Error('the planner is gone');
+      return byDesk();
+    } });
+    assert.equal(app.unread, true);
+    await titled();
+    well = true;
+    await app.refresh();
+    assert.deepEqual(held(), ['Mine', ['desk'], false, false]);
   });
 
   it('a refusal: said as a first query\'s would be, and nothing read', async () => {

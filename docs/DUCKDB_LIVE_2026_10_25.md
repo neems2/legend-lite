@@ -16,7 +16,7 @@ app's hooks, engine-agnostic). DuckDB has no live results. This line gives the t
 | an append-only **stream** | a table written only by appends, its history **bounded** (the last N rows, or the last T seconds by a time column): a tape of a day's millions of prints does not fit a tab |
 | a **versioned_kv** stream: the latest row a key | a table with a primary key, written by upserts (`INSERT OR REPLACE`): a name's quote |
 | `table(stream)`: a snapshot query | every query DataCube sends: a plan's SQL, read in one snapshot (a transaction) per view |
-| a streaming query, **EMIT PERIODIC** | each followed query run again at the emit interval when a table it reads changed, its result compared with the last, the grid told only when it differs |
+| a streaming query, **EMIT PERIODIC** | each followed query run again at the emit interval when a table it reads changed, its result compared with the last, the grid told when it differs, or is refused |
 | a query of `now()` | run again at each emit, changed tables or none: a live time window ("the last five minutes": DH30) for free |
 | an **incremental materialized view** | later, measured first (§3): a hot aggregate kept in a table of its own, updated from each appended batch |
 
@@ -59,8 +59,11 @@ Node, every statement each connection is sent counted):
   write landing meanwhile runs it again, never goes unseen).
 - **The emit**: a stream's bound first (once it has grown a tenth past it), then each reader's stale followed results
   run again in one transaction -- proven one snapshot: a write on another connection the moment the first run is sent is
-  seen by neither run, and by both at the next emit -- the reader told only when a result's values differ; a result of
-  the clock runs every emit. The grid's run at the tick is answered from the kept results: nothing sent (counted).
+  seen by neither run, and by both at the next emit -- the reader told only when a result's values differ, or a read was
+  refused; a result of the clock runs every emit. The grid's run at the tick is answered from the kept results: nothing
+  sent (counted).
+- **A read refused** stays followed and runs again at the next emit, and the emit fails with why once every reader has had
+  its turn. Its reader is told at each emit until its grid's run shows all it reads: a run shows that or nothing.
 
 ## 2. Measure, not assume
 

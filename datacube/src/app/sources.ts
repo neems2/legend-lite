@@ -29,9 +29,11 @@ import {
   frameSource,
   lastSegment,
   leavesOf,
+  openCube,
   readCube,
   rebuilt,
   remoteSourceOf,
+  writeCube,
   type ClassSource,
   type CubeDocument,
   type CubeSource,
@@ -1243,8 +1245,9 @@ export function pageSources(d: SourcesOf): PageSources {
    * at once with the columns the page saved, its query typed when the grid first reads its rows (rule 4 and its columns:
    * saved-queries.ts savedQueryTyped, CubeAppOptions.prepares) -- a grid on a sheet not shown reads them when the sheet
    * is: lazy about work (docs/TENETS.md; the user, 2026-10-26: the desk's ten tabs typed every grid's query before any
-   * showed). Typed otherwise than saved, the grid starts as it reads now (cube-document.ts rebuilt), its notes on its
-   * status bar. A saved query whose rows are not live, or a cube saved with no columns, is typed as it opens.
+   * showed). Typed otherwise than saved, the grid as it is by then is opened over what it reads now (cube-document.ts
+   * openCube), its notes on its status bar. A saved query whose rows are not live, or a cube saved with no columns, is
+   * typed as it opens.
    */
   async function reopenedSavedQuery(src: QuerySource, saved: CubeDocument, capped: boolean): Promise<Opened> {
     const q = src.query;
@@ -1263,8 +1266,7 @@ export function pageSources(d: SourcesOf): PageSources {
       const typed = await savedQueryTyped(read, typer(rows));
       const columns = await sourceColumns(typer(rows), typed.source);
       if (sameValue(typed.source, read.source) && sameValue(columns, savedColumns)) return undefined;
-      const now = rebuilt(saved, typed.source, columns, q.name, capped);
-      return { start: { snapshot: now.snapshot, configuration: now.configuration, ...(now.tree ? { tree: now.tree } : {}) }, notes: now.notes };
+      return (held) => openCube(writeCube({ name: q.name, source: src, ...held }), { query: typed.source }, columns);
     };
     return {
       label: q.name,

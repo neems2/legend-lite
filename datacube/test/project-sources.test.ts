@@ -11,11 +11,15 @@ import { lambda, type Lambda } from '../../pure-protocol/src/index.ts';
 import type { Query } from '../../query-store/src/wire.ts';
 import { deploymentFor, deploymentsOf, modelShelf, tableShelf, type Offer, type Shelf } from '../src/project-sources.ts';
 import { deploymentPick } from '../src/app/project-picks.ts';
+import { pageSources, type GridPlace } from '../src/app/sources.ts';
+import { DEFAULT_CONFIGURATION } from '../src/config.ts';
+import { writeCube } from '../src/cube-document.ts';
 import type { LitePlanner } from '../src/lite-planner.ts';
 import type { ModelOptions } from '../src/planner.ts';
 import type { CubeSnapshot } from '../src/snapshot.ts';
 import { savedQueryOpened, savedQueryRead, type DeploymentOf } from '../src/saved-queries.ts';
 import { sourceColumns } from '../src/source-columns.ts';
+import { TreeState } from '../src/tree.ts';
 import { loadLibrary } from '../src/pure-library.ts';
 import { WarehouseGrids, type PageWarehouses } from '../src/warehouse-grids.ts';
 import { plannerFor } from './catalog-builder.ts';
@@ -168,6 +172,32 @@ describe('the models a project offers, each through a data space', () => {
     assert.deepEqual(q.executionContext, { _type: 'dataSpaceExecutionContext', dataSpacePath: 't::Desk', executionKey: 'tab' });
     const at = await opened(q);
     assert.deepEqual([at.place, at.columns], ['t::TabRuntime', ['id:String', 'side:String', 'qty:Integer']]);
+  });
+
+  it('a saved grid of such a query, on live rows: as it is by its first view, opened over the query as it reads, the enumeration by its names', async () => {
+    const q = await record(named((await models()).at('t::Desk tab'), 'Order'));
+    const columns = ['id', 'side', 'qty'].map((name) => ({ name, type: name === 'qty' ? 'Integer' : 'String' }));
+    const saved = writeCube({ name: q.name, source: { _type: 'savedQuery', name: q.name, query: q, columns },
+      snapshot: { columns, derived: [], rows: ['side'], pivotOn: [], sorts: [], epoch: 1 }, configuration: DEFAULT_CONFIGURATION, tree: TreeState.empty() });
+    const made: { snapshot: CubeSnapshot; place: GridPlace }[] = [];
+    const sources = pageSources({
+      services: {
+        queries: {},
+        modelHome: { connect: async () => ({ depot: { dependencyFiles: async () => [{ files: [{ pureCode: MODEL }] }] } }) },
+        engine: { database: {}, reading, rows: (_model: string, runtime: string, how: ModelOptions) => ({ runner: plannerFor(MODEL, runtime, { mapping: how.mapping! }), live: () => assert.fail('no row is read') }) },
+      } as never,
+      page: { cubes: [], title: '', model: undefined }, taken: [], ask: () => {},
+      gridMaker: (snapshot, _configuration, _dimensions, place) => { made.push({ snapshot, place }); return () => assert.fail('no grid is made'); },
+    });
+    await sources.reopened(saved, undefined, false);
+    const { snapshot, place } = made[0]!;
+    const opens = await place.prepares!();
+    // regrouped and titled by then
+    const now = opens!({ snapshot: { ...snapshot, rows: ['id'] }, configuration: { ...DEFAULT_CONFIGURATION, reportTitle: 'Mine' }, tree: TreeState.empty() });
+    assert.deepEqual([now.configuration.reportTitle, now.snapshot.rows, now.notes], ['Mine', ['id'], []]);
+    const reads = (s: CubeSnapshot): Promise<string> => planner.print(lambda([], s.source.query), 'standard');
+    assert.equal(await reads(snapshot), q.content);
+    assert.equal(await reads(now.snapshot), q.content.replace('$x.side', '$x.side->toString()'));
   });
 
   it('a class opens on what its mapping maps of it, and one it maps nothing of that a grid shows is refused', async () => {

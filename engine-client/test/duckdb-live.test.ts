@@ -280,6 +280,83 @@ describe('the live DuckDB', () => {
     await live.close();
   });
 
+  it('a result that cannot be read fails the emit, saying why, each reader told; still followed, it runs again at the next', async () => {
+    live = await opened();
+    // a database out of sorts for a while, whatever is written in it
+    await look('CREATE OR REPLACE TABLE ILL (N INTEGER)');
+    const asked = plan("SELECT CASE WHEN (SELECT count(*) FROM ILL) > 0 THEN error('out of memory') ELSE count(*) END AS n FROM PRINTS", ['n', 'Integer']);
+    const readers = [await following(live, COUNT, asked), await following(live, asked, COUNT), await following(live, COUNT)];
+    const told = (): number[] => readers.map((r) => r.told.length);
+    await look('INSERT INTO ILL VALUES (1)');
+    await live.write('PRINTS', ...prints(0, 3));
+    await assert.rejects(live.emit(), /out of memory/);
+    assert.deepEqual(told(), [1, 1, 1], 'told of the failure, and the reader after them of its change');
+    assert.deepEqual(readers.map((r) => r.reader.following), [2, 2, 1], 'nothing let go');
+    await look('DELETE FROM ILL');
+    await live.emit();
+    assert.deepEqual(told(), [2, 2, 1], 'well again, each told of the rest, with nothing more written');
+    for (const { reader } of readers) assert.equal(value(await reader.execute(COUNT, 2)), 3);
+    await live.close();
+  });
+
+  /** A read refused while the database is out of sorts (ILL holds a row), and the same whenever it is well. */
+  const STEADY = plan("SELECT CASE WHEN (SELECT count(*) FROM ILL) > 0 THEN error('out of memory') ELSE least(count(*), 0) END AS n FROM PRINTS", ['n', 'Integer']);
+
+  it('a grid whose run was refused is told again until its run shows all it reads, though nothing came back different: staying on the screen, or come back to meanwhile', async () => {
+    live = await opened();
+    await look('CREATE OR REPLACE TABLE ILL (N INTEGER)');
+    const { reader } = await following(live, COUNT, STEADY);
+    // its grid, as DataCube's is: a run shows all it reads or nothing, and one told while it is not shown rests
+    let screen: unknown[] = [0, 0];
+    let shown = true;
+    let run = Promise.resolve();
+    const tick = (): void => {
+      run = (async () => { screen = [value(await reader.execute(COUNT, 1)), value(await reader.execute(STEADY, 1))]; })().catch(() => { /* the screen stays */ });
+    };
+    reader.onLive(() => { if (shown) tick(); else reader.rest(); });
+    await look('INSERT INTO ILL VALUES (1)');
+    await live.write('PRINTS', ...prints(0, 3));
+    await assert.rejects(live.emit(), /out of memory/);
+    await run;
+    assert.deepEqual(screen, [0, 0], 'its run refused');
+    await look('DELETE FROM ILL');
+    await live.emit();
+    await run;
+    assert.deepEqual(screen, [3, 0], 'well again: what the refused run had read is shown');
+    // left, what it reads changed since it rested; come back to while the database is out of sorts
+    shown = false;
+    await live.write('PRINTS', ...prints(3, 1));
+    await live.emit();
+    assert.equal(live.followed, false);
+    await live.write('PRINTS', ...prints(4, 1));
+    await look('INSERT INTO ILL VALUES (1)');
+    shown = true;
+    tick();
+    await run;
+    assert.deepEqual(screen, [3, 0], 'its run refused');
+    await look('DELETE FROM ILL');
+    await live.emit();
+    await run;
+    assert.deepEqual(screen, [5, 0], 'well again: what the refused run had read is shown');
+    const told = live.counts.told;
+    await live.emit();
+    assert.equal(live.counts.told, told, 'shown whole, it is told no more');
+    await live.close();
+  });
+
+  it('a grid not shown rests though what it reads is refused: the emits go on without it', async () => {
+    live = await opened();
+    await look('CREATE OR REPLACE TABLE ILL (N INTEGER)');
+    const { reader } = await following(live, STEADY);
+    reader.onLive(() => reader.rest());
+    await look('INSERT INTO ILL VALUES (1)');
+    await live.write('PRINTS', ...prints(0, 3));
+    await assert.rejects(live.emit(), /out of memory/);
+    assert.equal(live.followed, false);
+    await live.emit();
+    await live.close();
+  });
+
   it('a keyed table holds the latest row a key: a batch\'s last row of a key wins, a later batch replaces it', async () => {
     live = await opened();
     const quotes = (rows: [number, number, number][]): [number, LiveRows] => [rows.length, {

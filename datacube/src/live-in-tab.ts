@@ -82,10 +82,6 @@ export function liveRows(source: LiveSource, model: string, on: string, how?: Mo
           if (closed) return;
           stop?.();
           stop = r.onLive((e) => {
-            if (e.failed !== undefined) {
-              console.warn('a live grid will not tick', e.failed);
-              return;
-            }
             const ticked = grid.tick();
             // its sheet not shown: nothing followed until it is -- the app runs the grid when a sheet shows it, and its
             // view followed then (the tab's one DuckDB runs no hidden sheet's grids at an emit)

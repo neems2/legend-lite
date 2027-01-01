@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { JSDOM } from 'jsdom';
 
 import { openDataCube } from '../src/app/datacube-app.ts';
-import type { LivePage, LiveRead } from '../src/app/services.ts';
+import type { LivePage, LiveRead, LiveRows } from '../src/app/services.ts';
 import { pageNew } from '../src/headless/page.ts';
 import { gridCopyOf, readPage, type PageDocument } from '../src/page-document.ts';
 import { applyPageCommands, idsOf } from '../src/page-commands.ts';
@@ -18,6 +18,9 @@ import { corpus } from './fixtures/pages/make.ts';
 import { FakeKeeper } from './fake-keeper.ts';
 import { pageHash } from '../src/page-hash.ts';
 import { GateEngine, StubPlanner, plus } from './cube-fixture.ts';
+import { FakeEngine } from './fake-engine.ts';
+import { PlanThenRun } from '../src/runner.ts';
+import type { ResultTable } from '../../engine-client/src/result.ts';
 import { DEFAULT_CONFIGURATION } from '../src/config.ts';
 import { cubeToJson, writeCube } from '../src/cube-document.ts';
 import type { CubeSnapshot } from '../src/snapshot.ts';
@@ -429,6 +432,108 @@ describe("a snapped grid whose copy is not read here (the S7 audit's G-3)", () =
     // the frame it reads opened again as it is now (the fixture's): its rebuilt told too, after its live
     const at = (kind: string, cube: string): number => told.findIndex((c) => c.kind === kind && (c.kind === 'live' ? c.grid === grid.id : 'cube' in c && c.cube === cube));
     assert.ok(at('rebuilt', grid.cube) > at('live', grid.cube), `rebuilt after its live (${JSON.stringify(told.map((c) => c.kind))})`);
+  });
+});
+
+describe('a grid whose live rows are refused', () => {
+  /** A live grid's rows, read or refused as the test says, and its host's word that they changed. */
+  class Live extends FakeEngine {
+    readonly name = 'live';
+    refused: string | undefined;
+    changed: () => Promise<unknown> | undefined = () => { throw new Error('the app asked to be told of no change'); };
+    again: () => void = () => {};
+    asked = 0;
+    async answer(_sql: string, epoch: number): Promise<ResultTable> {
+      this.asked += 1;
+      if (this.refused !== undefined) throw new Error(this.refused);
+      return { columns: [{ name: 'region', type: 'String', values: ['EMEA'] }], rowCount: 1, epoch, elapsedMs: 1 };
+    }
+  }
+
+  /** A page of two sheets, its grids in their order -- the first shown on the first sheet alone, the second on both --
+   *  each refused from the start where `refused` says why; what its status line says is wrong; a sheet's tab pressed. */
+  const opensLive = async (refused?: string) => {
+    const editor = new Editor();
+    const trades = (await corpus())['trades.page.json']!;
+    editor.page = trades;
+    editor.held = idsOf(trades);
+    const grids: Live[] = [];
+    await opened(editor, async () => ({ version: 0, model: '', runtime: '', source: { _type: 'packageableElementPtr', fullPath: 'trades' } }), {}, {
+      rows: () => ({
+        runner: new PlanThenRun(new StubPlanner(), new Live()),
+        live: () => {
+          const grid = new Live();
+          grid.refused = refused;
+          grids.push(grid);
+          const rows: LiveRows = { viewed() {}, onChange: (told) => Object.assign(grid, { changed: told.tick, again: told.refresh }), close() {} };
+          return { runner: new PlanThenRun(new StubPlanner(), grid), rows };
+        },
+      }),
+    });
+    await settle();
+    const doc = dom.window.document;
+    const status = doc.querySelector('.dc-app-status')!;
+    return {
+      grids: grids as [Live, Live],
+      said: (): string | undefined => (status.classList.contains('bad') ? status.querySelector('.dc-app-status-words')?.textContent ?? '' : undefined),
+      show: async (sheet: number): Promise<void> => {
+        const tab = doc.querySelectorAll('.dc-sheet-tab')[sheet]!;
+        for (const kind of ['pointerdown', 'pointerup']) tab.dispatchEvent(new dom.window.PointerEvent(kind, { bubbles: true, button: 0 }));
+        await settle();
+      },
+    };
+  };
+
+  it('is said in the status line until they are read again, or no grid the sheet shows is refused; any other error stays', async () => {
+    const { grids: [first, second], said, show } = await opensLive();
+    const outOfMemory = 'The live rows could not be read: out of memory';
+    first.refused = 'out of memory';
+    await first.changed();
+    assert.equal(said(), outOfMemory);
+    first.refused = undefined;
+    await first.changed();
+    assert.equal(said(), undefined, 'read again');
+
+    first.refused = 'out of memory';
+    await first.changed();
+    await show(1);
+    assert.equal(said(), undefined, 'its sheet left');
+    await show(0);
+    assert.equal(said(), outOfMemory, 'come back to, and refused still');
+
+    second.refused = 'out of memory';
+    await second.changed();
+    first.refused = undefined;
+    await first.changed();
+    assert.equal(said(), outOfMemory, "the second's, refused still, in the same words");
+    first.again();
+    await settle();
+    assert.equal(said(), outOfMemory, "the second's, a view of the first landed");
+    second.refused = undefined;
+    await second.changed();
+    assert.equal(said(), undefined);
+
+    // a run that is no tick, refused: an error of its own
+    first.refused = 'no such column';
+    first.again();
+    await settle();
+    await second.changed();
+    await show(1);
+    assert.equal(said(), 'no such column');
+  });
+
+  it('is read again when its sheet is come back to, where its first view was refused', async () => {
+    const { grids: [first, second], said, show } = await opensLive('out of memory');
+    const asked = (): number[] => [first.asked, second.asked];
+    assert.deepEqual([asked(), said()], [[1, 1], 'out of memory']);
+    first.refused = second.refused = undefined;
+    await show(1);
+    assert.deepEqual([asked(), said()], [[1, 2], undefined], 'the one the sheet shows alone');
+    await show(0);
+    assert.deepEqual([asked(), said()], [[2, 2], undefined]);
+    await show(1);
+    await show(0);
+    assert.deepEqual(asked(), [2, 2], 'neither again: each has its view, and follows what it read');
   });
 });
 

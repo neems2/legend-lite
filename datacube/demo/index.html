@@ -77,7 +77,10 @@
   }
 </style>
 <style>
-  #app { height: 100vh; }
+  /* The app has the page but for what is said above it (desk-stopped.ts): laid over it, a warning would hide a phone's tabs.
+     Always so, never by a rule that waits for the warning: Safari does not lay the page out again for a :has() on body. */
+  body { display: flex; flex-direction: column; height: 100vh; }
+  #app { flex: 1; min-height: 0; }
 
   /* In the cube's STATUS bar now, so it has to be small and quiet.
      Scoped to the bar: the same element is offstage until `boot`

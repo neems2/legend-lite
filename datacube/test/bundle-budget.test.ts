@@ -672,8 +672,11 @@ function startup(bundle = join(DEMO, 'bundle.js'), outputs: ReadonlyMap<string, 
  *  Measured 457,733 on Linux x86-64; the rest is room for Linux arm64's 13 more.
  *  457,800 -> 457,900 (2027-01-01, a page left and come back to, on the same standing word): a page the browser keeps
  *  (Safari's) keeps the copies its grids read on their host. Measured 457,805 on Linux x86-64, main 5ed916abc5 457,793;
- *  the rest is room for Linux arm64's 13 more. */
-const BUDGET = 457_900;
+ *  the rest is room for Linux arm64's 13 more.
+ *  457,900 -> 458,100 (2027-01-01, a sheet come back to after its live rows were refused, on the same standing word): the
+ *  status line says why for as long as a grid shown is refused and no longer, and a grid whose first view was refused is
+ *  read again. Measured 458,008 on Linux x86-64, 457,804 before it; the rest is room for Linux arm64's 13 more. */
+const BUDGET = 458_100;
 
 /** THE TRADING DESK's offer (demo/market-sim/local-host.ts, with deephaven/market/desk.ts and model.ts), a chunk of its
  *  own that the grid page fetches beside DuckDB's start (demo/boot.ts), outside BUDGET, which walks the page's static
@@ -952,8 +955,10 @@ const DESK_OFFER_BUDGET = 3_000;
  *  436,500 -> 436,600 (2026-12-27, what a column of any type holds: the grid-only page's note of the same date). Measured
  *  436,547 on Linux x86-64, main aedbfdc33d 436,372.
  *  436,600 -> 436,700 (2027-01-01, a page left and come back to: the grid-only page's note of the same date). Measured
- *  436,599 on Linux x86-64, main 5ed916abc5 436,586; the rest is room for Linux arm64's 13 more. */
-const ENGINE_BUDGET = 436_700;
+ *  436,599 on Linux x86-64, main 5ed916abc5 436,586; the rest is room for Linux arm64's 13 more.
+ *  436,700 -> 436,900 (2027-01-01, a sheet come back to after its live rows were refused: the grid-only page's note of the
+ *  same date). Measured 436,812 on Linux x86-64, 436,599 before it. */
+const ENGINE_BUDGET = 436_900;
 
 /** What a page's first chart fetches beyond its startup, gzipped: ECharts (its chunk) and the drawing (chart-option.ts).
  *  Set 2026-10-14 at its first measure (DataCube charts batch 2, docs/DATACUBE_CHARTS_DESIGN_2026_10_09.md §5: "the
@@ -1513,8 +1518,10 @@ const EXAMPLE_BUDGET = 4_000;
  *  465,200 -> 465,500 (2026-12-26, a sign-in offered where nobody is signed in: the grid-only page's note of the same
  *  date). Measured 465,353 on Linux x86-64.
  *  465,500 -> 465,700 (2026-12-27, what a column of any type holds: the grid-only page's note of the same date). Measured
- *  465,616 on Linux x86-64, main aedbfdc33d 465,500, its whole budget. */
-const WIDGET_BUDGET = 465_700;
+ *  465,616 on Linux x86-64, main aedbfdc33d 465,500, its whole budget.
+ *  465,700 -> 466,000 (2027-01-01, a sheet come back to after its live rows were refused: the grid-only page's note of the
+ *  same date). Measured 465,893 on Linux x86-64, 465,678 before it. */
+const WIDGET_BUDGET = 466_000;
 const LOADER_BUDGET = 10_000;
 
 /** What a size may be over its budget where it is not measured on Linux x86-64, as every pull request's is: the same files

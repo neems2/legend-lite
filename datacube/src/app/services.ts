@@ -125,9 +125,9 @@ export interface LiveGrid {
 export interface LiveRows {
   /** The grid's view landed, its snapshot at `epoch`: what it read is followed from now. */
   viewed(epoch: number): void;
-  /** Where the grid is told: a tick when its rows changed -- its run, landed, or nothing while no sheet shown shows the
-   *  grid (it runs once one does) -- and a refresh once the host's connection is back, or it holds a table a query of
-   *  the grid's was refused for. */
+  /** Where the grid is told: a tick when its rows changed, or a host that asks for them itself was refused them -- its
+   *  run, landed, or nothing while no sheet shown shows the grid (it runs once one does) -- and a refresh once the host's
+   *  connection is back, or it holds a table a query of the grid's was refused for. */
   onChange(grid: { tick(): Promise<unknown> | undefined; refresh(): void }): void;
   /** The grid let go: what follows its rows goes with it. */
   close(): void;

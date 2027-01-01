@@ -5,6 +5,7 @@
 // it, each its own reader. Fetched and begun when a grid first reads its rows (live-desk.ts).
 
 import { plannersOf, type LiveStarted } from '../../src/live-in-tab.ts';
+import { sayWhenStopped } from '../desk-stopped.ts';
 import type { InTab } from '../live-desk.ts';
 import { DESK_IN_TAB, IN_TAB } from '../deephaven/market/model.ts';
 import { openLiveMarket } from './live-market.ts';
@@ -27,6 +28,7 @@ export async function startMarket({ model, planner: page, duck }: InTab): Promis
   });
   // a page the browser keeps (`persisted`: Safari's, left and come back to) runs on where it stopped, so its market stays open
   addEventListener('pagehide', (e) => { if (!e.persisted) market.close().catch(() => { /* the page is gone */ }); });
+  sayWhenStopped('The market', market);
   // For the browser harness ONLY (demo/verify-live-desk.mjs): the market's counts -- the world's rows written and
   // the engine's emits -- which no page shows. Not product code.
   Object.assign(window, { __market: { counts: () => ({ world: market.world.counts, live: market.live.counts }) } });

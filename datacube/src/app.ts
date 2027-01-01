@@ -100,7 +100,7 @@ import { conditionWords, datesKept } from './page-filters.ts';
 import { shortcutsTable } from './ui/shortcuts.ts';
 import { shownColumns } from './shown-columns.ts';
 import { handedOn } from './box-columns.ts';
-import { freshConfiguration, gridCapped, newGridTree, writeCube, type CubeDocument, type CubeSource } from './cube-document.ts';
+import { freshConfiguration, gridCapped, newGridTree, writeCube, type CubeDocument, type CubeSource, type OpenedCube } from './cube-document.ts';
 import { pureFrom, pureInput, pureShown } from './pure-box.ts';
 import { selectionStats, selectionTable, type CellRange } from './selection.ts';
 import { treeHeaderText } from './treeview.ts';
@@ -382,14 +382,11 @@ export interface CubeAppBaseOptions {
   /**
    * WHAT IT CHECKS BEFORE ITS FIRST VIEW (a saved query typed when its grid first reads its rows -- a saved page's grid
    * on a sheet not shown, typed when the sheet is: app/sources.ts; the user, 2026-10-26): run once that view is due
-   * (after `opensWhen`). Where it answers a start, the grid starts there instead -- its saved query reads otherwise now,
-   * as `notes` say on its status bar -- as no step of its history; nothing, as it was made. A refusal is said as its
-   * first query's would be.
+   * (after `opensWhen`). Where its saved query reads otherwise now, it answers how the grid is opened over that: the grid
+   * as it is by then, what was set on it meanwhile included, as `notes` say on its status bar -- as no step of its
+   * history; nothing, as it was made. A refusal is said as its first query's would be.
    */
-  readonly prepares?: () => Promise<{
-    readonly start: { readonly snapshot: CubeSnapshot; readonly configuration: CubeConfiguration; readonly tree?: TreeState };
-    readonly notes: readonly string[];
-  } | undefined>;
+  readonly prepares?: () => Promise<((held: CubeState) => OpenedCube) | undefined>;
   /** A grid on a page of its own: the page around it for its export (its charts, this grid as the table). */
   readonly exportPage?: () => ExportPage | undefined;
   /** A grid made on a page whose bar is folded: its title bar setting starts hidden, as the page's other grids say. */
@@ -1019,11 +1016,12 @@ export class CubeApp {
     return { get busy() { return owner.busy; }, get historyDepth() { return owner.historyDepth; } };
   }
 
-  /** The cube run again as it is (its rows read again: a frame served anew), no change and no step. */
+  /** The cube run again as it is (its rows read again: a frame served anew), no change and no step; its first view asked
+   *  again, where none has landed. */
   async refresh(): Promise<void> {
     this.#known = this.#alerted;
     try {
-      await this.#owner.refresh();
+      await (this.#view === null ? this.#first() : this.#owner.refresh());
     } finally {
       this.#known = undefined;
     }
@@ -1064,18 +1062,22 @@ export class CubeApp {
   /** The tick running now, and the one asked for while it runs. */
   #ticking: Promise<Outcome> | null = null;
   #tickAgain: Promise<Outcome> | null = null;
-  /** Why the last tick was refused, until one lands again: said once (docs/DEEPHAVEN_PLAN_2026_10_22.md A1). */
+  /** What a refused tick said, until a tick or a view lands: said once (docs/DEEPHAVEN_PLAN_2026_10_22.md A1). */
   #tickRefused: string | null = null;
+
+  /** Why its live rows could not be read, as its status said it; null once they are. */
+  get refusal(): string | null {
+    return this.#tickRefused;
+  }
 
   /** A refused tick said -- in the status, never an alert over the grid: a tick is no gesture of the person's -- once
    *  for as long as ticks are refused for the same reason; a tick that lands clears it. */
   #sayTick(outcome: Outcome): void {
-    if (outcome.kind === 'applied') this.#tickRefused = null;
     if (outcome.kind !== 'refused') return;
-    const why = outcome.error instanceof Error ? outcome.error.message : String(outcome.error);
-    if (why === this.#tickRefused) return;
-    this.#tickRefused = why;
-    this.#status(`The live rows could not be read: ${why}`, 'error');
+    const said = `The live rows could not be read: ${outcome.error instanceof Error ? outcome.error.message : String(outcome.error)}`;
+    if (said === this.#tickRefused) return;
+    this.#tickRefused = said;
+    this.#status(said, 'error');
   }
 
   /** The window of a flat cube's result its view reads (V1): set when the rows on screen move past those held. */
@@ -1143,6 +1145,10 @@ export class CubeApp {
   get view(): CubeView | null {
     return this.#view;
   }
+  /** Its first view was refused, its check or its rows, and none has landed since: `refresh` asks for it again. */
+  get unread(): boolean {
+    return this.#view === null && this.#refused !== null;
+  }
   /**
    * A change is in flight: the work it waits on before its query runs (#check: the Filter and Properties windows'
    * compile checks, the column window's parse and live check, Snap's copy) or its query has not answered yet. The
@@ -1191,29 +1197,33 @@ export class CubeApp {
     await this.#first();
   }
 
-  /** Its first view: what it checks first (`prepares`), then its rows read -- where the check says, from its start. */
+  /** Its first view: what it checks first (`prepares`), then its rows read -- the grid opened as the check says. */
   async #first(): Promise<void> {
     const prepares = this.#options.prepares;
     if (prepares === undefined) {
       await this.#owner.refresh();
       return;
     }
-    let ready: Awaited<ReturnType<typeof prepares>>;
+    this.#refused = null;
+    let opened: OpenedCube | undefined;
     try {
-      ready = await prepares();
+      opened = (await prepares())?.(this.#owner.current);
     } catch (e) {
-      if (!this.#disposed) this.#reportFailure(e);
+      if (this.#disposed) return;
+      this.#refused = { commands: [], moved: false };
+      this.#reportFailure(e);
       return;
     }
     if (this.#disposed) return;
-    if (ready === undefined) {
+    if (opened === undefined) {
       await this.#owner.refresh();
       return;
     }
-    if (ready.notes.length > 0) this.note(ready.notes.join(' '));
-    const { snapshot, configuration, tree } = ready.start;
-    await this.#owner.change(() => openedState(snapshot, configuration, tree ?? newGridTree(configuration)),
-      { record: false, label: 'Open', force: true });
+    const { snapshot, configuration, tree, notes } = opened;
+    if (notes.length > 0) this.note(notes.join(' '));
+    // no step of its history, which starts again from it: an undo past it would take it back unseen
+    this.#owner.clearHistory();
+    await this.#owner.change(() => openedState(snapshot, configuration, tree), { record: false, label: 'Open', force: true });
   }
 
   /** Where its rows come from, as it is saved (a class: a dashboard's tile, which the page's filters reach). */
@@ -1459,6 +1469,8 @@ export class CubeApp {
    * (P2-102, P2-108).
    */
   #onState(event: OwnerEvent): void {
+    // its rows read: what a refused tick said is over, before its host is told
+    if (event.kind === 'ticked' || event.kind === 'committed') this.#tickRefused = null;
     // a tick changes no state: nothing to follow, show busy or repaint but the view
     if (event.kind === 'ticked') {
       this.#onTicked(event.view);

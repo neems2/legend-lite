@@ -1619,11 +1619,16 @@ describe('a tick, in the status bar', () => {
     const said = statuses.filter(([t]) => /live rows could not be read/.test(t));
     assert.equal(said.length, 1, JSON.stringify(statuses));
     assert.equal(said[0]?.[1], 'error');
-    engine.now = { regions: ['EMEA'], notional: [1] };
-    await app.tick();
-    engine.now = new Error('the session went');
-    await app.tick();
-    assert.equal(statuses.filter(([t]) => /live rows could not be read/.test(t)).length, 2, 'said again after one landed');
+    assert.equal(app.refusal, said[0]?.[0]);
+    // one lands, or a view does: no longer refused, and said again once one is
+    for (const [lands, times] of [[() => app.tick(), 2], [() => app.refresh(), 3]] as const) {
+      engine.now = { regions: ['EMEA'], notional: [1] };
+      await lands();
+      assert.equal(app.refusal, null);
+      engine.now = new Error('the session went');
+      await app.tick();
+      assert.equal(statuses.filter(([t]) => /live rows could not be read/.test(t)).length, times, 'said again after one landed');
+    }
     app.dispose();
   });
 });
