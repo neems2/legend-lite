@@ -1,4 +1,4 @@
-functions-in-a-line	DialectCapability: LIST_FILTER reached a dialect without a list encoding	DefEngine/fetch DefEngine/cols DefEngine/filter DefList/fetch DefListOfTwo/fetch DefSize/fetch DefSize/cols DefAtTwo/fetch EnumValuesSize/fetch EnumValuesSize/cols DefTables/size DefListNestedLine/f DefChainedLine/f
+functions-in-a-line	DialectCapability: LIST_FILTER reached a dialect without a list encoding	DefEngine/fetch DefEngine/cols DefEngine/filter DefList/fetch DefListOfTwo/fetch DefSize/fetch DefSize/cols DefAtTwo/fetch EnumValuesSize/fetch EnumValuesSize/cols DefTables/size DefNested/chainOne DefListNestedLine/f DefChainedLine/f DefThrough/throughToOneMany DefThrough/toOneManyAsSource
 functions-in-a-line	DialectCapability: LIST_GET reached a dialect without a list encoding	DefFirst/fetch DefFirst/cols DefFirstTwo/fetch First/fetch First/cols ValuesFirst/fetch ValuesFirst/cols FilteredFirst/fetch FilteredFirst/cols
 functions-in-a-line	DialectCapability: LIST_SUM reached a dialect without a list encoding	DefNested/gr
 functions-in-a-line	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding	DefHeld/fetch ValuesAtZero/fetch ValuesAtZero/cols

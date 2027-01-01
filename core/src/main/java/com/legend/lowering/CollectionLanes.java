@@ -501,17 +501,12 @@ final class CollectionLanes {
                         && bb.upper() != null && bb.upper() <= 1);
     }
 
-    /** Whether {@code spec} is a {@code defaultIfEmpty} of one value with one default: one value, which its stamp of
-     *  one or more does not say, carried as one. */
+    /** Whether {@code spec} is a {@code defaultIfEmpty} of at most one value with one default: one value, a bare
+     *  COALESCE, which its stamp of one or more does not say. */
     static boolean oneOrItsDefault(TypedSpec spec) {
         return spec instanceof TypedNativeCall c
                 && com.legend.builtin.Pure.AT_COLLECTION_DEFAULT_IF_EMPTY.contains(c.callee().id())
-                && c.args().stream().allMatch(CollectionLanes::carriedAsOne);
-    }
-
-    /** Whether {@code spec} is carried as one value: at most one by its stamp, or one value or its default. */
-    static boolean carriedAsOne(TypedSpec spec) {
-        return !spec.info().multiplicity().isMany() || oneOrItsDefault(spec);
+                && c.args().stream().noneMatch(a -> a.info().multiplicity().isMany());
     }
 
     /** NULL-cell membership: the list has at least one NULL element

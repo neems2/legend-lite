@@ -331,9 +331,10 @@ a rule of its class changes nothing in the SQL (`SourceIsNotCheckedTest`).
 ### Step 6. The small gaps
 
 30 of legend-engine's tests, and two stress tests. A first batch is built (2027-01-01), functions in a mapping's line:
-two of the tests pass (an enumeration's values), and `defaultIfEmpty` answers where its list is a record's own or it is
-of one value (`$src.tags->defaultIfEmpty('none')`, `$src.name->defaultIfEmpty('Unknown')->toOne()`: a database's own
-error on `main`). Its questions are recorded in `use-cases/functions-in-a-line`, the wrong ones marked.
+two of the tests pass (an enumeration's values), and `$src.name->defaultIfEmpty('Unknown')->toOne()` answers (a
+database's own error on `main`). `defaultIfEmpty` of a list was built and taken out after two reviews: it waits for the
+lists' piece (`FOLLOW-UPS.md`, section 2). Its questions are recorded in `use-cases/functions-in-a-line`, the wrong ones
+marked.
 
 | Tests | What lacks | State |
 |---|---|---|

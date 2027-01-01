@@ -476,21 +476,22 @@ it says otherwise. `x` is an order with lists of objects (`firms`, each with a `
     and a name that is none of them has to raise as Pure does. Both are a contract to decide before it is built. Three of
     legend-engine's tests.
   - `isNoShorterThan`: refused by name, a function the platform does not declare. Two of legend-engine's tests.
-  - `defaultIfEmpty` of a record's list on H2: refused by the dialect, as every list of a record is there.
-  - `defaultIfEmpty` of one value with one default is one value, one inside another too (`$x.id->defaultIfEmpty(
-    $x.other->defaultIfEmpty('z'))`, and chained), and `toOne()`, `isEmpty()` and `isNotEmpty()` read it so
-    (`$src.name->defaultIfEmpty('Unknown')->toOne()`). Read by another function of a list (`size()`, `first()`,
-    `at(0)`, `joinStrings()`) it is still a database's own error, as it was: those read a list, and the stamp of one or
-    more does not say that it is one value (`CollectionLanes.carriedAsOne` says it, for the readers that ask).
-  - One value with a default that is a list is a list in every row (`$x.id->defaultIfEmpty(['a','b'])` answers `[x1]`
-    in a column, as a list written in a column does): H2 and SQLite gave the bare value on `main`, and DuckDB its own
-    error. With a list that a join brings told to be one or more (`$x.id->defaultIfEmpty($x.tag->toOneMany())`) it is
-    such a list for each joined row where Pure answers a row an object: recorded wrong, the planner's piece above.
+  - **`defaultIfEmpty` where its list is a list: a database's own error, as on `main`. Built, and taken out after two
+    reviews (2027-01-01).** `names: $src.tags->defaultIfEmpty('none')` writes the one default as one value beside the
+    list, two kinds in one `CASE` (H2 and SQLite give a bare value for one value with a list as its default). The rule
+    that made the side of one value a list of one has to know whether a value stamped one or more is carried as a list
+    or as one value, and the typed tree does not say: a `defaultIfEmpty` of one value is one value under that stamp, and
+    an `if`, a `cast`, a `toOneMany()`, a function's body pass it on. Each review found the mismatch in a new place (one
+    inside another; then through an `if` or a `cast`), each time a regression: `main` answers those, as one `COALESCE`
+    in another. So the rule is `main`'s again, and this waits for the lists' own piece, which says what carries a list.
+    Every question of the two reviews is recorded (`DefNested`, `DefThrough` and the lines beside them), so that piece
+    starts from them.
+  - `$src.name->defaultIfEmpty('Unknown')->toOne()` answers, in a line and over tables (a database's own error on
+    `main`): `toOne()` reads at most one value with its one default as that value (`CollectionLanes.oneOrItsDefault`,
+    beside the `if` it already reads so). With a default that is itself such a call, or read by another function of a
+    list (`size()`, `first()`, `at(0)`, `toOneMany()`), it is the database's error it was.
   - `E->enumValues()->map(d|$d.name)->joinStrings($src.name)`, the separator a row's value: DuckDB's own error (its
     `string_agg` takes a constant separator); H2 and SQLite answer. Refused by name on `main`.
-  - Over tables, `$x.tags->defaultIfEmpty('none')` read by a function (`size()`, `joinStrings()`, `contains()`) where
-    `tags` is a list that a join brings is still a database's own error, as it was: the resolver hands the function a
-    row's cell, not the list (`toOneMany()` there answers a row for each tag). The lists' own piece.
   - `at(k)` of a list that is NULL in the database answers no value where Pure raises: a list that a subquery collects
     is NULL where it has no row (`$src.employees->filter(e|$e.firstName == 'X').lastName->at(0)` of a firm with no such
     employee). `size()` counts such a list as a list of nothing and `at()` does not. Counting it so in `at()` grows two

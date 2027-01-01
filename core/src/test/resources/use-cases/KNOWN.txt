@@ -2801,12 +2801,22 @@ functions-in-a-line: DefFirst/cols on h2	refused	DialectCapability: LIST_GET rea
 functions-in-a-line: DefFirst/cols on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
 functions-in-a-line: DefToOne/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 functions-in-a-line: DefToOne/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+functions-in-a-line: DefList/fetch	fails inside	DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'non
 functions-in-a-line: DefList/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 functions-in-a-line: DefListOfTwo/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefSize/fetch	fails inside	DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'non
 functions-in-a-line: DefSize/fetch on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefSize/fetch on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefSize/cols	fails inside	DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'non
 functions-in-a-line: DefSize/cols on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefSize/cols on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefJoined/fetch	fails inside	DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'non
 functions-in-a-line: DefJoined/fetch on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+functions-in-a-line: DefJoined/fetch on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefJoined/cols	fails inside	DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'non
 functions-in-a-line: DefJoined/cols on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+functions-in-a-line: DefJoined/cols on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
+functions-in-a-line: DefHeld/fetch	fails inside	DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'non
 functions-in-a-line: DefHeld/fetch on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 functions-in-a-line: IfOutTwo/fetch	wrong	the reader is asked of each joined row, and of one value as if it were a list: legend-pure answers Johnson, Un
 functions-in-a-line: IfOutTwo/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
@@ -2863,8 +2873,30 @@ functions-in-a-line: DefTables/size on sqlite	fails inside	DataError: [SQLITE_ER
 functions-in-a-line: DefTables/filter	fails inside	DataError: Binder Error: No function matches the given name and argument types 'list_contains(VARCHAR, STRING_
 functions-in-a-line: DefTables/filter on h2	refused	DialectCapability: collection membership reached a dialect without a list encoding [collection: Call COALESCE]
 functions-in-a-line: DefTables/filter on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
-functions-in-a-line: DefNested/defMany	wrong	the value is asked of each joined row of tag: legend-pure answers a row an object, its id
+functions-in-a-line: DefNested/chained	wrong	not what legend-pure answers: an empty string is a value, and keeps it
+functions-in-a-line: DefNested/chained on h2	fails inside	DataError: Invalid value "'x1'" for parameter "array" [90008-252]
+functions-in-a-line: DefNested/chained on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefNested/chainOne	fails inside	DataError: Binder Error: Invalid LIST argument during lambda function binding!
+functions-in-a-line: DefNested/chainOne on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefNested/chainOne on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefNested/defMany	fails inside	DataError: Binder Error: Cannot mix values of type VARCHAR and VARCHAR[] in COALESCE operator - an explicit ca
+functions-in-a-line: DefNested/gr	fails inside	DataError: Binder Error: Cannot mix values of type INTEGER[] and INTEGER_LITERAL in CASE expression - an expli
 functions-in-a-line: DefNested/gr on h2	refused	DialectCapability: LIST_SUM reached a dialect without a list encoding
+functions-in-a-line: DefNested/twoDef	fails inside	DataError: Binder Error: Cannot mix values of type VARCHAR and VARCHAR[] in COALESCE operator - an explicit ca
+functions-in-a-line: DefListNestedLine/f	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: Cannot mix values of type VARCHA
 functions-in-a-line: DefListNestedLine/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefChainedLine/f	fails inside	DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'p' 
 functions-in-a-line: DefChainedLine/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefChainedLine/f on sqlite	fails inside	DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (
 functions-in-a-line: EnumValuesJoinedByRow/f	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: The "arg" argument in function "
+functions-in-a-line: DefThrough/chainedNull	wrong	not what legend-pure answers: an empty string is a value, and keeps it
+functions-in-a-line: DefThrough/chainedNull on h2	fails inside	DataError: Invalid value "'x1'" for parameter "array" [90008-252]
+functions-in-a-line: DefThrough/chainedNull on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefThrough/throughToOneMany	fails inside	DataError: Binder Error: Invalid LIST argument during lambda function binding!
+functions-in-a-line: DefThrough/throughToOneMany on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefThrough/throughToOneMany on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefThrough/toOneManyAsSource	fails inside	DataError: Binder Error: Invalid LIST argument during lambda function binding!
+functions-in-a-line: DefThrough/toOneManyAsSource on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+functions-in-a-line: DefThrough/toOneManyAsSource on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+functions-in-a-line: DefThrough/ifAsSource on h2	fails inside	DataError: Invalid value "'c'" for parameter "array" [90008-252]
+functions-in-a-line: DefThrough/ifAsSource on sqlite	fails inside	DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)

@@ -145,9 +145,7 @@ class OneEqualityGuardTest {
             // its own is found by EqSame.overMapKeys)
             // 13 -> 14 (2026-12-02, the one-edition program's L4: NamedRules' one comparison moved here as it stood, a
             // path move, no site new; above)
-            // 14 -> 13 (2027-01-01, a shrink: defaultIfEmpty asks whether its list is empty by the one helper,
-            // Scalars.emptiness, where it compared the list's length with 0 itself)
-            Map.entry("lowering/Scalars.java", 13),
+            Map.entry("lowering/Scalars.java", 14),
             // (the census: the user's values 5, the plan's own 18)
             // 22 -> 11 (2026-11-29, every assert's verdict from the product: the checker's own compare mode, its
             // subset fold and its per-element comparison deleted; what is left is named by method, CHECKER below)

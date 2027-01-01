@@ -182,11 +182,13 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStor
 @@q DefList fetch t::RT
 s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
 @@a
-[{"name":"F1","names":["a","b"]}]
-[{"name":"F3","names":["none"]}]
-[{"name":null,"names":["none"]}]
+!! DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'none' can't be cast to the destination type VARCHAR[]
 @@on h2
 !! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+[{"name":"F1","names":["a","b"]}]
+[{"name":"F3","names":"none"}]
+[{"name":null,"names":"none"}]
 @@model DefListOfTwo
 ###Pure
 Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
@@ -230,19 +232,19 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStor
 @@q DefSize fetch t::RT
 s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
 @@a
-[{"name":"1","names":[]}]
-[{"name":"1","names":[]}]
-[{"name":"2","names":[]}]
+!! DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'none' can't be cast to the destination type VARCHAR[]
 @@on h2
 !! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
 @@q DefSize cols t::RT
 s::First.all()->project([x|$x.name],['name'])
 @@a
-[1]
-[1]
-[2]
+!! DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'none' can't be cast to the destination type VARCHAR[]
 @@on h2
 !! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
 @@model DefJoined
 ###Pure
 Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
@@ -262,19 +264,19 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStor
 @@q DefJoined fetch t::RT
 s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
 @@a
-[{"name":"a,b","names":[]}]
-[{"name":"none","names":[]}]
-[{"name":"none","names":[]}]
+!! DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'none' can't be cast to the destination type VARCHAR[]
 @@on h2
 !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
 @@q DefJoined cols t::RT
 s::First.all()->project([x|$x.name],['name'])
 @@a
-[a,b]
-[none]
-[none]
+!! DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'none' can't be cast to the destination type VARCHAR[]
 @@on h2
 !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
 @@model DefHeld
 ###Pure
 Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
@@ -294,11 +296,13 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStor
 @@q DefHeld fetch t::RT
 s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
 @@a
-[{"name":"F1","names":["Miles","Johnson"]}]
-[{"name":"F3","names":["none"]}]
-[{"name":null,"names":["Roberts"]}]
+!! DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'none' can't be cast to the destination type VARCHAR[]
 @@on h2
 !! DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+@@on sqlite
+[{"name":"F1","names":["Miles","Johnson"]}]
+[{"name":"F3","names":"none"}]
+[{"name":null,"names":["Roberts"]}]
 @@model IfOutTwo
 ###Pure
 Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
@@ -1119,27 +1123,41 @@ s::X.all()->project([x|$x.id->defaultIfEmpty($x.id->defaultIfEmpty('z'))],['a'])
 @@q DefNested chained t::RT
 s::X.all()->project([x|$x.id->defaultIfEmpty('z')->defaultIfEmpty('y')],['a'])
 @@a
-[]
 [x1]
 [x2]
 [x3]
+[y]
+@@wrong not what legend-pure answers: an empty string is a value, and keeps it
+@@on h2
+!! DataError: Invalid value "'x1'" for parameter "array" [90008-252]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
 @@q DefNested chainOne t::RT
 s::X.all()->project([x|$x.id->defaultIfEmpty('z')->defaultIfEmpty('y')->toOne()],['a'])
 @@a
-[]
-[x1]
-[x2]
-[x3]
+!! DataError: Binder Error: Invalid LIST argument during lambda function binding!
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
 @@q DefNested defMany t::RT
 s::X.all()->project([x|$x.id->defaultIfEmpty($x.tag->toOneMany())],['a'])
 @@a
-[[]]
-[[]]
-[[x1]]
-[[x1]]
-[[x2]]
-[[x3]]
-@@wrong the value is asked of each joined row of tag: legend-pure answers a row an object, its id
+!! DataError: Binder Error: Cannot mix values of type VARCHAR and VARCHAR[] in COALESCE operator - an explicit cast is required
+@@on h2
+[""]
+[""]
+["x1"]
+["x1"]
+["x2"]
+["x3"]
+@@on sqlite
+[]
+[]
+[x1]
+[x1]
+[x2]
+[x3]
 @@q DefNested toOneDef t::RT
 s::X.all()->project([x|$x.id, x|$x.tag->defaultIfEmpty('none')->toOne()],['i','a'])
 @@a
@@ -1152,19 +1170,28 @@ s::X.all()->project([x|$x.id, x|$x.tag->defaultIfEmpty('none')->toOne()],['i','a
 @@q DefNested gr t::RT
 s::X.all()->groupBy([x|$x.id],[agg(x|$x.blocks.q, y|$y->defaultIfEmpty(0)->sum())],['i','s'])
 @@a
+!! DataError: Binder Error: Cannot mix values of type INTEGER[] and INTEGER_LITERAL in CASE expression - an explicit cast is required
+@@on h2
+!! DialectCapability: LIST_SUM reached a dialect without a list encoding
+@@on sqlite
 [, 0]
 [x1, 120]
 [x2, 5]
 [x3, 0]
-@@on h2
-!! DialectCapability: LIST_SUM reached a dialect without a list encoding
 @@q DefNested twoDef t::RT
 s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty(['a','b'])],['i','a'])
 @@a
-[, []]
-[x1, [x1]]
-[x2, [x2]]
-[x3, [x3]]
+!! DataError: Binder Error: Cannot mix values of type VARCHAR and VARCHAR[] in COALESCE operator - an explicit cast is required
+@@on h2
+[, ""]
+[x1, "x1"]
+[x2, "x2"]
+[x3, "x3"]
+@@on sqlite
+[, ]
+[x1, x1]
+[x2, x2]
+[x3, x3]
 @@q DefNested nest1 t::RT
 s::X.all()->project([x|$x.id, x|$x.tag->defaultIfEmpty($x.id->defaultIfEmpty('z'))],['i','a'])
 @@a
@@ -1226,11 +1253,13 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStor
 @@q DefListNestedLine f t::RT
 s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
 @@a
-[{"name":"F1","names":["a","b"]}]
-[{"name":"F3","names":["F3"]}]
-[{"name":null,"names":["U"]}]
+!! DataError: the statement reading the data: payload was refused: Binder Error: Cannot mix values of type VARCHAR[] and VARCHAR in CASE expression - an explicit cast is required
 @@on h2
 !! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+[{"name":"F1","names":["a","b"]}]
+[{"name":"F3","names":"F3"}]
+[{"name":null,"names":"U"}]
 @@model DefChainedLine
 ###Pure
 Class s::Firm { name: String[0..1]; tags: String[*]; employees: s::Person[*]; }
@@ -1250,11 +1279,11 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C ], ModelStor
 @@q DefChainedLine f t::RT
 s::First.all()->graphFetch(#{s::First{name,names}}#)->serialize(#{s::First{name,names}}#)
 @@a
-[{"name":"F1","names":["a","b"]}]
-[{"name":"F3","names":["p"]}]
-[{"name":null,"names":["p"]}]
+!! DataError: the statement reading the data: payload was refused: Conversion Error: Type VARCHAR with value 'p' can't be cast to the destination type VARCHAR[]
 @@on h2
 !! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+!! DataError: the statement reading the data: payload was refused: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
 @@model EnumValuesJoinedByRow
 ###Pure
 Enum s::Day { MONDAY, TUESDAY, FRIDAY }
@@ -1284,3 +1313,105 @@ s::Out.all()->project([x|$x.name],['name'])
 [MONDAYc1TUESDAYc1FRIDAY]
 [MONDAYc2TUESDAYc2FRIDAY]
 [MONDAYc3TUESDAYc3FRIDAY]
+@@seed DefThrough
+X|1|x1|k1
+X|2|x2|k2
+X|3|x3|k9
+X|4||k1
+X|5|null|k2
+B|1|x1|a|10
+B|2|x1|a|10
+B|3|x1|b|100
+B|4|x2|c|5
+C|1|k1|red
+C|2|k1|red
+C|3|k2|blue
+@@model DefThrough
+###Pure
+Class s::X { id: String[0..1]; tag: String[*]; blocks: s::B[*]; }
+Class s::B { name: String[1]; q: Integer[1]; }
+###Relational
+Database t::DB ( Table X (PK INTEGER PRIMARY KEY, ID VARCHAR(20), K VARCHAR(20)) Table B (PK INTEGER PRIMARY KEY, XID VARCHAR(20), NAME VARCHAR(20), Q INTEGER) Table C (PK INTEGER PRIMARY KEY, K VARCHAR(20), COLOUR VARCHAR(20)) Join XB(X.ID = B.XID) Join XC(X.K = C.K) )
+###Mapping
+Mapping t::M
+(
+  *s::X: Relational { ~mainTable [t::DB]X id: [t::DB]X.ID, tag: [t::DB]@XC | C.COLOUR, blocks: [t::DB]@XB }
+  *s::B: Relational { ~mainTable [t::DB]B name: [t::DB]B.NAME, q: [t::DB]B.Q }
+)
+###Connection
+RelationalDatabaseConnection t::C1 { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::C1 ] ]; }
+@@q DefThrough nestedNull t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x.id->defaultIfEmpty('z'))],['i','a'])
+@@a
+[, ]
+[null, z]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefThrough chainedNull t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty('z')->defaultIfEmpty('y')],['i','a'])
+@@a
+[, y]
+[null, z]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@wrong not what legend-pure answers: an empty string is a value, and keeps it
+@@on h2
+!! DataError: Invalid value "'x1'" for parameter "array" [90008-252]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefThrough throughToOneMany t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x.id->defaultIfEmpty('z')->toOneMany())],['i','a'])
+@@a
+!! DataError: Binder Error: Invalid LIST argument during lambda function binding!
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefThrough toOneManyAsSource t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty('z')->toOneMany()->defaultIfEmpty('y')],['i','a'])
+@@a
+!! DataError: Binder Error: Invalid LIST argument during lambda function binding!
+@@on h2
+!! DialectCapability: LIST_FILTER reached a dialect without a list encoding
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefThrough throughIf t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty(if($x.id->isEmpty(),|$x.id->defaultIfEmpty('b'),|'c'))],['i','a'])
+@@a
+[, ]
+[null, b]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefThrough throughIfBoth t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty(if($x.id->isEmpty(),|$x.id->defaultIfEmpty('b'),|$x.id->defaultIfEmpty('c')))],['i','a'])
+@@a
+[, ]
+[null, b]
+[x1, x1]
+[x2, x2]
+[x3, x3]
+@@q DefThrough ifAsSource t::RT
+s::X.all()->project([x|$x.id, x|if($x.id->isEmpty(),|$x.id->defaultIfEmpty('b'),|'c')->defaultIfEmpty('d')],['i','a'])
+@@a
+[, c]
+[null, b]
+[x1, c]
+[x2, c]
+[x3, c]
+@@on h2
+!! DataError: Invalid value "'c'" for parameter "array" [90008-252]
+@@on sqlite
+!! DataError: [SQLITE_ERROR] SQL error or missing database (malformed JSON)
+@@q DefThrough throughCast t::RT
+s::X.all()->project([x|$x.id, x|$x.id->defaultIfEmpty($x.id->defaultIfEmpty('z')->cast(@String))],['i','a'])
+@@a
+[, ]
+[null, z]
+[x1, x1]
+[x2, x2]
+[x3, x3]

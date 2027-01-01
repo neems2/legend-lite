@@ -178,7 +178,6 @@ final class Coercions {
                 // TYPED-operand lane, as toOne above; and a group's values
                 if (m.isMany() && (CollectionLanes.valueLane(n.args().get(0))
                                 && !CollectionLanes.scalarCarriedIf(n.args().get(0))
-                                && !CollectionLanes.oneOrItsDefault(n.args().get(0))
                         || compacted(args.get(0)))) {
                     return new SqlExpr.CheckedOne(args.get(0) instanceof SqlExpr.CompactList ? args.get(0)
                             : new SqlExpr.CompactList(args.get(0)), false,

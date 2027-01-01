@@ -427,11 +427,9 @@ final class Scalars {
         // NULL-ness (isEmpty([]) = true; IS NULL said false). Scalar
         // ([0..1]) stays the null test.
         Pure.AT_BOOLEAN_IS_TRUE.forEach(f -> RULES.put(f, (n, args) -> SqlExpr.Call.of(SqlFn.COALESCE, args.get(0), new SqlExpr.BoolLit(false))));   // empty is false
-        // one value or its one default is one value; with a list on a side it is a list, the other side a list of one
-        Pure.AT_COLLECTION_DEFAULT_IF_EMPTY.forEach(f -> RULES.put(f, (n, args) -> CollectionLanes.oneOrItsDefault(n)
-                ? SqlExpr.Call.of(SqlFn.COALESCE, args.get(0), args.get(1))
-                : new SqlExpr.Case(List.of(new SqlExpr.Case.When(emptiness(n.args().get(0), args.get(0)),
-                        asList(n.args().get(1), args.get(1)))), asList(n.args().get(0), args.get(0)), SqlExpr.Reason.OPERATOR)));
+        Pure.AT_COLLECTION_DEFAULT_IF_EMPTY.forEach(f -> RULES.put(f, (n, args) -> listValued(n.args().get(0))   // col unless empty
+                ? new SqlExpr.Case(List.of(new SqlExpr.Case.When(new SqlExpr.Call(SqlFn.EQUAL, List.of(SqlExpr.Call.of(SqlFn.COALESCE,
+                        SqlExpr.Call.of(SqlFn.LIST_LENGTH, args.get(0)), new SqlExpr.IntLit(0)), new SqlExpr.IntLit(0))), args.get(1))), args.get(0), SqlExpr.Reason.OPERATOR) : SqlExpr.Call.of(SqlFn.COALESCE, args.get(0), args.get(1))));
         // read(row, ~[a, b]) (2026-11-02): the row's values in several columns. It is no SQL list: isEmpty and
         // isNotEmpty over it read the cells themselves (the Lowerer hands them over, Lowerer.overCells), no column
         // with a value / some column with one, which every database spells; any other use is refused by name
@@ -2533,6 +2531,11 @@ final class Scalars {
                 ? new SqlExpr.Cast(il, SqlType.Scalar.HUGEINT, SqlExpr.Reason.DECLARED) : operand;
     }
 
+    /**
+     * Whether a typed argument lowers to a SQL LIST value: an upper bound
+     * beyond one. Relation columns are at most [0..1], so to-many here means
+     * a collection expression (toMany(@T), literal lists, split, ...).
+     */
     /** Whether {@code spec}'s values, lowered as {@code lowered}, are none: a mixed list's size, a list's length (a
      *  NULL list none), a scalar's NULL. */
     static SqlExpr emptiness(TypedSpec spec, SqlExpr lowered) {
@@ -2553,15 +2556,8 @@ final class Scalars {
         return SqlExpr.Call.of(SqlFn.AND, emptiness(a, la), emptiness(b, lb));
     }
 
-    /** Whether {@code arg} lowers to a SQL list: a collection, which a row's column and one value or its default
-     *  are not. */
     private static boolean listValued(TypedSpec arg) {
-        return !CollectionLanes.carriedAsOne(arg);
-    }
-
-    /** {@code lowered}, the values of {@code arg}, as a list: one value is a list of it. */
-    private static SqlExpr asList(TypedSpec arg, SqlExpr lowered) {
-        return listValued(arg) ? lowered : ListEncodings.single(lowered);
+        return arg.info().multiplicity().isMany();
     }
 
     /** Is {@code call} an {@code isEmpty} or {@code isNotEmpty} over a {@code read(row, ~[a, b])}? Its lowered
