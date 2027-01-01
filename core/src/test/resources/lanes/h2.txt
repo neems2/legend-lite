@@ -1195,3 +1195,12 @@ WorkedAnswersTest#answers[#4355]	measured 2026-12-31 (a new test): made-values: 
 WorkedAnswersTest#answers[#4356]	measured 2026-12-31 (a new test): made-values: NqJ/s1a answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
 WorkedAnswersTest#answers[#4357]	measured 2026-12-31 (a new test): made-values: NqJ/s1e answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
 WorkedAnswersTest#answers[#4358]	measured 2026-12-31 (a new test): made-values: NqJ/p5 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+WorkedAnswersTest#answers[#4385]	measured 2026-12-30 (a new test): mapped-subtypes: J/RuleChecked answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t:
+WorkedAnswersTest#answers[#4388]	measured 2026-12-30 (a new test): mapped-subtypes: B/BothByName answers !! DataError: multiple class matches [o::Street, s::Street] for Street to t::Both.
+WorkedAnswersTest#answers[#4390]	measured 2026-12-30 (a new test): mapped-subtypes: L/ListOfASubclass answers !! DialectCapability: a list's places over a list that is no literal reached 
+WorkedAnswersTest#answers[#4392]	measured 2026-12-30 (a new test): mapped-subtypes: L/ListChecked answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+WorkedAnswersTest#answers[#4393]	measured 2026-12-30 (a new test): mapped-subtypes: L/NestedChecked answers !! DialectCapability: a list's places over a list that is no literal reached H2
+WorkedAnswersTest#answers[#4394]	measured 2026-12-30 (a new test): mapped-subtypes: L/PlainLines answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4395]	measured 2026-12-30 (a new test): mapped-subtypes: L/PlainLinesChecked answers !! DialectCapability: a list's places over a list that is no literal reache
+WorkedAnswersTest#answers[#4427]	measured 2026-12-31 (a new test): checked-subtype-sources: UnionNested/ATyped answers !! DialectCapability: a JSON merge reached H2, which has no json_mer
+WorkedAnswersTest#answers[#4501]	measured 2026-12-31 (a new test): checked-subtype-sources: UnderBothBindsNone/ATyped answers !! DialectCapability: a JSON merge reached H2, which has no j

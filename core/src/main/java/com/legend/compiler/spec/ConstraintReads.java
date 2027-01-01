@@ -6,6 +6,7 @@ import com.legend.compiler.element.ModelContext;
 import com.legend.compiler.element.type.Type;
 import com.legend.compiler.spec.typed.TypedLambda;
 import com.legend.compiler.spec.typed.TypedMap;
+import com.legend.compiler.spec.typed.TypedMatchRuntime;
 import com.legend.compiler.spec.typed.TypedMilestonedAccess;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
 import com.legend.compiler.spec.typed.TypedSpec;
@@ -24,9 +25,61 @@ public final class ConstraintReads {
 
     private final TreeMap<String, ConstraintReads> children = new TreeMap<>();
     private final Set<String> dated = new TreeSet<>();
+    private final TreeMap<String, Set<String>> readAs = new TreeMap<>();
+    private final Held held;
+
+    /** What holds an object that is read. Of a JSON record's object, what an arm of a {@code match} reads of the
+     *  object it is handed is read of it, as its source shows it; a table's row is read without. */
+    public interface Held {
+
+        boolean aRecord();
+
+        /** What holds the objects that {@code property} of this one leads to, read of it as {@code as}: null where
+         *  the read tells no class. */
+        Held behind(String property, @com.legend.base.Nullable String as);
+    }
+
+    private static final Held A_ROW = new Held() {
+        @Override public boolean aRecord() {
+            return false;
+        }
+
+        @Override public Held behind(String property, @com.legend.base.Nullable String as) {
+            return this;
+        }
+    };
+
+    public ConstraintReads() {
+        this(A_ROW);
+    }
+
+    private ConstraintReads(Held held) {
+        this.held = held;
+    }
+
+    /** The reads of an object that {@code held} holds. */
+    public static ConstraintReads heldBy(Held held) {
+        return new ConstraintReads(held);
+    }
 
     public Map<String, ConstraintReads> children() {
         return children;
+    }
+
+    /** The classes {@code property} was read of an object as: its own, or one it was cast to or matched as. None where
+     *  no read told one. */
+    public Set<String> readAs(String property) {
+        return readAs.getOrDefault(property, Set.of());
+    }
+
+    private ConstraintReads read(String property, Type of) {
+        return Type.asClassType(of) instanceof Type.ClassType c ? childAs(property, c.fqn()) : child(property);
+    }
+
+    /** The reads of {@code property}, read of this object as {@code classFqn}. */
+    public ConstraintReads childAs(String property, String classFqn) {
+        readAs.computeIfAbsent(property, k -> new TreeSet<>()).add(classFqn);
+        return children.computeIfAbsent(property, k -> new ConstraintReads(held.behind(k, classFqn)));
     }
 
     /** Whether {@code property} is read at a date of its own: {@code $this.lines(%2024-01-01)}. */
@@ -35,7 +88,7 @@ public final class ConstraintReads {
     }
 
     public ConstraintReads child(String property) {
-        return children.computeIfAbsent(property, k -> new ConstraintReads());
+        return children.computeIfAbsent(property, k -> new ConstraintReads(held.behind(k, null)));
     }
 
     public ConstraintReads childOrNone(String property) {
@@ -44,6 +97,7 @@ public final class ConstraintReads {
 
     public void add(ConstraintReads more) {
         dated.addAll(more.dated);
+        more.readAs.forEach((k, v) -> readAs.computeIfAbsent(k, n -> new TreeSet<>()).addAll(v));
         more.children.forEach((k, v) -> child(k).add(v));
     }
 
@@ -59,6 +113,10 @@ public final class ConstraintReads {
         children.forEach((name, below) -> {
             ConstraintReads at = out;
             List<String> path = steps.apply(name);
+            // the object itself is at no step: no property tells a class of it
+            if (!path.isEmpty() && !readAs(name).isEmpty()) {
+                out.readAs.computeIfAbsent(path.get(0), n -> new TreeSet<>()).addAll(readAs(name));
+            }
             for (int i = 0; i < path.size(); i++) {
                 if (i == path.size() - 1 && dated.contains(name)) {
                     at.dated.add(path.get(i));
@@ -122,13 +180,31 @@ public final class ConstraintReads {
                 return env.getOrDefault(v.name(), List.of());
             }
             case TypedPropertyAccess pa -> {
-                return collect(pa.source(), env).stream().map(o -> o.child(pa.property())).toList();
+                return collect(pa.source(), env).stream().map(o -> o.read(pa.property(), pa.source().info().type()))
+                        .toList();
             }
             case TypedMilestonedAccess ma -> {
                 List<ConstraintReads> from = collect(ma.source(), env);
                 from.forEach(o -> o.dated.add(ma.property()));
                 ma.dates().forEach(d -> collect(d, env));
                 return from.stream().map(o -> o.child(ma.property())).toList();
+            }
+            case TypedMatchRuntime m -> {
+                List<ConstraintReads> matched = collect(m.input(), env);
+                // of a table's row an arm is read as any other part: what it reads of its object is not asked for
+                if (matched.stream().anyMatch(o -> o.held.aRecord())) {
+                    m.dynamicArms().ifPresent(arms -> collect(arms, env));
+                    List<ConstraintReads> passed = m.extra().map(x -> collect(x, env)).orElse(List.of());
+                    Map<String, List<ConstraintReads>> inner = new HashMap<>(env);
+                    m.extraParam().ifPresent(name -> inner.put(name, passed));
+                    List<ConstraintReads> results = new ArrayList<>();
+                    for (TypedMatchRuntime.Arm arm : m.arms()) {
+                        Map<String, List<ConstraintReads>> of = new HashMap<>(inner);
+                        of.put(arm.param(), matched);
+                        results.addAll(collect(arm.body(), of));
+                    }
+                    return Type.asClassType(m.info().type()) instanceof Type.ClassType ? results : List.of();
+                }
             }
             default -> {
             }
