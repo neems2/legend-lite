@@ -7,7 +7,9 @@
 #                            serializer-options.engine.json, null where it gives none (a format it does not take; a
 #                            class under the fetched one in the tree of a class no set makes, which it cannot be asked)
 #
-# legend-engine's grammar has no alloyConfig: a call of it is asked as the object Pure's function makes (graphFetch.pure).
+# A question of the file that serializes nothing (Pure's own format, which reads a pattern as a fetch's does) is not
+# asked. legend-engine's grammar has no alloyConfig: a call of it is asked as the object Pure's function makes
+# (graphFetch.pure).
 import io, json, os, re, sys
 import suite
 HERE = suite.HERE
@@ -35,7 +37,7 @@ def questions():
             seeds[head[0]] = body
         elif kind == 'model':
             models[head[0]] = body
-        elif kind == 'q':
+        elif kind == 'q' and '->serialize(' in body[0]:
             asks.append((head[0], head[1], head[2], body[0]))
     return models, seeds, asks
 

@@ -918,7 +918,8 @@ The step's own list is in the plan ("Step 5"). Found with its first piece:
 
 `removePropertiesWithNullValues`, `removePropertiesWithEmptySets` and `dateTimeFormat` are read, of `alloyConfig`'s
 call and of the object a query writes, and answer as legend-engine does on DuckDB and SQLite (a run of legend-engine
-on each question of `use-cases/serializer-options` that it can be asked, 74 of the 85: `grid/serializer.py`). Left:
+on each question of a fetch in `use-cases/serializer-options` that it can be asked, 74 of the 85:
+`grid/serializer.py`). Left:
 
 - **A checked fetch's own objects keep every key.** Legend-engine leaves keys out of the objects a checked fetch
   writes around a value too (a run of it, 2027-01-01: the suite's `SC`, its answers in
@@ -937,8 +938,9 @@ on each question of `use-cases/serializer-options` that it can be asked, 74 of t
   Its writer's code is what was read (`serialize.pure`: one `Writer` writes a subtype's properties). The piece that
   makes a subtype's own set (row 7 of the order) can ask it.
 - **Formats.** A run of `Z` or of `X` is one zone, as legend-pure's pattern reads it (`DateFormatPattern.runLength`):
-  in a fetch's format and in Pure's `format('%t{...}')` alike, which wrote one zone a letter until #811. A format that
-  legend-engine's check does not take (`validateDateTimeFormat`, `dateExtension.pure`) is refused with its sentence.
+  in a fetch's format and in Pure's `format('%t{...}')` alike (`SDT/fmtZZ`, `fmtXX` and `fmtZ` of the suite's
+  file), which wrote one zone a letter until #811. A format that legend-engine's check does not take
+  (`validateDateTimeFormat`, `dateExtension.pure`) is refused with its sentence.
   Legend-engine takes and lite refuses by name: a zone in brackets (`[EST]yyyy-...`), `z`, a month or a day of one
   letter (`yyyy-M-d`), and a run of `S` that is not of 3, 6 or 9.
 - **The other databases refuse a key left out,** by name, as they did on `main` ("a JSON merge reached H2, which has

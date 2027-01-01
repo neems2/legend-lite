@@ -1,4 +1,4 @@
-The serializer's options: a key of no value left out, a list's key of no item left out, a DateTime's format; written as a call of alloyConfig and as an AlloySerializationConfig made in a line; over records and over tables; of a checked fetch, and of an object of a class under the fetched one. Judged by what legend-engine's writer does (ExecutionNodeSerializerHelper) and by a run of it on each question it can be asked.
+The serializer's options: a key of no value left out, a list's key of no item left out, a DateTime's format; written as a call of alloyConfig and as an AlloySerializationConfig made in a line; over records and over tables; of a checked fetch, and of an object of a class under the fetched one; and a run of zone letters in Pure's own format, which reads a pattern the same way. Judged by what legend-engine's writer does (ExecutionNodeSerializerHelper) and by a run of it on each question it can be asked.
 @@model SO
 ###Pure
 Class s::_D { i: Integer[1]; n: String[0..1]; tags: String[*]; kid: s::_K[0..1]; kids: s::_K[*]; }
@@ -597,6 +597,18 @@ s::E.all()->graphFetch(#{s::E{i,at}}#)->serialize(#{s::E{i,at}}#, ^meta::pure::g
 [{"i":2}]
 @@on h2
 !! DialectCapability: a JSON merge reached H2, which has no json_merge_patch()
+@@q SDT fmtZZ t::RT
+s::E.all()->filter(e|$e.i == 1)->project([e|format('%t{yyyy-MM-dd HH:mm:ssZZ}', [$e.at->toOne()])], ['a'])
+@@a
+[2018-03-12 13:20:21+0000]
+@@q SDT fmtXX t::RT
+s::E.all()->filter(e|$e.i == 1)->project([e|format('%t{yyyy-MM-dd HH:mm:ssXX}', [$e.at->toOne()])], ['a'])
+@@a
+[2018-03-12 13:20:21Z]
+@@q SDT fmtZ t::RT
+s::E.all()->filter(e|$e.i == 1)->project([e|format('%t{yyyy-MM-dd HH:mm:ssZ}', [$e.at->toOne()])], ['a'])
+@@a
+[2018-03-12 13:20:21+0000]
 @@model SC
 ###Pure
 Class s::_T { i: Integer[1]; s: String[0..1]; l: String[*]; kid: s::_K[0..1]; }
