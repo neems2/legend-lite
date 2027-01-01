@@ -134,10 +134,11 @@ prints a list for "the account that deploys", and the entitlements account gives
      given to the person, read from DuckDB's own parse of the text. So what is checked is what runs, whatever the planner
      did. This is the warehouse's check. It moves into a library that both programs use, never a copy. A query that
      writes rows is refused by name here: rows come in by a load.
-   - **A statement of a deploy, a load or a refresh:** lite already tells from those statements which tables each reads, adds
-     to and changes, and what a deploy makes: that is how `rights` makes its lists. Each is checked against the account's
-     grants before anything runs. SQL text that a model carries inside one is checked by DuckDB's parse where it is a
-     `SELECT`, and refused by name otherwise.
+   - **A statement of a deploy, a load or a refresh:** which tables it reads, adds to and changes, and what it makes, is read
+     from the statement's own tree, the one its text is written from, so here too what is checked is what runs. Lite does
+     that today to make `rights`' lists (`TableUses`). Each statement is checked against the account's grants before
+     anything runs. SQL text that a model carries inside one is no tree of lite's: it is checked by DuckDB's parse where it
+     is a `SELECT`, and refused by name otherwise. This check is the new part, and the one a mistake would hide in.
 
    Behind both, DuckDB itself is closed off: it opens no file, address or database but the folder a load is read from and the
    server's catalogs.
