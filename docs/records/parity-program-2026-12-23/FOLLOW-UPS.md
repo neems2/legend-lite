@@ -510,11 +510,21 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
 - **One for each of a list, from values of the list's owner too, fetched:** `l: $src.orders->map(x|^O(n = $src.first +
   ':' + $x.item))`. **Answers since 2027-01-01** (the design's last section): a value of a fetched object reads the
   rows around its own by the variable. What is left of it, each recorded (`use-cases/reviews-791`):
-  - refused by name: a function inside the value that gives a list read of the owner for each item of some list
-    (`a = $src.orders->map(z|$src.tags)`, `m = $src.orders->map(z|$src.orders.qty)->sum()`). Over tables the owner's
-    rows came out multiplied, which is row k above met in a fetch: **`main` gives the same wrong rows with no object
-    made** (`a: $src.orders->map(z|$src.tags)`, fetched over tables: an object for each joined row, where Pure gives one
-    with the whole list; as columns it is refused by name). Over records it was right, and is refused with it;
+  - refused by name: a function of each item of some list that gives a list read of the owner, in a value a made
+    object holds (`a = $src.orders->map(z|$src.tags)`, `m = $src.orders->map(z|$src.orders.qty)->sum()`). The refusal
+    reads the values the objects finally hold, the sets that map their class read through, at every depth
+    (`SourceTrees.ownerListForEach`): a set's line (`a: $src.ps->map(z|$src.all)` over `^W(all = $src.tags, ps =
+    $o.parts)`), a derived property and an object built in a set's line reach the same value (`ThruTA1` to `ThruTD4`).
+    Over tables the owner's rows came out multiplied, which is row k above met in a fetch: **`main` gives the same
+    wrong rows with no object made** (`a: $src.orders->map(z|$src.tags)`, fetched over tables: an object for each
+    joined row, where Pure gives one with the whole list; as columns it is refused by name). Over records it was
+    right, and is refused with it. A value that is not fetched is not read, and refuses nothing;
+  - refused by name: a list of objects that a made object's value maps by a function that reads a list of the owner
+    (`a = $src.orders->map(z|$src.tags->joinStrings(','))`). Over tables it is an internal error, "serialize leaf
+    'value' references column 'u_map__value'", which **`main` has with no object made** (`a: $src.orders->map(z|
+    $src.tags->joinStrings(','))`, fetched): the planner's piece. Over records it was right, and is refused with it. A
+    list of values mapped so answers (`$o.tags->map(t|$t + $src.tags->joinStrings('-'))`), and so does the list joined
+    to one value (`...->joinStrings('|')`);
   - a database's own error on DuckDB (6 of the reviews' questions, all over records): an object made inside the made
     object from the owner's one object, that reads a list of a row around it or two rows around it at once (`m =
     $src.firm->map(f|^X(a = $o.tags, b = $f.name + $o.item))`): DuckDB does not nest the aggregates. The parked pull

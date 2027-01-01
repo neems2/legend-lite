@@ -2716,3 +2716,18 @@ reviews-791: TLitL/f	wrong	not what legend-pure answers: the order inside a list
 reviews-791: TLitL/f on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 reviews-791: TLitL/f on sqlite	differs	[{"k":1,"l":[{"i":"pen","a":["ipenx0-y0"]},{"i":"ink","a":["iinkx0-y0","iink2x0-y0"]}]}] [{"k":2,"l":[]}]
 reviews-791: TStar/f	refused	MappingResolutionException: class 'ask::L' set 'ask_L' is not mapped in mapping 'ask::M' (M2M explosion 'i*' i
+reviews-791: ThruJA1/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: ThruTA1/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: ThruJA2/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: ThruTA2/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: ThruJA6/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: ThruTA6/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: ThruJB2/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: ThruTB2/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: ThruJB3/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: ThruTB3/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: ThruJB4/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: ThruTB4/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: ThruTD1/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: ThruTD2/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'
+reviews-791: ThruTD4/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the objects that the line of 'l'

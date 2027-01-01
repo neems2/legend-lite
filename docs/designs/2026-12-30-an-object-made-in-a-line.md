@@ -224,7 +224,12 @@ Measured on every question the reviews asked of this shape (`use-cases/reviews-7
 recorded refusals), each answer judged against legend-pure's own for the same mapping over records: of 102 over
 records, 78 are right, none is wrong, 18 are refused by name and 6 are a database's own error; of 98 over tables, 74
 are right, none is wrong, 17 are refused by name and 1 is a database's own error. None of `main`'s other recorded
-answers moves. Still refused by name: a function inside a made object's value that gives a list read of the list's
-owner for each item of some list (`a = $src.orders->map(z|$src.tags)`: over tables the owner's rows were multiplied, a
-fault `main` has with no object made, `FOLLOW-UPS.md` row k); a read of the owner where the owner's rows and the
-list's come from two sources. What is left is in `FOLLOW-UPS.md`, "What is left of an object made in a line".
+answers moves. Still refused by name, each read off the values the made objects finally hold, the sets that map their
+class read through, at every depth, and not off the text that makes them: a function of each item of some list that
+gives a list read of the list's owner (`a = $src.orders->map(z|$src.tags)`: over tables the owner's rows were
+multiplied, a fault `main` has with no object made, `FOLLOW-UPS.md` row k); a list of objects mapped by a function that
+reads a list of the owner (`a = $src.orders->map(z|$src.tags->joinStrings(','))`: an internal error over tables, which
+`main` has with no object made too); a read of the owner where the owner's rows and the list's come from two sources.
+The review's forms of the first two, reached through a set, a derived property or an object built in a set's line, are
+recorded beside them (17 more questions: 15 refused by name, 2 that answer).
+What is left is in `FOLLOW-UPS.md`, "What is left of an object made in a line".
