@@ -245,6 +245,50 @@ class AnotherTeamsProductTest {
         }
     }
 
+    /** As of a feed of its own team; a model with nothing but that product to wait for has something to be asked of. */
+    @Test
+    void aBarrierIsAskedOfItToo() {
+        for (String database : List.of(FILE, SERVER, ACCOUNT)) {
+            ModelContext ctx = Compiler.compileModel(text(database.replace("%s", "R"), database.replace("%s", "R")).replace(
+                    "Ingest risk::Views\n", "Ingest risk::Views barrier={latest | $latest->filter(r | $r.is_new)->size() == 1}\n"));
+            List<String> sent = statements(HistoryPlanner.refresh(ctx, "risk::Keeps", "risk::Views", Set.of()));
+            assertTrue(sent.stream().anyMatch(s -> s.contains("'desk::Book.trades'") && s.toLowerCase(Locale.ROOT).contains("is_new")),
+                    sent.toString());
+        }
+    }
+
+    /** One that stands on a view of the same ingest is asked as that view was before the refresh, and whoever waits is told. */
+    @Test
+    void aBarrierOverOneThatStandsOnItsOwnViewsSaysSo() {
+        for (String database : List.of(FILE, SERVER, ACCOUNT)) {
+            String its = database.replace("%s", "R");
+            String model = text(its, its).replace("deploys: [ risk::Limits, risk::Product ]",
+                    "deploys: [ risk::Limits, risk::Views, risk::Product ]").replace("  CLASSED(",
+                            "  OWN( |#I{risk::Limits.LIMITED}#->latest()->select(~[ID]) ) pk=[ ID ] writeMode=BatchMilestoned;\n  CLASSED(")
+                    .replace("limits: LH(|#I{risk::Limits.LIMITED}#->latest()),\n", "limits: LH(|#I{risk::Views.OWN}#->latest()->select(~[ID])),\n")
+                    .replace("trades: LH(|#I{desk::Trades.TRADE}#->latest())", "trades: LH(|#I{desk::Trades.TRADE}#->latest()->select(~[ID, QTY])"
+                            + "->join(#P{risk::Product.limits}#->rename(~ID, ~L), JoinKind.INNER, {t, l|$t.ID == $l.L})->select(~[ID, QTY]))")
+                    .replace("Ingest risk::Views\n", "Ingest risk::Views barrier={latest | $latest->filter(r | $r.is_new)->size() == 1}\n");
+            List<String> said = refusals(HistoryPlanner.refresh(Compiler.compileModel(model), "risk::On", "risk::Views", Set.of()));
+            assertTrue(said.stream().anyMatch(s -> s.contains("BARRIER_DOES_NOT_HOLD") && s.contains("desk::Book.trades stands on"
+                    + " these views, and is given as they were before this refresh")), said.toString());
+        }
+    }
+
+    /** What each statement of {@code plan} may refuse with. */
+    private static List<String> refusals(ExecutionPlan plan) {
+        return ((ExecutionPlan.Sequence) plan.root()).all().stream().flatMap(step -> switch (step) {
+            case ExecutionPlan.Effect e -> e.sql().sites().stream();
+            case ExecutionPlan.Check c -> c.sql().sites().stream();
+            case ExecutionPlan.TdsResult r -> r.sql().sites().stream();
+            case ExecutionPlan.Update u -> u.sql().sites().stream();
+            case ExecutionPlan.Keyed k -> throw new IllegalStateException("a deployment reads no keys");
+            case ExecutionPlan.Load l -> java.util.stream.Stream.<ExecutionPlan.Site>of();
+            case ExecutionPlan.Constant c -> throw new IllegalStateException("a deployment answers what the database holds");
+            case ExecutionPlan.Sequence s -> throw new IllegalStateException("a sequence inside a sequence");
+        }).map(String::valueOf).toList();
+    }
+
     @Test
     void whoeverDeploysOrRefreshesOverItIsSentToItsOwnersListOfRights() {
         ModelContext ctx = Compiler.compileModel(text(SERVER, SERVER).replace("risk::Keeps { deploys: [ risk::Views ]",

@@ -205,6 +205,15 @@ public final class DataProducts {
         return found;
     }
 
+    /** Whether {@code other}, an access point of another team's, stands on a view of {@code ingest}. */
+    static boolean standsOn(ModelContext ctx, String deployment, String other, String ingest) {
+        Set<String> found = new LinkedHashSet<>();
+        Read read = new Read();
+        read.products().add(other);
+        throughOthers(ctx, deployment, read, ingest, false, found, new HashSet<>());
+        return !found.isEmpty();
+    }
+
     private static void throughOthers(ModelContext ctx, String deployment, Read read, String ingest, boolean through,
             Set<String> found, Set<String> entered) {
         for (Dataset dataset : read.datasets()) {
