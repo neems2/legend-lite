@@ -1185,6 +1185,22 @@ class PlanTest {
         }
     }
 
+    @ParameterizedTest
+    @DisplayName("a query two deep inside a total asks each row around it for a read its own row refuses: the "
+            + "group, whose row it is not, has none to give, and the row it is of becomes a table of its own")
+    @ValueSource(strings = {
+        // the refused read is the group's own row's, a query of its own
+        PERSON + "->extend(~c1: x|" + FIRM + "->size())->groupBy(~AGE, ~z: x|" + FIRM + "->filter(f|" + CITY
+                + "->filter(d|($d.C_NAME == $f.CITY) && ($x.c1 > 2))->isNotEmpty())->size(): y|$y->sum())",
+        // the refused read is the row's between them, a draw
+        PERSON + "->groupBy(~AGE, ~z: x|" + FIRM + "->extend(~q: f|generateGuid()->length())->filter(f|" + CITY
+                + "->filter(d|($d.C_NAME == $f.CITY) && ($f.q > $x.AGE))->isNotEmpty())->size(): y|$y->sum())",
+    })
+    void aGroupAnswersOnlyForItsOwnRow(String query) {
+        assertNotNull(planOf(query), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
     @Test
     @DisplayName("a condition that reads a column worked out in its select says what rows it is on")
     void aConditionThatCopiesSaysItsRows() {

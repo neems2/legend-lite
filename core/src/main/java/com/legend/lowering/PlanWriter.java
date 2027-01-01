@@ -515,11 +515,13 @@ final class PlanWriter {
 
     /** A group's reads of the rows it is made of: each a column its step said it reads, found by its name alone, as
      *  the rules that write totals read their rows. The whole of a variable, and a column of one a let holds, are a
-     *  scope's outside this plan to answer. {@code inPlace} is whether a read of a column worked out in the rows'
-     *  select writes its value again. */
+     *  scope's outside this plan to answer. A read through a variable that is not the group's, of a column the group
+     *  does not read, is another row's: a query inside a total asks every row around it, and this one has none to
+     *  give. {@code inPlace} is whether a read of a column worked out in the rows' select writes its value again. */
     private ColumnResolver reader(Plan.Group group, boolean inPlace) {
         return (var, name) -> {
-            if (var != null && (name == null || (!group.through.contains(var) && lowerer.letBound(var)))) {
+            boolean own = var == null || group.through.contains(var);
+            if (var != null && (name == null || (!own && lowerer.letBound(var)))) {
                 return lowerer.readOutside(outside, var, name);
             }
             int id = name == null ? -1 : group.row.find(name);
@@ -527,6 +529,9 @@ final class PlanWriter {
                 if (read == id) {
                     return inPlace && name != null ? again(name, at(id)) : at(id);
                 }
+            }
+            if (!own) {
+                throw new Resolvers.UnfoldableRef(name == null ? "<whole variable>" : name);
             }
             throw new IllegalStateException("a plan's group read " + (var == null ? "" : "$" + var)
                     + (name == null ? "" : "." + name) + ", which its step does not say it reads");
