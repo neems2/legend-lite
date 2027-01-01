@@ -1281,6 +1281,6 @@ the tab. A saved page opens live, each snapped grid said, in the tab (step B's o
 page keeper's: its maker's until a page the keeper keeps reads it, the keeper's from then on, let go when nothing reads
 it -- no page as it is, and no page open on one at a version that reads it, or any since (each open page says the
 version it shows). The tab keeps no book of it: the grid lets go of whichever copy it reads (its Go Live, its close,
-its tab going) and the host keeps one a page reads (`{"kept"}`); step B's `adopt` is `follow`, `handOver` and the
+its tab going -- not a page the browser keeps to come back to, Safari's, which still reads its copies: 2027-01-01) and the host keeps one a page reads (`{"kept"}`); step B's `adopt` is `follow`, `handOver` and the
 engine's claims are deleted.
 

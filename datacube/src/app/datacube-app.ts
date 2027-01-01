@@ -946,8 +946,10 @@ export async function openDataCube(o: OpenDataCube): Promise<DataCubeApp> {
     window.addEventListener('beforeunload', onLeave);
     undo.push(() => window.removeEventListener('beforeunload', onLeave));
     // the tab going (closed, navigated away): each copy its grids' host keeps for them asked to be let go -- the host
-    // keeps one its page's other editor reads (docs/DATACUBE_MODEL_DESIGN_2026_10_10.md §18.8)
-    const onGone = (): void => {
+    // keeps one its page's other editor reads (docs/DATACUBE_MODEL_DESIGN_2026_10_10.md §18.8). A page the browser keeps
+    // (`persisted`: Safari's) still reads its copies when it is come back to, and frozen rows are not had again
+    const onGone = (event: PageTransitionEvent): void => {
+      if (event.persisted) return;
       for (const cube of madeCubes.values()) cube.leaving();
     };
     window.addEventListener('pagehide', onGone);
