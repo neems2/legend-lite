@@ -83,6 +83,10 @@ class RaiseEnvelopeConformanceTest {
         if (o.getOr("float", null) != null) {
             return new com.legend.executionplan.Operand.Flt(o.getDouble("float"));
         }
+        if (o.getOr("oneOf", null) instanceof Json.Arr names) {
+            return new com.legend.executionplan.Operand.OneOf(names.items().stream().map(name -> ((Json.Str) name).value())
+                    .toList());
+        }
         if (o.getOr("computed", null) != null) {
             return com.legend.executionplan.Operand.Computed.IT;
         }

@@ -1149,7 +1149,7 @@ WorkedAnswersTest#answers[#4304]	measured 2026-12-31 (a new test): made-values: 
 WorkedAnswersTest#answers[#4305]	measured 2026-12-31 (a new test): made-values: NqJ/c5 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::T.all()->pr
 WorkedAnswersTest#answers[#4306]	measured 2026-12-31 (a new test): made-values: NqJ/c6 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::T.all()->pr
 WorkedAnswersTest#answers[#4307]	measured 2026-12-31 (a new test): made-values: NqJ/c7 answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
-WorkedAnswersTest#answers[#4308]	measured 2026-12-31 (a new test): made-values: NqJ/c8 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+WorkedAnswersTest#answers[#4308]	measured 2027-01-01 (a new test; its count is of the values, not of the rows): made-values: NqJ/c8 answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e t
 WorkedAnswersTest#answers[#4309]	measured 2026-12-31 (a new test): made-values: NqJ/c9 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
 WorkedAnswersTest#answers[#4310]	measured 2026-12-31 (a new test): made-values: NqJ/c10 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
 WorkedAnswersTest#answers[#4311]	measured 2026-12-31 (a new test): made-values: NqJ/c11 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
@@ -1189,19 +1189,18 @@ WorkedAnswersTest#answers[#4349]	measured 2026-12-31 (a new test): made-values: 
 WorkedAnswersTest#answers[#4350]	measured 2026-12-31 (a new test): made-values: NqP/x10 answers !! DialectCapability: LIST_SUM reached a dialect without a list encoding to ask::S.all()->p
 WorkedAnswersTest#answers[#4351]	measured 2026-12-31 (a new test): made-values: NqP/x11 answers !! DialectCapability: LIST_MAX reached a dialect without a list encoding to ask::S.all()->f
 WorkedAnswersTest#answers[#4352]	measured 2026-12-31 (a new test): made-values: NqP/x12 answers !! DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list e 
-WorkedAnswersTest#answers[#4353]	measured 2026-12-31 (a new test): made-values: NqJ/s1c answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
-WorkedAnswersTest#answers[#4354]	measured 2026-12-31 (a new test): made-values: NqJ/p1 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
-WorkedAnswersTest#answers[#4355]	measured 2026-12-31 (a new test): made-values: NqJ/p2 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
-WorkedAnswersTest#answers[#4356]	measured 2026-12-31 (a new test): made-values: NqJ/p3 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
-WorkedAnswersTest#answers[#4357]	measured 2026-12-31 (a new test): made-values: NqJ/s1a answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
-WorkedAnswersTest#answers[#4358]	measured 2026-12-31 (a new test): made-values: NqJ/s1e answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
-WorkedAnswersTest#answers[#4359]	measured 2026-12-31 (a new test): made-values: NqJ/p5 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
-WorkedAnswersTest#answers[#4386]	measured 2026-12-30 (a new test): mapped-subtypes: J/RuleChecked answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t:
-WorkedAnswersTest#answers[#4389]	measured 2026-12-30 (a new test): mapped-subtypes: B/BothByName answers !! DataError: multiple class matches [o::Street, s::Street] for Street to t::Both.
-WorkedAnswersTest#answers[#4391]	measured 2026-12-30 (a new test): mapped-subtypes: L/ListOfASubclass answers !! DialectCapability: a list's places over a list that is no literal reached 
-WorkedAnswersTest#answers[#4393]	measured 2026-12-30 (a new test): mapped-subtypes: L/ListChecked answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
-WorkedAnswersTest#answers[#4394]	measured 2026-12-30 (a new test): mapped-subtypes: L/NestedChecked answers !! DialectCapability: a list's places over a list that is no literal reached H2
-WorkedAnswersTest#answers[#4395]	measured 2026-12-30 (a new test): mapped-subtypes: L/PlainLines answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
-WorkedAnswersTest#answers[#4396]	measured 2026-12-30 (a new test): mapped-subtypes: L/PlainLinesChecked answers !! DialectCapability: a list's places over a list that is no literal reache
-WorkedAnswersTest#answers[#4428]	measured 2026-12-31 (a new test): checked-subtype-sources: UnionNested/ATyped answers !! DialectCapability: a JSON merge reached H2, which has no json_mer
-WorkedAnswersTest#answers[#4502]	measured 2026-12-31 (a new test): checked-subtype-sources: UnderBothBindsNone/ATyped answers !! DialectCapability: a JSON merge reached H2, which has no j
+WorkedAnswersTest#answers[#4353]	measured 2026-12-31 (a new test): made-values: NqJ/p1 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+WorkedAnswersTest#answers[#4354]	measured 2026-12-31 (a new test): made-values: NqJ/p2 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+WorkedAnswersTest#answers[#4355]	measured 2026-12-31 (a new test): made-values: NqJ/p3 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+WorkedAnswersTest#answers[#4356]	measured 2026-12-31 (a new test): made-values: NqJ/s1a answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+WorkedAnswersTest#answers[#4357]	measured 2026-12-31 (a new test): made-values: NqJ/s1e answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri 
+WorkedAnswersTest#answers[#4358]	measured 2026-12-31 (a new test): made-values: NqJ/p5 answers !! DialectCapability: a list's places over a list that is no literal reached H2, which wri t
+WorkedAnswersTest#answers[#4385]	measured 2026-12-30 (a new test): mapped-subtypes: J/RuleChecked answers !! DialectCapability: LIST_FILTER reached a dialect without a list encoding to t:
+WorkedAnswersTest#answers[#4388]	measured 2026-12-30 (a new test): mapped-subtypes: B/BothByName answers !! DataError: multiple class matches [o::Street, s::Street] for Street to t::Both.
+WorkedAnswersTest#answers[#4390]	measured 2026-12-30 (a new test): mapped-subtypes: L/ListOfASubclass answers !! DialectCapability: a list's places over a list that is no literal reached 
+WorkedAnswersTest#answers[#4392]	measured 2026-12-30 (a new test): mapped-subtypes: L/ListChecked answers !! DialectCapability: a list's places over a list that is no literal reached H2, 
+WorkedAnswersTest#answers[#4393]	measured 2026-12-30 (a new test): mapped-subtypes: L/NestedChecked answers !! DialectCapability: a list's places over a list that is no literal reached H2
+WorkedAnswersTest#answers[#4394]	measured 2026-12-30 (a new test): mapped-subtypes: L/PlainLines answers !! DialectCapability: a list's places over a list that is no literal reached H2, w
+WorkedAnswersTest#answers[#4395]	measured 2026-12-30 (a new test): mapped-subtypes: L/PlainLinesChecked answers !! DialectCapability: a list's places over a list that is no literal reache
+WorkedAnswersTest#answers[#4427]	measured 2026-12-31 (a new test): checked-subtype-sources: UnionNested/ATyped answers !! DialectCapability: a JSON merge reached H2, which has no json_mer
+WorkedAnswersTest#answers[#4501]	measured 2026-12-31 (a new test): checked-subtype-sources: UnderBothBindsNone/ATyped answers !! DialectCapability: a JSON merge reached H2, which has no j

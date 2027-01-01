@@ -10,7 +10,7 @@ import { raiseTold } from '../raise-told.ts';
 import { accountIn } from '../snowflake.ts';
 import type { SnowflakePerson } from '../snowflake-person.ts';
 import type { Followed, RunAnswer } from './command-run.ts';
-import { heldFile, type PageCommand } from './deployment.ts';
+import { heldFile, saidFile, type PageCommand } from './deployment.ts';
 import type { LiteServer, ServerRun } from './lite-server.ts';
 import { answerLost, outcomeUnknown, type CommandRows, type LiteRuns } from './runs.ts';
 
@@ -54,7 +54,7 @@ async function commanded(asks: Asks, planner: DeploymentSource, model: string, d
   signal?: AbortSignal): Promise<RunAnswer<CommandRows>> {
   const files = 'load' in command ? await Promise.all(command.load.files.map(heldFile)) : [];
   const asked = 'load' in command
-    ? { load: { ...command.load, files: files.map(({ dataset, name, size, digest }) => ({ dataset, name, size, digest })) } } : command;
+    ? { load: { ...command.load, files: files.map(saidFile) } } : command;
   const { plan, next } = await planner.deploymentPlan(model, deployment, asked);
   const follows = new Map('commands' in next ? next.commands.map((c) => [c.name, c.command]) : []);
   const ran = await asks(plan, async (server) => {

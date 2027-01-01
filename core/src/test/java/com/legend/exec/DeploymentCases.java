@@ -8,6 +8,7 @@ import com.legend.TypedQuery;
 import com.legend.base.RunControl;
 import com.legend.caller.Caller;
 import com.legend.caller.SignIn;
+import com.legend.error.DataError;
 import com.legend.executionplan.DataRef;
 import com.legend.executionplan.DataStores;
 import com.legend.executionplan.ExecutionPlan;
@@ -169,13 +170,40 @@ abstract class DeploymentCases {
 
     private Answer answer(String model, String deployment, Json.Obj command) throws IOException {
         Map<String, Path> handed = new HashMap<>();
-        Map<String, Object> request = new LinkedHashMap<>();
-        request.put("model", model);
-        request.put("deployment", deployment);
-        request.put("command", command.has("load") ? Map.of("load", named(command.getObj("load"), handed)) : command);
-        String answered = LiteV1Api.operate("/api/lite/v1/deployment/plan", Json.toCompact(request),
-                LiteV1Api.Models.COMPILED, TypedQuery::projectPlan);
-        Json.Obj planned = (Json.Obj) Json.parse(answered, DEEP);
+        if (!command.has("load")) {
+            return run(planned(model, deployment, command), handed);
+        }
+        Map<String, Object> load = named(command.getObj("load"), handed);
+        Json.Obj planned = planned(model, deployment, Map.of("load", load));
+        try {
+            return run(planned, handed);
+        } catch (DataError refused) {
+            // as every host does: a load refused for what its files hold is asked for again, and says the row
+            Json.Obj next = planned.getObj("next");
+            List<String> byRow = next.has("byRow") ? texts(next.getArr("byRow")) : List.of();
+            if (byRow.isEmpty() || !byRow.contains(kind(refused)) && (refused.kind() != null
+                    || !String.valueOf(refused.getMessage()).startsWith("the file '"))) {
+                throw refused;
+            }
+            load.put("byRow", true);
+            try {
+                return run(planned(model, deployment, Map.of("load", load)), handed);
+            } catch (DataError told) {
+                throw byRow.contains(kind(told)) ? told : refused;
+            }
+        }
+    }
+
+    private static String kind(DataError refused) {
+        return refused.kind() == null ? "" : refused.kind().name();
+    }
+
+    private static Json.Obj planned(String model, String deployment, Object command) {
+        return (Json.Obj) Json.parse(LiteV1Api.operate("/api/lite/v1/deployment/plan", Json.toCompact(Map.of("model", model,
+                "deployment", deployment, "command", command)), LiteV1Api.Models.COMPILED, TypedQuery::projectPlan), DEEP);
+    }
+
+    private static Answer run(Json.Obj planned, Map<String, Path> handed) throws IOException {
         ExecutionPlan plan = PlanJson.read(Json.toCompact(planned.get("plan")), Map.of());
         StringWriter out = new StringWriter();
         ProductRun.run(plan, DataStores.files(handed), new SignIn.Environment(Map.of()), new Output.Csv(out),
@@ -195,8 +223,13 @@ abstract class DeploymentCases {
                     : Base64.getDecoder().decode(file.getString("base64"))), DataRef.Csv.DEFAULT);
             handed.put(ref.digest(), !file.has("handed") ? in.resolve(ref.name())
                     : Files.writeString(in.resolve("handed"), file.getString("handed")));
-            all.add(Map.of("dataset", file.getString("dataset"), "name", ref.name(), "size", ref.size(), "digest",
-                    ref.digest()));
+            Map<String, Object> its = new LinkedHashMap<>(Map.of("dataset", file.getString("dataset"), "name", ref.name(), "size",
+                    ref.size(), "digest", ref.digest()));
+            String line = DataStores.firstLine(in.resolve(ref.name()));
+            if (line != null) {
+                its.put("firstLine", line);
+            }
+            all.add(its);
         }
         said.put("files", all);
         return said;

@@ -101,7 +101,7 @@ class RefreshCommandTest {
         Path trades = file("trades.csv", rows);
         ByteArrayOutputStream said = new ByteArrayOutputStream();
         assertEquals(LoadCommand.LANDED, LoadCommand.run(new String[] {"load", "--model", model.toString(), "--deployment",
-            "desk::OnFile", "--ingest", "desk::Trades", "--file", "TRADES=" + trades}, Map.of(), new PrintStream(said, true,
+            "desk::OnFile", "--ingest", "desk::Trades", "--file", "TRADES=" + trades, "--may-be-empty", "TRADES"}, Map.of(), new PrintStream(said, true,
                     StandardCharsets.UTF_8), new PrintStream(said, true, StandardCharsets.UTF_8)), said.toString(
                             StandardCharsets.UTF_8));
     }
@@ -165,7 +165,7 @@ class RefreshCommandTest {
                 + "read\r\nSEEN,1,false,1,1,0,0,desk::Trades 1\r\n", ""), refresh(Map.of(), held));
         List<String> none = args("desk::OnFile", "desk::Views");
         none.add("--ignore-barrier");
-        refused(RefreshCommand.REFUSED, "was told to ignore its barrier (--ignore-barrier), and it has none", Map.of(), none);
+        refused(RefreshCommand.REFUSED, "was told to ignore its barrier, and it has none", Map.of(), none);
     }
 
     @Test

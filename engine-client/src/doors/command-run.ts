@@ -20,12 +20,25 @@ export type RunAnswer<A> = A & {
   readonly next: readonly Followed<A>[];
 };
 
+const kindOf = (e: unknown): string | undefined => (e as { readonly kind?: string } | undefined)?.kind;
+
 /** `command` on `deployment` of `model`, planned by `planner` and run by `run`; then what follows it, each command the same
- *  way. One of these that fails undoes nothing: what reads its views is passed by, and the rest run. */
+ *  way. One of these that fails undoes nothing: what reads its views is passed by, and the rest run. A load refused for what its
+ *  files hold is run again, read by its rows, and the refusal then says which row it is of. */
 export async function commandRun<A extends PlanRows>(planner: DeploymentSource, model: string, deployment: string, command: DeploymentCommand,
   run: (plan: PlanText, command: DeploymentCommand) => Promise<A>): Promise<RunAnswer<A>> {
   const { plan, next } = await planner.deploymentPlan(model, deployment, command);
-  const landed = await run(plan, command);
+  const landed = await run(plan, command).catch(async (refused: unknown) => {
+    const { byRow } = next;
+    const kind = kindOf(refused);
+    // what the database says of a file in its own words may be of a row too (plan-runner.ts deliver)
+    const ofARow = kind === undefined ? String((refused as Error | undefined)?.message).startsWith("the file '") : byRow?.includes(kind);
+    if (byRow === undefined || !('load' in command) || ofARow !== true) throw refused;
+    const again: DeploymentCommand = { load: { ...command.load, byRow: true } };
+    return run((await planner.deploymentPlan(model, deployment, again)).plan, again).catch((told: unknown) => {
+      throw byRow.includes(kindOf(told) ?? '') ? told : refused;
+    });
+  });
   if ('refused' in next) return { ...landed, next: [{ failed: next.refused }] };
   const went: Followed<A>[] = [];
   const behind = new Set<string>();

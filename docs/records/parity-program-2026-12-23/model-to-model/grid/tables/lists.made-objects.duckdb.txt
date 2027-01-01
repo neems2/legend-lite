@@ -1,4 +1,4 @@
-lists, the made objects (#777) on DuckDB: ERROR 10, WRONG 55, named 63, ok 384, rule 10
+lists, the made objects (#777) on DuckDB: ERROR 10, WRONG 55, missing 1, named 101, ok 425, rule 10
                 col     size    joined  none    holds   several twice   grouped sum     rows    rowsLis rowsOne rowsSiz
 Step            ..      ..      X.      ..      ..      ..      ..      ..                                             
 StepNum         ..      ..              ..      ..      ..      ..      ..      X.                                     
@@ -22,7 +22,12 @@ SortedFirst     r.      ..      X.      ..      .E      ..      ..      .E
 Cut             rr      ..      X.      ..      ..      ..      ..      .E                                             
 Dropped         rr      ..      X.      ..      ..      ..      ..      .E                                             
 Distinct        XX      ..              ..      ..      ..      ..      ..                                             
-Again           ..      rr              ..      ..      rr      rr      ..      X.                                     
+Again           ..      ..              ..      ..      ..      ..      ..      X.                                     
+AgainItems      rr      rr      rr      ..      ..      rr      rr      rr                                             
+AgainNums       rr      rr              ..      ..      rr      rr      rr      rr                                     
+AgainFiltered   ..      rr      rr      ..      ..      rr      rr      rr                                             
+AgainKept       ..      ..      X.      ..      ..      ..      ..      ..                                             
+AgainAfterFilter ..      rr      rr      ..      ..      rr      rr      rr                                             
 Under           ~~      rr      rr      XX      EE      rr      rr      rr                                             
 TwoLists        ..      ..      X.      ..      ..      ..      ..      ..                                             
 WithOwner       XX      ..      rr      ..      ..      ..      ..      ..                                             
@@ -36,7 +41,7 @@ RowsStepStep                                                                    
 RowsStepOne                                                                             Xr                             
 RowsSortStep                                                                            Xr      .r      .r      .r     
 RowsCutStep                                                                             Xr      Xr      Xr      Xr     
-RowsStepCut                                                                             .r      Xr      .r      .r     
+RowsStepCut                                                                             .r      -r      .r      .r     
 RowsStepFirst                                                                           .r      .r      .r      .r     
 RowsStepDrop                                                                            Xr      Xr      Xr      Xr     
-(each cell: tables, records.  . right   X wrong   r refused by name   E fails otherwise   ~ a row of nothing more than Pure, the join rule)
+(each cell: tables, records.  . right   X wrong   r refused by name   E fails otherwise   ~ a row of nothing more than Pure, the join rule   - left out)

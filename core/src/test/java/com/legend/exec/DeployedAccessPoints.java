@@ -436,7 +436,7 @@ abstract class DeployedAccessPoints {
             Path file = Files.writeString(dir.resolve(dataset + "-" + ++files + ".csv"), rows);
             DataRef ref = DataStores.reference(file, DataRef.Csv.DEFAULT);
             ProductRun.run(HistoryPlanner.load(ctx, deployment(), database.own() + "::" + ingest, Map.of(dataset,
-                    new DeploymentCommand.DatasetFile.Handed(ref)), Set.of(), null), DataStores.files(Map.of(ref.digest(), file)),
+                    List.of(new DeploymentCommand.DatasetFile.Handed(ref))), Map.of(), Set.of(), null), DataStores.files(Map.of(ref.digest(), file)),
                     new SignIn.Environment(environment()), new Output.Csv(new StringWriter()), UUID.randomUUID(), new RunControl());
         }
 

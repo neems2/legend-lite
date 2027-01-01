@@ -151,7 +151,8 @@ public final class LiteV1Planning {
         try {
             return "{\"plan\":" + com.legend.executionplan.PlanJson.write(
                     com.legend.planner.DeploymentCommand.plan(ctx, deployment, command)) + ",\"next\":"
-                    + CommandRequest.write(com.legend.planner.DeploymentCommand.next(ctx, deployment, command)) + "}";
+                    + CommandRequest.write(com.legend.planner.DeploymentCommand.next(ctx, deployment, command),
+                            com.legend.planner.DeploymentCommand.toldByRow(ctx, deployment, command)) + "}";
         } catch (IllegalArgumentException e) {
             throw new LiteV1Api.MalformedRequest(String.valueOf(e.getMessage()), e);
         }

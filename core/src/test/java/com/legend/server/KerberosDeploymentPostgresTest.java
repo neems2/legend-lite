@@ -258,8 +258,13 @@ class KerberosDeploymentPostgresTest {
             Json.Obj file = (Json.Obj) n;
             byte[] bytes = file.has("text") ? file.getString("text").getBytes(StandardCharsets.UTF_8)
                     : Base64.getDecoder().decode(file.getString("base64"));
-            files.add(Map.of("dataset", file.getString("dataset"), "name", file.getString("name"), "size", bytes.length,
-                    "digest", digest(bytes)));
+            Map<String, Object> its = new LinkedHashMap<>(Map.of("dataset", file.getString("dataset"), "name", file.getString(
+                    "name"), "size", bytes.length, "digest", digest(bytes)));
+            String line = DataStores.firstLine(Files.write(Path.of(System.getenv("TEST_TMPDIR"), "sent"), bytes));
+            if (line != null) {
+                its.put("firstLine", line);
+            }
+            files.add(its);
             HttpResponse<String> sent = send("PUT", LegendHttpServer.FILES + digest(bytes), file.has("handed")
                     ? file.getString("handed").getBytes(StandardCharsets.UTF_8) : bytes, as(alice));
             if (sent.statusCode() != 200) {

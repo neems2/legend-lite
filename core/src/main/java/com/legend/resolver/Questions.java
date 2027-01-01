@@ -24,7 +24,6 @@ import com.legend.compiler.spec.typed.TypedCollection;
 import com.legend.compiler.spec.typed.TypedDistinct;
 import com.legend.compiler.spec.typed.TypedDrop;
 import com.legend.compiler.spec.typed.TypedFilter;
-import com.legend.compiler.spec.typed.TypedFuncCol;
 import com.legend.compiler.spec.typed.TypedIf;
 import com.legend.compiler.spec.typed.TypedJoin;
 import com.legend.compiler.spec.typed.TypedLambda;
@@ -32,7 +31,6 @@ import com.legend.compiler.spec.typed.TypedLimit;
 import com.legend.compiler.spec.typed.TypedMap;
 import com.legend.compiler.spec.typed.TypedMilestonedAccess;
 import com.legend.compiler.spec.typed.TypedNativeCall;
-import com.legend.compiler.spec.typed.TypedProject;
 import com.legend.compiler.spec.typed.TypedPropertyAccess;
 import com.legend.compiler.spec.typed.TypedSerialize;
 import com.legend.compiler.spec.typed.TypedSlice;
@@ -100,6 +98,11 @@ final class Questions {
 
         List<String> names() {
             return names;
+        }
+
+        /** What the row is read for, a read for each place. */
+        List<TypedSpec> reads() {
+            return List.copyOf(reads);
         }
 
         /** The place of {@code read}. */
@@ -382,6 +385,13 @@ final class Questions {
                 : any == from ? list : replaced(list, from, any);
     }
 
+    /** Whether {@code question} is answered the same of a row however many times the row is there. */
+    static boolean isWhether(TypedSpec question) {
+        return question instanceof TypedNativeCall c && (isExistence(c.callee().id())
+                || Pure.AT_COLLECTION_FOR_ALL.contains(c.callee().id())
+                || Pure.AT_COLLECTION_IS_EMPTY.contains(c.callee().id()));
+    }
+
     /** Whether {@code question} is whether a list has one, any or of a kind. */
     private static boolean isExistence(FunctionId question) {
         return Comparisons.CONTAINS.contains(question) || Comparisons.IN.contains(question)
@@ -477,6 +487,16 @@ final class Questions {
 
     private static String rowOf(TypedSpec hop) {
         return ((TypedVariable) readOf(hop)).name();
+    }
+
+    /** Whether {@code n}, or a step it is made by, is a list. */
+    static boolean isThroughAList(TypedSpec n) {
+        for (TypedSpec at = n; at != null && !(at instanceof TypedVariable); at = stepFrom(at)) {
+            if (at.info().multiplicity().isMany()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Whether {@code n} reads a property of an object. */
@@ -786,8 +806,7 @@ final class Questions {
             return answered;
         }
         if (CorrelatedSubselects.isCountFamily(c) && values == c.args().get(0)) {
-            return values instanceof TypedProject each && oneOfEachRow(each)
-                    ? c.withChildren(List.of(aRowEach(each))) : answered;
+            return answered;
         }
         Type.RelationType rows = Type.requireRelationSchema(values.info().type());
         Type.Column value = rows.columns().get(0);
@@ -805,27 +824,6 @@ final class Questions {
                 sorted ? List.of(new TypedAggCol.AggOrder(map, true, null)) : List.of())),
                 new ExprType(Type.relation(new Type.RelationType(List.of(
                         new Type.Column("agg", c.info().type(), c.info().multiplicity())))), c.info().multiplicity()));
-    }
-
-    /** Whether {@code each} gives exactly one value for each of its rows, by its type: its values are then as many
-     *  as its rows. */
-    private static boolean oneOfEachRow(TypedProject each) {
-        return each.columns().size() == 1
-                && Multiplicity.Bounded.ONE.equals(each.columns().get(0).fn().functionType().result().multiplicity());
-    }
-
-    /** {@code each} with a constant for its value: what a count of its values counts, written so that the count reads
-     *  nothing of the rows around it, which a database would take for a count of theirs. */
-    private static TypedSpec aRowEach(TypedProject each) {
-        TypedFuncCol col = each.columns().get(0);
-        Type.Param one = new Type.Param(Type.Primitive.INTEGER, Multiplicity.Bounded.ONE);
-        TypedLambda row = new TypedLambda(col.fn().parameters(), List.of(new TypedCInteger(1L,
-                ExprType.one(Type.Primitive.INTEGER))), ExprType.one(new Type.FunctionType(
-                        col.fn().functionType().params(), one)));
-        return new TypedProject(each.source(), List.of(
-                new TypedFuncCol(col.name(), row, col.documentation())),
-                new ExprType(Type.relation(new Type.RelationType(List.of(new Type.Column(col.name(),
-                        Type.Primitive.INTEGER, Multiplicity.Bounded.ONE)))), each.info().multiplicity()));
     }
 
     /** The rows {@code values} are, one each and in any order; null where they are no rows. */

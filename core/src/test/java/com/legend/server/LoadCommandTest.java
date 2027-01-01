@@ -114,7 +114,7 @@ class LoadCommandTest {
     @Test
     void aDeliveryLandsOnceAndSaysSo() throws Exception {
         DeployCommandTest.deployed(model, "desk::OnFile");
-        List<String> monday = args("desk::OnFile", "ID,QTY\na,1\nb,2\n", "ID\n");
+        List<String> monday = args("desk::OnFile", "ID,QTY\na,1\nb,2\n", "ID\n", "--may-be-empty", "Late notes");
         String said = "dataset,batch,already_landed,incoming,inserted,updated,terminated\r\n"
                 + "Late notes,1,%1$s,0,0,0,0\r\nTRADES,1,%1$s,2,2,0,0\r\n";
         assertEquals(new Answer(LoadCommand.LANDED, said.formatted("false"), ""), load(Map.of(), monday));
@@ -154,9 +154,9 @@ class LoadCommandTest {
                 "[1]"));
     }
 
-    /** A snapshot without a row lands where the command says that its dataset may have none, each by its name. */
+    /** A file without a row lands where the command says that its dataset may have none, each by its name. */
     @Test
-    void anEmptySnapshotLandsWhereItMay() throws Exception {
+    void anEmptyFileLandsWhereItMay() throws Exception {
         DeployCommandTest.deployed(model, "desk::OnFile");
         String some = file("some.csv", "ID\n1\n2\n").toString();
         String none = file("none.csv", "ID\n").toString();
@@ -165,12 +165,41 @@ class LoadCommandTest {
         assertEquals(new Answer(LoadCommand.LANDED, said + "LONG,1,false,2,2,0,0\r\nSHORT,1,false,2,2,0,0\r\n", ""),
                 load(Map.of(), and(held, "--file", "LONG=" + some, "--file", "SHORT=" + some)));
         List<String> empty = and(held, "--file", "LONG=" + none, "--file", "SHORT=" + none);
-        refused(LoadCommand.REFUSED, "the snapshot of LONG is empty: say that it may be (--may-be-empty LONG)", Map.of(),
+        refused(LoadCommand.REFUSED, "the file 'none.csv' is empty: say that it may be (--may-be-empty LONG)", Map.of(),
                 empty);
-        refused(LoadCommand.REFUSED, "the snapshot of SHORT is empty", Map.of(), and(empty, "--may-be-empty", "LONG"));
+        refused(LoadCommand.REFUSED, "the file 'none.csv' is empty: say that it may be (--may-be-empty SHORT)", Map.of(), and(empty, "--may-be-empty", "LONG"));
         refused(LoadCommand.REFUSED, "was told that [WIDE] may be empty", Map.of(), and(empty, "--may-be-empty", "WIDE"));
         assertEquals(new Answer(LoadCommand.LANDED, said + "LONG,2,false,0,0,0,2\r\nSHORT,2,false,0,0,0,2\r\n", ""),
                 load(Map.of(), and(empty, "--may-be-empty", "LONG", "--may-be-empty", "SHORT")));
+    }
+
+    /** A dataset's files are named one by one, and are one delivery, which has as many rows as the command says. */
+    @Test
+    void severalFilesAreOneDelivery() throws Exception {
+        DeployCommandTest.deployed(model, "desk::OnFile");
+        List<String> three = args("desk::OnFile", "ID,QTY\na,1\nb,2\n", "ID\nn\n", "--file", "TRADES=" + file("amer.csv",
+                "ID,QTY\nc,3\n"), "--file", "TRADES=" + file("apac.csv", "ID,QTY\nd,4\n"));
+        refused(LoadCommand.REFUSED, "the files of TRADES have 4 rows, and 5 were sent", Map.of(), and(three, "--rows",
+                "TRADES=5"));
+        refused(LoadCommand.NOT_UNDERSTOOD, "--rows says twice how many rows TRADES has", Map.of(), and(three, "--rows",
+                "TRADES=4", "--rows", "TRADES=5"));
+        assertEquals(new Answer(LoadCommand.LANDED, "dataset,batch,already_landed,incoming,inserted,updated,terminated\r\n"
+                + "Late notes,1,false,1,1,0,0\r\nTRADES,1,false,4,4,0,0\r\n", ""), load(Map.of(), and(three, "--rows",
+                        "TRADES=4", "--rows", "Late notes=1")));
+    }
+
+    /** Files of one name are told apart by as much of their paths as it takes, and by no more. */
+    @Test
+    void filesOfOneNameAreToldByTheirFolders() {
+        Path day = Path.of("home", "me", "eod");
+        List<Path> files = List.of(day.resolve("emea").resolve("trades.csv"), day.resolve("amer").resolve("trades.csv"),
+                day.resolve("prices.csv"));
+        assertEquals(List.of("emea/trades.csv", "amer/trades.csv", "prices.csv"), files.stream().map(LoadCommand.told(files)
+                ::get).toList());
+        List<Path> deeper = List.of(day.resolve("1").resolve("emea").resolve("t.csv"), day.resolve("2").resolve("emea").resolve(
+                "t.csv"), Path.of("t.csv"));
+        assertEquals(List.of("1/emea/t.csv", "2/emea/t.csv", "t.csv"), deeper.stream().map(LoadCommand.told(deeper)::get)
+                .toList());
     }
 
     private static List<String> and(List<String> args, String... more) {
@@ -186,12 +215,12 @@ class LoadCommandTest {
                 "desk::Trades", "--file", "TRADES=" + dir.resolve("gone.csv"));
         refused(LoadCommand.REFUSED, "gone.csv: no such file", Map.of(), two);
         file("gone.csv", "ID,QTY\n");
-        refused(LoadCommand.REFUSED, "one file for each dataset the deployment desk::OnFile lands of it", Map.of(), two);
+        refused(LoadCommand.REFUSED, "takes a file, or more, for each dataset the deployment desk::OnFile lands of it", Map.of(), two);
         assertFalse(Files.exists(dir.resolve("history.duckdb")), "no session was opened");
         refused(LoadCommand.REFUSED, "desk::Trades has no table TRADES yet: deploy desk::OnFile first", Map.of(),
                 args("desk::OnFile", "ID,QTY\na,1\n", "ID\n"));
         DeployCommandTest.deployed(model, "desk::OnFile");
-        refused(LoadCommand.REFUSED, "its header is not the columns the model declares, in order: ID, QTY", Map.of(),
+        refused(LoadCommand.REFUSED, "has no column QTY: say that it may be missing (--may-be-missing QTY)", Map.of(),
                 args("desk::OnFile", "ID,PX\na,1\n", "ID\n"));
 
         List<String> good = args("desk::OnFile", "ID,QTY\n", "ID\n");
@@ -219,7 +248,7 @@ class LoadCommandTest {
         List<String> args = List.of("--model", model.toString(), "--deployment", "desk::OnAccount", "--ingest", "desk::Trades",
                 "--address", "TRADES=@LANDING/2026-12-22/trades.csv", "--address", "Late notes=s3://bucket/late notes.csv");
         refused(LoadCommand.REFUSED, "the file of TRADES is at @LANDING/2026-12-22/trades.csv, which legend-lite does not read"
-                + " itself: the load needs an id of its own (--request)", Map.of(), args);
+                + " itself: the load needs an id of its own (request)", Map.of(), args);
         refused(LoadCommand.REFUSED, "signs in with the environment variable LAKE_KEY, which is not set", Map.of(), and(args,
                 "--request", "eod-2026-12-22"));
         List<String> onFile = and(args, "--request", "eod-2026-12-22");
@@ -262,9 +291,8 @@ class LoadCommandTest {
             refused(LoadCommand.NOT_UNDERSTOOD, wrong[1], Map.of(), args);
         }
         for (String[] wrong : new String[][] {{"--file", "TRADES", "--file TRADES is no DATASET=PATH"},
-                {"--file", "TRADES=again.csv", "--file names two files for TRADES"},
+                {"--rows", "TRADES=many", "--rows TRADES=many is no DATASET=NUMBER"},
                 {"--address", "@LANDING/more.csv", "--address @LANDING/more.csv is no DATASET=ADDRESS"},
-                {"--address", "TRADES=@LANDING/again.csv", "--address names two files for TRADES"},
                 {"--address", "MORE=s3://bucket/more.csv?X-Amz-Signature=x", "a URL with a query string carries its token"},
                 {"--deployment", "desk::OnServer", "load takes one --deployment"},
                 {"--duckdb-library", "nowhere.so", "--duckdb-library nowhere.so: no such file"}}) {

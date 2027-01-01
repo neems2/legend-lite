@@ -246,7 +246,7 @@ final class DatabricksBatchLanding extends LandingInOneText {
     /** {@inheritDoc} Nowhere: it reads a file by its address alone. */
     @Override
     public String place(Sent file) {
-        throw new IllegalArgumentException("the file " + file.file().name() + " is handed to the load: Databricks reads one"
+        throw new IllegalArgumentException("the file " + file.file().name().only() + " is handed to the load: Databricks reads one"
                 + " by its address, and lite sends it none");
     }
 
@@ -255,10 +255,10 @@ final class DatabricksBatchLanding extends LandingInOneText {
     @Override
     public RenderedStatement whole(Batch batch) {
         return dialect.collectingRaises(() -> new RenderedStatement("BEGIN DECLARE " + NUMBER + " BIGINT; DECLARE " + ASKED
-                + " STRING; " + batch.before().stream().filter(Act.Found.class::isInstance).map(f -> "DECLARE "
+                + " STRING; " + Lane.all(batch.before()).stream().filter(Act.Found.class::isInstance).map(f -> "DECLARE "
                         + ((Act.Found) f).sent().checksum().name() + " STRING; ").collect(Collectors.joining())
-                + acts(batch.before()) + "SET " + NUMBER + " = (" + dialect.renderInline(batch.number()) + ") + 1L; "
-                + acts(batch.asked())
+                + acts(Lane.all(batch.before())) + "SET " + NUMBER + " = (" + dialect.renderInline(batch.number()) + ") + 1L; "
+                + acts(Lane.all(batch.asked()))
                 + "IF " + NUMBER + " IS NOT NULL THEN " + landed(batch) + dialect.render(batch.turn()) + " END IF; "
                 + dialect.renderInline(batch.answer()) + "; END", List.of()));
     }
@@ -266,12 +266,11 @@ final class DatabricksBatchLanding extends LandingInOneText {
     /** What the batch does where it has a number: one statement a table it keeps, then one that records them all. */
     private String landed(Batch batch) {
         Map<String, SqlDdl.CreateTable> kept = new HashMap<>();
-        batch.before().stream().filter(Act.There.class::isInstance).map(t -> ((Act.There) t).needed().what()).filter(
+        Lane.all(batch.before()).stream().filter(Act.There.class::isInstance).map(t -> ((Act.There) t).needed().what()).filter(
                 Deployed.Rows.class::isInstance).map(Deployed::table).forEach(t -> kept.put(t.table(), t));
         StringBuilder all = new StringBuilder();
-        List<SqlDml.InsertSelect> records = new ArrayList<>();
         SqlDml.Update closes = null;
-        for (Act act : batch.landed()) {
+        for (Act act : Lane.all(batch.landed())) {
             SqlDml rows = act instanceof Act.Changed c ? c.rows() : null;
             if (closes == null && rows instanceof SqlDml.Update u) {
                 closes = u;
@@ -279,11 +278,7 @@ final class DatabricksBatchLanding extends LandingInOneText {
                 all.append(merge(Objects.requireNonNull(kept.get(i.table())), closes, i));
                 closes = null;
             } else if (closes == null && rows instanceof SqlDml.InsertSelect i) {
-                if (kept.containsKey(i.table())) {
-                    all.append(dialect.render(i)).append(' ');
-                } else {
-                    records.add(i);
-                }
+                all.append(dialect.render(i)).append(' ');
             } else {
                 throw new IllegalStateException("a batch on Databricks does to a table's rows what one statement does: "
                         + act);
@@ -292,10 +287,7 @@ final class DatabricksBatchLanding extends LandingInOneText {
         if (closes != null) {
             throw new IllegalStateException("rows are closed and none are added: " + closes.table());
         }
-        SqlDml.InsertSelect first = records.getFirst();
-        List<SqlQuery> recorded = records.stream().map(SqlDml.InsertSelect::query).toList();
-        return all + dialect.render(recorded.size() == 1 ? first : new SqlDml.InsertSelect(first.schema(), first.table(),
-                first.quoting(), first.columns(), first.quotedColumns(), SqlUnion.ofBranches(recorded, true))) + " ";
+        return all + batch.recorded().stream().map(r -> dialect.render(r) + " ").collect(Collectors.joining());
     }
 
     /** The rows {@code closes} ends and those {@code adds} brings, as one statement: each row the table keeps is told by
@@ -330,6 +322,7 @@ final class DatabricksBatchLanding extends LandingInOneText {
             case Act.Found f -> found(f.sent());
             case Act.Header h -> header(h.sent());
             case Act.Staged s -> staged(s);
+            case Act.Together t -> throw new IllegalStateException("several files of a dataset are refused as they are planned");
             case Act.There t -> there(t.needed());
             case Act.Own o -> made(o.table());
             case Act.Asked a -> asking(dialect.renderInline(a.query()));
@@ -547,7 +540,7 @@ final class DatabricksBatchLanding extends LandingInOneText {
 
     /** {@inheritDoc} It reads a time of day with its seconds alone where an offset follows. */
     @Override
-    String iso(String text, boolean day, boolean tells) {
+    String iso(String text, boolean day, boolean tells, Delivered file) {
         return day ? "try_cast(" + text + " AS DATE)" : "try_cast(regexp_replace(" + text + ", "
                 + literal("([ T][0-9]{2}:[0-9]{2})($|[Z+-])") + ", '$1:00$2') AS TIMESTAMP)";
     }
@@ -563,7 +556,7 @@ final class DatabricksBatchLanding extends LandingInOneText {
     }
 
     @Override
-    String read(String text, List<Field> format) {
+    String read(String text, List<Field> format, Delivered file) {
         return "try_to_timestamp(" + text + ", " + words(format) + ")";
     }
 

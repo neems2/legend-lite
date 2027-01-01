@@ -67,6 +67,11 @@ into the same query over its source, and the ordinary planner answers it.
    stop and go to the user. The rest of step 2d (`model-to-model/step-2d/PLAN.md`: one item by its place, a filter over a list, a value behind two
    joins; 18 tests) and the two wrong answers on DuckDB that came with #727 (`FOLLOW-UPS.md`, "Wrong on DuckDB": equal keys of a
    sorted list, `distinct()` after a `filter` or a `map`) come after them.
+4. **The use-case suite judges every piece** (`model-to-model/grid/README.md`, "The suite CI runs"; `UseCasesTest`): the
+   queries a user would write and every query a review has asked, with what lite answers to each, right, wrong or
+   refused, run on every pull request. A piece's pull request records its files again and its diff of them is what the
+   piece changes: a refusal turned into an answer, and no answer moved that the piece did not mean to move. Every query
+   a review asks goes into the suite before the fix does.
 
 ## A list of one, and a document that does not fit
 

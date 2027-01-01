@@ -14,6 +14,33 @@ PEOPLE = [dict(id=1, first='Ann', last='Lee', firm=dict(name='Acme', city='Rome'
           dict(id=3, first='Cy', last='Fox', firm=dict(name='Bolt', city='Oslo'),
                orders=[dict(id=31, item='cup', qty=30, maker=dict(name='Ikea'), parts=[dict(name='lid')])]),
           dict(id=4, first='Di', last='Orr', orders=[dict(id=41, item='box', qty=5, note='big')])]
+# The same people as a careless source holds them: a value that must be there missing (None), an object named that is
+# not there (gone), a row twice. No oracle answers these: what is recorded is what lite answers.
+DIRTY = [dict(id=1, first='Ann', last='Lee', firm=dict(name='Acme', city='Rome'),
+              orders=[dict(id=11, item='pen', qty=2, note='red', maker=dict(name='Bic'),
+                           parts=[dict(name='nib'), dict(name=None), dict(name='nib')]),
+                      dict(id=12, item=None, qty=None),
+                      dict(id=13, item='pen', qty=2, note='red', maker=dict(name='Bic'))]),
+         dict(id=2, first='Bob', last='Ray', orders=[]),
+         dict(id=3, first='Cy', last='Fox', firm=dict(name='Bolt', city=None),
+              orders=[dict(id=31, item='cup', qty=0, maker=dict(name='Ikea'), parts=[dict(name='lid')])]),
+         dict(id=4, first='Di', last='Orr', orders=[dict(id=41, item='box', qty=5, note='big',
+                                                         maker=dict(name='Gone', gone=True))]),
+         dict(id=5, first=None, last='Poe', firm=dict(name='Zed', city='x', gone=True),
+              orders=[dict(id=51, item='ink', qty=1)])]
+
+
+def records(people):
+    """The people as a JSON document: an object that is gone is null, a missing value of a person is left out."""
+    def held(x, top=False):
+        if isinstance(x, list):
+            return [held(i, top) for i in x]
+        if isinstance(x, dict):
+            return None if x.get('gone') else {k: held(v) for k, v in x.items() if not (top and v is None)}
+        return x
+    return json.dumps(held(people, True), separators=(',', ':'))
+
+
 SRC = '''Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; orders: ask::SO[*]; }
 Class ask::SF { name: String[1]; city: String[1]; }
 Class ask::SO { id: Integer[1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
@@ -165,36 +192,38 @@ LOW = '''  *ask::S[s]: Relational { ~primaryKey ([ask::DB]PE.ID) ~mainTable [ask
 '''
 
 
-def seed(m):
+def seed(m, people=PEOPLE):
     v = lambda x: 'null' if x is None else str(x)
     out = ['@@seed ' + m]
-    for p in PEOPLE:
-        out.append('PE|%s|%s|%s|%s' % (p['id'], p['first'], p['last'], v((p.get('firm') or {}).get('name'))))
-    for p in PEOPLE:
-        if p.get('firm'):
-            out.append('FI|%s|%s' % (p['firm']['name'], p['firm']['city']))
+    for p in people:
+        out.append('PE|%s|%s|%s|%s' % (p['id'], v(p['first']), p['last'], v((p.get('firm') or {}).get('name'))))
+    for p in people:
+        firm = p.get('firm')
+        if firm and not firm.get('gone') and 'FI|%s|%s' % (firm['name'], v(firm['city'])) not in out:
+            out.append('FI|%s|%s' % (firm['name'], v(firm['city'])))
         for o in p['orders']:
-            if o.get('maker'):
-                out.append('MK|%s' % o['maker']['name'])
-            out.append('ORD|%s|%s|%s|%s|%s|%s' % (o['id'], p['id'], o['item'], o['qty'], v(o.get('note')),
-                                                  v((o.get('maker') or {}).get('name'))))
+            maker = o.get('maker')
+            if maker and not maker.get('gone') and 'MK|%s' % maker['name'] not in out:
+                out.append('MK|%s' % maker['name'])
+            out.append('ORD|%s|%s|%s|%s|%s|%s' % (o['id'], p['id'], v(o['item']), v(o['qty']), v(o.get('note')),
+                                                  v((maker or {}).get('name'))))
             for i, part in enumerate(o.get('parts', [])):
-                out.append('PT|%s|%s|%s' % (o['id'] * 10 + i, o['id'], part['name']))
+                out.append('PT|%s|%s|%s' % (o['id'] * 10 + i, o['id'], v(part['name'])))
     return out
 
 
-def lite():
+def lite(people=PEOPLE, to='grid.q'):
     out = ['The use-case grid of model to model: a way to fill the property p of T, read every way, of records (J) and '
            'of tables (T).']
     for name, _, kind, cls, sets, o in ROWS:
         for way in 'JT':
             m = name + way
             if way == 'T':
-                out += seed(m)
+                out += seed(m, people)
             fn = '\n' + o['fn'] if 'fn' in o else ''
             low = LOW if way == 'T' else ''
             stores = [] if way == 'T' else ["json: #{ JsonModelConnection { class: ask::S; url: 'data:application/json,%s'; } }#"
-                                            % json.dumps(PEOPLE, separators=(',', ':'))]
+                                            % records(people)]
             if 'chain' in o:
                 stores.append('mc: #{ ModelChainConnection { mappings: [ ask::M1 ]; } }#')
                 maps = 'Mapping ask::M1\n(\n  %s\n%s)\nMapping ask::M\n(\n  %s\n)' % (o['chain'], low, sets)
@@ -208,7 +237,47 @@ def lite():
                     % (', ask::M1' if 'chain' in o else '', conn)]
             for q, text, _, _ in ways(kind, o):
                 out += ['@@q %s %s ask::RT' % (m, q), text]
-    open(HERE + 'grid.q', 'w').write('\n'.join(out) + '\n')
+    open(HERE + to, 'w').write('\n'.join(out) + '\n')
+
+
+# ---- the same grid, the people from records and their orders from tables: grid.mixed.q ---------------------------
+SRCX = '''Class ask::S { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::SF[0..1]; }
+Class ask::SF { name: String[1]; city: String[1]; }
+Class ask::SO { id: Integer[1]; pid: Integer[0..1]; item: String[1]; qty: Integer[1]; note: String[0..1]; maker: ask::SM[0..1]; parts: ask::SP[*]; }
+Class ask::SM { name: String[1]; }
+Class ask::SP { name: String[1]; }
+Association ask::SOrd { owner: ask::S[0..1]; orders: ask::SO[*]; }
+Class ask::R { id: Integer[1]; first: String[1]; last: String[1]; firm: ask::RF[0..1]; }
+Class ask::RF { name: String[1]; city: String[1]; }
+'''
+LOWX = '''  *ask::S[s]: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.last, firm: $src.firm }
+  *ask::SF: Pure { ~src ask::RF name: $src.name, city: $src.city }
+  *ask::SO[o]: Relational { ~primaryKey ([ask::DB]ORD.ID) ~mainTable [ask::DB]ORD id: [ask::DB]ORD.ID, pid: [ask::DB]ORD.PID, item: [ask::DB]ORD.ITEM, qty: [ask::DB]ORD.QTY, note: [ask::DB]ORD.NOTE, maker[m]: [ask::DB]@OM, parts[pt]: [ask::DB]@OP }
+  *ask::SM[m]: Relational { ~primaryKey ([ask::DB]MK.NAME) ~mainTable [ask::DB]MK name: [ask::DB]MK.NAME }
+  *ask::SP[pt]: Relational { ~primaryKey ([ask::DB]PT.ID) ~mainTable [ask::DB]PT name: [ask::DB]PT.NAME }
+  ask::SOrd: XStore { orders[s, o]: $this.id == $that.pid }
+'''
+
+
+def mixed():
+    """A person is a record, an order a row of a table, and an association joins the two. No oracle answers these
+    apart: where lite answers, the answer is the grid's own."""
+    out = ['The use-case grid of model to model, the people from records and their orders from tables (X).']
+    people = json.dumps([{k: v for k, v in p.items() if k != 'orders'} for p in PEOPLE], separators=(',', ':'))
+    for name, _, kind, cls, sets, o in ROWS:
+        if 'chain' in o:
+            continue
+        m = name + 'X'
+        fn = '\n' + o['fn'] if 'fn' in o else ''
+        out += seed(m)
+        out += ['@@model ' + m, '###Pure', SRCX + cls + fn, '###Mapping', 'Mapping ask::M\n(\n  %s\n%s)' % (sets, LOWX),
+                '###Relational', DB, '###Connection',
+                'RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }',
+                '###Runtime', "Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: "
+                "[ json: #{ JsonModelConnection { class: ask::R; url: 'data:application/json,%s'; } }# ] ]; }" % people]
+        for q, text, _, _ in ways(kind, o):
+            out += ['@@q %s %s ask::RT' % (m, q), text]
+    open(HERE + 'grid.mixed.q', 'w').write('\n'.join(out) + '\n')
 
 
 # ---- Pure itself: pure/<Row>.pure ---------------------------------------------------------------------------------
@@ -351,7 +420,7 @@ def engine():
 
 
 if __name__ == '__main__':
-    lite(); pure(); n = engine()
+    lite(); lite(DIRTY, 'grid.dirty.q'); mixed(); pure(); n = engine()
     cells = [dict(row=name, what=what, kind=kind, way=q, how=how, made=bool(o.get('made')), like=o.get('like'),
                   star=bool(o.get('star')))
              for name, what, kind, _, _, o in ROWS for q, _, how, _ in ways(kind, o)]

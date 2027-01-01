@@ -4,12 +4,15 @@
 package com.legend.sql.dialect;
 
 import com.legend.base.Nullable;
+import com.legend.sql.DateFmt;
 import com.legend.sql.RaiseKind;
 import com.legend.sql.SqlDdl;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -167,6 +170,11 @@ final class PostgresBatchLanding extends LandingInSteps {
     }
 
     @Override
+    public boolean readsByName() {
+        return true;
+    }
+
+    @Override
     String whitespace() {
         return "E' \\t\\n\\r'";
     }
@@ -179,6 +187,35 @@ final class PostgresBatchLanding extends LandingInSteps {
 
     /** The file as it is written: each value that is not yet its column's type, a text. */
     private static final String READ = "__read";
+
+    /** The column of {@link #READ} that numbers its rows, as they are copied. */
+    private static String numbered(Delivered file) {
+        return isByRow(file) ? ", " + ROW + " BIGINT GENERATED ALWAYS AS IDENTITY" : "";
+    }
+
+    /** {@link #READ}'s rows, texts, each with the line it begins on: no line of the file is passed by. */
+    private static String byLine(Delivered.Csv file, List<SqlDdl.Column> columns, List<String> cells) {
+        String breaks = cells.stream().map(c -> "coalesce(length(" + c + ") - length(replace(" + c + ", chr(10), '')), 0)").collect(
+                Collectors.joining(" + "));
+        return "(SELECT *, " + headerLines(file, file.names(columns)) + " + " + ROW + " + coalesce(sum(" + breaks + ") OVER (ORDER BY "
+                + ROW + " ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS " + LINE + " FROM " + READ + ") r";
+    }
+
+    /** {@code c}'s number or truth of the text {@code file} has for it: its {@code COPY} refuses one that is none in words of
+     *  its own. */
+    private String number(SqlDdl.Column c, Delivered.Csv file) {
+        String type = dialect.ddlType(c.type());
+        String value = "CAST(" + name(c) + " AS " + type + ")";
+        String holds = "CASE WHEN " + name(c) + " IS NULL THEN true WHEN pg_input_is_valid(" + name(c) + ", " + literal(type)
+                + ") THEN " + (c.type() instanceof SqlDdl.ColumnType.Scaled ? value + " <> 'NaN'" : "true") + " ELSE false END";
+        boolean whole = c.type() instanceof SqlDdl.ColumnType.Plain p && switch (p.kind()) {
+            case BIGINT, INTEGER, SMALLINT, TINYINT -> true;
+            case VARCHAR, FLOAT, DOUBLE, REAL, BIT, DATE, TIMESTAMP, JSON, TIME, TIMESTAMP_NS, TIMESTAMP_FINEST, OTHER, DISTINCT,
+                    ARRAY, OBJECT -> false;
+        };
+        return whole ? either(holds, value, c, file, RaiseKind.FILE_NUMBER_NOT_WHOLE) : either(holds, value, c, file,
+                RaiseKind.FILE_DATE_WRITTEN_OTHERWISE, words(c));
+    }
 
     /** What its {@code COPY}, which always has a quote, is told the quote is where a file has none: a character no text
      *  file holds but as the one that parts its values, and a file that does hold it is refused as its bytes are sent
@@ -203,17 +240,28 @@ final class PostgresBatchLanding extends LandingInSteps {
         List<String> read = new ArrayList<>();
         Reading.FromTheSession reading = dialect.collectingSites(() -> {
             List<String> values = new ArrayList<>();
+            List<String> cells = file.cells(columns).stream().map(n -> dialect.ddlIdentifier(n, true)).toList();
+            cells.forEach(n -> read.add(n + " TEXT"));
             for (SqlDdl.Column c : columns) {
+                int place = file.cell(c, columns);
+                if (place < 0) {
+                    values.add(none(c));
+                    continue;
+                }
                 String cell = trimmed(c, name(c), file);
                 String value = fromText(c, cell, file);
-                read.add(name(c) + " " + (value != null ? "TEXT" : dialect.ddlType(c.type()))
-                        + (c.type() instanceof SqlDdl.ColumnType.Scaled ? " CHECK (" + name(c) + " <> 'NaN')" : "")
-                        + dialect.ddlNullability(c.primaryKey() || c.notNull()));
-                values.add((value == null ? cell : value) + " AS " + name(c));
+                if (value == null && isByRow(file) && !isText(c)) {
+                    value = number(c, file);
+                }
+                read.set(place, name(c) + " " + (value != null ? "TEXT" : dialect.ddlType(c.type()))
+                        + (value == null && c.type() instanceof SqlDdl.ColumnType.Scaled ? " CHECK (" + name(c) + " <> 'NaN')" : "")
+                        + (isByRow(file) ? "" : dialect.ddlNullability(c.primaryKey() || c.notNull())));
+                values.add((isByRow(file) ? must(c, cell, value == null ? cell : value, file) : value == null ? cell : value)
+                        + " AS " + name(c));
             }
             List<String> then = new ArrayList<>(List.of("INSERT INTO " + named(staged) + " SELECT v.*"
                     + (digest == null ? "" : ", " + md5(digest.of())) + " FROM (SELECT " + String.join(", ", values)
-                    + " FROM " + READ + " OFFSET 0) v"));
+                    + " FROM " + (isByRow(file) ? byLine(file, columns, cells) : READ) + " OFFSET 0) v"));
             String key = columns.stream().filter(SqlDdl.Column::primaryKey).map(this::name)
                     .collect(Collectors.joining(", "));
             if (!key.isEmpty()) {
@@ -221,14 +269,15 @@ final class PostgresBatchLanding extends LandingInSteps {
             }
             then.add("DROP TABLE " + READ);
             Layout layout = file.layout();
-            return new Reading.FromTheSession("COPY " + READ + " FROM STDIN WITH (FORMAT csv, HEADER " + (layout.named()
-                    ? "match" : layout.header() == 1 ? "true" : "false") + ", DELIMITER "
+            return new Reading.FromTheSession("COPY " + READ + " (" + String.join(", ", cells) + ") FROM STDIN WITH (FORMAT csv,"
+                    + " HEADER " + (layout.named()
+                    ? file.header() == null ? "match" : "true" : layout.header() == 1 ? "true" : "false") + ", DELIMITER "
                     + literal(String.valueOf(layout.delimiter())) + ", QUOTE " + literal(String.valueOf(layout.quote() == null
                             ? noQuote(layout.delimiter()) : layout.quote())) + (layout.escape() == null ? "" : ", ESCAPE "
                                     + literal(String.valueOf(layout.escape()))) + ", FORCE_NULL ("
-                    + columns.stream().map(this::name).collect(Collectors.joining(", ")) + "))", then, List.of());
+                    + String.join(", ", cells) + "))", then, List.of());
         }, (made, sites) -> new Reading.FromTheSession(made.statement(), made.then(), sites));
-        return new Staging(List.of("CREATE TEMPORARY TABLE " + READ + " (" + String.join(", ", read) + ")",
+        return new Staging(List.of("CREATE TEMPORARY TABLE " + READ + " (" + String.join(", ", read) + numbered(file) + ")",
                 "CREATE TEMPORARY TABLE " + named(staged) + " (" + (digest == null ? columns.stream()
                         : Stream.concat(columns.stream(), Stream.of(digest.column()))).map(c -> name(c) + " "
                                 + dialect.ddlType(c.type())).collect(Collectors.joining(", ")) + ")"), reading);
@@ -276,25 +325,56 @@ final class PostgresBatchLanding extends LandingInSteps {
                 }
                 values.add(value + " AS " + name(c));
             }
-            List<String> then = new ArrayList<>(List.of("INSERT INTO " + named(staged) + " SELECT v.*"
+            List<String> then = new ArrayList<>(List.of(named(columns, file)));
+            Deleted deleted = file.deleted();
+            if (deleted != null && deleted.unnamed() != null) {
+                then.add("INSERT INTO " + named(deleted.unnamed().table()) + " SELECT " + literal(deleted.field()) + ", "
+                        + deleted.unnamed().place() + ", 0 WHERE EXISTS (" + OBJECTS + ") AND NOT EXISTS (" + OBJECTS
+                        + " AND jsonb_exists(j, " + literal(deleted.field()) + "))");
+            }
+            then.add("INSERT INTO " + named(staged) + " SELECT v.*"
                     + (digest == null ? "" : ", " + md5(digest.of())) + " FROM (SELECT " + String.join(", ", values)
-                    + " FROM (SELECT line, CASE WHEN pg_input_is_valid(line, 'jsonb') THEN CAST(line AS JSONB) END AS j FROM "
-                    + READ + " WHERE line ~ '[^ \\t\\r\\n]' OFFSET 0) r OFFSET 0) v"));
+                    + " FROM (SELECT line, " + (isByRow(file) ? ROW + " AS " + LINE + ", " : "") + "CASE WHEN pg_input_is_valid(line, 'jsonb') THEN CAST(line AS JSONB) END AS j FROM "
+                    + READ + " WHERE line ~ '[^ \\t\\r\\n]' OFFSET 0) r OFFSET 0) v");
             String key = columns.stream().filter(SqlDdl.Column::primaryKey).map(this::name)
                     .collect(Collectors.joining(", "));
             if (!key.isEmpty()) {
                 then.add("ALTER TABLE " + named(staged) + " ADD PRIMARY KEY (" + key + ")");
             }
             then.add("DROP TABLE " + READ);
-            return new Reading.FromTheSession("COPY " + READ + " FROM STDIN WITH (FORMAT csv, HEADER false, DELIMITER "
+            return new Reading.FromTheSession("COPY " + READ + " (line) FROM STDIN WITH (FORMAT csv, HEADER false, DELIMITER "
                     + literal(String.valueOf(LINES.delimiter())) + ", QUOTE " + literal(String.valueOf(noQuote(
                             LINES.delimiter()))) + ")", then, List.of());
         }, (made, sites) -> new Reading.FromTheSession(made.statement(), made.then(), sites));
-        return new Staging(List.of("CREATE TEMPORARY TABLE " + READ + " (line TEXT)",
+        return new Staging(List.of("CREATE TEMPORARY TABLE " + READ + " (line TEXT" + numbered(file) + ")",
                 "CREATE TEMPORARY TABLE " + named(staged) + " (" + Stream.concat(columns.stream().map(c -> name(c) + " "
                         + dialect.ddlType(c.type()) + dialect.ddlNullability(c.primaryKey() || c.notNull())),
                         digest == null ? Stream.of() : Stream.of(name(digest.column()) + " " + dialect.ddlType(
                                 digest.column().type()))).collect(Collectors.joining(", ")) + ")"), reading);
+    }
+
+    /** The lines of a JSON file that are objects, each as {@code j}. */
+    private static final String OBJECTS = "SELECT 1 FROM (SELECT CASE WHEN pg_input_is_valid(line, 'jsonb') THEN CAST(line AS"
+            + " JSONB) END AS j FROM " + READ + " OFFSET 0) r WHERE jsonb_typeof(j) = 'object'";
+
+    /** What refuses a JSON {@code file} of which no line has a member of one of {@code columns}' names: each is looked for
+     *  until a line has it, the first as a rule. */
+    private String named(List<SqlDdl.Column> columns, Delivered.Json file) {
+        String lines = OBJECTS;
+        Deleted deleted = file.deleted();
+        if (deleted != null) {
+            lines += " AND coalesce(j ->> " + literal(deleted.field()) + " NOT IN (" + deleted.values().stream().map(
+                    this::literal).collect(Collectors.joining(", ")) + "), true)";
+        }
+        StringBuilder named = new StringBuilder("SELECT CASE WHEN NOT EXISTS (").append(lines).append(") THEN NULL");
+        for (SqlDdl.Column c : columns) {
+            String lacks = lacks(file, c);
+            if (lacks != null) {
+                named.append(" WHEN NOT EXISTS (").append(lines).append(" AND jsonb_exists(j, ").append(literal(c.name()))
+                        .append(")) THEN ").append(lacks);
+            }
+        }
+        return named.append(" END").toString();
     }
 
     /** A JSON file's number as {@code c}'s whole one, where its {@code text} {@code writes} one: its value whole, however
@@ -325,8 +405,68 @@ final class PostgresBatchLanding extends LandingInSteps {
     }
 
     @Override
-    String read(String text, List<Field> format) {
+    String read(String text, List<Field> format, Delivered file) {
         return "(to_timestamp(" + text + ", " + words(format) + ") AT TIME ZONE 'UTC')";
+    }
+
+    /** {@inheritDoc} Whether it can read a text it is asked of its own form of one alone, so a text in a file's format is put in
+     *  that form. */
+    @Override
+    @Nullable String converts(String text, boolean day, @Nullable List<Field> format, Delivered file) {
+        if (!isByRow(file)) {
+            return null;
+        }
+        if (format == null) {
+            return "pg_input_is_valid(" + text + ", " + (day ? "'date'" : "'timestamptz'") + ")";
+        }
+        StringBuilder form = new StringBuilder("^");
+        Map<DateFmt, Integer> places = new HashMap<>();
+        for (Field f : format) {
+            form.append(form(f));
+            if (!(f.part() instanceof DateFmt.Text)) {
+                places.put(f.part(), places.size() + 1);
+            }
+        }
+        String month = place(places, DateFmt.Part.MONTH2, DateFmt.Part.MONTH_ABBREV, DateFmt.Part.MONTH_NAME);
+        String hour = place(places, DateFmt.Part.HOUR2, DateFmt.Part.HOUR12);
+        String minute = place(places, DateFmt.Part.MIN2);
+        String second = place(places, DateFmt.Part.SEC2);
+        String part = place(places, DateFmt.Part.SUBSEC_MIN, DateFmt.Part.SUBSEC_MICRO, DateFmt.Part.SUBSEC_NANO);
+        String half = place(places, DateFmt.Part.AMPM);
+        String its = place(places, DateFmt.Part.YEAR4) + "-" + month + "-" + place(places, DateFmt.Part.DAY2)
+                + (hour.isEmpty() ? "" : " " + hour + ":" + (minute.isEmpty() ? "00" : minute) + (second.isEmpty() ? "" : ":"
+                        + second) + (part.isEmpty() ? "" : "." + part) + (half.isEmpty() ? "" : " " + half));
+        String pattern = literal(form.append("$").toString());
+        return text + " ~* " + pattern + " AND pg_input_is_valid(regexp_replace(" + text + ", " + pattern + ", " + literal(its)
+                + ", 'i'), 'timestamp')";
+    }
+
+    /** Where a pattern finds the one of {@code parts} a format has, as its replacement writes it; nothing where it has none. */
+    private static String place(Map<DateFmt, Integer> places, DateFmt.Part... parts) {
+        return Stream.of(parts).filter(places::containsKey).map(p -> "\\" + places.get(p)).collect(Collectors.joining());
+    }
+
+    /** The pattern of the texts {@code f} writes, in capitals or not. */
+    private static String form(Field f) {
+        String zero = f.bare() ? "" : "0";
+        return switch (f.part()) {
+            case DateFmt.Text t -> t.s().replace(".", "[.]");
+            case DateFmt.Part p -> switch (p) {
+                case YEAR4 -> "([0-9]{4})";
+                case MONTH2 -> "(" + zero + "[1-9]|1[0-2])";
+                case DAY2 -> "(" + zero + "[1-9]|[12][0-9]|3[01])";
+                case HOUR2 -> "(" + zero + "[0-9]|1[0-9]|2[0-3])";
+                case HOUR12 -> "(" + zero + "[1-9]|1[0-2])";
+                case MIN2, SEC2 -> "([0-5][0-9])";
+                case SUBSEC_MIN -> "([0-9]{3})";
+                case SUBSEC_MICRO -> "([0-9]{6})";
+                case SUBSEC_NANO -> "([0-9]{9})";
+                case MONTH_ABBREV -> "(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)";
+                case MONTH_NAME -> "(January|February|March|April|May|June|July|August|September|October|November|December)";
+                case AMPM -> "([AP]M)";
+                case WEEKDAY_NAME, HOUR12_NOPAD -> throw new IllegalStateException("no file's format says a " + p);
+            };
+        };
     }
 
     @Override

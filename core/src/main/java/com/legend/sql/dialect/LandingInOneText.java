@@ -23,12 +23,13 @@ public abstract non-sealed class LandingInOneText extends BatchLanding {
         super(dialect);
     }
 
-    /** A file in the session, {@code as} the name of all that is made there for it: its header must be its
-     *  {@code columns}' names in their order, and each line has a value for each. {@code at}: where the database reads
+    /** A file in the session, {@code as} the name of all that is made there for it, and for the others of its dataset, where it
+     *  is the one at {@code place} among them: its header must be its {@code columns}' names in their order, and each line has
+     *  a value for each. {@code at}: where the database reads
      *  it by itself, or null where its bytes are sent. {@code own}: whether it was put there for this batch alone, whose
      *  text takes it away as it ends, however it does. */
-    public record Sent(String as, Delivered file, List<SqlDdl.Column> columns, HostOperation.Location.@Nullable Url at,
-            boolean own) {
+    public record Sent(String as, @Nullable Integer place, Delivered file, List<SqlDdl.Column> columns,
+            HostOperation.Location.@Nullable Url at, boolean own) {
         public Sent {
             columns = List.copyOf(columns);
         }
@@ -36,7 +37,7 @@ public abstract non-sealed class LandingInOneText extends BatchLanding {
         /** The database's own checksum of the file found where it is ({@link Act.Found}), wherever the batch's text writes
          *  it: a name of that text's own. */
         public SqlExpr.PlanParam checksum() {
-            return new SqlExpr.PlanParam(as + "_checksum", SqlExpr.PlanParam.ValueType.OTHER, true,
+            return new SqlExpr.PlanParam(as + (place == null ? "" : "_" + place) + "_checksum", SqlExpr.PlanParam.ValueType.OTHER, true,
                     new TypeFact.Typed(SqlType.Scalar.VARCHAR, true), null);
         }
     }
@@ -59,6 +60,19 @@ public abstract non-sealed class LandingInOneText extends BatchLanding {
 
         /** The file's rows read into a table of the session's own, each with its digest where they are compared. */
         record Staged(Sent sent, @Nullable Digest digest) implements Act {
+        }
+
+        /** The rows of a dataset's {@code files}, two or more, read at once into {@code rows}, a table of the session's own:
+         *  each with its digest where they are compared, and in {@code which} its file's place. {@code file}: how any of them
+         *  is read, told by the place of its row in {@link #ROW}. */
+        record Together(List<Sent> files, Delivered file, SqlDdl.CreateTable rows, @Nullable Digest digest, String which)
+                implements Act {
+            public Together {
+                files = List.copyOf(files);
+            }
+
+            /** The place of its file beside a row as it is read. */
+            public static final SqlExpr ROW = SqlExpr.Column.physical("r", "__file", true);
         }
 
         /** The file's rows read straight into {@code table}, each with the values {@code beside} them. */
@@ -104,16 +118,31 @@ public abstract non-sealed class LandingInOneText extends BatchLanding {
         }
     }
 
+    /** What a batch does one thing after another, and beside its other lanes: it needs nothing of them but of the first
+     *  {@code after}, and writes no table that another of them does. */
+    public record Lane(List<Act> acts, int after) {
+        public Lane {
+            acts = List.copyOf(acts);
+        }
+
+        /** What {@code lanes} do, one after another. */
+        static List<Act> all(List<Lane> lanes) {
+            return lanes.stream().flatMap(l -> l.acts().stream()).toList();
+        }
+    }
+
     /** A batch: what it does {@code before} its transaction; its {@code turn}, taken in its ingest's table of one row
      *  ({@link Deployed.Turns}); what it holds from then on; its {@code number}, null where its request has landed;
-     *  what it asks then, whatever the number; what it does where it has one; and the query of its answer. */
-    public record Batch(List<Act> before, SqlDml turn, List<Act.Held> held, SqlSelect number, List<Act> asked,
-            List<Act> landed, SqlSelect answer) {
+     *  what it asks then, whatever the number; what it does where it has one, and then adds of all of that to a table that
+     *  its datasets share; and the query of its answer. */
+    public record Batch(List<Lane> before, SqlDml turn, List<Act.Held> held, SqlSelect number, List<Lane> asked,
+            List<Lane> landed, List<SqlDml.InsertSelect> recorded, SqlSelect answer) {
         public Batch {
             before = List.copyOf(before);
             held = List.copyOf(held);
             asked = List.copyOf(asked);
             landed = List.copyOf(landed);
+            recorded = List.copyOf(recorded);
         }
     }
 

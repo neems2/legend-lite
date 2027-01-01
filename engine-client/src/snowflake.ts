@@ -169,8 +169,8 @@ function together(statements: readonly WholeStatement[]): string {
   return statements.map((s) => s.sql).join('\n;\n');
 }
 
-/** What Snowflake puts before the words of a statement that failed in a procedure. */
-const CALLED = /^Uncaught exception of type 'STATEMENT_ERROR' on line \d+ at position \d+ : /;
+/** What Snowflake puts before the words of a statement that failed in a procedure, or in one that a procedure runs. */
+const CALLED = /^(?:Uncaught exception of type 'STATEMENT_ERROR' on line \d+ at position \d+ : )+/;
 
 /** A request's failure: Snowflake's own words of the statement that failed, without those of what ran it around them: a
  *  procedure; or its splitter, where it is one of several, which name the line of the text it begins on; a raise of lite's by

@@ -135,7 +135,7 @@ class OnAnAccount(unittest.TestCase):
         )
         with self.assertRaisesRegex(Exception, "^the request large has landed with other files"):
             self.load("small.csv", "x,S1,1\n", "large")
-        with self.assertRaisesRegex(Exception, "^the file 'bad.csv': "):
+        with self.assertRaisesRegex(Exception, "^the file 'bad.csv', line 3: its column QTY is not a whole number"):
             self.load("bad.csv", "x,S1,1\ny,S1,many\n", "bad")
         asked(f"CREATE STAGE {OWN}.LANDING")
         asked(

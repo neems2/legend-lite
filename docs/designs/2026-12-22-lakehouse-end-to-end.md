@@ -514,6 +514,8 @@ Five questions, put on 2026-12-22 and answered "Yes" the same day, each as recom
    the threshold including empty?" and their "Yes to all" to it as a tag: an ingest may say the least share of a table's
    rows a full load leaves, `{lake::landing.keepAtLeast = '50%'}`, so that one which loses most of them is refused too;
    `0%` lets a table be empty with no flag. The register's `ingest-keep-at-least`.)
+   (Amended 2026-12-29: a file of changes, or of rows only added, that has no rows is refused too:
+   `2026-12-29-getting-data-in.md`.)
 4. **Loading is a command, not a web address.** Lite's server does not know who is calling, so anyone who could reach it
    could write to the database. Downsides: whoever runs the command needs the model and the database's password on that
    machine, and a DuckDB file must not be open in a running lite server.

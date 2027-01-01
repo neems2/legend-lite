@@ -94,6 +94,10 @@ public enum RaiseKind {
     /** A delivered file that has not one of its dataset's columns by its name, or has it holding another kind of value.
      *  Operands: the file, the declared column it has not and what such a column holds. */
     FILE_NOT_AS_DECLARED,
+    FILE_NOT_WHOLE,
+    /** A delivered file whose header has a line break in a name, and whose lines end in another, which its database's reader
+     *  cannot read. Operand: the file. */
+    FILE_HEADER_BREAKS_OTHERWISE,
     /** A delivered file with two columns of the name of one of its dataset's. Operands: the file, the column. */
     FILE_COLUMN_TWICE,
     /** A delivered file's row with more values than its header has, or fewer. Operand: the file. */
@@ -141,7 +145,29 @@ public enum RaiseKind {
     REQUEST_LANDED_WITH_OTHER_ATTRIBUTES,
     /** A refresh whose ingest's barrier does not hold. Operands: the ingest, those its views read. */
     BARRIER_DOES_NOT_HOLD,
-    /** A snapshot of no rows whose load does not say that it may be. Operand: its dataset. */
+    /** A delivery's file of no rows, whose load does not say that it may be. Operands: the file, its dataset. */
+    FILE_EMPTY,
+    /** Two files of one delivery of a dataset that are the same file, and have rows. Operands: the two, and the dataset. */
+    FILE_GIVEN_TWICE,
+    /** Two files of a delivery that have rows of one key. Operands: the two, each one of them all, and the key's
+     *  columns. */
+    FILES_KEY_TWICE,
+    /** A delivery's files that have another number of rows than their sender says. Operands: the dataset, how many were
+     *  sent, and, counted ({@link #counts}), how many there are. */
+    FILES_ROWS_DIFFER,
+    /** A file with no column of a name that its dataset has, whose load does not say that it may be missing. Operands: the
+     *  file, the columns. */
+    FILE_COLUMN_MISSING,
+    /** The same of several files that lack the same columns. Operands: the files, the columns. */
+    FILES_COLUMN_MISSING,
+    /** A file with no column of a name that its dataset has, a value of which every row has. Operands: the file, the columns. */
+    FILE_COLUMN_NEEDED,
+    /** A request that landed before, when its files were read of other columns than now. Operand: its id. */
+    REQUEST_READ_OTHERWISE,
+    /** A file, sent with no id, that landed before in a table that only grows. Operands: the file, the dataset. */
+    FILE_LANDED_ALREADY,
+    /** A view that gives no rows, whose refresh does not say that it may; or, with its day's column, a file of no rows of
+     *  a dataset whose rows alone say their day. Operand: the dataset. */
     SNAPSHOT_EMPTY,
     /** A snapshot that would leave less than its ingest keeps of the rows its table has now, whose load does not say that
      *  it may. Operands: its dataset, the share, its partitions' columns where it has any, and two counts
@@ -227,12 +253,23 @@ public enum RaiseKind {
         return TOKEN + n;
     }
 
-    /** How many of a raise's operands, its last ones, the database counts as it raises and sends behind its site's token:
-     *  whole numbers, no row's data. A raise sends no other value the database computed (register S389), and no other
-     *  kind sends any. */
-    public int counts() {
-        return this == SNAPSHOT_TOO_SMALL ? 2 : 0;
+    /** How many of a raise's {@code operands}, its last ones, the database counts as it raises and sends behind its site's
+     *  token: whole numbers, no row's data; how many rows there are, or where in its file one is, where what reads the
+     *  file knows it. A raise sends no other value the database computed (register S389), and no other kind sends any. */
+    public int counts(int operands) {
+        Integer facts = OF_A_ROW.get(this);
+        return facts != null ? operands > facts ? 1 : 0 : this == FILES_ROWS_DIFFER ? 1 : this == SNAPSHOT_TOO_SMALL ? 2 : 0;
     }
+
+    /** Whether it is a refusal of one row of a file. */
+    public boolean ofARow() {
+        return OF_A_ROW.containsKey(this);
+    }
+
+    /** How many facts a refusal of one row of a file has, but where it is. */
+    private static final java.util.Map<RaiseKind, Integer> OF_A_ROW = java.util.Map.of(FILE_ROW_WIDTH_DIFFERS, 1,
+            FILE_LINE_NOT_AN_OBJECT, 1, FILE_VALUE_MISSING, 2, FILE_NUMBER_NOT_WHOLE, 2, FILE_DOCUMENT_NOT_KEPT, 2,
+            FILE_DATE_WRITTEN_OTHERWISE, 3, FILE_TEXT_TOO_LONG, 3);
 
     /** What parts the counts a raise sends from its token and from one another. */
     public static final char COUNT = ',';
@@ -240,10 +277,10 @@ public enum RaiseKind {
     private static final java.util.regex.Pattern SENT = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(
             TOKEN) + "[1-9][0-9]{0,8}(?:" + COUNT + "[0-9]{1,18})*");
 
-    /** What a raise's text says: the site its token names, and the counts behind it. */
-    public record Sent(int site, java.util.List<Long> counts) {
+    /** What a raise's text says: the site its token names, and the numbers behind it. */
+    public record Sent(int site, java.util.List<Long> numbers) {
         public Sent {
-            counts = java.util.List.copyOf(counts);
+            numbers = java.util.List.copyOf(numbers);
         }
     }
 

@@ -2,7 +2,7 @@
 # way, and read every usual way, over tables (T) and over JSON records through a one-to-one mapping (J). The oracle is
 # Pure itself, run over the same people in memory. Writes lists.q, lists/<Row>.pure and lists.cells.json.
 import json, os
-from grid import PEOPLE, SRC, DB, LOW, seed, inst
+from grid import DIRTY, PEOPLE, SRC, DB, LOW, records, seed, inst
 HERE = os.path.dirname(os.path.abspath(__file__)) + '/'
 
 # name, in plain words, the list of $s, its values' type, a value some list holds, whether its order is stated
@@ -30,6 +30,11 @@ EXPRS = [
  ('Dropped', 'a sorted list without its first', '$s.orders->sortBy(o|$o.qty)->drop(1).item', 's', "'pen'", True),
  ('Distinct', 'a list without repeats', '$s.orders->map(o|$o.qty > 0)->distinct()', 'b', 'true', False),
  ('Again', 'the list read again for each item', '$s.orders->map(o|$s.orders->size())', 'i', '2', False),
+ ('AgainItems', "the list's values read again for each item", '$s.orders->map(o|$s.orders.item)', 's', "'pen'", False),
+ ('AgainNums', "the list's numbers read again for each item", '$s.orders->map(o|$s.orders.qty)', 'i', '30', False),
+ ('AgainFiltered', 'the list read again and filtered, for each item', '$s.orders->map(o|$s.orders->filter(z|$z.qty > 1).item)', 's', "'pen'", False),
+ ('AgainKept', 'items kept by a value of the whole list', '$s.orders->filter(o|$o.qty == $s.orders.qty->max()).item', 's', "'pen'", False),
+ ('AgainAfterFilter', 'the list read again for each item a filter keeps', '$s.orders->filter(z|$z.qty > 1)->map(o|$s.orders.item)', 's', "'pen'", False),
  ('Under', 'a list under a condition', 'if($s.id > 2, |$s.orders.item, |[])', 's', "'cup'", False),
  ('TwoLists', 'two lists put together', '$s.orders.item->concatenate($s.orders.note)', 's', "'red'", False),
  ('WithOwner', "a list and a value of the owner's", '$s.orders.item->concatenate($s.first)', 's', "'Bob'", False),
@@ -112,20 +117,20 @@ ONE = ('*ask::S: Pure { ~src ask::R id: $src.id, first: $src.first, last: $src.l
 CONN = 'RelationalDatabaseConnection ask::C { store: ask::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }'
 
 
-def lite(cells):
+def lite(cells, people=PEOPLE, to='lists.q'):
     out = ['The lists sheet: a list of a person written every usual way and read every usual way, over tables (T) and '
            'over records through a one-to-one mapping (J).']
-    out += seed('T')
+    out += seed('T', people)
     out += ['@@model T', '###Pure', SRC, '###Mapping', 'Mapping ask::M\n(\n%s)' % LOW, '###Relational', DB, '###Connection', CONN,
             '###Runtime', 'Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ] ]; }']
     out += ['@@model J', '###Pure', SRC + RAW, '###Mapping', 'Mapping ask::M\n(\n  %s\n)' % ONE, '###Relational', 'Database ask::DB ()',
             '###Connection', CONN, '###Runtime',
             "Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], ModelStore: [ json: #{ JsonModelConnection "
-            "{ class: ask::R; url: 'data:application/json,%s'; } }# ] ]; }" % json.dumps(PEOPLE, separators=(',', ':'))]
+            "{ class: ask::R; url: 'data:application/json,%s'; } }# ] ]; }" % records(people)]
     for m in 'TJ':
         for c in cells:
             out += ['@@q %s %s%s ask::RT' % (m, c['row'], c['way']), c['lite']]
-    open(HERE + 'lists.q', 'w').write('\n'.join(out) + '\n')
+    open(HERE + to, 'w').write('\n'.join(out) + '\n')
 
 
 HEAD = ('###Pure\nimport ask::*;\n' + SRC + '\n'
@@ -155,6 +160,6 @@ if __name__ == '__main__':
     for st in STEPS:
         for way, q, p, kind, ordered in step_ways(st):
             cells.append(dict(row=st[0], what=st[1], text=st[2], way=way, lite=q, pure=p, kind=kind, ordered=ordered))
-    lite(cells); pure(cells)
+    lite(cells); lite(cells, DIRTY, 'lists.dirty.q'); pure(cells)
     json.dump(cells, open(HERE + 'lists.cells.json', 'w'), indent=1)
     print(len(EXPRS) + len(STEPS), 'rows,', len(cells), "cells,", 2 * len(cells), "questions of lite's")

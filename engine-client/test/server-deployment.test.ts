@@ -43,14 +43,14 @@ const refusal = (command: Promise<unknown>): Promise<Error & { kind?: string; op
 
 describe("a deployment's commands through lite's server", () => {
   it('sends the file by its SHA-256, then the command, and says what it and what followed it answered', async () => {
-    const few = 'the snapshot of HELD would leave 1 of the 4 rows it has now, and its ingest keeps at least 50%: say that it may (--may-be-empty HELD)';
+    const few = 'the snapshot of HELD would leave 1 of the 4 rows it has now, and its ingest keeps at least 50%: say that it may ("mayBeEmpty": ["HELD"])';
     const { server, asked } = inTurn([200, {}], [200, { rows: [ROW], next: [{ name: 'feed::Held', failed: few, raise: 'snapshotTooSmall' }] }]);
     const answer = await run(server);
     const digest = await sha256Hex(bytes);
     assert.deepEqual(asked.map((a) => `${a.method} ${a.to}`), [`PUT deployment/files/${digest}`, 'POST deployment/run']);
     assert.deepEqual(asked[0]!.body, bytes);
     assert.deepEqual(JSON.parse(String(asked[1]!.body)), { model: MODEL, deployment: 'feed::D',
-      command: { load: { ingest: 'feed::Stock', files: [{ dataset: 'STOCK', name: 'stock.csv', size: bytes.length, digest }] } } });
+      command: { load: { ingest: 'feed::Stock', files: [{ dataset: 'STOCK', name: 'stock.csv', size: bytes.length, digest, firstLine: 'ID,N' }] } } });
     assert.deepEqual(answer.columns.map((c) => c.name), Object.keys(ROW));
     assert.deepEqual(answer.rows, [Object.values(ROW)]);
     const [held] = answer.next;
@@ -61,9 +61,12 @@ describe("a deployment's commands through lite's server", () => {
   });
 
   it("tells a refusal's raise as the page's own runner does, any other in the server's words, and nothing of one that never ended", async () => {
-    const empty = 'the snapshot of STOCK is empty: say that it may be (--may-be-empty STOCK)';
+    const empty = 'the snapshot of STOCK is empty: say that it may be ("mayBeEmpty": ["STOCK"])';
     const raised = await refusal(run(inTurn([200, {}], [422, { kind: 'data', message: empty, raise: 'snapshotEmpty' }]).server));
     assert.deepEqual([raised.message, raised.kind, raised.operands], [empty, 'SNAPSHOT_EMPTY', [{ string: 'STOCK' }]]);
+    const file = `the file 'stock.csv' is empty: say that it may be ("mayBeEmpty": ["STOCK"])`;
+    const told = await refusal(run(inTurn([200, {}], [422, { kind: 'data', message: file, raise: 'fileEmpty' }]).server));
+    assert.deepEqual([told.message, told.kind, told.operands], [file, 'FILE_EMPTY', [{ string: 'stock.csv' }, { string: 'STOCK' }]]);
     assert.equal((await refusal(run(inTurn([200, {}], [422, { kind: 'data', message: 'ERROR: permission denied for table stock' }]).server))).message,
       'ERROR: permission denied for table stock');
     // no answer, something between them that gave up, and a server whose database was lost: the command may have landed

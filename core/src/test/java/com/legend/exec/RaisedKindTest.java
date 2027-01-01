@@ -52,11 +52,23 @@ class RaisedKindTest {
                 + RaisedErrors.SENTINEL, new RuntimeException(), SITES).kind());
     }
 
-    /** A raise sends no value the database computed (register S389), but the two counts of one kind. */
+    /** A raise sends no value the database computed (register S389), but the rows that two kinds count, and which row of
+     *  its file one is, in the form of a refusal of a row that says it. */
     @Test
-    void oneKindAloneSendsCounts() {
-        assertEquals(List.of(RaiseKind.SNAPSHOT_TOO_SMALL), java.util.Arrays.stream(RaiseKind.values()).filter(k ->
-                k.counts() > 0).toList());
+    void aRowsCountAndItsPlaceAloneAreSent() {
+        assertEquals(List.of(RaiseKind.FILES_ROWS_DIFFER, RaiseKind.SNAPSHOT_TOO_SMALL), java.util.Arrays.stream(
+                RaiseKind.values()).filter(k -> k.counts(0) > 0).toList());
+        java.util.Map<RaiseKind, List<Integer>> ofARow = new java.util.EnumMap<>(RaiseKind.class);
+        for (RaiseKind k : RaiseKind.values()) {
+            List<Integer> its = ErrorKind.valueOf(k.name()).forms().stream().map(f -> k.counts(f.arity())).toList();
+            if (k.counts(0) == 0 && its.stream().anyMatch(n -> n > 0)) {
+                ofARow.put(k, its);
+            }
+        }
+        assertEquals(java.util.Set.of(RaiseKind.FILE_ROW_WIDTH_DIFFERS, RaiseKind.FILE_LINE_NOT_AN_OBJECT,
+                RaiseKind.FILE_VALUE_MISSING, RaiseKind.FILE_NUMBER_NOT_WHOLE, RaiseKind.FILE_DOCUMENT_NOT_KEPT,
+                RaiseKind.FILE_DATE_WRITTEN_OTHERWISE, RaiseKind.FILE_TEXT_TOO_LONG), ofARow.keySet());
+        assertEquals(java.util.Set.of(List.of(0, 1, 1, 1)), java.util.Set.copyOf(ofARow.values()));
     }
 
     /** A raise's position in the query, its envelope's [line:col], reaches its DataError (the API's where) beside its

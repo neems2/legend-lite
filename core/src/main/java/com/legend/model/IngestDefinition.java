@@ -144,7 +144,7 @@ public record IngestDefinition(String qualifiedName, Protocol.PIngest ingest) im
     }
 
     /** Refused by name: a share of a dataset the ingest has not, one said twice, and one that would guard nothing, of
-     *  what no load or refresh gives whole. {@code changes}: the views known to give only what is new or has changed,
+     *  what no load or refresh gives whole; there 0% alone says something, of a dataset: that its file may have no rows. {@code changes}: the views known to give only what is new or has changed,
      *  which their functions say as they are planned, and no sooner. */
     public void checkKept(java.util.function.Predicate<Protocol.PIngestDataset> isView, java.util.Set<String> changes) {
         List<String> whole = ingest.datasets().stream().filter(d -> milestoned(d)
@@ -160,10 +160,15 @@ public record IngestDefinition(String qualifiedName, Protocol.PIngest ingest) im
                 throw new IllegalArgumentException(as + ", and says another share of " + (k.dataset() == null
                         ? "every dataset" : "that dataset"));
             }
+            if (k.percent() == 0 && ingest.datasets().stream().anyMatch(d -> (k.dataset() == null || d.name().equals(
+                    k.dataset())) && !isView.test(d))) {
+                continue;
+            }
             if (k.dataset() == null ? whole.isEmpty() : !whole.contains(k.dataset())) {
                 throw new IllegalArgumentException(as + ", and " + (k.dataset() == null ? "none of its datasets is" : "that"
                         + " dataset is not") + " given whole (a snapshot, or a view that does not read |incoming, landed"
-                        + " BatchMilestoned): any other delivery says only what is new or has changed");
+                        + " BatchMilestoned): any other delivery says only what is new or has changed, and of its files 0%"
+                        + " alone may be said, that they may be empty");
             }
         }
     }
