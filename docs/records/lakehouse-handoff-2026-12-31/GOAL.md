@@ -30,13 +30,13 @@ nothing. A check may only come to ask for more.
 
 ## Where it stands
 
-**From Python,** played on 31 December by `story/play.sh`:
+**From Python,** played by `story/play.sh`, `main`'s latest line on 1 January, the others on 31 December:
 
 | Of 55 | DuckDB | Postgres | Snowflake |
 |---|---|---|---|
 | `main` before the seven steps (adba593a28) | 14 | 17 | 16 |
-| **`main` now: step 1 is on it (ed66446901, 31 December 18:35 UTC), played with its own package on all three** | **16** | **19** | **18** |
-| after step 2 | 20 | 24 | 25 |
+| `main` with step 1 on it (ed66446901, 31 December 18:35 UTC), played with its own package on all three | 16 | 19 | 18 |
+| **`main` now: step 2 is on it (9ce3583aef, 1 January 00:38 UTC), played with its own package on all three** | **20** | **24** | **25** |
 | after step 3 | 22 | 26 | 27 |
 | after step 4 | 36 | 40 | 41 |
 | after step 5 | 38 | 42 | 43 |
