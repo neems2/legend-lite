@@ -806,7 +806,8 @@ public final class FromProtocol {
         return new DataSpaceDefinition(d.qualifiedName(), contexts,
                 d.defaultExecutionContext(), d.title(), d.description(),
                 executables, diagrams, supportInfo, elementScope,
-                stereotypes(d.stereotypes() == null ? java.util.List.of() : d.stereotypes()));
+                stereotypes(d.stereotypes() == null ? java.util.List.of() : d.stereotypes()),
+                taggedValues(d.taggedValues() == null ? java.util.List.of() : d.taggedValues()));
     }
 
     private static ConnectionDefinition toRelationalConnection(String qualifiedName,

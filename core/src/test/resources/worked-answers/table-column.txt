@@ -151,7 +151,7 @@ s::Row.all()->project([x|$x.id, x|$x.doc.orders->first().item],['k','a'])->sort(
 @@q own at t::RT
 s::Row.all()->project([x|$x.id, x|$x.doc.orders->at(0).item],['k','a'])->sort(['k'])
 @@a
-!! NotImplementedException: positional pick (at/first) over an UNORDERED navigation is not supported yet — only the metamodel store's ordered collections carry a row ordinal
+!! DataError: The system is trying to get an element at offset 0 where the collection is of size <computed>
 @@q own there t::RT
 s::Row.all()->project([x|$x.id, x|$x.doc->isEmpty(), x|$x.doc.firm->isNotEmpty(), x|$x.doc.orders->isEmpty()],['k','a','b','c'])->sort(['k'])
 @@a

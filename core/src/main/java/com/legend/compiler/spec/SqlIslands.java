@@ -41,7 +41,7 @@ final class SqlIslands {
      *  source function (an IQ owner's), and {@code env}'s variables the ones it may read (IQ's host variables);
      *  Postgres's reads neither. */
     static ValueSpecification desugar(SqlIsland island, Typer typer, ModelContext model, Env env) {
-        return switch (island.language()) {
+        ValueSpecification meant = switch (island.language()) {
             // the Cypher island (docs/CYPHER_STUDY_2026_10_15.md §5.3): its own seam, over the class model
             case CYPHER -> CypherIslands.desugar(island, model);
             // the timeseries language (docs/TS_LANGUAGE_BUILD_2026_10_30.md): its own builder, the library's calls
@@ -49,6 +49,8 @@ final class SqlIslands {
             // SQL read through its language's dialect: Postgres's, IQ's under the island's profile
             case SQL, IQ -> translated(island, source -> typer.synth(source, env), model, env);
         };
+        model.otherTeams().refuse(island, meant, position(island, 1, 1));
+        return meant;
     }
 
     /** {@code island}, a SQL island, as the relation expression the translator reads it to mean. */
@@ -94,8 +96,10 @@ final class SqlIslands {
         SqlToPure.Sources sources = sources(island, typeSource, model, Env.empty(), new java.util.TreeSet<>());
         try {
             InputDialect dialect = dialect(island);
-            return SqlToPure.program(read(island, dialect), sources, dialect).stream().map(NameResolver::resolveQuery)
-                    .toList();
+            java.util.List<ValueSpecification> meant = SqlToPure.program(read(island, dialect), sources, dialect).stream()
+                    .map(NameResolver::resolveQuery).toList();
+            meant.forEach(each -> model.otherTeams().refuse(island, each, position(island, 1, 1)));
+            return meant;
         } catch (SqlTranslationException e) {
             throw refusal(island, e);
         }

@@ -3,6 +3,8 @@
 
 package com.legend.parser.section;
 
+import com.legend.lexer.Lexer;
+import com.legend.lexer.TokenStream;
 import com.legend.lexer.TokenType;
 import com.legend.parser.TokenStreamCursor;
 import com.legend.protocol.Protocol;
@@ -100,6 +102,46 @@ public final class DataProductSectionGrammar implements ElementwiseSectionGramma
                 description, groups, c.spanOf(h.declStart(), c.pos() - 1));
     }
 
+    /** {@code text}, which starts with a data product, with the model access group {@code id} over {@code mapping} written before
+     *  that product's groups, and nothing that is there changed: access points outside a group are put in the group they are
+     *  read as. */
+    public static String withModelGroup(String text, String id, String description, String mapping) {
+        TokenStream tokens = Lexer.tokenize(text);
+        int open = 0;
+        for (int depth = 0; !(depth == 1 && tokens.text(open).equals("accessPoints")
+                && tokens.type(open + 1) == TokenType.COLON); open++) {
+            depth += nesting(tokens.type(open));
+        }
+        open += 2;
+        int first = open + 1;
+        // the first access point outside a group has its colon where a group has its bracket
+        boolean loose = false;
+        for (int at = first, depth = 0; depth >= 0 && !(depth == 0 && tokens.type(at) == TokenType.BRACKET_OPEN); at++) {
+            loose |= depth == 0 && tokens.type(at) == TokenType.COLON;
+            depth += nesting(tokens.type(at));
+        }
+        int close = first;
+        for (int depth = 0; !(depth == 0 && tokens.type(close) == TokenType.BRACKET_CLOSE); close++) {
+            depth += nesting(tokens.type(close));
+        }
+        boolean none = close == first;
+        int start = tokens.lineStart(tokens.startLine(first));
+        String line = tokens.startLine(first) == tokens.startLine(open) ? " " : (text.startsWith("\r\n", start - 2) ? "\r\n" : "\n")
+                + text.substring(start, tokens.start(first));
+        String group = line + id + " ('" + description + "') Model { mapping: " + mapping + "; } [ ]" + (none ? "" : ",")
+                + (loose ? line + DEFAULT_GROUP + " ('" + DEFAULT_GROUP_DESCRIPTION + "') [" : "");
+        return text.substring(0, tokens.end(open)) + group + text.substring(tokens.end(open), tokens.start(close))
+                + (loose ? "] " : "") + text.substring(tokens.start(close));
+    }
+
+    private static final Set<TokenType> OPEN = Set.of(TokenType.PAREN_OPEN, TokenType.BRACE_OPEN, TokenType.BRACKET_OPEN);
+    private static final Set<TokenType> CLOSE =
+            Set.of(TokenType.PAREN_CLOSE, TokenType.BRACE_CLOSE, TokenType.BRACKET_CLOSE);
+
+    private static int nesting(TokenType type) {
+        return OPEN.contains(type) ? 1 : CLOSE.contains(type) ? -1 : 0;
+    }
+
     /** {@code [ item, ... ]}: access points outside a group (the default group) or groups, never both. */
     private static List<Protocol.PAccessPointGroup> accessPoints(TokenStreamCursor c) {
         c.expect(TokenType.BRACKET_OPEN);
@@ -111,10 +153,7 @@ public final class DataProductSectionGrammar implements ElementwiseSectionGramma
             TokenStreamCursor.Decorations dec = c.parseDecorations();
             String description = described(c);
             if (c.peek() == TokenType.COLON) {
-                if (!dec.stereotypes().isEmpty() || !dec.taggedValues().isEmpty()) {
-                    throw c.error("the access point " + id + "'s decorations are not carried by lite yet");
-                }
-                loose.add(accessPoint(c, id, description));
+                loose.add(accessPoint(c, id, dec, description));
             } else {
                 if (!dec.taggedValues().isEmpty()) {
                     throw c.error("the access point group " + id + "'s tagged values are not carried by lite yet");
@@ -179,8 +218,8 @@ public final class DataProductSectionGrammar implements ElementwiseSectionGramma
         List<Protocol.PLakehouseAccessPoint> points = new ArrayList<>();
         while (!c.atEnd() && c.peek() != TokenType.BRACKET_CLOSE) {
             String apId = c.parseIdentifier();
-            String apDescription = described(c);
-            points.add(accessPoint(c, apId, apDescription));
+            TokenStreamCursor.Decorations dec = c.parseDecorations();
+            points.add(accessPoint(c, apId, dec, described(c)));
             if (c.peek() != TokenType.BRACKET_CLOSE) {
                 c.expect(TokenType.COMMA);
             }
@@ -191,7 +230,11 @@ public final class DataProductSectionGrammar implements ElementwiseSectionGramma
 
     /** {@code : LH(Target, |lambda)classification}, the target and the classification each optional. */
     private static Protocol.PLakehouseAccessPoint accessPoint(TokenStreamCursor c, String id,
-            @com.legend.base.Nullable String description) {
+            TokenStreamCursor.Decorations dec, @com.legend.base.Nullable String description) {
+        if (!dec.taggedValues().isEmpty()) {
+            throw c.error("the access point " + id + " writes tagged values, which upstream's access points do not have:"
+                    + " a stereotype, <<a::Profile.name>>, is what one carries");
+        }
         c.expect(TokenType.COLON);
         String kind = c.parseIdentifier();
         if (!kind.equals("LH")) {
@@ -211,11 +254,7 @@ public final class DataProductSectionGrammar implements ElementwiseSectionGramma
             if (c.atEnd()) {
                 throw c.error("the access point " + id + "'s function is not closed");
             }
-            switch (c.peek()) {
-                case PAREN_OPEN, BRACE_OPEN, BRACKET_OPEN -> depth++;
-                case PAREN_CLOSE, BRACE_CLOSE, BRACKET_CLOSE -> depth--;
-                default -> { }
-            }
+            depth += nesting(c.peek());
             c.advance();
         }
         var spec = com.legend.parser.SpecParser.parse(c.tokens().slice(from, c.pos()), c.dialect());
@@ -224,6 +263,7 @@ public final class DataProductSectionGrammar implements ElementwiseSectionGramma
         }
         c.expect(TokenType.PAREN_CLOSE);
         String classification = c.isIdentifierToken(c.peek()) ? c.parseIdentifier() : null;
-        return new Protocol.PLakehouseAccessPoint(id, description, target, classification, lambda, false);
+        return new Protocol.PLakehouseAccessPoint(id, dec.stereotypes(), description, target, classification, lambda,
+                false);
     }
 }

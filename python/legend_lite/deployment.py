@@ -67,6 +67,7 @@ def load(
     may_be_empty: Iterable[str] = (),
     may_be_missing: Iterable[str] = (),
     attributes: Mapping[str, Any] | None = None,
+    dependencies: Iterable[str] = (),
     opens: Callable[[], Any] | None = None,
     server: LiteServer | None = None,
 ) -> Rows:
@@ -87,6 +88,7 @@ def load(
     connection of its own to the deployment's database as whoever loads, for the load and for each refresh that follows
     it, closed when that ends: DuckDB's, without which the file the model names is opened, psycopg's, or that of
     Snowflake's connector. ``server`` in its place is lite's server, which is sent the files and runs it all.
+    ``dependencies``: what other teams published for ``model`` to use (``publish``), each its text.
 
     Tables in a catalog are reached by DuckDB, signed in to it with the id and the secret in the environment variables that
     the model names. Once a load has landed, a warning says of a table whose small files could not be compacted, and why."""
@@ -104,7 +106,7 @@ def load(
     if attributes is not None:
         asked["attributes"] = dict(attributes)
     by_digest = {file["digest"]: path for file, (_, path) in zip(said, held, strict=True)}
-    return _run(model, deployment, {"load": asked}, by_digest, opens, server)
+    return _run(model, deployment, {"load": asked}, by_digest, dependencies, opens, server)
 
 
 def refresh(
@@ -115,6 +117,7 @@ def refresh(
     may_be_empty: Iterable[str] = (),
     attributes: Mapping[str, Any] | None = None,
     ignore_barrier: bool = False,
+    dependencies: Iterable[str] = (),
     opens: Callable[[], Any] | None = None,
     server: LiteServer | None = None,
 ) -> Rows:
@@ -127,20 +130,27 @@ def refresh(
         asked["attributes"] = dict(attributes)
     if ignore_barrier:
         asked["barrier"] = "ignore"
-    return _run(model, deployment, {"refresh": asked}, {}, opens, server)
+    return _run(model, deployment, {"refresh": asked}, {}, dependencies, opens, server)
 
 
 def deploy(
-    model: str, deployment: str, *, opens: Callable[[], Any] | None = None, server: LiteServer | None = None
+    model: str,
+    deployment: str,
+    *,
+    dependencies: Iterable[str] = (),
+    opens: Callable[[], Any] | None = None,
+    server: LiteServer | None = None,
 ) -> Rows:
     """``deployment``'s tables made where they are missing, which its loads and refreshes land in, each there already given
     the columns the model has and it lacks, and its access points made views of its database, or functions where they take
     parameters, for any tool that speaks SQL: a row for each access point, for each materialized view to be refreshed, and
     for each table in its schemas that none of its ingests has."""
-    return _run(model, deployment, {"deploy": {}}, {}, opens, server)
+    return _run(model, deployment, {"deploy": {}}, {}, dependencies, opens, server)
 
 
-def rights(model: str, deployment: str, *, server: LiteServer | None = None) -> dict[str, Any]:
+def rights(
+    model: str, deployment: str, *, dependencies: Iterable[str] = (), server: LiteServer | None = None
+) -> dict[str, Any]:
     """The rights that each account of ``deployment`` needs in its database, worked out from the model alone: nothing has
     to be deployed, no database is asked, and no statement of these is run, by this or by a deploy, a load or a refresh.
 
@@ -150,8 +160,8 @@ def rights(model: str, deployment: str, *, server: LiteServer | None = None) -> 
     and ``rights``, each with the ``object``, the ``right``, ``why`` the account needs it and the ``statement`` that gives it.
     ``server`` is lite's server, which is asked in this program's place."""
     if server is not None:
-        return server.rights(model, deployment)
-    return compiler.operation("deployment/rights", {"model": model, "deployment": deployment})
+        return server.rights(model, deployment, dependencies=dependencies)
+    return compiler.operation("deployment/rights", {**compiler.on_model(model, dependencies), "deployment": deployment})
 
 
 def _run(
@@ -159,17 +169,20 @@ def _run(
     deployment: str,
     command: dict[str, Any],
     files: Mapping[str, Path],
+    dependencies: Iterable[str],
     opens: Callable[[], Any] | None,
     server: LiteServer | None,
 ) -> Rows:
     """``command`` run, then each command that follows it, sent back as it stands: one that fails undoes nothing, what reads
     its views is passed by, and the rest run."""
+    # read again for each command that follows
+    dependencies = compiler.on_model(model, dependencies).get("dependencies", ())
     if server is not None:
         one_road(opens)
-        return _told(server.command(model, deployment, command, files))
+        return _told(server.command(model, deployment, command, files, dependencies=dependencies))
     unjoined: Unjoined = []
     try:
-        rows, following, unjoined = _landed(model, deployment, command, files, opens)
+        rows, following, unjoined = _landed(model, deployment, command, files, dependencies, opens)
         if "refused" in following:
             raise NotRefreshed(rows, {}, following["refused"])
         failed: dict[str, str] = {}
@@ -179,7 +192,7 @@ def _run(
                 failed[each["name"]] = f"it reads the views of {' and '.join(reads)}, not refreshed"
                 continue
             try:
-                more, _, those = _landed(model, deployment, each["command"], {}, opens)
+                more, _, those = _landed(model, deployment, each["command"], {}, dependencies, opens)
                 rows += more
                 unjoined += those
             except Exception as e:  # noqa: BLE001 -- said by NotRefreshed, once the rest has run
@@ -216,12 +229,13 @@ def _landed(
     deployment: str,
     command: dict[str, Any],
     files: Mapping[str, Path],
+    dependencies: Iterable[str],
     opens: Callable[[], Any] | None,
 ) -> tuple[Rows, dict[str, Any], Unjoined]:
     """One command planned and run on a session of its own: its rows, what follows it, and each table whose small files are
     not joined, though it has landed, and why. A load refused for what its files hold is run again, read by its rows, and
     the refusal then says which row it is of."""
-    plan, following = compiler.command_plan(model, deployment, command)
+    plan, following = compiler.command_plan(model, deployment, command, dependencies)
     try:
         rows, unjoined = _run_plan(plan, files, opens)
     except Exception as refused:
@@ -230,7 +244,7 @@ def _landed(
         of_a_file = isinstance(refused, LoadRefused) and str(refused).startswith("the file '")
         if not by_row or not of_a_file and _raised(refused) not in by_row:
             raise
-        again, _ = compiler.command_plan(model, deployment, {"load": {**command["load"], "byRow": True}})
+        again, _ = compiler.command_plan(model, deployment, {"load": {**command["load"], "byRow": True}}, dependencies)
         try:
             rows, unjoined = _run_plan(again, files, opens)
         except Exception as told:

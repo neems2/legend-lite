@@ -66,6 +66,10 @@ class CodeShapeGuardrailTest {
             // And the model index's record of the functions it meets after a table first asks it for a moment, null
             // until then (one instance a model): so a request whose tables nobody asks records nothing
             "DeclarationTable.whole", "ImplementationTable.whole", "ModelBuilder.metLate",
+            // 2026-12-29 (docs/designs/2026-12-29-teams-use-each-others-models.md, "Whose an element is, is told by where
+            // its text came from"): what of the model was handed over as another team's, set once by the compile that is
+            // handed it, before anything reads the model it builds; none in every other compile
+            "ModelBuilder.otherTeams",
             // 2026-12-25 (the single walk of a relational set, PR #628): "MappingReferences.routedProps" is off this
             // list. It was on it from 2026-12-16 (PR #323, the normalizer on demand: the mapping record's walk of one
             // set kept the properties a routed join reaches, set once by its run()). The walk is SetWalk now, every

@@ -30,6 +30,7 @@ export interface PlannerModule {
     deploymentPlanOrError(request: string): string;
     deploymentRightsOrError(request: string): string;
     ruleQueryOrError(request: string): string;
+    modelPublishOrError(request: string): string;
     modelCreateClassOrError(request: string): string;
     modelCreateAssociationOrError(request: string): string;
     modelCreateDataSpaceOrError(request: string): string;

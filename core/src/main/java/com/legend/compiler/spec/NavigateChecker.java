@@ -223,7 +223,7 @@ final class NavigateChecker {
                         List.of(new Type.Param(srcRow, one), new Type.Param(urow, one)),
                         new Type.Param(Type.Primitive.BOOLEAN, one)), one));
         return new TypedNavigate(rows, Optional.of(slot), extent, pred, Optional.empty(), frame,
-                TypedNavigate.Form.PRE_MAP, JoinChecker.slotted(srcRow, slot, target), made);
+                TypedNavigate.Form.PRE_MAP, JoinChecker.slotted(srcRow, slot, target), made, null);
     }
 
     /** A {@code route(...)} outside a legacyNavigate route list. */

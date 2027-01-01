@@ -382,7 +382,7 @@ class PureV1ApiTest {
             assertEquals("{\"message\":\"OK\",\"defects\":[]}", com.legend.edge.PureV1Routes.compile(context).json());
         }
         // lite's own model/check takes the model as its text (lite's API v1 spec §1-§2, 2026-11-17)
-        assertEquals("{\"errors\":[]}", LiteV1Planning.modelCheck(model));
+        assertEquals("{\"errors\":[]}", LiteV1Planning.modelCheck(model, List.of()));
         String execute = "{\"clientVersion\":\"vX_X_X\",\"function\":%s,\"model\":%s,"
                 + "\"context\":{\"_type\":\"BaseExecutionContext\"}}";
         String typeOf = "{\"model\":%s,\"lambda\":%s}";

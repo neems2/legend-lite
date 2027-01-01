@@ -1,0 +1,958 @@
+A join whose condition explodes a list that a JSON column holds (legend-engine's "explodeSemiStructured"): a block's
+orders are the orders that the items of its list name. The join's rows are a block, an item and an order that the
+condition holds of the three, so a block is joined to an order once for each item that names it (block 2 names o2
+twice), an item that names no order brings none (block 2's o7), and a block whose list is empty, or that has none,
+stays, alone (blocks 3 and 4). From the order's side the same rows, read the other way (o9 is in no block). A value
+read through the join and an instance read through it are of one row (accountAndBlock). Through a second join after it
+(products), through two such joins (tradesOfOrder), in a filter, an aggregate and a fetched tree. A filtered read of
+the property takes its own rows of the join, the filter inside them (oneFiltered: block 2's o2 brings no empty row), so
+beside another read of it the two multiply (filteredAndNot, twiceFiltered), as legend-engine joins a filtered property
+by a node of its own; in a set's filter (filterThrough) and a view's column (viewColumn). A list that an item of a list
+holds is exploded in turn (N). Blocks read from a view (V). A class whose set leaves objects out is read the same way,
+the set's rows inside the join's: a filter of its mapping, on the far side (F) and on the list's holder (HF), and a
+view that filters (VS); an item whose object is left out brings no empty row. Legend-engine fails on these
+("SelectSQLQuery cannot be cast to Table"). Refused, by name: a filter that reads the row the property is read from
+(filteredByItsRow), a class behind another join and then this one (afterAJoin), a join that explodes two lists, a join
+from the table that holds the list where it declares no primary key, and the function anywhere but in a join's
+condition. The fetched tree leaves block 2 out: its orders are two, and a fetched list comes in the database's order.
+
+@@seed J
+Blocks|1|a1|{"relatedEntities": [{"tag": "trade", "tagId": "t1"}, {"tag": "order", "tagId": "o1"}]}
+Blocks|2|a1|{"relatedEntities": [{"tag": "order", "tagId": "o2"}, {"tag": "order", "tagId": "o1"}, {"tag": "order", "tagId": "o2"}, {"tag": "order", "tagId": "o7"}, {"tag": "trade", "tagId": "t2"}]}
+Blocks|3|a2|{"relatedEntities": []}
+Blocks|4|a3|{"status": "new"}
+Orders|o1|p1|100
+Orders|o2|p2|10
+Orders|o9|p1|900
+Trades|t1|done
+Trades|t2|open
+Products|p1|Bond
+Products|p2|Swap
+Bare|1|{"relatedEntities": [{"tag": "order", "tagId": "o1"}]}
+@@model J
+###Pure
+Class s::Order { id: String[1]; quantity: Integer[1]; block: s::Block[*]; account: String[*]; trades: String[*]; product: s::Product[0..1]; }
+Class s::Trade { id: String[1]; status: String[1]; }
+Class s::Product { id: String[1]; name: String[1]; blocks: s::Block[*]; }
+Class s::Block { id: String[1]; account: String[1]; orders: s::Order[*]; trades: s::Trade[*]; products: String[*]; prods: s::Product[*]; }
+Class s::Bare { id: String[1]; orders: s::Order[*]; }
+Class s::Two { id: String[1]; orders: s::Order[*]; }
+Class s::Big { id: String[1]; }
+Class s::Flat { id: String[1]; order: String[0..1]; }
+Class s::Loose { id: String[1]; items: String[*]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, ACCOUNT VARCHAR(100), BLOCKDATA SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, PRODUCT VARCHAR(100), QUANTITY INTEGER)
+  Table Trades (ID VARCHAR(100) PRIMARY KEY, STATUS VARCHAR(100))
+  Table Products (ID VARCHAR(100) PRIMARY KEY, NAME VARCHAR(100))
+  Table Bare (ID VARCHAR(100), BLOCKDATA SEMISTRUCTURED)
+  Join Block_Order(extractFromSemiStructured(explodeSemiStructured(Blocks.BLOCKDATA, 'relatedEntities', 'SEMISTRUCTURED'), 'tag', 'VARCHAR') = 'order'
+    and extractFromSemiStructured(explodeSemiStructured(Blocks.BLOCKDATA, 'relatedEntities', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join Block_Trade(extractFromSemiStructured(explodeSemiStructured(Blocks.BLOCKDATA, 'relatedEntities', 'SEMISTRUCTURED'), 'tag', 'VARCHAR') = 'trade'
+    and extractFromSemiStructured(explodeSemiStructured(Blocks.BLOCKDATA, 'relatedEntities', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Trades.ID)
+  Join Order_Product(Orders.PRODUCT = Products.ID)
+  Filter BigOrder(Orders.QUANTITY >= 100)
+  View BlockOrders ( ID: Blocks.ID PRIMARY KEY, ORDER_ID: @Block_Order | Orders.ID )
+  Join Bare_Order(extractFromSemiStructured(explodeSemiStructured(Bare.BLOCKDATA, 'relatedEntities', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join Two_Lists(extractFromSemiStructured(explodeSemiStructured(Blocks.BLOCKDATA, 'relatedEntities', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID
+    and extractFromSemiStructured(explodeSemiStructured(Blocks.BLOCKDATA, 'others', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.PRODUCT)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, account: [t::DB]Blocks.ACCOUNT,
+    orders[s_Order]: [t::DB]@Block_Order, trades[s_Trade]: [t::DB]@Block_Trade,
+    prods[s_Product]: [t::DB]@Block_Order > [t::DB]@Order_Product,
+    products: [t::DB]@Block_Order > [t::DB]@Order_Product | [t::DB]Products.NAME }
+  *s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, quantity: [t::DB]Orders.QUANTITY,
+    block[s_Block]: [t::DB]@Block_Order, account: [t::DB]@Block_Order | [t::DB]Blocks.ACCOUNT,
+    trades: [t::DB]@Block_Order > [t::DB]@Block_Trade | [t::DB]Trades.ID, product[s_Product]: [t::DB]@Order_Product }
+  *s::Trade: Relational { ~mainTable [t::DB]Trades id: [t::DB]Trades.ID, status: [t::DB]Trades.STATUS }
+  *s::Product: Relational { ~mainTable [t::DB]Products id: [t::DB]Products.ID, name: [t::DB]Products.NAME,
+    blocks[s_Block]: [t::DB]@Order_Product > [t::DB]@Block_Order }
+  *s::Big: Relational { ~filter [t::DB]@Block_Order | [t::DB]BigOrder ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID }
+  *s::Flat: Relational { ~mainTable [t::DB]BlockOrders id: [t::DB]BlockOrders.ID, order: [t::DB]BlockOrders.ORDER_ID }
+)
+Mapping t::MBare
+(
+  *s::Bare: Relational { ~mainTable [t::DB]Bare id: [t::DB]Bare.ID, orders[s_Order]: [t::DB]@Bare_Order }
+  *s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, quantity: [t::DB]Orders.QUANTITY }
+)
+Mapping t::MTwo
+(
+  *s::Two: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, orders[s_Order]: [t::DB]@Two_Lists }
+  *s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, quantity: [t::DB]Orders.QUANTITY }
+)
+Mapping t::MLoose
+(
+  *s::Loose: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID,
+    items: extractFromSemiStructured(explodeSemiStructured([t::DB]Blocks.BLOCKDATA, 'relatedEntities', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+Runtime t::RTBare { mappings: [ t::MBare ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+Runtime t::RTTwo { mappings: [ t::MTwo ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+Runtime t::RTLoose { mappings: [ t::MLoose ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q J ordersOfBlock t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders.id, x|$x.orders.quantity],['Id','Order','Quantity'])
+@@a
+[1, o1, 100]
+[2, o1, 100]
+[2, o2, 10]
+[2, o2, 10]
+[3, null, null]
+[4, null, null]
+@@q J blocksOfOrder t::RT
+s::Order.all()->project([x|$x.id, x|$x.block.id],['Id','Block'])
+@@a
+[o1, 1]
+[o1, 2]
+[o2, 2]
+[o2, 2]
+[o9, null]
+@@q J accountAndBlock t::RT
+s::Order.all()->project([x|$x.id, x|$x.account, x|$x.block.id],['Id','Account','Block'])
+@@a
+[o1, a1, 1]
+[o1, a1, 2]
+[o2, a1, 2]
+[o2, a1, 2]
+[o9, null, null]
+@@q J products t::RT
+s::Block.all()->project([x|$x.id, x|$x.products],['Id','Product'])
+@@a
+[1, Bond]
+[2, Bond]
+[2, Swap]
+[2, Swap]
+[3, null]
+[4, null]
+@@q J tradesOfOrder t::RT
+s::Order.all()->project([x|$x.id, x|$x.trades],['Id','Trade'])
+@@a
+[o1, t1]
+[o1, t2]
+[o2, t2]
+[o2, t2]
+[o9, null]
+@@q J ordersAndTrades t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders.id, x|$x.trades.id],['Id','Order','Trade'])
+@@a
+[1, o1, t1]
+[2, o1, t2]
+[2, o2, t2]
+[2, o2, t2]
+[3, null, null]
+[4, null, null]
+@@q J productOfOrders t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders.product.name],['Id','Product'])
+@@a
+[1, Bond]
+[2, Bond]
+[2, Swap]
+[2, Swap]
+[3, null]
+[4, null]
+@@q J summed t::RT
+s::Block.all()->groupBy([x|$x.id], [agg(x|$x.orders.quantity, y|$y->sum())], ['Id','Quantity'])
+@@a
+[1, 100]
+[2, 120]
+[3, null]
+[4, null]
+@@q J counted t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders->isNotEmpty(), x|$x.orders->size()],['Id','Has','Orders'])
+@@a
+[1, true, 1]
+[2, true, 3]
+[3, false, 0]
+[4, false, 0]
+@@q J filteredByOrder t::RT
+s::Block.all()->filter(x|$x.orders->exists(o|$o.quantity > 50))->project([x|$x.id],['Id'])
+@@a
+[1]
+[2]
+@@q J filteredByBlock t::RT
+s::Order.all()->filter(x|$x.block.account == 'a1')->project([x|$x.id],['Id'])
+@@a
+[o1]
+[o1]
+[o2]
+[o2]
+@@q J fetched t::RT
+s::Block.all()->filter(b|$b.id != '2')->graphFetch(#{s::Block{id,orders{id,quantity},trades{id}}}#)->serialize(#{s::Block{id,orders{id,quantity},trades{id}}}#)
+@@a
+[{"id":"1","orders":[{"id":"o1","quantity":100}],"trades":[{"id":"t1"}]}]
+[{"id":"3","orders":[],"trades":[]}]
+[{"id":"4","orders":[],"trades":[]}]
+@@q J fetchedBack t::RT
+s::Order.all()->graphFetch(#{s::Order{id,block{id}}}#)->serialize(#{s::Order{id,block{id}}}#)
+@@a
+[{"id":"o1","block":[{"id":"1"},{"id":"2"}]}]
+[{"id":"o2","block":[{"id":"2"},{"id":"2"}]}]
+[{"id":"o9","block":[]}]
+@@q J oneFiltered t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders->filter(o|$o.quantity >= 100).id],['Id','Big'])
+@@a
+[1, o1]
+[2, o1]
+[3, null]
+[4, null]
+@@q J filteredAndNot t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders->filter(o|$o.quantity >= 100).id, x|$x.orders.id],['Id','Big','Order'])
+@@a
+[1, o1, o1]
+[2, o1, o1]
+[2, o1, o2]
+[2, o1, o2]
+[3, null, null]
+[4, null, null]
+@@q J twiceFiltered t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders->filter(o|$o.quantity >= 100).id, x|$x.orders->filter(o|$o.quantity < 100).id],['Id','Big','Small'])
+@@a
+[1, o1, null]
+[2, o1, o2]
+[2, o1, o2]
+[3, null, null]
+[4, null, null]
+@@q J filteredByItsRow t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders->filter(o|$o.id == $x.account).id],['Id','Order'])
+@@a
+!! NotImplementedException: the property 'orders' is read through a join that explodes a list, with a filter that reads the row it is read from; that shape is not supported by this platform yet
+@@q J filterThrough t::RT
+s::Big.all()->project([x|$x.id],['Id'])
+@@a
+[1]
+[2]
+@@q J viewColumn t::RT
+s::Flat.all()->project([x|$x.id, x|$x.order],['Id','Order'])
+@@a
+[1, o1]
+[2, o1]
+[2, o2]
+[2, o2]
+[3, null]
+[4, null]
+@@q J afterAJoin t::RT
+s::Product.all()->project([x|$x.id, x|$x.blocks.id],['Id','Block'])
+@@a
+!! NotImplementedException: chained joinslot condition reads a further sibling slot — deep composite chains are not built here
+@@q J classAfterAJoin t::RT
+s::Block.all()->project([x|$x.id, x|$x.prods.name],['Id','Product'])
+@@a
+[1, Bond]
+[2, Bond]
+[2, Swap]
+[2, Swap]
+[3, null]
+[4, null]
+@@q J classAfterAJoinBeside t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders.id, x|$x.products, x|$x.prods.name],['Id','Order','Name','Product'])
+@@a
+[1, o1, Bond, Bond]
+[2, o1, Bond, Bond]
+[2, o2, Swap, Swap]
+[2, o2, Swap, Swap]
+[3, null, null, null]
+[4, null, null, null]
+@@q J noKey t::RTBare
+s::Bare.all()->project([x|$x.id, x|$x.orders.id],['Id','Order'])
+@@a
+!! NotImplementedException: property 'orders' of 's::Bare' is not supported: the join 'Bare_Order' explodes a list of 'Bare', which declares no primary key: a hop from it joins what its items find back to their row by that key
+@@q J twoLists t::RTTwo
+s::Two.all()->project([x|$x.id, x|$x.orders.id],['Id','Order'])
+@@a
+!! NotImplementedException: property 'orders' of 's::Two' is not supported: the join 'Two_Lists' explodes more than the list of one column and the lists its items hold, one inside another (legend-engine: "only one unique explode allowed in operation in join"); that shape is not supported by this platform yet
+@@q J outsideAJoin t::RTLoose
+s::Loose.all()->project([x|$x.id, x|$x.items],['Id','Item'])
+@@a
+!! NotImplementedException: property 'items' of 's::Loose' is not supported: explodeSemiStructured is read in the condition of a join that a line of a class's mapping, of a view or of a filter takes; anywhere else it is not supported by this platform yet
+
+@@seed N
+Firms|1|{"divisions": [{"name": "Alpha", "teams": [{"tid": "t1"}, {"tid": "t2"}]}, {"name": "Beta", "teams": [{"tid": "t3"}]}]}
+Firms|2|{"divisions": [{"name": "Gamma", "teams": [{"tid": "t4"}, {"tid": "t4"}]}]}
+Firms|3|{"divisions": [{"name": "Delta", "teams": []}]}
+Teams|t1|Core|Alpha
+Teams|t2|Edge|Alpha
+Teams|t3|Ops|Alpha
+Teams|t4|Risk|Gamma
+@@model N
+###Pure
+Class s::Firm { id: Integer[1]; teams: s::Team[*]; own: s::Team[*]; }
+Class s::Team { tid: String[1]; label: String[1]; firm: s::Firm[*]; }
+###Relational
+Database t::DB
+(
+  Table Firms (ID INTEGER PRIMARY KEY, DETAILS SEMISTRUCTURED)
+  Table Teams (TID VARCHAR(100) PRIMARY KEY, LABEL VARCHAR(100), DIVISION VARCHAR(100))
+  Join Firm_Team(extractFromSemiStructured(explodeSemiStructured(explodeSemiStructured(Firms.DETAILS, 'divisions', 'SEMISTRUCTURED'), 'teams', 'SEMISTRUCTURED'), 'tid', 'VARCHAR') = Teams.TID)
+  Join Firm_Own(extractFromSemiStructured(explodeSemiStructured(explodeSemiStructured(Firms.DETAILS, 'divisions', 'SEMISTRUCTURED'), 'teams', 'SEMISTRUCTURED'), 'tid', 'VARCHAR') = Teams.TID
+    and extractFromSemiStructured(explodeSemiStructured(Firms.DETAILS, 'divisions', 'SEMISTRUCTURED'), 'name', 'VARCHAR') = Teams.DIVISION)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Firm: Relational { ~mainTable [t::DB]Firms id: [t::DB]Firms.ID, teams[s_Team]: [t::DB]@Firm_Team, own[s_Team]: [t::DB]@Firm_Own }
+  *s::Team: Relational { ~mainTable [t::DB]Teams tid: [t::DB]Teams.TID, label: [t::DB]Teams.LABEL, firm[s_Firm]: [t::DB]@Firm_Team }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q N teamsOfFirm t::RT
+s::Firm.all()->project([x|$x.id, x|$x.teams.tid, x|$x.teams.label],['Id','Team','Label'])
+@@a
+[1, t1, Core]
+[1, t2, Edge]
+[1, t3, Ops]
+[2, t4, Risk]
+[2, t4, Risk]
+[3, null, null]
+@@q N firmOfTeam t::RT
+s::Team.all()->project([x|$x.tid, x|$x.firm.id],['Team','Firm'])
+@@a
+[t1, 1]
+[t2, 1]
+[t3, 1]
+[t4, 2]
+[t4, 2]
+@@q N ownTeams t::RT
+s::Firm.all()->project([x|$x.id, x|$x.own.tid],['Id','Team'])
+@@a
+[1, t1]
+[1, t2]
+[2, t4]
+[2, t4]
+[3, null]
+
+@@seed V
+AllBlocks|1|1|a0|{"relatedEntities": [{"tag": "order", "tagId": "o9"}]}
+AllBlocks|1|2|a1|{"relatedEntities": [{"tag": "order", "tagId": "o1"}, {"tag": "order", "tagId": "o2"}]}
+AllBlocks|2|1|a2|{"relatedEntities": [{"tag": "order", "tagId": "o2"}]}
+AllBlocks|3|1|a3|{"relatedEntities": []}
+OrdersTable|o1|100
+OrdersTable|o2|10
+OrdersTable|o9|900
+@@model V
+###Pure
+Class s::Order { id: String[1]; quantity: Integer[1]; block: s::Block[*]; account: String[*]; }
+Class s::Block { id: String[1]; account: String[1]; orders: s::Order[*]; }
+###Relational
+Database t::DB
+(
+  Table AllBlocks (ID VARCHAR(100) PRIMARY KEY, VERSION INTEGER PRIMARY KEY, ACCOUNT VARCHAR(100), BLOCKDATA SEMISTRUCTURED)
+  Table OrdersTable (ID VARCHAR(100) PRIMARY KEY, QUANTITY INTEGER)
+  View Latest ( ~groupBy (AllBlocks.ID) ID: AllBlocks.ID PRIMARY KEY, MAX_VERSION: max(AllBlocks.VERSION) )
+  View Blocks ( ID: Latest.ID PRIMARY KEY, ACCOUNT: @AllBlocks_Latest | AllBlocks.ACCOUNT, BLOCKDATA: @AllBlocks_Latest | AllBlocks.BLOCKDATA )
+  View Orders ( ID: OrdersTable.ID PRIMARY KEY, QUANTITY: OrdersTable.QUANTITY )
+  Join AllBlocks_Latest(AllBlocks.ID = Latest.ID and AllBlocks.VERSION = Latest.MAX_VERSION)
+  Join Block_Order(extractFromSemiStructured(explodeSemiStructured(Blocks.BLOCKDATA, 'relatedEntities', 'SEMISTRUCTURED'), 'tag', 'VARCHAR') = 'order'
+    and extractFromSemiStructured(explodeSemiStructured(Blocks.BLOCKDATA, 'relatedEntities', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+)
+###Mapping
+Mapping t::M
+(
+  *s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, account: [t::DB]Blocks.ACCOUNT, orders[s_Order]: [t::DB]@Block_Order }
+  *s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, quantity: [t::DB]Orders.QUANTITY,
+    block[s_Block]: [t::DB]@Block_Order, account: [t::DB]@Block_Order | [t::DB]Blocks.ACCOUNT }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q V ordersOfBlock t::RT
+s::Block.all()->project([x|$x.id, x|$x.account, x|$x.orders.id, x|$x.orders.quantity],['Id','Account','Order','Quantity'])
+@@a
+[1, a1, o1, 100]
+[1, a1, o2, 10]
+[2, a2, o2, 10]
+[3, a3, null, null]
+@@q V blocksOfOrder t::RT
+s::Order.all()->project([x|$x.id, x|$x.account, x|$x.block.id],['Id','Account','Block'])
+@@a
+[o1, a1, 1]
+[o2, a1, 1]
+[o2, a2, 2]
+[o9, null, null]
+@@seed C
+Blocks|1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}]}
+Blocks|2|{"r": [{"tagId": "o1"}]}
+Blocks|3|{"r": []}
+Orders|o1|100|p1
+Orders|o2|10|p9
+P|p1
+@@model C
+###Pure
+Class s::P { id: String[1]; }
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Block { id: String[1]; prods: s::P[*]; orders: s::Order[*]; }
+###Relational
+Database t::DB
+(
+  Table P (ID VARCHAR(10) PRIMARY KEY)
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER, P VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join OP(Orders.P = P.ID)
+)
+###Mapping
+Mapping t::M
+(
+*s::P: Relational { ~mainTable [t::DB]P id: [t::DB]P.ID }
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, prods: [t::DB]@BO > [t::DB]@OP, orders: [t::DB]@BO }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q C classAfterAJoin t::RT
+s::Block.all()->project([x|$x.id, x|$x.prods.id],['Id','Product'])
+@@a
+[1, null]
+[1, null]
+[1, p1]
+[2, p1]
+[3, null]
+@@q C filteredAfterAJoin t::RT
+s::Block.all()->project([x|$x.id, x|$x.prods->filter(p|$p.id == 'p1').id],['Id','Product'])
+@@a
+[1, null]
+[1, null]
+[1, p1]
+[2, p1]
+[3, null]
+@@q C filteredAfterAJoinBeside t::RT
+s::Block.all()->project([x|$x.id, x|$x.prods->filter(p|$p.id == 'p1').id, x|$x.orders.id],['Id','Product','Order'])
+@@a
+[1, null, o2]
+[1, null, o2]
+[1, p1, o1]
+[2, p1, o1]
+[3, null, null]
+@@seed I
+Blocks|1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|{}
+Orders|o1|100|c1
+Orders|o2|10|c2
+Orders|o3|10|c1
+@@model I
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Block { id: String[1]; orders: s::Order[*]; ids: String[*]; sibs: s::Order[*]; }
+###Relational
+Database t::Top ( include t::DB )
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER, CUST VARCHAR(10))
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join SC(Orders.CUST = {target}.CUST)
+)
+###Mapping
+Mapping t::M
+(
+*s::Block: Relational { ~mainTable [t::Top]Blocks id: [t::Top]Blocks.ID, orders: [t::Top]@BO, ids: [t::Top]@BO | [t::Top]Orders.ID, sibs: [t::Top]@BO > [t::Top]@SC }
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::Top: [ c: t::Conn ], t::DB: [ d: t::Conn ] ]; }
+@@q I throughAnIncludedStore t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders.id, x|$x.ids],['Id','Order','Named'])
+@@a
+[1, o1, o1]
+[1, o2, o2]
+[1, o2, o2]
+[2, null, null]
+@@q I filteredThroughAnIncludedStore t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders->filter(o|$o.q > 50).id],['Id','Order'])
+@@a
+[1, o1]
+[2, null]
+@@q I filteredAfterAJoinToItself t::RT
+s::Block.all()->project([x|$x.id, x|$x.sibs->filter(o|$o.q > 50).id],['Id','Order'])
+@@a
+[1, null]
+[1, null]
+[1, o1]
+[2, null]
+@@seed F
+Blocks|1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|{}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|10
+@@model F
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; block: s::Block[*]; acc: String[*]; }
+Class s::Block { id: String[1]; orders: s::Order[*]; ids: String[*]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Filter Big(Orders.Q >= 100)
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+)
+###Mapping
+Mapping t::M
+(
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, orders[s_Order]: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+*s::Order: Relational { ~filter [t::DB]Big ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q, block[s_Block]: [t::DB]@BO }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q F kept t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders.id],['Id','Order'])
+@@a
+!! NotImplementedException: property 'orders' of 's::Block' is not supported: the join 'BO' explodes a list, and is taken to instances of 's::Order' that its set 's_Order' does not make of the rows of 'Orders' as they are (it is not a relational set, or it filters, groups, is distinct, extends another set, or reads another table or view); that shape is not supported by this platform yet
+@@q F back t::RT
+s::Order.all()->project([x|$x.id, x|$x.block.id],['Id','Block'])
+@@a
+[o1, 1]
+@@seed HF
+Blocks|1|{"r":[{"tagId":"o1"}]}
+Blocks|2|{"r":[{"tagId":"o1"}]}
+Blocks|3|{"r":[{"tagId":"o1"}]}
+Orders|o1|100
+@@model HF
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; block: s::Block[*]; acc: String[*]; }
+Class s::Block { id: String[1]; orders: s::Order[*]; ids: String[*]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Filter One(Blocks.ID = '1')
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+)
+###Mapping
+Mapping t::M
+(
+*s::Block: Relational { ~filter [t::DB]One ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, orders[s_Order]: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q, block[s_Block]: [t::DB]@BO }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q HF back t::RT
+s::Order.all()->project([x|$x.id, x|$x.block.id],['Id','Block'])
+@@a
+!! NotImplementedException: property 'block' of 's::Order' is not supported: the join 'BO' explodes a list, and is taken to instances of 's::Block' that its set 's_Block' does not make of the rows of 'Blocks' as they are (it is not a relational set, or it filters, groups, is distinct, extends another set, or reads another table or view); that shape is not supported by this platform yet
+@@seed VS
+Blocks|1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|{}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|10
+@@model VS
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; block: s::Block[*]; acc: String[*]; }
+Class s::Block { id: String[1]; orders: s::Order[*]; ids: String[*]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Filter Big(Orders.Q >= 100)
+  View VO ( ~filter Big  ID: Orders.ID PRIMARY KEY, Q: Orders.Q )
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+)
+###Mapping
+Mapping t::M
+(
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, orders[s_Order]: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+*s::Order: Relational { ~mainTable [t::DB]VO id: [t::DB]VO.ID, q: [t::DB]VO.Q }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q VS kept t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders.id],['Id','Order'])
+@@a
+!! NotImplementedException: property 'orders' of 's::Block' is not supported: the join 'BO' explodes a list, and is taken to instances of 's::Order' that its set 's_Order' does not make of the rows of 'Orders' as they are (it is not a relational set, or it filters, groups, is distinct, extends another set, or reads another table or view); that shape is not supported by this platform yet
+
+@@seed RA
+Blocks|1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|{}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|10
+Z|z1|1
+@@model RA
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Block { id: String[1]; other: s::Z[*]; orders: s::Order[*]; ids: String[*]; }
+Class s::Z { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Filter Big(Orders.Q >= 100)
+  Table Z (ID VARCHAR(10) PRIMARY KEY, B VARCHAR(10))
+
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+  Join BZ(Blocks.ID = Z.B)
+)
+###Mapping
+Mapping t::M
+(
+  include t::A
+  include t::C
+)
+Mapping t::A
+(
+  include t::O
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, other[zz]: [t::DB]@BZ, orders: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+)
+Mapping t::C
+(
+*s::Z[zz]: Relational { ~mainTable [t::DB]Z id: [t::DB]Z.ID }
+)
+Mapping t::O
+(
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q RA throughIncludedMappings t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders.id],['a','b'])
+@@a
+[1, o1]
+[1, o2]
+[1, o2]
+[2, null]
+@@q RA filteredThroughIncludedMappings t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders->filter(o|$o.q>50).id],['a','b'])
+@@a
+[1, o1]
+[2, null]
+
+@@seed TS
+Blocks|1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|{}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|10
+@@model TS
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Block { id: String[1]; orders: s::Order[*]; ids: String[*]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Filter Big(Orders.Q >= 100)
+
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+)
+###Mapping
+Mapping t::M
+(
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, orders: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+s::Order[alt]: Relational { ~filter [t::DB]Big ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q TS withASecondSet t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders.id],['a','b'])
+@@a
+[1, o1]
+[1, o2]
+[1, o2]
+[2, null]
+@@q TS filteredWithASecondSet t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders->filter(o|$o.q>50).id],['a','b'])
+@@a
+[1, o1]
+[2, null]
+
+@@seed OP
+Blocks|1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|{}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|10
+@@model OP
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Block { id: String[1]; orders: s::Order[*]; ids: String[*]; }
+Class s::Sub extends s::Order { z: Integer[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Filter Big(Orders.Q >= 100)
+
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+)
+###Mapping
+Mapping t::M
+(
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, orders: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+*s::Order[u]: Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+*s::Sub[b]: Relational { ~filter [t::DB]Big ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+s::Order[a]: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q OP toAnOperation t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders.id],['a','b'])
+@@a
+!! NotImplementedException: property 'orders' of 's::Block' is not supported: the join 'BO' explodes a list, and is taken to instances of 's::Order' that its set 'u' does not make of the rows of 'Orders' as they are (it is not a relational set, or it filters, groups, is distinct, extends another set, or reads another table or view); that shape is not supported by this platform yet
+
+@@seed IM
+Blocks|1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|{}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|10
+@@model IM
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Block { id: String[1]; orders: s::Order[*]; ids: String[*]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Filter Big(Orders.Q >= 100)
+
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+)
+###Mapping
+Mapping t::M
+(
+  include t::A
+*s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+)
+Mapping t::A
+(
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, orders: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q IM aSetOfTheIncludingMapping t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders.id],['a','b'])
+@@a
+!! NotImplementedException: property 'orders' of 's::Block' is not supported: the join 'BO' explodes a list, and is taken to instances of 's::Order', of which the mapping 't::A' and those it includes have no set; that shape is not supported by this platform yet
+
+@@seed DF
+Blocks|1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|{}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|10
+@@model DF
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Block { id: String[1]; orders: s::Order[*]; ids: String[*]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Filter Big(Orders.Q >= 100)
+
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+)
+###Mapping
+Mapping t::M
+(
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, orders: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+*s::Order[r]: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+s::Order: Relational { ~filter [t::DB]Big ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q DF toAFilteredSetOfTheDefaultId t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders.id],['a','b'])
+@@a
+!! NotImplementedException: property 'orders' of 's::Block' is not supported: the join 'BO' explodes a list, and is taken to instances of 's::Order' that its set 's_Order' does not make of the rows of 'Orders' as they are (it is not a relational set, or it filters, groups, is distinct, extends another set, or reads another table or view); that shape is not supported by this platform yet
+
+@@seed DR
+Blocks|1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|{}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|10
+@@model DR
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Block { id: String[1]; orders: s::Order[*]; ids: String[*]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Filter Big(Orders.Q >= 100)
+
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+)
+###Mapping
+Mapping t::M
+(
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, orders: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+*s::Order[r]: Relational { ~filter [t::DB]Big ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+s::Order: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q DR besideAFilteredRoot t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders.id],['a','b'])
+@@a
+[1, o1]
+[1, o2]
+[1, o2]
+[2, null]
+@@q DR filteredBesideAFilteredRoot t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders->filter(o|$o.q>50).id],['a','b'])
+@@a
+[1, o1]
+[2, null]
+
+@@seed QM
+Blocks|1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|{}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|10
+@@model QM
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Block { id: String[1]; orders: s::Order[*]; ids: String[*]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Filter Big(Orders.Q >= 100)
+
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+)
+###Mapping
+Mapping t::A
+(
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, orders: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+*s::Order[r]: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+)
+Mapping t::M
+(
+ include t::A
+*s::Order[alt]: Relational { ~filter [t::DB]Big ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q QM underAMappingWithARootOfItsOwn t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders.id],['a','b'])
+@@a
+[1, o1]
+[1, o2]
+[1, o2]
+[2, null]
+
+@@seed XF
+Blocks|1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|{}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|10
+@@model XF
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Block { id: String[1]; orders: s::Order[*]; ids: String[*]; }
+Class s::Sub extends s::Order { z: Integer[1]; }
+Class s::Oth { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Filter Big(Orders.Q >= 100)
+
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+)
+###Mapping
+Mapping t::M
+(
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, orders: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+*s::Order[r]: Relational { ~filter [t::DB]Big ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Oth[s_Order]: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q XF toAFilteredRootWhereAnotherClassHasTheId t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders.id],['a','b'])
+@@a
+!! NotImplementedException: property 'orders' of 's::Block' is not supported: the join 'BO' explodes a list, and is taken to instances of 's::Order' that its set 'r' does not make of the rows of 'Orders' as they are (it is not a relational set, or it filters, groups, is distinct, extends another set, or reads another table or view); that shape is not supported by this platform yet
+
+@@seed XP
+Blocks|1|{"r": [{"tagId": "o2"}, {"tagId": "o1"}, {"tagId": "o2"}, {"tagId": "o7"}]}
+Blocks|2|{}
+Orders|o1|100
+Orders|o2|10
+Orders|o3|10
+@@model XP
+###Pure
+Class s::Order { id: String[1]; q: Integer[1]; }
+Class s::Block { id: String[1]; orders: s::Order[*]; ids: String[*]; }
+Class s::Sub extends s::Order { z: Integer[1]; }
+Class s::Oth { id: String[1]; }
+###Relational
+Database t::DB
+(
+  Table Blocks (ID VARCHAR(100) PRIMARY KEY, D SEMISTRUCTURED)
+  Table Orders (ID VARCHAR(100) PRIMARY KEY, Q INTEGER)
+  Filter Big(Orders.Q >= 100)
+
+  Join BO(extractFromSemiStructured(explodeSemiStructured(Blocks.D, 'r', 'SEMISTRUCTURED'), 'tagId', 'VARCHAR') = Orders.ID)
+)
+###Mapping
+Mapping t::M
+(
+*s::Block: Relational { ~mainTable [t::DB]Blocks id: [t::DB]Blocks.ID, orders: [t::DB]@BO, ids: [t::DB]@BO | [t::DB]Orders.ID }
+*s::Order[r]: Relational { ~mainTable [t::DB]Orders id: [t::DB]Orders.ID, q: [t::DB]Orders.Q }
+*s::Oth[s_Order]: Relational { ~filter [t::DB]Big ~mainTable [t::DB]Orders id: [t::DB]Orders.ID }
+)
+###Connection
+RelationalDatabaseConnection t::Conn { store: t::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Conn ] ]; }
+@@q XP toAPlainRootWhereAnotherClassHasTheId t::RT
+s::Block.all()->project([x|$x.id, x|$x.orders.id],['a','b'])
+@@a
+[1, o1]
+[1, o2]
+[1, o2]
+[2, null]

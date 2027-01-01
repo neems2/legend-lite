@@ -3,7 +3,6 @@
 
 package com.legend.server;
 
-import com.legend.Compiler;
 import com.legend.Execution;
 import com.legend.base.Nullable;
 import com.legend.base.RunControl;
@@ -19,7 +18,6 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,8 +35,9 @@ final class DeployCommand {
     static final int NOT_UNDERSTOOD = 2;
 
     static final String USAGE = """
-            legend-lite deploy --model PATH... --deployment NAME [--duckdb-library FILE] [--help]
+            legend-lite deploy --model PATH... [--dependency PATH]... --deployment NAME [--duckdb-library FILE] [--help]
               --model PATH         the model: a .pure file, or a folder with every .pure file under it; repeatable
+            """ + ModelFiles.DEPENDENCY_USAGE + """
               --deployment NAME    the deployment: its tables, and its data products' access points, on its history
                                    target: DuckDB, Postgres or Snowflake, or its tables alone on BigQuery
               --duckdb-library FILE  as the server's
@@ -122,7 +121,7 @@ final class DeployCommand {
             }
             code = REFUSED;
             StringWriter answer = new StringWriter();
-            Execution.command(Compiler.compileModel(LoadCommand.sources(asked.models())), asked.deployment(),
+            Execution.command(asked.model().compiled(), asked.deployment(),
                     new DeploymentCommand.Deploy(), DataStores.none(), new SignIn.Environment(environment),
                     new Output.Csv(answer), new RunControl());
             out.print(answer);
@@ -139,7 +138,7 @@ final class DeployCommand {
 
     /** {@code args} read, those of {@code command}, which takes {@code options}, or null where they ask for help. */
     static @Nullable Asked read(String[] args, String command, List<String> options) {
-        List<String> models = new ArrayList<>();
+        ModelFiles model = new ModelFiles();
         Map<String, String> once = new LinkedHashMap<>();
         int word = LoadCommand.word(args, command);
         for (int i = 0; i < args.length; i++) {
@@ -150,15 +149,16 @@ final class DeployCommand {
             if (option.equals("--help") || option.equals("-h")) {
                 return null;
             }
-            if (!options.contains(option)) {
+            if (!options.contains(option) && !ModelFiles.names(option)) {
                 throw new IllegalArgumentException(command + " takes no " + option);
             }
             if (++i == args.length) {
                 throw new IllegalArgumentException(option + " names nothing");
             }
-            if (option.equals("--model")) {
-                models.add(args[i]);
-            } else if (once.put(option, args[i]) != null) {
+            if (model.take(option, args[i])) {
+                continue;
+            }
+            if (once.put(option, args[i]) != null) {
                 throw new IllegalArgumentException(command + " takes one " + option);
             }
         }
@@ -166,17 +166,15 @@ final class DeployCommand {
         if (library != null) {
             LegendHttpServer.useLibrary(library);
         }
-        if (models.isEmpty()) {
-            throw new IllegalArgumentException(command + " needs a --model");
-        }
+        model.neededBy(command);
         String deployment = once.get("--deployment");
         if (deployment == null) {
             throw new IllegalArgumentException(command + " needs --deployment");
         }
-        return new Asked(models, deployment);
+        return new Asked(model, deployment);
     }
 
     /** A command line, read. */
-    record Asked(List<String> models, String deployment) {
+    record Asked(ModelFiles model, String deployment) {
     }
 }

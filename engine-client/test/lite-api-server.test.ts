@@ -70,7 +70,7 @@ const STATUS: Readonly<Record<LiteErrorKind, number>> = {
 
 /** Lite's operations, each one POST of its request to `/api/lite/v1/<op>` (spec §2). */
 const POSTED: ReadonlySet<string> = new Set(['model/check', 'model/elements', 'model/createClass', 'model/createAssociation',
-  'model/createDataSpace', 'query/parse', 'query/print', 'query/type', 'query/plan', 'query/run', 'deployment/plan', 'deployment/rights',
+  'model/createDataSpace', 'model/publish', 'query/parse', 'query/print', 'query/type', 'query/plan', 'query/run', 'deployment/plan', 'deployment/rights',
   'rule/query', 'ts/item', 'ts/statement', 'user']);
 
 /** The store's reads (the user, 2026-11-17 ~23:31: a record that does not exist is notFound): a GET of the record by

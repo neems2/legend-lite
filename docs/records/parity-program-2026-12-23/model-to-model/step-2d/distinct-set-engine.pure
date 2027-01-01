@@ -1,0 +1,989 @@
+###Pure
+Class demo::X { id: String[1]; tag: String[*]; blocks: demo::B[*]; }
+Class demo::B { name: String[1]; q: Integer[1]; }
+Class demo::XP { id: String[1]; tag: String[*]; blocks: demo::B[*]; }
+
+###Relational
+Database demo::DB
+(
+  Table X (PK INTEGER PRIMARY KEY, ID VARCHAR(20), K VARCHAR(20))
+  Table B (PK INTEGER PRIMARY KEY, XID VARCHAR(20), NAME VARCHAR(20), Q INTEGER)
+  Table C (PK INTEGER PRIMARY KEY, K VARCHAR(20), COLOUR VARCHAR(20))
+  Join XB(X.ID = B.XID)
+  Join XC(X.K = C.K)
+)
+
+###Mapping
+Mapping demo::M
+(
+  demo::X: Relational
+  {
+    ~distinct
+    ~mainTable [demo::DB]X
+    id: [demo::DB]X.ID,
+    tag: [demo::DB]@XC | C.COLOUR,
+    blocks: [demo::DB]@XB
+  }
+  demo::XP: Relational
+  {
+    ~mainTable [demo::DB]X
+    id: [demo::DB]X.ID,
+    tag: [demo::DB]@XC | C.COLOUR,
+    blocks: [demo::DB]@XB
+  }
+  demo::B: Relational
+  {
+    ~mainTable [demo::DB]B
+    name: [demo::DB]B.NAME,
+    q: [demo::DB]B.Q
+  }
+)
+
+###Connection
+RelationalDatabaseConnection demo::Conn
+{ store: demo::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+
+###Runtime
+Runtime demo::RT { mappings: [ demo::M ]; connections: [ demo::DB: [ env: demo::Conn ] ]; }
+
+###Data
+Data demo::Seed
+{
+  Relational
+  #{
+    default.X:
+      'PK,ID,K\n' +
+      '1,x1,k1\n' +
+      '2,x2,k2\n';
+    default.B:
+      'PK,XID,NAME,Q\n' +
+      '1,x1,a,10\n' +
+      '2,x1,a,10\n' +
+      '3,x1,b,100\n' +
+      '4,x2,c,5\n';
+    default.C:
+      'PK,K,COLOUR\n' +
+      '1,k1,red\n' +
+      '2,k1,red\n' +
+      '3,k2,blue\n';
+  }#
+}
+
+###Data
+Data demo::Seed2
+{
+  Relational
+  #{
+    default.X:
+      'PK,ID,K\n' +
+      '1,x1,k1\n' +
+      '2,x2,k2\n';
+    default.B:
+      'PK,XID,NAME,Q\n' +
+      '1,x1,a,10\n' +
+      '2,x1,a,10\n' +
+      '3,x1,b,100\n' +
+      '4,x2,c,5\n';
+    default.C:
+      'PK,K,COLOUR\n' +
+      '1,k1,red\n' +
+      '2,k1,green\n' +
+      '3,k2,blue\n';
+  }#
+}
+
+###Service
+Service demo::DIds
+{
+  pattern: '/demo/dids';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::X.all()->project([x|$x.id],['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    DIds_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::DIds2
+{
+  pattern: '/demo/dids2';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::X.all()->project([x|$x.id],['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    DIds2_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed2 }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::DNames
+{
+  pattern: '/demo/dnames';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::X.all()->project([x|$x.id, x|$x.blocks.name],['id','n']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    DNames_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::DNames2
+{
+  pattern: '/demo/dnames2';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::X.all()->project([x|$x.id, x|$x.blocks.name],['id','n']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    DNames2_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed2 }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::DSum
+{
+  pattern: '/demo/dsum';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::X.all()->groupBy([x|$x.id],[agg(x|$x.blocks.q, y|$y->sum())],['id','s']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    DSum_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::DSum2
+{
+  pattern: '/demo/dsum2';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::X.all()->groupBy([x|$x.id],[agg(x|$x.blocks.q, y|$y->sum())],['id','s']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    DSum2_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed2 }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::DCount
+{
+  pattern: '/demo/dcount';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::X.all()->groupBy([x|$x.id],[agg(x|$x.blocks.name, y|$y->count())],['id','c']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    DCount_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::DCount2
+{
+  pattern: '/demo/dcount2';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::X.all()->groupBy([x|$x.id],[agg(x|$x.blocks.name, y|$y->count())],['id','c']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    DCount2_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed2 }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::DTag
+{
+  pattern: '/demo/dtag';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::X.all()->project([x|$x.id, x|$x.tag],['id','t']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    DTag_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::DTag2
+{
+  pattern: '/demo/dtag2';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::X.all()->project([x|$x.id, x|$x.tag],['id','t']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    DTag2_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed2 }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::DTagNames
+{
+  pattern: '/demo/dtagnames';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::X.all()->project([x|$x.id, x|$x.tag, x|$x.blocks.name],['id','t','n']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    DTagNames_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::DTagNames2
+{
+  pattern: '/demo/dtagnames2';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::X.all()->project([x|$x.id, x|$x.tag, x|$x.blocks.name],['id','t','n']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    DTagNames2_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed2 }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::DFilter
+{
+  pattern: '/demo/dfilter';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::X.all()->filter(x|$x.blocks.q->exists(q|$q > 50))->project([x|$x.id],['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    DFilter_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::DFilter2
+{
+  pattern: '/demo/dfilter2';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::X.all()->filter(x|$x.blocks.q->exists(q|$q > 50))->project([x|$x.id],['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    DFilter2_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed2 }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::DTake
+{
+  pattern: '/demo/dtake';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::X.all()->sortBy(x|$x.id)->take(1)->project([x|$x.id, x|$x.blocks.name],['id','n']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    DTake_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::DTake2
+{
+  pattern: '/demo/dtake2';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::X.all()->sortBy(x|$x.id)->take(1)->project([x|$x.id, x|$x.blocks.name],['id','n']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    DTake2_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed2 }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::PIds
+{
+  pattern: '/demo/pids';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::XP.all()->project([x|$x.id],['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    PIds_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::PIds2
+{
+  pattern: '/demo/pids2';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::XP.all()->project([x|$x.id],['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    PIds2_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed2 }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::PNames
+{
+  pattern: '/demo/pnames';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::XP.all()->project([x|$x.id, x|$x.blocks.name],['id','n']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    PNames_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::PNames2
+{
+  pattern: '/demo/pnames2';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::XP.all()->project([x|$x.id, x|$x.blocks.name],['id','n']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    PNames2_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed2 }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::PSum
+{
+  pattern: '/demo/psum';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::XP.all()->groupBy([x|$x.id],[agg(x|$x.blocks.q, y|$y->sum())],['id','s']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    PSum_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::PSum2
+{
+  pattern: '/demo/psum2';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::XP.all()->groupBy([x|$x.id],[agg(x|$x.blocks.q, y|$y->sum())],['id','s']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    PSum2_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed2 }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::PCount
+{
+  pattern: '/demo/pcount';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::XP.all()->groupBy([x|$x.id],[agg(x|$x.blocks.name, y|$y->count())],['id','c']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    PCount_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::PCount2
+{
+  pattern: '/demo/pcount2';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::XP.all()->groupBy([x|$x.id],[agg(x|$x.blocks.name, y|$y->count())],['id','c']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    PCount2_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed2 }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::PTag
+{
+  pattern: '/demo/ptag';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::XP.all()->project([x|$x.id, x|$x.tag],['id','t']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    PTag_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::PTag2
+{
+  pattern: '/demo/ptag2';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::XP.all()->project([x|$x.id, x|$x.tag],['id','t']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    PTag2_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed2 }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::PTagNames
+{
+  pattern: '/demo/ptagnames';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::XP.all()->project([x|$x.id, x|$x.tag, x|$x.blocks.name],['id','t','n']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    PTagNames_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::PTagNames2
+{
+  pattern: '/demo/ptagnames2';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::XP.all()->project([x|$x.id, x|$x.tag, x|$x.blocks.name],['id','t','n']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    PTagNames2_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed2 }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::PFilter
+{
+  pattern: '/demo/pfilter';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::XP.all()->filter(x|$x.blocks.q->exists(q|$q > 50))->project([x|$x.id],['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    PFilter_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::PFilter2
+{
+  pattern: '/demo/pfilter2';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::XP.all()->filter(x|$x.blocks.q->exists(q|$q > 50))->project([x|$x.id],['id']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    PFilter2_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed2 }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::PTake
+{
+  pattern: '/demo/ptake';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::XP.all()->sortBy(x|$x.id)->take(1)->project([x|$x.id, x|$x.blocks.name],['id','n']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    PTake_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}
+
+###Service
+Service demo::PTake2
+{
+  pattern: '/demo/ptake2';
+  documentation: '';
+  execution: Single
+  {
+    query: |demo::XP.all()->sortBy(x|$x.id)->take(1)->project([x|$x.id, x|$x.blocks.name],['id','n']);
+    mapping: demo::M;
+    runtime: demo::RT;
+  }
+  testSuites:
+  [
+    PTake2_s:
+    {
+      data: [ connections: [ env: Reference #{ demo::Seed2 }# ] ]
+      tests:
+      [
+        pure:
+        {
+          serializationFormat: PURE_TDSOBJECT;
+          asserts: [ a: EqualToJson #{ expected: ExternalFormat #{ contentType: 'application/json'; data: '[]'; }#; }# ]
+        }
+      ]
+    }
+  ]
+}

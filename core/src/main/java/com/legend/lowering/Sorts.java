@@ -102,8 +102,14 @@ public final class Sorts {
      * isolated, each key read by the name they show it under, else carried beside them.
      */
     static Apart apart(Lowerer lw, SqlSelect src) {
+        return apart(lw, src, false);
+    }
+
+    /** {@code isolated}: the rows are isolated whatever they are, for an envelope that reads a value they show which
+     *  it cannot write in its place. */
+    static Apart apart(Lowerer lw, SqlSelect src, boolean isolated) {
         SqlSelect unordered = src.withOrderBy(List.of());
-        boolean folds = Fold.groupByFolds(unordered);
+        boolean folds = !isolated && Fold.groupByFolds(unordered);
         List<SqlSelect.SortKey> order = new ArrayList<>(src.orderBy().size());
         if (folds || src.orderBy().isEmpty()) {
             for (SqlSelect.SortKey k : src.orderBy()) {

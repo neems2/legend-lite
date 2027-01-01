@@ -882,6 +882,11 @@ class JavaEvalLedgerTest {
                     // catalog; model text and typed trees in, no row and no value: the database makes, checks and lists
                     // every one
                     "AccessPointPlanner.java",
+                    // 2026-12-29 (docs/designs/2026-12-29-teams-use-each-others-models.md, step 3, signed by the user that
+                    // day): the file that gives a team's data spaces to other teams -- the elements they reach, as they are
+                    // written, and in each product's functions' place the columns that a deploy of them plans, each with
+                    // its type's spelling; model text in and model text out, no row and no value: no database is asked
+                    "PublicFile.java", "PublishedTypes.java",
                     // 2026-12-29 (docs/designs/2026-12-28-who-makes-and-who-loads.md, points 1 and 2, signed by the user
                     // the day before): the tables a deploy makes, HistoryPlanner's own making of them moved -- the model's
                     // columns, types and keys in, no row and no value: the database makes, compares and refuses each
@@ -890,6 +895,11 @@ class JavaEvalLedgerTest {
                     // product's access points were refreshed and from what, and what a kept view reads of another team's -- the
                     // model's names in, statements' trees out, no row and no value: the database adds, compares and records
                     "RefreshedView.java", "OthersRead.java",
+                    // 2026-12-30 (docs/designs/2026-12-29-data-products-are-the-public-interface.md, rule 4, signed by the
+                    // user the day before): what a view's rows say of themselves where nobody said it, the batch attributes
+                    // of all its feeds where they agree -- the model's names in, a statement's tree out, no row and no
+                    // value: the database reads each feed's record, compares them and keeps the answer
+                    "FeedsSay.java",
                     // 2026-12-24 (the same step; the lead's word that day, "build option B, one door for commands"): a
                     // command on a deployment, a load or a deploy, as data, and the one switch that hands each to its
                     // planner -- names and file digests in, no row and no value
@@ -1562,6 +1572,12 @@ class JavaEvalLedgerTest {
                             // point 6): its command line read and the planner's text printed -- no session, no JDBC, no value
                             // computed
                             "RightsCommand.java",
+                            // 2026-12-29, the server program's `publish`
+                            // (docs/designs/2026-12-29-teams-use-each-others-models.md, its third step): its command line read
+                            // and the planner's text printed; `create-data-space`, the model writer's text written to its
+                            // files; and the files a command line names as its model, read -- no session, no JDBC, no
+                            // value computed
+                            "PublishCommand.java", "CreateDataSpaceCommand.java", "ModelFiles.java",
                             // 2026-12-25, step 3 of the same page, the trigger: a load or a refresh run to its end, the
                             // commands that follow it handed to Execution.command one after another, and which failed
                             // kept by name -- no session, no JDBC, no value computed

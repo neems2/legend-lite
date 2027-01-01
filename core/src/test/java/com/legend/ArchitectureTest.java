@@ -1321,6 +1321,11 @@ final class ArchitectureTest {
             "planner.NeededRights$Account#notes()", "com.legend.server.LiteV1Planning",
             "planner.NeededRights$Account#rights()", "com.legend.server.LiteV1Planning",
             "planner.NeededRights$Account#when()", "com.legend.server.LiteV1Planning",
+            // 2026-12-29 (docs/designs/2026-12-29-teams-use-each-others-models.md, its third step): the file that gives a
+            // project's data spaces to other teams, asked by the server program's `publish` and by the API's model/publish; it
+            // is a model's text, planned from nothing but the model
+            "planner.PublicFile#of(java.util.List, java.util.List, java.util.List)",
+            "com.legend.server.LiteV1Planning com.legend.server.PublishCommand",
             // (planner.ProgramFacts#of and #effects(), from com.legend.Compiler: gone 2026-11-30, step 9's S9 -- the record
             // is the test planner's, and Compiler.hasStatementEffects asks the compiler's effect scan itself)
             "planner.QueryDoor#refuseRawSql(java.util.List, com.legend.compiler.spec.SpecCompiler)",

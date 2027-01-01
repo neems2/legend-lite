@@ -2870,19 +2870,23 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Con ] ]; }
 @@q Top AChecked t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+[{"defects":[],"source":{"defects":[],"value":{"id":"1","loc":{"nick":"n1"}}},"value":{"zip":"1","addr":"n1"}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":"2","loc":{"nick":null,"lane":"ln"}}},"value":{"zip":"2","addr":"ln"}}]
 @@q Top A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+[{"zip":"1","addr":"n1"}]
+[{"zip":"2","addr":"ln"}]
 @@q Top BChecked t::RT
 t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+[{"defects":[],"source":{"defects":[],"value":{"id":"1","loc":{"own":{"name":"o1"}}}},"value":{"zip":"1","addr":"o1"}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":"2","loc":{"own":{"name":"o2"},"lane":"ln"}}},"value":{"zip":"2","addr":"ln"}}]
 @@q Top B t::RT
 t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+[{"zip":"1","addr":"o1"}]
+[{"zip":"2","addr":"ln"}]
 @@q Top CChecked t::RT
 t::C.all()->graphFetchChecked(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
 @@a
@@ -2914,11 +2918,11 @@ t::D.all()->graphFetch(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
 @@q Top EChecked t::RT
 t::E.all()->graphFetchChecked(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+!! NotImplementedException: emptiness check over a toOne()-pierced navigation through the ~filter-mapped set of '$held:loc' needs the strict-read filter hoist — not supported yet (only the isEmpty flavor is golden-witnessed)
 @@q Top E t::RT
 t::E.all()->graphFetch(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+!! NotImplementedException: emptiness check over a toOne()-pierced navigation through the ~filter-mapped set of '$held:loc' needs the strict-read filter hoist — not supported yet (only the isEmpty flavor is golden-witnessed)
 @@q Top FChecked t::RT
 t::F.all()->graphFetchChecked(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
 @@a
@@ -2926,15 +2930,18 @@ t::F.all()->graphFetchChecked(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
 @@q Top F t::RT
 t::F.all()->graphFetch(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+[{"zip":"1","addr":"x"}]
+[{"zip":"2","addr":"lo"}]
 @@q Top GChecked t::RT
 t::G.all()->graphFetchChecked(#{t::G{zip,addr}}#)->serialize(#{t::G{zip,addr}}#)
 @@a
-!! NotImplementedException: class-typed property '$_s1.$held:loc' used as a whole value is graph output (Phase H4)
+[{"defects":[],"source":{"defects":[],"value":{"id":"1","loc":{}}},"value":{"zip":"1","addr":"x"}}]
+[{"defects":[],"source":{"defects":[],"value":{"id":"2","loc":{"lane":"ln"}}},"value":{"zip":"2","addr":"ln"}}]
 @@q Top G t::RT
 t::G.all()->graphFetch(#{t::G{zip,addr}}#)->serialize(#{t::G{zip,addr}}#)
 @@a
-!! NotImplementedException: class-typed property '$_s1.$held:loc' used as a whole value is graph output (Phase H4)
+[{"zip":"1","addr":"x"}]
+[{"zip":"2","addr":"ln"}]
 @@seed Deep
 D|1|{"zip":"1","nick":"n1","own":{"name":"o1","town":"t1"},"owns":[{"name":"a"},{"name":"b","sub":"sb","@type":"s::Sub"}]}|1
 E|1|{"zip":"1","nick":"n1","own":{"name":"o1","town":"t1"},"owns":[{"name":"a"},{"name":"b","sub":"sb","@type":"s::Sub"}]}
@@ -2984,19 +2991,21 @@ Runtime t::RT { mappings: [ t::M ]; connections: [ t::DB: [ c: t::Con ] ]; }
 @@q Deep AChecked t::RT
 t::A.all()->graphFetchChecked(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+!! NotImplementedException: 'at' used as a whole value is read through a Binding: that, or whether it is there, is not supported yet -- read one of its properties
 @@q Deep A t::RT
 t::A.all()->graphFetch(#{t::A{zip,addr}}#)->serialize(#{t::A{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+[{"zip":"1","addr":"n1"}]
+[{"zip":"2","addr":"ln"}]
 @@q Deep BChecked t::RT
 t::B.all()->graphFetchChecked(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+!! NotImplementedException: 'at' used as a whole value is read through a Binding: that, or whether it is there, is not supported yet -- read one of its properties
 @@q Deep B t::RT
 t::B.all()->graphFetch(#{t::B{zip,addr}}#)->serialize(#{t::B{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+[{"zip":"1","addr":"o1"}]
+[{"zip":"2","addr":"ln"}]
 @@q Deep CChecked t::RT
 t::C.all()->graphFetchChecked(#{t::C{zip,addr}}#)->serialize(#{t::C{zip,addr}}#)
 @@a
@@ -3016,27 +3025,30 @@ t::D.all()->graphFetch(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
 @@q Deep EChecked t::RT
 t::E.all()->graphFetchChecked(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+!! NotImplementedException: 'at' used as a whole value is read through a Binding: that, or whether it is there, is not supported yet -- read one of its properties
 @@q Deep E t::RT
 t::E.all()->graphFetch(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+[{"zip":"1","addr":null}]
+[{"zip":"2","addr":"s2"}]
 @@q Deep FChecked t::RT
 t::F.all()->graphFetchChecked(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+!! NotImplementedException: 'at' used as a whole value is read through a Binding: that, or whether it is there, is not supported yet -- read one of its properties
 @@q Deep F t::RT
 t::F.all()->graphFetch(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+[{"zip":"1","addr":"x"}]
+[{"zip":"2","addr":"lo"}]
 @@q Deep GChecked t::RT
 t::G.all()->graphFetchChecked(#{t::G{zip,addr}}#)->serialize(#{t::G{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabulary)
+!! NotImplementedException: 'at' used as a whole value is read through a Binding: that, or whether it is there, is not supported yet -- read one of its properties
 @@q Deep G t::RT
 t::G.all()->graphFetch(#{t::G{zip,addr}}#)->serialize(#{t::G{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedPackageableRef is not substitutable yet (H2 vocabulary)
+[{"zip":"1","addr":"x"}]
+[{"zip":"2","addr":"ln"}]
 @@model Js
 ###Pure
 Class s::Own { name: String[1]; town: String[0..1]; deep: s::Own[0..1]; }
@@ -3116,11 +3128,13 @@ t::D.all()->graphFetch(#{t::D{zip,addr}}#)->serialize(#{t::D{zip,addr}}#)
 @@q Js EChecked t::RT
 t::E.all()->graphFetchChecked(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"zip\":\"1\",\"nick\":\"n1\",\"own\":{\"name\":\"o1\",\"town\":\"t1\"},\"owns\":[{\"name\":\"a\"},{\"name\":\"b\",\"sub\":\"sb\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"1","own":{"deep":null}}},"value":{"zip":"1","addr":null}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"zip\":\"2\",\"lane\":\"ln\",\"lown\":{\"name\":\"lo\"},\"@type\":\"s::Lane\",\"own\":{\"name\":\"o2\",\"sub\":\"s2\",\"@type\":\"s::Sub\"},\"owns\":[{\"name\":\"c\",\"sub\":\"sc\",\"@type\":\"s::Sub\"}]}"},"value":{"zip":"2","own":{"deep":null,"sub":"s2"}}},"value":{"zip":"2","addr":"s2"}}]
 @@q Js E t::RT
 t::E.all()->graphFetch(#{t::E{zip,addr}}#)->serialize(#{t::E{zip,addr}}#)
 @@a
-!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+[{"zip":"1","addr":null}]
+[{"zip":"2","addr":"s2"}]
 @@q Js FChecked t::RT
 t::F.all()->graphFetchChecked(#{t::F{zip,addr}}#)->serialize(#{t::F{zip,addr}}#)
 @@a

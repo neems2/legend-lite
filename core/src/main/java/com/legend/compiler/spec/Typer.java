@@ -1664,7 +1664,8 @@ final class Typer {
         // a RUNTIME element is upstream's PackageableRuntime — from(T[m],
         // PackageableRuntime[1]) is declared over it; a Runtime[1] slot
         // (execute) takes its runtimeValue, spelled by the caller
-        if (ctx.findRuntime(fullPath).isPresent()) {
+        // a deployment stands where a runtime does: a query runs on its tables
+        if (ctx.findRuntime(fullPath).isPresent() || ctx.findDeployment(fullPath).isPresent()) {
             return new TypedPackageableRef(fullPath, ExprType.one(new Type.ClassType(
                     com.legend.compiler.element.type.PlatformTypes.PACKAGEABLE_RUNTIME)));
         }

@@ -28,6 +28,15 @@ final class FlattenChecker {
     private FlattenChecker() {
     }
 
+    /** The rows that are {@code values}, one each, in the one column {@code name}. */
+    static TypedSpec ofValues(TypedSpec values, String name) {
+        var row = new Type.RelationType(List.of(new Type.Column(name, values.info().type(),
+                com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE)));
+        return new com.legend.compiler.spec.typed.TypedCollectionRelation(values, name, null,
+                new com.legend.compiler.element.type.ExprType(Type.relation(row),
+                        com.legend.compiler.element.type.Multiplicity.Bounded.ONE));
+    }
+
     static TypedSpec check(Typer t, AppliedFunction af, Env env) {
         if (af.parameters().size() != 2 || !(af.parameters().get(1) instanceof ColSpec cs)
                 || cs.function1() != null) {
@@ -43,13 +52,7 @@ final class FlattenChecker {
         // expressible to checkGeneric. Emission is TypedCollectionRelation.
         Type.RelationType sourceSchema = Type.relationSchema(source.info().type());
         if (sourceSchema == null) {
-            Type elem = source.info().type();
-            var row = new Type.RelationType(List.of(new Type.Column(cs.name(), elem,
-                    com.legend.compiler.element.type.Multiplicity.Bounded.ZERO_ONE)));
-            return new com.legend.compiler.spec.typed.TypedCollectionRelation(source,
-                    cs.name(), null,
-                    new com.legend.compiler.element.type.ExprType(Type.relation(row),
-                            com.legend.compiler.element.type.Multiplicity.Bounded.ONE));
+            return ofValues(source, cs.name());
         }
         Type.RelationType schema = sourceSchema;
         // Validate the CALL against the registered native signature — never

@@ -105,6 +105,8 @@ public final class DatedReads {
             case TypedGetAll rows -> false;
             case TypedUserCall call -> false;
             case TypedAccessPointRead read -> false;
+            case TypedDeployedRead read -> read.dates() == TypedDeployedRead.Dates.LATEST && read.values().stream().allMatch(value ->
+                    asKnownNow(model, value, false));
             case TypedRawSqlRelation text -> false;
             default -> (!of.children().isEmpty() || Type.relationSchema(of.info().type()) == null)
                     && of.children().stream().allMatch(child -> asKnownNow(model, child, false));

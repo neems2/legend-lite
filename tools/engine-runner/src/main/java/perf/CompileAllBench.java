@@ -83,7 +83,7 @@ public final class CompileAllBench {
         List<RuntimeException> failures = com.legend.Compiler.compileFailures(text,
                 com.legend.compiler.spec.edition.Edition.LITE);
         long t3 = System.nanoTime();
-        String check = com.legend.server.LiteV1Planning.modelCheck(text);
+        String check = com.legend.server.LiteV1Planning.modelCheck(text, List.of());
         long t4 = System.nanoTime();
         String elements = elementsOrFailure(() -> com.legend.server.LiteV1Planning.modelElements(text, null));
         long t5 = System.nanoTime();
