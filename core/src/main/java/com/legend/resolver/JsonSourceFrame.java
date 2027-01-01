@@ -263,6 +263,11 @@ final class JsonSourceFrame {
         return out;
     }
 
+    /** Whether a record of {@code classFqn}, read in {@code mappingFqn}, holds the values of {@code property}. */
+    static boolean holds(ModelContext ctx, String mappingFqn, String classFqn, String property) {
+        return properties(ctx, mappingFqn, classFqn).stream().anyMatch(p -> p.name().equals(property));
+    }
+
     /** The class of the objects {@code p} leads to; null where its values are plain. */
     private static Type.@Nullable ClassType objects(Property p) {
         return Type.asClassType(p.type()) instanceof Type.ClassType of && !PlatformTypes.isVariant(of) ? of : null;

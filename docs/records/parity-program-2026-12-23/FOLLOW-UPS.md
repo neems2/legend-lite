@@ -557,6 +557,11 @@ needs something new goes back to the user (the design, `docs/designs/2026-12-30-
   whether one is there already is (`Questions.asClassQuery`): a question inside a question's function answers today.
   For the rest (a joined text in its order, an average, a first) the read is planned inside the question's own
   query, a second list joined to the first there, and not as a value of the row.
+  Two shapes beside it, found by the made objects' last review: one item of the row's list read inside a question's
+  function (`$t.orders->map(o|$t.orders->first().item)->size()`, and the same with `filter(…)->toOne()`) is one
+  value an item and is refused with the rest; and a list of the outermost row read two questions down
+  (`$t.orders->map(o|$o.maker.made->map(z|$t.orders.qty)->sum())->sum()`) stops with an internal error, as on
+  `main`. Neither answers on `main`.
 - **A checked fetch of a made object:** its rules, with the rules' own piece.
 
 ### What is left of subtypes (step 5)

@@ -1390,6 +1390,17 @@ final class SourceQueries {
         return m.rows() != null ? m.rows() : madeIn(m.base()) != null ? null : sources.rowsOf(m.set(), context);
     }
 
+    /** What holds the objects that {@code m}'s set makes; null where what holds those it makes them of is not told. */
+    @com.legend.base.Nullable SourceRows madeBy(Mapped m) {
+        SourceRows from = rowsOf(m);
+        return from == null ? null : new SourceRows.Made(m.set(), from, context);
+    }
+
+    /** What holds the objects that {@code property} of those {@code rows} hold leads to. */
+    SourceRows behind(SourceRows rows, String property) {
+        return rows.behind(property, sources, joins);
+    }
+
     /** What holds the objects that {@code line}, of the set of {@code m}, leads to from those; null where what holds
      *  those is not told. */
     private @com.legend.base.Nullable SourceRows behind(TypedSpec line, Mapped m) {

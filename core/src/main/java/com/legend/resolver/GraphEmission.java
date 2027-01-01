@@ -3294,13 +3294,14 @@ final class GraphEmission {
 
     /** What a source shows of its object as {@code node}'s class, one under its own: what a JSON record holds as the
      *  class, where it says it is of the class. A source's tree has such a node of a record's object alone
-     *  ({@code SourceTrees.asked}); nothing is shown of an object whose rows say no class. */
+     *  ({@code SourceTrees.asked}). */
     private void readAs(ClassSource cs, TypedGraphTree node, String rowVar, Type.RelationType rowType,
             List<TypedSerializeGraph.SubTypePatch> patches) {
         String as = java.util.Objects.requireNonNull(node.subTypeFqn(), "subtype node without a class");
         if (!(JsonSourceFrame.as(ctx, cs, as, com.legend.model.ClassMapping.memberWitness())
                 instanceof Map<String, TypedSpec> said)) {
-            return;
+            throw new IllegalStateException("resolver bug: the source of an object has a node of '" + as
+                    + "', a class under its own, over rows that say no class");
         }
         for (TypedSerializeGraph.SubTypePatch other : patches) {
             String o = other.subTypeFqn();
