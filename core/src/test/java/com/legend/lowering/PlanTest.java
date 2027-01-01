@@ -647,6 +647,14 @@ class PlanTest {
         PERSON + GROUPED + "->sort([~n->descending(), ~FIRM->ascending()])->limit(3)",
         PERSON + GROUPED + "->limit(5)",
         PERSON + GROUPED + "->limit(5)->sort(~FIRM->ascending())",
+        // in an order again
+        PERSON + GROUPED + "->sort(~n->ascending())->sort(~FIRM->descending())",
+        PERSON + GROUPED + "->sort(~n->ascending())->sort(~FIRM->descending())->limit(2)",
+        PERSON + GROUPED + "->sort(~n->ascending())->limit(3)->sort(~FIRM->descending())",
+        PERSON + GROUPED + "->sort(~n->ascending())->filter(x|$x.FIRM == 'a')->sort(~FIRM->descending())",
+        PERSON + GROUPED + "->sort(~FIRM->ascending())->sort(~n->descending())",
+        PERSON + "->groupBy(~[FIRM, AGE], ~n: x|$x.AGE: y|$y->sum())->sort(~n->ascending())->sort(~FIRM->ascending())"
+                + "->limit(2)",
         // the rows as one group
         PERSON + "->aggregate(~n: x|$x.AGE: y|$y->sum())",
         PERSON + "->filter(x|$x.AGE > 30)->aggregate(~[n: x|$x: y|$y->count(), oldest: x|$x.AGE: y|$y->max()])",
@@ -716,6 +724,13 @@ class PlanTest {
                 byTotal.steps.stream().map(Object::getClass).toList());
         assertEquals(List.of(Plan.Read.class, Plan.Group.class),
                 ((Plan.Rows) byTotal.steps.get(0)).plan.steps.stream().map(Object::getClass).toList());
+
+        // a sort after one by a total takes no key of it: the fold rules hand none on
+        SqlSelect again = written(PERSON + GROUPED + "->sort(~n->ascending())->sort(~FIRM->descending())");
+        assertEquals(1, again.orderBy().size());
+        // and after one by a key, that key
+        assertEquals(2, written(PERSON + GROUPED + "->sort(~FIRM->ascending())->sort(~n->descending())")
+                .orderBy().size());
     }
 
     @Test

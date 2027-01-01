@@ -721,8 +721,10 @@ final class Plan {
                 if (made == null) {
                     return null;
                 }
-                // a sort is stable: the order the rows had decides among the rows its own keys leave equal
-                draft = new Draft(lowerer, node instanceof TypedSort ? held.order : List.of(), outer, byATotal);
+                // a sort is stable: the order the rows had decides among the rows its own keys leave equal. Groups put
+                // in the order of a total from outside hand no key on, as the fold rules hand on none of theirs
+                draft = new Draft(lowerer, node instanceof TypedSort && !draft.ordersByATotal ? held.order : List.of(),
+                        outer, byATotal);
                 held = Held.NOTHING;
                 row = draft.rows(made, draft.steps);
             }
