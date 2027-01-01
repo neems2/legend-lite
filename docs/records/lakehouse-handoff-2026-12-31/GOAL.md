@@ -30,7 +30,7 @@ nothing. A check may only come to ask for more.
 
 ## Where it stands
 
-**From Python,** played by `story/play.sh`, `main`'s lines with steps 2, 3 and 4 on 1 January, the others on 31 December:
+**From Python,** played by `story/play.sh`, `main`'s lines with steps 2 to 5 on 1 January, the others on 31 December:
 
 | Of 55 | DuckDB | Postgres | Snowflake |
 |---|---|---|---|
@@ -38,8 +38,8 @@ nothing. A check may only come to ask for more.
 | `main` with step 1 on it (ed66446901, 31 December 18:35 UTC), played with its own package on all three | 16 | 19 | 18 |
 | `main` with step 2 on it (9ce3583aef, 1 January 00:38 UTC), played with its own package on all three | 20 | 24 | 25 |
 | `main` with step 3 on it (3234dd8026, 1 January 03:19 UTC), played with its own package on all three | 22 | 26 | 27 |
-| **`main` now: step 4 is on it (bdde410d2b, 1 January 12:16 UTC), played with its own package on all three** | **36** | **40** | **41** |
-| after step 5 | 38 | 42 | 43 |
+| `main` with step 4 on it (bdde410d2b, 1 January 12:16 UTC), played with its own package on all three | 36 | 40 | 41 |
+| **`main` now: step 5 is on it (e20a01267e, 1 January 14:23 UTC), played with its own package on all three** | **38** | **42** | **43** |
 | after steps 6 and 7 | 43 | 47 | 48 |
 
 **Through lite's server: none played yet. From the browser: none played yet.** Parts of it are tested there (`HANDOFF.md`, section 13).
