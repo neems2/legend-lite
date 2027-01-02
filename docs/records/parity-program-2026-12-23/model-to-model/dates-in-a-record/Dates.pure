@@ -1,0 +1,53 @@
+###Pure
+import meta::pure::mapping::*;
+import meta::core::runtime::*;
+import meta::external::store::model::*;
+import meta::pure::graphFetch::execution::*;
+import ask::*;
+Class <<temporal.businesstemporal>> ask::V { name: String[1]; }
+Class <<temporal.businesstemporal>> ask::O { name: String[1]; vehicle: ask::V[1]; }
+Class <<temporal.businesstemporal>> ask::T { who: String[1]; car: String[1]; }
+Class ask::N { who: String[1]; car: String[1]; }
+Class ask::L { who: String[1]; cars: String[*]; }
+Class ask::D { who: String[1]; on: Date[1]; }
+Class <<temporal.businesstemporal>> ask::TV { name: String[1]; }
+Class <<temporal.businesstemporal>> ask::TO { who: String[1]; vehicle: ask::TV[1]; }
+
+###Mapping
+Mapping ask::MAt ( *ask::T: Pure { ~src ask::O who: $src.name, car: $src.vehicle(%2020-10-15).name } )
+Mapping ask::MUndated ( *ask::N: Pure { ~src ask::O who: $src.name, car: $src.vehicle(%2020-10-15).name } )
+Mapping ask::MVersions ( *ask::L: Pure { ~src ask::O who: $src.name, cars: $src.vehicleAllVersions.name } )
+Mapping ask::MRange ( *ask::L: Pure { ~src ask::O who: $src.name, cars: $src.vehicleAllVersionsInRange(%2020-10-14, %2020-10-15).name } )
+Mapping ask::MRangeLate ( *ask::L: Pure { ~src ask::O who: $src.name, cars: $src.vehicleAllVersionsInRange(%2020-10-15, %2020-10-31).name } )
+Mapping ask::MSrcDate ( *ask::D: Pure { ~src ask::O who: $src.name, on: $src.businessDate } )
+Mapping ask::MNested ( *ask::TO: Pure { ~src ask::O who: $src.name, vehicle: $src.vehicleAllVersions } *ask::TV: Pure { ~src ask::V name: $src.name } )
+Mapping ask::MNestedAt ( *ask::TO: Pure { ~src ask::O who: $src.name, vehicle: $src.vehicle(%2020-10-15) } *ask::TV: Pure { ~src ask::V name: $src.name } )
+
+###Pure
+import meta::pure::mapping::*;
+import meta::core::runtime::*;
+import meta::external::store::model::*;
+import meta::pure::graphFetch::execution::*;
+import ask::*;
+function ask::r1(): ask::O[*] { [^ask::O(businessDate=%2020-10-15, name='Ram', vehicleAllVersions=[^ask::V(name='A', businessDate=%2020-10-14), ^ask::V(name='B', businessDate=%2020-10-15)])] }
+function ask::r2(): ask::O[*] { [^ask::O(businessDate=%2020-10-15, name='Ram', vehicleAllVersions=[^ask::V(name='A', businessDate=%2020-10-14)])] }
+function ask::r3(): ask::O[*] { [^ask::O(businessDate=%2020-10-15, name='Ram', vehicleAllVersions=[^ask::V(name='A', businessDate=%2020-10-15), ^ask::V(name='B', businessDate=%2020-10-15)])] }
+function ask::r4(): ask::O[*] { [^ask::O(businessDate=%2020-10-15, name='Ram', vehicleAllVersions=[^ask::V(name='A', businessDate=%2020-10-14), ^ask::V(name='B', businessDate=%2020-10-15)]), ^ask::O(businessDate=%2020-10-14, name='Old', vehicleAllVersions=[^ask::V(name='C', businessDate=%2020-10-14), ^ask::V(name='D', businessDate=%2020-10-15)])] }
+function ask::rt(os: ask::O[*]): Runtime[1] { ^Runtime(connectionStores=[^ConnectionStore(element=^ModelStore(), connection=^ModelConnection(instances=newMap([pair(ask::O, list($os))])))]) }
+function ask::q_at(): String[*] { execute(|ask::T.all(%2020-10-15), ask::MAt, ask::rt(ask::r1()), meta::pure::extension::defaultExtensions()).values->map(t|$t.who + ' ' + $t.car) }
+function ask::q_atnone(): String[*] { execute(|ask::T.all(%2020-10-15), ask::MAt, ask::rt(ask::r2()), meta::pure::extension::defaultExtensions()).values->map(t|$t.who + ' ' + $t.car) }
+function ask::q_attwo(): String[*] { execute(|ask::T.all(%2020-10-15), ask::MAt, ask::rt(ask::r3()), meta::pure::extension::defaultExtensions()).values->map(t|$t.who + ' ' + $t.car) }
+function ask::q_rootother(): String[*] { execute(|ask::T.all(%2020-10-14), ask::MAt, ask::rt(ask::r4()), meta::pure::extension::defaultExtensions()).values->map(t|$t.who + ' ' + $t.car) }
+function ask::q_rootversions(): String[*] { execute(|ask::T.allVersions(), ask::MAt, ask::rt(ask::r4()), meta::pure::extension::defaultExtensions()).values->map(t|$t.who + ' ' + $t.car) }
+function ask::q_rootrange(): String[*] { execute(|ask::T.allVersionsInRange(%2020-10-15, %2020-10-31), ask::MAt, ask::rt(ask::r4()), meta::pure::extension::defaultExtensions()).values->map(t|$t.who + ' ' + $t.car) }
+function ask::q_rootdate(): String[*] { execute(|ask::T.all(%2020-10-14), ask::MAt, ask::rt(ask::r4()), meta::pure::extension::defaultExtensions()).values->map(t|$t.who + ' ' + $t.businessDate->toString()) }
+function ask::q_undated(): String[*] { execute(|ask::N.all(), ask::MUndated, ask::rt(ask::r1()), meta::pure::extension::defaultExtensions()).values->map(t|$t.who + ' ' + $t.car) }
+function ask::q_versions(): String[*] { execute(|ask::L.all(), ask::MVersions, ask::rt(ask::r1()), meta::pure::extension::defaultExtensions()).values->map(t|$t.who + ' ' + $t.cars->joinStrings('[', ',', ']')) }
+function ask::q_range(): String[*] { execute(|ask::L.all(), ask::MRange, ask::rt(ask::r1()), meta::pure::extension::defaultExtensions()).values->map(t|$t.who + ' ' + $t.cars->joinStrings('[', ',', ']')) }
+function ask::q_rangelate(): String[*] { execute(|ask::L.all(), ask::MRangeLate, ask::rt(ask::r1()), meta::pure::extension::defaultExtensions()).values->map(t|$t.who + ' ' + $t.cars->joinStrings('[', ',', ']')) }
+function ask::q_srcdate(): String[*] { execute(|ask::D.all(), ask::MSrcDate, ask::rt(ask::r4()), meta::pure::extension::defaultExtensions()).values->map(t|$t.who + ' ' + $t.on->toString()) }
+function ask::q_nested(): String[*] { execute(|ask::TO.all(%2020-10-15), ask::MNested, ask::rt(ask::r1()), meta::pure::extension::defaultExtensions()).values->map(t|$t.who + ' ' + $t.vehicle(%2020-10-15).name) }
+function ask::q_nestedother(): String[*] { execute(|ask::TO.all(%2020-10-15), ask::MNested, ask::rt(ask::r1()), meta::pure::extension::defaultExtensions()).values->map(t|$t.who + ' ' + $t.vehicle(%2020-10-14).name) }
+function ask::q_nestedversions(): String[*] { execute(|ask::TO.all(%2020-10-15), ask::MNested, ask::rt(ask::r1()), meta::pure::extension::defaultExtensions()).values->map(t|$t.who + ' ' + $t.vehicleAllVersions.name->joinStrings('[', ',', ']')) }
+function ask::q_nestedat(): String[*] { execute(|ask::TO.all(%2020-10-15), ask::MNestedAt, ask::rt(ask::r1()), meta::pure::extension::defaultExtensions()).values->map(t|$t.who + ' ' + $t.vehicle(%2020-10-15).name) }
+function ask::q_nestedatother(): String[*] { execute(|ask::TO.all(%2020-10-15), ask::MNestedAt, ask::rt(ask::r1()), meta::pure::extension::defaultExtensions()).values->map(t|$t.who + ' ' + $t.vehicle(%2020-10-14).name) }
