@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -417,6 +418,27 @@ class PlanGraphTest {
         assertTrue(steps(sorted.plan).contains(Plan.OrderBy.class), query);
         List<Class<?>> over = steps(plan);
         assertTrue(over.contains(Plan.Filter.class) || over.contains(Plan.Join.class), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("objects inside a value, in the order of a value of the row around them and cut: a plan reads the "
+            + "key of that row. The fold rules read a sort's key by its name alone, of the objects' own table where "
+            + "that has a column of the name, so the two roads differ on these, and the comparison says so")
+    @ValueSource(strings = {
+        "g::Firm.all()->project(~[n: f|$f.name, x: f|$f.people->sortBy(p|$f.name)->take(2)->exists(p|$p.age > 3)])",
+        "g::Firm.all()->project(~[n: f|$f.name, x: f|$f.people->sortBy(p|$p.name + $f.name)->take(2)"
+                + "->exists(p|$p.age > 3)])",
+        "g::Firm.all()->filter(f|$f.people->sortBy(p|$f.id)->drop(1)->exists(p|$p.age > 3))"
+                + "->project(~[n: f|$f.name])",
+    })
+    void inTheOrderOfAValueOfTheRowAroundThem(String query) {
+        IllegalStateException differ = assertThrows(IllegalStateException.class, () -> rows("|" + query), query);
+        String said = differ.getMessage();
+        assertTrue(said.startsWith("a statement's plan and the fold rules do not write it alike"), said);
+        int folded = said.indexOf("by the folds:");
+        // the firm is the statement's first table: the plan's key is its column, the fold rules' the person's
+        assertTrue(said.substring(0, folded).contains("Column[table=t0, name="), said);
+        assertFalse(said.substring(folded).contains("Column[table=t0, name="), said);
     }
 
     @ParameterizedTest
