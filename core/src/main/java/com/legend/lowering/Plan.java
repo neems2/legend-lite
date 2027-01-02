@@ -312,19 +312,26 @@ final class Plan {
      * New columns, each a value over the row under the step. Where a value reads a column worked out in the select
      * it is in, {@code under} is that row as a select lists it: such a read writes the column's value again, and the
      * writer makes the rows a table of their own where that would grow the statement past its limit. {@code keeps}
-     * is whether the step's rows have the columns under it too.
+     * is whether the step's rows have the columns under it too. Where one value is a list, {@code list} is which:
+     * each row is then beside each value of it, a row whose list has none beside none, and {@code each} is what
+     * such a value is.
      */
     static final class Compute implements Step {
         final List<Value> values;
         final int[] makes;
         final @com.legend.base.Nullable Listing under;
         final boolean keeps;
+        final int list;
+        final @com.legend.base.Nullable Type each;
 
-        Compute(List<Value> values, int[] makes, @com.legend.base.Nullable Listing under, boolean keeps) {
+        Compute(List<Value> values, int[] makes, @com.legend.base.Nullable Listing under, boolean keeps, int list,
+                @com.legend.base.Nullable Type each) {
             this.values = values;
             this.makes = makes;
             this.under = under;
             this.keeps = keeps;
+            this.list = list;
+            this.each = each;
         }
     }
 
@@ -1228,7 +1235,9 @@ final class Plan {
                 case TypedSelect sel -> new Held(joined, heldSince, true, distinct, kept, skipped, grouped, order);
                 // the order keeps the names its keys were asked by, as the fold rules' does
                 case TypedRename r -> new Held(joined, heldSince, true, distinct, kept, skipped, grouped, order);
-                case TypedProject p -> new Held(joined, heldSince, true, distinct, kept, skipped, grouped, order);
+                // a list among the columns joins its values to the rows
+                case TypedProject p -> new Held(joined || ((Compute) last).list >= 0, heldSince, true, distinct, kept,
+                        skipped, grouped, order);
                 case TypedExtend e -> new Held(joined, heldSince, true, distinct, kept, skipped, grouped, order);
                 case TypedExtendWindow w -> new Held(joined, heldSince, true, distinct, kept, skipped, grouped, order);
                 case TypedExtendAgg a -> new Held(joined, heldSince, true, distinct, kept, skipped, grouped, order);
@@ -1583,12 +1592,12 @@ final class Plan {
                 }
                 case TypedProject p -> {
                     Listed out = new Listed(false);
-                    return compute(p.columns(), row, out.columns, p.source().info(), false) ? out : null;
+                    return compute(p.columns(), row, out.columns, p.source().info(), p.info()) ? out : null;
                 }
                 case TypedExtend e -> {
                     Map<String, Integer> more = row instanceof Extended x ? x.more(e.columns()) : null;
                     Map<String, Integer> added = more == null ? new HashMap<>() : more;
-                    if (!compute(e.columns(), row, added, e.source().info(), true)) {
+                    if (!compute(e.columns(), row, added, e.source().info(), null)) {
                         return null;
                     }
                     return new Extended(more == null ? row : ((Extended) row).under, added, columns);
@@ -1773,6 +1782,9 @@ final class Plan {
                     kept = true;
                 } else if (step instanceof Join || step instanceof Spread) {
                     kept = false;
+                    joined = true;
+                } else if (step instanceof Compute listed && listed.list >= 0) {
+                    // a list's values are joined to the rows in their select, under the conditions it has
                     joined = true;
                 } else if (!(step instanceof Compute || step instanceof Window)
                         && (i > 0 || !(step instanceof Source))) {
@@ -2330,15 +2342,19 @@ final class Plan {
         }
 
         /** {@code columns} made over {@code row}, rows of {@code under}, and named in {@code named}; false where one
-         *  is not the plan's. {@code keeps} is whether the rows keep the columns they had. */
+         *  is not the plan's. {@code listed} is the rows the columns alone make; null where the rows keep the columns
+         *  they had. */
         private boolean compute(List<TypedFuncCol> columns, Row row, Map<String, Integer> named, ExprType under,
-                boolean keeps) {
+                @com.legend.base.Nullable ExprType listed) {
             List<Value> values = new ArrayList<>(columns.size());
             int[] makes = new int[columns.size()];
             boolean copies = false;
+            int list = -1;
             for (int i = 0; i < makes.length; i++) {
                 TypedFuncCol c = columns.get(i);
-                if (Fold.isManyScalarCol(c)) {
+                boolean many = Fold.isManyScalarCol(c);
+                // one list a step puts its rows beside its values; a second is refused, which the fold rules say
+                if (many && (listed == null || list >= 0)) {
                     return false;
                 }
                 TypedSpec body = CastPolicy.cellRootUnwrapWire(LambdaBinding.last(c.fn()));
@@ -2349,11 +2365,18 @@ final class Plan {
                 values.add(v);
                 copies |= v.copies;
                 makes[i] = column(c.name(), -1, -1);
-                if (oneRead(body) instanceof TypedPropertyAccess read && read.source() instanceof TypedVariable through
+                if (many) {
+                    list = i;
+                } else if (oneRead(body) instanceof TypedPropertyAccess read
+                        && read.source() instanceof TypedVariable through
                         && v.through.contains(through.name()) && v.reads.length == 1
                         && (from[v.reads[0]] >= 0 || renames.get(v.reads[0]))) {
                     renames.set(makes[i]);
                 }
+            }
+            // a value read again is written in a select the writer may make a table of its own: not with a list's
+            if (list >= 0 && copies) {
+                return false;
             }
             // a step's values read the row under it, never each other: its columns are named once all are made
             for (int i = 0; i < makes.length; i++) {
@@ -2366,7 +2389,8 @@ final class Plan {
                     return false;
                 }
             }
-            steps.add(new Compute(List.copyOf(values), makes, listing, keeps));
+            Type each = list < 0 || listed == null ? null : Lowerer.eachOf(listed, columns.get(list).name());
+            steps.add(new Compute(List.copyOf(values), makes, listing, listed == null, list, each));
             return true;
         }
 

@@ -701,6 +701,77 @@ class PlanTest {
         assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
     }
 
+    /** A person's name and firm as one list: a column of it has a row for each. */
+    private static final String BOTH_NAMES = "x|$x.NAME->concatenate($x.FIRM)";
+    /** The firm of the name the rows have as {@code n}, beside them under {@code f_}. */
+    private static final String EMPLOYED_BY_NAME = "->join(" + FIRM + ", JoinKind.INNER, {l, f|$l.n == $f.F_NAME}, 'f_')";
+
+    @ParameterizedTest
+    @DisplayName("a list among a list of columns puts each row beside each of its values, in the rows' own select: "
+            + "a row whose list has none stays")
+    @ValueSource(strings = {
+        PERSON + "->project(~[n: x|$x.NAME, v: " + BOTH_NAMES + "])",
+        PERSON + "->project(~[v: " + BOTH_NAMES + ", n: x|$x.AGE + 1])",
+        PERSON + "->project(~[v: " + BOTH_NAMES + "])",
+        PERSON + "->filter(x|$x.AGE > 3)->project(~[n: x|$x.NAME, v: " + BOTH_NAMES + "])->limit(2)",
+        // what follows reads the value as a column of the select
+        PERSON + "->project(~[n: x|$x.NAME, v: " + BOTH_NAMES + "])->sort(~v->ascending())",
+        PERSON + "->project(~[n: x|$x.NAME, v: " + BOTH_NAMES + "])->filter(r|$r.v == 'z')",
+        PERSON + "->project(~[n: x|$x.NAME, v: " + BOTH_NAMES + "])->distinct()",
+        PERSON + "->project(~[n: x|$x.NAME, v: " + BOTH_NAMES + "])->groupBy(~v, ~c: r|$r.n: y|$y->count())",
+    })
+    void aListAmongAListOfColumns(String query) {
+        Plan plan = planOf(query);
+        assertNotNull(plan, query);
+        assertEquals(1, selects(plan), query);
+        Plan.Compute listed = (Plan.Compute) plan.steps.stream().filter(Plan.Compute.class::isInstance).findFirst()
+                .orElseThrow();
+        assertEquals("v", plan.nameOf(listed.makes[listed.list]), query);
+        assertNotNull(listed.each, query);
+        SqlSelect written = assertInstanceOf(SqlSelect.class, lowerer().lower(List.of(typed(query))), query);
+        SqlSource.Join beside = assertInstanceOf(SqlSource.Join.class, written.from(), query);
+        assertEquals(SqlSource.Join.Kind.LEFT_LATERAL, beside.kind(), query);
+        assertInstanceOf(SqlSource.Table.class, beside.left(), query);
+    }
+
+    @Test
+    @DisplayName("a list among the columns of each different row is beside those rows as a table of their own")
+    void aListOverEachDifferentRow() {
+        String query = PERSON + "->distinct()->project(~[n: x|$x.NAME, v: " + BOTH_NAMES + "])";
+        Plan plan = planOf(query);
+        assertNotNull(plan);
+        assertEquals(2, selects(plan));
+        SqlSelect written = assertInstanceOf(SqlSelect.class, lowerer().lower(List.of(typed(query))));
+        SqlSource.Join beside = assertInstanceOf(SqlSource.Join.class, written.from());
+        assertEquals(SqlSource.Join.Kind.LEFT_LATERAL, beside.kind());
+        assertInstanceOf(SqlSource.Subselect.class, beside.left());
+    }
+
+    @ParameterizedTest
+    @DisplayName("a list the plan does not take among a list of columns is left to the fold rules")
+    @ValueSource(strings = {
+        // a list of columns that reads the value of another's list
+        PERSON + "->project(~[n: x|$x.NAME, v: " + BOTH_NAMES + "])->project(~[a: r|$r.n, b: r|$r.v->concatenate('y')])",
+        // of groups
+        PERSON + "->groupBy(~FIRM, ~c: x|$x.AGE: y|$y->sum())->project(~[f: r|$r.FIRM, v: r|$r.FIRM->concatenate('z')])",
+        // a join under a prefix after it: whether the list's select carries on into the join's is the fold rules' to
+        // say, by how each column is written
+        PERSON + "->project(~[n: x|$x.NAME, v: " + BOTH_NAMES + "])" + EMPLOYED_BY_NAME,
+        PERSON + "->limit(3)->project(~[n: x|$x.NAME, v: " + BOTH_NAMES + "])" + EMPLOYED_BY_NAME,
+    })
+    void aListLeftToTheFolds(String query) {
+        assertNull(planOf(query), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @Test
+    @DisplayName("two lists among a list of columns are refused, by the fold rules: the plan has none")
+    void twoListsAmongAListOfColumns() {
+        String query = PERSON + "->project(~[n: x|$x.NAME, v: " + BOTH_NAMES + ", w: x|$x.FIRM->concatenate('q')])";
+        assertNull(planOf(query));
+        assertThrows(com.legend.error.NotImplementedException.class, () -> lowerer().lower(List.of(typed(query))));
+    }
+
     @ParameterizedTest
     @DisplayName("each different row by columns that hold the order's keys is of the ordered rows' own select")
     @ValueSource(strings = {

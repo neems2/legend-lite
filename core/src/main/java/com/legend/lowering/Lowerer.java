@@ -2700,26 +2700,10 @@ public final class Lowerer {
             switch (attempt(() -> scalar(body, reads))) {
                 case Resolution.Resolved r -> {
                     if (manyCols.contains(c)) {
-                        Type elemT = Type.schemaView(info.type()) instanceof Type.RelationType rt
-                                ? rt.columns().stream()
-                                        .filter(cc -> cc.name().equals(c.name()))
-                                        .findFirst().map(Type.Column::type)
-                                        .orElse(Type.Primitive.STRING)
-                                : Type.Primitive.STRING;
-                        String lat = nextAlias();
-                        target = target.withFrom(new SqlSource.Join(
-                                target.from(),
-                                Fold.lateralElem(CollectionLanes.withoutEmptySlots(body, r.expr()),
-                                        PureSql.type(elemT),
-                                        nextAlias(), lat),
-                                SqlSource.Join.Kind.LEFT_LATERAL,
-                                new SqlExpr.BoolLit(true)));
-                        ps.add(new SqlSelect.Projection(
-                                // §E3: LEFT_LATERAL pads with NULL on
-                                // an empty array — nullable slot
-                                SqlExpr.Column.of(lat, "elem",
-                                        PureSql.type(elemT), true,
-                                        com.legend.sql.OutputCol.Origin.DERIVED),
+                        com.legend.sql.SqlType each = PureSql.type(eachOf(info, c.name()));
+                        SqlSource.Join beside = besideEach(target.from(), body, r.expr(), each);
+                        target = target.withFrom(beside);
+                        ps.add(new SqlSelect.Projection(eachValue(beside, each),
                                 c.name(), Fold.named(byContract, contract, c.name())));
                         continue;
                     }
@@ -2740,6 +2724,29 @@ public final class Lowerer {
             return null;
         }
         return target.withProjections(ps);
+    }
+
+    /** What one value of the list column {@code name} is, among the columns of rows of {@code info}. */
+    static Type eachOf(ExprType info, String name) {
+        return Type.schemaView(info.type()) instanceof Type.RelationType rt
+                ? rt.columns().stream().filter(c -> c.name().equals(name)).findFirst().map(Type.Column::type)
+                        .orElse(Type.Primitive.STRING)
+                : Type.Primitive.STRING;
+    }
+
+    /** {@code from}'s rows, each beside each value of {@code list}, the list {@code body} is: a row whose list has
+     *  no value stays, beside none. */
+    SqlSource.Join besideEach(SqlSource from, TypedSpec body, SqlExpr list, com.legend.sql.SqlType each) {
+        String beside = nextAlias();
+        return new SqlSource.Join(from,
+                Fold.lateralElem(CollectionLanes.withoutEmptySlots(body, list), each, nextAlias(), beside),
+                SqlSource.Join.Kind.LEFT_LATERAL, new SqlExpr.BoolLit(true));
+    }
+
+    /** The value {@code beside} puts beside each row: absent where the row's list has none. */
+    static SqlExpr.Column eachValue(SqlSource.Join beside, com.legend.sql.SqlType each) {
+        return SqlExpr.Column.of(beside.right().alias(), "elem", each, true,
+                com.legend.sql.OutputCol.Origin.DERIVED);
     }
 
     private SqlSelect filter(TypedFilter f) {
