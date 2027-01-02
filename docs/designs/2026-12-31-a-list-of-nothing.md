@@ -1,10 +1,14 @@
 # A list of nothing: Pure's answer in lite's and Pure's editions, legend-engine's in its own (2026-12-31, amended 2027-01-01)
 
-**Not signed off yet.** A draft for the user, who gave its direction on 2026-12-31: "Yes make all the engine quirks on
+**Signed off:** the user, 2027-01-02: "Yes to all three, merge 815 and start piece 2" (asked: "Do you sign off the
+list-of-nothing design page with the three recommended choices, so I add your sign-off line and merge pull request
+#815?"; the three choices are under "For the user", the recommendation taken in each).
+
+The user gave its direction on 2026-12-31: "Yes make all the engine quirks on
 engine door/edition", and on 2027-01-01 put it first in the order of what is left of model to model ("We need to write
 this down so we don't stray, then do it"). Amended that day, after an independent read of the page and a run of
 legend-engine itself on each question (`docs/records/parity-program-2026-12-23/model-to-model/list-of-nothing/`):
-what changed is under "Amended". Its first part is built and waits for this sign-off: the totals and the joined
+what changed is under "Amended". Its first part is built (pull request #815): the totals and the joined
 texts (see "As built, 2027-01-01", which also changes two things this page said). The rows after a step are the
 second part.
 
@@ -231,7 +235,8 @@ the sheet as their test.
 
 ## For the user
 
-Sign-off of the rule and the way above, with three choices in it, each with the page's recommendation:
+Sign-off of the rule and the way above, with three choices in it, each with the page's recommendation. **Chosen,
+2027-01-02: the recommendation in each** (the user: "Yes to all three, merge 815 and start piece 2").
 
 1. **The four that legend-engine's SQL gets wrong** (`times`, `and`, `or`, a `joinStrings` with a prefix and a
    suffix), of nothing, in legend-engine's edition: Pure's answer (recommended, and as built), or no value as on
