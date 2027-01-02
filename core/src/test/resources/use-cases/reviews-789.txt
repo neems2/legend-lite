@@ -692,11 +692,16 @@ s::Order.all()->project([x|$x.id, x|$x.customer.address->subType(@s::Both).tags]
 @@q H_2 castLines t::RT
 s::Order.all()->filter(x|$x.id==1)->project([x|$x.id, x|$x.customer.address->cast(@s::Both).lines.n],['k','a'])
 @@a
-!! NotImplementedException: milestone column 'u_held_customer_address_stc_s__Both___lines' is not on the substitution row
+[1, Z1]
+[1, q]
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q H_2 castLinesAll t::RT
 s::Order.all()->project([x|$x.id, x|$x.customer.address->cast(@s::Both).lines.n],['k','a'])
 @@a
-!! NotImplementedException: milestone column 'u_held_customer_address_stc_s__Both___lines' is not on the substitution row
+!! DataError: Cast exception: <computed> cannot be cast to Both
+@@on h2
+!! DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places alone here
 @@q H_2 castTagsAll t::RT
 s::Order.all()->project([x|$x.id, x|$x.customer.address->cast(@s::Both).tags],['k','a'])
 @@a
@@ -9191,7 +9196,7 @@ t::T8.all()->project([x|$x.zip, x|$x.own],['zip','o'])
 @@q Cond castThenPast t::RT
 t::T9.all()->project([x|$x.zip, x|$x.own],['zip','o'])
 @@a
-!!! IsolationWall: extend/project columns [zip, o] reference names unresolvable even after isolation [col='o' ref='inner__leaf'] over [null, inner__data, inner__u_frame_of_0, inner__leaf_data, inner__leaf_u_frame_of_0]
+!! DataError: Cannot cast a collection of size 0 to multiplicity [1]
 @@seed Mapped
 O|1
 @@model Mapped

@@ -732,9 +732,10 @@ plain value of it and of what it holds, an item of a list that the item holds in
     `toOne_T_MANY__T_1_` with `processNoOp` ("Ignores the function and only processes the first parameter").
   - **Not asked yet:** what legend-engine's runner answers to the recorded questions (`use-cases/reviews-789`, models
     `Mapped` and `MappedHeld`), on a JSON source and on a JSON column.
-- **A value read through a cast after `toOne()` breaks inside** (`$src.inner->toOne()->cast(@s::SubMid).leaf.code`:
-  `IsolationWall`), where `main` refuses by name. Recorded (`use-cases/reviews-789`, `Cond/castThenPast`). Found by
-  the third look.
+- **A value read through a cast after `toOne()`** (`$src.inner->toOne()->cast(@s::SubMid).leaf.code`) broke inside
+  (`IsolationWall`; found by the third look). It answers since a way of reads through a cast is read whole
+  (2027-01-02): the recorded question raises as Pure does, its first record holding no such object
+  (`use-cases/reviews-789`, `Cond/castThenPast`).
 - **`toOne()` of an object a JSON column holds does not raise where there is none,** on `main` too: a value read
   through it is null (`customer.address->toOne().name`), and a `match` of only the object's own class gives its arm
   (the type-checker folds a `match` that one arm always takes, and the `toOne()` goes with it). Pure raises. Both
@@ -871,12 +872,36 @@ The step's own list is in the plan ("Step 5"). Found with its first piece:
 - **A source's keys, in a checked fetch of a record read as a subclass,** are written the record's own class's first
   and the subclass's after (`{"zip":"2","street":"High St"}`), where legend-engine writes them by name
   (`{"street":"High St","zip":"2"}`). The same object; a comparison of JSON does not see it.
-- **An object that a subclass holds, read in a mapping's line** (`$src->cast(@Sub).lead.name`, or a `match` arm's
-  `$s.lead.name`) fails, checked or not, as `property 'lead' of class 's::Sub' is not mapped in mapping …`: a JSON
-  record gives a subclass's values and not yet its objects. It is lite's gap and reads as a fault of the mapping: to
-  be read, or refused by name, with the piece that reads a subclass's objects and lists. Two of legend-engine's tests
-  (one is `simpleSerializeOfOneObjectWithSubTypeWithNestedAssosiationChecked`, which also reads the object through an
-  association).
+- **An object that a subclass holds, read in a mapping's line.** Of an object that a record or a JSON column holds
+  (`$src.owner->cast(@Sub).lead.name`, or a `match` arm's `$s.lead.name`) it answers (2027-01-02;
+  `use-cases/match-arms`); on `main` before, the cast form failed inside lite (`serialize leaf … unresolvable in the
+  envelope source`). Left, and legend-engine answers each:
+  - of the record itself (`$src->cast(@Sub).lead.name`, or a `match` arm's `$s.lead.name`), which fails, checked or
+    not, as `property 'lead' of class 's::Sub' is not mapped in mapping …`: a JSON record gives a subclass's values
+    and not yet its objects. It is lite's gap and reads as a fault of the mapping: to be read, or refused by name.
+    Two of legend-engine's tests (one is `simpleSerializeOfOneObjectWithSubTypeWithNestedAssosiationChecked`, which
+    also reads the object through an association);
+  - in a checked fetch, of a held object too: refused by name (`'lead' of a JSON record read as 's::Sub', a class
+    under its own, in a fetch's tree is not supported yet`);
+  - a list that a subclass holds (`->cast(@Sub).tags`, a `match` arm's `$s.tags`, `->cast(@Sub).parts.name`):
+    refused by name (`a value a fetched object holds, worked out of its list … and of a value of its own`).
+    `alloy::match::checkMatchReturnMultiplicity` rides on it.
+- **A `match` arm that gives nothing** (`d: Any[1]|[]`, the usual last arm) answers, of a row, of an object that a
+  record or a JSON column holds, and of a list's item (2027-01-02; `use-cases/match-arms`). It was taken for an arm
+  of objects: `[]` is typed the class under every other. Left:
+  - **a `match` written straight on a query's rows shows a row of nothing as a row of null**
+    (`Vehicle.all()->match([…, b: Bicycle[1]|if($b.gears > 100, |'many', |[])])`, and on a navigation:
+    `Owner.all().vehicle->match(…)`), where the same `match` in a `map` over the rows leaves the row out, as Pure
+    does, and where its `->size()` counts right. On `main`; found 2027-01-02 and marked wrong in the suite
+    (`T/chainMaybe`, `T/navMaybe`). The fix is that form's, which stamps each row's answer as exactly one value
+    whatever the arms give. Until it is fixed, an arm of nothing there stays refused, as on `main` (`class-result
+    mapper ignores its parameter`): opening it would bring more questions to the fault;
+  - a `match` whose every arm gives nothing answers nothing in a query's column, and in a mapping's line is refused
+    under a name that is not its own (`a graph child that is its owner's own object, kept where a condition
+    holds`). Legend-engine fails to compile its own plan for it;
+  - a checked fetch through a `match`, of a record none of whose object's values an arm reads: legend-engine's
+    answer is not JSON there (its own test runner fails reading it), so the two cannot be compared. Up to that
+    record the two texts are the same (`N/nothingChecked`, run 2027-01-02).
 - **A checked fetch of a record read as a class and as one under it** shows every value read, where legend-engine
   shows what was read as one of the two classes, the first by their names (register row
   `checked-source-of-nested-classes`: **waits for the user's word**).

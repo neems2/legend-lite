@@ -1,0 +1,642 @@
+A match's arm that gives nothing ([]), of a row, of an object a record holds, of a list's item and of a JSON column's object; and an object that a subclass holds, read through a cast or an arm. Legend-engine answers as lite does wherever both answer (asked 2027-01-02: the questions over JSON records; those over tables and a JSON column were not asked).
+@@model N
+###Pure
+Class n::Road { }
+Class n::Car extends n::Road { series: String[0..1]; name: String[1]; }
+Class n::Moto extends n::Road { series: String[0..1]; name: String[1]; }
+Class n::Bike extends n::Road { name: String[1]; }
+Class n::Vehicle { roadVehicle: n::Road[1]; }
+Class n::E { s: String[0..1]; }
+Class n::E1 { s: String[0..1]; }
+Class n::E2 { s: String[*]; }
+Class n::EF { s: String[0..1]; }
+function n::series(r: n::Road[1]): String[0..1] { $r->match([ {c: n::Car[1]| $c.series}, {m: n::Moto[1]| $m.series}, d: Any[1]|[] ]) }
+###Mapping
+Mapping n::M (
+*n::E: Pure { ~src n::Vehicle s: $src.roadVehicle->match([ {c: n::Car[1]| $c.series}, {m: n::Moto[1]| $m.series}, d: Any[1]|[] ]) }
+*n::E1: Pure { ~src n::Vehicle s: $src.roadVehicle->match([ {c: n::Car[1]| $c.name}, d: Any[1]|[] ]) }
+*n::E2: Pure { ~src n::Vehicle s: $src.roadVehicle->match([ {c: n::Car[1]| $c.name}, {m: n::Moto[1]| []}, d: Any[1]|'other' ]) }
+*n::EF: Pure { ~src n::Vehicle s: $src.roadVehicle->n::series() }
+)
+###Connection
+JsonModelConnection n::J { class: n::Vehicle; url: 'data:application/json,[{"roadVehicle":{"@type":"Moto","series":"MT-01","name":"m"}},{"roadVehicle":{"@type":"Moto","name":"m2"}},{"roadVehicle":{"@type":"Car","name":"c","series":"G30"}},{"roadVehicle":{"@type":"Bike","name":"b"}},{"roadVehicle":{}}]'; }
+###Runtime
+Runtime n::RT { mappings: [n::M]; connections: [ ModelStore: [ j: n::J ] ]; }
+@@q N nothingAfterTwo n::RT
+n::E.all()->graphFetch(#{n::E{s}}#)->serialize(#{n::E{s}}#)
+@@a
+[{"s":"G30"}]
+[{"s":"MT-01"}]
+[{"s":null}]
+[{"s":null}]
+[{"s":null}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q N nothingAfterOne n::RT
+n::E1.all()->graphFetch(#{n::E1{s}}#)->serialize(#{n::E1{s}}#)
+@@a
+[{"s":"c"}]
+[{"s":null}]
+[{"s":null}]
+[{"s":null}]
+[{"s":null}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q N nothingInTheMiddle n::RT
+n::E2.all()->graphFetch(#{n::E2{s}}#)->serialize(#{n::E2{s}}#)
+@@a
+[{"s":["c"]}]
+[{"s":["other"]}]
+[{"s":["other"]}]
+[{"s":[]}]
+[{"s":[]}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q N nothingByAFunction n::RT
+n::EF.all()->graphFetch(#{n::EF{s}}#)->serialize(#{n::EF{s}}#)
+@@a
+[{"s":"G30"}]
+[{"s":"MT-01"}]
+[{"s":null}]
+[{"s":null}]
+[{"s":null}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q N nothingChecked n::RT
+n::E.all()->graphFetchChecked(#{n::E{s}}#)->serialize(#{n::E{s}}#)
+@@a
+[{"defects":[],"source":{"defects":[],"source":{"number":1,"record":"{\"roadVehicle\":{\"@type\":\"Moto\",\"series\":\"MT-01\",\"name\":\"m\"}}"},"value":{"roadVehicle":{"series":"MT-01"}}},"value":{"s":"MT-01"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":2,"record":"{\"roadVehicle\":{\"@type\":\"Moto\",\"name\":\"m2\"}}"},"value":{"roadVehicle":{"series":null}}},"value":{"s":null}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":3,"record":"{\"roadVehicle\":{\"@type\":\"Car\",\"name\":\"c\",\"series\":\"G30\"}}"},"value":{"roadVehicle":{"series":"G30"}}},"value":{"s":"G30"}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":4,"record":"{\"roadVehicle\":{\"@type\":\"Bike\",\"name\":\"b\"}}"},"value":{"roadVehicle":{}}},"value":{"s":null}}]
+[{"defects":[],"source":{"defects":[],"source":{"number":5,"record":"{\"roadVehicle\":{}}"},"value":{"roadVehicle":{}}},"value":{"s":null}}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@model H
+###Pure
+Class h::Part { name: String[1]; maker: h::Maker[0..1]; }
+Class h::Maker { city: String[1]; }
+Class h::Road { id: Integer[1]; }
+Class h::Car extends h::Road { type: String[*]; lead: h::Part[0..1]; parts: h::Part[*]; }
+Class h::Moto extends h::Road { kind: String[0..1]; }
+Class h::Vehicle { roadVehicle: h::Road[1]; }
+Class h::D { n: String[0..1]; }
+Class h::D2 { n: String[0..1]; }
+Class h::F { n: String[0..1]; }
+Class h::F2 { n: String[0..1]; }
+Class h::L1 { t: String[*]; }
+Class h::L2 { t: String[*]; }
+Class h::L3 { n: String[*]; }
+###Mapping
+Mapping h::M (
+*h::D: Pure { ~src h::Vehicle n: $src.roadVehicle->cast(@h::Car).lead.name }
+*h::D2: Pure { ~src h::Vehicle n: $src.roadVehicle->cast(@h::Car).lead.maker.city }
+*h::F: Pure { ~src h::Vehicle n: $src.roadVehicle->match([ {c: h::Car[1]| $c.lead.name}, d: Any[1]|[] ]) }
+*h::F2: Pure { ~src h::Vehicle n: $src.roadVehicle->match([ {c: h::Car[1]| $c.lead.maker.city}, {m: h::Moto[1]| $m.kind}, d: Any[1]|[] ]) }
+*h::L1: Pure { ~src h::Vehicle t: $src.roadVehicle->cast(@h::Car).type }
+*h::L2: Pure { ~src h::Vehicle t: $src.roadVehicle->match([ {c: h::Car[1]| $c.type}, {m: h::Moto[1]| $m.kind}, d: Any[1]|[] ]) }
+*h::L3: Pure { ~src h::Vehicle n: $src.roadVehicle->cast(@h::Car).parts.name }
+)
+###Connection
+JsonModelConnection h::Cars { class: h::Vehicle; url: 'data:application/json,[{"roadVehicle":{"@type":"Car","id":2,"type":["Convertible","Coupe"],"lead":{"name":"L","maker":{"city":"Ulm"}},"parts":[{"name":"p1"},{"name":"p2"}]}},{"roadVehicle":{"@type":"Car","id":3}},{"roadVehicle":{"@type":"h::Car","id":5,"lead":{"name":"M"}}}]'; }
+JsonModelConnection h::All { class: h::Vehicle; url: 'data:application/json,[{"roadVehicle":{"@type":"Moto","id":1,"kind":"Standard"}},{"roadVehicle":{"@type":"Car","id":2,"type":["Convertible","Coupe"],"lead":{"name":"L","maker":{"city":"Ulm"}},"parts":[{"name":"p1"},{"name":"p2"}]}},{"roadVehicle":{"@type":"Car","id":3}},{"roadVehicle":{"id":4}}]'; }
+###Runtime
+Runtime h::RC { mappings: [h::M]; connections: [ ModelStore: [ j: h::Cars ] ]; }
+Runtime h::RA { mappings: [h::M]; connections: [ ModelStore: [ j: h::All ] ]; }
+@@q H objectThroughACast h::RC
+h::D.all()->graphFetch(#{h::D{n}}#)->serialize(#{h::D{n}}#)
+@@a
+[{"n":"L"}]
+[{"n":"M"}]
+[{"n":null}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q H objectThroughACastChecked h::RC
+h::D.all()->graphFetchChecked(#{h::D{n}}#)->serialize(#{h::D{n}}#)
+@@a
+!! NotImplementedException: 'lead' of a JSON record read as 'h::Car', a class under its own, in a fetch's tree is not supported yet
+@@q H twoObjectsThroughACast h::RC
+h::D2.all()->graphFetch(#{h::D2{n}}#)->serialize(#{h::D2{n}}#)
+@@a
+[{"n":"Ulm"}]
+[{"n":null}]
+[{"n":null}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q H objectThroughACastOfAnother h::RA
+h::D.all()->graphFetch(#{h::D{n}}#)->serialize(#{h::D{n}}#)
+@@a
+!! DataError: Cast exception: <computed> cannot be cast to Car
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q H objectThroughAnArm h::RA
+h::F.all()->graphFetch(#{h::F{n}}#)->serialize(#{h::F{n}}#)
+@@a
+[{"n":"L"}]
+[{"n":null}]
+[{"n":null}]
+[{"n":null}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q H objectThroughAnArmChecked h::RA
+h::F.all()->graphFetchChecked(#{h::F{n}}#)->serialize(#{h::F{n}}#)
+@@a
+!! NotImplementedException: 'lead' of a JSON record read as 'h::Car', a class under its own, in a fetch's tree is not supported yet
+@@q H twoObjectsThroughAnArm h::RA
+h::F2.all()->graphFetch(#{h::F2{n}}#)->serialize(#{h::F2{n}}#)
+@@a
+[{"n":"Standard"}]
+[{"n":"Ulm"}]
+[{"n":null}]
+[{"n":null}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q H listThroughACast h::RC
+h::L1.all()->graphFetch(#{h::L1{t}}#)->serialize(#{h::L1{t}}#)
+@@a
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'stc_h__Car___type' and of a value of its own, is not supported yet
+@@q H listThroughAnArm h::RA
+h::L2.all()->graphFetch(#{h::L2{t}}#)->serialize(#{h::L2{t}}#)
+@@a
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'stc_h__Car___type' and of a value of its own, is not supported yet
+@@q H listOfObjectsThroughACast h::RC
+h::L3.all()->graphFetch(#{h::L3{n}}#)->serialize(#{h::L3{n}}#)
+@@a
+!! NotImplementedException: a value a fetched object holds, worked out of its list 'stc_h__Car___parts' and of a value of its own, is not supported yet
+@@model R
+###Pure
+Class r::Part { name: String[1]; }
+Class r::Road { id: Integer[1]; }
+Class r::Car extends r::Road { series: String[0..1]; lead: r::Part[0..1]; }
+Class r::Moto extends r::Road { series: String[0..1]; }
+Class r::T1 { s: String[0..1]; }
+Class r::T2 { s: String[0..1]; }
+Class r::T3 { s: String[0..1]; }
+Class r::T4 { s: String[0..1]; }
+###Mapping
+Mapping r::M (
+*r::T1: Pure { ~src r::Road s: $src->match([ {c: r::Car[1]| $c.series}, d: Any[1]|[] ]) }
+*r::T2: Pure { ~src r::Road s: $src->cast(@r::Car).lead.name }
+*r::T3: Pure { ~src r::Road s: $src->match([ {c: r::Car[1]| $c.lead.name}, d: Any[1]|[] ]) }
+*r::T4: Pure { ~src r::Road s: $src->match([ {c: r::Car[1]| []}, d: Any[1]|[] ]) }
+)
+###Connection
+JsonModelConnection r::J { class: r::Road; url: 'data:application/json,[{"@type":"Car","id":1,"series":"G30","lead":{"name":"L"}},{"@type":"Moto","id":2,"series":"MT"},{"id":3}]'; }
+###Runtime
+Runtime r::RT { mappings: [r::M]; connections: [ ModelStore: [ j: r::J ] ]; }
+@@q R rootNothing r::RT
+r::T1.all()->graphFetch(#{r::T1{s}}#)->serialize(#{r::T1{s}}#)
+@@a
+[{"s":"G30"}]
+[{"s":null}]
+[{"s":null}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q R rootCastObject r::RT
+r::T2.all()->graphFetch(#{r::T2{s}}#)->serialize(#{r::T2{s}}#)
+@@a
+!! MappingResolutionException: property 'lead' of class 'r::Car' is not mapped in mapping 'r::M'
+@@q R rootArmObject r::RT
+r::T3.all()->graphFetch(#{r::T3{s}}#)->serialize(#{r::T3{s}}#)
+@@a
+!! MappingResolutionException: property 'lead' of class 'r::Car' is not mapped in mapping 'r::M'
+@@q R rootAllNothing r::RT
+r::T4.all()->graphFetch(#{r::T4{s}}#)->serialize(#{r::T4{s}}#)
+@@a
+!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+@@model C
+###Pure
+Class c::Part { name: String[1]; }
+Class c::Road { id: Integer[1]; }
+Class c::Car extends c::Road { series: String[0..1]; lead: c::Part[0..1]; }
+Class c::Moto extends c::Road { series: String[0..1]; }
+Class c::Vehicle { roadVehicle: c::Road[1]; }
+Class c::Mid { rv: c::Road[1]; }
+Class c::T1 { s: String[0..1]; }
+Class c::T2 { s: String[0..1]; }
+Class c::T5 { s: String[0..1]; }
+###Mapping
+Mapping c::M1 ( *c::Mid: Pure { ~src c::Vehicle rv: $src.roadVehicle } )
+Mapping c::M2 (
+*c::T1: Pure { ~src c::Mid s: $src.rv->match([ {c: c::Car[1]| $c.series}, d: Any[1]|[] ]) }
+*c::T2: Pure { ~src c::Mid s: $src.rv->cast(@c::Car).lead.name }
+)
+Mapping c::M0 ( *c::T5: Pure { ~src c::Vehicle s: $src.roadVehicle->match([ {c: c::Car[1]| []}, d: Any[1]|[] ]) } )
+###Connection
+JsonModelConnection c::J { class: c::Vehicle; url: 'data:application/json,[{"roadVehicle":{"@type":"Car","id":1,"series":"G30","lead":{"name":"L"}}},{"roadVehicle":{"@type":"Car","id":2}}]'; }
+ModelChainConnection c::Chain { mappings: [c::M1]; }
+###Runtime
+Runtime c::RT { mappings: [c::M2]; connections: [ ModelStore: [ j: c::J, ch: c::Chain ] ]; }
+Runtime c::R0 { mappings: [c::M0]; connections: [ ModelStore: [ j: c::J ] ]; }
+@@q C chainNothing c::RT
+c::T1.all()->graphFetch(#{c::T1{s}}#)->serialize(#{c::T1{s}}#)
+@@a
+[{"s":"G30"}]
+[{"s":null}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q C chainCastObject c::RT
+c::T2.all()->graphFetch(#{c::T2{s}}#)->serialize(#{c::T2{s}}#)
+@@a
+[{"s":"L"}]
+[{"s":null}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q C heldAllNothing c::R0
+c::T5.all()->graphFetch(#{c::T5{s}}#)->serialize(#{c::T5{s}}#)
+@@a
+!! NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not supported yet
+@@seed W
+O|1|{"roadVehicle":{"@type":"Moto","id":1,"series":"MT-01"}}
+O|2|{"roadVehicle":{"@type":"Car","id":2,"series":"G30","lead":{"name":"L","maker":{"city":"Ulm"}}}}
+O|3|{"roadVehicle":{"@type":"Car","id":3}}
+O|4|{"roadVehicle":{"id":4}}
+@@model W
+###Pure
+Class w::Order { id: Integer[1]; doc: w::Vehicle[1]; }
+Class w::Vehicle { roadVehicle: w::Road[1]; }
+Class w::Road { id: Integer[1]; }
+Class w::Car extends w::Road { series: String[0..1]; lead: w::Part[0..1]; }
+Class w::Moto extends w::Road { series: String[0..1]; }
+Class w::Part { name: String[1]; maker: w::Maker[0..1]; }
+Class w::Maker { city: String[1]; }
+###ExternalFormat
+Binding w::Json { contentType: 'application/json'; modelIncludes: [ w ]; }
+###Relational
+Database w::DB ( Table O (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping w::M ( *w::Order: Relational { ~mainTable [w::DB]O id: [w::DB]O.ID, doc: Binding w::Json : [w::DB]O.DOC } )
+###Connection
+RelationalDatabaseConnection w::Conn { store: w::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime w::RT { mappings: [ w::M ]; connections: [ w::DB: [ c: w::Conn ] ]; }
+@@q W columnNothing w::RT
+w::Order.all()->project([x|$x.id, x|$x.doc.roadVehicle->match([ {c: w::Car[1]| $c.series}, {m: w::Moto[1]| $m.series}, d: Any[1]|[] ])],['k','s'])
+@@a
+[1, MT-01]
+[2, G30]
+[3, null]
+[4, null]
+@@q W columnCastObject w::RT
+w::Order.all()->filter(x|$x.doc.roadVehicle->instanceOf(w::Car))->project([x|$x.id, x|$x.doc.roadVehicle->cast(@w::Car).lead.name, x|$x.doc.roadVehicle->cast(@w::Car).lead.maker.city],['k','n','c'])
+@@a
+[2, L, Ulm]
+[3, null, null]
+@@q W columnCastObjectOfAnother w::RT
+w::Order.all()->project([x|$x.id, x|$x.doc.roadVehicle->cast(@w::Car).lead.name],['k','n'])
+@@a
+!! DataError: Cast exception: <computed> cannot be cast to Car
+@@q W columnSubTypeObject w::RT
+w::Order.all()->project([x|$x.id, x|$x.doc.roadVehicle->subType(@w::Car).lead.name, x|$x.doc.roadVehicle->subType(@w::Car).lead.maker.city],['k','n','c'])
+@@a
+[1, null, null]
+[2, L, Ulm]
+[3, null, null]
+[4, null, null]
+@@q W columnArmObject w::RT
+w::Order.all()->project([x|$x.id, x|$x.doc.roadVehicle->match([ {c: w::Car[1]| $c.lead.maker.city}, {m: w::Moto[1]| $m.series}, d: Any[1]|[] ])],['k','s'])
+@@a
+[1, MT-01]
+[2, Ulm]
+[3, null]
+[4, null]
+@@q W columnArmInFilter w::RT
+w::Order.all()->filter(x|$x.doc.roadVehicle->match([ {c: w::Car[1]| $c.lead.name}, d: Any[1]|[] ]) == 'L')->project([x|$x.id],['k'])
+@@a
+[2]
+@@seed T
+CAR|1|Sedan|V8
+CAR|3|Hatch|electric
+BIKE|2|Roadster|21
+OWNER|ann|1
+OWNER|bob|2
+@@model T
+###Pure
+Class rt::Vehicle { id: Integer[1]; name: String[1]; }
+Class rt::Car extends rt::Vehicle { engineType: String[1]; }
+Class rt::Bicycle extends rt::Vehicle { gears: Integer[1]; }
+Class rt::Owner { name: String[1]; vehicle: rt::Vehicle[0..1]; }
+###Relational
+Database rt::DB (
+  Table CAR (ID INTEGER PRIMARY KEY, NAME VARCHAR(64), ENGINE VARCHAR(20))
+  Table BIKE (ID INTEGER PRIMARY KEY, NAME VARCHAR(64), GEARS INTEGER)
+  Table OWNER (NAME VARCHAR(20) PRIMARY KEY, VID INTEGER)
+  Join OC (OWNER.VID = CAR.ID)
+  Join OB (OWNER.VID = BIKE.ID)
+)
+###Mapping
+Mapping rt::M (
+  *rt::Vehicle : Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  rt::Car[car] : Relational { ~mainTable [rt::DB] CAR id: CAR.ID, name: CAR.NAME, engineType: CAR.ENGINE }
+  rt::Bicycle[bike] : Relational { ~mainTable [rt::DB] BIKE id: BIKE.ID, name: BIKE.NAME, gears: BIKE.GEARS }
+  *rt::Owner : Relational { ~mainTable [rt::DB] OWNER name: OWNER.NAME, vehicle[car]: [rt::DB]@OC, vehicle[bike]: [rt::DB]@OB }
+)
+###Connection
+RelationalDatabaseConnection rt::Conn { store: rt::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime rt::RT { mappings: [ rt::M ]; connections: [ rt::DB: [ c: rt::Conn ] ]; }
+@@q T rowNothing rt::RT
+rt::Vehicle.all()->project([v|$v.id, v|$v->match([c:rt::Car[1]|$c.engineType, d:Any[1]|[]])],['k','e'])->sort('k')
+@@a
+[1, V8]
+[2, null]
+[3, electric]
+@@q T rowNothingFirst rt::RT
+rt::Vehicle.all()->project([v|$v.id, v|$v->match([c:rt::Car[1]|[], b:rt::Bicycle[1]|'bike'])],['k','e'])->sort('k')
+@@a
+[1, null]
+[2, bike]
+[3, null]
+@@q T rowValues rt::RT
+rt::Vehicle.all()->project([v|$v.id, v|$v->match([c:rt::Car[1]|$c.engineType, b:rt::Bicycle[1]|'bike'])],['k','e'])->sort('k')
+@@a
+[1, V8]
+[2, bike]
+[3, electric]
+@@q T chainNothing rt::RT
+rt::Vehicle.all()->match([c:rt::Car[1]|$c.engineType, d:Any[1]|[]])
+@@a
+!! NotImplementedException: class-result mapper ignores its parameter — the splice would collapse per-element semantics to one evaluation
+@@q T chainValues rt::RT
+rt::Vehicle.all()->match([c:rt::Car[1]|$c.engineType, b:rt::Bicycle[1]|'bike'])
+@@a
+[V8]
+[bike]
+[electric]
+@@q T chainRowsAndNothing rt::RT
+rt::Vehicle.all()->match([c:rt::Car[1]|$c, d:Any[1]|[]]).name
+@@a
+!! NotImplementedException: class-result mapper ignores its parameter — the splice would collapse per-element semantics to one evaluation
+@@q T heldNothing rt::RT
+rt::Owner.all()->project([o|$o.name, o|$o.vehicle->match([c:rt::Car[1]|$c.engineType, d:Any[1]|[]])],['n','e'])->sort('n')
+@@a
+!! NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabulary)
+@@q T navNothing rt::RT
+rt::Owner.all().vehicle->match([c:rt::Car[1]|$c.engineType, d:Any[1]|[]])
+@@a
+!! NotImplementedException: class-result mapper ignores its parameter — the splice would collapse per-element semantics to one evaluation
+@@q T filterNothing rt::RT
+rt::Vehicle.all()->filter(v|$v->match([c:rt::Car[1]|$c.engineType, d:Any[1]|[]]) == 'V8')->project([v|$v.id],['k'])
+@@a
+[1]
+@@q T mapNothing rt::RT
+rt::Vehicle.all()->map(v|$v->match([c:rt::Car[1]|$c.engineType, d:Any[1]|[]]))
+@@a
+[V8]
+[electric]
+@@q T mapNothingSize rt::RT
+rt::Vehicle.all()->map(v|$v->match([c:rt::Car[1]|$c.engineType, d:Any[1]|[]]))->size()
+@@a
+[2]
+@@q T mapMaybe rt::RT
+rt::Vehicle.all()->map(v|$v->match([c:rt::Car[1]|$c.engineType, b:rt::Bicycle[1]|if($b.gears > 100, |'many', |[])]))
+@@a
+[V8]
+[electric]
+@@q T chainMaybe rt::RT
+rt::Vehicle.all()->match([c:rt::Car[1]|$c.engineType, b:rt::Bicycle[1]|if($b.gears > 100, |'many', |[])])
+@@a
+[V8]
+[electric]
+[null]
+@@wrong a row of nothing is shown as a row of null; in a map over the rows it is left out, as in Pure (FOLLOW-UPS.md)
+@@q T chainMaybeSize rt::RT
+rt::Vehicle.all()->match([c:rt::Car[1]|$c.engineType, b:rt::Bicycle[1]|if($b.gears > 100, |'many', |[])])->size()
+@@a
+[2]
+@@q T navMaybe rt::RT
+rt::Owner.all().vehicle->match([c:rt::Car[1]|$c.engineType, b:rt::Bicycle[1]|if($b.gears > 100, |'many', |[])])
+@@a
+[V8]
+[null]
+@@wrong a row of nothing is shown as a row of null; in a map over the rows it is left out, as in Pure (FOLLOW-UPS.md)
+@@model I
+###Pure
+Class i::Part { name: String[1]; }
+Class i::Bolt extends i::Part { size: String[0..1]; }
+Class i::Box { id: Integer[1]; parts: i::Part[*]; }
+Class i::T1 { id: Integer[1]; s: String[0..1]; }
+Class i::T2 { id: Integer[1]; s: String[*]; }
+###Mapping
+Mapping i::M (
+*i::T1: Pure { ~src i::Box id: $src.id, s: $src.parts->map(p|$p->match([b: i::Bolt[1]|$b.name, d: Any[1]|'-']))->joinStrings(',') }
+*i::T2: Pure { ~src i::Box id: $src.id, s: $src.parts->map(p|$p->match([b: i::Bolt[1]|$b.size, d: Any[1]|[]])) }
+)
+###Connection
+JsonModelConnection i::J { class: i::Box; url: 'data:application/json,[{"id":1,"parts":[{"@type":"Bolt","name":"a","size":"M4"},{"name":"b"},{"@type":"Bolt","name":"c"}]},{"id":2,"parts":[]}]'; }
+###Runtime
+Runtime i::RT { mappings: [i::M]; connections: [ ModelStore: [ j: i::J ] ]; }
+@@q I itemValues i::RT
+i::T1.all()->graphFetch(#{i::T1{id,s}}#)->serialize(#{i::T1{id,s}}#)
+@@a
+[{"id":1,"s":"a,-,c"}]
+[{"id":2,"s":""}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q I itemNothing i::RT
+i::T2.all()->graphFetch(#{i::T2{id,s}}#)->serialize(#{i::T2{id,s}}#)
+@@a
+[{"id":1,"s":["M4"]}]
+[{"id":2,"s":[]}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@seed TA
+CAR|1|Sedan|V8
+CAR|3|Hatch|electric
+BIKE|2|Roadster|21
+@@model TA
+###Pure
+Class rt::Vehicle { id: Integer[1]; name: String[1]; }
+Class rt::Car extends rt::Vehicle { engineType: String[1]; }
+Class rt::Bicycle extends rt::Vehicle { gears: Integer[1]; }
+###Relational
+Database rt::DB (
+  Table CAR (ID INTEGER PRIMARY KEY, NAME VARCHAR(64), ENGINE VARCHAR(20))
+  Table BIKE (ID INTEGER PRIMARY KEY, NAME VARCHAR(64), GEARS INTEGER)
+)
+###Mapping
+Mapping rt::M (
+  *rt::Vehicle : Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  rt::Car[car] : Relational { ~mainTable [rt::DB] CAR id: CAR.ID, name: CAR.NAME, engineType: CAR.ENGINE }
+  rt::Bicycle[bike] : Relational { ~mainTable [rt::DB] BIKE id: BIKE.ID, name: BIKE.NAME, gears: BIKE.GEARS }
+)
+###Connection
+RelationalDatabaseConnection rt::Conn { store: rt::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime rt::RT { mappings: [ rt::M ]; connections: [ rt::DB: [ c: rt::Conn ] ]; }
+@@q TA rowAllNothing rt::RT
+rt::Vehicle.all()->project([v|$v.id, v|$v->match([c:rt::Car[1]|[], d:Any[1]|[]])],['k','e'])->sort('k')
+@@a
+[1, null]
+[2, null]
+[3, null]
+@@q TA mapAllNothing rt::RT
+rt::Vehicle.all()->map(v|$v->match([c:rt::Car[1]|[], d:Any[1]|[]]))
+@@a
+!! NotImplementedException: class-result mapper ignores its parameter — the splice would collapse per-element semantics to one evaluation
+@@q TA chainAllNothing rt::RT
+rt::Vehicle.all()->match([c:rt::Car[1]|[], d:Any[1]|[]])
+@@a
+!! NotImplementedException: class-result mapper ignores its parameter — the splice would collapse per-element semantics to one evaluation
+@@q TA filterAllNothing rt::RT
+rt::Vehicle.all()->filter(v|$v->match([c:rt::Car[1]|[], d:Any[1]|[]])->isEmpty())->project([v|$v.id],['k'])->sort('k')
+@@a
+[1]
+[2]
+[3]
+@@seed WA
+O|1|{"roadVehicle":{"@type":"Moto","id":1,"series":"MT-01"}}
+O|2|{"roadVehicle":{"@type":"Car","id":2,"series":"G30"}}
+@@model WA
+###Pure
+Class w::Order { id: Integer[1]; doc: w::Vehicle[1]; }
+Class w::Vehicle { roadVehicle: w::Road[1]; }
+Class w::Road { id: Integer[1]; }
+Class w::Car extends w::Road { series: String[0..1]; }
+Class w::Moto extends w::Road { series: String[0..1]; }
+###ExternalFormat
+Binding w::Json { contentType: 'application/json'; modelIncludes: [ w ]; }
+###Relational
+Database w::DB ( Table O (ID INTEGER PRIMARY KEY, DOC SEMISTRUCTURED) )
+###Mapping
+Mapping w::M ( *w::Order: Relational { ~mainTable [w::DB]O id: [w::DB]O.ID, doc: Binding w::Json : [w::DB]O.DOC } )
+###Connection
+RelationalDatabaseConnection w::Conn { store: w::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+###Runtime
+Runtime w::RT { mappings: [ w::M ]; connections: [ w::DB: [ c: w::Conn ] ]; }
+@@q WA columnAllNothing w::RT
+w::Order.all()->project([x|$x.id, x|$x.doc.roadVehicle->match([ {c: w::Car[1]| []}, d: Any[1]|[] ])],['k','s'])
+@@a
+[1, null]
+[2, null]
+@@q WA columnAllNothingEmpty w::RT
+w::Order.all()->project([x|$x.id, x|$x.doc.roadVehicle->match([ {c: w::Car[1]| []}, d: Any[1]|[] ])->isEmpty()],['k','s'])
+@@a
+[1, true]
+[2, true]
+@@model B
+###Pure
+Class b::Part { name: String[1]; maker: b::Maker[0..1]; }
+Class b::Maker { city: String[1]; }
+Class b::Road { id: Integer[1]; base: b::Part[0..1]; }
+Class b::Car extends b::Road { lead: b::Part[0..1]; }
+Class b::Vehicle { roadVehicle: b::Road[1]; }
+Class b::D { n: String[0..1]; }
+Class b::D2 { n: String[0..1]; }
+Class b::D3 { n: String[0..1]; }
+###Mapping
+Mapping b::M (
+*b::D: Pure { ~src b::Vehicle n: $src.roadVehicle->cast(@b::Car).base.name }
+*b::D2: Pure { ~src b::Vehicle n: $src.roadVehicle->cast(@b::Car).base.maker.city }
+*b::D3: Pure { ~src b::Vehicle n: $src.roadVehicle->cast(@b::Road).base.name }
+)
+###Connection
+JsonModelConnection b::Cars { class: b::Vehicle; url: 'data:application/json,[{"roadVehicle":{"@type":"Car","id":2,"base":{"name":"B","maker":{"city":"Ulm"}},"lead":{"name":"L"}}},{"roadVehicle":{"@type":"Car","id":3}}]'; }
+###Runtime
+Runtime b::RC { mappings: [b::M]; connections: [ ModelStore: [ j: b::Cars ] ]; }
+@@q B ownObjectThroughACast b::RC
+b::D.all()->graphFetch(#{b::D{n}}#)->serialize(#{b::D{n}}#)
+@@a
+[{"n":"B"}]
+[{"n":null}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q B ownTwoObjectsThroughACast b::RC
+b::D2.all()->graphFetch(#{b::D2{n}}#)->serialize(#{b::D2{n}}#)
+@@a
+[{"n":"Ulm"}]
+[{"n":null}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@q B ownObjectThroughACastToItsOwnClass b::RC
+b::D3.all()->graphFetch(#{b::D3{n}}#)->serialize(#{b::D3{n}}#)
+@@a
+[{"n":"B"}]
+[{"n":null}]
+@@on h2
+!! NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+@@on sqlite
+!! NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+@@seed TM
+CAR|1|Sedan|V8
+CAR|3|Hatch|electric
+BIKE|2|Roadster|21
+@@model TM
+###Pure
+Class rt::Vehicle { id: Integer[1]; name: String[1]; }
+Class rt::Car extends rt::Vehicle { engineType: String[1]; }
+Class rt::Bicycle extends rt::Vehicle { gears: Integer[1]; }
+Class rt::Out { id: Integer[1]; e: String[0..1]; }
+Class rt::Out2 { id: Integer[1]; e: String[0..1]; }
+###Relational
+Database rt::DB (
+  Table CAR (ID INTEGER PRIMARY KEY, NAME VARCHAR(64), ENGINE VARCHAR(20))
+  Table BIKE (ID INTEGER PRIMARY KEY, NAME VARCHAR(64), GEARS INTEGER)
+)
+###Mapping
+Mapping rt::M (
+  *rt::Vehicle : Operation { meta::pure::router::operations::inheritance_OperationSetImplementation_1__SetImplementation_MANY_() }
+  rt::Car[car] : Relational { ~mainTable [rt::DB] CAR id: CAR.ID, name: CAR.NAME, engineType: CAR.ENGINE }
+  rt::Bicycle[bike] : Relational { ~mainTable [rt::DB] BIKE id: BIKE.ID, name: BIKE.NAME, gears: BIKE.GEARS }
+)
+Mapping rt::P (
+  *rt::Out: Pure { ~src rt::Vehicle id: $src.id, e: $src->match([c:rt::Car[1]|$c.engineType, d:Any[1]|[]]) }
+  *rt::Out2: Pure { ~src rt::Vehicle id: $src.id, e: $src->match([c:rt::Car[1]|$c.engineType, b:rt::Bicycle[1]|'bike']) }
+)
+###Connection
+RelationalDatabaseConnection rt::Conn { store: rt::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+ModelChainConnection rt::Chain { mappings: [rt::M]; }
+###Runtime
+Runtime rt::RT { mappings: [ rt::P ]; connections: [ rt::DB: [ c: rt::Conn ], ModelStore: [ ch: rt::Chain ] ]; }
+@@q TM lineNothing rt::RT
+rt::Out.all()->graphFetch(#{rt::Out{id,e}}#)->serialize(#{rt::Out{id,e}}#)
+@@a
+[{"id":1,"e":"V8"}]
+[{"id":2,"e":null}]
+[{"id":3,"e":"electric"}]
+@@q TM lineValues rt::RT
+rt::Out2.all()->graphFetch(#{rt::Out2{id,e}}#)->serialize(#{rt::Out2{id,e}}#)
+@@a
+[{"id":1,"e":"V8"}]
+[{"id":2,"e":"bike"}]
+[{"id":3,"e":"electric"}]
+@@q TM lineNothingProject rt::RT
+rt::Out.all()->project([x|$x.id, x|$x.e],['k','e'])->sort('k')
+@@a
+[1, V8]
+[2, null]
+[3, electric]

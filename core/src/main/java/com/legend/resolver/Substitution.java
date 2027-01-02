@@ -2329,8 +2329,7 @@ final class Substitution {
         List<TypedSpec> bodies = new ArrayList<>();
         TypedSpec elseArm = null;
         for (var arm : mr.arms()) {
-            if (Type.asClassType(arm.body().info().type()) instanceof Type.ClassType
-                    || Type.isRelation(arm.body().info().type())) {
+            if (arm.givesObjects() || Type.isRelation(arm.body().info().type())) {
                 throw new NotImplementedException("match arm '" + arm.typeFqn()
                         + "' over a mapped row returns rows — only VALUE arms"
                         + " lower today (a union of per-kind extents is a"

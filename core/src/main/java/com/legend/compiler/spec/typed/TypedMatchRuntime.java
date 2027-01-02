@@ -3,6 +3,8 @@
 package com.legend.compiler.spec.typed;
 
 import com.legend.compiler.element.type.ExprType;
+import com.legend.compiler.element.type.PlatformTypes;
+import com.legend.compiler.element.type.Type;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +32,13 @@ public record TypedMatchRuntime(
     /** One branch: the declared type FQN it accepts at runtime, the
      * parameter it binds, and its typed body. */
     public record Arm(String typeFqn, String param, TypedSpec body) {
+
+        /** Whether the arm answers objects. An arm of nothing ({@code []}) is typed the class under every other,
+         *  and answers none. */
+        public boolean givesObjects() {
+            return Type.asClassType(body.info().type()) instanceof Type.ClassType of
+                    && !PlatformTypes.NIL.equals(of.fqn());
+        }
     }
 
     public TypedMatchRuntime {

@@ -1598,8 +1598,9 @@ reviews-789: H_2/capT on h2	refused	DialectCapability: a list's places over a li
 reviews-789: H_2/noCapT on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-789: H_2/linesBill on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-789: H_2/tags on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-789: H_2/castLines	refused	NotImplementedException: milestone column 'u_held_customer_address_stc_s__Both___lines' is not on the substitu
-reviews-789: H_2/castLinesAll	refused	NotImplementedException: milestone column 'u_held_customer_address_stc_s__Both___lines' is not on the substitu
+reviews-789: H_2/castLines on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-789: H_2/castLinesAll	fails inside	DataError: Cast exception: <computed> cannot be cast to Both
+reviews-789: H_2/castLinesAll on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-789: H_2/castTagsAll	fails inside	DataError: Cast exception: <computed> cannot be cast to Both
 reviews-789: H_2/castTagsAll on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-789: H_2/castSizeAll	refused	NotImplementedException: milestone column 'u_held_customer_address_stc_s__Both___lines' is not on the substitu
@@ -2191,7 +2192,7 @@ reviews-789: Cond/condElseRead	refused	NotImplementedException: object-space exp
 reviews-789: Cond/orRead	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-789: Cond/functionOfItsValue	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
 reviews-789: Cond/emptyOfItsValue	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
-reviews-789: Cond/castThenPast	breaks	IsolationWall: extend/project columns [zip, o] reference names unresolvable even after isolation [col='o' ref=
+reviews-789: Cond/castThenPast	fails inside	DataError: Cannot cast a collection of size 0 to multiplicity [1]
 reviews-789: Mapped/heldName	wrong	not what legend-pure answers: toOne() raises where there is no object
 reviews-789: Mapped/pastHeldName	wrong	not what legend-pure answers: toOne() raises where there is no object
 reviews-789: Mapped/heldAtTheEndName	wrong	not what legend-pure answers: toOne() raises where there is no object
@@ -3487,3 +3488,58 @@ type-names: X/missingValueChecked	wrong	a record that lacks a value its class re
 type-names: X/missingValueChecked on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
 type-names: X/missingValueChecked on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
 type-names: D/ofADecimalWorkedOut on sqlite	refused	DialectCapability: a Decimal's arithmetic (TIMES) reached SQLite, which holds no exact decimal (a decimal is a
+match-arms: N/nothingAfterTwo on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+match-arms: N/nothingAfterTwo on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+match-arms: N/nothingAfterOne on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+match-arms: N/nothingAfterOne on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+match-arms: N/nothingInTheMiddle on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+match-arms: N/nothingInTheMiddle on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+match-arms: N/nothingByAFunction on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+match-arms: N/nothingByAFunction on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+match-arms: N/nothingChecked on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+match-arms: N/nothingChecked on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+match-arms: H/objectThroughACast on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+match-arms: H/objectThroughACast on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+match-arms: H/objectThroughACastChecked	refused	NotImplementedException: 'lead' of a JSON record read as 'h::Car', a class under its own, in a fetch's tree is
+match-arms: H/twoObjectsThroughACast on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+match-arms: H/twoObjectsThroughACast on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+match-arms: H/objectThroughACastOfAnother	fails inside	DataError: Cast exception: <computed> cannot be cast to Car
+match-arms: H/objectThroughACastOfAnother on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+match-arms: H/objectThroughACastOfAnother on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+match-arms: H/objectThroughAnArm on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+match-arms: H/objectThroughAnArm on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+match-arms: H/objectThroughAnArmChecked	refused	NotImplementedException: 'lead' of a JSON record read as 'h::Car', a class under its own, in a fetch's tree is
+match-arms: H/twoObjectsThroughAnArm on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+match-arms: H/twoObjectsThroughAnArm on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+match-arms: H/listThroughACast	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'stc_h__Car___type' and of a v
+match-arms: H/listThroughAnArm	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'stc_h__Car___type' and of a v
+match-arms: H/listOfObjectsThroughACast	refused	NotImplementedException: a value a fetched object holds, worked out of its list 'stc_h__Car___parts' and of a 
+match-arms: R/rootNothing on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+match-arms: R/rootNothing on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+match-arms: R/rootCastObject	refused	MappingResolutionException: property 'lead' of class 'r::Car' is not mapped in mapping 'r::M'
+match-arms: R/rootArmObject	refused	MappingResolutionException: property 'lead' of class 'r::Car' is not mapped in mapping 'r::M'
+match-arms: R/rootAllNothing	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
+match-arms: C/chainNothing on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+match-arms: C/chainNothing on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+match-arms: C/chainCastObject on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+match-arms: C/chainCastObject on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+match-arms: C/heldAllNothing	refused	NotImplementedException: a graph child that is its owner's own object, kept where a condition holds, is not su
+match-arms: W/columnCastObjectOfAnother	fails inside	DataError: Cast exception: <computed> cannot be cast to Car
+match-arms: T/chainNothing	refused	NotImplementedException: class-result mapper ignores its parameter — the splice would collapse per-element sem
+match-arms: T/chainRowsAndNothing	refused	NotImplementedException: class-result mapper ignores its parameter — the splice would collapse per-element sem
+match-arms: T/heldNothing	refused	NotImplementedException: object-space expression node TypedMatchRuntime is not substitutable yet (H2 vocabular
+match-arms: T/navNothing	refused	NotImplementedException: class-result mapper ignores its parameter — the splice would collapse per-element sem
+match-arms: T/chainMaybe	wrong	a row of nothing is shown as a row of null; in a map over the rows it is left out, as in Pure (FOLLOW-UPS.md)
+match-arms: T/navMaybe	wrong	a row of nothing is shown as a row of null; in a map over the rows it is left out, as in Pure (FOLLOW-UPS.md)
+match-arms: I/itemValues on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+match-arms: I/itemValues on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+match-arms: I/itemNothing on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+match-arms: I/itemNothing on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+match-arms: TA/mapAllNothing	refused	NotImplementedException: class-result mapper ignores its parameter — the splice would collapse per-element sem
+match-arms: TA/chainAllNothing	refused	NotImplementedException: class-result mapper ignores its parameter — the splice would collapse per-element sem
+match-arms: B/ownObjectThroughACast on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+match-arms: B/ownObjectThroughACast on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+match-arms: B/ownTwoObjectsThroughACast on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+match-arms: B/ownTwoObjectsThroughACast on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+match-arms: B/ownObjectThroughACastToItsOwnClass on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+match-arms: B/ownObjectThroughACastToItsOwnClass on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
