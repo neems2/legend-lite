@@ -175,3 +175,5 @@ On `main` or in the seven steps. None stops one of the 55.
   request, where a query names a thing as the database does. Until then the file is read with DuckDB while the server is stopped.
 - 2 January (the entitlements design). A check asks the record once for each thing a statement names (about 2 ms each). All of a
   statement's things could be asked in one question.
+- 2 January, piece 4: `EXECUTE` on a product's function is tested on DuckDB itself, not yet through the server; the week's test (the fourth pull request) has a product with a function and covers it there.
+- 2 January, piece 4: a `GRANT` on a runtime the model does not have is refused in a query's words ("runtime ... is not defined"), not in words of its own.
