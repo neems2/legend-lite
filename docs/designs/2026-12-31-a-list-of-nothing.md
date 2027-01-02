@@ -244,7 +244,9 @@ wrong. One thing differs from legend-engine in its edition, as on `main` and as 
 where legend-engine's SQL writes the constant.
 
 The worked answers move the same way, and only so: 36 of them lose their rows of nothing and nothing else
-(`worked-answers/dated-steps` 22, `mapped-read-on` 12, `cuts` 1, `mapped-keys` 1). In legend-engine's edition the
+(`worked-answers/dated-steps` 22, `mapped-read-on` 12, `cuts` 1, `mapped-keys` 1), and so do two expectations of
+the deployed access points' test (the parts of dated rows, `->map(x|$x.parts)->project(...)`: no row for a key with
+no parts). In legend-engine's edition the
 whole suite answers as `main` does, on the three databases. One recorded answer is no better for it: a sort before
 a step (`use-cases/sheet-lists`, `T/RowsSortSteprows`) is not kept by the join, on `main` as now; H2 happened to
 answer in the sorted order while the join kept a row for an owner with none, and answers as DuckDB and SQLite do
