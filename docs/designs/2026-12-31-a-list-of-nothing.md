@@ -220,8 +220,9 @@ mean, as a slice does (`TypedProject.function`, `TypedGroupBy.function`). Legend
 `project` and `groupBy` of objects into `meta::legend::lite::projectAsTheDatabase` and
 `groupByOverInstancesAsTheDatabase`; outside a store query they are turned back, as every function of the edition is.
 The planner joins a step's objects on from the left for those two functions alone, where it decided by the query's
-shape; a node the planner makes itself means Pure's, and the one it makes to read the rows a `groupBy` groups (a
-union of sets) is joined as the `groupBy` is.
+shape. A project or a groupBy the planner makes for itself, to read a list of values or to count (no rows of a
+query's answer: the reader drops an empty value), is planned as before, by the database's function, so its SQL is
+`main`'s; the one it makes to read the rows a `groupBy` groups (a union of sets) is joined as the `groupBy` is.
 
 What it answers, person 2 having no orders (legend-engine's own runner on the same questions:
 `list-of-nothing/step-questions.py`, `answers.txt`):

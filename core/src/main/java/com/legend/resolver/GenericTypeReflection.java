@@ -122,7 +122,7 @@ final class GenericTypeReflection {
                         new Type.Param(typeValue, one)), one));
         Type.RelationType out = new Type.RelationType(
                 List.of(new Type.Column("rawType", typeValue, one)), List.of());
-        return TypedProject.pures(rel, List.of(new TypedFuncCol("rawType", lam)),
+        return TypedProject.planned(rel, List.of(new TypedFuncCol("rawType", lam)),
                 new ExprType(Type.relation(out), one));
     }
 }

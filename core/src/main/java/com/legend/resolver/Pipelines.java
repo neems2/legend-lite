@@ -1741,7 +1741,7 @@ public final class Pipelines {
                 new ExprType(new Type.FunctionType(
                         java.util.List.of(new Type.Param(elementType, one)),
                         new Type.Param(Type.Primitive.INTEGER, one)), one));
-        return TypedProject.pures(chain,
+        return TypedProject.planned(chain,
                 java.util.List.of(new com.legend.compiler.spec.typed
                         .TypedFuncCol("c", fn)),
                 new ExprType(Type.relation(new Type.RelationType(java.util.List.of(

@@ -394,10 +394,10 @@ final class JsonSourceFrame {
         Type.RelationType held = held(new Type.Column(DATA, VARIANT, Multiplicity.Bounded.ONE), List.of(column), false);
         Type.Column text = held.columns().get(1);
         ExprType texts = ExprType.one(Type.relation(new Type.RelationType(List.of(text))));
-        TypedSpec each = new TypedDistinct(TypedProject.pures(rows, List.of(new TypedFuncCol(text.name(),
+        TypedSpec each = new TypedDistinct(TypedProject.planned(rows, List.of(new TypedFuncCol(text.name(),
                 lambda(List.of(row), found(ctx, row, column)), null)), texts), List.of(), texts);
         TypedVariable t = new TypedVariable("r_text", ExprType.one(Type.requireRelationSchema(texts.type())));
-        return TypedProject.pures(each, List.of(
+        return TypedProject.planned(each, List.of(
                 new TypedFuncCol(DATA, lambda(List.of(t), new TypedNativeCall(fn(ctx,
                         "meta::pure::functions::variant::convert::fromJson", 1), List.of(column(t, text)),
                         ExprType.one(VARIANT))), null),
@@ -529,7 +529,7 @@ final class JsonSourceFrame {
         for (TypedSpec cell : cells) {
             columns.add(new TypedFuncCol(held.columns().get(columns.size()).name(), lambda(List.of(row), cell), null));
         }
-        return TypedProject.pures(rows, columns, ExprType.one(Type.relation(held)));
+        return TypedProject.planned(rows, columns, ExprType.one(Type.relation(held)));
     }
 
     /** The row of a {@code value} that a record with {@code keys} holds, in a list where {@code listed}. */

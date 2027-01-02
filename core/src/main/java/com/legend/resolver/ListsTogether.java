@@ -533,7 +533,7 @@ final class ListsTogether {
         List<TypedFuncCol> columns = new ArrayList<>(List.of(new TypedFuncCol(OBJECT, over(row, g.ofItsRow(row,
                 g.leaves().stream().filter(l -> !names.contains(l.name())).toList())))));
         columns.addAll(shown);
-        return TypedProject.pures(g.source(), columns, info);
+        return TypedProject.planned(g.source(), columns, info);
     }
 
     // ---- what is done to all of them ---------------------------------------

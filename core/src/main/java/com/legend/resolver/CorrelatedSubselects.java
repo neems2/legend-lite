@@ -427,7 +427,7 @@ final class CorrelatedSubselects {
             subColsX.add(c);
         }
         Type.RelationType subRowX = new Type.RelationType(subColsX);
-        TypedSpec subPipe = TypedProject.pures(filtered, pCols,
+        TypedSpec subPipe = TypedProject.planned(filtered, pCols,
                 new ExprType(Type.relation(subRowX),
                         com.legend.compiler.element.type.Multiplicity
                                 .Bounded.ONE));
@@ -630,7 +630,7 @@ private static @com.legend.base.Nullable List<String> targetEquiKeysOrNull(Typed
                 new Type.Column("second",
                         fb.functionType().result().type(),
                         fb.functionType().result().multiplicity())));
-        TypedProject proj = TypedProject.pures((TypedSpec) a[0],
+        TypedProject proj = TypedProject.planned((TypedSpec) a[0],
                 List.of(new TypedFuncCol("first", fa),
                         new TypedFuncCol("second", fb)),
                 com.legend.compiler.element.type.ExprType.one(

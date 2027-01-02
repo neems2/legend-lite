@@ -2398,7 +2398,7 @@ public final class StoreResolver {
                                 .Bounded.ZERO_ONE));
             }
             var subRow = new Type.RelationType(subCols);
-            TypedSpec sub = TypedGroupBy.pures(
+            TypedSpec sub = TypedGroupBy.planned(
                     subSource, keys, aggs,
                     new ExprType(Type.relation(subRow),
                             com.legend.compiler.element.type.Multiplicity
@@ -3097,9 +3097,8 @@ public final class StoreResolver {
 
     /** The project of {@code read} that stands for the rows {@code grouped} groups: joined on as the groupBy's are. */
     static TypedProject rowsGrouped(TypedGroupBy grouped, TypedSpec source, List<TypedFuncCol> read, ExprType info) {
-        return keepsARowForNone(grouped)
-                ? new TypedProject(source, read, info, Pure.AT_LEGEND_LITE_PROJECT_AS_THE_DATABASE.get(0))
-                : TypedProject.pures(source, read, info);
+        return new TypedProject(source, read, info,
+                keepsARowForNone(grouped) ? TypedProject.AS_THE_DATABASE : TypedProject.OF_OBJECTS);
     }
 
     /** A query's rows once its steps are taken, and the last of the steps that leads to rows of its own: an object kept

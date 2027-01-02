@@ -35,14 +35,20 @@ public record TypedProject(TypedSpec source, List<TypedFuncCol> columns,
     public static final FunctionId OF_A_RELATION =
             FunctionId.of(com.legend.builtin.Pure.PROJECT__RELATION_1__FUNC_COL_SPEC_ARRAY_1);
 
+    /** The database's project of objects: a row kept for an object that a step leads to none from. */
+    public static final FunctionId AS_THE_DATABASE =
+            com.legend.builtin.Pure.AT_LEGEND_LITE_PROJECT_AS_THE_DATABASE.get(0);
+
     public TypedProject {
         columns = List.copyOf(columns);
         java.util.Objects.requireNonNull(function, "a project names the project function it means");
     }
 
-    /** Pure's project of {@code source}: of a relation where it is one, of objects where it is not. */
-    public static TypedProject pures(TypedSpec source, List<TypedFuncCol> columns, ExprType info) {
-        return new TypedProject(source, columns, info, rows(source) ? OF_A_RELATION : OF_OBJECTS);
+    /** A project the planner makes for itself, to read values of {@code source}: Pure's of a relation where it is
+     *  one; of objects, the database's, which keeps a row for an object that a step leads to none from, for the
+     *  reader of the values to drop. One that stands for a project the user wrote carries that one's function. */
+    public static TypedProject planned(TypedSpec source, List<TypedFuncCol> columns, ExprType info) {
+        return new TypedProject(source, columns, info, rows(source) ? OF_A_RELATION : AS_THE_DATABASE);
     }
 
     /** Whether {@code source} is a relation's rows, not objects. */

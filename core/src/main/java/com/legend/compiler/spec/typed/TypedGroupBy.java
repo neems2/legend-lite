@@ -28,13 +28,13 @@ import java.util.Optional;
 public record TypedGroupBy(TypedSpec source, List<GroupKey> keys, List<TypedAggCol> aggs,
                            ExprType info, FunctionId function) implements TypedRelationOp, MeantByItsFunction {
 
-    /** Pure's groupBy of objects. */
-    public static final FunctionId OF_OBJECTS = FunctionId.of(
-            com.legend.builtin.Pure.GROUP_BY_OVER_INSTANCES__C_MANY__FUNC_COL_SPEC_ARRAY_1__AGG_COL_SPEC_ARRAY_1);
-
     /** Pure's groupBy of a relation. */
     public static final FunctionId OF_A_RELATION = FunctionId.of(
             com.legend.builtin.Pure.GROUP_BY__RELATION_1__COL_SPEC_ARRAY_1__AGG_COL_SPEC_ARRAY_1);
+
+    /** The database's groupBy of objects: a row kept for an object that a step leads to none from. */
+    public static final FunctionId AS_THE_DATABASE =
+            com.legend.builtin.Pure.AT_LEGEND_LITE_GROUP_BY_OVER_INSTANCES_AS_THE_DATABASE.get(0);
 
     public TypedGroupBy {
         keys = List.copyOf(keys);
@@ -42,9 +42,10 @@ public record TypedGroupBy(TypedSpec source, List<GroupKey> keys, List<TypedAggC
         Objects.requireNonNull(function, "a groupBy names the groupBy function it means");
     }
 
-    /** Pure's groupBy of {@code source}: of a relation where it is one, of objects where it is not. */
-    public static TypedGroupBy pures(TypedSpec source, List<GroupKey> keys, List<TypedAggCol> aggs, ExprType info) {
-        return new TypedGroupBy(source, keys, aggs, info, TypedProject.rows(source) ? OF_A_RELATION : OF_OBJECTS);
+    /** A groupBy the planner makes for itself, to reduce values of {@code source}: Pure's of a relation where it is
+     *  one; of objects, the database's, as {@link TypedProject#planned} is. */
+    public static TypedGroupBy planned(TypedSpec source, List<GroupKey> keys, List<TypedAggCol> aggs, ExprType info) {
+        return new TypedGroupBy(source, keys, aggs, info, TypedProject.rows(source) ? OF_A_RELATION : AS_THE_DATABASE);
     }
 
     /** This groupBy meaning {@code function}. */

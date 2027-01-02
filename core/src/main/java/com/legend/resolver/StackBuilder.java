@@ -450,7 +450,7 @@ final class StackBuilder {
                 }
                 pcols.add(funcCol(c.name(), v, aRow, a.rowVar()));
             }
-            TypedSpec arm = TypedProject.pures(arms.get(i).pipe(), pcols,
+            TypedSpec arm = TypedProject.planned(arms.get(i).pipe(), pcols,
                     new ExprType(Type.relation(rowType), many));
             union = union == null ? arm
                     : new TypedConcatenate(union, arm, TypedConcatenate.Of.SETS, new ExprType(Type.relation(rowType), many));
