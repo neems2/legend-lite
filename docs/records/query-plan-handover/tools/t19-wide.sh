@@ -1,0 +1,5 @@
+#!/bin/bash
+S=/tmp/claude-0/s/729287805208/scratchpad; export PATH=/root/.local/bin:$PATH; cd $S/wt
+WIDE="//core:core_tests_lowering //core:core_tests_integration //core:core_tests_integration_h2 //core:core_tests_integration_sqlite //core:core_tests_normalizer //core:core_tests_planner //core:core_tests_sql //core:core_tests_root //core:core_tests_architecture //core:guardrails //core:guardrails_edge //core:core_edge_tests //core:core_edge_tests_integration_h2 //core:core_edge_tests_integration_sqlite //core:lean_sql_baseline_test //spec:lean_sql_corpus_h2 //spec:lean_sql_corpus_duckdb //spec:door_parity_corpus_h2 //spec:door_parity_corpus_duckdb //compatibility/test-runner:guardrails //parser-equivalence:update_ratchets_test //parser-equivalence:parser_parity"
+bazel test --config=cache_read --jobs=3 --local_test_jobs=2 --test_output=errors $WIDE > $S/t19-wide.out 2>&1
+echo "WIDE: $(grep -ac ' PASSED' $S/t19-wide.out) passed, $(grep -ac ' FAILED' $S/t19-wide.out) failed"; date -u +%H:%M
