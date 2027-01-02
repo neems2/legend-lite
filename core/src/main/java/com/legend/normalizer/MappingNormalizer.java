@@ -1140,8 +1140,8 @@ public final class MappingNormalizer {
                         List<String> items = java.util.Objects.requireNonNull(
                                 md.resolved(to).items(to.className(), md.qualifiedName()));
                         // the set's lines read the object they are handed as $src
-                        return value instanceof com.legend.compiler.spec.typed.TypedVariable handed
-                                && SRC.equals(handed.name()) ? madeOf(b, md, to, items, value)
+                        return pb.expression() instanceof Variable written && SRC.equals(written.name())
+                                ? madeOf(b, md, to, items, value)
                                 : b.map(value, SRC, each -> madeOf(b, md, to, items, each));
                     }
                     return handed(b, pb, java.util.Objects.requireNonNull(innerFqn), setId, md, value);
