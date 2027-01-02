@@ -1102,8 +1102,9 @@ final class Plan {
             // a list of columns over groups is over a table of their own where it reads a total of theirs, which is
             // written once, in the groups' select, and where the groups are cut or one row of totals. One that reads
             // only their keys is in the groups' select by how each key is written, which a plan does not know
+            boolean theirOwn = held.grouped && (held.kept || held.skipped || draft.totalsAlone());
             boolean ofGroups = held.grouped && node instanceof TypedProject columns
-                    && (held.kept || held.skipped || draft.totalsAlone() || draft.readsATotal(columns));
+                    && (theirOwn || draft.readsATotal(columns));
             if ((keyed && !ofKeyed)
                     || (held.grouped && !cut && !ofGroups && !(node instanceof TypedSort || node instanceof TypedJoin
                             || node instanceof TypedExtendWindow || node instanceof TypedExtendAgg
@@ -1173,7 +1174,7 @@ final class Plan {
                 // a sort is stable: the order the rows had decides among the rows its own keys leave equal. Groups put
                 // in the order of a total from outside hand no key on, as the fold rules hand on none of theirs
                 draft = new Draft(lowerer, node instanceof TypedSort && !draft.ordersByATotal ? held.order : List.of(),
-                        outer, byATotal, shares);
+                        outer, byATotal || (worked && draft.ordersByATotal), shares);
                 held = said.isEmpty() ? Held.NOTHING : new Held(false, false, false, false, false, false, false, said);
                 windowed = false;
                 row = draft.rows(made, draft.steps, node instanceof TypedSortBy || worked);
@@ -1194,6 +1195,11 @@ final class Plan {
                 return null;
             }
             row = draft.step(node, row, held);
+            // a list that reads a total the fold rules write first in the groups' select, as far as the total, and
+            // a table query written there takes names the plan's takes none of: such a list is theirs
+            if (row != null && ofGroups && !theirOwn && draft.asks()) {
+                return null;
+            }
             if (row != null) {
                 held = held.after(node, draft.steps.get(draft.steps.size() - 1));
                 type = lists(node) ? node.info() : type;
@@ -1409,7 +1415,9 @@ final class Plan {
         final BitSet windows = new BitSet();
         /** The order the rows under this plan's were in, which a sort of them keeps among equal rows. */
         private final List<TypedSort.TypedSortKey> had;
-        /** Whether the rows under this plan's are groups it puts in the order of a total of theirs. */
+        /** Whether the order this plan's rows are in is one of groups by a total of theirs, given from outside them:
+         *  the plan puts them in it, or begins at rows that were and says it again. Such an order hands no key
+         *  on. */
         private final boolean ordersByATotal;
         /** What the value this plan stands inside reads; null for a query that stands in none. */
         private final @com.legend.base.Nullable Reads outer;
@@ -1440,6 +1448,11 @@ final class Plan {
                 }
             }
             return false;
+        }
+
+        /** Whether a value of this plan's holds a table query, or is written as one. */
+        boolean asks() {
+            return queries != null || values != null;
         }
 
         /** {@code query}, a table query inside one of this plan's values, has {@code plan}. */
@@ -2497,10 +2510,11 @@ final class Plan {
          *  again; null where the plan has no such step. */
         private @com.legend.base.Nullable Listing copied(Row row, ExprType type) {
             // rows in an order, cut or made different are made a table of their own by other rules than rows as
-            // their tables have them: a column written again over those is not the plan's yet
+            // their tables have them: a column written again over those is not the plan's yet. Rows whose order is
+            // said again over them are in an order
             for (Step step : steps) {
                 if (step instanceof Order || step instanceof OrderBy || step instanceof Cut
-                        || step instanceof Distinct) {
+                        || step instanceof Distinct || step instanceof Rows rows && saidAgain(rows)) {
                     return null;
                 }
             }

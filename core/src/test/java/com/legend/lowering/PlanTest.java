@@ -653,6 +653,9 @@ class PlanTest {
     @ValueSource(strings = {
         "|let a = " + PERSON + "->concatenate(" + PERSON + ")->select(~[NAME]); $a->concatenate($a);",
         "|let a = " + PERSON + "->concatenate(" + PERSON + ")->extend(~q: x|$x.AGE + 1); $a->concatenate($a);",
+        // a column worked out over rows whose order is said again, read by the next step
+        "|let a = " + PERSON + "->sort(~AGE->ascending())->limit(3)->extend(~firms: x|" + THEIR_FIRMS + "->size())"
+                + "->filter(x|$x.firms > 1); $a->concatenate($a);",
     })
     void aRelationReadMoreThanOnceLeftToTheFolds(String query) {
         assertNull(planOfLets(query), query);
@@ -1475,8 +1478,17 @@ class PlanTest {
             assertNull(planOf(query), columns);
             assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), columns);
         }
+        // a table query in such a list the fold rules write before they find the total: theirs
+        for (String columns : List.of("~[firms: g|" + FIRM + "->size(), sum: g|$g.n]",
+                "~[sum: g|$g.n, firms: g|" + FIRM + "->size()]",
+                "~[older: g|" + PERSON + "->filter(y|$y.AGE > $g.n)->size()]")) {
+            String query = PERSON + GROUPED + "->project(" + columns + ")";
+            assertNull(planOf(query), columns);
+            assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), columns);
+        }
         // groups cut, and one row of totals, are a table of their own whatever the list reads
         for (String query : List.of(PERSON + GROUPED + "->limit(2)->project(~[firm: g|$g.FIRM])",
+                PERSON + GROUPED + "->limit(2)->project(~[firms: g|" + FIRM + "->size(), sum: g|$g.n])",
                 PERSON + "->aggregate(~n: x|$x.AGE: y|$y->sum())->project(~[twice: g|$g.n * 2])")) {
             assertNotNull(planOf(query), query);
             assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
@@ -1535,10 +1547,32 @@ class PlanTest {
         // the order said again, its key then dropped, before rows cut again take another column
         PERSON + "->sort(~AGE->descending())->limit(10)->extend(~older: x|$x.AGE + 1)->select(~[NAME, older])->limit(3)"
                 + "->extend(~oldest: x|$x.older + 1)",
+        // such a column read by the next step is written again there, or the rows made a table of their own that
+        // keeps no order, by how it is written
+        PERSON + "->sort(~AGE->descending())->limit(10)->extend(~older: x|$x.AGE + 1)->extend(~oldest: x|$x.older + 1)",
+        PERSON + "->sort(~AGE->ascending())->limit(3)->extend(~firms: x|" + THEIR_FIRMS + "->size())"
+                + "->extend(~more: x|$x.firms + 1)->sort(~NAME->ascending())",
+        PERSON + "->sort(~AGE->ascending())->limit(3)->extend(~firms: x|" + THEIR_FIRMS + "->size())"
+                + "->filter(x|$x.firms > 1)->sort(~NAME->ascending())",
+        PERSON + "->sort(~AGE->ascending())->distinct()->extend(~firms: x|" + THEIR_FIRMS + "->size())"
+                + "->project(~[name: x|$x.NAME, more: x|$x.firms + 1])->sort(~name->ascending())",
     })
     void aColumnWorkedOutOverRowsCutLeftToTheFolds(String query) {
         assertNull(planOf(query), query);
         assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("groups in the order of a total hand no key on, past a column worked out over them cut too")
+    @ValueSource(strings = {"->limit(3)->extend(~more: g|$g.n + 1)->sort(~FIRM->ascending())",
+        "->limit(3)->extend(~more: g|$g.n + 1)->sort(~more->ascending())",
+        "->distinct()->extend(~more: g|$g.n + 1)->sort(~FIRM->ascending())",
+        "->limit(3)->extend(~more: g|$g.n + 1)->limit(2)->extend(~most: g|$g.n + 2)->sort(~FIRM->ascending())"})
+    void groupsInTheOrderOfATotalThenAColumnWorkedOut(String next) {
+        String query = PERSON + GROUPED + "->sort(~n->descending())" + next;
+        assertNotNull(planOf(query), next);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed(query))), next);
+        assertEquals(1, written(query).orderBy().size(), next);
     }
 
     // ------------------------------------------------------------------ a table query inside a value
