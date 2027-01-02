@@ -324,3 +324,12 @@ use, so `tools/deps/core-layers.txt` lets `exec` reach `//duckdb:duckdb_check`.
 
 Two more records move with the pull request, as for every new test file of lite's own grammar: the parser-equivalence
 ratchet takes a row for each of its two test files (`own_corpus.rejected`, 0 to 1 each).
+
+One part of point 5 waits for the second pull request: closing DuckDB itself off behind the check (no file, address or
+database but a load's folder and the server's catalogs). The first pull request reads only, and its check is the one
+line; the second names a load's folder, which is what stays open. The review of #818 found no way past the check.
+
+Who is asking (point 3) is fixed on the connection as it opens by a statement of the server's own: DuckDB's
+`current_user` answers the person from then on, in a view or a function that they read too, and no statement that the
+check lets a person run changes it. An account is one by its exact name, as its ticket has it; in a `GRANT`, a name
+that is not quoted is in lower case, as SQL reads it.

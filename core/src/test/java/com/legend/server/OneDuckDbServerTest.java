@@ -51,6 +51,7 @@ class OneDuckDbServerTest {
     private static final String PRODUCT = "|#P{desk::Book.ids}#";
     private static final String PRODUCT_IN_SQL = "|#SQL{ select count(*) as n from p('desk::Book.ids') }#";
     private static final String TABLE = "|#I{desk::Trades.TRADES}#->select(~[ID])";
+    private static final String MINE = "|#P{desk::Book.mine}#";
     private static final String TABLE_IN_SQL = "|#SQL{ select count(*) as n from tb('desk::Trades.TRADES') }#";
     private static final String PAIR_IN_SQL = "|#SQL{ select count(*) as n from p('desk::Book.named') }#";
     private static final String TABLES_IN_SQL = "|#SQL{ select count(*) as n from tb('desk::Trades.TRADES') t"
@@ -85,7 +86,8 @@ class OneDuckDbServerTest {
                   accessPoints: [ tables ('Its tables') [
                     ids: LH(|#I{desk::Trades.TRADES}#->select(~[ID])),
                     named: LH(|#I{desk::Trades.TRADES}#->join(#I{desk::Names.DESKS}#, JoinKind.INNER,
-                        {t, d | $t.DESK == $d.CODE})->select(~[ID, NAME]))
+                        {t, d | $t.DESK == $d.CODE})->select(~[ID, NAME])),
+                    mine: LH(|#I{desk::Names.DESKS}#->filter(d | $d.CODE == currentUserId())->select(~[NAME]))
                   ] ]
                 }
                 ###Relational
@@ -121,7 +123,7 @@ class OneDuckDbServerTest {
                     "ID,DESK\n1,A\n2,A\n3,B\n") }, SIGNS_IN, out, out), said.toString(StandardCharsets.UTF_8));
         assertEquals(LoadCommand.LANDED, LoadCommand.run(new String[] { "load", "--model", text.toString(), "--deployment",
             LIVE, "--ingest", "desk::Names", "--file", "DESKS=" + Files.writeString(dir.resolve("desks.csv"),
-                    "CODE,NAME\nA,Alpha\nB,Beta\n") }, SIGNS_IN, out, out),
+                    "CODE,NAME\nA,Alpha\nB,Beta\nalice,Hers\nbob,His\n") }, SIGNS_IN, out, out),
                 said.toString(StandardCharsets.UTF_8));
         model = model(file, "DelegatedKerberos", warehouse);
         served = Files.writeString(dir.resolve("served.pure"), model);
@@ -265,5 +267,42 @@ class OneDuckDbServerTest {
         }
         rows(asked(bob, PAIR_IN_SQL), "[[3]]");
         rows(asked(bob, PRODUCT_IN_SQL), "[[3]]");
+    }
+
+    /** A right is given and taken however its statement is laid out: a line break or a tab after any word. */
+    @Test
+    @Order(8)
+    void aGrantIsReadHoweverItIsLaidOut() throws Exception {
+        refused(asked(alice, MINE), "permission denied: alice");
+        assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{ GRANT\n SELECT ON desk__book.mine\tTO alice }#").body());
+        rows(asked(alice, MINE), "[[\"Hers\"]]");
+        assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{\nREVOKE\nSELECT ON desk__book.mine FROM alice }#").body());
+        refused(asked(alice, MINE), "permission denied: alice");
+    }
+
+    /** One product, two people: each reads their own rows of it, by the product's own text and in a question's. */
+    @Test
+    @Order(9)
+    void eachReadsTheirOwnRows() throws Exception {
+        for (String who : List.of("alice", "bob")) {
+            assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{ GRANT SELECT ON desk__book.mine TO " + who + " }#")
+                    .body());
+        }
+        rows(asked(alice, MINE), "[[\"Hers\"]]");
+        rows(asked(bob, MINE), "[[\"His\"]]");
+        rows(asked(bob, MINE + "->extend(~WHO: x | currentUserId())"), "[[\"His\",\"bob\"]]");
+    }
+
+    /** An account is one by its exact name: a name that is not quoted is in lower case, as SQL reads it, and one that
+     *  is quoted is as it is written, which is nobody here. */
+    @Test
+    @Order(10)
+    void anAccountIsOneByItsExactName() throws Exception {
+        assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{ REVOKE SELECT ON desk__book.mine FROM Bob }#").body());
+        refused(asked(bob, MINE), "permission denied: bob");
+        assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{ GRANT SELECT ON desk__book.mine TO \"Bob\" }#").body());
+        refused(asked(bob, MINE), "permission denied: bob");
+        assertEquals(LiteV1Planning.NO_ROWS, asked(carol, "|#SQL{ GRANT SELECT ON desk__book.mine TO Bob }#").body());
+        rows(asked(bob, MINE), "[[\"His\"]]");
     }
 }

@@ -101,6 +101,13 @@ public final class ReaderCheck {
     public static final String MACROS = "SELECT macro_definition FROM duckdb_functions() WHERE NOT internal"
             + " AND function_type = 'macro' AND lower(schema_name) = ? AND lower(function_name) = ?";
 
+    /** The statement that tells a connection who is asking, from then on: DuckDB has no accounts, so its own
+     *  {@code current_user} is the same for everybody. A view or a function read on that connection answers it too. No
+     *  statement that the check lets a person run changes it. */
+    public static String asking(String person) {
+        return "CREATE OR REPLACE TEMPORARY MACRO current_user() AS '" + person.replace("'", "''") + "'";
+    }
+
     /** The database that a statement will run on, asked on the connection that will run it; {@code E} is how asking
      *  it fails. */
     public interface Database<E extends Exception> {

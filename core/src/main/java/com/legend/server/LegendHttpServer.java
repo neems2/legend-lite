@@ -802,9 +802,9 @@ public class LegendHttpServer {
             respond(exchange, answer, response);
         }
 
-        /** The words a request that gives or takes a right holds: one that holds neither is a query's, read once. */
-        private static final Pattern GIVES = Pattern.compile("\\b(grant|revoke)\\s",
-                Pattern.CASE_INSENSITIVE);
+        /** The words a request that gives or takes a right holds, wherever they stand and however the request writes
+         *  what is around them: one that holds neither is a query's, read once. */
+        private static final Pattern GIVES = Pattern.compile("grant|revoke", Pattern.CASE_INSENSITIVE);
 
         /** What a {@code query/run} request answers where its query is a {@code GRANT} or a {@code REVOKE}, on a server
          *  that keeps its people's rights: the entitlements account alone gives or takes one, as itself, on a thing
@@ -832,8 +832,11 @@ public class LegendHttpServer {
                             + " as the database names it, by its schema and its name (trades__desk.positions), or by its"
                             + " catalog before them");
                 }
+                // as SQL reads a name: in lower case unless it is quoted
+                String account = access.account().quoted() ? access.account().text()
+                        : access.account().text().toLowerCase(java.util.Locale.ROOT);
                 try {
-                    shared.change(access.gives(), access.account().text(), thing.size() == 3 ? thing.get(0) : "",
+                    shared.change(access.gives(), account, thing.size() == 3 ? thing.get(0) : "",
                             thing.get(thing.size() - 2), thing.get(thing.size() - 1));
                 } catch (java.io.UncheckedIOException e) {
                     throw new com.legend.error.DataError("the server's record of who was given what did not take the"

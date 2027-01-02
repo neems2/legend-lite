@@ -41,9 +41,11 @@ class OneDuckDbIcebergTest {
         DuckDbExtensions.given();
     }
 
-    private static final Map<String, String> SIGNS_IN = Map.of("LAKE_ID", Polaris.ID, "LAKE_SECRET", Polaris.SECRET);
+    private static final Map<String, String> SIGNS_IN = Map.of("LAKE_ID", Polaris.ID, "LAKE_SECRET", Polaris.SECRET,
+            "OTHER_ID", "of-somebody-else");
     private static final String LIVE = "desk::Live";
     private static final String PRODUCT = "|#P{desk::Book.ids}#";
+    private static final String OWN = "|#P{desk::Book.own}#";
     private static final String TABLE = "|#I{desk::Trades.TRADES}#->select(~[ID])";
 
     @TempDir
@@ -67,7 +69,10 @@ class OneDuckDbIcebergTest {
                 DataProduct desk::Book
                 {
                   title: 'Book'
-                  accessPoints: [ tables ('Its tables') [ ids: LH(|#I{desk::Trades.TRADES}#->select(~[ID])) ] ]
+                  accessPoints: [ tables ('Its tables') [
+                    ids: LH(|#I{desk::Trades.TRADES}#->select(~[ID])),
+                    own: LH(|#I{desk::Trades.TRADES}#->filter(t | $t.DESK == currentUserId())->select(~[ID]))
+                  ] ]
                 }
                 ###Relational
                 Database desk::DB ( )
@@ -101,7 +106,8 @@ class OneDuckDbIcebergTest {
             "--deployment", LIVE }, SIGNS_IN, out, out), said.toString(StandardCharsets.UTF_8));
         assertEquals(LoadCommand.LANDED, LoadCommand.run(new String[] { "load", "--model", text.toString(), "--deployment",
             LIVE, "--ingest", "desk::Trades", "--file", "TRADES=" + Files.writeString(dir.resolve("trades.csv"),
-                    "ID,DESK\n1,A\n2,A\n3,B\n") }, SIGNS_IN, out, out), said.toString(StandardCharsets.UTF_8));
+                    "ID,DESK\n1,risk_bob\n2,risk_bob\n3,fin_cat\n") }, SIGNS_IN, out, out),
+                said.toString(StandardCharsets.UTF_8));
         one = Shared.start(file, List.of(java.util.Map.entry(Polaris.uri(), warehouse)), "LITE.TEST", "security",
                 SIGNS_IN);
     }
@@ -142,11 +148,38 @@ class OneDuckDbIcebergTest {
 
         DataError notTheirs = assertThrows(DataError.class, () -> asked(PRODUCT, "fin_cat@LITE.TEST"));
         assertTrue(notTheirs.getMessage().contains("permission denied: fin_cat"), notTheirs.getMessage());
+        DataError anotherByCase = assertThrows(DataError.class, () -> asked(PRODUCT, "RISK_BOB@LITE.TEST"));
+        assertTrue(anotherByCase.getMessage().contains("permission denied: RISK_BOB"), anotherByCase.getMessage());
         DataError notTheTable = assertThrows(DataError.class, () -> asked(TABLE, "risk_bob@LITE.TEST"));
         assertTrue(notTheTable.getMessage().contains("permission denied: risk_bob"), notTheTable.getMessage());
 
         one.change(false, "risk_bob", "", "desk__book", "ids");
         assertThrows(DataError.class, () -> asked(PRODUCT, "risk_bob@LITE.TEST"));
+    }
+
+    /** One product, two people: each reads their own rows of it, by the product's own text and in a question's. */
+    @Test
+    void eachPersonReadsTheirOwnRows() throws Exception {
+        one.change(true, "risk_bob", "", "desk__book", "own");
+        one.change(true, "fin_cat", "", "desk__book", "own");
+        assertEquals(List.of("1", "2", "ID"), asked(OWN, "risk_bob@LITE.TEST").stream().sorted().toList());
+        assertEquals(List.of("3", "ID"), asked(OWN, "fin_cat@LITE.TEST").stream().sorted().toList());
+        assertEquals(List.of("ID,WHO", "3,fin_cat"), asked(OWN + "->extend(~WHO: x | currentUserId())", "fin_cat@LITE.TEST"));
+    }
+
+    /** The server opens its file by its own spelling of it and signs in to its catalog once. A model that spells the
+     *  path another way and names another value of the server's environment as the catalog's key is refused, and the
+     *  next question is answered as before. */
+    @Test
+    void oneEngineAndOneSignInHoweverAModelSpellsThem() throws Exception {
+        one.change(true, "risk_bob", "", "desk__book", "ids");
+        assertEquals(List.of("ID", "1", "2", "3"), asked(PRODUCT, "risk_bob@LITE.TEST"));
+        String spelled = model("DelegatedKerberos").replace("/lake.duckdb", "/./lake.duckdb").replace("'LAKE_ID'",
+                "'OTHER_ID'");
+        RuntimeException another = assertThrows(RuntimeException.class,
+                () -> asked(spelled, PRODUCT, as("risk_bob@LITE.TEST")));
+        assertTrue(String.valueOf(another.getMessage()).contains("sign-in"), String.valueOf(another.getMessage()));
+        assertEquals(List.of("ID", "1", "2", "3"), asked(PRODUCT, "risk_bob@LITE.TEST"));
     }
 
     /** Nobody is answered who did not show who they are: no ticket, one this server does not take, a name of another

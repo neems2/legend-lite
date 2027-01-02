@@ -59,7 +59,7 @@ public final class Shared implements AutoCloseable {
                     + " its people");
         }
         this.realm = realm;
-        this.entitlements = lower(entitlements);
+        this.entitlements = entitlements;
         this.environment = Collections.unmodifiableMap(new LinkedHashMap<>(environment));
         this.given = Path.of(this.file + ".entitlements");
         this.held = new AtomicReference<>(read(true));
@@ -106,9 +106,14 @@ public final class Shared implements AutoCloseable {
         return environment;
     }
 
+    /** The database's file, as the server opens it whatever a model writes. */
+    public String file() {
+        return file.toString();
+    }
+
     /** Whether {@code account} is the one that gives and takes rights. */
     public boolean entitles(String account) {
-        return entitlements.equals(lower(account));
+        return entitlements.equals(account);
     }
 
     /** Whether {@code path}, as a model writes it, is the database's file. */
@@ -137,7 +142,7 @@ public final class Shared implements AutoCloseable {
 
     /** Whether {@code account} was given the right to read {@code name} of {@code schema}, each as a statement writes
      *  it: {@code catalog} is empty, or the file's own name, for a thing of the database's file, and the catalog's
-     *  name for a table there. */
+     *  name for a table there. An account is one by its exact name, as its ticket has it. */
     public boolean reads(String account, String catalog, String schema, String name) {
         return held.get().getValue().contains(right(account, catalog, schema, name));
     }
@@ -170,8 +175,7 @@ public final class Shared implements AutoCloseable {
 
     private String right(String account, String catalog, String schema, String name) {
         String in = lower(catalog);
-        return READ + "\t" + (in.equals(own) ? "" : in) + "\t" + lower(schema) + "\t" + lower(name) + "\t"
-                + lower(account);
+        return READ + "\t" + (in.equals(own) ? "" : in) + "\t" + lower(schema) + "\t" + lower(name) + "\t" + account;
     }
 
     /** What {@link #given} holds now. A last line with no end is another change on its way, left for whoever wrote it;
@@ -209,7 +213,7 @@ public final class Shared implements AutoCloseable {
         return Map.entry(lines, Collections.unmodifiableSet(rights));
     }
 
-    /** A name as it is kept and compared: the database tells no case apart. */
+    /** A thing's name as it is kept and compared: the database tells no case apart. */
     private static String lower(String name) {
         return name.toLowerCase(Locale.ROOT);
     }
