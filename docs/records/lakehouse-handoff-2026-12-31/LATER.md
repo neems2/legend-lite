@@ -177,3 +177,5 @@ On `main` or in the seven steps. None stops one of the 55.
   statement's things could be asked in one question.
 - 2 January, piece 4: `EXECUTE` on a product's function is tested on DuckDB itself, not yet through the server; the week's test (the fourth pull request) has a product with a function and covers it there.
 - 2 January, piece 4: a `GRANT` on a runtime the model does not have is refused in a query's words ("runtime ... is not defined"), not in words of its own.
+- 2 January (the second review of #818, a note). The charter's clause A3 lists what the run code does beside sending a plan's statements; opening the record with the server's file and telling a connection who asks are not on it. The signed amendment explains them. Amending the charter is the owner's word.
+- 2 January (the second review of #818, a note). The check takes `some_schema.sum(x)` for DuckDB's own `sum` whatever its schema, as the warehouse's did. A deploy makes table functions, which go the other way, so no way to reach it from lite was found.
