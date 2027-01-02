@@ -923,7 +923,8 @@ final class Plan {
             @com.legend.base.Nullable Reads outer, @com.legend.base.Nullable TypedSerializeGraph written,
             @com.legend.base.Nullable Shares shares, @com.legend.base.Nullable TypedSpec itself) {
         TypedSpec root = query;
-        while (root instanceof TypedFrom from) {
+        // a relation the statement reads more than once may be the from() itself: it is read by its name as any other
+        while (root instanceof TypedFrom from && (shares == null || root == itself || !shares.names(lowerer, root))) {
             root = from.source();
         }
         Type.RelationType asked = Type.schemaView(root.info().type());
@@ -1276,6 +1277,19 @@ final class Plan {
             this.outer = outer;
             this.ordersByATotal = ordersByATotal;
             this.shares = shares;
+        }
+
+        /** Whether this plan holds a plan of {@code query} already: of the node itself, for two relations written
+         *  alike are two. */
+        private boolean held(TypedSpec query) {
+            if (queries != null) {
+                for (TypedSpec one : queries) {
+                    if (one == query) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         /** {@code query}, a table query inside one of this plan's values, has {@code plan}. */
@@ -1805,7 +1819,7 @@ final class Plan {
             if (plan == null || !plan.named()) {
                 return null;
             }
-            if (queries == null || !queries.contains(node)) {
+            if (!held(node)) {
                 holds(node, plan);
             }
             Shared read = new Shared(node, reads++);

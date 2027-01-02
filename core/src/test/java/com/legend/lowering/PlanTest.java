@@ -596,6 +596,17 @@ class PlanTest {
         assertFalse(made.ctes().isEmpty(), query);
     }
 
+    @Test
+    @DisplayName("two relations written alike, each read more than once, are two names")
+    void twoRelationsWrittenAlikeAreTwoNames() {
+        String again = ", JoinKind.INNER, {l, r|$l.NAME == $r.NAME}, ";
+        String query = OLDER + "let b = " + PERSON + "->filter(x|$x.AGE > 30); $a->join($b" + CROSSED + "->join($a" + again
+                + "'s_')->join($b" + again + "'t_');";
+        assertNotNull(planOfLets(query), query);
+        com.legend.sql.SqlWith made = assertInstanceOf(com.legend.sql.SqlWith.class, lowerer().lower(lets(query)));
+        assertEquals(2, made.ctes().size(), query);
+    }
+
     @ParameterizedTest
     @DisplayName("a relation read more than once that is written where each read stands has its steps in each plan")
     @ValueSource(strings = {

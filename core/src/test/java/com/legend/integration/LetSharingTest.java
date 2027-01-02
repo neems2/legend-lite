@@ -389,6 +389,65 @@ class LetSharingTest extends AbstractDatabaseTest {
     }
 
     @Test
+    @DisplayName("a let with a from() of its own, read twice, is written once: and lets of such lets, forty deep")
+    void aLetUnderItsOwnFromIsWrittenOnce() {
+        String runtime = "->from(test::TestRuntime)";
+        String sorted = "->sort(ascending(~ID))";
+        for (String steps : List.of("->filter(r|$r.AGE_VAL > 29)", "->filter(r|$r.AGE_VAL > 29)->limit(5)",
+                "->filter(r|$r.AGE_VAL > 29)->select(~[ID, AGE_VAL])")) {
+            for (String last : List.of("", runtime)) {
+                String query = "{|let a = " + PEOPLE + steps + runtime + ";\n$a->concatenate($a)" + sorted + last + ";}";
+                String sql = generateSql(query);
+                assertEquals(1, tableReads(sql), query + ": " + sql);
+                assertEquals(1, count(sql, SHARED), query + ": " + sql);
+                assertEquals(List.of(List.of(1, 30), List.of(1, 30), List.of(3, 45), List.of(3, 45)), integers(query),
+                        query);
+            }
+        }
+        StringBuilder deep = new StringBuilder("{|let a0 = " + PEOPLE + "->filter(r|$r.AGE_VAL > 0)" + runtime + ";\n");
+        for (int i = 1; i <= 40; i++) {
+            deep.append("let a").append(i).append(" = $a").append(i - 1).append("->concatenate($a").append(i - 1)
+                    .append(")->distinct()").append(runtime).append(";\n");
+        }
+        String query = deep.append("$a40").append(sorted).append(";}").toString();
+        // a let pasted at each of its reads doubles the statement at every let
+        String sql = assertTimeoutPreemptively(Duration.ofSeconds(60), () -> generateSql(query), query);
+        assertEquals(1, tableReads(sql), query);
+        assertTrue(sql.length() < 40 * 500, sql.length() + " characters");
+    }
+
+    @Test
+    @DisplayName("two lets written alike are two relations, each written once: and two chains of such lets, thirty deep")
+    void twoLetsWrittenAlikeAreEachWrittenOnce() {
+        String inner = ", meta::pure::functions::relation::JoinKind.INNER, {l, r|$l.ID == $r.ID}, '";
+        String sorted = "->select(~[ID, AGE_VAL])->sort(ascending(~ID))";
+        for (String steps : List.of("->filter(r|$r.AGE_VAL > 29)", "->limit(3)", "->distinct()")) {
+            String query = "{|let a = " + PEOPLE + steps + ";\nlet b = " + PEOPLE + steps + ";\n$a->join($b" + inner
+                    + "r_')->join($a" + inner + "s_')->join($b" + inner + "t_')" + sorted + ";}";
+            String sql = generateSql(query);
+            assertEquals(2, tableReads(sql), query + ": " + sql);
+            assertEquals(2, count(sql, SHARED), query + ": " + sql);
+        }
+        assertEquals(List.of(List.of(1, 30), List.of(3, 45)), integers("{|let a = " + PEOPLE
+                + "->filter(r|$r.AGE_VAL > 29);\nlet b = " + PEOPLE + "->filter(r|$r.AGE_VAL > 29);\n$a->join($b" + inner
+                + "r_')->join($a" + inner + "s_')->join($b" + inner + "t_')" + sorted + ";}"));
+        StringBuilder deep = new StringBuilder();
+        for (String name : List.of("a", "b")) {
+            deep.append("let ").append(name).append("0 = ").append(PEOPLE).append("->filter(r|$r.AGE_VAL > 0);\n");
+            for (int i = 1; i <= 30; i++) {
+                deep.append("let ").append(name).append(i).append(" = $").append(name).append(i - 1)
+                        .append("->concatenate($").append(name).append(i - 1).append(")->distinct();\n");
+            }
+        }
+        String query = "{|" + deep + "$a30->join($b30" + inner + "r_')->join($a30" + inner + "s_')->join($b30" + inner
+                + "t_')" + sorted + ";}";
+        // two relations compared by what they are written as are walked whole, each let twice at every let
+        String sql = assertTimeoutPreemptively(Duration.ofSeconds(60), () -> generateSql(query), query);
+        assertEquals(2, tableReads(sql), query);
+        assertEquals(62, count(sql, SHARED), query);
+    }
+
+    @Test
     @DisplayName("a relation read once is written where it stands: no common table expression")
     void aRelationReadOnceIsNotShared() {
         String sql = generateSql(PEOPLE + "->filter(r|$r.AGE_VAL > 0)->from(test::TestRuntime)");
