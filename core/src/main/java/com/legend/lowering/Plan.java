@@ -18,6 +18,7 @@ import com.legend.compiler.spec.typed.TypedAggregate;
 import com.legend.compiler.spec.typed.TypedCast;
 import com.legend.compiler.spec.typed.TypedCollection;
 import com.legend.compiler.spec.typed.TypedConcatenate;
+import com.legend.compiler.spec.typed.TypedDeployedRead;
 import com.legend.compiler.spec.typed.TypedDistinct;
 import com.legend.compiler.spec.typed.TypedDrop;
 import com.legend.compiler.spec.typed.TypedEnumValue;
@@ -29,6 +30,7 @@ import com.legend.compiler.spec.typed.TypedFrom;
 import com.legend.compiler.spec.typed.TypedFuncCol;
 import com.legend.compiler.spec.typed.TypedGraphTree;
 import com.legend.compiler.spec.typed.TypedGroupBy;
+import com.legend.compiler.spec.typed.TypedHeldTable;
 import com.legend.compiler.spec.typed.TypedIf;
 import com.legend.compiler.spec.typed.TypedJoin;
 import com.legend.compiler.spec.typed.TypedCollectionRelation;
@@ -50,6 +52,7 @@ import com.legend.compiler.spec.typed.TypedTableReference;
 import com.legend.compiler.spec.typed.TypedTds;
 import com.legend.compiler.spec.typed.TypedTypeRef;
 import com.legend.compiler.spec.typed.TypedVariable;
+import com.legend.compiler.spec.typed.TypedViewRelation;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -73,7 +76,7 @@ final class Plan {
     }
 
     /** A step that rows begin at; {@code number} says which of the plan's reads it is, the first being 0. */
-    sealed interface Source extends Step permits Read, Document, Written, Combine, Rows, Shared {
+    sealed interface Source extends Step permits Read, Document, Written, Combine, Rows, Shared, Kept, Deployed {
         int number();
     }
 
@@ -178,6 +181,38 @@ final class Plan {
 
         Document(TypedSourceUrl at, int number) {
             this.at = at;
+            this.number = number;
+        }
+
+        @Override
+        public int number() {
+            return number;
+        }
+    }
+
+    /** The rows of a table the statement's session holds. */
+    static final class Kept implements Source {
+        final TypedHeldTable table;
+        final int number;
+
+        Kept(TypedHeldTable table, int number) {
+            this.table = table;
+            this.number = number;
+        }
+
+        @Override
+        public int number() {
+            return number;
+        }
+    }
+
+    /** The rows deployed for an access point. */
+    static final class Deployed implements Source {
+        final TypedDeployedRead read;
+        final int number;
+
+        Deployed(TypedDeployedRead read, int number) {
+            this.read = read;
             this.number = number;
         }
 
@@ -947,7 +982,18 @@ final class Plan {
         TypedSpec source = root;
         while (!(source instanceof TypedTableReference || source instanceof TypedSourceUrl
                 || source instanceof TypedConcatenate || source instanceof TypedTds
+                || source instanceof TypedHeldTable || source instanceof TypedDeployedRead
                 || (shares != null && source != itself && shares.names(lowerer, source)))) {
+            // a from() says where its rows are read and nothing of them, and a view is the query it names: neither
+            // is a step
+            if (source instanceof TypedFrom from) {
+                source = from.source();
+                continue;
+            }
+            if (source instanceof TypedViewRelation view) {
+                source = view.body();
+                continue;
+            }
             TypedSpec under = switch (source) {
                 case TypedLimit limit -> limit.source();
                 case TypedDrop drop -> drop.source();
@@ -986,8 +1032,10 @@ final class Plan {
             Plan named = shares.of(lowerer, source);
             type = named == null ? type : named.type;
         } else if (source instanceof TypedConcatenate together) {
-            // each different row of rows put together, whole, is how those rows are put together and no step after
-            TypedDistinct once = next >= 0 && over.get(next) instanceof TypedDistinct d && Lowerer.wholeRow(d) ? d : null;
+            // each different row of rows put together, whole, is how those rows are put together and no step after;
+            // with a from() between the two it is a step of its own
+            TypedDistinct once = next >= 0 && over.get(next) instanceof TypedDistinct d && d.source() == together
+                    && Lowerer.wholeRow(d) ? d : null;
             row = draft.combine(together, once, draft.steps);
             if (once != null) {
                 // the select of such rows lists each of their columns, where that of a table gives its star
@@ -998,6 +1046,10 @@ final class Plan {
             row = draft.document(document, draft.steps);
         } else if (source instanceof TypedTds literal) {
             row = draft.written(literal, draft.steps);
+        } else if (source instanceof TypedHeldTable kept) {
+            row = draft.kept(kept, draft.steps);
+        } else if (source instanceof TypedDeployedRead deployed) {
+            row = draft.deployed(deployed, draft.steps);
         } else {
             row = draft.read((TypedTableReference) source, draft.steps);
         }
@@ -1856,6 +1908,52 @@ final class Plan {
                 return null;
             }
             Read read = new Read(table, reads++);
+            into.add(read);
+            return new TableRow(this, read.number, declared.columns());
+        }
+
+        /** The read of {@code table}, which the session holds, added to {@code into}: its row, or null where a column
+         *  of it is itself a row. */
+        @com.legend.base.Nullable Row kept(TypedHeldTable table, List<Step> into) {
+            Type.RelationType declared = Type.schemaView(table.info().type());
+            if (declared == null || nests(declared)) {
+                return null;
+            }
+            Kept read = new Kept(table, reads++);
+            into.add(read);
+            return new TableRow(this, read.number, declared.columns());
+        }
+
+        /** Whether {@code value} reads a name that is no let or parameter of the query: a row, or what a function
+         *  inside it binds. */
+        private boolean readsARow(TypedSpec value) {
+            if (value instanceof TypedVariable name) {
+                return !lowerer.letBound(name.name()) || (outer != null && outer.binds(name.name()));
+            }
+            for (TypedSpec child : value.children()) {
+                if (readsARow(child)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** The read of what is deployed for an access point added to {@code into}: its row, or null where a column
+         *  of it is itself a row, or a value it is asked with is no plan's. A value that reads a row is written
+         *  against the rows around the read, which the fold rules keep; a table query in one is a plan of its own,
+         *  as in any value. */
+        @com.legend.base.Nullable Row deployed(TypedDeployedRead deployed, List<Step> into) {
+            Type.RelationType declared = Type.schemaView(deployed.info().type());
+            if (declared == null || nests(declared)) {
+                return null;
+            }
+            Reads asked = new Reads(this, List.of(), List.of());
+            for (TypedSpec value : deployed.values()) {
+                if (readsARow(value) || !asked.of(value)) {
+                    return null;
+                }
+            }
+            Deployed read = new Deployed(deployed, reads++);
             into.add(read);
             return new TableRow(this, read.number, declared.columns());
         }

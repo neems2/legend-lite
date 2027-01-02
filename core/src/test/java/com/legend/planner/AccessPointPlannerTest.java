@@ -211,6 +211,10 @@ class AccessPointPlannerTest {
         assertEquals("SELECT \"t0\".\"ID\" AS \"ID\", \"t0\".\"SHARE\" AS \"SHARE\" FROM TABLE(\"T__DESK\".\"AT\"(CAST(NULL AS VARCHAR), CAST(DATE '2026-01-01'"
                 + " AS DATE), ?, CAST(TIMESTAMP '2026-01-01T00:00:00' AS TIMESTAMP_NTZ))) AS \"t0\" WHERE \"t0\".\"SHARE\" >"
                 + " CAST(1.0 AS NUMBER(2,1))", read.apply(ACCOUNT, at));
+        // asked with how many trades are deployed, in a statement that holds another query of them
+        says(read.apply(SERVER, "|let n = #P{t::Desk.trades}#->size(); #P{t::Desk.at([], %2026-01-01, $n, %2026-01-01T00:00:00)}#"
+                + "->filter(t|#P{t::Desk.trades}#->filter(u|$u.ID == $t.ID)->isNotEmpty());"),
+                "CAST((SELECT COUNT(*) FROM t__desk.trades AS \"t0\") AS BIGINT)", "WHERE EXISTS");
         says(read.apply(FILE, "|#P{t::Desk.trades}#->select(~[ID])"), "FROM TRADE AS");
         String others = POINTS + ", again: LH(|#P{t::Desk.trades}#->select(~[ID]))";
         for (String history : List.of(SERVER, ACCOUNT)) {

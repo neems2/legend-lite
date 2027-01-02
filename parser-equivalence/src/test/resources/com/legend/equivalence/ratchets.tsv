@@ -547,7 +547,7 @@ own_corpus.matched:src/test/java/com/legend/integration/UnionOfNumbersTest.java	
 
 own_corpus.matched:src/test/java/com/legend/integration/UnionTargetLeanJoinTest.java	7
 
-own_corpus.matched:src/test/java/com/legend/integration/UserFunctionIntegrationTest.java	104
+own_corpus.matched:src/test/java/com/legend/integration/UserFunctionIntegrationTest.java	105
 
 own_corpus.matched:src/test/java/com/legend/integration/VariantIntegrationTest.java	5
 
@@ -597,7 +597,7 @@ own_corpus.matched:src/test/java/com/legend/lowering/PlanGeneratedTest.java	1
 
 own_corpus.matched:src/test/java/com/legend/lowering/PlanGraphTest.java	16
 
-own_corpus.matched:src/test/java/com/legend/lowering/PlanTest.java	1
+own_corpus.matched:src/test/java/com/legend/lowering/PlanTest.java	3
 
 own_corpus.matched:src/test/java/com/legend/lowering/QuotedColumnNameTest.java	3
 
