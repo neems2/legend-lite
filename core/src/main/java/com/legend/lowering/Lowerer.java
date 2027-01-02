@@ -1680,6 +1680,18 @@ public final class Lowerer {
                 new ExprType(Type.relation(new Type.RelationType(List.of(column))), read.info().multiplicity()));
     }
 
+    /** Every row of what is deployed for an access point. */
+    SqlSelect deployedRead(com.legend.compiler.spec.typed.TypedDeployedRead read) {
+        return SqlSelect.starOf(DeployedReads.source(this, unswapped(read, "what is deployed for an access point"),
+                List.copyOf(enclosing)));
+    }
+
+    /** Every row of a table the statement's session holds. */
+    SqlSelect keptRead(com.legend.compiler.spec.typed.TypedHeldTable table) {
+        return SqlSelect.starOf(new SqlSource.Held(unswapped(table, "a table its session holds").identity(),
+                nextAlias(), table.columns()));
+    }
+
     SqlSelect relation(TypedSpec spec) {
         // a relation the statement reads more than once: written once, read by name (SharedRelations)
         SharedRelations.Frame frame = sharing;
@@ -1707,8 +1719,7 @@ public final class Lowerer {
             case TypedViewRelation v -> relation(v.body());
             // an access point's read: inlined at G½, never here
             case com.legend.compiler.spec.typed.TypedAccessPointRead read -> throw read.escaped();
-            case com.legend.compiler.spec.typed.TypedDeployedRead read -> SqlSelect.starOf(DeployedReads.source(this,
-                    unswapped(read, "what is deployed for an access point"), List.copyOf(enclosing)));
+            case com.legend.compiler.spec.typed.TypedDeployedRead read -> deployedRead(read);
 
             case com.legend.compiler.spec.typed.TypedRawSqlRelation raw -> rawGrid(unswapped(raw, "a raw SQL relation"));
             case com.legend.compiler.spec.typed.TypedCatalogGrid g -> catalogGrid(unswapped(g, "a catalog grid"));
@@ -1719,8 +1730,7 @@ public final class Lowerer {
             // a relation read over a reloaded slice's rows (B2d.2): each table it reads by its typed reference swapped
             case com.legend.compiler.spec.typed.TypedTableSwap ts -> overSlice(ts);
             // a table the session holds, made by an earlier step (a kept relation let, phase 5 of the Deephaven landing)
-            case com.legend.compiler.spec.typed.TypedHeldTable h -> SqlSelect.starOf(new SqlSource.Held(
-                    unswapped(h, "a table its session holds").identity(), nextAlias(), h.columns()));
+            case com.legend.compiler.spec.typed.TypedHeldTable h -> keptRead(h);
 
             case TypedFilter f -> filter(f);
 

@@ -4,11 +4,18 @@
 package com.legend.lowering;
 
 import com.legend.Compiler;
+import com.legend.compiler.spec.typed.TypedDeployedRead;
+import com.legend.compiler.spec.typed.TypedHeldTable;
+import com.legend.compiler.spec.typed.TypedPropertyAccess;
 import com.legend.compiler.spec.typed.TypedSpec;
+import com.legend.compiler.spec.typed.TypedTableReference;
+import com.legend.compiler.spec.typed.TypedVariable;
+import com.legend.sql.OutputCol;
 import com.legend.sql.SqlExpr;
 import com.legend.sql.SqlQuery;
 import com.legend.sql.SqlSelect;
 import com.legend.sql.SqlSource;
+import com.legend.sql.SqlType;
 import com.legend.sql.SqlUnion;
 import com.legend.sql.TypeFact;
 import org.junit.jupiter.api.DisplayName;
@@ -42,7 +49,13 @@ class PlanTest {
               Table T_PERSON (NAME VARCHAR(100) NOT NULL, AGE INTEGER NOT NULL, FIRM VARCHAR(50))
               Table T_FIRM (F_NAME VARCHAR(50) NOT NULL, CITY VARCHAR(50) NOT NULL)
               Table T_CITY (C_NAME VARCHAR(50) NOT NULL, COUNTRY VARCHAR(50))
+              View V_NAMED (NAME: T_PERSON.NAME PRIMARY KEY, AGE: T_PERSON.AGE)
+              View V_OLDEST (~groupBy(T_PERSON.FIRM) FIRM: T_PERSON.FIRM PRIMARY KEY, AGE: max(T_PERSON.AGE))
             )
+            ###Connection
+            RelationalDatabaseConnection test::C { store: test::DB; type: DuckDB; specification: DuckDB { }; auth: Test; }
+            ###Runtime
+            Runtime test::RT { mappings: [ ]; connections: [ test::DB: [ c: test::C ] ]; }
             """;
 
     private static final String PERSON = "#>{test::DB.T_PERSON}#";
@@ -2005,6 +2018,169 @@ class PlanTest {
         assertNotNull(plan, query);
         assertTrue(holdsQueries(plan), query);
         assertDoesNotThrow(() -> written(query), query);
+    }
+
+    /** The people, as a view names them, and the oldest of each firm's, as another does. */
+    private static final String NAMED = "#>{test::DB.V_NAMED}#";
+    private static final String OLDEST = "#>{test::DB.V_OLDEST}#";
+    private static final String BOUND = "->from(test::RT)";
+
+    /** {@code query} as the lowering is handed it, a view in it the query the view names. */
+    private static TypedSpec inlined(String query) {
+        List<TypedSpec> body = lets(query);
+        assertEquals(1, body.size(), query);
+        return body.get(0);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a view is the query it names and a from() says nothing of its rows: the steps either side are one plan's")
+    @ValueSource(strings = {
+        NAMED,
+        NAMED + "->filter(x|$x.AGE > 30)",
+        NAMED + "->filter(x|$x.AGE > 30)->sort(~AGE->descending())->limit(2)",
+        NAMED + "->project(~[name: x|$x.NAME->toUpper()])",
+        OLDEST,
+        OLDEST + "->sort(~AGE->ascending())",
+        PERSON + BOUND + "->filter(x|$x.AGE > 30)",
+        PERSON + "->filter(x|$x.AGE > 30)" + BOUND + "->project(~[name: x|$x.NAME])",
+        PERSON + "->filter(x|$x.AGE > 30)" + BOUND + "->sort(~AGE->descending())" + BOUND + "->limit(2)",
+        NAMED + BOUND + "->filter(x|$x.AGE > 30)",
+        // on a side of a join, in a value, in rows put together
+        FIRM + "->join(" + PERSON + BOUND + "->filter(x|$x.AGE > 30), JoinKind.LEFT, {f, p|$p.FIRM == $f.F_NAME}, 'p_')",
+        FIRM + "->join(" + OLDEST + ", JoinKind.LEFT, {f, o|$o.FIRM == $f.F_NAME}, 'o_')",
+        FIRM + "->filter(f|" + NAMED + "->filter(x|$x.NAME == $f.F_NAME)->isNotEmpty())",
+        FIRMS + BOUND + "->concatenate(" + CITIES + ")",
+    })
+    void passedThrough(String query) {
+        TypedSpec typed = inlined(query);
+        Plan plan = Plan.of(lowerer(), typed);
+        assertNotNull(plan, query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(typed)), query);
+    }
+
+    @Test
+    @DisplayName("the steps either side of a from(), and a view's and those after it, are one select's where a table's are")
+    void oneSelectAcross() {
+        Plan bound = Plan.of(lowerer(), inlined(PERSON + "->filter(x|$x.AGE > 30)" + BOUND
+                + "->project(~[name: x|$x.NAME])"));
+        assertNotNull(bound);
+        assertEquals(List.of(Plan.Read.class, Plan.Filter.class, Plan.Compute.class), steps(bound));
+        Plan named = Plan.of(lowerer(), inlined(NAMED + "->filter(x|$x.AGE > 30)"));
+        assertNotNull(named);
+        assertInstanceOf(Plan.Read.class, named.steps.get(0));
+        assertInstanceOf(Plan.Filter.class, named.steps.get(named.steps.size() - 1));
+    }
+
+    @Test
+    @DisplayName("each different row of rows put together is their union only with nothing between the two")
+    void eachOnceAcrossAFrom() {
+        Plan together = planOf(PLACES + "->distinct()");
+        assertNotNull(together);
+        assertEquals(List.of(Plan.Combine.class), steps(together));
+        assertFalse(written(PLACES + "->distinct()").distinct());
+        String query = PLACES + BOUND + "->distinct()";
+        Plan plan = planOf(query);
+        assertNotNull(plan);
+        assertEquals(List.of(Plan.Combine.class, Plan.Distinct.class), steps(plan));
+        // as the fold rules write it, or this throws (BothRoads)
+        assertTrue(written(query).distinct());
+    }
+
+    /** {@code spec}, each read of the people's table in it {@code whole}'s rows. */
+    private static TypedSpec swap(TypedSpec spec, java.util.function.Function<TypedTableReference, TypedSpec> whole) {
+        return spec instanceof TypedTableReference table && table.table().equals("T_PERSON") ? whole.apply(table)
+                : spec.mapChildren(child -> swap(child, whole));
+    }
+
+    private static List<OutputCol> columnsOf(TypedTableReference table) {
+        return com.legend.compiler.element.type.Type.schemaView(table.info().type()).columns().stream()
+                .map(c -> new OutputCol(c.name(), PureSql.type(c.type()), true, OutputCol.Origin.PHYSICAL)).toList();
+    }
+
+    /** The people as a table the statement's session holds. */
+    private static TypedSpec kept(TypedTableReference table) {
+        return new TypedHeldTable("people", columnsOf(table), table.info());
+    }
+
+    /** The people as what is deployed for an access point, asked with {@code values}. */
+    private static TypedSpec deployed(TypedTableReference table, List<TypedSpec> values) {
+        return new TypedDeployedRead("test::Product.people", "d1", "test", "people", false, false,
+                values.stream().<SqlType>map(v -> SqlType.Scalar.VARCHAR).toList(), values, columnsOf(table),
+                table.info());
+    }
+
+    @ParameterizedTest
+    @DisplayName("a table its session holds, and what is deployed for an access point, are read whole as a table is")
+    @ValueSource(strings = {
+        PERSON,
+        PERSON + "->filter(x|$x.AGE > 30)",
+        PERSON + "->filter(x|$x.AGE > 30)->project(~[name: x|$x.NAME, older: x|$x.AGE + 1])",
+        PERSON + "->sort(~AGE->descending())->limit(2)",
+        PERSON + "->distinct()",
+        PERSON + GROUPED,
+        PERSON + EMPLOYED,
+        PERSON + NUMBERED,
+        PERSON + "->project(~[n: x|$x.NAME, both: " + BOTH_NAMES + "])",
+    })
+    void readWhole(String query) {
+        TypedSpec held = swap(typed(query), PlanTest::kept);
+        Plan ofHeld = Plan.of(lowerer(), held);
+        assertNotNull(ofHeld, query);
+        assertInstanceOf(Plan.Kept.class, ofHeld.steps.get(0), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(held)), query);
+        TypedSpec deployed = swap(typed(query), table -> deployed(table, List.of(typed("'a'"))));
+        Plan ofDeployed = Plan.of(lowerer(), deployed);
+        assertNotNull(ofDeployed, query);
+        assertInstanceOf(Plan.Deployed.class, ofDeployed.steps.get(0), query);
+        assertDoesNotThrow(() -> lowerer().lower(List.of(deployed)), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("rows read whole on a side of a join, in a value and put together are a plan's")
+    @ValueSource(strings = {
+        FIRM + "->join(" + PERSON + ", JoinKind.LEFT, {f, p|$p.FIRM == $f.F_NAME}, 'p_')",
+        FIRM + "->join(" + PERSON + "->filter(x|$x.AGE > 30), JoinKind.INNER, {f, p|$p.FIRM == $f.F_NAME}, 'p_')",
+        FIRM + "->filter(f|" + PERSON + "->filter(x|$x.FIRM == $f.F_NAME)->isNotEmpty())",
+        FIRM + "->extend(~people: f|" + PERSON + "->filter(x|$x.FIRM == $f.F_NAME)->size())",
+        PERSON + "->select(~[NAME])->concatenate(" + PERSON + "->select(~[NAME]))",
+    })
+    void readWholeInside(String query) {
+        for (java.util.function.Function<TypedTableReference, TypedSpec> whole
+                : List.<java.util.function.Function<TypedTableReference, TypedSpec>>of(PlanTest::kept,
+                        table -> deployed(table, List.of()))) {
+            TypedSpec swapped = swap(typed(query), whole);
+            assertNotNull(Plan.of(lowerer(), swapped), query);
+            assertDoesNotThrow(() -> lowerer().lower(List.of(swapped)), query);
+        }
+    }
+
+    /** The first read of a column of the row {@code name} in {@code spec}. */
+    private static @com.legend.base.Nullable TypedSpec readOf(TypedSpec spec, String name) {
+        if (spec instanceof TypedPropertyAccess read && read.source() instanceof TypedVariable row
+                && row.name().equals(name)) {
+            return read;
+        }
+        for (TypedSpec child : spec.children()) {
+            TypedSpec found = readOf(child, name);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    @Test
+    @DisplayName("what is deployed, asked with a value that reads a row, is left to the fold rules")
+    void deployedAskedWithARow() {
+        TypedSpec firms = typed(FIRM + "->filter(f|" + PERSON + "->filter(x|$x.AGE > 30)->isNotEmpty()"
+                + " && $f.F_NAME->startsWith('A'))");
+        TypedSpec theirName = readOf(firms, "f");
+        assertNotNull(theirName);
+        assertNull(Plan.of(lowerer(), deployed((TypedTableReference) typed(PERSON), List.of(theirName))));
+        // the people deployed for the firm of each row: the statement is written, and alike both ways
+        TypedSpec asked = swap(firms, table -> deployed(table, List.of(theirName)));
+        SqlSelect written = assertInstanceOf(SqlSelect.class, lowerer().lower(List.of(asked)));
+        assertTrue(String.valueOf(written).contains("Deployed[accessPoint=test::Product.people"), String.valueOf(written));
     }
 
     @Test

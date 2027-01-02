@@ -161,6 +161,14 @@ final class PlanWriter {
                     select = lowerer.tableRead(r.table);
                     rows[r.number] = select.from();
                 }
+                case Plan.Kept k -> {
+                    select = lowerer.keptRead(k.table);
+                    rows[k.number] = select.from();
+                }
+                case Plan.Deployed d -> {
+                    select = lowerer.deployedRead(d.read);
+                    rows[d.number] = select.from();
+                }
                 case Plan.Written w -> {
                     select = lowerer.tdsLiteral(w.rows);
                     rows[w.number] = select.from();
