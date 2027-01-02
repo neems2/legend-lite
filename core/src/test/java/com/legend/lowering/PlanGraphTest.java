@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -352,13 +353,107 @@ class PlanGraphTest {
     }
 
     @ParameterizedTest
-    @DisplayName("what else is said of objects in the order of a value of theirs is the fold rules' to write")
+    @DisplayName("objects cut, then in the order of another value, are a table of their own whose order is said again")
+    @ValueSource(strings = {
+        "g::Person.all()->sortBy(p|$p.name)->take(2)->sortBy(p|$p.age)->project(~[name: p|$p.name])",
+        "g::Person.all()->sortBy(p|$p.name->toLower())->take(2)->sortBy(p|$p.age)->project(~[name: p|$p.name])",
+        "g::Person.all()->sortBy(p|$p.name)->drop(1)->sortBy(p|$p.age)->sortBy(p|$p.name)->project(~[name: p|$p.name])",
+        "g::Person.all()->sortBy(p|$p.name)->sortBy(p|$p.age)->drop(1)->sortBy(p|$p.name)->filter(p|$p.age > 3)"
+                + "->project(~[name: p|$p.name])",
+        "g::Person.all()->sortBy(p|$p.firm.name)->take(2)->sortBy(p|$p.name)->project(~[name: p|$p.name])",
+        "g::Person.all()->take(2)->sortBy(p|$p.age)->project(~[name: p|$p.name])",
+        "g::Person.all()->distinct()->sortBy(p|$p.name)->take(3)->sortBy(p|$p.age)->project(~[name: p|$p.name])",
+    })
+    void cutThenInTheOrderOfAnotherValue(String query) {
+        Plan plan = Plan.of(lowerer(), rows("|" + query));
+        assertNotNull(plan, query);
+        Plan.Rows cut = assertInstanceOf(Plan.Rows.class, plan.steps.get(0), query);
+        assertTrue(cut.ordered, query);
+        assertTrue(steps(cut.plan).contains(Plan.Cut.class), query);
+        List<Class<?>> over = steps(plan);
+        assertTrue(over.indexOf(Plan.OrderBy.class) > 0, query);
+        assertTrue(over.indexOf(Plan.Compute.class) > over.indexOf(Plan.OrderBy.class), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("each different object of a table, in the order of a column of theirs, is one select")
+    @ValueSource(strings = {
+        "g::Person.all()->distinct()->sortBy(p|$p.name)->project(~[name: p|$p.name])",
+        "g::Person.all()->filter(p|$p.age > 30)->distinct()->sortBy(p|$p.name)->project(~[name: p|$p.name])",
+        "g::Person.all()->sortBy(p|$p.name)->distinct()->project(~[name: p|$p.name])",
+        "g::Person.all()->distinct()->sortBy(p|$p.name)->sortBy(p|$p.age)->project(~[name: p|$p.name])",
+        "g::Person.all()->distinct()->sortByReversed(p|$p.name)->take(3)->project(~[name: p|$p.name])",
+    })
+    void eachDifferentObjectInTheOrderOfAColumn(String query) {
+        Plan plan = Plan.of(lowerer(), rows("|" + query));
+        assertNotNull(plan, query);
+        // their columns are listed over them as a table of their own, in whose select the order is
+        Plan.Rows once = assertInstanceOf(Plan.Rows.class, plan.steps.get(0), query);
+        assertFalse(once.ordered, query);
+        List<Class<?>> under = steps(once.plan);
+        assertEquals(Plan.Read.class, under.get(0), query);
+        assertTrue(under.indexOf(Plan.OrderBy.class) > under.indexOf(Plan.Distinct.class), query);
+        assertTrue(under.indexOf(Plan.Distinct.class) > 0, query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("a condition on objects in an order and cut, and a path read off them, is over a table of their own")
     @ValueSource(strings = {
         "g::Person.all()->sortBy(p|$p.name)->take(2)->filter(p|$p.age > 30)->project(~[name: p|$p.name])",
-        "g::Person.all()->sortBy(p|$p.name)->take(2)->sortBy(p|$p.age)->project(~[name: p|$p.name])",
+        "g::Person.all()->sortBy(p|$p.name)->take(2)->filter(p|$p.firm.name == 'x')->project(~[name: p|$p.name])",
+        "g::Person.all()->sortBy(p|$p.name)->limit(3).firm.name",
+        "g::Person.all()->sortBy(p|$p.name)->drop(3).addresses.street",
+        "g::Person.all()->sortBy(p|$p.name)->slice(1, 4).firm.name",
+        "g::Person.all()->filter(p|$p.age > 3)->sortBy(p|$p.name)->limit(3).addresses->project(~[s: x|$x.street])",
+        "g::Person.all()->sortBy(p|$p.name)->limit(3).addresses->sortBy(x|$x.street).street",
+        // in an order and not cut: the join's left side is their select all the same
+        "g::Person.all()->sortBy(p|$p.name)->limit(3)->sortBy(p|$p.age).firm.name",
+    })
+    void aConditionOrAPathOverObjectsInAnOrder(String query) {
+        Plan plan = Plan.of(lowerer(), rows("|" + query));
+        assertNotNull(plan, query);
+        Plan.Rows sorted = assertInstanceOf(Plan.Rows.class, plan.steps.get(0), query);
+        // the order those objects are in stays in their select: nothing over it is in an order it decides
+        assertFalse(sorted.ordered, query);
+        assertTrue(steps(sorted.plan).contains(Plan.OrderBy.class), query);
+        List<Class<?>> over = steps(plan);
+        assertTrue(over.contains(Plan.Filter.class) || over.contains(Plan.Join.class), query);
+    }
+
+    @ParameterizedTest
+    @DisplayName("objects inside a value, in the order of a value of the row around them and cut: a plan reads the "
+            + "key of that row. The fold rules read a sort's key by its name alone, of the objects' own table where "
+            + "that has a column of the name, so the two roads differ on these, and the comparison says so")
+    @ValueSource(strings = {
+        "g::Firm.all()->project(~[n: f|$f.name, x: f|$f.people->sortBy(p|$f.name)->take(2)->exists(p|$p.age > 3)])",
+        "g::Firm.all()->project(~[n: f|$f.name, x: f|$f.people->sortBy(p|$p.name + $f.name)->take(2)"
+                + "->exists(p|$p.age > 3)])",
+        "g::Firm.all()->filter(f|$f.people->sortBy(p|$f.id)->drop(1)->exists(p|$p.age > 3))"
+                + "->project(~[n: f|$f.name])",
+    })
+    void inTheOrderOfAValueOfTheRowAroundThem(String query) {
+        IllegalStateException differ = assertThrows(IllegalStateException.class, () -> rows("|" + query), query);
+        String said = differ.getMessage();
+        assertTrue(said.startsWith("a statement's plan and the fold rules do not write it alike"), said);
+        int folded = said.indexOf("by the folds:");
+        // the firm is the statement's first table: the plan's key is its column, the fold rules' the person's
+        assertTrue(said.substring(0, folded).contains("Column[table=t0, name="), said);
+        assertFalse(said.substring(folded).contains("Column[table=t0, name="), said);
+    }
+
+    @ParameterizedTest
+    @DisplayName("what else is said of objects in the order of a value of theirs is the fold rules' to write")
+    @ValueSource(strings = {
         "g::Person.all()->sortBy(p|$p.name)->project(~[name: p|$p.name])->sort(~name->ascending())",
         "g::Person.all()->sortBy(p|$p.name)->project(~[name: p|$p.name])->distinct()",
-        "g::Person.all()->filter(p|$p.age > 30)->distinct()->sortBy(p|$p.name)->project(~[name: p|$p.name])",
+        // each different object shows no value worked out of it: where the order goes is the fold rules' to say
+        "g::Person.all()->distinct()->sortBy(p|$p.name->toLower())->project(~[name: p|$p.name])",
+        "g::Person.all()->sortBy(p|$p.name)->sortBy(p|$p.firm.name->toOne())->distinct()->project(~[name: p|$p.name])",
+        // one value of a list in an order reads the list in it
+        "g::Firm.all()->project(~[n: f|$f.people->sortBy(p|$p.name)->map(p|$p.name)->joinStrings(',')])",
+        // a join of columns listed of them
+        "g::Person.all()->sortBy(p|$p.name)->project(~[name: p|$p.name])"
+                + "->join(g::Firm.all()->project(~[firm: f|$f.name]), JoinKind.INNER, {l, r|$l.name == $r.firm})",
     })
     void inAnOrderAndWhatIsLeft(String query) {
         assertNull(Plan.of(lowerer(), rows("|" + query)), query);
