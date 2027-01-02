@@ -3975,8 +3975,8 @@ class MappingNormalizerTest {
                         + "  } "
                         + ")");
         String reason = poisonReasons(parsed);
-        assertTrue(reason.contains("explosion"),
-                () -> "Expected the designed explosion wall; got: " + reason);
+        assertTrue(reason.contains("the starred line 'name*' of 'model::T' in mapping 'my::M' reads no list"),
+                () -> "Expected the starred line's own refusal; got: " + reason);
     }
 
     @Test

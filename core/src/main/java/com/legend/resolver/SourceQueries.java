@@ -465,6 +465,9 @@ final class SourceQueries {
                     new Plain(c.withChildren(List.of(made.mapChildren(k -> plain(k, env)))));
             case TypedNewInstanceCast c -> throw new Cannot("a cast outside a transform");
             case TypedRefusal r -> throw r.atUse();
+            // an object made in place keeps a property's refusal in the property's place, for a read of it
+            case TypedNewInstance made ->
+                    new Plain(made.mapChildren(k -> k instanceof TypedRefusal ? k : plain(k, env)));
             case TypedIf i -> choice(i, env);
             case TypedNativeCall c -> {
                 Val value = call(c, env);
@@ -1111,6 +1114,9 @@ final class SourceQueries {
             return own != null ? new Plain(own) : read(made.seen(copy.source()), pa);
         }
         TypedSpec own = ((TypedNewInstance) Pipelines.unwrapToOne(made.n())).properties().get(pa.property());
+        if (own instanceof TypedRefusal refused) {
+            throw refused.atUse();
+        }
         return own == null ? nothing(pa.info().type()) : new Plain(own);
     }
 

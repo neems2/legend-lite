@@ -987,11 +987,17 @@ final class Typer {
             throw new TypeInferenceException("Unknown type: '" + fqn
                     + "' is not a known class (in ^" + fqn + "(...) cast)");
         }
+        return new com.legend.compiler.spec.typed.TypedNewInstanceCast(fqn, checkedAsHanded(src, handoff),
+                new ExprType(new Type.ClassType(fqn), src.info().multiplicity()), setId);
+    }
+
+    /** {@code src}, typed already, checked by the facts of the model-to-model line that hands it to a set
+     *  ({@code handoff}; null where none are known). */
+    TypedSpec checkedAsHanded(TypedSpec src, M2mChecks.@com.legend.base.Nullable Handoff handoff) {
         if (handoff != null) {
             M2mChecks.handedOn(handoff, src.info().type(), m2mEngineRules.getAsBoolean(), ctx);
         }
-        return new com.legend.compiler.spec.typed.TypedNewInstanceCast(fqn, src,
-                new ExprType(new Type.ClassType(fqn), src.info().multiplicity()), setId);
+        return src;
     }
 
     // =====================================================================

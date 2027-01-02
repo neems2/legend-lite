@@ -82,22 +82,17 @@ sheet-model-to-model: MadeEachOwnerJ/size	refused	NotImplementedException: objec
 sheet-model-to-model: MadeEachOwnerT/filter	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 sheet-model-to-model: MadeEachOwnerT/none	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 sheet-model-to-model: MadeEachOwnerT/size	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
-sheet-model-to-model: StarredJ/fetch	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model: StarredJ/checked	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model: StarredJ/first2	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model: StarredJ/cols	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model: StarredJ/cols2	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model: StarredJ/filter	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model: StarredJ/none	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model: StarredJ/size	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model: StarredT/fetch	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model: StarredT/checked	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model: StarredT/first2	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model: StarredT/cols	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model: StarredT/cols2	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model: StarredT/filter	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model: StarredT/none	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model: StarredT/size	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
+sheet-model-to-model: StarredJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: StarredJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: StarredJ/first2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: StarredJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: StarredJ/cols2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model: StarredJ/filter	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+sheet-model-to-model: StarredJ/none	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+sheet-model-to-model: StarredJ/size	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+sheet-model-to-model: StarredT/filter	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+sheet-model-to-model: StarredT/none	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+sheet-model-to-model: StarredT/size	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 sheet-model-to-model: UnionJ/checked	wrong	not what legend-pure answers
 sheet-model-to-model: UnionT/checked	wrong	not what legend-pure answers
 sheet-model-to-model: ChainListJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
@@ -627,22 +622,17 @@ sheet-model-to-model-dirty: MadeEachOwnerJ/size	refused	NotImplementedException:
 sheet-model-to-model-dirty: MadeEachOwnerT/filter	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 sheet-model-to-model-dirty: MadeEachOwnerT/none	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 sheet-model-to-model-dirty: MadeEachOwnerT/size	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
-sheet-model-to-model-dirty: StarredJ/fetch	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-dirty: StarredJ/checked	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-dirty: StarredJ/first2	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-dirty: StarredJ/cols	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-dirty: StarredJ/cols2	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-dirty: StarredJ/filter	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-dirty: StarredJ/none	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-dirty: StarredJ/size	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-dirty: StarredT/fetch	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-dirty: StarredT/checked	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-dirty: StarredT/first2	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-dirty: StarredT/cols	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-dirty: StarredT/cols2	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-dirty: StarredT/filter	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-dirty: StarredT/none	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-dirty: StarredT/size	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
+sheet-model-to-model-dirty: StarredJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: StarredJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: StarredJ/first2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: StarredJ/cols on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: StarredJ/cols2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+sheet-model-to-model-dirty: StarredJ/filter	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+sheet-model-to-model-dirty: StarredJ/none	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+sheet-model-to-model-dirty: StarredJ/size	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+sheet-model-to-model-dirty: StarredT/filter	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+sheet-model-to-model-dirty: StarredT/none	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+sheet-model-to-model-dirty: StarredT/size	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 sheet-model-to-model-dirty: ChainListJ/fetch on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model-dirty: ChainListJ/checked on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 sheet-model-to-model-dirty: ChainListJ/first2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
@@ -1023,14 +1013,12 @@ sheet-model-to-model-mixed: MadeEachOwnerX/first2	refused	NotImplementedExceptio
 sheet-model-to-model-mixed: MadeEachOwnerX/filter	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 sheet-model-to-model-mixed: MadeEachOwnerX/none	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 sheet-model-to-model-mixed: MadeEachOwnerX/size	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
-sheet-model-to-model-mixed: StarredX/fetch	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-mixed: StarredX/checked	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-mixed: StarredX/first2	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-mixed: StarredX/cols	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-mixed: StarredX/cols2	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-mixed: StarredX/filter	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-mixed: StarredX/none	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-sheet-model-to-model-mixed: StarredX/size	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
+sheet-model-to-model-mixed: StarredX/fetch	refused	NotImplementedException: a value of a fetched object that reads 'first' of an object around it which its state
+sheet-model-to-model-mixed: StarredX/checked	refused	NotImplementedException: a value of a fetched object that reads 'first' of an object around it which its state
+sheet-model-to-model-mixed: StarredX/first2	refused	NotImplementedException: a value of a fetched object that reads 'first' of an object around it which its state
+sheet-model-to-model-mixed: StarredX/filter	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+sheet-model-to-model-mixed: StarredX/none	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+sheet-model-to-model-mixed: StarredX/size	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
 reviews-777: XJ/g1 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-777: XJ/g2	fails inside	DataError: the statement reading the data: payload was refused: Binder Error: column "u_frame_ord__" must appe
 reviews-777: XJ/g2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
@@ -2298,68 +2286,52 @@ reviews-790: BOTH/q	refused	MappingResolutionException: property 'j' of class 't
 reviews-790: IFMADE/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: EXMADE/q	refused	MappingResolutionException: property 'j' of class 't::E' has no binding in mapping 't::M': its class requires 
 reviews-790: LETMADE/q on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
-reviews-791: DerivedJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: DerivedJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: DerivedT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: DerivedT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedJ/u	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedT/u	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainJ/filt	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainJ/joined	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainJ/list	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainJ/empty	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainJ/hop	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainJ/hopf	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainJ/mapcat	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainJ/filt1	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainJ/owncount	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainJ/owncnt2	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainJ/lim	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainJ/f0	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainJ/alias	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainJ/grp	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainT/filt	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainT/joined	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainT/list	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainT/empty	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainT/hop	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainT/hopf	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainT/mapcat	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainT/filt1	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainT/owncount	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainT/owncnt2	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainT/lim	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainT/f0	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainT/alias	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CheckedPlainT/grp	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ReqCheckedJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'note*
-reviews-791: ReqCheckedJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'note*
-reviews-791: ReqCheckedT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'note*
-reviews-791: ReqCheckedT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'note*
-reviews-791: NestJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: NestJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: NestT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: NestT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: SameJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: SameJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: SameT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: SameT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: SomeJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: SomeJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: SomeT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: SomeT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: KeptJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: KeptJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: KeptT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: KeptT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: TwoJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: TwoJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: TwoT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: TwoT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
+reviews-791: DerivedJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: DerivedJ/c	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+reviews-791: DerivedT/c	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+reviews-791: CheckedJ/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the rules of the object that the
+reviews-791: CheckedJ/u on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: CheckedT/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the rules of the object that the
+reviews-791: CheckedPlainJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: CheckedPlainJ/filt	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+reviews-791: CheckedPlainJ/joined	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+reviews-791: CheckedPlainJ/list on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: CheckedPlainJ/empty	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+reviews-791: CheckedPlainJ/hop	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
+reviews-791: CheckedPlainJ/hopf	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
+reviews-791: CheckedPlainJ/mapcat	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+reviews-791: CheckedPlainJ/filt1 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: CheckedPlainJ/owncount on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: CheckedPlainJ/owncnt2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: CheckedPlainJ/lim on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: CheckedPlainJ/f0 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: CheckedPlainJ/alias on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: CheckedPlainJ/grp on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: CheckedPlainT/filt	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+reviews-791: CheckedPlainT/joined	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+reviews-791: CheckedPlainT/empty	refused	NotImplementedException: object-space operation TypedNewInstance is not supported yet
+reviews-791: CheckedPlainT/hop	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
+reviews-791: CheckedPlainT/hopf	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
+reviews-791: CheckedPlainT/mapcat	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+reviews-791: ReqCheckedJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: ReqCheckedJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: NestJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: NestJ/c	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
+reviews-791: NestT/c	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
+reviews-791: SameJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SameJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SomeJ/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the object that the line of 'es'
+reviews-791: SomeJ/c	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+reviews-791: SomeT/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the object that the line of 'es'
+reviews-791: SomeT/c	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+reviews-791: KeptJ/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the object that the line of 'es'
+reviews-791: KeptJ/c	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+reviews-791: KeptT/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the object that the line of 'es'
+reviews-791: KeptT/c	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+reviews-791: TwoJ/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the object that the line of 'es'
+reviews-791: TwoJ/c	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+reviews-791: TwoT/f	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the object that the line of 'es'
+reviews-791: TwoT/c	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
 reviews-791: SubJ/f	refused	TypeInferenceException: in function 'ask::M$class$ask::T': property 'es' of 'ask::T': expected ask::E, got ask
 reviews-791: SubJ/c	refused	TypeInferenceException: in function 'ask::M$class$ask::T': property 'es' of 'ask::T': expected ask::E, got ask
 reviews-791: SubT/f	refused	TypeInferenceException: in function 'ask::M$class$ask::T': property 'es' of 'ask::T': expected ask::E, got ask
@@ -2370,50 +2342,36 @@ reviews-791: SubOnlyJ/e2	refused	TypeInferenceException: in function 'ask::M$cla
 reviews-791: SubOnlyT/f	refused	TypeInferenceException: in function 'ask::M$class$ask::T': property 'es' of 'ask::T': expected ask::E, got ask
 reviews-791: SubOnlyT/c	refused	TypeInferenceException: in function 'ask::M$class$ask::T': property 'es' of 'ask::T': expected ask::E, got ask
 reviews-791: SubOnlyT/e2	refused	TypeInferenceException: in function 'ask::M$class$ask::T': property 'es' of 'ask::T': expected ask::E, got ask
-reviews-791: Many2J/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: Many2J/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: Many2T/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: Many2T/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: AggJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: AggJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: AggT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: AggT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: AbsOwnerJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: AbsOwnerJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: AbsOwnerJ/e	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: AbsOwnerT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: AbsOwnerT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: AbsOwnerT/e	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: EnumAbsJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'z*' i
-reviews-791: EnumAbsJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'z*' i
-reviews-791: EnumAbsT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'z*' i
-reviews-791: EnumAbsT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'z*' i
-reviews-791: EnumOwnJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: EnumOwnJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: EnumOwnT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: EnumOwnT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: OneManyJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: OneManyJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: OneManyT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: OneManyT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: AssocJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: AssocJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: AssocJ/back	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: AssocJ/backc	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: AssocT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: AssocT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: AssocT/back	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: AssocT/backc	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CapJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CapJ/u	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CapJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CapT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CapT/u	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: CapT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: EndsJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'note*
-reviews-791: EndsJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'note*
-reviews-791: EndsT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'note*
-reviews-791: EndsT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'note*
+reviews-791: Many2J/f on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+reviews-791: Many2J/c	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
+reviews-791: Many2T/c	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
+reviews-791: AggJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: AggJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: AbsOwnerJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: AbsOwnerJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: AbsOwnerJ/e	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+reviews-791: AbsOwnerT/e	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+reviews-791: EnumAbsJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: EnumAbsJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: EnumOwnJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: EnumOwnJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: OneManyJ/f	refused	TypeInferenceException: in function 'ask::M$class$ask::T': property 'es' of 'ask::T' declares multiplicity Bou
+reviews-791: OneManyJ/c	refused	TypeInferenceException: in function 'ask::M$class$ask::T': property 'es' of 'ask::T' declares multiplicity Bou
+reviews-791: OneManyT/f	refused	TypeInferenceException: in function 'ask::M$class$ask::T': property 'es' of 'ask::T' declares multiplicity Bou
+reviews-791: OneManyT/c	refused	TypeInferenceException: in function 'ask::M$class$ask::T': property 'es' of 'ask::T' declares multiplicity Bou
+reviews-791: AssocJ/f	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: the set of 'ask::E', which makes one obje
+reviews-791: AssocJ/c	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: the set of 'ask::E', which makes one obje
+reviews-791: AssocJ/back	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: the set of 'ask::E', which makes one obje
+reviews-791: AssocJ/backc	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: the set of 'ask::E', which makes one obje
+reviews-791: AssocT/f	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: the set of 'ask::E', which makes one obje
+reviews-791: AssocT/c	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: the set of 'ask::E', which makes one obje
+reviews-791: AssocT/back	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: the set of 'ask::E', which makes one obje
+reviews-791: AssocT/backc	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: the set of 'ask::E', which makes one obje
+reviews-791: CapJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: CapJ/u on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: CapJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: EndsJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: EndsJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: InnerJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: InnerJ/c	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
 reviews-791: InnerT/c	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
@@ -2430,75 +2388,65 @@ reviews-791: CondJ/f on h2	refused	DialectCapability: a list's places over a lis
 reviews-791: CondJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: ObjJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: ObjJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
-reviews-791: ChainJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ChainJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ChainFOJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ChainFOJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ChainFSJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ChainFSJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ItemSetJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ItemSetJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ItemSetT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ItemSetT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: OwnSetJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: OwnSetJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: OwnSetT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: OwnSetT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: MidJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: MidJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: MidT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: MidT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: TwoPJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: TwoPJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: TwoPJ/c2	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: TwoPT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: TwoPT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: TwoPT/c2	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ManyTJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'note*
-reviews-791: ManyTJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'note*
-reviews-791: ManyTT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'note*
-reviews-791: ManyTT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'note*
-reviews-791: DupJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: DupT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: Dup2J/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: Dup2J/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: Dup2T/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: Dup2T/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: SubStarJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: SubStarJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: SubStarT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: SubStarT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ValsJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ValsJ/fs	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ValsJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ValsT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ValsT/fs	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ValsT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: TagsJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: TagsJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: TagsJ/chk	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: StarStarJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: StarStarJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: StarStarManyJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: StarStarManyJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: StarStarOneJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: StarStarOneJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: OwnerObjsJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: OwnerObjsJ/chk	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ObjTakeJ/a	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ObjTakeJ/b	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ObjTakeJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: SubsJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: SubsJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: SubsUpJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: SubsUpJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: LocalJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: StarJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
+reviews-791: ChainJ/f	refused	NotImplementedException: a value of a fetched object that reads 'first' of an object around it which its state
+reviews-791: ChainJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: ChainFOJ/f	refused	NotImplementedException: a value of a fetched object that reads 'first' of an object around it which its state
+reviews-791: ChainFOJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: ChainFSJ/f	refused	NotImplementedException: a value of a fetched object that reads 'first' of an object around it which its state
+reviews-791: ChainFSJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: ItemSetJ/f	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: the set of 'ask::E', which makes one obje
+reviews-791: ItemSetJ/c	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: the set of 'ask::E', which makes one obje
+reviews-791: ItemSetT/f	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: the set of 'ask::E', which makes one obje
+reviews-791: ItemSetT/c	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: the set of 'ask::E', which makes one obje
+reviews-791: OwnSetJ/f	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: the set of 'ask::E', which makes one obje
+reviews-791: OwnSetJ/c	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: the set of 'ask::E', which makes one obje
+reviews-791: OwnSetT/f	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: the set of 'ask::E', which makes one obje
+reviews-791: OwnSetT/c	refused	NotImplementedException: property 'es' of 'ask::T' is not supported: the set of 'ask::E', which makes one obje
+reviews-791: MidJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: MidJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: TwoPJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: TwoPJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: TwoPJ/c2 on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: ManyTJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: ManyTJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: DupJ/f	refused	NotImplementedException: property 'owner' of 'ask::E' is not supported: its model-to-model set in 'ask::M' map
+reviews-791: DupT/f	refused	NotImplementedException: property 'owner' of 'ask::E' is not supported: its model-to-model set in 'ask::M' map
+reviews-791: Dup2J/f	refused	NotImplementedException: property 'item' of 'ask::E' is not supported: its model-to-model set in 'ask::M' maps
+reviews-791: Dup2J/c	refused	NotImplementedException: property 'item' of 'ask::E' is not supported: its model-to-model set in 'ask::M' maps
+reviews-791: Dup2T/f	refused	NotImplementedException: property 'item' of 'ask::E' is not supported: its model-to-model set in 'ask::M' maps
+reviews-791: Dup2T/c	refused	NotImplementedException: property 'item' of 'ask::E' is not supported: its model-to-model set in 'ask::M' maps
+reviews-791: SubStarJ/f	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: it holds at most one object, and its lin
+reviews-791: SubStarJ/c	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: it holds at most one object, and its lin
+reviews-791: SubStarT/f	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: it holds at most one object, and its lin
+reviews-791: SubStarT/c	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: it holds at most one object, and its lin
+reviews-791: ValsJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: ValsJ/fs on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: ValsJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: TagsJ/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-791: TagsJ/c	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
+reviews-791: TagsJ/chk on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: StarStarJ/f	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: the starred line 'sub*' of 'ask::E' give
+reviews-791: StarStarJ/c	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: the starred line 'sub*' of 'ask::E' give
+reviews-791: StarStarManyJ/f	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: the starred line 'sub*' of 'ask::E' give
+reviews-791: StarStarManyJ/c	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: the starred line 'sub*' of 'ask::E' give
+reviews-791: StarStarOneJ/f	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: the starred line 'sub*' of 'ask::E' give
+reviews-791: StarStarOneJ/c	refused	NotImplementedException: property 'sub' of 'ask::E' is not supported: the starred line 'sub*' of 'ask::E' give
+reviews-791: OwnerObjsJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: OwnerObjsJ/chk on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: ObjTakeJ/a on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: ObjTakeJ/b on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+reviews-791: ObjTakeJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SubsJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SubsJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SubsUpJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: SubsUpJ/c on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: LocalJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
+reviews-791: StarJ/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-791: StarJ/g on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
-reviews-791: StarJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
+reviews-791: StarJ/c	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
 reviews-791: StarJ/g_2 on h2	refused	DialectCapability: UNNEST reached a dialect without an unnest placement
 reviews-791: StarJ/gj on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
-reviews-791: StarJ/j	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
+reviews-791: StarJ/j	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
 reviews-791: HandJ/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-791: HandJ/g on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-791: HandJ/c	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
@@ -2510,20 +2458,19 @@ reviews-791: HandFiltJ/f	refused	NotImplementedException: object-space expressio
 reviews-791: HandBothJ/f on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
 reviews-791: HandNumsJ/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-791: PlainSetJ/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
-reviews-791: SameJ_2/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
+reviews-791: SameJ_2/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-791: SameHandJ/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
-reviews-791: FirmJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: JoinedJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: FirstJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: HasJ/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ObjJ_2/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
+reviews-791: FirmJ/f on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+reviews-791: JoinedJ/f on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
+reviews-791: FirstJ/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+reviews-791: HasJ/f on h2	refused	DialectCapability: collection membership reached a dialect without a list encoding [collection: Case]
+reviews-791: ObjJ_2/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: DeepTagsJ/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: ObjTo1J/f on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 reviews-791: ObjTo1J/c	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
-reviews-791: ChkTagsJ/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: ChkTagsJ/j	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: TagT/f	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
-reviews-791: TagT/c	refused	MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*
+reviews-791: ChkTagsJ/c	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
+reviews-791: ChkTagsJ/j	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
+reviews-791: TagT/c	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads a value of an object made for ea
 reviews-791: SrcJ/raw on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: SrcJ/rawj	wrong	not what legend-pure answers: the order of a list read once for each value of another, which sqlite gets right
 reviews-791: SrcJ/rawj on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
@@ -2653,7 +2600,6 @@ reviews-791: TSrcMx/f	refused	NotImplementedException: a graph child that is its
 reviews-791: TLitL/f	wrong	not what legend-pure answers: the order inside a list that a join brings alone, which sqlite gets right
 reviews-791: TLitL/f on h2	refused	DialectCapability: rows of each row's own, sorted, cut or told apart, reached H2, where a table inside a query
 reviews-791: TLitL/f on sqlite	differs	[{"k":1,"l":[{"i":"pen","a":["ipenx0-y0"]},{"i":"ink","a":["iinkx0-y0","iink2x0-y0"]}]}] [{"k":2,"l":[]}]
-reviews-791: TStar/f	refused	MappingResolutionException: class 'ask::L' set 'ask_L' is not mapped in mapping 'ask::M' (M2M explosion 'i*' i
 reviews-791: ThruJA1/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
 reviews-791: ThruTA1/f	refused	NotImplementedException: a value a fetched object holds, where a function over a list reads a list of the obje
 reviews-791: ThruJA2/f on h2	refused	DialectCapability: a list's places over a list that is no literal reached H2, which writes a literal's places 
@@ -3286,3 +3232,102 @@ list-of-nothing: TextPlusJ/fetch on h2	refused	DialectCapability: collection red
 list-of-nothing: TextPlusJ/cols on h2	refused	DialectCapability: collection reduction 'STRING_AGG' reached a dialect without a list encoding
 list-of-nothing: OneT/rootTimes on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
 list-of-nothing: OneT/rootTimesSome on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+starred-sets: Made/pFetch	refused	ModelException: Error in class mapping 'ask::M' for property 'lines' - Type error: 'ask::L' is not in the clas
+starred-sets: Made/pCols	refused	ModelException: Error in class mapping 'ask::M' for property 'lines' - Type error: 'ask::L' is not in the clas
+starred-sets: Made/pLines	refused	ModelException: Error in class mapping 'ask::M' for property 'lines' - Type error: 'ask::L' is not in the clas
+starred-sets: Made/pLinesFetch	refused	ModelException: Error in class mapping 'ask::M' for property 'lines' - Type error: 'ask::L' is not in the clas
+starred-sets: Star/lFetch	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite
+starred-sets: Star/lCols	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite
+starred-sets: Star/lFilter	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite
+starred-sets: Star/lSortTake	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite
+starred-sets: Star/lCount	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite
+starred-sets: Star/lGroup	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite
+starred-sets: Star/pLines	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
+starred-sets: Star/pLinesFetch	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
+starred-sets: StarF/lFetch	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite
+starred-sets: StarF/lCols	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite
+starred-sets: StarF/lFilter	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite
+starred-sets: StarF/lSortTake	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite
+starred-sets: StarF/lCount	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite
+starred-sets: StarF/lGroup	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite
+starred-sets: StarF/pLines	refused	NotImplementedException: class-result mapper reads its parameter 2 times; splicing the source chain at each re
+starred-sets: StarF/pLinesFetch	refused	NotImplementedException: class-result mapper reads its parameter 3 times; splicing the source chain at each re
+starred-sets: StarW/pFetch	refused	NotImplementedException: property 'lines' of 'ask::P' is not supported: the starred line 'item*' of 'ask::L' i
+starred-sets: StarW/pCols	refused	NotImplementedException: property 'lines' of 'ask::P' is not supported: the starred line 'item*' of 'ask::L' i
+starred-sets: StarW/lFetch	refused	MappingResolutionException: class 'ask::L' is not mapped in mapping 'ask::M' (the starred line 'item*' of 'ask
+starred-sets: StarW/lCols	refused	MappingResolutionException: class 'ask::L' is not mapped in mapping 'ask::M' (the starred line 'item*' of 'ask
+starred-sets: StarW/lFilter	refused	MappingResolutionException: class 'ask::L' is not mapped in mapping 'ask::M' (the starred line 'item*' of 'ask
+starred-sets: StarW/lSortTake	refused	MappingResolutionException: class 'ask::L' is not mapped in mapping 'ask::M' (the starred line 'item*' of 'ask
+starred-sets: StarW/lCount	refused	MappingResolutionException: class 'ask::L' is not mapped in mapping 'ask::M' (the starred line 'item*' of 'ask
+starred-sets: StarW/lGroup	refused	MappingResolutionException: class 'ask::L' is not mapped in mapping 'ask::M' (the starred line 'item*' of 'ask
+starred-sets: StarW/pLines	refused	NotImplementedException: property 'lines' of 'ask::P' is not supported: the starred line 'item*' of 'ask::L' i
+starred-sets: StarW/pLinesFetch	refused	NotImplementedException: property 'lines' of 'ask::P' is not supported: the starred line 'item*' of 'ask::L' i
+starred-sets: Values/pFetch	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::P', reads the objects that the line of 'li
+starred-sets: Values/pCols on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+starred-sets: Values/pCols on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+starred-sets: Values/lFetch	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite
+starred-sets: Single/pFetch	refused	NotImplementedException: property 'lines' of 'ask::P' is not supported: the starred line 'tag*' of 'ask::L' in
+starred-sets: Single/pCols	refused	NotImplementedException: property 'lines' of 'ask::P' is not supported: the starred line 'tag*' of 'ask::L' in
+starred-sets: Single/lFetch	refused	MappingResolutionException: class 'ask::L' is not mapped in mapping 'ask::M' (the starred line 'tag*' of 'ask:
+starred-sets: AtMostOne/pFetch	refused	NotImplementedException: property 'one' of 'ask::P' is not supported: it holds at most one object, and its lin
+starred-sets: AtMostOne/pCols	refused	NotImplementedException: property 'one' of 'ask::P' is not supported: it holds at most one object, and its lin
+starred-sets: AtMostOne/lFetch	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite
+starred-sets: Two/pFetch	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::P', reads the object that the line of 'leg
+starred-sets: Two/pCols on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+starred-sets: Two/pCols on sqlite	breaks	IllegalArgumentException: column 'q' (Integer, slot ARRAY<BIGINT>): a cell ArrayList [5, 7] is not its type's 
+starred-sets: Two/pSize on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+starred-sets: One/pFetch	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::P', reads the object that the line of 'leg
+starred-sets: Places/pFetch	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::P', reads the objects that the line of 'le
+starred-sets: Places/pCols on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+starred-sets: Places/pCols on sqlite	breaks	IllegalArgumentException: column 'q' (Integer, slot ARRAY<BIGINT>): a cell ArrayList [5, 7] is not its type's 
+starred-sets: Places/pSize on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+starred-sets: Ifs/pFetch	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::P', reads the objects that the line of 'le
+starred-sets: Ifs/pCols on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+starred-sets: Ifs/pCols on sqlite	breaks	IllegalArgumentException: column 'q' (Integer, slot ARRAY<BIGINT>): a cell ArrayList [5, 7] is not its type's 
+starred-sets: Ifs/pSize on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+starred-sets: Concat/pFetch	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::P', reads the object that the line of 'leg
+starred-sets: Concat/pCols on h2	refused	DialectCapability: LIST_TRANSFORM reached a dialect without a list encoding
+starred-sets: Concat/pCols on sqlite	breaks	IllegalArgumentException: column 'q' (Integer, slot ARRAY<BIGINT>): a cell ArrayList [5, 7] is not its type's 
+starred-sets: Concat/pSize on h2	refused	DialectCapability: LIST_FILTER reached a dialect without a list encoding
+starred-sets: Boss/fetch	refused	NotImplementedException: a query over a class mapped in Pure, 'ask::T', reads the object that the line of 'es'
+starred-sets: Boss/cols	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+starred-sets: Own/fetch on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+starred-sets: Own/fetch on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+starred-sets: Own/cols on h2	refused	NotImplementedException: the query executes on DuckDB but the session is H2 — dialect/connection mismatch
+starred-sets: Own/cols on sqlite	refused	NotImplementedException: the query executes on DuckDB but the session is SQLite — dialect/connection mismatch
+starred-sets: Self/q1	refused	NotImplementedException: property 'sub' of 'ask::L' is not supported: its line gives it the objects of the set
+starred-sets: StarStar/q1	refused	NotImplementedException: property 'n' of 'ask::L' is not supported: the starred line 'n*' of 'ask::L' gives ea
+starred-sets: Wrong/q0	refused	ModelException: Error in class mapping 'ask::M' for property 'lines' - Type error: 'ask::S' is not in the clas
+starred-sets: Missing/q1	refused	NotImplementedException: property 'owner' of 'ask::L' is not supported: its class requires it, and its set in 
+starred-sets: Twice/q0	refused	NotImplementedException: property 'item' of 'ask::L' is not supported: its model-to-model set in 'ask::M' maps
+starred-sets: SubSrc/q0	refused	ModelException: Error in class mapping 'ask::M' for property 'lines' - Type error: 'ask::S' is not 'ask::S2' o
+starred-sets: TwiceOwner/q0	refused	NotImplementedException: property 'owner' of 'ask::L' is not supported: its model-to-model set in 'ask::M' map
+starred-sets: MissCols/q0	refused	NotImplementedException: property 'owner' of 'ask::L' is not supported: its class requires it, and its set in 
+starred-sets: EndOne/q0	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: EndOne/q1	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: EndOpt/q0	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: EndOpt/q1	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: EndMany/q0	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: EndMany/q1	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: XS/q0	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: XS/q1	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: EndUp/q1	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: EndUp/q2	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: EndGiven/q1	refused	NotImplementedException: property 'l' of 'ask::W' is not supported: it is an end of an association, which its 
+starred-sets: Derived/q1	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: Derived/q2	refused	NotImplementedException: auto-map mapper body node TypedNewInstance is not inlinable yet
+starred-sets: Narrow/q1	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite
+starred-sets: IncK/q1	refused	NotImplementedException: property 'lines' of 'ask::P' is not supported: its line gives it the objects of the s
+starred-sets: IncFetch/q0	refused	NotImplementedException: property 'lines' of 'ask::P' is not supported: its line gives it the objects of the s
+starred-sets: IncFetch/q1	refused	NotImplementedException: property 'lines' of 'ask::P' is not supported: its line gives it the objects of the s
+starred-sets: IncFetch/q2	refused	NotImplementedException: property 'lines' of 'ask::P' is not supported: its line gives it the objects of the s
+starred-sets: TwoInc/q1	refused	NotImplementedException: property 'lines' of 'ask::P' is not supported: its line gives it the objects of the s
+starred-sets: TwoInc/q2	refused	NotImplementedException: property 'lines' of 'ask::P' is not supported: its line gives it the objects of the s
+starred-sets: BothInc/q0	refused	MappingResolutionException: runtime 'ask::RT' has 0 mappings binding class 'ask::P' (of 1 candidates); class-q
+starred-sets: BothInc/q1	refused	MappingResolutionException: runtime 'ask::RT' has 0 mappings binding class 'ask::P' (of 1 candidates); class-q
+starred-sets: BothInc/q2	refused	MappingResolutionException: runtime 'ask::RT' has 0 mappings binding class 'ask::P' (of 1 candidates); class-q
+starred-sets: IncRoot/q0	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite
+starred-sets: IncRoot/q1	refused	NotImplementedException: the objects of 'ask::L' as a query's rows: its set in 'ask::M' makes one for each ite
+starred-sets: Dup/q0	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: DupRead/q0	refused	NotImplementedException: property 'w' of 'ask::L' is not supported: it is an end of an association, which its 
+starred-sets: Redef/q0	refused	NotImplementedException: property 'owner' of 'ask::L' is not supported: its class requires it, and its set in 

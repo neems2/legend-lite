@@ -40,21 +40,6 @@ class LegendLiteGapTest {
         assertNull(reject(src), label + " is expected to be ACCEPTED at model build");
     }
 
-    /** A gap of lite's in a mapping is no model error (the normalizer on demand, 2026-12-16; register row S1): the
-     *  model compiles, as legend-engine compiles it, and the class is refused when a query needs it, naming the
-     *  gap. */
-    private void refusedWhenUsed(String label, String fragment, String src, String mapping, String classFqn) {
-        assertNull(reject(src), label + " is a gap of lite's, never a model error: the model compiles");
-        var model = com.legend.Compiler.compileModel(src);
-        String poison = model.mappingPoison(mapping, classFqn).map(com.legend.model.Withheld::reason).orElseGet(
-                () -> com.legend.testing.TypedCode.unwritten(model).get(mapping + "$class$" + classFqn));
-        assertNotNull(poison, label + " is realized now — the gap has CLOSED. Remove it from "
-                + "this test and from the exclusion that skips it.");
-        assertTrue(poison.contains(fragment),
-                label + " is still refused but with a different message, so the reason for the "
-                        + "exclusion may have changed: " + poison);
-    }
-
     /** A gap of lite's in a line of {@code demo::Tgt}'s set is no model error (register row S1): the model compiles,
      *  as legend-engine compiles it, and a query that reads the line's {@code property} is refused, naming the gap;
      *  one that reads the set's others answers. */
@@ -166,14 +151,33 @@ class LegendLiteGapTest {
     }
 
     @Test
-    @DisplayName("an M2M explosion (prop*:) compiles, and its class is refused when used")
+    @DisplayName("a set with a starred line (prop*:) compiles, and its objects are refused as a query's rows")
     void m2mExplosion() {
-        refusedWhenUsed("an M2M explosion", "M2M explosion", """
+        String src = """
                 Class demo::Src { k: String[1]; parts: String[*]; }
                 Class demo::Tgt { k: String[1]; part: String[0..1]; }
                 ###Mapping
                 Mapping demo::M ( demo::Tgt: Pure { ~src demo::Src k: $src.k, part*: $src.parts } )
-                """, "demo::M", "demo::Tgt");
+                """;
+        assertEquals(List.of(), com.legend.Compiler.compileErrors(src),
+                "a set with a starred line is a gap of lite's, never a model error: the model compiles");
+        var ctx = com.legend.Compiler.compileModel(src + """
+                ###Runtime
+                Runtime demo::R
+                {
+                  mappings: [demo::M];
+                  connections: [ ModelStore: [ j: #{ JsonModelConnection { class: demo::Src;
+                    url: 'data:application/json,[{"k":"a","parts":["x","y"]}]'; } }# ] ];
+                }
+                """);
+        Throwable refused = assertThrows(Throwable.class, () -> com.legend.Compiler.query(ctx,
+                "|demo::Tgt.all()->graphFetch(#{demo::Tgt{k,part}}#)->serialize(#{demo::Tgt{k,part}}#)"
+                        + "->from(demo::M, demo::R)").plan("demo::R"),
+                "the objects of a set with a starred line are a query's rows now: the gap has CLOSED. Remove it from"
+                        + " this test and from the exclusion that skips it.");
+        assertTrue(refused.getMessage().contains("the objects of 'demo::Tgt' as a query's rows"),
+                "a set with a starred line is still refused at a query's root but with a different message, so the"
+                        + " reason for the exclusion may have changed: " + refused);
     }
 
     @Test

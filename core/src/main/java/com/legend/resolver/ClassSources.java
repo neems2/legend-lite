@@ -1317,7 +1317,7 @@ public final class ClassSources {
         composedClasses.add(classFqn);
         CompiledFunction cf = broughtIn(realizing(set), dated(classFqn));
         TypedMap map = (TypedMap) cf.body().get(cf.body().size() - 1);
-        TypedNewInstance ctor = (TypedNewInstance) map.mapper().body().get(map.mapper().body().size() - 1);
+        TypedNewInstance ctor = oneOfEach(map, mappingFqn, classFqn);
         TypedSpec extent = map.source();
         if (outside.transforms()) {
             extent = outsideStore(extent);
@@ -1602,6 +1602,24 @@ public final class ClassSources {
                 && Type.asClassType(map.source().info().type()) instanceof Type.ClassType;
     }
 
+    /** The object that {@code map}, the end of the function of {@code classFqn}'s set in {@code mappingFqn}, makes of
+     *  each of its source's. A set that makes one for each item of a list is read where a line gives its objects to a
+     *  property, not as a set's own yet. */
+    private static TypedNewInstance oneOfEach(TypedMap map, String mappingFqn, String classFqn) {
+        TypedLambda mapper = map.mapper();
+        TypedSpec made = mapper.body().get(mapper.body().size() - 1);
+        if (made instanceof TypedNewInstance ctor && mapper.parameters().size() == 1) {
+            return ctor;
+        }
+        if (made instanceof TypedMap) {
+            throw new NotImplementedException(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "the objects of '" + classFqn
+                    + "' as a query's rows: its set in '" + mappingFqn + "' makes one for each item of a list (its"
+                    + " starred lines), and lite reads them only where a line gives them to a property");
+        }
+        throw new IllegalStateException("resolver bug: map terminal for '" + classFqn + "' in '" + mappingFqn
+                + "' is not a 1-param ^Class(...) constructor lambda: " + made.getClass().getSimpleName());
+    }
+
     /** The one function that realizes {@code set}. */
     private TypedFunction realizing(MappingDefinition.ClassBinding set) {
         List<TypedFunction> fns = ctx.findFunction(set.functionFqn());
@@ -1715,14 +1733,7 @@ public final class ClassSources {
                     + " (normalizer contract: pipeline -> map(row|^Class(...)))");
         }
         TypedLambda mapper = map.mapper();
-        TypedSpec mapperBody = mapper.body().get(mapper.body().size() - 1);
-        if (!(mapperBody instanceof TypedNewInstance ctor)
-                || mapper.parameters().size() != 1) {
-            throw new IllegalStateException("resolver bug: map terminal for '"
-                    + classFqn + "' in '" + mappingFqn + "' is not a 1-param"
-                    + " ^Class(...) constructor lambda: "
-                    + mapperBody.getClass().getSimpleName());
-        }
+        TypedNewInstance ctor = oneOfEach(map, mappingFqn, classFqn);
 
         TypedSpec pipeline = sealExtentWindows(map.source());
         Type.RelationType rowType = Type.relationSchema(pipeline.info().type());

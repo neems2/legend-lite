@@ -1019,6 +1019,44 @@ The page: `docs/designs/2026-12-31-a-list-of-nothing.md`. Its first part is buil
   query. Legend-engine's answer is to be read before it is fixed. The same with the cut outside the mapper is one
   row, rightly.
 
+### What is left of a list's items as the rows of a query (the order's second table, row 2)
+
+The page: `docs/designs/2027-01-01-a-lists-items-as-the-rows-of-a-query.md`. Its first pull request built a set with
+starred lines read where a line gives its objects to a property; what it leaves, each refused by name today
+(`use-cases/starred-sets`, `worked-answers/starred-lines`):
+
+- **The set's objects as a query's rows** (`Line.all()`), the page's third part: 3 of legend-engine's model to model
+  tests and the 18 "row explosion" tests of its mapping features. It needs the rows after a step (row 1's second
+  part) first. A union that holds such a set is refused with the same words.
+- **A fetch of the objects made of a list of plain values** (`tag*: $src.tags`; as columns they answer), and **a
+  list written in the line** (`side*: [$src.buy, $src.sell]`, one trade as two legs, which the user chose to take
+  in). `main` refuses both in Pure's own spelling too: the resolver's work, before or with the third part.
+- **A starred set whose objects hold the objects of a set with no starred line** (each line its product), fetched
+  or not: such an object is read through its set, which an object made for each item is not yet. Legend-engine
+  answers it (the parked #791 answered the fetch that leaves the property out).
+- **A count of such objects, whether one is there, a filter of them, inside a query's own lambda**
+  (`$t.es->size()`, `->exists(...)`): "class-result mapper reads its parameter N times" and "object-space operation
+  TypedNewInstance is not supported yet", as for Pure's way of writing the same list (step 8's list above).
+- **An object the line hands the set that is not the line's own source,** or is picked by the line
+  (`es: $src.boss`, `es: if(..., |$src, |[])`, `es: [$src, $src]`): the function is written and typed, and the
+  read is refused as Pure's spelling of it is ("reads the object that the line of 'es' builds").
+- **A starred set of a mapping that the asked mapping includes,** where a line of the asked mapping hands it an
+  object (`starred-sets`: `IncK`, `IncFetch`, `TwoInc`): the property is refused by name and the others answer, as
+  on `main`. The set's objects are written from its mapping's record, and the writer holds the asked mapping's
+  alone; the normalizer has every mapping's, so the fix is to hand the writer the set's own.
+- **An association from a starred set's objects** (`starred-sets`: `XS`, `EndOne`, `EndOpt`, `EndMany`, `EndUp`,
+  `Dup`): refused by name, mapped or not, where a set with no starred line follows a mapped one. It is followed
+  from a set's own objects, so it comes with the third part.
+- **On `main`, found here:** a class whose set is in an included mapping alone is not found where the query names
+  no mapping and the runtime lists the mapping that includes it ("runtime has 0 mappings binding class":
+  `starred-sets`, `BothInc`; the same with no starred line).
+- **On H2,** a list from a JSON record is refused ("a list's places over a list that is no literal reached H2").
+- **Pure's own ways of writing two legs of one trade, read as columns, fail inside on SQLite and H2** (on `main`
+  as now; `starred-sets`: `Two/pCols`, `Places/pCols`, `Ifs/pCols`, `Concat/pCols` on SQLite, "a cell ArrayList
+  [5, 7] is not its type's carrier"; `One/pCols` on H2, "the driver's value, a [B [B@4c6b4ed7, is not of that
+  kind", whose text holds an address that changes from one run to the next, so the suite leaves the question out):
+  the list comes back in one cell where a column of one value was planned. DuckDB answers a list in the cell.
+
 ## 5. Typed objects in place of JSON text
 
 The user, 2026-12-24: "we want to see if makes sense to return typed objects from the database like structs instead of

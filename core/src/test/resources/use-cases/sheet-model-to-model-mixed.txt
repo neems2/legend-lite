@@ -1750,35 +1750,43 @@ Runtime ask::RT { mappings: [ ask::M ]; connections: [ ask::DB: [ c: ask::C ], M
 @@q StarredX fetch ask::RT
 ask::T.all()->graphFetch(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+!! NotImplementedException: a value of a fetched object that reads 'first' of an object around it which its statement does not hold is not supported yet
 @@q StarredX checked ask::RT
 ask::T.all()->graphFetchChecked(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+!! NotImplementedException: a value of a fetched object that reads 'first' of an object around it which its statement does not hold is not supported yet
 @@q StarredX first2 ask::RT
 ask::T.all()->sortBy(t|$t.k)->take(2)->graphFetch(#{ask::T{k, p{owner, item}}}#)->serialize(#{ask::T{k, p{owner, item}}}#)
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+!! NotImplementedException: a value of a fetched object that reads 'first' of an object around it which its statement does not hold is not supported yet
 @@q StarredX cols ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.owner], ['k', 'v'])
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+[1, Ann]
+[1, Ann]
+[2, null]
+[3, Cy]
+[4, Di]
 @@q StarredX cols2 ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p.owner, t|$t.p.item], ['k', 'v', 'w'])
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+[1, Ann, ink]
+[1, Ann, pen]
+[2, null, null]
+[3, Cy, cup]
+[4, Di, box]
 @@q StarredX filter ask::RT
 ask::T.all()->filter(t|$t.p->exists(o|$o.owner == 'Ann'))->project([t|$t.k], ['k'])
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
 @@q StarredX none ask::RT
 ask::T.all()->filter(t|$t.p->isEmpty())->project([t|$t.k], ['k'])
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
 @@q StarredX size ask::RT
 ask::T.all()->project([t|$t.k, t|$t.p->size()], ['k', 'n'])
 @@a
-!! MappingResolutionException: class 'ask::E' set 'ask_E' is not mapped in mapping 'ask::M' (M2M explosion 'item*' is a roadmap feature (index-aligned zip fan-out — one target instance per source element); mapping=ask::M)
+!! NotImplementedException: object-space operation TypedNewInstance is not supported yet
 @@seed SetFilterX
 PE|1|Ann|Lee|Acme
 PE|2|Bob|Ray|null

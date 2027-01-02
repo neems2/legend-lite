@@ -617,6 +617,45 @@ public final class KnowledgeLayer {
         return null;
     }
 
+    /** How many the property {@code name} holds as seen from {@code cd}: its own stored property, else an
+     * association end injected onto it, else the same on each superclass in turn, as {@link #propertyType} finds
+     * its type. Null when nothing declares it; null class, null answer. */
+    public com.legend.protocol.@com.legend.base.Nullable Multiplicity propertyHolds(
+            @com.legend.base.Nullable ClassDefinition cd, String name) {
+        return propertyHolds(cd, name, null);
+    }
+
+    private com.legend.protocol.@com.legend.base.Nullable Multiplicity propertyHolds(
+            @com.legend.base.Nullable ClassDefinition cd, String name,
+            java.util.@com.legend.base.Nullable Set<String> visited) {
+        if (cd == null || visited != null && !visited.add(cd.qualifiedName())) {
+            return null;
+        }
+        ClassDefinition.PropertyDefinition own = ownProperty(cd, name);
+        if (own != null) {
+            return own.multiplicity();
+        }
+        var end = model.findAssociationEnd(cd.qualifiedName(), name).orElse(null);
+        if (end != null) {
+            return end.multiplicity();
+        }
+        if (cd.superClasses().isEmpty()) {
+            return null;
+        }
+        java.util.Set<String> climbed = climbing(cd, visited);
+        for (TypeExpression supType : cd.superClasses()) {
+            String sup = above(supType);
+            if (sup == null) {
+                continue;
+            }
+            com.legend.protocol.Multiplicity inherited = propertyHolds(superClass(cd, sup), name, climbed);
+            if (inherited != null) {
+                return inherited;
+            }
+        }
+        return null;
+    }
+
     /** The declared multiplicity of stored property {@code name} on
      * {@code cd} or the nearest superclass declaring it. */
     public com.legend.protocol.@com.legend.base.Nullable Multiplicity propertyMultiplicity(

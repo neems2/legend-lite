@@ -22,3 +22,4 @@ reviews-789: E_2/take	its rows cannot be loaded	NullPointerException: Blocks
 reviews-789: E_2/join	its rows cannot be loaded	NullPointerException: Blocks
 reviews-789: E_2/bothProps	its rows cannot be loaded	NullPointerException: Blocks
 reviews-791: TConcOwn/f	not the same from one run to the next	ask::T.all()->graphFetch(#{ask::T{k,l{i,a}}}#)->serialize(#{ask::T{k,l{i,a}}}#)
+starred-sets: One/pCols	not the same from one run to the next	ask::P.all()->project([p|$p.k, p|$p.legs.side, p|$p.legs.qty],['k','s','q'])

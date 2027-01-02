@@ -1016,12 +1016,35 @@ public final class MappingNormalizer {
         if (filter != null) {
             source = b.filter(source, "src", row -> b.written(filter, row));
         }
-        return b.map(source, "src", row -> b.instance(pcm.className(), m2mFields(b, md, pcm, row).values()));
+        List<String> items = md.resolved(pcm).items(pcm.className(), md.qualifiedName());
+        if (items == null) {
+            return b.map(source, "src",
+                    row -> b.instance(pcm.className(), m2mFields(b, md, pcm, row, null, Set.of()).values()));
+        }
+        // one object for each item of the list its starred lines read
+        return b.map(source, "src", row -> b.map(read(b, row, items), ITEM,
+                item -> b.instance(pcm.className(), m2mFields(b, md, pcm, row, item, Set.of(pcm)).values())));
     }
 
-    /** The fields of a Pure set's instance over {@code row}, which its lines' expressions read as {@code $src}. */
+    /** The name an item of a set's list is read by in its function. */
+    private static final String ITEM = "srcItem";
+
+    /** The name a Pure set's lines read their source object by. */
+    private static final String SRC = "src";
+
+    private static TypedSpec read(BodyBuilder b, TypedSpec from, List<String> steps) {
+        TypedSpec at = from;
+        for (String step : steps) {
+            at = b.read(at, step);
+        }
+        return at;
+    }
+
+    /** The fields of a Pure set's instance over {@code row}, which its lines' expressions read as {@code $src}; its
+     *  starred lines' over {@code item}, one of the list they read. {@code writing}: the sets with starred lines
+     *  whose objects this instance is written inside, itself among them where it is one. */
     private static Map<String, BodyBuilder.Field> m2mFields(BodyBuilder b, ResolvedMapping md, ClassMapping.Pure pcm,
-            TypedSpec row) {
+            TypedSpec row, @com.legend.base.Nullable TypedSpec item, Set<ClassMapping.Pure> writing) {
         Map<String, BodyBuilder.Field> fields = new LinkedHashMap<>();
         ResolvedPure resolved = md.resolved(pcm);
         for (ResolvedPure.Line line : resolved.lines()) {
@@ -1029,14 +1052,31 @@ public final class MappingNormalizer {
             switch (line) {
                 case ResolvedPure.Local local -> fields.put(pb.propertyName(),
                         M2mRouteGuards.localField(b, pb, resolved.target(), md, local.collides(), row));
-                // it makes an instance of each of its values, so it says how many the set has
-                case ResolvedPure.Explosion explosion -> throw new UnsupportedMappingException(
-                        CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "M2M explosion '" + pb.propertyName() + "*' is a"
-                      + " roadmap feature (index-aligned zip fan-out \u2014 one"
-                      + " target instance per source element); mapping="
-                      + md.qualifiedName());
+                case ResolvedPure.Explosion starred -> fields.put(starred.key(), b.field(starred.key(), false, null,
+                        () -> {
+                            TypedSpec value = read(b, java.util.Objects.requireNonNull(item), starred.steps());
+                            EnumerationMapping decode = starred.decode();
+                            if (decode != null) {
+                                return m2mEnumeration(b, pb, pcm.className(), decode, () -> value);
+                            }
+                            String innerFqn = starred.valueClass();
+                            String setId = innerFqn == null ? null : M2mRouteGuards.handedTo(pb, innerFqn);
+                            if (setId != null && md.writes(setId) && md.set(setId) instanceof ClassMapping.Pure to
+                                    && ResolvedPure.starred(to)) {
+                                throw new UnsupportedMappingException(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY,
+                                        "the starred line '" + pb.propertyName() + "*' of '" + pcm.className()
+                                        + "' gives each item to the set of '" + innerFqn + "', which makes one"
+                                        + " object for each item of a list itself (its starred lines): lite reads"
+                                        + " such a set's objects where a line with no star gives them, and not"
+                                        + " of a starred line yet");
+                            }
+                            TypedSpec given = setId == null || !md.writes(setId) ? value
+                                    : handed(b, pb, java.util.Objects.requireNonNull(innerFqn), setId, md, value);
+                            return starred.one() ? b.one(given) : given;
+                        }));
                 // a name an earlier line made a gap stays one
-                case ResolvedPure.Value value -> fields.merge(value.key(), m2mField(b, value, pcm.className(), md, row),
+                case ResolvedPure.Value value -> fields.merge(value.key(),
+                        m2mField(b, value, pcm.className(), md, row, writing),
                         (held, next) -> held.refused() ? held : next);
             }
         }
@@ -1068,37 +1108,126 @@ public final class MappingNormalizer {
     /** A property's enumeration transform, Pure's {@code toDomainValue} of each value it is given: one the enumeration
      *  mapping does not list raises, where a column's answers nothing. */
     private static TypedSpec m2mEnumeration(BodyBuilder b, ClassMapping.Pure.PropertyBinding pb, String ownerClassFqn,
-            EnumerationMapping em, TypedSpec row) {
+            EnumerationMapping em, java.util.function.Supplier<TypedSpec> value) {
         if (em.valueMappings().isEmpty()) {
             throw new UnsupportedMappingException(CatalogFeature.M2M_ENUMERATION, "property '"
                     + pb.propertyName() + "' of '" + ownerClassFqn + "' is given through enumeration mapping '"
                     + pb.enumMappingId() + "', which lists no value");
         }
-        return b.map(b.written(pb.expression(), row), "given", given -> decode(b, em, given,
-                "Unmapped value: enumeration mapping '" + pb.enumMappingId()
-                        + "' does not list a value that property '" + pb.propertyName() + "' is given"));
+        return b.map(value.get(), "given", given -> decode(b, em, given, "Unmapped value: enumeration mapping '"
+                + pb.enumMappingId() + "' does not list a value that property '" + pb.propertyName() + "' is given"));
     }
 
     /** What a line of a Pure set of {@code owner} gives its property. */
     private static BodyBuilder.Field m2mField(BodyBuilder b, ResolvedPure.Value line, String owner, ResolvedMapping md,
-            TypedSpec row) {
+            TypedSpec row, Set<ClassMapping.Pure> writing) {
         ClassMapping.Pure.PropertyBinding pb = line.written();
         EnumerationMapping decode = line.decode();
         if (decode != null) {
-            return b.field(line.key(), false, null, () -> m2mEnumeration(b, pb, owner, decode, row));
+            return b.field(line.key(), false, null,
+                    () -> m2mEnumeration(b, pb, owner, decode, () -> b.written(pb.expression(), row)));
         }
         String innerFqn = line.valueClass();
         String setId = innerFqn == null ? null : M2mRouteGuards.handedTo(pb, innerFqn);
         // a primitive value, or an object no set takes: the value as written, passed through (the typer checks its
         // type against the property's)
         return setId == null || !md.writes(setId) ? b.fieldAsWritten(line.key(), false, null, pb.expression(), row)
-                : b.field(line.key(), false, null, () -> handed(b, pb, java.util.Objects.requireNonNull(innerFqn),
-                        setId, md, row));
+                : b.field(line.key(), false, null, () -> {
+                    TypedSpec value = b.written(pb.expression(), row);
+                    ClassMapping.Pure starred = md.set(setId) instanceof ClassMapping.Pure p && ResolvedPure.starred(p)
+                            ? p : null;
+                    if (starred != null && !md.resolves(starred)
+                            && !md.defining(starred).qualifiedName().equals(md.qualifiedName())) {
+                        throw new UnsupportedMappingException(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY,
+                                "its line gives it the objects of the set of '" + innerFqn + "', which makes one"
+                                + " object for each item of a list (its starred lines) and is a set of '"
+                                + md.defining(starred).qualifiedName() + "', which '" + md.qualifiedName()
+                                + "' includes: lite writes such a set's objects where a line gives them in the"
+                                + " set's own mapping alone");
+                    }
+                    // a set the record holds nothing of is read through its own function, which says why
+                    if (starred != null && md.resolves(starred)) {
+                        ClassMapping.Pure to = starred;
+                        if (!line.several()) {
+                            throw new UnsupportedMappingException(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY,
+                                    "it holds at most one object, and its line gives it the objects of the set of '"
+                                    + innerFqn + "', which makes one for each item of a list (its starred lines)");
+                        }
+                        if (writing.contains(to)) {
+                            throw new UnsupportedMappingException(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY,
+                                    "its line gives it the objects of the set of '" + innerFqn + "', which makes"
+                                    + " one object for each item of a list (its starred lines) and whose own"
+                                    + " objects hold this property: lite writes such a set's objects where a line"
+                                    + " gives them, and objects that hold their own set's have no end there");
+                        }
+                        ResolvedPure.Line toASet = md.resolved(to).handsAPlainSet(md);
+                        if (toASet != null) {
+                            throw new UnsupportedMappingException(CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY,
+                                    "the set of '" + innerFqn + "', which makes one object for each item of a list"
+                                    + " (its starred lines), gives its property '" + toASet.written().propertyName()
+                                    + "' the objects of another set, and lite reads such a set's objects only where"
+                                    + " they hold values and objects of sets with starred lines");
+                        }
+                        List<String> items = java.util.Objects.requireNonNull(
+                                md.resolved(to).items(to.className(), md.qualifiedName()));
+                        TypedSpec checked = b.handedInPlace(value, md.qualifiedName(), pb.propertyName(),
+                                sourceClasses(to, md), false);
+                        Set<ClassMapping.Pure> inside = new HashSet<>(writing);
+                        inside.add(to);
+                        // the set's lines read the object they are handed as $src
+                        return pb.expression() instanceof Variable written && SRC.equals(written.name())
+                                ? madeOf(b, md, to, items, checked, inside)
+                                : b.map(checked, SRC, each -> madeOf(b, md, to, items, each, inside));
+                    }
+                    return handed(b, pb, java.util.Objects.requireNonNull(innerFqn), setId, md, value);
+                });
     }
 
-    /** The value of {@code pb}, a line of a property of the class {@code innerFqn}, handed to the set {@code setId}. */
+    /** What the starred set {@code to} makes of {@code given}, a source object a line hands it: an object for each
+     *  item of its list. A property a reader of the set's own objects is refused ({@code resolver.ClassSources},
+     *  {@code SourceQueries.unmapped}) is refused of these too: one that two of its lines give, one its class
+     *  requires that it gives no line, and an end of an association that it gives none. */
+    private static TypedSpec madeOf(BodyBuilder b, ResolvedMapping md, ClassMapping.Pure to, List<String> items,
+            TypedSpec given, Set<ClassMapping.Pure> writing) {
+        TypedSpec list = read(b, given, items);
+        ValueSpecification filter = to.filter();
+        if (filter != null) {
+            list = b.filter(list, ITEM, item -> b.written(filter, given));
+        }
+        ResolvedPure resolved = md.resolved(to);
+        return b.map(list, ITEM, item -> {
+            Map<String, BodyBuilder.Field> fields = m2mFields(b, md, to, given, item, writing);
+            for (String name : resolved.mappedAgain()) {
+                fields.put(name, b.refused(name, false, new UnsupportedMappingException(CatalogFeature.M2M_TRANSFORM,
+                        "its model-to-model set in '" + md.qualifiedName() + "' maps it by more than one line,"
+                        + " whose values together are the property's")));
+            }
+            for (String name : resolved.unfilled()) {
+                fields.put(name, b.refused(name, false, new UnsupportedMappingException(CatalogFeature.M2M_TRANSFORM,
+                        "its class requires it, and its set in '" + md.qualifiedName() + "' gives it no line")));
+            }
+            for (String name : resolved.ends()) {
+                fields.put(name, b.refused(name, false, new UnsupportedMappingException(
+                        CatalogFeature.M2M_TRANSFORM_OVER_TO_MANY, "it is an end of an association, which its set in '"
+                        + md.qualifiedName() + "' gives no line: that set makes one object for each item of a list (its"
+                        + " starred lines), and lite follows an association from a set's own objects, not from those"
+                        + " written where a line gives them")));
+            }
+            return b.instance(to.className(), fields.values());
+        });
+    }
+
+    /** The classes the set {@code set} builds its objects from. */
+    private static List<String> sourceClasses(@com.legend.base.Nullable ClassMapping set, ResolvedMapping md) {
+        List<String> sources = new ArrayList<>();
+        M2mTypings.sourceClasses(set, md, sources, new HashSet<>());
+        return sources;
+    }
+
+    /** {@code value}, what the line {@code pb} gives a property of the class {@code innerFqn}, handed to the set
+     *  {@code setId}. */
     private static TypedSpec handed(BodyBuilder b, ClassMapping.Pure.PropertyBinding pb, String innerFqn, String setId,
-            ResolvedMapping md, TypedSpec row) {
+            ResolvedMapping md, TypedSpec value) {
         // No recursion happens here (the cast DEFERS the child to the graph),
         // so there is nothing to guard: the old class-keyed "cycle" check
         // could only trip on the OWNING class and rejected the legal
@@ -1107,10 +1236,8 @@ public final class MappingNormalizer {
         // the facts the type-checker checks the value by where it types the cast (one pass: no later walk); none for a
         // set lite's model does not keep (a merge Operation), its own gap
         ClassMapping set = md.set(setId);
-        List<String> sources = new ArrayList<>();
-        M2mTypings.sourceClasses(set, md, sources, new java.util.HashSet<>());
-        return b.handed(b.written(pb.expression(), row), set == null ? innerFqn : set.className(), setId,
-                md.qualifiedName(), pb.propertyName(), sources, set instanceof ClassMapping.Union);
+        return b.handed(value, set == null ? innerFqn : set.className(), setId,
+                md.qualifiedName(), pb.propertyName(), sourceClasses(set, md), set instanceof ClassMapping.Union);
     }
 
     /** Column names of {@code table} referenced anywhere in the condition. */

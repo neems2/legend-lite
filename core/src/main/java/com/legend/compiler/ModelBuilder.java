@@ -1158,6 +1158,11 @@ public final class ModelBuilder implements com.legend.compiler.StoreLookups {
                 .map(Map.Entry::getKey).toList();
     }
 
+    /** The names of the properties associations give {@code ownerClassFqn} itself, one several give among them. */
+    public List<String> everyAssociationProperty(String ownerClassFqn) {
+        return List.copyOf(injectedEnds(ownerClassFqn).keySet());
+    }
+
     private Map<String, List<InjectedEnd>> injectedEnds(String ownerClassFqn) {
         Map<String, Map<String, List<InjectedEnd>>> idx = associationEndsByOwner;
         if (idx == null) {
